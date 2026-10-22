@@ -89,12 +89,16 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       } else if (e.state === 1) {
         e.t -= dt;
         if (e.t <= 0) { e.state = 2; e.t = 0.42; e.tell = false; }
-      } else {
+      } else if (e.state === 2) {
         e.t -= dt;
         run.col.move(e, e.dx * speed * 3.6 * dt, e.dy * speed * 3.6 * dt, e.r * 0.6);
         e.face = e.dx > 0 ? 1 : -1;
         contact();
-        if (e.t <= 0) { e.state = 0; e.cd = 2.4; }
+        if (e.t <= 0) { e.state = 3; e.t = 0.7; }
+      } else {
+        // Panting after a charge: stands still, an easy target.
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 0; e.cd = 3; }
       }
       break;
     }
@@ -190,8 +194,8 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         if (dist < 50 && e.cd <= 0) { e.state = 1; e.t = 0.25; e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist; e.tell = true; }
       } else {
         e.t -= dt;
-        run.col.move(e, e.dx * speed * 2.6 * dt, e.dy * speed * 2.6 * dt, e.r * 0.6);
-        if (e.t <= 0) { e.state = 0; e.cd = 1.4; e.tell = false; }
+        run.col.move(e, e.dx * speed * 2.2 * dt, e.dy * speed * 2.2 * dt, e.r * 0.6);
+        if (e.t <= 0) { e.state = 0; e.cd = 2; e.tell = false; }
       }
       if (Math.random() < 0.002) run.particles.push({ x: e.x, y: e.y - 16, vx: 0, vy: -20, life: 0.6, max: 0.6, color: "#f0e0c0", size: 1, kind: "text", text: "YAP" });
       contact();

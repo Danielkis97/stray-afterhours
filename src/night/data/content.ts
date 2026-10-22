@@ -128,7 +128,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   roach: { kind: "roach", name: "Roach Swarm", hp: 5, speed: 72, damage: 3, radius: 4, xp: 1, mass: 0.4, from: 1, weight: 2.5, pack: [4, 8], blurb: "Tiny, fast, everywhere." },
   pigeon: { kind: "pigeon", name: "Pigeon", hp: 9, speed: 62, damage: 4, radius: 5, xp: 1, flying: true, mass: 0.6, from: 1, weight: 3, pack: [2, 4], blurb: "Flies over rooftops." },
   chihuahua: { kind: "chihuahua", name: "Ankle Biter", hp: 8, speed: 74, damage: 5, radius: 5, xp: 1, mass: 0.6, from: 5, weight: 2, pack: [2, 4], blurb: "Zig-zags, lunges, never stops yapping." },
-  hound: { kind: "hound", name: "Alley Hound", hp: 34, speed: 50, damage: 11, radius: 8, xp: 3, mass: 2, from: 5, weight: 2, blurb: "Stops, aims, charges." },
+  hound: { kind: "hound", name: "Alley Hound", hp: 24, speed: 50, damage: 9, radius: 8, xp: 3, mass: 2, from: 5, weight: 2, blurb: "Stops, aims, charges, then pants. Hit it while it rests." },
   skunk: { kind: "skunk", name: "Stink Bomb", hp: 22, speed: 58, damage: 24, radius: 7, xp: 2, mass: 1, from: 3, weight: 1.2, blurb: "Explodes when close." },
   slinger: { kind: "slinger", name: "Gutter Slinger", hp: 30, speed: 36, damage: 10, radius: 7, xp: 3, mass: 1.5, from: 3, weight: 1.5, blurb: "Lobs bottles at your feet." },
   seagull: { kind: "seagull", name: "Chip Thief", hp: 18, speed: 64, damage: 9, radius: 6, xp: 2, flying: true, mass: 0.8, from: 4, weight: 1.4, pack: [1, 3], blurb: "Circles, then dives in a straight line." },
