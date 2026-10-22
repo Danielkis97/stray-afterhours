@@ -13,8 +13,9 @@ async function startRun(page: Page, species = "cat") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/night.html?all");
   await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
-  // First visit opens the character creator; accept the default look.
+  // First visit opens the character creator; accept the default look, then go through the portal.
   if (await page.locator("#cr-save").isVisible()) await page.click("#cr-save");
+  if (await page.locator("#hub-portal").isVisible()) await page.click("#hub-portal");
   await page.click(`[data-sp="${species}"]`);
   await page.click("#start");
   await expect(page.locator("#hud")).toBeVisible();
@@ -71,7 +72,7 @@ test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
     }));
   });
   await page.goto("/night.html");
-  await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
   const p = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "null"));
   expect(p.version).toBe(3);
   expect(p.caps).toBe(120);
@@ -89,10 +90,35 @@ test("character creator saves a look that survives a reload", async ({ page }) =
   await page.click("#cr-save");
   await expect(page.locator("#cr-save")).toBeHidden();
   await page.reload();
-  await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
+  await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("#cr-save")).toBeHidden();
+  await expect(page.locator("#hub-name")).toHaveText("Night Owl");
   const ch = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "null"); return p.characters.find((c: { id: string }) => c.id === p.activeCharacter); });
   expect(ch.name).toBe("Night Owl");
   expect(ch.appearance.archetype).toBe("longear");
   expect(ch.appearance.layers.hair).toBe("pomp");
+});
+test("Undercity: walk to the portal, run, return to the hub", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  await expect(page.locator("#hub-portal")).toBeVisible();
+  // Walk north into the portal and use it with E.
+  await page.keyboard.down("w"); await page.waitForTimeout(800); await page.keyboard.up("w");
+  await expect(page.locator("#hub-prompt")).toContainText("Night Shift");
+  await page.keyboard.press("e");
+  await expect(page.locator("#start")).toBeVisible();
+  await page.click("#start");
+  await expect(page.locator("#hud")).toBeVisible();
+  await page.waitForTimeout(1500);
+  // Leave through the pause menu, then go home from the results screen.
+  await page.click("#btn-pause");
+  await page.click("#quit");
+  await expect(page.locator("#home")).toBeVisible();
+  await page.click("#home");
+  await expect(page.locator("#hub-portal")).toBeVisible();
+  await expect(page.locator("#hud")).toBeHidden();
+  expect(errors).toEqual([]);
 });

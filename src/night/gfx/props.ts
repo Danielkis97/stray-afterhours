@@ -173,6 +173,59 @@ function paint(kind: PropKind, v: number): Sprite {
       if (v % 2) for (let i = 0; i < 20; i += 2) p.line(30 + i, 28 + Math.round(Math.sin(i) * 2), 32 + i, 28 + Math.round(Math.sin(i + 2) * 2), r.pick(["#ff5cae", "#5cf0ff", "#b6ff5c"]));
       return sprite(p, 48, 36);
     }
+    case "portal": {
+      // Neon gate in a sewer arch.
+      const p = new Pix(56, 60);
+      p.ellipse(28, 56, 24, 4, "#00000066");
+      p.rect(4, 14, 8, 42, "#3a3448"); p.rect(44, 14, 8, 42, "#3a3448"); p.vline(5, 14, 42, "#5a5468"); p.vline(45, 14, 42, "#5a5468");
+      p.ellipse(28, 16, 24, 14, "#3a3448"); p.ellipse(28, 18, 18, 10, "#0b0c16");
+      p.rect(10, 18, 36, 38, "#0b0c16");
+      for (let i = 0; i < 6; i++) p.set(8 + i * 8, 6 + (i % 2) * 2, "#5a5468");
+      p.ellipse(28, 34, 15, 20, "#7a4ad8"); p.ellipse(28, 34, 12, 17, "#c39bff"); p.ellipse(28, 34, 9, 14, "#2a1a4a"); p.ellipse(28, 34, 5, 9, "#4a2a8a");
+      p.rect(12, 52, 32, 4, "#5a5468"); p.hline(12, 52, 32, "#8a84a0");
+      p.rect(18, 2, 20, 7, "#16121f"); p.rect(19, 3, 18, 5, "#2a1a4a");
+      for (let i = 0; i < 5; i++) p.rect(20 + i * 3.5, 4, 2, 3, "#ff4fd8");
+      return sprite(p, 28, 56);
+    }
+    case "locker": {
+      const p = new Pix(34, 34);
+      p.ellipse(17, 32, 15, 2, "#00000055");
+      for (let i = 0; i < 3; i++) {
+        const x = 2 + i * 10;
+        p.rect(x, 4, 9, 28, ["#4a6a8a", "#5a4a7a", "#3a7a6a"][i]); p.vline(x, 4, 28, "#8aa0b8"); p.hline(x, 4, 9, "#a8b8c8");
+        for (let y = 7; y < 14; y += 2) p.hline(x + 2, y, 5, "#2a3448");
+        p.rect(x + 6, 17, 2, 4, "#e8c040");
+      }
+      p.rect(23, 18, 4, 3, "#ffd27a");
+      return sprite(p, 17, 32);
+    }
+    case "mirror": {
+      const p = new Pix(24, 40);
+      p.ellipse(12, 38, 9, 2, "#00000055");
+      p.rect(10, 30, 4, 8, "#5a4a3a"); p.rect(5, 36, 14, 2, "#5a4a3a");
+      p.ellipse(12, 16, 10, 15, "#c8a060"); p.ellipse(12, 16, 8, 13, "#9ad8f0"); p.ellipse(10, 12, 3, 6, "#e8faff");
+      p.line(6, 22, 16, 8, "#c8f0ff");
+      return sprite(p, 12, 38);
+    }
+    case "board": {
+      const p = new Pix(36, 34);
+      p.ellipse(18, 32, 15, 2, "#00000055");
+      p.rect(4, 22, 3, 10, "#5a4a3a"); p.rect(29, 22, 3, 10, "#5a4a3a");
+      p.rect(2, 2, 32, 22, "#6a4a32"); p.rect(4, 4, 28, 18, "#a87a52");
+      const cols = ["#78d2ad", "#5f6678", "#ebe8f2", "#82c48e", "#acd04a", "#f0d8b0"];
+      for (let i = 0; i < 6; i++) { const x = 6 + (i % 3) * 9, y = 6 + Math.floor(i / 3) * 8; p.rect(x, y, 7, 6, "#f0e8d8"); p.disc(x + 3, y + 3, 2, cols[i]); p.set(x + 3, y, "#e84a4a"); }
+      return sprite(p, 18, 32);
+    }
+    case "workshop": {
+      const p = new Pix(36, 30);
+      p.ellipse(18, 28, 16, 2, "#00000055");
+      p.rect(2, 14, 32, 4, "#8a6a4a"); p.hline(2, 14, 32, "#b08a62"); p.rect(4, 18, 3, 10, "#5a4a3a"); p.rect(29, 18, 3, 10, "#5a4a3a");
+      p.rect(5, 8, 8, 6, "#5a6070"); p.disc(9, 7, 3, "#9aa0b0");
+      p.line(18, 13, 24, 5, "#c0c4d0", 2); p.rect(23, 3, 4, 3, "#e84a4a");
+      p.rect(27, 9, 5, 5, "#e8c040");
+      p.rect(2, 2, 32, 2, "#3a3448");
+      return sprite(p, 18, 28);
+    }
     default: {
       const p = new Pix(8, 8);
       p.rect(0, 0, 8, 8, "#ff00ff");

@@ -1,4 +1,4 @@
-﻿import { Rng } from "../core/rng";
+import { Rng } from "../core/rng";
 
 export const TILE = 16;
 export const MAP_W = 256;
@@ -44,7 +44,8 @@ export type Building = {
 export type PropKind =
   | "lamp" | "tree" | "bush" | "bench" | "car" | "dumpster" | "trash" | "crate" | "barrel" | "hydrant"
   | "vending" | "cone" | "planter" | "stall" | "container" | "wagon" | "bollard" | "neon" | "pond_lily"
-  | "lantern_string" | "phone_booth" | "billboard" | "manhole";
+  | "lantern_string" | "phone_booth" | "billboard" | "manhole"
+  | "portal" | "locker" | "mirror" | "board" | "workshop";
 export type Prop = {
   kind: PropKind;
   x: number; y: number; // pixel position of the base

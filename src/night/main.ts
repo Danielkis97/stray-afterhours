@@ -8,6 +8,7 @@ import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
 import { avatarAtlas, classLook, AV_W, AV_H } from "./gfx/avatar";
 import { openCreator } from "./ui/creator";
+import { Hub } from "./game/hub";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS } from "./game/run";
@@ -32,13 +33,13 @@ document.getElementById("app")!.innerHTML = `
 <section id="lobby">
   <header class="top">
     <div class="brand"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
-    <nav><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
+    <nav><button id="back-hub">← Undercity</button><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
   </header>
   <div class="lobby-grid">
     <section class="hero">
-      <span class="eyebrow">THE CITY BELONGS TO THE STRAYS</span>
+      <span class="eyebrow">EXPEDITION PREP · NIGHT SHIFT</span>
       <h1>NIGHT<br><em>SHIFT</em></h1>
-      <p>Fifteen waves. Five districts. One very fat cat at the top. Break elemental shields, clear gang hideouts, chase the Golden Rat and build a run nobody believes.</p>
+      <p>Pick a class, check your gear, head up into the city. Waves never stop, bosses come every fifth wave, and the Golden Rat is out there somewhere.</p>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
       <div id="daily" class="daily"></div>
@@ -72,6 +73,12 @@ document.getElementById("app")!.innerHTML = `
   <div class="loot-feed" id="loot"></div>
   <div class="joystick" id="stick"><span id="knob"></span></div>
 </section>
+<section id="hubhud" class="hidden" aria-label="Undercity">
+  <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small>THE UNDERCITY · LOCAL</small></span></div>
+  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button></div>
+  <div class="hub-prompt frame hidden" id="hub-prompt"></div>
+  <div class="hub-help"><kbd>WASD</kbd> walk · <kbd>E</kbd> use station</div>
+</section>
 <div class="overlay hidden" id="overlay"></div>`;
 
 const renderer = new Renderer($<HTMLCanvasElement>("world"));
@@ -90,6 +97,9 @@ let minimapBase: HTMLCanvasElement | null = null;
 let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
+// Scenes: the Undercity hub, expedition prep (the class/loadout screen) and the run itself.
+let scene: "intro" | "hub" | "prep" | "run" = "intro";
+let hub: Hub | null = null;
 let freshUnlocks: ClassId[] = [];
 
 // ---------------------------------------------------------------- lobby
@@ -168,6 +178,8 @@ function startRun() {
   saveProfile(profile);
   sound.unlock();
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  scene = "run";
+  $("hubhud").classList.add("hidden");
   run = new Run(classId, equippedItems(profile), seed, heat);
   run.sound = sound;
   run.onEvent = onEvent;
@@ -204,11 +216,38 @@ function leaveRun() {
   run = null;
   view = null;
   $("hud").classList.add("hidden");
-  $("lobby").classList.remove("hidden");
   closeOverlay();
-  startShowcase();
   renderClass();
   renderDaily();
+  enterHub(true);
+}
+function enterHub(arrive = false) {
+  const ch = activeCharacter(profile);
+  if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); return; }
+  if (!hub) hub = new Hub(ch.appearance);
+  hub.look = ch.appearance;
+  renderer.setMap(hub.map);
+  if (arrive) { hub.arriveAtPortal(); toast("BACK IN THE UNDERCITY"); }
+  showcase = null;
+  scene = "hub";
+  $("lobby").classList.add("hidden");
+  $("hubhud").classList.remove("hidden");
+  $("hub-name").textContent = ch.name;
+}
+// Expedition prep: the class and loadout screen, opened from the portal.
+function enterPrep() {
+  if (!hub) return;
+  scene = "prep";
+  $("hubhud").classList.add("hidden");
+  $("lobby").classList.remove("hidden");
+  renderPicks();
+  renderClass();
+}
+function useStation(id: string) {
+  if (id === "portal" || id === "board") enterPrep();
+  else if (id === "locker") openStash();
+  else if (id === "mirror") openCharacter(false);
+  else toast("THE WORKSHOP OPENS SOON");
 }
 
 function onEvent(kind: string, text: string, data?: unknown) {
@@ -454,7 +493,7 @@ function openCharacter(first = false) {
   overlay("", "creator");
   stopCreator = openCreator($("overlay"), {
     name: ch?.name ?? "", appearance: ch?.appearance, first,
-    onSave: (name, a) => { profile = loadProfile(); const saved = saveCharacter(profile, name, a, ch?.id); saveProfile(profile); closeOverlay(); renderClass(); toast(first ? `WELCOME, ${saved.name.toUpperCase()}` : "LOOK SAVED"); },
+    onSave: (name, a) => { profile = loadProfile(); const saved = saveCharacter(profile, name, a, ch?.id); saveProfile(profile); closeOverlay(); renderClass(); toast(first ? `WELCOME, ${saved.name.toUpperCase()}` : "LOOK SAVED"); if (scene === "intro" || scene === "hub") enterHub(); },
     onClose: closeOverlay,
   });
 }
@@ -498,6 +537,10 @@ wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textConte
 $("start").onclick = startRun;
 $("open-stash").onclick = () => openStash();
 $("open-char").onclick = () => openCharacter(false);
+$("back-hub").onclick = () => enterHub();
+$("hub-portal").onclick = enterPrep;
+$("hub-locker").onclick = () => openStash();
+$("hub-mirror").onclick = () => openCharacter(false);
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
@@ -523,6 +566,7 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
   if (k === "e" && run?.phase === "play") openShrine();
+  if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near.id);
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 
@@ -555,6 +599,13 @@ function frame(now: number) {
     view.draw(dt);
     updateHud(now);
     sound.tickMusic();
+  } else if (hub && (scene === "hub" || scene === "prep")) {
+    if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
+    hub.draw(renderer, dt);
+    const pr = $("hub-prompt");
+    pr.classList.toggle("hidden", !hub.near || scene !== "hub");
+    if (hub.near) pr.innerHTML = `<kbd>E</kbd> ${hub.near.prompt}`;
+    if (scene === "prep") drawStage(dt);
   } else if (showcase) {
     showcase.t += dt;
     const sr = showcase.run;
@@ -570,10 +621,10 @@ function frame(now: number) {
 
 (async () => {
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
-  startShowcase();
   renderPicks();
   renderClass();
   renderDaily();
+  enterHub();
   requestAnimationFrame(frame);
   if (!activeCharacter(profile)) openCharacter(true);
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
