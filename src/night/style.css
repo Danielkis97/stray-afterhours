@@ -208,3 +208,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 
 .class-info .style { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--gold); }
 .class-info .start small { color: var(--muted); font-size: 12px; }
+
+.picks button.locked img { filter: grayscale(1) brightness(.45); }
+.picks button .lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; }
+.class-info .unlock { display: grid; gap: 4px; margin-top: 6px; padding: 10px; border: 1px dashed var(--line-2); background: #0b0c16; font-size: 12px; color: var(--muted); }
+.class-info .unlock b { color: #ff9a8a; font-family: var(--mono); letter-spacing: .1em; }
+.class-info .unlock .btn { font-size: 16px; padding: 7px 12px; margin-top: 4px; }
+.unlocked-banner { text-align: center; font-family: var(--display); font-size: 26px; color: var(--gold); margin: 0 0 12px; animation: ready 0.8s infinite alternate; }

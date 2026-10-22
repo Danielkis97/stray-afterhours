@@ -28,6 +28,8 @@ const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
 export const VIEW_HX = 360;
 export const VIEW_HY = 225;
+export const SECTIONS = 8;
+const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
 
 export class Run {
@@ -101,6 +103,10 @@ export class Run {
   heat: number;
   fatcatDown = false;
   lastBreakText = -1;
+  bossKinds = new Set<string>();
+  // Fog of war on the minimap: 8x8 sections, revealed by walking near them.
+  revealed = new Uint8Array(SECTIONS * SECTIONS);
+  seenDistricts = new Set<number>();
   radioBuff = { damage: 0, hp: 0, speed: 0 };
   district = 0;
   flowT = 0;
@@ -364,6 +370,7 @@ export class Run {
     if (e.kind === "goldrat") { this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
     if (e.def.boss) {
       this.bossKills++;
+      this.bossKinds.add(e.kind);
       this.drop("chest", e.x, e.y, 0);
       this.pickups[this.pickups.length - 1].rarity = "epic";
       this.score += 5000 * this.heat;
@@ -592,6 +599,7 @@ export class Run {
     this.waveT += dt;
     this.animT += dt;
     this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE));
+    this.explore();
     if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
     if (this.eventT > 0 && this.waveT >= this.eventT) { this.eventT = -1; this.swarmEvent(); }
     if (this.goldT > 0 && this.waveT >= this.goldT) {
@@ -936,6 +944,21 @@ export class Run {
   }
 
   districtName() { return DISTRICT_NAMES[this.district]; }
+  sectionOf(x: number, y: number) {
+    const sx = Math.max(0, Math.min(SECTIONS - 1, Math.floor(x / SECTION_PX))), sy = Math.max(0, Math.min(SECTIONS - 1, Math.floor(y / SECTION_PX)));
+    return sy * SECTIONS + sx;
+  }
+  isRevealed(x: number, y: number) { return this.revealed[this.sectionOf(x, y)] === 1; }
+  private explore() {
+    for (const [dx, dy] of [[0, 0], [-VIEW_HX, 0], [VIEW_HX, 0], [0, -VIEW_HY], [0, VIEW_HY]]) {
+      const i = this.sectionOf(this.px + dx, this.py + dy);
+      if (!this.revealed[i]) { this.revealed[i] = 1; this.score += 100; }
+    }
+    if (!this.seenDistricts.has(this.district)) {
+      this.seenDistricts.add(this.district);
+      if (this.time > 1) this.onEvent("district", DISTRICT_NAMES[this.district]);
+    }
+  }
 }
 
 export type { Objective };

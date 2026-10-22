@@ -1,6 +1,7 @@
 import { Rng } from "../core/rng";
 import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Slot, type Stat } from "../data/content";
 import type { Item } from "./types";
+import type { Species } from "../../model";
 
 // Per-point value of each stat at item level 1, common rarity.
 const STAT_BASE: Record<Stat, number> = { damage: 0.04, haste: 0.03, area: 0.04, maxhp: 8, speed: 0.025, pickup: 0.08, luck: 0.04, armor: 0.5, regen: 0.12, crit: 0.02, xp: 0.04, elemental: 0.06 };
@@ -63,10 +64,38 @@ export type Profile = {
   wins: number;
   days: Record<string, number>;
   bestWave: number;
+  unlocked: Species[];
+  bosses: string[];
+  kills: number;
 };
+
+// ---------------------------------------------------------------- unlocks
+export const STARTERS: Species[] = ["cat", "bear"];
+export type Unlock = { goal: string; cost: number; done: (p: Profile) => boolean };
+export const UNLOCKS: Partial<Record<Species, Unlock>> = {
+  devil: { goal: "Reach wave 8", cost: 600, done: (p) => p.bestWave >= 8 },
+  frog: { goal: "Defeat Big Cheese, the Rat King", cost: 900, done: (p) => p.bosses.includes("ratking") },
+  bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
+  robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
+};
+const DEV_ALL = import.meta.env.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
+export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
+// Grants every milestone the profile has reached; returns the newly unlocked species.
+export function checkUnlocks(p: Profile): Species[] {
+  const fresh: Species[] = [];
+  for (const [s, u] of Object.entries(UNLOCKS) as [Species, Unlock][]) if (!p.unlocked.includes(s) && u.done(p)) { p.unlocked.push(s); fresh.push(s); }
+  return fresh;
+}
+export function buyUnlock(p: Profile, s: Species) {
+  const u = UNLOCKS[s];
+  if (!u || p.unlocked.includes(s) || p.caps < u.cost) return false;
+  p.caps -= u.cost;
+  p.unlocked.push(s);
+  return true;
+}
 const KEY = "stray-night-profile-v2";
 export const DAILY_RUNS = 3;
-const empty = (): Profile => ({ version: 2, stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0 });
+const empty = (): Profile => ({ version: 2, stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0 });
 
 export function loadProfile(): Profile {
   try {

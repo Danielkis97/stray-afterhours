@@ -7,10 +7,10 @@ import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
-import { Run } from "./game/run";
+import { Run, SECTIONS } from "./game/run";
 import { RunView } from "./game/render";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, type Profile } from "./game/loot";
+import { loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
 import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
@@ -86,21 +86,28 @@ let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
 let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" = "";
 let blessings: Blessing[] = [];
+let freshUnlocks: Species[] = [];
 
 // ---------------------------------------------------------------- lobby
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const owned = ownedNfts.find((n) => n.species === s);
-    return `<button data-sp="${s}" aria-pressed="${s === species}" aria-label="${CLASSES[s].title}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : ""}</button>`;
+    const locked = !isUnlocked(profile, s, nftSpecies());
+    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === species}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
   }).join("");
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { species = b.dataset.sp as Species; nft = ownedNfts.find((n) => n.species === species) ?? null; renderPicks(); renderClass(); }));
 }
+const nftSpecies = () => ownedNfts.map((n) => n.species);
 function renderClass() {
   const c = CLASSES[species], sk = SKILLS[c.start];
+  const locked = !isUnlocked(profile, species, nftSpecies()), u = UNLOCKS[species];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)}${species === "devil" || species === "bunny" ? ` (best: wave ${profile.bestWave})` : ""}</span><span>or own this Stray as an NFT</span><button class="btn" id="buy-unlock" ${profile.caps >= u.cost ? "" : "disabled"}>Unlock for ${u.cost} caps (${profile.caps})</button></div>` : ""}`;
+  const buy = document.getElementById("buy-unlock");
+  if (buy) buy.onclick = () => { if (buyUnlock(profile, species)) { saveProfile(profile); toast(`${c.title.toUpperCase()} UNLOCKED`, true); renderPicks(); renderClass(); } };
   renderGear();
+  renderDaily();
 }
 function renderGear() {
   const eq = equippedItems(profile);
@@ -117,8 +124,9 @@ function renderDaily() {
   const left = runsLeft(profile);
   $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
   const b = $<HTMLButtonElement>("start");
-  b.disabled = left <= 0;
-  b.textContent = left ? "Start the night →" : "Back after midnight";
+  const locked = !isUnlocked(profile, species, nftSpecies());
+  b.disabled = left <= 0 || locked;
+  b.textContent = locked ? "Locked Stray" : left ? "Start the night →" : "Back after midnight";
 }
 document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.onclick = () => {
   heat = Number(b.dataset.heat);
@@ -133,6 +141,7 @@ function drawStage(dt: number) {
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
   const f = strayAtlas(species).frames.idle;
+  c.filter = isUnlocked(profile, species, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
 }
 
@@ -146,6 +155,7 @@ function startShowcase() {
 // ---------------------------------------------------------------- run lifecycle
 function startRun() {
   if (run) return;
+  if (!isUnlocked(profile, species, nftSpecies())) { renderClass(); return; }
   if (!spendRun(profile)) { renderDaily(); return; }
   saveProfile(profile);
   sound.unlock();
@@ -175,6 +185,9 @@ function endRun() {
   if (run.phase === "victory") profile.wins++;
   profile.best = Math.max(profile.best, Math.round(run.score));
   profile.bestWave = Math.max(profile.bestWave, run.wave + 1);
+  profile.kills += run.kills;
+  for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
+  freshUnlocks = checkUnlocks(profile);
   saveProfile(profile);
   return earned;
 }
@@ -195,6 +208,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "boss") toast(`${text.toUpperCase()} APPROACHES`, true);
   if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
   if (kind === "levelup") openLevelUp();
+  if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   if (kind === "dead" || kind === "victory") setTimeout(openEnd, 900);
 }
@@ -256,7 +270,7 @@ function updateHud(now: number) {
   $("boss").classList.toggle("hidden", !boss);
   if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   const obj = run.objectives;
-  const count = (k: string) => `${obj.filter((o) => o.kind === k && o.done).length}/${obj.filter((o) => o.kind === k).length}`;
+  const count = (k: string) => { const all = obj.filter((o) => o.kind === k), found = all.filter((o) => run!.isRevealed(o.x, o.y)).length; return `${all.filter((o) => o.done).length}/${all.length}${found < all.length ? ` · ${all.length - found}?` : ""}`; };
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
   $("objectives").innerHTML = line("Hideouts", count("hideout"), obj.filter((o) => o.kind === "hideout").every((o) => o.done)) + line("Pirate radios", count("radio"), obj.filter((o) => o.kind === "radio").every((o) => o.done)) + line("Mortars", count("mortar"), false) + line("Shrines used", `${obj.filter((o) => o.kind === "shrine" && o.used).length}`, false) + line("Rerolls", String(run.rerolls), false);
   renderSkills();
@@ -275,11 +289,27 @@ function drawMinimap() {
   c.fillStyle = "#05060c55";
   c.fillRect(0, 0, 160, 160);
   const dot = (x: number, y: number, color: string, s = 3) => { c.fillStyle = "#000"; c.fillRect(Math.round(x * k) - (s >> 1) - 1, Math.round(y * k) - (s >> 1) - 1, s + 2, s + 2); c.fillStyle = color; c.fillRect(Math.round(x * k) - (s >> 1), Math.round(y * k) - (s >> 1), s, s); };
+  // Unexplored sections stay dark with a question mark.
+  const sec = 160 / SECTIONS;
+  for (let i = 0; i < SECTIONS * SECTIONS; i++) {
+    if (run.revealed[i]) continue;
+    const x = (i % SECTIONS) * sec, y = Math.floor(i / SECTIONS) * sec;
+    c.fillStyle = "#0b0c16";
+    c.fillRect(x, y, sec, sec);
+    c.strokeStyle = "#1e2134";
+    c.strokeRect(x + 0.5, y + 0.5, sec - 1, sec - 1);
+    c.fillStyle = "#3a3e5c";
+    c.font = "bold 11px monospace";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("?", x + sec / 2, y + sec / 2 + 1);
+  }
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;
+    if (!run.isRevealed(o.x, o.y)) continue;
     dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 5 : 3);
   }
-  for (const p of run.pickups) if (p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") dot(p.x, p.y, "#7ad8ff", 2);
+  for (const p of run.pickups) if ((p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") && run.isRevealed(p.x, p.y)) dot(p.x, p.y, "#7ad8ff", 2);
   for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 5);
   c.strokeStyle = "#ffffff55";
   c.strokeRect(Math.round((renderer.ox) * k) + 0.5, Math.round(renderer.oy * k) + 0.5, Math.round(renderer.w * k), Math.round(renderer.h * k));
@@ -368,6 +398,7 @@ function openEnd() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">${won ? "THE CHAMPION FELL" : "THE NIGHT CAUGHT UP"}</div><h2>${won ? "You own the city." : "Not your last life."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS EARNED</small><b>${earned}</b></div><div><small>ITEMS</small><b>${r.found.length}</b></div></div>
+    ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     <div class="found">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="again">${runsLeft(profile) ? "Run it back" : "Daily runs used"}</button><button class="btn" id="home">Back to the street</button></div>
     <p class="fine">Items are saved to your local stash and equipped automatically when they are better. Scores and items are not verified on-chain yet.</p></div>`, "end");
