@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.10.0";
+export const CONTENT_VERSION = "ns-0.11.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant and 8 dev wave skip (tests and bench only; a server would reject both), 7 arcana pick.
@@ -318,7 +318,7 @@ export class Run {
   // Scripted swarms that make endless runs feel alive.
   private swarmEvent() {
     const w = this.wave;
-    const kind = this.rng.weighted<string>([["ring", 3], ["stampede", w >= 4 ? 2 : 0], ["flock", 2], ["ambush", w >= 18 ? 1.2 : 0]]);
+    const kind = this.rng.weighted<string>([["ring", 3], ["stampede", w >= 8 ? 2 : 0], ["flock", 2], ["ambush", w >= 18 ? 1.2 : 0]]);
     if (kind === "ring") {
       const n = 24 + w * 2, foe: EnemyKind = w > 12 && this.rng.chance(0.5) ? "roach" : w > 6 && this.rng.chance(0.5) ? "plaguerat" : "rat";
       for (let i = 0; i < n; i++) {
