@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {encodeAbiParameters} from 'viem';
 import {stats,rank,choices,evolutions,threat,UPGRADES} from '../src/pixel/rules';
-async function ready(page:Page){await page.goto('/');await expect(page.locator('#start')).toBeEnabled();await expect(page.locator('#world')).toHaveAttribute('data-physics','wasm');}
+async function ready(page:Page){await page.goto('/legacy.html');await expect(page.locator('#start')).toBeEnabled();await expect(page.locator('#world')).toHaveAttribute('data-physics','wasm');}
 async function start(page:Page){await ready(page);await page.locator('#start').click();await expect(page.locator('body')).toHaveAttribute('data-phase','playing');}
 const state=(p:Page)=>p.evaluate(()=>(window as any).__STRAY_GAME__.snapshot());
 

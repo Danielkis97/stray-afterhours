@@ -12,7 +12,7 @@ const game = (page: Page, action: string, ...args: unknown[]) =>
     { action, args },
   );
 async function ready(page: Page) {
-  await page.goto("/");
+  await page.goto("/legacy.html");
   await expect(page.locator("#start")).toBeEnabled({ timeout: 30000 });
 }
 async function start(page: Page) {

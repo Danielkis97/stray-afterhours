@@ -5,6 +5,8 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
+      // Night Shift is the main page; the earlier prototype stays reachable at /legacy.html.
+      input: { index: "index.html", legacy: "legacy.html" },
       output: {
         manualChunks: (id: string) =>
           id.includes("@dimforge/rapier3d")
