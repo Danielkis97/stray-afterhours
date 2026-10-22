@@ -66,6 +66,7 @@ export type Zone = {
   tick: number;
   hostile: boolean;
   evo?: boolean;
+  lv?: number; // skill level that made it; flames grow with it
 };
 
 export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
@@ -86,7 +87,7 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom";
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut";
   angle?: number;
   arc?: number;
   el?: string;

@@ -132,6 +132,20 @@ export function flame(frame: number, kind: "fire" | "hell" | "toxic" = "fire") {
     p.rect(4, 13, 2, 2, pal[0]);
   });
 }
+// Tall four-frame blaze for auras: three tongues, a hot core and loose sparks.
+export function blaze(frame: number, kind: "fire" | "hell" = "fire") {
+  const pal = kind === "hell" ? ["#ffffff", "#ffd0f4", "#ff4fd8", "#b02ae0", "#5a1a9a"] : ["#ffffff", "#fff0a0", "#ffb03a", "#ff5a1a", "#a8200e"];
+  const f = frame % 4;
+  return make(`blaze${kind}${f}`, 18, 30, (p) => {
+    const s = [0, 1, 0, -1][f], s2 = [1, 0, -1, 0][f];
+    p.poly([[1, 29], [17, 29], [16, 18], [13 + s2, 9], [11 + s, 0 + (f & 1)], [8 + s, 6], [5 + s2, 2], [3, 14]], pal[4]);
+    p.poly([[2, 29], [16, 29], [15, 19], [12 + s2, 11], [10 + s, 4 + (f & 1)], [8 + s, 10], [6 + s2, 7], [4, 17]], pal[3]);
+    p.poly([[4, 29], [14, 29], [13, 21], [11 + s, 13], [9 + s, 9], [7 + s2, 14], [5, 21]], pal[2]);
+    p.poly([[6, 29], [12, 29], [11, 23], [9 + s, 16], [7, 23]], pal[1]);
+    p.rect(8, 25, 3, 4, pal[0]);
+    p.set(3 + f, 3 - (f & 1), pal[1]); p.set(14 - f, 5 + (f & 1), pal[2]); p.set(9 + s2, 1, pal[1]);
+  });
+}
 export function snowflake() {
   return make("flake", 7, 7, (p) => { p.hline(0, 3, 7, "#e8faff"); p.vline(3, 0, 7, "#e8faff"); p.set(1, 1, "#9ae8ff"); p.set(5, 1, "#9ae8ff"); p.set(1, 5, "#9ae8ff"); p.set(5, 5, "#9ae8ff"); p.set(3, 3, "#ffffff"); });
 }

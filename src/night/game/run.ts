@@ -1071,7 +1071,8 @@ export class Run {
       const evo = !!sk?.evo;
       this.sound?.play("boom");
       this.burst(x, y, "#ff9a4a", 10, 90, "ember");
-      this.zones.push({ kind: "fire", x, y, r: (evo ? 34 : 22) * this.stats.area, dps: s.damage, el: "fire", t: 0, life: (evo ? 4.5 : 3) * this.stats.duration, tick: 0, hostile: false, evo });
+      const lv = sk?.level ?? 1;
+      this.zones.push({ kind: "fire", x, y, r: ((evo ? 30 : 18) + lv * 2.5) * this.stats.area, dps: s.damage, el: "fire", t: 0, life: (evo ? 4.5 : 3) * this.stats.duration, tick: 0, hostile: false, evo, lv });
       this.smash(x, y, 16);
     } else if (s.kind === "bomb") {
       this.explode(x, y, 30 * this.stats.area, s.damage, "toxic", false);

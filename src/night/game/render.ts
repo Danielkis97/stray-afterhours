@@ -6,7 +6,7 @@ import { foeSprite } from "../gfx/enemies";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, puff, snowflake } from "../gfx/vfx";
+import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
@@ -49,7 +49,15 @@ export class RunView {
     for (const z of run.zones) {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
-      const col = z.kind === "fire" || z.kind === "lava" ? "#ff6a2a" : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "fire" || z.kind === "lava") {
+        // Fire sits on a soft scorched glow instead of a hard disc. Skipped trail segments draw nothing.
+        if (z.r < 16 && Math.floor(z.x * 7 + z.y * 13) % 2) continue;
+        c.globalAlpha = (z.r < 16 ? 0.3 : 0.5) * fade;
+        c.drawImage(r.glow(col, 32), X(z.x - z.r * 1.1), Y(z.y - z.r * 0.8), z.r * 2.2, z.r * 1.6);
+        c.globalAlpha = 1;
+        continue;
+      }
       c.globalAlpha = 0.28 * fade;
       c.fillStyle = col;
       ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.7);
@@ -63,14 +71,30 @@ export class RunView {
       const fade = Math.min(1, (z.life - z.t) * 2.5, z.t * 8);
       const seedBase = Math.floor(z.x * 7 + z.y * 13);
       if (z.kind === "fire" || z.kind === "lava") {
-        const n = Math.max(1, Math.min(14, Math.round((z.r * z.r) / 70)));
-        const kind = z.evo ? "hell" : "fire";
-        c.globalAlpha = fade;
+        // Native-size pixel flames only (no fractional scaling). Level growth comes from a bigger
+        // zone and more flames; strong zones get one tall blaze in the middle. Small trail
+        // segments overlap heavily, so only every other one draws a flame.
+        const kind = z.evo ? "hell" : "fire", lv = z.lv ?? 1;
+        if (z.r < 16 && seedBase % 2) continue;
+        const n = Math.max(1, Math.min(12, Math.round((z.r * z.r) / 90)));
+        const spots: { x: number; y: number; d: number; i: number }[] = [];
         for (let i = 0; i < n; i++) {
-          const a = ((seedBase + i * 2.39996) % (Math.PI * 2)), d = Math.sqrt(((seedBase * (i + 3)) % 97) / 97) * z.r * 0.75;
-          const fx = z.x + Math.cos(a) * d, fy = z.y + Math.sin(a) * d * 0.7;
-          const img = flame(Math.floor(this.t * 12 + i * 1.7), kind), k = 0.7 + (i % 3) * 0.2 + (z.evo ? 0.3 : 0);
-          c.drawImage(img, X(fx - img.width * k / 2), Y(fy - img.height * k), img.width * k, img.height * k);
+          const a = (seedBase + i * 2.39996) % (Math.PI * 2), d = i === 0 ? 0 : Math.sqrt(((seedBase * (i + 3)) % 97) / 97) * z.r * 0.75;
+          spots.push({ x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d * 0.7, d: d / z.r, i });
+        }
+        spots.sort((p, q) => p.y - q.y);
+        for (const s of spots) {
+          const tall = s.i === 0 && (lv >= 4 || z.evo) && z.r >= 16;
+          const img = tall ? blaze(Math.floor(this.t * 14 + s.i), kind) : flame(Math.floor(this.t * 12 + s.i * 1.7), kind);
+          c.globalAlpha = fade * (1 - s.d * 0.45);
+          c.drawImage(img, X(s.x - img.width / 2), Y(s.y - img.height + 1));
+        }
+        // Embers drift up out of the fire.
+        for (let i = 0; i < Math.min(4, 1 + Math.floor(z.r / 14)); i++) {
+          const ph = (this.t * 0.9 + i * 0.37 + (seedBase % 13) * 0.07) % 1;
+          c.globalAlpha = fade * (1 - ph);
+          c.fillStyle = z.evo ? (i % 2 ? "#ff4fd8" : "#ffd0f4") : i % 2 ? "#ffb03a" : "#fff0a0";
+          c.fillRect(X(z.x + Math.sin(seedBase + i * 2.1 + ph * 3) * z.r * 0.6), Y(z.y - 6 - ph * 34), 1, 1 + (i % 2));
         }
       } else if (z.kind === "cloud" || z.kind === "acid") {
         const n = Math.max(2, Math.min(8, Math.round(z.r / 5)));
@@ -161,6 +185,7 @@ export class RunView {
       list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img, X(v.x - 22), Y(v.y - EXFIL_RADIUS * 0.55 - 31)) });
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
+    if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw();
 
@@ -218,10 +243,6 @@ export class RunView {
       }
       if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
-      if (sk.id === "burningman") for (let i = 0; i < 7; i++) {
-        const a = this.t * 2.2 + (i / 7) * Math.PI * 2, img = flame(Math.floor(this.t * 12 + i * 1.7), "hell");
-        c.drawImage(img, X(run.px + Math.cos(a) * 20 - img.width / 2), Y(run.py + Math.sin(a) * 9 - img.height + 2));
-      }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         const rad = sk.data[0];
@@ -248,6 +269,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
@@ -307,15 +329,39 @@ export class RunView {
     }
     for (const p of run.particles) {
       if (p.kind !== "slash") continue;
-      const k = 1 - p.life / p.max, a0 = p.angle! - p.arc! / 2, sweep = p.arc! * Math.min(1, k * 2.2);
-      c.globalAlpha = Math.min(1, (p.life / p.max) * 2);
-      c.lineCap = "round";
-      c.strokeStyle = p.color;
-      c.lineWidth = Math.max(2, p.size * 0.22);
-      c.beginPath(); c.arc(X(p.x), Y(p.y), p.size * 0.82, a0, a0 + sweep); c.stroke();
+      // A filled crescent that sweeps in fast, with two fading afterimages and a white cutting edge.
+      const life = p.life / p.max, k = 1 - life, a0 = p.angle! - p.arc! / 2, sweep = p.arc! * Math.min(1, k * 3.2);
+      const R = p.size * 0.95, x = X(p.x), y = Y(p.y), thick = Math.min(0.42, 0.22 + p.size / 600);
+      const crescent = (from: number, to: number) => {
+        const mid = (from + to) / 2, off = R * thick * 0.6;
+        c.beginPath();
+        c.arc(x, y, R, from, to);
+        c.arc(x + Math.cos(mid) * off, y + Math.sin(mid) * off, R * (1 - thick), to, from, true);
+        c.closePath();
+        c.fill();
+      };
+      c.fillStyle = p.color;
+      for (let g = 2; g >= 1; g--) { c.globalAlpha = life * 0.22 * g; crescent(a0 - 0.22 * g, a0 + sweep - 0.22 * g); }
+      c.globalAlpha = Math.min(1, life * 2.2);
+      crescent(a0, a0 + sweep);
       c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1, p.size * 0.08);
-      c.beginPath(); c.arc(X(p.x), Y(p.y), p.size * 0.9, a0, a0 + sweep); c.stroke();
+      c.lineWidth = Math.max(1.5, p.size * 0.05);
+      c.lineCap = "round";
+      c.beginPath(); c.arc(x, y, R, a0, a0 + sweep); c.stroke();
+      // Sparks fly off the leading tip.
+      const tip = a0 + sweep;
+      c.globalAlpha = life;
+      for (let i = 0; i < 3; i++) { const d = R * (0.85 + i * 0.12); c.fillStyle = i ? p.color : "#ffffff"; c.fillRect(Math.round(x + Math.cos(tip + i * 0.05) * d), Math.round(y + Math.sin(tip + i * 0.05) * d), 2, 2); }
+    }
+    // Cut marks on struck enemies.
+    for (const p of run.particles) {
+      if (p.kind !== "cut") continue;
+      const life = p.life / p.max, len = p.size * (1.4 - life * 0.4);
+      c.globalAlpha = life;
+      c.strokeStyle = p.color; c.lineWidth = 3; c.lineCap = "round";
+      c.beginPath(); c.moveTo(X(p.x - Math.cos(p.angle!) * len), Y(p.y - Math.sin(p.angle!) * len)); c.lineTo(X(p.x + Math.cos(p.angle!) * len), Y(p.y + Math.sin(p.angle!) * len)); c.stroke();
+      c.strokeStyle = "#ffffff"; c.lineWidth = 1;
+      c.stroke();
     }
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
@@ -347,7 +393,7 @@ export class RunView {
     for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut") continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring") {
@@ -471,6 +517,27 @@ export class RunView {
   }
   private bars = 0;
   private deathT = 0;
+
+  // Burning Man: an inner ring of tall blazes, a counter-rotating outer ring and pillars behind,
+  // all depth-sorted with the player so front flames cover the body.
+  private burningMan(list: { y: number; draw: () => void }[]) {
+    const { run, r } = this;
+    const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
+    const put = (x: number, y: number, img: HTMLCanvasElement, k: number, alpha = 1) =>
+      list.push({ y, draw: () => { c.globalAlpha = alpha; c.drawImage(img, X(x - (img.width * k) / 2), Y(y - img.height * k + 2), img.width * k, img.height * k); c.globalAlpha = 1; } });
+    // Hot ground glow under the aura.
+    list.push({ y: run.py - 40, draw: () => { c.globalAlpha = 0.6; c.drawImage(r.glow("#ff4fd8", 32), X(run.px - 60), Y(run.py - 26), 120, 52); c.globalAlpha = 1; } });
+    // Integer scales only, so the pixel art stays crisp; the pulse is a bob, not a resize.
+    for (let i = 0; i < 3; i++) put(run.px + (i - 1) * 16, run.py - 6 - Math.round(Math.abs(Math.sin(this.t * 6 + i)) * 4), blaze(Math.floor(this.t * 14 + i * 2), "hell"), 2, 0.85);
+    for (let i = 0; i < 10; i++) {
+      const a = this.t * 2.6 + (i / 10) * Math.PI * 2;
+      put(run.px + Math.cos(a) * 24, run.py + Math.sin(a) * 10 - Math.round(Math.abs(Math.sin(this.t * 9 + i)) * 3), blaze(Math.floor(this.t * 14 + i * 1.3), "hell"), 1);
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = -this.t * 1.8 + (i / 16) * Math.PI * 2;
+      put(run.px + Math.cos(a) * 46, run.py + Math.sin(a) * 19, flame(Math.floor(this.t * 12 + i * 1.7), i % 4 ? "hell" : "fire"), 1);
+    }
+  }
 
   private pointers() {
     const { run, r } = this;

@@ -25,7 +25,8 @@ const toward = (run: Run, e: Enemy) => {
 
 // Melee arc: hits everything inside the wedge, with a crescent effect.
 function slash(run: Run, x: number, y: number, ang: number, arc: number, range: number, dmg: number, evo: boolean) {
-  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: evo ? "#b8e8ff" : "#fff6e0", size: range, kind: "slash", angle: ang, arc });
+  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.24, max: 0.24, color: evo ? "#b8e8ff" : "#fff6e0", size: range * 1.1, kind: "slash", angle: ang, arc });
+  run.shake = Math.min(1, run.shake + 0.08);
   run.sound?.play("throw");
   run.smash(x + Math.cos(ang) * range * 0.6, y + 12 + Math.sin(ang) * range * 0.6, range * 0.4);
   run.eachEnemyNear(x, y, range + 30, (e) => {
@@ -37,6 +38,7 @@ function slash(run: Run, x: number, y: number, ang: number, arc: number, range: 
     if (Math.abs(diff) > arc / 2 + 0.15) return;
     run.dealDamage(e, dmg, null, { knock: 150, kx: dx / (d || 1), ky: dy / (d || 1), shieldPierce: 0.5 });
     run.burst(e.x, e.y - e.r, "#fff6e0", 3, 70, "spark");
+    if (run.particles.length < 800) run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.2, max: 0.2, color: evo ? "#b8e8ff" : "#ffe8b0", size: e.r + 4, kind: "cut", angle: ang + Math.PI / 2 + (Math.random() - 0.5) * 0.8 });
   });
 }
 
@@ -190,7 +192,7 @@ export function updateSkills(run: Run, dt: number) {
       // ---- fusions
       case "burningman": {
         const r = 46 * st.area;
-        if (Math.random() < 0.6) run.particles.push({ x: run.px + (Math.random() - 0.5) * r * 1.2, y: run.py - Math.random() * 18, vx: 0, vy: -40, life: 0.5, max: 0.5, color: Math.random() < 0.5 ? "#ff8a3a" : "#ffd25c", size: 1 + Math.floor(Math.random() * 2), kind: "ember" });
+        for (let k = 0; k < 3; k++) if (run.particles.length < 850) run.particles.push({ x: run.px + (Math.random() - 0.5) * r * 1.8, y: run.py - Math.random() * 30, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 60, life: 0.7, max: 0.7, color: ["#ff4fd8", "#ffd0f4", "#b02ae0", "#ffffff"][Math.floor(Math.random() * 4)], size: 1 + Math.floor(Math.random() * 3), kind: "ember" });
         s.data[1] = (s.data[1] ?? 0) - dt;
         if (s.data[1] <= 0 && (run.moving || run.dashT > 0)) {
           s.data[1] = 0.15;
@@ -317,7 +319,7 @@ export function updateSkills(run: Run, dt: number) {
         if (!run.moving && run.dashT <= 0) break;
         if (s.cd > 0) break;
         s.cd = 0.12;
-        run.zones.push({ kind: "fire", x: run.px, y: run.py - 2, r: 9 * st.area * (evo ? 1.3 : 1), dps: dmg, el: "fire", t: 0, life: (1.4 + s.level * 0.25) * st.duration, tick: 0, hostile: false });
+        run.zones.push({ kind: "fire", x: run.px, y: run.py - 2, r: (8 + s.level * 1.2) * st.area * (evo ? 1.3 : 1), dps: dmg, el: "fire", t: 0, life: (1.4 + s.level * 0.25) * st.duration, tick: 0, hostile: false, lv: s.level });
         break;
       }
       case "shards": {
