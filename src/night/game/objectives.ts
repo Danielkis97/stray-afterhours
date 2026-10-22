@@ -150,10 +150,12 @@ export function nearShrine(run: Run) {
   return run.objectives.find((o) => o.kind === "shrine" && !o.used && Math.hypot(run.px - o.x, run.py - o.y) < 34) ?? null;
 }
 export function rollBlessings(run: Run) {
+  run.log.events.push([run.tick, 3, 0]);
   return run.rng.shuffle([...BLESSINGS]).slice(0, 3);
 }
-export function useShrine(run: Run, o: Objective, b: Blessing) {
+export function useShrine(run: Run, o: Objective, b: Blessing, index = -1) {
   if (run.keys <= 0 || o.used) return false;
+  run.log.events.push([run.tick, 4, index]);
   run.keys--;
   o.used = true;
   o.done = true;

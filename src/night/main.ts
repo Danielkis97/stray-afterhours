@@ -397,7 +397,7 @@ function openShrine() {
 function chooseBlessing(i: number) {
   if (!run) return;
   const o = nearShrine(run);
-  if (o && blessings[i]) { useShrine(run, o, blessings[i]); toast(`${blessings[i].name.toUpperCase()}`); }
+  if (o && blessings[i]) { useShrine(run, o, blessings[i], i); toast(`${blessings[i].name.toUpperCase()}`); }
   run.phase = "play";
   closeOverlay();
 }
@@ -506,6 +506,19 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 
+// Dev check: replays the current run from its recorded inputs and compares the outcome.
+function replayCheck() {
+  if (!run) return null;
+  const live = run.result("in_progress");
+  let shrineChoices: Blessing[] = [];
+  const rep = Run.replay(run.species, run.startGear, run.seed, run.heat, live.log, {
+    openShrine: (r) => { shrineChoices = rollBlessings(r); },
+    pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
+  }).result("in_progress");
+  const keys = ["wave", "kills", "score", "level", "ticks"] as const;
+  return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
+}
+
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
@@ -542,5 +555,5 @@ function frame(now: number) {
   renderClass();
   renderDaily();
   requestAnimationFrame(frame);
-  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input };
+  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input, replayCheck };
 })();

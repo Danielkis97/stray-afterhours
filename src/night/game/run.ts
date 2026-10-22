@@ -20,6 +20,16 @@ export type Stats = {
   regen: number; crit: number; multi: number; duration: number; xp: number; dashCd: number; knock: number;
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
+// Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
+export const CONTENT_VERSION = "ns-0.9.0";
+// Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
+// plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick.
+export type RunLog = { inputs: number[]; events: [number, number, number][] };
+export type RunResult = {
+  contentVersion: string; seed: number; species: Species; heat: number;
+  outcome: "extracted" | "died" | "abandoned" | "in_progress";
+  wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
+};
 export const MAX_SKILLS = 6;
 export const MAX_PASSIVES = 6;
 export const MAX_EVOS = 2;
@@ -40,6 +50,9 @@ export class Run {
   readonly flow: FlowField;
   readonly cls: ClassDef;
   readonly species: Species;
+  readonly startGear: Partial<Record<Slot, Item>>;
+  tick = 0;
+  log: RunLog = { inputs: [], events: [] };
   sound: Sound | null = null;
   onEvent: (kind: string, text: string, data?: unknown) => void = () => {};
 
@@ -124,6 +137,7 @@ export class Run {
     this.species = species;
     this.cls = CLASSES[species];
     this.gear = { ...gear };
+    this.startGear = { ...gear };
     this.heat = heat;
     this.px = this.map.spawn.x;
     this.py = this.map.spawn.y;
@@ -405,7 +419,7 @@ export class Run {
       const near = this.pickups.find((p) => p.kind === "xp" && Math.abs(p.x - x) < 60 && Math.abs(p.y - y) < 60);
       if (near) { near.v += v; return; }
     }
-    const a = Math.random() * Math.PI * 2;
+    const a = this.rng.next() * Math.PI * 2;
     this.pickups.push({ kind, x, y, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 20, v, age: 0, pulled: false });
   }
   heal(n: number) {
@@ -479,6 +493,7 @@ export class Run {
   }
   reroll() {
     if (this.rerolls <= 0 || this.phase !== "levelup") return false;
+    this.log.events.push([this.tick, 2, 0]);
     this.rerolls--;
     this.choices = this.rollChoices();
     return true;
@@ -486,6 +501,7 @@ export class Run {
   choose(i: number) {
     const c = this.choices[i];
     if (!c || this.phase !== "levelup") return;
+    this.log.events.push([this.tick, 1, i]);
     if (c.type === "skill") {
       const s = this.skill(c.id);
       if (s) { s.level = c.level; if (c.evo) { s.evo = true; this.evos++; this.onEvent("toast", `EVOLVED: ${SKILLS[c.id].evo.name.toUpperCase()}`); } }
@@ -604,6 +620,11 @@ export class Run {
   // ------------------------------------------------------------ main step
   step(dt: number, mx: number, my: number, dash: boolean) {
     if (this.phase !== "play") return;
+    // Quantize and record input so a replay feeds the simulation exactly the same values.
+    const qx = Math.max(-127, Math.min(127, Math.round(mx * 127))), qy = Math.max(-127, Math.min(127, Math.round(my * 127)));
+    this.log.inputs.push(qx, qy, dash ? 1 : 0);
+    this.tick++;
+    mx = qx / 127; my = qy / 127;
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.15; }
     this.time += dt;
     this.waveT += dt;
@@ -970,6 +991,30 @@ export class Run {
   }
 
   districtName() { return DISTRICT_NAMES[this.district]; }
+  result(outcome: RunResult["outcome"]): RunResult {
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, species: this.species, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+  }
+  // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
+  static replay(species: Species, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }): Run {
+    const r = new Run(species, gear, seed, heat);
+    const ticks = log.inputs.length / 3;
+    let ev = 0;
+    const STEP = 1 / 60;
+    for (let t = 0; t <= ticks; t++) {
+      while (ev < log.events.length && log.events[ev][0] === t) {
+        const [, type, value] = log.events[ev++];
+        if (type === 1) r.choose(value);
+        else if (type === 2) r.reroll();
+        else if (type === 3) hooks.openShrine(r);
+        else if (type === 4) hooks.pickShrine(r, value);
+      }
+      if (t === ticks) break;
+      // Shrine menus pause the run; replay resumes them the same way the UI did.
+      if (r.phase === "paused") r.phase = "play";
+      r.step(STEP, log.inputs[t * 3] / 127, log.inputs[t * 3 + 1] / 127, log.inputs[t * 3 + 2] === 1);
+    }
+    return r;
+  }
   sectionOf(x: number, y: number) {
     const sx = Math.max(0, Math.min(SECTIONS - 1, Math.floor(x / SECTION_PX))), sy = Math.max(0, Math.min(SECTIONS - 1, Math.floor(y / SECTION_PX)));
     return sy * SECTIONS + sx;

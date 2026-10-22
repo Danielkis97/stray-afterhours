@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "pixel.spec.ts",
-  timeout: 45_000,
+  testMatch: ["pixel.spec.ts", "night.spec.ts"],
+  timeout: 90_000,
   workers: 1,
   fullyParallel: false,
   use: {

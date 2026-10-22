@@ -165,7 +165,7 @@ export function updateSkills(run: Run, dt: number) {
               if (e) {
                 s.data[i + 3] = 0.16;
                 const dx = e.x - s.data[i], dy = e.y - e.r - (s.data[i + 1] - 12), d = Math.hypot(dx, dy) || 1;
-                shot(run, "seed", s.data[i], s.data[i + 1] - 12, dx / d + (Math.random() - 0.5) * 0.1, dy / d, 360, dmg, null, { r: 3, life: 0.8 });
+                shot(run, "seed", s.data[i], s.data[i + 1] - 12, dx / d + (run.rng.next() - 0.5) * 0.1, dy / d, 360, dmg, null, { r: 3, life: 0.8 });
               }
             }
           }
@@ -180,7 +180,7 @@ export function updateSkills(run: Run, dt: number) {
         const t = toward(run, target);
         const spread = s.level >= 3 ? 1 + Math.floor((s.level - 1) / 2) + st.multi : 1 + st.multi;
         for (let i = 0; i < spread; i++) {
-          const a = Math.atan2(t.y, t.x) + (i - (spread - 1) / 2) * 0.12 + (Math.random() - 0.5) * 0.08;
+          const a = Math.atan2(t.y, t.x) + (i - (spread - 1) / 2) * 0.12 + (run.rng.next() - 0.5) * 0.08;
           shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
         }
         run.sound?.play("shot");

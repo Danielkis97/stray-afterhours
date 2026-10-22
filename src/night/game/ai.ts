@@ -105,7 +105,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       e.face = px > e.x ? 1 : -1;
       e.tell = e.cd < 0.35;
       if (e.cd <= 0 && dist < 220) {
-        e.cd = 2.6 + Math.random();
+        e.cd = 2.6 + run.rng.next();
         enemyLob(run, "bottle", e.x, e.y - 20, px + run.rng.range(-10, 10), py + run.rng.range(-8, 8), e.def.damage, 22, 0.95);
       }
       break;
@@ -284,7 +284,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       e.tell = e.cd < 0.5;
       if (e.cd <= 0) {
         e.cd = 5;
-        for (let i = 0; i < 3 + Math.floor(run.wave / 8); i++) { const a = Math.random() * Math.PI * 2; run.addEnemy(run.wave > 12 ? "plaguerat" : "rat", e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 14); }
+        for (let i = 0; i < 3 + Math.floor(run.wave / 8); i++) { const a = run.rng.next() * Math.PI * 2; run.addEnemy(run.wave > 12 ? "plaguerat" : "rat", e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 14); }
         run.burst(e.x, e.y - 14, "#8cf05a", 12, 60, "spark");
       }
       if (dist < 60 && e.state === 0) {
