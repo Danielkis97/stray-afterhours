@@ -3,7 +3,7 @@ import { propSprite } from "../gfx/props";
 import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import { foeSprite } from "../gfx/enemies";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite } from "../gfx/fx";
-import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave } from "../gfx/vfx";
+import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
@@ -50,10 +50,34 @@ export class RunView {
       ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.7);
       c.globalAlpha = 0.5 * fade;
       ellipse(c, X(z.x), Y(z.y), z.r * 0.6, z.r * 0.42);
-      if (z.kind === "cloud" || z.kind === "acid") {
-        c.globalAlpha = 0.35 * fade;
-        c.fillStyle = "#b8ff8a";
-        for (let i = 0; i < 3; i++) ellipse(c, X(z.x + Math.sin(this.t * 2 + i * 2) * z.r * 0.4), Y(z.y - 3 + Math.cos(this.t * 2.3 + i) * z.r * 0.25), z.r * 0.35, z.r * 0.25);
+      c.globalAlpha = 1;
+    }
+    // Animated flames and puffs, drawn as a second pass so they sit above all floor tint.
+    for (const z of run.zones) {
+      if (!r.onScreen(z.x, z.y, z.r + 16)) continue;
+      const fade = Math.min(1, (z.life - z.t) * 2.5, z.t * 8);
+      const seedBase = Math.floor(z.x * 7 + z.y * 13);
+      if (z.kind === "fire" || z.kind === "lava") {
+        const n = Math.max(1, Math.min(14, Math.round((z.r * z.r) / 70)));
+        const kind = z.evo ? "hell" : "fire";
+        c.globalAlpha = fade;
+        for (let i = 0; i < n; i++) {
+          const a = ((seedBase + i * 2.39996) % (Math.PI * 2)), d = Math.sqrt(((seedBase * (i + 3)) % 97) / 97) * z.r * 0.75;
+          const fx = z.x + Math.cos(a) * d, fy = z.y + Math.sin(a) * d * 0.7;
+          const img = flame(Math.floor(this.t * 12 + i * 1.7), kind), k = 0.7 + (i % 3) * 0.2 + (z.evo ? 0.3 : 0);
+          c.drawImage(img, X(fx - img.width * k / 2), Y(fy - img.height * k), img.width * k, img.height * k);
+        }
+      } else if (z.kind === "cloud" || z.kind === "acid") {
+        const n = Math.max(2, Math.min(8, Math.round(z.r / 5)));
+        c.globalAlpha = 0.55 * fade;
+        for (let i = 0; i < n; i++) {
+          const a = this.t * 1.5 + i * 2.1, d = z.r * 0.45;
+          const img = puff(z.kind === "acid" ? "#6ad83a" : "#a8ff6a", i + Math.floor(this.t * 3));
+          c.drawImage(img, X(z.x + Math.cos(a) * d - 7), Y(z.y + Math.sin(a) * d * 0.6 - 9 - (z.t * 6) % 4));
+        }
+      } else if (z.kind === "frost") {
+        c.globalAlpha = fade;
+        for (let i = 0; i < 4; i++) { const img = snowflake(); c.drawImage(img, X(z.x + Math.cos(this.t * 2 + i * 1.6) * z.r * 0.6 - 3), Y(z.y + Math.sin(this.t * 2 + i * 1.6) * z.r * 0.4 - 3)); }
       }
       c.globalAlpha = 1;
     }
@@ -157,13 +181,22 @@ export class RunView {
       c.restore();
     }
     for (const sk of run.skills) {
-      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 5), Y(sk.data[i + 1] - 5)); }
+      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"), k = 1 + sk.level * 0.14 + (sk.evo ? 0.4 : 0); c.drawImage(img, X(sk.data[i] - 5 * k), Y(sk.data[i + 1] - 5 * k), 10 * k, 10 * k); }
       if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
-        c.globalAlpha = 0.16 + Math.sin(this.t * 4) * 0.04;
-        c.fillStyle = "#7ad8ff";
-        ellipse(c, X(run.px), Y(run.py - 2), sk.data[0], sk.data[0] * 0.7);
+        const rad = sk.data[0];
+        c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
+        c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
+        ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);
+        c.globalAlpha = 0.6;
+        c.strokeStyle = "#e8faff";
+        c.lineWidth = 1;
+        c.beginPath(); c.ellipse(X(run.px), Y(run.py - 2), rad, rad * 0.7, 0, 0, Math.PI * 2); c.stroke();
+        // Orbiting snowflakes, more per level.
+        c.globalAlpha = 0.9;
+        const n = 3 + sk.level * 2 + (sk.evo ? 6 : 0);
+        for (let i = 0; i < n; i++) { const a = this.t * (1.2 + (i % 3) * 0.3) + (i / n) * Math.PI * 2, d = rad * (0.55 + (i % 4) * 0.13); c.drawImage(snowflake(), X(run.px + Math.cos(a) * d - 3), Y(run.py - 2 + Math.sin(a) * d * 0.7 - 3)); }
         c.globalAlpha = 1;
       }
     }
@@ -223,15 +256,28 @@ export class RunView {
     }
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
-      c.globalAlpha = a;
-      c.strokeStyle = b.color;
-      c.lineWidth = b.width + 2;
+      // Jagged beams are re-zigzagged every frame so lightning crackles.
+      const pts: { x: number; y: number }[] = [];
+      if (b.jag) {
+        for (let i = 0; i + 1 < b.pts.length; i++) {
+          const p0 = b.pts[i], p1 = b.pts[i + 1], len = Math.hypot(p1.x - p0.x, p1.y - p0.y), n = Math.max(2, Math.round(len / 9));
+          const nx = -(p1.y - p0.y) / (len || 1), ny = (p1.x - p0.x) / (len || 1);
+          for (let k = 0; k < n; k++) { const t = k / n, off = k === 0 ? 0 : (Math.random() - 0.5) * b.jag * 2; pts.push({ x: p0.x + (p1.x - p0.x) * t + nx * off, y: p0.y + (p1.y - p0.y) * t + ny * off }); }
+        }
+        pts.push(b.pts[b.pts.length - 1]);
+      } else pts.push(...b.pts);
+      const color = b.rainbow ? `hsl(${(this.t * 360 + b.width * 40) % 360} 100% 65%)` : b.color;
       c.lineCap = "round";
-      c.beginPath();
-      b.pts.forEach((p, i) => (i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))));
+      c.lineJoin = "round";
+      c.globalAlpha = a * 0.35;
+      c.strokeStyle = color;
+      c.lineWidth = b.width * 3 + 4;
+      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y)))); c.stroke();
+      c.globalAlpha = a;
+      c.lineWidth = b.width + 2;
       c.stroke();
       c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1, b.width - 2);
+      c.lineWidth = Math.max(1, b.width * 0.45);
       c.stroke();
     }
     c.globalAlpha = 1;

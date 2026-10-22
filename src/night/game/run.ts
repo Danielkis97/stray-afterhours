@@ -736,6 +736,8 @@ export class Run {
       }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
+      // High-level player projectiles leave a glowing trail.
+      if (!s.hostile && ((s.bounce ?? 0) >= 5 || s.evo) && Math.random() < 0.6) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, max: 0.25, color: s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", size: 1, kind: "glow" });
       if (s.hostile) {
         if (Math.hypot(s.x - this.px, s.y - (this.py - 10)) < s.r + 7) {
           if (s.kind === "net") { if (this.dashT <= 0) { this.root = 1.2; this.onEvent("toast", "NETTED!"); } }
@@ -765,7 +767,7 @@ export class Run {
   private onShotHit(s: Shot, e: Enemy) {
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
-    if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
+    if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); this.fireworkBurst(s.x, s.y, s.evo ? 40 : 22); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
     if (s.kind === "orb") {
       s.life = 0;
       const r = (s.evo ? 30 : 22) * this.stats.area * (1 + (s.bounce ?? 0) * 0.08);
@@ -790,6 +792,8 @@ export class Run {
       freeze: s.kind === "shard" && s.evo ? 0.5 : 0,
       poison: s.el === "toxic" ? s.damage * 0.25 : 0,
     });
+    if (s.kind === "shard") this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#9ae8ff", size: s.evo ? 14 : 8, kind: "boom", el: "frost" });
+    if (s.kind === "bolt" && (s.bounce ?? 0) >= 4) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#c39bff", size: s.evo ? 14 : 8, kind: "boom", el: "volt" });
     if (s.kind === "frisbee" && s.evo) {
       const n = this.nearest(e.x, e.y, 140, s.hit, false);
       if (n) { const dx = n.x - s.x, dy = n.y - n.r - s.y, l = Math.hypot(dx, dy) || 1; s.vx = (dx / l) * 280; s.vy = (dy / l) * 280; }
@@ -798,6 +802,15 @@ export class Run {
     }
     if (s.kind === "frisbee") return;
     if (s.pierce-- <= 0) s.life = 0;
+  }
+  // Multi-coloured firework sparks; purely cosmetic.
+  fireworkBurst(x: number, y: number, n: number) {
+    if (this.particles.length > 900) return;
+    const hue = Math.random() * 360;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, sp = 90 + Math.random() * 60;
+      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, life: 0.7, max: 0.7, color: `hsl(${(hue + (i % 3) * 120) % 360} 100% 70%)`, size: 2, kind: "spark", grav: 60 });
+    }
   }
   duckPop(s: Shot) {
     if (s.life < -1) return;

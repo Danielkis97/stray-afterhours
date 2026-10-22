@@ -56,12 +56,12 @@ export function boomFrames(el: string, radius: number): HTMLCanvasElement[] {
 }
 
 const spr = new Map<string, HTMLCanvasElement>();
-function make(key: string, w: number, h: number, paint: (p: Pix) => void) {
+function make(key: string, w: number, h: number, paint: (p: Pix) => void, outline = true) {
   const hit = spr.get(key);
   if (hit) return hit;
   const p = new Pix(w, h);
   paint(p);
-  p.outline("#16121f");
+  if (outline) p.outline("#16121f");
   const c = p.canvas();
   spr.set(key, c);
   return c;
@@ -118,4 +118,27 @@ export function bladeWave() {
       p.hline(4 + x - 2, i, 3 + Math.round(Math.sin(t * Math.PI) * 3), i % 5 ? "#d8f0ff" : "#ffffff");
     }
   });
+}
+
+// Three-frame flickering flame; "hell" is the white-blue evolution fire, "toxic" is green.
+export function flame(frame: number, kind: "fire" | "hell" | "toxic" = "fire") {
+  const pal = kind === "hell" ? ["#ffffff", "#ffe0f8", "#ff4fd8", "#8a2ad8"] : kind === "toxic" ? ["#f0ffd0", "#b8ff6a", "#5ad83a", "#2a7a2a"] : ["#fff6c0", "#ffd25c", "#ff8a2a", "#d8401a"];
+  const f = frame % 3;
+  return make(`flame${kind}${f}`, 10, 16, (p) => {
+    const sway = [0, 1, -1][f];
+    p.poly([[1, 15], [9, 15], [8 + sway, 8], [5 + sway, 1 + f], [2 + sway, 8]], pal[3]);
+    p.poly([[2, 15], [8, 15], [7 + sway, 9], [5 + sway, 4 + f], [3 + sway, 9]], pal[2]);
+    p.poly([[3, 15], [7, 15], [6 + sway, 11], [5 + sway, 7 + f], [4 + sway, 11]], pal[1]);
+    p.rect(4, 13, 2, 2, pal[0]);
+  });
+}
+export function snowflake() {
+  return make("flake", 7, 7, (p) => { p.hline(0, 3, 7, "#e8faff"); p.vline(3, 0, 7, "#e8faff"); p.set(1, 1, "#9ae8ff"); p.set(5, 1, "#9ae8ff"); p.set(1, 5, "#9ae8ff"); p.set(5, 5, "#9ae8ff"); p.set(3, 3, "#ffffff"); });
+}
+export function puff(color: string, frame: number) {
+  return make(`puff${color}${frame % 2}`, 14, 12, (p) => {
+    p.ball(5, 7, 4.5, 4, color, "#ffffff", "#00000000");
+    p.ball(9, 6, 4, 3.5 + (frame % 2) * 0.5, color, "#ffffff", "#00000000");
+    p.ball(7, 4, 3, 3, color, "#ffffff", "#00000000");
+  }, false);
 }

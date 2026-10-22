@@ -208,7 +208,7 @@ export function updateSkills(run: Run, dt: number) {
         for (let i = 0; i < count; i++) {
           const target = run.randomNear(px, py, 260) ?? first;
           const a = -Math.PI / 2 + (i - (count - 1) / 2) * 0.5;
-          shot(run, "rocket", px, py - 4, Math.cos(a), Math.sin(a), 80, dmg, "fire", { target, life: 3, r: 4, evo });
+          shot(run, "rocket", px, py - 4, Math.cos(a), Math.sin(a), 80, dmg, "fire", { target, life: 3, r: 4, evo, bounce: s.level });
         }
         break;
       }
@@ -227,12 +227,12 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         if (evo) {
           const n = 16 + st.multi * 2;
-          for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + s.t; shot(run, "shard", px, py, Math.cos(a), Math.sin(a), 230, dmg, "frost", { pierce: 2, evo: true }); }
+          for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + s.t; shot(run, "shard", px, py, Math.cos(a), Math.sin(a), 230, dmg, "frost", { pierce: 2, evo: true, bounce: 6 }); }
           break;
         }
         const t = toward(run, target!);
         const base = Math.atan2(t.y, t.x), n = 2 + s.level + st.multi;
-        for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.14; shot(run, "shard", px, py, Math.cos(a), Math.sin(a), 240, dmg, "frost", { pierce: 1 }); }
+        for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.14; shot(run, "shard", px, py, Math.cos(a), Math.sin(a), 240, dmg, "frost", { pierce: 1, bounce: s.level }); }
         break;
       }
       case "coldshoulder": {
@@ -283,11 +283,12 @@ export function updateSkills(run: Run, dt: number) {
             seen.add(cur.id);
             pts.push({ x: cur.x, y: cur.y - cur.r });
             run.dealDamage(cur, dmg, "volt", { knock: 20, kx: 0, ky: 0, burn: 0 });
+            run.particles.push({ x: cur.x, y: cur.y - cur.r, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#c39bff", size: 8 + s.level * 2 + (evo ? 8 : 0), kind: "boom", el: "volt" });
             const nxt = run.nearest(cur.x, cur.y, 95 * st.area, seen, false);
             if (evo && nxt && run.rng.chance(0.35) && left > 1) chain({ x: cur.x, y: cur.y - cur.r }, nxt, Math.floor(left / 2), new Set(seen));
             cur = nxt;
           }
-          run.beams.push({ pts, life: 0.22, max: 0.22, color: ELEMENT_COLOR.volt, width: 2 });
+          run.beams.push({ pts, life: 0.24, max: 0.24, color: evo ? "#e8d8ff" : ELEMENT_COLOR.volt, width: 1 + s.level * 0.5 + (evo ? 2 : 0), jag: 4 + s.level + (evo ? 4 : 0) });
           pts = [];
         };
         chain({ x: px, y: py }, first, jumps, new Set());
@@ -305,7 +306,8 @@ export function updateSkills(run: Run, dt: number) {
           for (let b = 0; b < beams; b++) {
             const a = s.data[1] + (b * Math.PI * 2) / beams;
             const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
-            run.beams.push({ pts: [{ x: px, y: py }, { x: ex, y: ey }], life: dt * 1.5, max: dt * 1.5, color: "#ff4fd8", width: 5 });
+            run.beams.push({ pts: [{ x: px, y: py }, { x: ex, y: ey }], life: dt * 1.5, max: dt * 1.5, color: "#ff4fd8", width: 3 + s.level * 1.2 + (evo ? 3 : 0), rainbow: evo });
+            if (Math.random() < 0.5) run.particles.push({ x: ex, y: ey, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.3, max: 0.3, color: evo ? `hsl(${Math.random() * 360} 100% 70%)` : "#ff9ae8", size: 2, kind: "spark" });
             if (s.data[3] <= 0) {
               run.eachEnemyNear((px + ex) / 2, (py + ey) / 2, len / 2 + 20, (e) => {
                 const ux = Math.cos(a), uy = Math.sin(a), rx = e.x - px, ry = e.y - e.r - py;
@@ -346,14 +348,14 @@ export function updateSkills(run: Run, dt: number) {
           if (!fire) continue;
           const e = run.nearest(dx, dy, 90 * st.area);
           if (!e) continue;
-          run.beams.push({ pts: [{ x: dx, y: dy }, { x: (dx + e.x) / 2 + (Math.random() - 0.5) * 10, y: (dy + e.y - e.r) / 2 }, { x: e.x, y: e.y - e.r }], life: 0.12, max: 0.12, color: ELEMENT_COLOR.volt, width: 1 });
+          run.beams.push({ pts: [{ x: dx, y: dy }, { x: e.x, y: e.y - e.r }], life: 0.14, max: 0.14, color: ELEMENT_COLOR.volt, width: 1 + s.level * 0.3, jag: 3 + s.level });
           run.dealDamage(e, dmg, "volt", { knock: 10, kx: 0, ky: 0 });
         }
         if (fire && pos.length) run.sound?.play("zap");
         if (evo && fire)
           for (let i = 0; i < pos.length; i++) {
             const a = pos[i], b = pos[(i + 1) % pos.length];
-            run.beams.push({ pts: [a, b], life: 0.15, max: 0.15, color: "#e8d8ff", width: 1 });
+            run.beams.push({ pts: [a, b], life: 0.15, max: 0.15, color: "#e8d8ff", width: 2, jag: 5 });
             run.eachEnemyNear((a.x + b.x) / 2, (a.y + b.y) / 2, 40, (e) => {
               const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
               const rx = e.x - a.x, ry = e.y - e.r - a.y, along = rx * ux + ry * uy;
@@ -408,7 +410,7 @@ export function updateSkills(run: Run, dt: number) {
         const base = Math.atan2(t.y, t.x);
         for (let i = 0; i < count; i++) {
           const a = base + (i - (count - 1) / 2) * 0.45;
-          shot(run, "frisbee", px, py, Math.cos(a), Math.sin(a), 250, dmg, "toxic", { pierce: 999, life: evo ? 5 : 2.2, r: 7, evo });
+          shot(run, "frisbee", px, py, Math.cos(a), Math.sin(a), 250, dmg, "toxic", { pierce: 999, life: evo ? 5 : 2.2, r: 7 + s.level, evo, bounce: s.level + (evo ? 2 : 0) });
         }
         break;
       }

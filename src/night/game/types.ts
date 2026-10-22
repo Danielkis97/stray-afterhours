@@ -94,7 +94,7 @@ export type Particle = {
   big?: boolean;
 };
 
-export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number };
+export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean };
 
 export type Item = {
   id: string;
