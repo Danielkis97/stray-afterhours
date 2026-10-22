@@ -77,6 +77,7 @@ export type Profile = {
   kills: number;
   characters: Character[];
   activeCharacter: string | null;
+  unseen: number; // items secured since the locker was last opened
 };
 
 // ---------------------------------------------------------------- unlocks
@@ -107,7 +108,7 @@ const KEY = "stray-night-profile-v3";
 const LEGACY_KEYS = ["stray-night-profile-v2"];
 export const DAILY_RUNS = 3;
 const localId = () => `local-${Math.floor(Math.random() * 1e12).toString(36)}`;
-const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0, characters: [], activeCharacter: null });
+const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0, characters: [], activeCharacter: null, unseen: 0 });
 
 // Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile.
 export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): void };

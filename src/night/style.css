@@ -290,3 +290,5 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hub-actions .btn { font-size: 17px; padding: 8px 14px; }
 .hub-prompt { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 10px 16px; font-size: 14px; }
 .hub-help { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+.found.lost .item { opacity: .45; filter: grayscale(.8); text-decoration: line-through; }

@@ -13,7 +13,12 @@ import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 
-export type Phase = "play" | "levelup" | "paused" | "dead" | "victory";
+export type Phase = "play" | "levelup" | "paused" | "dead" | "victory" | "extracted";
+// Extraction van: appears after each 5-wave block, stays for a while; standing in its zone extracts.
+export const EXFIL_WINDOW = 45;
+export const EXFIL_CHANNEL = 3;
+export const EXFIL_RADIUS = 34;
+export type Exfil = { x: number; y: number; left: number; channel: number };
 export type Stats = {
   maxHp: number; speed: number; damage: number; haste: number; area: number; pickup: number; luck: number; armor: number;
   regen: number; crit: number; multi: number; duration: number; xp: number; dashCd: number; knock: number;
@@ -106,6 +111,8 @@ export class Run {
   boss: Enemy | null = null;
   waveDef: WaveDef = waveDef(0);
   eventT = -1;
+  exfil: Exfil | null = null;
+  abandoned = false;
   goldT = 0;
   choices: Choice[] = [];
   rerolls = 2;
@@ -210,6 +217,12 @@ export class Run {
     this.goldT = this.rng.chance(0.4 + this.stats.luck * 0.3) ? this.rng.range(12, 50) : -1;
     // Swarm events from wave 4 on, roughly every other wave.
     this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
+    // Start of waves 6, 11, 16, ...: offer extraction.
+    if (i > 0 && i % 5 === 0) {
+      const p = this.spawnPoint(-150);
+      this.exfil = { x: p.x, y: p.y, left: EXFIL_WINDOW, channel: 0 };
+      this.onEvent("exfil", "");
+    }
   }
   spawnBoss(kind: EnemyKind, tier = 0) {
     const p = this.spawnPoint(30);
@@ -639,6 +652,20 @@ export class Run {
       this.onEvent("toast", "A GOLDEN RAT IS NEAR. CATCH IT!");
     }
     this.spawnTick(dt);
+    if (this.exfil) {
+      const x = this.exfil;
+      x.left -= dt;
+      const inside = Math.hypot(this.px - x.x, (this.py - x.y) * 1.3) < EXFIL_RADIUS;
+      x.channel = inside ? x.channel + dt : Math.max(0, x.channel - dt * 2);
+      if (x.channel >= EXFIL_CHANNEL) {
+        this.phase = "extracted";
+        this.score += 2000 * this.heat;
+        this.sound?.play("chest");
+        this.onEvent("extracted", "");
+        return;
+      }
+      if (x.left <= 0) { this.exfil = null; this.onEvent("toast", "THE VAN LEFT WITHOUT YOU"); }
+    }
 
     // Player movement.
     this.iframes -= dt; this.hurtT -= dt; this.dashCd -= dt; this.castT -= dt; this.root -= dt;

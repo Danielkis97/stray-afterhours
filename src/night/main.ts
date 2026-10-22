@@ -11,7 +11,7 @@ import { openCreator } from "./ui/creator";
 import { Hub } from "./game/hub";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
-import { Run, SECTIONS } from "./game/run";
+import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
 import { RunView } from "./game/render";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
@@ -194,13 +194,20 @@ function startRun() {
   toast("SURVIVE THE NIGHT", true);
   renderSkills();
 }
+// Ends the expedition. Only an extraction secures the run bag; death or abandoning loses it.
+// Progress (best wave, bosses, kills, unlocks) and score pay always count.
 function endRun() {
-  if (!run) return;
+  if (!run) return { secured: false, pay: 0, carried: 0 };
   profile = loadProfile();
-  for (const it of run.found) profile.stash.push(it);
-  // Auto-equip what the run equipped.
-  for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
-  const earned = Math.round(run.caps + run.score / 500);
+  const secured = run.phase === "extracted";
+  const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
+  if (secured) {
+    for (const it of run.found) { it.state = "stash"; profile.stash.push(it); }
+    for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
+    profile.caps += carried;
+    profile.unseen += run.found.length;
+  }
+  const earned = pay;
   profile.caps += earned;
   profile.runs++;
   if (run.phase === "victory") profile.wins++;
@@ -210,7 +217,7 @@ function endRun() {
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
   freshUnlocks = checkUnlocks(profile);
   saveProfile(profile);
-  return earned;
+  return { secured, pay, carried };
 }
 function leaveRun() {
   run = null;
@@ -233,6 +240,7 @@ function enterHub(arrive = false) {
   $("lobby").classList.add("hidden");
   $("hubhud").classList.remove("hidden");
   $("hub-name").textContent = ch.name;
+  renderLockerBadge();
 }
 // Expedition prep: the class and loadout screen, opened from the portal.
 function enterPrep() {
@@ -258,7 +266,8 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "levelup") openLevelUp();
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
-  if (kind === "dead" || kind === "victory") setTimeout(openEnd, 900);
+  if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : 900);
+  if (kind === "exfil") toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s`, true);
 }
 
 // ---------------------------------------------------------------- HUD
@@ -308,7 +317,7 @@ function updateHud(now: number) {
   $("lvl").textContent = String(run.level);
   $("wave").textContent = `WAVE ${run.wave + 1}`;
   $("time").textContent = clock(run.time);
-  $("wave-left").textContent = (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
+  $("wave-left").textContent = run.exfil ? `VAN LEAVES IN ${Math.max(0, Math.ceil(run.exfil.left))}s` : (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
   $("district").textContent = run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
@@ -358,6 +367,7 @@ function drawMinimap() {
     dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 5 : 3);
   }
   for (const p of run.pickups) if ((p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") && run.isRevealed(p.x, p.y)) dot(p.x, p.y, "#7ad8ff", 2);
+  if (run.exfil) dot(run.exfil.x, run.exfil.y, "#5af0a0", 6);
   for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 5);
   c.strokeStyle = "#ffffff55";
   c.strokeRect(Math.round((renderer.ox) * k) + 0.5, Math.round(renderer.oy * k) + 0.5, Math.round(renderer.w * k), Math.round(renderer.h * k));
@@ -421,12 +431,12 @@ function openPause() {
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
-    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Bank loot &amp; leave</button></div>
+    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div>`, "pause");
   $("resume").onclick = resume;
   $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
-  $("quit").onclick = () => { if (!run) return; run.phase = "dead"; openEnd(); };
+  $("quit").onclick = () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); };
 }
 function resume() {
   if (!run || run.phase !== "paused") return;
@@ -452,16 +462,16 @@ function chooseBlessing(i: number) {
 }
 function openEnd() {
   if (!run || overlayMode === "end") return;
-  const won = run.phase === "victory";
   const r = run;
-  const earned = endRun();
-  overlay(`<div style="max-width:760px"><div class="eyebrow">${won ? "THE CHAMPION FELL" : "THE NIGHT CAUGHT UP"}</div><h2>${won ? "You own the city." : "Not your last life."}</h2>
+  const { secured, pay, carried } = endRun();
+  const died = r.phase === "dead" && !r.abandoned;
+  overlay(`<div style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
-    <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS EARNED</small><b>${earned}</b></div><div><small>ITEMS</small><b>${r.found.length}</b></div></div>
+    <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    <div class="found">${r.found.map(itemHtml).join("")}</div>
-    <div class="modal-actions"><button class="btn primary" id="again">${runsLeft(profile) ? "Run it back" : "Daily runs used"}</button><button class="btn" id="home">Back to the street</button></div>
-    <p class="fine">Items are saved to your local stash and equipped automatically when they are better. Scores and items are not verified on-chain yet.</p></div>`, "end");
+    <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
+    <div class="modal-actions"><button class="btn primary" id="home">Return to the Undercity</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. Extraction vans arrive after every fifth wave.`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
   $("again").onclick = () => { leaveRun(); startRun(); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -471,6 +481,7 @@ function itemHtml(i: Item) {
 }
 function openStash(filter?: Slot) {
   profile = loadProfile();
+  if (profile.unseen) { profile.unseen = 0; saveProfile(profile); renderLockerBadge(); }
   const items = [...profile.stash].reverse().filter((i) => !filter || i.slot === filter);
   overlay(`<div style="width:min(980px,96vw)"><div class="eyebrow">YOUR STASH · ${profile.stash.length} ITEMS · ${profile.caps} CAPS</div><h2>Gear up.</h2>
     <div class="modal-actions" style="margin:0 0 12px">${["all", ...SLOTS].map((s) => `<button class="btn" data-filter="${s}" style="font-size:15px;padding:6px 10px;${(filter ?? "all") === s ? "border-color:var(--gold)" : ""}">${s.toUpperCase()}</button>`).join("")}</div>
@@ -540,6 +551,7 @@ $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();
 $("hub-portal").onclick = enterPrep;
 $("hub-locker").onclick = () => openStash();
+function renderLockerBadge() { $("hub-locker").textContent = profile.unseen ? `Locker (${profile.unseen} new)` : "Locker"; }
 $("hub-mirror").onclick = () => openCharacter(false);
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;

@@ -122,3 +122,34 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await expect(page.locator("#hud")).toBeHidden();
   expect(errors).toEqual([]);
 });
+async function enterRunWithLoot(page: Page) {
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  await page.click("#hub-portal");
+  await page.click("#start");
+  await expect(page.locator("#hud")).toBeVisible();
+  // Give the run bag one chest's worth of loot.
+  await page.evaluate(() => { const r = window.__night.run as unknown as { openChest: (p: object) => void; px: number; py: number }; r.openChest({ kind: "chest", x: r.px, y: r.py, vx: 0, vy: 0, v: 0, age: 0, pulled: false }); });
+}
+const stashCount = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "{}").stash?.length ?? 0);
+
+test("extraction secures run loot", async ({ page }) => {
+  await enterRunWithLoot(page);
+  const before = await stashCount(page);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; exfil: { x: number; y: number }; px: number; py: number; hp: number; stats: { maxHp: number } }; r.startWave(5); r.px = r.exfil.x; r.py = r.exfil.y; });
+  // Stand in the zone; keep the bot alive while channelling.
+  await page.waitForFunction(() => { const r = window.__night.run as unknown as { phase: string; hp: number; stats: { maxHp: number }; px: number; py: number; exfil: { x: number; y: number } | null }; if (r.exfil) { r.px = r.exfil.x; r.py = r.exfil.y; } r.hp = r.stats.maxHp; return r.phase === "extracted"; }, null, { timeout: 15_000 });
+  await expect(page.locator("#overlay")).toContainText("EXTRACTED");
+  expect(await stashCount(page)).toBe(before + 1);
+  await page.click("#home");
+  await expect(page.locator("#hub-locker")).toContainText("1 new");
+});
+
+test("death loses unsecured run loot", async ({ page }) => {
+  await enterRunWithLoot(page);
+  const before = await stashCount(page);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { hurtPlayer: (d: number) => void; hp: number; iframes: number }; r.hp = 1; r.iframes = 0; r.hurtPlayer(999); });
+  await expect(page.locator("#overlay")).toContainText("UNSECURED LOOT LOST", { timeout: 5_000 });
+  expect(await stashCount(page)).toBe(before);
+});

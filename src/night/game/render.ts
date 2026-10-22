@@ -3,7 +3,8 @@ import { propSprite } from "../gfx/props";
 import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import { avatarAtlas, classLook, type Appearance } from "../gfx/avatar";
 import { foeSprite } from "../gfx/enemies";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite } from "../gfx/fx";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite } from "../gfx/fx";
+import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { buildingLights } from "../gfx/city";
@@ -84,6 +85,21 @@ export class RunView {
       }
       c.globalAlpha = 1;
     }
+    // Extraction zone with channel progress.
+    if (run.exfil) {
+      const x = run.exfil, k = x.channel / EXFIL_CHANNEL;
+      c.globalAlpha = 0.18 + Math.sin(this.t * 4) * 0.06;
+      c.fillStyle = "#5af0a0";
+      ellipse(c, X(x.x), Y(x.y), EXFIL_RADIUS, EXFIL_RADIUS / 1.3);
+      c.globalAlpha = 0.9;
+      c.strokeStyle = "#5af0a0";
+      c.lineWidth = 1;
+      c.setLineDash([3, 3]);
+      c.beginPath(); c.ellipse(X(x.x), Y(x.y), EXFIL_RADIUS, EXFIL_RADIUS / 1.3, 0, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([]);
+      if (k > 0) { c.lineWidth = 3; c.strokeStyle = "#ffffff"; c.beginPath(); c.ellipse(X(x.x), Y(x.y), EXFIL_RADIUS + 3, EXFIL_RADIUS / 1.3 + 3, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
+      c.globalAlpha = 1;
+    }
     for (const t of run.telegraphs) {
       const k = t.t / t.max;
       c.globalAlpha = 0.25 + 0.35 * k;
@@ -138,6 +154,10 @@ export class RunView {
     for (const e of run.enemies) {
       if (!r.onScreen(e.x, e.y, 90)) continue;
       list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
+    }
+    if (run.exfil) {
+      const v = run.exfil, img = vanSprite(Math.floor(this.t * 4));
+      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img, X(v.x - 22), Y(v.y - EXFIL_RADIUS * 0.55 - 31)) });
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
@@ -212,6 +232,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
@@ -375,6 +396,7 @@ export class RunView {
     const { run, r } = this;
     const c = r.ctx;
     const targets: { x: number; y: number; color: string }[] = [];
+    if (run.exfil) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
     for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
     if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
     for (const t of targets) {

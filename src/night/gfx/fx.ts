@@ -83,3 +83,16 @@ export function shrineSprite(used: boolean, f: number) {
     p.disc(15, 25, 4, gold); p.set(14, 24, "#fff0a0");
   });
 }
+
+// Extraction van, seen from above at three-quarter angle.
+export function vanSprite(frame: number) {
+  return make(`van${frame % 2}`, 44, 34, (p) => {
+    p.ellipse(22, 31, 20, 3, "#00000066");
+    p.rect(2, 8, 40, 20, "#d8dce4"); p.rect(2, 6, 40, 4, "#f0f2f6"); p.hline(2, 6, 40, "#ffffff");
+    p.rect(30, 10, 11, 8, "#2a3a52"); p.hline(30, 10, 11, "#5a7aa0");
+    p.rect(4, 12, 24, 9, "#3a8a6a"); p.rect(6, 14, 20, 5, "#5ac09a");
+    p.rect(8, 15, 3, 3, "#ffffff"); p.rect(13, 15, 3, 3, "#ffffff"); p.rect(18, 15, 3, 3, "#ffffff");
+    p.disc(10, 28, 4, "#1a1c24"); p.disc(34, 28, 4, "#1a1c24"); p.set(10, 28, "#6a6e7a"); p.set(34, 28, "#6a6e7a");
+    p.rect(16, 2, 12, 4, "#2a2e3a"); p.rect(17, 3, 4, 2, frame % 2 ? "#ff4a5a" : "#5a8aff"); p.rect(23, 3, 4, 2, frame % 2 ? "#5a8aff" : "#ff4a5a");
+  });
+}
