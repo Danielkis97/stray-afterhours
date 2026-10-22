@@ -88,6 +88,12 @@ export function icon(index: number): string {
     case 41: // abduction beam: saucer and a tractor cone
       p.poly([[8, 9], [16, 9], [21, 23], [3, 23]], "#5af0ff"); p.poly([[10, 9], [14, 9], [17, 23], [7, 23]], "#c8ffff");
       p.ellipse(12, 7, 10, 3, "#b8c0d0"); p.ellipse(12, 5, 5, 3, "#5af0a0"); p.set(6, 8, "#ffd25c"); p.set(12, 9, "#ffd25c"); p.set(18, 8, "#ffd25c"); break;
+    case 42: // wrecking fists: red boxing glove with impact lines
+      p.ball(13, 12, 7, 6, "#d8303a", "#ff7a6a", "#8a1a22"); p.rect(4, 9, 5, 8, "#f0ece0"); p.hline(4, 12, 5, "#c8c0b0");
+      p.line(20, 4, 23, 1, "#ffd25c"); p.line(21, 10, 23, 10, "#ffd25c"); p.line(20, 17, 23, 20, "#ffd25c"); break;
+    case 43: // horn charge: horns over a dust burst
+      p.ellipse(12, 19, 10, 3, "#a89070"); p.poly([[4, 14], [1, 4], [8, 10]], "#f0ece0"); p.poly([[20, 14], [23, 4], [16, 10]], "#f0ece0");
+      p.ball(12, 13, 6, 5, "#5a4038", "#7e5e52", "#3a2822"); p.disc(12, 16, 2, "#e8c04a"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);

@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  bull: { name: "Frenzy", color: "#ff3a3a", duration: 6, blurb: "Six seconds unstoppable: full rage, faster feet, and every punch is a shockwave." },
   alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
 };
 
@@ -74,6 +75,11 @@ export function startUltimate(run: Run) {
       quake(0, 260, 0.9); quake(0.45, 300, 0.9); quake(0.9, 340, 0.9); quake(1.5, 420, 1.6);
       break;
     }
+    case "bull":
+      run.rage = 1;
+      run.iframes = def.duration + 0.2;
+      run.ring(px, py - 4, 220, 420, run.ultBase, null, "#ff3a3a", { knock: 320, width: 12, stun: 0.8, big: true });
+      break;
     case "alien": {
       // A screen-sized well on the player; bosses only feel a tug.
       const z = run.spawnWell(px, py, 300, run.ultBase * 1.6, def.duration, 260, true);

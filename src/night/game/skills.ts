@@ -23,6 +23,26 @@ const toward = (run: Run, e: Enemy) => {
   return { x: dx / d, y: dy / d };
 };
 
+// Brawler punch: a short cone with impact stars instead of a blade crescent.
+function punch(run: Run, ang: number, range: number, arc: number, dmg: number, knock: number, big: boolean) {
+  const x = run.px + Math.cos(ang) * 12, y = run.py - 12 + Math.sin(ang) * 8;
+  run.particles.push({ x, y, vx: 0, vy: 0, life: big ? 0.22 : 0.12, max: big ? 0.22 : 0.12, color: run.rage > 0.5 ? "#ff3a3a" : "#ffd25c", size: big ? 30 : 18, kind: "flash" });
+  if (big) run.particles.push({ x, y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#ffffff", size: range, kind: "ring" });
+  run.sound?.play(big ? "boom" : "hit");
+  run.eachEnemyNear(run.px, run.py - 12, range + 30, (e) => {
+    const dx = e.x - run.px, dy = e.y - e.r - (run.py - 12), d = Math.hypot(dx, dy);
+    if (d > range + e.r) return;
+    let diff = Math.atan2(dy, dx) - ang;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > arc / 2 + 0.2) return;
+    run.dealDamage(e, dmg, null, { knock, kx: dx / (d || 1), ky: dy / (d || 1) - (big ? 0.4 : 0), stun: big ? 0.4 : 0, shieldPierce: 0.6 });
+    run.burst(e.x, e.y - e.r, big ? "#ffd25c" : "#ffffff", big ? 6 : 3, big ? 140 : 80, "spark");
+  });
+  run.shake = Math.min(1, run.shake + (big ? 0.25 : 0.06));
+  if (big) run.hitStop = Math.max(run.hitStop, 0.03);
+}
+
 // Melee arc: hits everything inside the wedge, with a crescent effect.
 function slash(run: Run, x: number, y: number, ang: number, arc: number, range: number, dmg: number, evo: boolean) {
   run.particles.push({ x, y, vx: 0, vy: 0, life: 0.24, max: 0.24, color: evo ? "#b8e8ff" : "#fff6e0", size: range * 1.1, kind: "slash", angle: ang, arc });
@@ -187,6 +207,40 @@ export function updateSkills(run: Run, dt: number) {
           shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
         }
         run.sound?.play("shot");
+        break;
+      }
+      // ---- bull
+      case "fists": {
+        if (s.cd > 0) break;
+        const reach = (26 + s.level * 2) * st.area;
+        const target = run.nearest(px, py, reach + 26);
+        if (!target) { s.cd = 0.06; break; }
+        s.cd = def.cooldown * st.haste;
+        const hit = (s.data[0] = (s.data[0] ?? 0) + 1) % 3;
+        const t = toward(run, target), ang = Math.atan2(t.y, t.x);
+        run.face = t.x >= 0 ? 1 : -1;
+        run.castT = 0.2;
+        punch(run, ang, hit === 0 ? reach * 1.4 : reach, hit === 0 ? 1.9 : 1.1 + (s.level >= 4 ? 0.3 : 0), dmg * (hit === 0 ? 2 : 1), hit === 0 ? 300 : 110, hit === 0);
+        if (hit === 0 && (evo || run.ultT > 0 && run.classId === "bull")) {
+          run.ring(run.px, run.py - 4, 110 * st.area, 360, dmg * 1.4, null, "#ff6a4a", { knock: 260, width: 8, stun: 0.4, big: true });
+          run.shake = Math.min(1, run.shake + 0.4);
+        }
+        break;
+      }
+      case "horncharge": {
+        if (run.dashT <= 0) { if (s.data[0]) { s.data[0] = 0; if (evo) { run.ring(run.px, run.py - 4, 120 * st.area, 380, dmg, null, "#e8d8b0", { knock: 280, width: 9, stun: 0.5, big: true }); run.rage = Math.min(1, run.rage + 0.2); } } break; }
+        s.data[0] = 1;
+        const hits = memo(s);
+        run.eachEnemyNear(run.px, run.py - 6, 26, (e) => {
+          if (Math.hypot(e.x - run.px, e.y - run.py) > 18 + e.r) return;
+          if (run.time - (hits.get(e.id) ?? -9) < 0.5) return;
+          hits.set(e.id, run.time);
+          run.dealDamage(e, dmg, null, { knock: 320, kx: run.dashX, ky: run.dashY - 0.3, stun: 0.6, shieldPierce: 0.5 });
+          run.burst(e.x, e.y - e.r, "#f0ece0", 6, 110, "spark");
+          run.shake = Math.min(1, run.shake + 0.15);
+        });
+        if (Math.random() < 0.8) run.particles.push({ x: run.px - run.dashX * 10, y: run.py, vx: -run.dashX * 30, vy: -10, life: 0.4, max: 0.4, color: "#a89070", size: 3, kind: "smoke" });
+        if (hits.size > 400) hits.clear();
         break;
       }
       // ---- alien
@@ -630,6 +684,22 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "fists": {
+      // Avatar of Rage: the normal combo, plus every punch sends a shockwave wave down the street.
+      if (s.cd > 0) return true;
+      const target = run.nearest(px, py, 200);
+      if (!target) { s.cd = 0.06; return true; }
+      s.cd = 0.32 * st.haste;
+      const hit = (s.data[0] = (s.data[0] ?? 0) + 1) % 3;
+      const t = toward(run, target), ang = Math.atan2(t.y, t.x);
+      run.face = t.x >= 0 ? 1 : -1;
+      run.castT = 0.2;
+      punch(run, ang, 40 * st.area, 1.6, dmg * (hit === 0 ? 2 : 1), hit === 0 ? 320 : 140, hit === 0);
+      const w = shot(run, "wave", run.px, run.py - 14, Math.cos(ang), Math.sin(ang), 300, dmg * 0.9, null, { pierce: 999, r: 14, life: 0.8 });
+      w.evo = true;
+      if (hit === 0) run.ring(run.px, run.py - 4, 140 * st.area, 380, dmg * 1.4, null, "#ff3a3a", { knock: 280, width: 10, stun: 0.4, big: true });
       return true;
     }
     case "singularity": {

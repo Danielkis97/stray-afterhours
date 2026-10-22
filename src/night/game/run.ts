@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.13.0";
+export const CONTENT_VERSION = "ns-0.14.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -140,6 +140,8 @@ export class Run {
   feedKills = 0;
   magnetT = 10;
   private arcanaGuard = false;
+  // Brawler rage 0..1: builds from hits taken and low health, boosts damage and lifesteal.
+  rage = 0;
   combo = 0;
   comboT = 0;
   bestCombo = 0;
@@ -216,7 +218,7 @@ export class Run {
       multi: p("multi") + this.bless.multi,
       duration: 1 + p("duration") * 0.12,
       xp: (1 + p("greed") * 0.12 + this.gearStat("xp") + (m.xp ?? 0)) * a("rushhour", 1.35),
-      dashCd: 2.2 * (1 + (m.dashCd ?? 0)),
+      dashCd: 2.2 * (1 + (m.dashCd ?? 0)) * (1 - (this.skill("horncharge")?.level ?? 0) * 0.06),
       knock: 1 + (m.knock ?? 0),
       elemental,
       burnHeal: m.burnHeal ?? 0,
@@ -356,6 +358,7 @@ export class Run {
     else if (this.has("lucky")) dmg *= 0.9;
     if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.5;
     if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.6 : 0.85;
+    if (this.rage > 0) dmg *= 1 + this.rage * 0.6;
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
@@ -379,6 +382,7 @@ export class Run {
       return amt;
     }
     e.hp -= dmg;
+    if (this.rage > 0.05) this.heal(Math.min(0.6, dmg * 0.006 * this.rage));
     if (e.def.boss && this.ultT <= 0) this.chargeUlt((Math.min(dmg, e.max) / e.max) * 0.5);
     // Flash at most every 0.12s so dense fights do not turn into white blobs.
     if (e.flash < -0.12) e.flash = 0.06;
@@ -565,6 +569,7 @@ export class Run {
     this.iframes = 0.55;
     this.hurtT = 0.25;
     this.shake = Math.min(1, this.shake + 0.35);
+    if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14);
     this.sound?.play("hurt");
     this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.8, max: 0.8, color: "#ff5a5a", size: 1, kind: "text", text: `-${d}`, big: true });
     if (src) this.burst(this.px, this.py - 12, "#ff7a7a", 6, 60);
@@ -817,6 +822,10 @@ export class Run {
     }
     this.spawnTick(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    if (this.classId === "bull") {
+      const floor = (this.skill("fists")?.level ?? 0) >= 7 || this.ultT > 0 ? 1 : this.hp < this.stats.maxHp * 0.35 ? 0.5 : 0;
+      this.rage = Math.max(floor, this.rage - dt * 0.05);
+    }
     if (this.has("magnetar") && (this.magnetT -= dt) <= 0) { this.magnetT = 10; for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; }
     if (this.exfil) {
       const x = this.exfil;
@@ -847,7 +856,7 @@ export class Run {
       const ht = this.skill("hottrail");
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
     }
-    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1);
+    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1);
     let vx = mx * speed, vy = my * speed;
     if (this.dashT > 0) {
       this.dashT -= dt;

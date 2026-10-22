@@ -64,7 +64,7 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
-for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien"]) {
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull"]) {
   test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 6);
@@ -127,6 +127,20 @@ test("graviton wells and abduction replay exactly", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("brawler rage builds from hits and horn charge replays exactly", async ({ page }) => {
+  const errors = await startRun(page, "bull");
+  await drive(page, 4);
+  const rage = await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; rage: number; iframes: number; hp: number; hurtPlayer: (d: number) => void; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; r.devSetSkill("horncharge", 6); r.iframes = 0; r.hp = 999; r.hurtPlayer(1); return r.rage; });
+  expect(rage).toBeGreaterThan(0.1);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { hp: number; stats: { maxHp: number } }; r.hp = r.stats.maxHp; });
+  // Dash a few times so the charge hits things.
+  await page.evaluate(() => { let n = 0; const id = setInterval(() => { window.__night.input.stick.x = n % 2 ? 1 : -1; dispatchEvent(new KeyboardEvent("keydown", { key: " " })); setTimeout(() => dispatchEvent(new KeyboardEvent("keyup", { key: " " })), 60); if (++n > 8) clearInterval(id); }, 700); });
+  await drive(page, 14);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {
@@ -136,6 +150,7 @@ test("species-exclusive skills are only offered to their species", async ({ page
     return [...seen];
   });
   expect(offered).not.toContain("abduction");
+  expect(offered).not.toContain("horncharge");
 });
 
 test("fusion weapons replay exactly", async ({ page }) => {
@@ -169,7 +184,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   expect(errors).toEqual([]);
 });
 
-for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"]]) {
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"]]) {
   test(`ascended ${sig} replays exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 4);

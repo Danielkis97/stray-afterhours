@@ -203,6 +203,11 @@ export class RunView {
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
+    if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
+      // Rage flames lick up around the brawler's feet.
+      const a = this.t * 3 + (i / 5) * Math.PI * 2, fx = run.px + Math.cos(a) * 11, fy = run.py + Math.sin(a) * 4, img = flame(Math.floor(this.t * 12 + i * 2), "fire");
+      list.push({ y: fy, draw: () => { c.globalAlpha = run.rage; c.drawImage(img, X(fx - 5), Y(fy - 15)); c.globalAlpha = 1; } });
+    }
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw();
 
@@ -301,6 +306,7 @@ export class RunView {
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
     for (const z of run.zones) if (z.kind === "well" && lights.length < 240) lights.push({ x: z.x, y: z.y, r: z.r * 1.2, color: "#8a4aff", a: 0.8 });
+    if (run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage });
     if (run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7 });
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
@@ -500,6 +506,11 @@ export class RunView {
     c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, hpw, 2);
     c.fillStyle = run.hp / run.stats.maxHp < 0.3 ? "#ff5a4a" : "#7ee08a";
     c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
+    if (run.classId === "bull" && hpw) {
+      c.fillStyle = "#16121f"; c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 7, hpw + 2, 3);
+      c.fillStyle = run.rage >= 1 ? (Math.floor(this.t * 10) % 2 ? "#ffffff" : "#ff3a3a") : "#ff3a3a";
+      c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 8, Math.round(hpw * run.rage), 1);
+    }
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
     r.vignette();
