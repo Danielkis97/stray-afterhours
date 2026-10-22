@@ -12,3 +12,4 @@ __pycache__/
 .claude/
 dist-play/
 dist-private/
+dist-bench/

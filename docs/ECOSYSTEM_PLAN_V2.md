@@ -222,6 +222,23 @@ These require review before activation, no timing proposed:
 
 ---
 
+## M0 status (2026-10-22)
+
+| Item | Status |
+|---|---|
+| Deterministic RNG (all gameplay randomness through the run RNG) | Done |
+| Input recording (quantized per-tick input, level-up, reroll and shrine events) | Done |
+| Replay tests (cat, bear, frog reproduce score, kills, wave, ticks) | Done, `tests/night.spec.ts` |
+| Content version stamp and `RunResult` | Done (`CONTENT_VERSION`) |
+| ItemDef registry and item instance fields (defId, defVersion, origin, state) | Done |
+| Versioned local persistence (schema v3, storage adapter, v2 migration + test) | Done |
+| NFT species mapping (all 12 species, no cat fallback) | Done |
+| `ExpeditionTicket` type | Done (used from M3) |
+| Smoke tests | Done |
+| Reproducible benchmarks and balance tooling in `tools/` with a stable bench build | Done; results in `tools/results/` |
+| `classId` rename (combat keyed by class instead of species) | Moved to M1, where the class body/rig work touches the same code |
+| Cosmetic event separation | Deferred to M8: the in-browser replay works without it; it becomes necessary for a headless server validator |
+
 ## 10. What happens next
 - **Now (authorised)**: M0, in small verified commits, without gameplay changes.
 - **For review before implementation**: A-C (creator, rig, Undercity flow), D (expedition rules), the six classes in F, and section 8.

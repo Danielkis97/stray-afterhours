@@ -555,5 +555,6 @@ function frame(now: number) {
   renderClass();
   renderDaily();
   requestAnimationFrame(frame);
-  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input, replayCheck };
+  // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input, replayCheck };
 })();

@@ -82,7 +82,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
   robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
 };
-const DEV_ALL = import.meta.env?.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
+const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
 export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
 // Grants every milestone the profile has reached; returns the newly unlocked species.
 export function checkUnlocks(p: Profile): Species[] {
@@ -142,7 +142,7 @@ export function saveProfile(p: Profile) {
   store.write(KEY, JSON.stringify(p));
 }
 const today = () => new Date().toISOString().slice(0, 10);
-const UNLIMITED = !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest";
+const UNLIMITED = !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest" || import.meta.env?.MODE === "bench";
 export function runsLeft(p: Profile) {
   if (UNLIMITED) return 99;
   return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));
