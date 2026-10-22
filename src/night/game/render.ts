@@ -325,7 +325,8 @@ export class RunView {
       if (e.kind === "ghostcat" && Math.hypot(e.x - run.px, e.y - run.py) > 110) continue;
       const s = foeSprite(e.kind, e.elite);
       const top = Y(e.y - s.ay - (e.def.flying ? 14 : 0)) + 4;
-      if (e.hp < e.max || e.shield || e.def.structure) {
+      const recent = run.time - e.numT < 2.2;
+      if ((e.hp < e.max && recent) || (e.shield && (recent || e.shield.hp < e.shield.max)) || e.def.structure || (e.elite && e.hp < e.max)) {
         const w = e.def.structure ? 28 : Math.max(12, Math.min(26, e.r * 2.2));
         c.fillStyle = "#16121f";
         c.fillRect(X(e.x) - w / 2 - 1, top - 1, w + 2, 4);

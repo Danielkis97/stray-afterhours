@@ -179,7 +179,7 @@ export function waveDef(w: number): WaveDef {
   const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;
   return {
     pool,
-    rate: 1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2,
+    rate: (1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2) * (1 + Math.max(0, w - 10) * 0.08),
     cap: Math.min(440, 40 + w * 24),
     boss: bossIndex >= 0 ? BOSS_CYCLE[bossIndex % BOSS_CYCLE.length] : undefined,
     bossTier: bossIndex >= 0 ? Math.floor(bossIndex / BOSS_CYCLE.length) : 0,

@@ -35,6 +35,7 @@ export type Enemy = {
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
+  numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
 };
 
 export type Shot = {

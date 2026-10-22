@@ -193,7 +193,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         run.col.move(e, e.dx * speed * 2.6 * dt, e.dy * speed * 2.6 * dt, e.r * 0.6);
         if (e.t <= 0) { e.state = 0; e.cd = 1.4; e.tell = false; }
       }
-      if (Math.random() < 0.01) run.particles.push({ x: e.x, y: e.y - 16, vx: 0, vy: -20, life: 0.6, max: 0.6, color: "#f0e0c0", size: 1, kind: "text", text: "YAP" });
+      if (Math.random() < 0.002) run.particles.push({ x: e.x, y: e.y - 16, vx: 0, vy: -20, life: 0.6, max: 0.6, color: "#f0e0c0", size: 1, kind: "text", text: "YAP" });
       contact();
       break;
     }

@@ -236,7 +236,7 @@ export class Run {
       shield: opts.shield ? { el: opts.shield, hp: max * 0.6, max: max * 0.6 } : null,
       flash: 0, slow: 0, slowT: 0, burn: 0, burnT: 0, poison: 0, poisonT: 0, freeze: 0, stun: 0,
       state: 0, t: 0, cd: this.rng.range(0.5, 2), dx: 0, dy: 0, face: x < this.px ? 1 : -1, anim: this.rng.range(0, 4), tell: false, dead: false,
-      buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0,
+      buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0, numAcc: 0, numT: -1, numCrit: false,
     };
     this.enemies.push(e);
     return e;
@@ -304,8 +304,8 @@ export class Run {
       const match = el === e.shield.el;
       const amt = dmg * (match ? 1.2 : Math.max(0.12, opts.shieldPierce ?? 0));
       e.shield.hp -= amt;
-      e.flash = 0.06;
-      if (!opts.quiet) this.number(e.x, e.y - e.r * 2, amt, ELEMENT_COLOR[e.shield.el], false, match);
+      if (e.flash < -0.12) e.flash = 0.06;
+      if (!opts.quiet) this.numberFor(e, amt, ELEMENT_COLOR[e.shield.el], match);
       this.sound?.play("shield");
       if (e.shield.hp <= 0) {
         const col = ELEMENT_COLOR[e.shield.el];
@@ -319,8 +319,9 @@ export class Run {
       return amt;
     }
     e.hp -= dmg;
-    e.flash = 0.09;
-    if (!opts.quiet) this.number(e.x, e.y - e.r * 2, dmg, crit ? "#ffd25c" : el ? ELEMENT_COLOR[el] : "#ffffff", crit);
+    // Flash at most every 0.12s so dense fights do not turn into white blobs.
+    if (e.flash < -0.12) e.flash = 0.06;
+    if (!opts.quiet) this.numberFor(e, dmg, crit ? "#ffd25c" : el ? ELEMENT_COLOR[el] : "#ffffff", crit);
     if (opts.knock && !e.def.structure && !e.def.boss) {
       const k = (opts.knock * this.stats.knock) / Math.sqrt(e.def.mass);
       e.vx += (opts.kx ?? 0) * k;
@@ -335,7 +336,16 @@ export class Run {
     if (e.hp <= 0) this.kill(e);
     return dmg;
   }
+  // Damage numbers are summed per enemy and shown at most every 0.25s.
+  numberFor(e: Enemy, v: number, color: string, crit: boolean) {
+    e.numAcc += v;
+    if (crit) e.numCrit = true;
+    if (this.time - e.numT < 0.25 && !e.dead && e.hp > 0) return;
+    this.number(e.x, e.y - e.r * 2, e.numAcc, e.numCrit ? "#ffd25c" : color, e.numCrit, false);
+    e.numAcc = 0; e.numCrit = false; e.numT = this.time;
+  }
   number(x: number, y: number, v: number, color: string, crit: boolean, big = false) {
+    if (!crit && this.textCount > 70) return;
     if (this.particles.length > 700) return;
     this.particles.push({ x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * 16, vy: -38, life: 0.7, max: 0.7, color, size: 1, kind: "text", text: String(Math.max(1, Math.round(v))), big: crit || big });
   }
@@ -943,7 +953,10 @@ export class Run {
       case "chest": case "jackpot": this.openChest(p); break;
     }
   }
+  textCount = 0;
   private updateParticles(dt: number) {
+    this.textCount = 0;
+    for (const p of this.particles) if (p.kind === "text") this.textCount++;
     for (const p of this.particles) {
       p.life -= dt;
       p.x += p.vx * dt;
