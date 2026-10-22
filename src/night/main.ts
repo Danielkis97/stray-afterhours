@@ -13,6 +13,7 @@ import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
 import { RunView } from "./game/render";
+import { ULTIMATES } from "./game/ultimates";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
 import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
@@ -66,7 +67,10 @@ document.getElementById("app")!.innerHTML = `
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-skills" id="skills"></div>
-  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
+  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
+  <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
+  <div class="ult-card hidden" id="ult-card"><small id="ult-who"></small><b id="ult-name"></b></div>
+  <div class="boss-card hidden" id="boss-card"><small>BOSS</small><b id="boss-card-name"></b><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame"><i class="fill" id="xp"></i><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
   <div class="toasts" id="toasts"></div>
@@ -261,16 +265,39 @@ function useStation(id: string) {
 function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "toast") toast(text);
   if (kind === "wave") { toast(text, true); renderAffinity(); }
-  if (kind === "boss") toast(`${text.toUpperCase()} APPROACHES`, true);
+  if (kind === "boss") bossCard(text);
+  if (kind === "ult") ultCard(text, data as ClassId);
+  if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
+  if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
   if (kind === "levelup") openLevelUp();
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
-  if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : 900);
+  if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
   if (kind === "exfil") toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s`, true);
 }
 
 // ---------------------------------------------------------------- HUD
+// Big slanted name cards for ultimates and boss entrances.
+let cardTimer = 0, bossTimer = 0;
+function ultCard(name: string, cls: ClassId) {
+  const el = $("ult-card");
+  el.style.setProperty("--ult", ULTIMATES[cls].color);
+  $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ULTIMATE`;
+  $("ult-name").textContent = name;
+  el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
+  clearTimeout(cardTimer);
+  cardTimer = window.setTimeout(() => el.classList.add("hidden"), 1800);
+}
+function bossCard(name: string) {
+  const el = $("boss-card");
+  const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
+  $("boss-card-name").textContent = name.toUpperCase();
+  $("boss-card-blurb").textContent = def?.blurb ?? "";
+  el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
+  clearTimeout(bossTimer);
+  bossTimer = window.setTimeout(() => el.classList.add("hidden"), 2800);
+}
 function toast(text: string, big = false) {
   const el = document.createElement("div");
   el.className = `toast${big ? " big" : ""}`;
@@ -323,6 +350,12 @@ function updateHud(now: number) {
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
   $("xp-text").textContent = run.level >= run.stats.levelCap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
   $("dash-cd").style.transform = `scaleY(${Math.max(0, run.dashCd / run.stats.dashCd)})`;
+  $("ult-cd").style.transform = `scaleY(${run.ultT > 0 ? run.ultT / ULTIMATES[run.classId].duration : 1 - run.ult})`;
+  $("btn-ult").classList.toggle("ready", run.ult >= 1 && run.ultT <= 0);
+  $("btn-ult").title = `${ULTIMATES[run.classId].name}: ${ULTIMATES[run.classId].blurb}`;
+  $("combo").classList.toggle("hidden", run.combo < 10);
+  $("combo-n").textContent = String(run.combo);
+  $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
   const boss = run.boss && !run.boss.dead ? run.boss : null;
   $("boss").classList.toggle("hidden", !boss);
   if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
@@ -436,7 +469,8 @@ function openPause() {
   $("resume").onclick = resume;
   $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
-  $("quit").onclick = () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); };
+  $("btn-ult").onclick = () => { run?.triggerUltimate(); };
+$("quit").onclick = () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); };
 }
 function resume() {
   if (!run || run.phase !== "paused") return;
@@ -578,6 +612,7 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
   if (k === "e" && run?.phase === "play") openShrine();
+  if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near.id);
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
@@ -608,6 +643,7 @@ function frame(now: number) {
       run.step(STEP, m.x, m.y, input.take(" "));
       acc -= STEP;
     }
+    if (run.phase === "dead") run.afterlife(dt);
     view.draw(dt);
     updateHud(now);
     sound.tickMusic();

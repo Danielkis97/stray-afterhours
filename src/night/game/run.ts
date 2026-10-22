@@ -12,6 +12,7 @@ import { rollItem, rollRarity, itemPower } from "./loot";
 import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
+import { startUltimate, updateUltimate } from "./ultimates";
 
 export type Phase = "play" | "levelup" | "paused" | "dead" | "victory" | "extracted";
 // Extraction van: appears after each 5-wave block, stays for a while; standing in its zone extracts.
@@ -25,9 +26,10 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.9.0";
+export const CONTENT_VERSION = "ns-0.10.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
-// plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick.
+// plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
+// 6 dev ultimate grant (tests and bench only; a server would reject it).
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -37,6 +39,8 @@ export type RunResult = {
 export const MAX_SKILLS = 6;
 export const MAX_PASSIVES = 6;
 export const MAX_EVOS = 2;
+// Kill-chain milestones: cosmetic callouts only.
+export const COMBO_TIERS: [number, string][] = [[25, "KILLING SPREE"], [50, "RAMPAGE"], [100, "UNSTOPPABLE"], [250, "NIGHTMARE"], [500, "LEGENDARY"], [1000, "STRAY GOD"]];
 
 const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
@@ -119,6 +123,17 @@ export class Run {
   pendingLevels = 0;
   shake = 0;
   hitStop = 0;
+  lastStop = -1;
+  // Ultimate: charge 0..1 from kills and boss damage; ultT counts down while it runs.
+  ult = 0;
+  ultT = 0;
+  ultAcc = 0;
+  ultBase = 0;
+  ultFlash = 0;
+  ultHit = new Set<number>();
+  combo = 0;
+  comboT = 0;
+  bestCombo = 0;
   heat: number;
   fatcatDown = false;
   lastBreakText = -1;
@@ -252,7 +267,7 @@ export class Run {
   addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective; tier?: number } = {}): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
-    const waveScale = 1 + w * 0.15 + Math.max(0, w - 7) * 0.12 + Math.pow(Math.max(0, w - 15), 1.35) * 0.14;
+    const waveScale = this.waveScale();
     const hpScale = (def.boss || def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
     const elite = !!opts.elite;
     const tier = opts.tier ?? 0;
@@ -267,6 +282,8 @@ export class Run {
     this.enemies.push(e);
     return e;
   }
+  waveScale(w = this.wave) { return 1 + w * 0.15 + Math.max(0, w - 7) * 0.12 + Math.pow(Math.max(0, w - 15), 1.35) * 0.14; }
+  inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
     const def = this.waveDef;
     const alive = this.enemies.length;
@@ -324,6 +341,8 @@ export class Run {
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
     if (!opts.noCrit && this.rng.chance(this.stats.crit)) { dmg *= 2; crit = true; }
+    // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
+    if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
     if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
     if (e.shield) {
@@ -345,6 +364,7 @@ export class Run {
       return amt;
     }
     e.hp -= dmg;
+    if (e.def.boss && this.ultT <= 0) this.chargeUlt((Math.min(dmg, e.max) / e.max) * 0.5);
     // Flash at most every 0.12s so dense fights do not turn into white blobs.
     if (e.flash < -0.12) e.flash = 0.06;
     if (!opts.quiet) this.numberFor(e, dmg, crit ? "#ffd25c" : el ? ELEMENT_COLOR[el] : "#ffffff", crit);
@@ -387,6 +407,12 @@ export class Run {
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
+    this.combo++;
+    this.comboT = 2.5;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    for (const [n, label] of COMBO_TIERS) if (this.combo === n) this.onEvent("combo", label, n);
+    if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite ? 0.06 : 1 / (90 + this.wave * 10));
+    if (e.elite) this.hitStop = Math.max(this.hitStop, 0.06);
     this.score += Math.round((e.def.xp * 10 + (e.elite ? 200 : 0)) * this.heat);
     this.sound?.play("kill");
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
@@ -417,6 +443,21 @@ export class Run {
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
     }
     if (e.objective) this.onEvent("objective", e.kind);
+  }
+  chargeUlt(v: number) {
+    if (this.ult >= 1) return;
+    this.ult = Math.min(1, this.ult + v);
+    if (this.ult >= 1) { this.sound?.play("level"); this.onEvent("ultready", ""); }
+  }
+  devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
+  // Called between steps like choose(); recorded so replays fire it on the same tick.
+  triggerUltimate() {
+    if (this.phase !== "play" || this.ult < 1 || this.ultT > 0) return false;
+    this.log.events.push([this.tick, 5, 0]);
+    this.ult = 0;
+    this.rebuildHash();
+    startUltimate(this);
+    return true;
   }
   burst(x: number, y: number, color: string, n: number, speed: number, kind: Particle["kind"] = "spark") {
     if (this.particles.length > 900) return;
@@ -451,6 +492,8 @@ export class Run {
     if (this.hp <= 0) {
       this.hp = 0;
       this.phase = "dead";
+      this.shake = 1;
+      this.burst(this.px, this.py - 14, "#ff5a5a", 24, 140, "spark");
       this.sound?.play("end");
       this.onEvent("dead", "");
     }
@@ -514,6 +557,16 @@ export class Run {
     const c = this.choices[i];
     if (!c || this.phase !== "levelup") return;
     this.log.events.push([this.tick, 1, i]);
+    // Level-up shockwave: a golden ring that shoves nearby enemies back, no damage.
+    this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.45, max: 0.45, color: "#ffd25c", size: 110, kind: "ring" });
+    this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#ffd25c", size: 40, kind: "flash" });
+    for (const e of this.enemies) {
+      if (e.dead || e.def.boss || e.def.structure) continue;
+      const dx = e.x - this.px, dy = e.y - this.py, d = Math.hypot(dx, dy);
+      if (d > 110 || d < 1) continue;
+      const k = (220 * (1 - d / 140)) / Math.sqrt(e.def.mass);
+      e.vx += (dx / d) * k; e.vy += (dy / d) * k;
+    }
     if (c.type === "skill") {
       const s = this.skill(c.id);
       if (s) { s.level = c.level; if (c.evo) { s.evo = true; this.evos++; this.onEvent("toast", `EVOLVED: ${SKILLS[c.id].evo.name.toUpperCase()}`); } }
@@ -573,12 +626,7 @@ export class Run {
       }
   }
   explode(x: number, y: number, r: number, dmg: number, el: El, hostile: boolean) {
-    this.sound?.play("boom");
-    this.shake = Math.min(1, this.shake + 0.25);
-    this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "ring" });
-    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
-    for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
-    this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
+    this.explodeFx(x, y, r, el, hostile);
     if (hostile) {
       if (Math.hypot(this.px - x, this.py - y) < r + 6) this.hurtPlayer(dmg, { x, y });
       return;
@@ -589,6 +637,14 @@ export class Run {
       const d = Math.hypot(e.x - x, e.y - y) || 1;
       this.dealDamage(e, dmg, el, { knock: 90, kx: (e.x - x) / d, ky: (e.y - y) / d, burn: el === "fire" ? dmg * 0.15 : 0, poison: el === "toxic" ? dmg * 0.15 : 0 });
     });
+  }
+  explodeFx(x: number, y: number, r: number, el: El, hostile = false) {
+    this.sound?.play("boom");
+    this.shake = Math.min(1, this.shake + 0.25);
+    this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "ring" });
+    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
+    for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
+    this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
   }
 
   // ------------------------------------------------------------ spatial
@@ -652,6 +708,7 @@ export class Run {
       this.onEvent("toast", "A GOLDEN RAT IS NEAR. CATCH IT!");
     }
     this.spawnTick(dt);
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.exfil) {
       const x = this.exfil;
       x.left -= dt;
@@ -700,6 +757,7 @@ export class Run {
 
     this.rebuildHash();
     updateSkills(this, dt);
+    if (this.ultT > 0) { this.ultT -= dt; updateUltimate(this, dt); }
     for (const e of this.enemies) if (!e.dead) updateEnemy(this, e, dt);
     this.separate(dt);
     updateObjectives(this, dt);
@@ -1016,6 +1074,8 @@ export class Run {
     this.particles = this.particles.filter((p) => p.life > 0);
   }
 
+  // Cosmetic only: particles keep drifting in slow motion behind the death screen.
+  afterlife(dt: number) { this.updateParticles(dt * 0.3); this.shake = Math.max(0, this.shake - dt); }
   districtName() { return DISTRICT_NAMES[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
     return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
@@ -1033,6 +1093,8 @@ export class Run {
         else if (type === 2) r.reroll();
         else if (type === 3) hooks.openShrine(r);
         else if (type === 4) hooks.pickShrine(r, value);
+        else if (type === 5) r.triggerUltimate();
+        else if (type === 6) r.devGrantUlt();
       }
       if (t === ticks) break;
       // Shrine menus pause the run; replay resumes them the same way the UI did.

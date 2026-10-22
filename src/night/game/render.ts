@@ -5,6 +5,7 @@ import { avatarAtlas, classLook, type Appearance } from "../gfx/avatar";
 import { foeSprite } from "../gfx/enemies";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
+import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { buildingLights } from "../gfx/city";
@@ -266,6 +267,29 @@ export class RunView {
       c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r, g.r * 0.72, 0, 0, Math.PI * 2); c.stroke();
       if (g.big) { c.globalAlpha = a * 0.35; c.lineWidth = g.width * 3; c.strokeStyle = g.color; c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r * 0.85, g.r * 0.6, 0, 0, Math.PI * 2); c.stroke(); }
     }
+    // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
+    for (const t of run.telegraphs) {
+      if (!t.drop) continue;
+      const k = Math.min(1, t.t / t.max);
+      if (t.drop === "meteor") {
+        const hx = t.x + (1 - k) * 160, hy = t.y - (1 - k) * 260;
+        c.globalAlpha = 0.9;
+        c.strokeStyle = "#ff6a2a"; c.lineCap = "round";
+        c.lineWidth = 7; c.beginPath(); c.moveTo(X(hx + 40), Y(hy - 65)); c.lineTo(X(hx), Y(hy)); c.stroke();
+        c.strokeStyle = "#ffe08a"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(hx + 20), Y(hy - 32)); c.lineTo(X(hx), Y(hy)); c.stroke();
+        c.drawImage(r.glow("#ff8a3a", 14), X(hx - 14), Y(hy - 14));
+      } else {
+        const img = duck(Math.floor(this.t * 10), true), s = 2.6 * (0.5 + k * 0.5);
+        const w = img.width * s, h = img.height * s, y = t.y - (1 - k * k) * 320;
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = "source-over";
+        c.drawImage(img, X(t.x - w / 2), Y(y - h), w, h);
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.4 * k;
+        c.drawImage(r.glow("#7ad8ff", 40), X(t.x - 40), Y(y - h / 2 - 40));
+      }
+      c.globalAlpha = 1;
+    }
     for (const p of run.particles) {
       if (p.kind !== "slash") continue;
       const k = 1 - p.life / p.max, a0 = p.angle! - p.arc! / 2, sweep = p.arc! * Math.min(1, k * 2.2);
@@ -389,8 +413,49 @@ export class RunView {
       c.fillStyle = `rgba(255,40,40,${run.hurtT * 0.5})`;
       c.fillRect(0, 0, r.w, r.h);
     }
+    this.cinematics();
+    run.ultFlash = Math.max(0, run.ultFlash - dt * 2.2);
     r.present();
   }
+
+  // Ultimate flash and letterbox bars, death slow-motion tint.
+  private cinematics() {
+    const { run, r } = this;
+    const c = r.ctx;
+    const ult = ULTIMATES[run.classId];
+    if (run.ultFlash > 0) {
+      c.globalAlpha = Math.min(1, run.ultFlash) * 0.75;
+      c.fillStyle = run.classId === "cat" ? "#ffffff" : ult.color;
+      c.fillRect(0, 0, r.w, r.h);
+      c.globalAlpha = 1;
+    }
+    const bar = run.ultT > 0 ? Math.min(1, run.ultT * 4, (ult.duration - run.ultT) * 6) : 0;
+    this.bars += (bar - this.bars) * 0.25;
+    if (this.bars > 0.02) {
+      const h = Math.round(this.bars * 18);
+      c.fillStyle = "#05050a";
+      c.fillRect(0, 0, r.w, h);
+      c.fillRect(0, r.h - h, r.w, h);
+      c.fillStyle = ult.color;
+      c.fillRect(0, h, r.w, 1);
+      c.fillRect(0, r.h - h - 1, r.w, 1);
+    }
+    if (run.phase === "dead") {
+      this.deathT += 1 / 60;
+      const k = Math.min(1, this.deathT * 1.5);
+      c.globalCompositeOperation = "saturation";
+      c.globalAlpha = k;
+      c.fillStyle = "#808080";
+      c.fillRect(0, 0, r.w, r.h);
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = k * 0.35;
+      c.fillStyle = "#3a0010";
+      c.fillRect(0, 0, r.w, r.h);
+      c.globalAlpha = 1;
+    }
+  }
+  private bars = 0;
+  private deathT = 0;
 
   private pointers() {
     const { run, r } = this;

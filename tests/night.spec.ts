@@ -63,6 +63,19 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot"]) {
+  test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    await drive(page, 6);
+    const fired = await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devGrantUlt: () => void; triggerUltimate: () => boolean }; r.phase = "play"; r.devGrantUlt(); return r.triggerUltimate(); });
+    expect(fired).toBe(true);
+    await drive(page, 12);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("stray-night-profile-v3")) return;

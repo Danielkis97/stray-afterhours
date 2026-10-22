@@ -292,3 +292,21 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hub-help { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
 .found.lost .item { opacity: .45; filter: grayscale(.8); text-decoration: line-through; }
+
+/* M4: ultimate button, kill chain, name cards */
+.hud-buttons .ult-btn { position: relative; overflow: hidden; color: #fff; }
+.hud-buttons .ult-btn.ready { color: var(--gold); animation: ready .5s ease-in-out infinite alternate; border-color: var(--gold); }
+.combo { position: absolute; left: 22px; top: 150px; display: grid; justify-items: start; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 10px #000; }
+.combo b { font-family: var(--display); font-size: 34px; line-height: 1; color: var(--gold); }
+.combo span { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: #fff; }
+.combo i { display: block; width: 90px; height: 3px; margin-top: 3px; background: var(--gold); transform-origin: left; }
+.ult-card, .boss-card { position: absolute; left: 0; right: 0; top: 19%; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 3px 0 #000, 0 0 24px #000; }
+.ult-card { --ult: #fff; }
+.ult-card.play, .boss-card.play { animation: namecard 1.8s cubic-bezier(.2, .9, .2, 1) forwards; }
+.boss-card.play { animation-duration: 2.8s; }
+.ult-card small, .boss-card small { font-family: var(--mono); font-size: 12px; letter-spacing: .4em; color: #fff; }
+.ult-card b { font-family: var(--display); font-size: 76px; line-height: 1; color: var(--ult); transform: skewX(-10deg); filter: drop-shadow(0 0 18px var(--ult)); }
+.boss-card b { font-family: var(--display); font-size: 64px; line-height: 1; color: #ff4a5a; transform: skewX(-8deg); filter: drop-shadow(0 0 18px #ff4a5a); }
+.boss-card span { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.ult-card::before, .boss-card::before { content: ""; position: absolute; inset: -14px 0; background: linear-gradient(90deg, transparent, #05050acc 20%, #05050acc 80%, transparent); z-index: -1; }
+@keyframes namecard { 0% { opacity: 0; transform: translateX(-80px) scaleY(.4); } 12% { opacity: 1; transform: translateX(8px) scaleY(1); } 20% { transform: none; } 80% { opacity: 1; transform: translateX(20px); } 100% { opacity: 0; transform: translateX(120px); } }

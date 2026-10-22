@@ -70,7 +70,7 @@ export type Zone = {
 
 export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
 
-export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; onDone?: () => void };
+export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void };
 
 export type Pickup = {
   kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot";
