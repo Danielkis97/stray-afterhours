@@ -215,3 +215,36 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .class-info .unlock b { color: #ff9a8a; font-family: var(--mono); letter-spacing: .1em; }
 .class-info .unlock .btn { font-size: 16px; padding: 7px 12px; margin-top: 4px; }
 .unlocked-banner { text-align: center; font-family: var(--display); font-size: 26px; color: var(--gold); margin: 0 0 12px; animation: ready 0.8s infinite alternate; }
+
+/* ---------------------------------------------------------------- level-up cards */
+.levelup .lvtitle { font-size: clamp(44px, 6vw, 72px); color: var(--gold); text-shadow: 0 4px 0 #000, 0 0 24px #f0c06055; animation: pop .35s ease-out; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.lvcard { position: relative; width: 236px; min-height: 340px; padding: 26px 14px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  border: 12px solid transparent; border-image: var(--frame) 16 fill / 32px / 20px stretch; image-rendering: pixelated; background: none; color: var(--text);
+  margin: 22px 26px; animation: deal .45s cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--delay); transition: transform .12s, filter .12s; }
+@keyframes deal { from { opacity: 0; transform: translateY(40px) rotateY(80deg) scale(.8); } to { opacity: 1; transform: none; } }
+.lvcard:hover, .lvcard:focus-visible { outline: none; transform: translateY(-8px) scale(1.03); filter: drop-shadow(0 0 14px var(--accent)); }
+.lvcard .ribbon { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); padding: 3px 12px; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; background: #0b0c16; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; }
+.lvcard .ribbon.new { border-color: #7ee08a; color: #7ee08a; }
+.lvcard .ribbon.gold { background: linear-gradient(90deg, #c8902a, #ffe08a, #c8902a); color: #2a1a04; border-color: #fff0b0; }
+.lvcard .art { position: relative; width: 84px; height: 84px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent) 0, #0b0c16 70%); border: 2px solid color-mix(in srgb, var(--accent) 60%, #000); }
+.lvcard .art img { width: 64px; height: 64px; image-rendering: pixelated; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 0 6px var(--accent)); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.lvcard .art .glint { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, #ffffff55 50%, transparent 60%); animation: glint 2.4s ease-in-out infinite; animation-delay: var(--delay); }
+@keyframes glint { 0% { transform: translateX(-60%); } 60%, 100% { transform: translateX(60%); } }
+.lvcard h3 { font-family: var(--display); font-size: 25px; margin: 2px 0 0; color: var(--accent); letter-spacing: .03em; text-shadow: 0 2px 0 #000; }
+.lvcard .pips { display: flex; gap: 3px; }
+.lvcard .pips i { width: 14px; height: 6px; background: #2a2e48; border: 1px solid #0b0c16; }
+.lvcard .pips i.on { background: var(--accent); }
+.lvcard .pips i.new { background: #ffffff; animation: blink .5s infinite alternate; }
+.lvcard .pips i.evo { width: 20px; background: var(--gold); }
+@keyframes blink { from { opacity: .35; } to { opacity: 1; } }
+.lvcard .el { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--muted); }
+.lvcard .el b { color: var(--gold); font-weight: 400; }
+.lvcard .el img { width: 14px; height: 14px; image-rendering: pixelated; }
+.lvcard p { font-size: 13px; line-height: 1.45; color: #d8d2e8; margin: 2px 0 0; flex: 1; }
+.lvcard .evo-note { font-family: var(--mono); font-size: 10px; color: var(--gold); opacity: .85; }
+.lvcard .key { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.lvcard.tier-gold { animation: deal .45s cubic-bezier(.2,1.4,.4,1) both, shimmer 1.2s ease-in-out infinite alternate; animation-delay: var(--delay), 0s; }
+@keyframes shimmer { from { filter: drop-shadow(0 0 4px #ffd25c88); } to { filter: drop-shadow(0 0 18px #ffd25c); } }
+@media (max-width: 640px) { .lvcard { width: 100%; min-height: 0; } }

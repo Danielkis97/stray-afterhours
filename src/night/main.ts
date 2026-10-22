@@ -5,6 +5,7 @@ import { Renderer } from "./gfx/renderer";
 import { strayAtlas, FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
+import { cardFrame } from "./gfx/frames";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS } from "./game/run";
@@ -329,26 +330,36 @@ function closeOverlay() {
 }
 function openLevelUp() {
   if (!run) return;
+  const pips = (lv: number, max = 5, evo = false) => `<div class="pips">${Array.from({ length: max }, (_, k) => `<i class="${k < lv - 1 ? "on" : k === lv - 1 ? "new" : ""}"></i>`).join("")}${evo ? `<i class="evo new"></i>` : ""}</div>`;
+  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; icon: string; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string }) =>
+    `<button class="lvcard tier-${o.tier}" data-choice="${i}" style="--accent:${o.accent};--frame:url(${cardFrame(o.accent, o.tier)});--delay:${i * 70}ms">
+      <span class="ribbon ${o.ribbonClass}">${o.ribbon}</span>
+      <div class="art"><img src="${o.icon}" alt=""/><i class="glint"></i></div>
+      <h3>${o.title}</h3>
+      ${o.pipsHtml ?? ""}
+      ${o.el ?? ""}
+      <p>${esc(o.text)}</p>
+      ${o.note ? `<span class="evo-note">${o.note}</span>` : ""}
+      <span class="key">${i + 1}</span>
+    </button>`;
   const cards = run.choices.map((c, i) => {
     if (c.type === "skill") {
-      const d = SKILLS[c.id];
-      const el = d.element;
-      const tag = c.evo ? `<span class="tag evo">EVOLUTION</span>` : c.level === 1 ? `<span class="tag new">NEW SKILL</span>` : `<span class="tag">LVL ${c.level - 1} ➤ LVL ${c.level}</span>`;
-      const text = c.evo ? d.evo.text : d.describe(c.level);
-      const evoLine = c.evo ? `<span class="evo-note">Uses evolution ${run!.evos + 1} of 2</span>` : c.level === 5 ? `<span class="evo-note">Max level. Next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}</span>` : `<span class="evo-note">Evolves at level 5 into ${d.evo.name}</span>`;
-      return `<button class="card frame" data-choice="${i}" style="--accent:${el ? ELEMENT_COLOR[el] : "#f2e6c8"}"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${c.evo ? d.evo.name : d.name}</h3>${tag}<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? " · BREAKS THIS WAVE'S SHIELDS" : ""}` : "NEUTRAL"}</div><p>${esc(text)}</p>${evoLine}<span class="key">${i + 1}</span></button>`;
+      const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
+      const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
+      if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", icon: icon(d.icon), title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${run!.evos + 1} of 2`, pipsHtml: pips(5, 5, true) });
+      const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
+      return card(i, { accent, tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW SKILL" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level) });
     }
     if (c.type === "passive") {
       const d = PASSIVES[c.id];
-      return `<button class="card frame" data-choice="${i}" style="--accent:#c8c0ff"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${d.name}</h3><span class="tag ${c.level === 1 ? "new" : ""}">${c.level === 1 ? "NEW PASSIVE" : `LVL ${c.level - 1} ➤ LVL ${c.level}`}</span><p>${esc(d.describe(c.level))}</p><span class="key">${i + 1}</span></button>`;
+      return card(i, { accent: "#c8c0ff", tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW PASSIVE" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", text: d.describe(c.level), pipsHtml: pips(c.level, d.max) });
     }
-    return `<button class="card frame" data-choice="${i}"><h3>${c.type === "heal" ? "Snack Break" : "Pocket Change"}</h3><p>${c.type === "heal" ? "Recover 50 health." : "+25 caps."}</p></button>`;
+    return card(i, { accent: "#7ee08a", tier: "steel", icon: icon(c.type === "heal" ? 23 : 31), title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", text: c.type === "heal" ? "Recover 50 health." : "+25 caps." });
   }).join("");
-  overlay(`<div><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2>Level up.</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
+  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
-}
-function pick(i: number) {
+}function pick(i: number) {
   if (!run || run.phase !== "levelup") return;
   closeOverlay();
   run.choose(i);
