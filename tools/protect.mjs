@@ -49,7 +49,8 @@ async function open(pw){
   try{sessionStorage.setItem("pk",pw)}catch{}
   document.getElementById("gate").remove();
   const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
-  await import(URL.createObjectURL(new Blob([js],{type:"text/javascript"})));
+  // Inline module script: works under a CSP that allows unsafe-inline but not blob: scripts.
+  const script=document.createElement("script");script.type="module";script.textContent=js;document.body.appendChild(script);
 }
 const f=document.getElementById("f"),msg=document.getElementById("msg");
 f.onsubmit=async(e)=>{e.preventDefault();msg.textContent="";f.querySelector("button").disabled=true;

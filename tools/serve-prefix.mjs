@@ -14,7 +14,7 @@ createServer(async (req, res) => {
   try { if ((await stat(file)).isDirectory()) file = join(file, "index.html"); } catch { /* falls through */ }
   try {
     const body = await readFile(file);
-    res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
+    res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", ...(process.env.CSP ? { "content-security-policy": process.env.CSP } : {}) });
     res.end(body);
   } catch { res.writeHead(404); res.end("not found"); }
 }).listen(+port, "127.0.0.1", () => console.log(`serving ${dir} at http://127.0.0.1:${port}${prefix}`));
