@@ -109,6 +109,192 @@ const SPECS: Record<EnemyKind, Spec> = {
     // Lit fuse bomb strapped on.
     p.disc(12, 12, 3, "#3a3a3a"); p.line(12, 9, 14, 6, "#c8a070"); p.set(14, 5, f % 2 || t ? "#fff0a0" : "#ff8a3a");
   } },
+  roach: { w: 14, h: 10, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    for (let i = 0; i < 3; i++) { p.line(4 + i * 3, 6, 2 + i * 3 + s, 9, "#3a2418"); p.line(4 + i * 3, 4, 2 + i * 3 - s, 1, "#3a2418"); }
+    p.ball(7, 5, 5, 3, "#7a4a2a", "#b07a4a", "#4a2a18"); p.vline(7, 3, 5, "#4a2a18");
+    p.disc(12, 5, 2, "#5a3420"); eye(p, 13, 4, t, "#f0e0a0");
+    p.line(13, 4, 14, 0, "#5a3420"); p.line(12, 4, 11, 0, "#5a3420");
+  } },
+  chihuahua: { w: 16, h: 14, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.rect(4 + s, 10, 2, 3, "#a87a50"); p.rect(10 - s, 10, 2, 3, "#a87a50");
+    p.ball(8, 9, 5, 3, "#d8a878", "#f0cca0", "#a87a50"); p.line(3, 8, 1, 6, "#d8a878");
+    p.ball(12, 5, 4, 4, "#d8a878", "#f0cca0", "#a87a50");
+    p.poly([[9, 3], [8, -3], [12, 2]], "#d8a878"); p.poly([[13, 2], [16, -3], [16, 4]], "#d8a878"); p.set(10, 0, "#f0a0b0"); p.set(15, 0, "#f0a0b0");
+    p.disc(13, 5, 1, t ? "#fff0a0" : "#1a1a1a"); p.set(15, 7, "#1a1a1a"); p.rect(6, 7, 5, 1, "#e84a6a");
+  } },
+  seagull: { w: 24, h: 16, frames: 4, paint: (p, f, t) => {
+    const up = f % 2 === 0;
+    p.ball(11, 9, 6, 4, "#f0f0f4", "#ffffff", "#b8bccc");
+    p.ball(17, 6, 3, 3, "#f0f0f4", "#ffffff", "#b8bccc"); p.poly([[19, 6], [24, 7], [19, 8]], "#f0b030"); p.set(22, 8, "#e84a3a");
+    eye(p, 18, 5, t, "#1a1a1a");
+    if (up) { p.poly([[7, 8], [0, 0], [12, 6]], "#c8ccd8"); p.line(0, 0, 3, 3, "#3a3e4a"); p.poly([[12, 7], [20, 0], [15, 8]], "#e0e4ec"); }
+    else { p.poly([[7, 10], [0, 15], [11, 11]], "#c8ccd8"); p.line(0, 15, 3, 13, "#3a3e4a"); p.poly([[12, 11], [21, 15], [15, 11]], "#e0e4ec"); }
+    p.poly([[5, 9], [1, 11], [5, 11]], "#c8ccd8");
+    if (t) p.rect(14, 12, 4, 2, "#f0c040");
+  } },
+  plaguerat: { w: 24, h: 18, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.line(3, 13, 0, 9 + (f % 2), "#8aa070"); p.line(0, 9 + (f % 2), 1, 6, "#8aa070");
+    p.ball(11, 11, 8, 5, "#5a6a4a", "#7a9a5a", "#3a4a2e");
+    for (const [x, y] of [[7, 9], [12, 8], [10, 13]]) p.disc(x, y, 1, "#9af06a");
+    p.ball(18, 10, 4, 4, "#64765a", "#86a070", "#40503a");
+    p.disc(15, 5, 2, "#5a6a4a"); p.set(15, 5, "#c88a92");
+    p.set(22, 10, "#d89aa8"); eye(p, 19, 9, t, "#c8ff6a");
+    p.rect(6 + s, 15, 2, 2, "#8aa070"); p.rect(13 - s, 15, 2, 2, "#8aa070");
+    p.set(4 + f, 4, "#9af06a"); p.set(17 - f, 2, "#9af06a");
+  } },
+  bandit: { w: 24, h: 26, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 2 : -2;
+    p.rect(8 + s, 20, 3, 5, "#2a2a3a"); p.rect(13 - s, 20, 3, 5, "#2a2a3a");
+    p.line(4, 18, 0, 13, "#7a7a86", 3); for (let i = 0; i < 3; i++) p.set(1 + i, 15 - i * 2, "#2a2632");
+    p.ball(12, 16, 6, 6, "#4a4a5a", "#6a6a7e", "#2e2e3a");
+    // Loot sack on the back.
+    p.ball(5, 13, 5, 5, "#a08a5a", "#c8b07a", "#6a5a3a"); p.set(5, 13, "#5ad0ff"); p.set(3, 11, "#5ad0ff");
+    p.ball(13, 8, 6, 5, "#8a8490", "#b4aebc", "#5e5866");
+    p.rect(7, 6, 12, 3, "#1a1a24"); eye(p, 11, 7, t, "#f0e0c0"); eye(p, 16, 7, t, "#f0e0c0");
+    p.ellipse(15, 11, 3, 2, "#d8d2dc"); p.set(17, 10, INK); p.disc(8, 2, 2, "#5e5866"); p.disc(17, 2, 2, "#5e5866");
+  } },
+  crow: { w: 22, h: 18, frames: 4, paint: (p, f, t) => {
+    const up = f % 2 === 0;
+    p.ball(10, 9, 5, 4, "#2a2a38", "#4a4a62", "#16161e");
+    p.ball(15, 6, 3, 3, "#2a2a38", "#4a4a62", "#16161e"); p.poly([[17, 5], [22, 7], [17, 8]], "#5a5a66");
+    eye(p, 16, 5, t, "#ff4a4a");
+    if (up) { p.poly([[6, 8], [0, 0], [11, 6]], "#3a3a50"); p.poly([[11, 7], [18, 0], [14, 8]], "#3a3a50"); }
+    else { p.poly([[6, 10], [0, 16], [11, 11]], "#3a3a50"); p.poly([[11, 11], [19, 16], [14, 11]], "#3a3a50"); }
+    p.poly([[5, 9], [0, 12], [5, 11]], "#2a2a38");
+  } },
+  possum: { w: 26, h: 18, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.line(3, 12, 0, 8, "#e8b0b8", 2); p.line(0, 8, 2, 5, "#e8b0b8");
+    p.ball(12, 11, 9, 5, "#9a96a4", "#c8c4d0", "#6a6676");
+    p.ball(20, 9, 5, 4, "#e8e4ec", "#ffffff", "#b8b4c0"); p.poly([[23, 9], [27, 11], [23, 12]], "#e8e4ec"); p.set(26, 11, "#f0a0b0");
+    p.disc(18, 5, 2, "#2a2a34"); eye(p, 21, 8, t, "#1a1a1a");
+    p.rect(7 + s, 15, 2, 2, "#e8b0b8"); p.rect(15 - s, 15, 2, 2, "#e8b0b8");
+  } },
+  bulldog: { w: 34, h: 28, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.rect(8 + s, 21, 5, 6, "#8a6a52"); p.rect(21 - s, 21, 5, 6, "#8a6a52");
+    p.ball(16, 17, 13, 8, "#c89a72", "#e8c09a", "#8a6a52");
+    p.ball(24, 11, 9, 8, "#d4a87e", "#f0c8a0", "#9a7656");
+    p.ellipse(27, 15, 6, 3, "#e8d0b8"); p.rect(24, 16, 2, 3, "#f0ecd8"); p.rect(29, 16, 2, 3, "#f0ecd8");
+    p.disc(19, 4, 2, "#9a7656"); p.disc(29, 4, 2, "#9a7656");
+    eye(p, 22, 9, t, "#1a1a1a"); eye(p, 27, 9, t, "#1a1a1a"); p.set(28, 12, "#1a1a1a");
+    // Spiked collar and black bouncer shirt.
+    p.rect(13, 12, 14, 3, "#1a1a24"); for (let x = 14; x < 27; x += 3) p.set(x, 11, "#d8dce8");
+    p.rect(9, 15, 12, 7, "#24242e"); p.hline(10, 16, 9, "#f0f0f0");
+  } },
+  shaman: { w: 26, h: 30, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.poly([[6, 28], [8, 14], [18, 14], [20, 28]], "#4a3a6a"); p.poly([[8, 28], [10, 16], [16, 16], [18, 28]], "#5a4a82");
+    p.rect(9 + s, 27, 3, 2, "#c48a96"); p.rect(15 - s, 27, 3, 2, "#c48a96");
+    p.ball(13, 10, 6, 5, "#6f6380", "#958aa8", "#4c4258"); p.disc(9, 5, 2, "#8a6a82"); p.disc(17, 5, 2, "#8a6a82");
+    p.poly([[6, 9], [13, 0], [20, 9]], "#3a2a5a"); p.set(13, 3, "#9af06a");
+    eye(p, 12, 10, t, "#9af06a"); eye(p, 15, 10, t, "#9af06a"); p.set(18, 12, "#d89aa8");
+    // Bone staff with a glowing skull.
+    p.vline(22, 6, 22, "#d8d0b8"); p.ball(22, 5, 3, 3, "#e8e0c8", "#ffffff", "#a89a80");
+    p.set(21, 5, t || f % 2 ? "#9af06a" : "#3a3a2a"); p.set(23, 5, t || f % 2 ? "#9af06a" : "#3a3a2a");
+  } },
+  sniper: { w: 26, h: 28, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.rect(9 + s, 22, 3, 5, "#2a2a34"); p.rect(14 - s, 22, 3, 5, "#2a2a34");
+    p.ball(12, 17, 6, 6, "#3a4a3a", "#5a6a52", "#24302a");
+    p.ball(12, 9, 6, 5, "#8a8490", "#b4aebc", "#5e5866"); p.rect(6, 7, 12, 3, "#1a1a24");
+    p.ellipse(14, 12, 3, 2, "#d8d2dc"); p.disc(7, 4, 2, "#5e5866"); p.disc(16, 3, 2, "#5e5866");
+    p.rect(10, 4, 8, 2, "#3a4a3a");
+    // Long rifle with scope.
+    p.line(8, 16, 26, 14, "#2a2a30", 2); p.rect(14, 11, 6, 2, "#4a4a54"); p.set(19, 11, t ? "#ff3a3a" : "#7ab8d0");
+    eye(p, 14, 8, t, "#ff3a3a");
+  } },
+  officer: { w: 30, h: 36, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.rect(11 + s, 27, 3, 8, "#1e2638"); p.rect(16 - s, 27, 3, 8, "#1e2638"); p.rect(10 + s, 33, 5, 2, "#101014"); p.rect(15 - s, 33, 5, 2, "#101014");
+    p.ball(15, 20, 7, 8, "#2a3a5a", "#3a5080", "#1a2640"); p.rect(14, 14, 2, 3, "#e8d060");
+    p.ball(15, 10, 5, 5, "#e0b090", "#f4d0b0", "#b08060");
+    p.ball(15, 7, 6, 4, "#1e2a44", "#34466a", "#121a2c"); p.rect(10, 9, 11, 2, "#88c8e8");
+    eye(p, 17, 11, t, "#1a1a1a");
+    // Riot shield in front.
+    p.rect(19, 13, 9, 18, "#9ab8d8"); p.rect(20, 14, 7, 16, "#c8e0f0"); p.hline(20, 21, 7, "#5a7aa0"); p.vline(23, 14, 16, "#7a9ac0");
+    p.line(9, 22, 4, 18, "#e8d060"); if (t) p.disc(4, 17, 2, "#fff0a0");
+  } },
+  moth: { w: 16, h: 14, frames: 4, paint: (p, f, t) => {
+    const up = f % 2 === 0;
+    p.vline(8, 4, 7, "#6a5a4a");
+    if (up) { p.ellipse(4, 4, 4, 3, "#c8b898"); p.ellipse(12, 4, 4, 3, "#c8b898"); p.set(4, 4, "#8a6a4a"); p.set(12, 4, "#8a6a4a"); }
+    else { p.ellipse(4, 8, 4, 3, "#c8b898"); p.ellipse(12, 8, 4, 3, "#c8b898"); p.set(4, 8, "#8a6a4a"); p.set(12, 8, "#8a6a4a"); }
+    p.line(8, 4, 6, 0, "#6a5a4a"); p.line(8, 4, 10, 0, "#6a5a4a"); eye(p, 8, 4, t, "#ffe08a");
+  } },
+  gator: { w: 44, h: 20, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.poly([[0, 12], [10, 9], [10, 15]], "#3e6a42");
+    p.rect(12 + s, 15, 4, 4, "#2e5232"); p.rect(26 - s, 15, 4, 4, "#2e5232");
+    p.ball(20, 12, 12, 5, "#4a7a4e", "#6a9a6a", "#2e5232"); for (let x = 12; x < 30; x += 4) p.set(x, 7, "#8aba7a");
+    p.ball(34, 11, 6, 4, "#4a7a4e", "#6a9a6a", "#2e5232"); p.rect(36, 10, 8, 4, "#4a7a4e"); p.hline(37, 12, 7, "#1a2a1a");
+    for (let x = 37; x < 44; x += 2) p.set(x, 13, "#f0ecd8");
+    p.disc(33, 7, 2, "#4a7a4e"); eye(p, 33, 7, t, "#f0e05a");
+    p.ellipse(22, 14, 9, 2, "#c8d8a0");
+  } },
+  spotlight: { w: 26, h: 20, frames: 4, paint: (p, f, t) => {
+    const b = f % 2;
+    p.hline(1, 3, 8, b ? "#c0c8d8" : "#5a6070"); p.hline(17, 3, 8, b ? "#5a6070" : "#c0c8d8");
+    p.rect(4, 4, 2, 3, "#3a3e4a"); p.rect(20, 4, 2, 3, "#3a3e4a");
+    p.ball(13, 10, 9, 5, "#3a3e52", "#6a7088", "#22263a");
+    p.ball(13, 13, 5, 4, "#f0f0d0", "#ffffff", "#c8c8a0"); p.disc(13, 13, 2, t ? "#ff5a4a" : "#fffbe0");
+    p.set(5, 9, "#ff3a3a"); p.set(21, 9, "#3a6aff");
+  } },
+  k9: { w: 34, h: 26, frames: 4, paint: (p, f, t) => {
+    const s = [2, 0, -2, 0][f];
+    p.rect(8 + s, 18, 3, 7, "#4a4e5a"); p.rect(22 - s, 18, 3, 7, "#4a4e5a");
+    p.ball(16, 14, 11, 6, "#6a7080", "#9aa0b0", "#40444e"); p.hline(8, 12, 16, "#2a2e3a");
+    p.rect(10 - s, 18, 3, 7, "#5a5e6a"); p.rect(24 + s, 18, 3, 7, "#5a5e6a");
+    p.ball(27, 9, 6, 5, "#7a8090", "#a8aebc", "#4a4e5a"); p.rect(30, 10, 5, 3, "#5a5e6a");
+    p.poly([[24, 5], [25, 0], [28, 5]], "#4a4e5a"); eye(p, 28, 8, t, "#ff3a3a");
+    // Missile pods on the back.
+    p.rect(11, 5, 4, 5, "#3a3e4a"); p.rect(17, 5, 4, 5, "#3a3e4a"); p.set(12, 5, "#e84a4a"); p.set(18, 5, "#e84a4a");
+    p.line(4, 12, 0, 9, "#6a7080", 2);
+  } },
+  wisp: { w: 18, h: 20, frames: 4, paint: (p, f, t) => {
+    const w = f % 2;
+    p.poly([[4, 10], [9, 18 + w], [14, 10]], "#8a6ae8");
+    p.ball(9, 9, 6, 6, "#b48cff", "#f0e0ff", "#7a4ad8");
+    p.ball(9, 9, 3, 3, "#ffffff", "#ffffff", "#e0d0ff");
+    eye(p, 7, 8, t, "#3a1a6a"); eye(p, 11, 8, t, "#3a1a6a");
+    p.set(2 + f, 3, "#f0e0ff"); p.set(15 - f, 4, "#f0e0ff");
+  } },
+  ghostcat: { w: 24, h: 24, frames: 4, paint: (p, f, t) => {
+    const w = f % 2;
+    p.poly([[4, 14], [6, 22 + w], [10, 19], [14, 23 - w], [18, 19], [20, 14]], "#b8c8ff88");
+    p.ball(12, 13, 8, 6, "#c8d4ff99", "#ffffffaa", "#8a9ad899");
+    p.ball(12, 7, 6, 5, "#d0dcffaa", "#ffffffcc", "#9aaae0aa");
+    p.poly([[6, 5], [6, -1], [10, 3]], "#d0dcffaa"); p.poly([[14, 3], [18, -1], [18, 5]], "#d0dcffaa");
+    eye(p, 10, 7, t, "#5af0ff"); eye(p, 14, 7, t, "#5af0ff"); p.set(10, 6, "#ffffff"); p.set(14, 6, "#ffffff");
+  } },
+  mimic: { w: 22, h: 26, frames: 4, paint: (p, f, t) => {
+    const open = t || f % 2 === 1;
+    p.rect(4, 10, 14, 14, "#5a6070"); p.vline(4, 10, 14, "#7a8090"); for (let y = 13; y < 24; y += 3) p.hline(5, y, 12, "#4a5060");
+    if (open) {
+      p.rect(3, 2, 16, 4, "#6a7080"); p.hline(3, 2, 16, "#9aa0b0");
+      p.rect(4, 6, 14, 5, "#3a0a14"); for (let x = 5; x < 18; x += 2) { p.set(x, 6, "#f0ecd8"); p.set(x + 1, 10, "#f0ecd8"); }
+      p.rect(9, 7, 4, 2, "#e84a6a"); eye(p, 6, 4, true, "#ff3a3a"); eye(p, 15, 4, true, "#ff3a3a");
+    } else { p.rect(3, 8, 16, 3, "#6a7080"); p.hline(3, 8, 16, "#9aa0b0"); }
+    p.rect(5, 24, 2, 2, "#2a2a34"); p.rect(15, 24, 2, 2, "#2a2a34");
+  } },
+  gatorking: { w: 92, h: 48, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 2 : -2;
+    p.poly([[0, 32], [22, 24], [22, 38]], "#3e6a42"); p.line(0, 32, 22, 30, "#5a8a5a");
+    p.rect(26 + s, 38, 8, 9, "#2e5232"); p.rect(56 - s, 38, 8, 9, "#2e5232");
+    p.ball(44, 30, 26, 12, "#4a7a4e", "#6a9a6a", "#2e5232");
+    for (let x = 24; x < 66; x += 5) p.poly([[x, 19], [x + 2, 14], [x + 4, 19]], "#8aba7a");
+    p.ellipse(46, 36, 20, 4, "#c8d8a0");
+    p.ball(74, 26, 12, 9, "#4a7a4e", "#6a9a6a", "#2e5232"); p.rect(78, 24, 14, 9, "#4a7a4e"); p.hline(80, 28, 12, "#1a2a1a");
+    for (let x = 80; x < 92; x += 3) { p.set(x, 29, "#f0ecd8"); p.set(x + 1, 27, "#f0ecd8"); }
+    eye(p, 72, 19, t, "#f0e05a"); eye(p, 77, 19, t, "#f0e05a");
+    // Rusty crown of pipes and a chain.
+    p.poly([[66, 16], [68, 6], [71, 12], [74, 4], [77, 12], [80, 6], [82, 16]], "#b87a3a"); p.hline(66, 15, 17, "#8a5a2a"); p.set(74, 9, "#6ad8a0");
+    for (let x = 36; x < 60; x += 3) p.set(x, 24 + ((x / 3) % 2), "#c8c8d0");
+    if (t) for (let i = 0; i < 6; i++) p.set(20 + i * 10, 8 + (i % 2) * 4, "#6ad8a0");
+  } },
   ratking: { w: 72, h: 60, frames: 4, paint: (p, f, t) => {
     const s = f % 2 ? 2 : -2;
     p.line(10, 44, 2, 34, "#c48a96", 3); p.line(2, 34, 5, 24, "#c48a96", 3);

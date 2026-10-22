@@ -33,10 +33,12 @@ export type Enemy = {
   objective?: Objective;
   boss?: { phase: number; pattern: number };
   tick: number; // DOT tick accumulator
+  tier: number; // boss cycle or split generation
+  loot: number; // XP stolen by bandits
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;

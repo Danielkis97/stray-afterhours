@@ -2,7 +2,7 @@ import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
 import type { Run } from "./run";
 import type { Enemy } from "./types";
 
-const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
+const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin" | "feather" | "dart" | "sniper", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
   run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
 };
 const enemyLob = (run: Run, kind: "bottle" | "shell", x: number, y: number, tx: number, ty: number, damage: number, r: number, flight: number) => {
@@ -54,7 +54,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   const px = run.px, py = run.py;
   const dist = Math.hypot(px - e.x, py - e.y);
   // Far stragglers teleport closer so the pressure stays on.
-  if (!e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat") {
+  if (!e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {
     const p = run.spawnPoint();
     e.x = p.x; e.y = p.y;
     return;
@@ -175,6 +175,244 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       if (e.life > 28) { e.dead = true; run.onEvent("toast", "THE GOLDEN RAT GOT AWAY"); }
       break;
     }
+    case "roach":
+    case "moth": {
+      // Jittery swarmers: wobble around the direct line.
+      const wob = Math.sin(e.life * (kind === "moth" ? 9 : 14) + e.id) * 24;
+      moveToward(run, e, px + wob, py - (kind === "moth" ? 16 : 0) + wob * 0.5, speed, dt);
+      contact();
+      break;
+    }
+    case "chihuahua": {
+      if (e.state === 0) {
+        const zig = Math.sin(e.life * 8 + e.id) * 40;
+        moveToward(run, e, px + zig, py - zig * 0.4, speed, dt);
+        if (dist < 50 && e.cd <= 0) { e.state = 1; e.t = 0.25; e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist; e.tell = true; }
+      } else {
+        e.t -= dt;
+        run.col.move(e, e.dx * speed * 2.6 * dt, e.dy * speed * 2.6 * dt, e.r * 0.6);
+        if (e.t <= 0) { e.state = 0; e.cd = 1.4; e.tell = false; }
+      }
+      if (Math.random() < 0.01) run.particles.push({ x: e.x, y: e.y - 16, vx: 0, vy: -20, life: 0.6, max: 0.6, color: "#f0e0c0", size: 1, kind: "text", text: "YAP" });
+      contact();
+      break;
+    }
+    case "seagull": {
+      if (e.state === 0) {
+        const a = e.life * 1.6 + e.id;
+        moveToward(run, e, px + Math.cos(a) * 110, py + Math.sin(a) * 70, speed, dt);
+        if (e.cd <= 0 && dist < 170) {
+          e.state = 1; e.t = 0.6; e.tell = true;
+          e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.6, color: "#f0e0c0", line: { dx: e.dx, dy: e.dy, len: 220, w: 12 } });
+        }
+      } else if (e.state === 1) {
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 2; e.t = 0.6; e.tell = false; }
+      } else {
+        e.t -= dt;
+        e.x += e.dx * speed * 4 * dt; e.y += e.dy * speed * 4 * dt;
+        e.face = e.dx > 0 ? 1 : -1;
+        contact();
+        if (e.t <= 0) { e.state = 0; e.cd = 2.5; }
+      }
+      break;
+    }
+    case "plaguerat": {
+      moveToward(run, e, px, py, speed, dt);
+      if (e.cd <= 0) { e.cd = 1.3; run.zones.push({ kind: "acid", x: e.x, y: e.y, r: 12, dps: 5, el: "toxic", t: 0, life: 3, tick: 0.3, hostile: true }); }
+      contact();
+      break;
+    }
+    case "bandit": {
+      // Grabs XP gems near it, then runs away with them.
+      if (e.state === 0) {
+        let best = null as null | { x: number; y: number }, bd = 260 * 260;
+        for (const p of run.pickups) {
+          if (p.kind !== "xp" || p.pulled) continue;
+          const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2;
+          if (d < bd) { bd = d; best = p; }
+        }
+        if (best) moveToward(run, e, best.x, best.y, speed, dt);
+        else moveToward(run, e, px, py, speed * 0.6, dt);
+        for (const p of run.pickups) if (p.kind === "xp" && !p.pulled && Math.abs(p.x - e.x) < 12 && Math.abs(p.y - e.y) < 12) { e.loot += p.v; p.age = -999; }
+        if (e.loot >= 20 + run.wave * 4) { e.state = 1; run.onEvent("toast", "A BANDIT IS RUNNING OFF WITH YOUR XP"); }
+      } else {
+        moveToward(run, e, e.x * 2 - px, e.y * 2 - py, speed * 1.1, dt);
+        if (e.life > 40) e.dead = true;
+      }
+      if (e.loot > 0 && Math.random() < 0.1) run.particles.push({ x: e.x, y: e.y - 18, vx: 0, vy: -8, life: 0.5, max: 0.5, color: "#5ad0ff", size: 1, kind: "glow" });
+      break;
+    }
+    case "crow": {
+      const want = 140;
+      const a = Math.atan2(e.y - py, e.x - px) + dt * 0.4;
+      moveToward(run, e, px + Math.cos(a) * want, py + Math.sin(a) * want * 0.8, speed, dt);
+      e.tell = e.cd < 0.3;
+      if (e.cd <= 0 && dist < 240) {
+        e.cd = 2.4;
+        const base = Math.atan2(py - 10 - (e.y - 16), px - e.x);
+        for (let i = -2; i <= 2; i++) enemyShot(run, "feather", e.x, e.y - 16, Math.cos(base + i * 0.16), Math.sin(base + i * 0.16), 130, e.def.damage, 3);
+      }
+      break;
+    }
+    case "possum": {
+      if (e.state === 9) {
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 10; e.buff = 3; run.particles.push({ x: e.x, y: e.y - 24, vx: 0, vy: -20, life: 0.8, max: 0.8, color: "#ff8a8a", size: 1, kind: "text", text: "SURPRISE", big: true }); }
+        break;
+      }
+      moveToward(run, e, px, py, speed * (e.state === 10 ? 1.4 : 1), dt);
+      contact();
+      break;
+    }
+    case "bulldog": {
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt);
+        contact();
+        if (dist < 70 && e.cd <= 0) { e.state = 1; e.t = 0.8; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 50, t: 0, max: 0.8, color: "#ff7a3a" }); }
+      } else {
+        e.t -= dt;
+        if (e.t <= 0) { run.explode(e.x, e.y, 50, e.def.damage, null, true); e.state = 0; e.cd = 3.5; e.tell = false; }
+      }
+      break;
+    }
+    case "shaman": {
+      const want = 150;
+      if (dist > want + 30) moveToward(run, e, px, py, speed, dt);
+      else if (dist < want - 40) moveToward(run, e, e.x * 2 - px, e.y * 2 - py, speed, dt);
+      e.tell = e.cd < 0.5;
+      if (e.cd <= 0) {
+        e.cd = 5;
+        for (let i = 0; i < 3 + Math.floor(run.wave / 8); i++) { const a = Math.random() * Math.PI * 2; run.addEnemy(run.wave > 12 ? "plaguerat" : "rat", e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 14); }
+        run.burst(e.x, e.y - 14, "#8cf05a", 12, 60, "spark");
+      }
+      if (dist < 60 && e.state === 0) {
+        // Blink away.
+        e.state = 1;
+        run.burst(e.x, e.y - 12, "#b48cff", 10, 60, "spark");
+        const p = run.spawnPoint(-170);
+        e.x = p.x; e.y = p.y;
+        run.burst(e.x, e.y - 12, "#b48cff", 10, 60, "spark");
+      }
+      if (dist > 100) e.state = 0;
+      break;
+    }
+    case "sniper": {
+      if (e.state === 0) {
+        if (dist > 240) moveToward(run, e, px, py, speed, dt);
+        else if (dist < 160) moveToward(run, e, e.x * 2 - px, e.y * 2 - py, speed, dt);
+        if (e.cd <= 0 && dist < 300 && run.col.clearLine(e.x, e.y - 12, px, py - 12)) {
+          e.state = 1; e.t = 1.1; e.tell = true;
+          e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
+        }
+      } else {
+        e.t -= dt;
+        // Laser sight tracks slowly, then locks.
+        if (e.t > 0.35) { const tx = (px - e.x) / dist, ty = (py - e.y) / dist; e.dx += (tx - e.dx) * dt * 3; e.dy += (ty - e.dy) * dt * 3; }
+        run.beams.push({ pts: [{ x: e.x, y: e.y - 14 }, { x: e.x + e.dx * 320, y: e.y - 14 + e.dy * 320 }], life: dt * 1.5, max: dt * 1.5, color: e.t < 0.35 ? "#ffffff" : "#ff3a3a", width: 1 });
+        if (e.t <= 0) {
+          const l = Math.hypot(e.dx, e.dy) || 1;
+          enemyShot(run, "sniper", e.x, e.y - 14, e.dx / l, e.dy / l, 420, e.def.damage, 4);
+          run.sound?.play("shot");
+          e.state = 0; e.cd = 3.2; e.tell = false;
+        }
+      }
+      break;
+    }
+    case "officer": {
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed * (dist > 90 ? 1 : 0.5), dt);
+        contact();
+        if (dist < 150 && e.cd <= 0 && run.col.clearLine(e.x, e.y - 12, px, py - 12)) { e.state = 2; e.t = 0.5; e.tell = true; }
+      } else {
+        e.t -= dt;
+        e.face = px > e.x ? 1 : -1;
+        if (e.t <= 0) {
+          const d = Math.hypot(px - e.x, py - 10 - (e.y - 18)) || 1;
+          enemyShot(run, "dart", e.x, e.y - 18, (px - e.x) / d, (py - 10 - (e.y - 18)) / d, 190, e.def.damage, 4);
+          e.state = 0; e.cd = 3; e.tell = false;
+        }
+      }
+      break;
+    }
+    case "gator": {
+      // 0 hunting on the surface, 1 submerged and fast, 2 surfacing bite.
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt);
+        contact();
+        if (e.cd <= 0 && dist > 80) { e.state = 1; e.t = 2.5; }
+      } else if (e.state === 1) {
+        e.t -= dt;
+        moveToward(run, e, px, py, speed * 2.2, dt);
+        if (Math.random() < 0.3) run.particles.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y, vx: 0, vy: -10, life: 0.4, max: 0.4, color: "#6a8a5a", size: 2, kind: "shard" });
+        if (dist < 26 || e.t <= 0) { e.state = 2; e.t = 0.7; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 34, t: 0, max: 0.7, color: "#ff5a4a" }); }
+      } else {
+        e.t -= dt;
+        if (e.t <= 0) { run.explode(e.x, e.y, 34, e.def.damage, null, true); e.state = 0; e.cd = 5; e.tell = false; }
+      }
+      break;
+    }
+    case "spotlight": {
+      // Hovers near the player; the beam locks on and calls in a strike if you stay lit.
+      const a = e.life * 0.8 + e.id;
+      moveToward(run, e, px + Math.cos(a) * 90, py - 60 + Math.sin(a) * 30, speed, dt);
+      const lit = Math.hypot(px - (e.x + e.dx), py - (e.y + e.dy)) < 26;
+      e.dx += (px - e.x - e.dx) * dt * 1.6; e.dy += (py - e.y - e.dy) * dt * 1.6;
+      e.t = lit ? e.t + dt : Math.max(0, e.t - dt * 2);
+      e.tell = e.t > 0.6;
+      if (e.t > 1.3 && e.cd <= 0) {
+        e.cd = 4; e.t = 0;
+        for (let i = 0; i < 4; i++) {
+          const x = px + run.rng.range(-30, 30), y = py + run.rng.range(-22, 22);
+          run.telegraphs.push({ x, y, r: 28, t: 0, max: 0.9 + i * 0.15, color: "#ffffff", onDone: () => run.explode(x, y, 28, e.def.damage, null, true) });
+        }
+      }
+      break;
+    }
+    case "k9": {
+      if (dist > 130) moveToward(run, e, px, py, speed, dt);
+      else moveToward(run, e, px, py, speed * 0.3, dt);
+      contact();
+      e.tell = e.cd < 0.4;
+      if (e.cd <= 0 && dist < 260) {
+        e.cd = 3.6;
+        for (let i = -1; i <= 1; i += 2) {
+          const s = { kind: "missile" as const, x: e.x, y: e.y - 20, vx: i * 60, vy: -80, r: 4, damage: e.def.damage, el: null, life: 4, pierce: 0, hit: new Set<number>(), hostile: true, t: 0 };
+          run.shots.push(s);
+        }
+      }
+      break;
+    }
+    case "wisp": {
+      const a = e.life * 2 + e.id;
+      moveToward(run, e, px + Math.cos(a) * 30, py - 10 + Math.sin(a) * 20, speed * (e.tier ? 1.3 : 1), dt);
+      contact();
+      if (Math.random() < 0.08) run.particles.push({ x: e.x, y: e.y - 18, vx: 0, vy: -10, life: 0.4, max: 0.4, color: "#c39bff", size: 1, kind: "glow" });
+      break;
+    }
+    case "ghostcat": {
+      // Phases through walls; blinks closer when far.
+      const sx = (px - e.x) / (dist || 1), sy = (py - e.y) / (dist || 1);
+      e.x += sx * speed * dt; e.y += sy * speed * dt;
+      e.face = sx > 0 ? 1 : -1;
+      if (e.cd <= 0 && dist > 90 && dist < 200) { e.cd = 3; e.x += sx * 60; e.y += sy * 60; run.burst(e.x, e.y - 12, "#b8c8ff", 8, 40, "spark"); }
+      contact();
+      break;
+    }
+    case "mimic": {
+      // Sits still disguised as a bin until you come close.
+      if (e.state === 0) {
+        e.tell = false;
+        if (dist < 70) { e.state = 1; e.t = 0.35; e.tell = true; run.particles.push({ x: e.x, y: e.y - 26, vx: 0, vy: -20, life: 0.8, max: 0.8, color: "#ff5a4a", size: 1, kind: "text", text: "!!", big: true }); }
+        break;
+      }
+      if (e.state === 1) { e.t -= dt; if (e.t <= 0) e.state = 2; break; }
+      moveToward(run, e, px, py, speed, dt);
+      contact();
+      break;
+    }
+    case "gatorking": bossGatorKing(run, e, dt, dist, speed); break;
     case "ratking": bossRatKing(run, e, dt, dist, speed); break;
     case "dogcatcher": bossDogcatcher(run, e, dt, dist, speed); break;
     case "fatcat": bossFatcat(run, e, dt, dist, speed); break;
@@ -312,6 +550,57 @@ function bossFatcat(run: Run, e: Enemy, dt: number, dist: number, speed: number)
       if (along > 0 && along < 320 && Math.abs(rx * uy - ry * ux) < 14) run.hurtPlayer(e.def.damage * 1.4, e);
       run.shake = 0.7;
       e.state = 0; e.cd = 2.2; e.tell = false;
+    }
+  }
+}
+
+function bossGatorKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
+  const b = e.boss!;
+  e.t -= dt;
+  const rage = e.hp < e.max * 0.5;
+  if (rage && b.phase === 0) { b.phase = 1; run.onEvent("toast", "THE SEWER KING IS FLOODING THE STREETS"); }
+  if (e.state === 0) {
+    moveToward(run, e, run.px, run.py, speed, dt);
+    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
+    if (e.cd <= 0) { b.pattern = (b.pattern + 1) % 4; e.state = 1 + b.pattern; e.t = 0.6; e.tell = true; e.dx = 0; }
+  } else if (e.state === 1) {
+    // Submerge and erupt under the player three times.
+    if (e.t <= 0) {
+      e.dx += 1;
+      e.x = run.px + run.rng.range(-20, 20); e.y = run.py + run.rng.range(-14, 14);
+      slam(run, e.x, e.y, 46, e.def.damage, 0.9, "#6ad8a0");
+      e.t = 1.1;
+      if (e.dx >= (rage ? 4 : 3)) { e.state = 0; e.cd = 2.2; e.tell = false; }
+    }
+  } else if (e.state === 2) {
+    // Tail sweeps in a fan.
+    if (e.t <= 0) {
+      const base = Math.atan2(run.py - e.y, run.px - e.x);
+      for (let i = -2; i <= 2; i++) {
+        const a = base + i * 0.45, len = 240;
+        run.telegraphs.push({ x: e.x, y: e.y, r: 8, t: 0, max: 0.9, color: "#6ad8a0", line: { dx: Math.cos(a), dy: Math.sin(a), len, w: 24 }, onDone: () => {
+          const ux = Math.cos(a), uy = Math.sin(a), rx = run.px - e.x, ry = run.py - e.y, along = rx * ux + ry * uy;
+          if (along > 0 && along < len && Math.abs(rx * uy - ry * ux) < 14) run.hurtPlayer(e.def.damage, e);
+          run.beams.push({ pts: [{ x: e.x, y: e.y }, { x: e.x + ux * len, y: e.y + uy * len }], life: 0.25, max: 0.25, color: "#6ad8a0", width: 8 });
+        } });
+      }
+      e.state = 0; e.cd = 2.6; e.tell = false;
+    }
+  } else if (e.state === 3) {
+    if (e.t <= 0) {
+      for (let i = 0; i < (rage ? 4 : 2); i++) run.addEnemy("gator", e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40));
+      for (let i = 0; i < 6; i++) run.addEnemy("plaguerat", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
+      e.state = 0; e.cd = 3; e.tell = false;
+    }
+  } else {
+    // Sewer wave: expanding rings of spit.
+    if (e.t <= 0) {
+      e.dx += dt;
+      if (Math.floor(e.dx * 3) !== Math.floor((e.dx - dt) * 3)) {
+        const n = rage ? 22 : 16, off = e.dx;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off; enemyShot(run, "spit", e.x, e.y - 20, Math.cos(a), Math.sin(a), 90, e.def.damage * 0.5, 5); }
+      }
+      if (e.dx > 1.4) { e.state = 0; e.cd = 2.4; e.tell = false; }
     }
   }
 }

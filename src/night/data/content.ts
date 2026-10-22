@@ -92,49 +92,83 @@ export const CLASSES: Record<Species, ClassDef> = {
 };
 
 // ---------------------------------------------------------------- enemies
-export type EnemyKind = "rat" | "pigeon" | "hound" | "slinger" | "hypeman" | "bruiser" | "catcher" | "drone" | "skunk" | "goldrat"
-  | "ratking" | "dogcatcher" | "fatcat" | "lookout" | "mortar" | "radio" | "stash";
-export type EnemyDef = { kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; flying?: boolean; boss?: boolean; structure?: boolean; mass: number };
+export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
+  | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
+  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat"
+  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "lookout" | "mortar" | "radio" | "stash";
+export type EnemyDef = {
+  kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
+  flying?: boolean; boss?: boolean; structure?: boolean; phasing?: boolean;
+  from?: number; weight?: number; pack?: [number, number]; blurb?: string;
+};
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  rat: { kind: "rat", name: "Sewer Rat", hp: 14, speed: 46, damage: 6, radius: 6, xp: 1, mass: 1 },
-  pigeon: { kind: "pigeon", name: "Pigeon", hp: 9, speed: 62, damage: 4, radius: 5, xp: 1, flying: true, mass: 0.6 },
-  hound: { kind: "hound", name: "Alley Hound", hp: 34, speed: 50, damage: 11, radius: 8, xp: 3, mass: 2 },
-  slinger: { kind: "slinger", name: "Gutter Slinger", hp: 30, speed: 36, damage: 10, radius: 7, xp: 3, mass: 1.5 },
-  hypeman: { kind: "hypeman", name: "Hype Man", hp: 60, speed: 32, damage: 6, radius: 8, xp: 6, mass: 2 },
-  bruiser: { kind: "bruiser", name: "Bin Bruiser", hp: 140, speed: 30, damage: 18, radius: 11, xp: 10, mass: 6 },
-  catcher: { kind: "catcher", name: "Dog Catcher", hp: 90, speed: 34, damage: 12, radius: 9, xp: 8, mass: 4 },
-  drone: { kind: "drone", name: "Control Drone", hp: 40, speed: 44, damage: 8, radius: 7, xp: 4, flying: true, mass: 1 },
-  skunk: { kind: "skunk", name: "Stink Bomb", hp: 22, speed: 58, damage: 24, radius: 7, xp: 2, mass: 1 },
+  rat: { kind: "rat", name: "Sewer Rat", hp: 10, speed: 46, damage: 6, radius: 6, xp: 1, mass: 1, from: 0, weight: 5, pack: [1, 3], blurb: "Comes in numbers." },
+  roach: { kind: "roach", name: "Roach Swarm", hp: 5, speed: 72, damage: 3, radius: 4, xp: 1, mass: 0.4, from: 1, weight: 2.5, pack: [4, 8], blurb: "Tiny, fast, everywhere." },
+  pigeon: { kind: "pigeon", name: "Pigeon", hp: 9, speed: 62, damage: 4, radius: 5, xp: 1, flying: true, mass: 0.6, from: 1, weight: 3, pack: [2, 4], blurb: "Flies over rooftops." },
+  chihuahua: { kind: "chihuahua", name: "Ankle Biter", hp: 8, speed: 92, damage: 5, radius: 5, xp: 1, mass: 0.6, from: 2, weight: 2, pack: [2, 4], blurb: "Zig-zags, lunges, never stops yapping." },
+  hound: { kind: "hound", name: "Alley Hound", hp: 34, speed: 50, damage: 11, radius: 8, xp: 3, mass: 2, from: 2, weight: 2, blurb: "Stops, aims, charges." },
+  skunk: { kind: "skunk", name: "Stink Bomb", hp: 22, speed: 58, damage: 24, radius: 7, xp: 2, mass: 1, from: 3, weight: 1.2, blurb: "Explodes when close." },
+  slinger: { kind: "slinger", name: "Gutter Slinger", hp: 30, speed: 36, damage: 10, radius: 7, xp: 3, mass: 1.5, from: 3, weight: 1.5, blurb: "Lobs bottles at your feet." },
+  seagull: { kind: "seagull", name: "Chip Thief", hp: 18, speed: 64, damage: 9, radius: 6, xp: 2, flying: true, mass: 0.8, from: 4, weight: 1.4, pack: [1, 3], blurb: "Circles, then dives in a straight line." },
+  plaguerat: { kind: "plaguerat", name: "Plague Rat", hp: 26, speed: 40, damage: 8, radius: 7, xp: 2, mass: 1.2, from: 5, weight: 1.5, blurb: "Leaves toxic puddles behind." },
+  bandit: { kind: "bandit", name: "Trash Bandit", hp: 40, speed: 74, damage: 4, radius: 7, xp: 3, mass: 1.2, from: 5, weight: 0.6, blurb: "Steals your XP. Catch it to get it back with interest." },
+  hypeman: { kind: "hypeman", name: "Hype Man", hp: 60, speed: 32, damage: 6, radius: 8, xp: 6, mass: 2, from: 6, weight: 0.6, blurb: "Buffs everyone around the boombox." },
+  bruiser: { kind: "bruiser", name: "Bin Bruiser", hp: 140, speed: 30, damage: 18, radius: 11, xp: 10, mass: 6, from: 6, weight: 0.8, blurb: "Enrages at half health." },
+  crow: { kind: "crow", name: "Murder Crow", hp: 24, speed: 50, damage: 7, radius: 6, xp: 2, flying: true, mass: 0.8, from: 7, weight: 1.2, pack: [1, 3], blurb: "Keeps distance and throws feathers." },
+  possum: { kind: "possum", name: "Faker Possum", hp: 46, speed: 40, damage: 9, radius: 8, xp: 3, mass: 1.5, from: 7, weight: 1, blurb: "Plays dead once. Do not trust it." },
+  drone: { kind: "drone", name: "Control Drone", hp: 40, speed: 44, damage: 8, radius: 7, xp: 4, flying: true, mass: 1, from: 8, weight: 1, blurb: "Hovers and fires three-shot bursts." },
+  catcher: { kind: "catcher", name: "Dog Catcher", hp: 90, speed: 34, damage: 12, radius: 9, xp: 8, mass: 4, from: 8, weight: 0.7, blurb: "Throws nets that root you." },
+  bulldog: { kind: "bulldog", name: "Bulldog Bouncer", hp: 170, speed: 34, damage: 16, radius: 11, xp: 9, mass: 7, from: 9, weight: 0.7, blurb: "Slams the ground around itself." },
+  shaman: { kind: "shaman", name: "Rat Shaman", hp: 70, speed: 38, damage: 6, radius: 8, xp: 8, mass: 2, from: 10, weight: 0.5, blurb: "Summons rats and blinks away." },
+  sniper: { kind: "sniper", name: "Rooftop Sniper", hp: 50, speed: 30, damage: 26, radius: 7, xp: 7, mass: 1.5, from: 11, weight: 0.5, blurb: "A red line means move." },
+  officer: { kind: "officer", name: "Taser Officer", hp: 120, speed: 38, damage: 10, radius: 9, xp: 9, mass: 4, from: 11, weight: 0.7, blurb: "Riot shield, taser darts." },
+  moth: { kind: "moth", name: "Lamp Moth", hp: 6, speed: 84, damage: 3, radius: 4, xp: 1, flying: true, mass: 0.3, from: 12, weight: 2, pack: [5, 9], blurb: "Drawn to your light." },
+  gator: { kind: "gator", name: "Sewer Gator", hp: 220, speed: 44, damage: 24, radius: 12, xp: 12, mass: 8, from: 13, weight: 0.4, blurb: "Swims under the street and bursts up beneath you." },
+  spotlight: { kind: "spotlight", name: "Spotlight Drone", hp: 90, speed: 52, damage: 18, radius: 8, xp: 9, flying: true, mass: 1.5, from: 14, weight: 0.4, blurb: "Stay in its light and the sky falls." },
+  k9: { kind: "k9", name: "K9 Unit", hp: 160, speed: 42, damage: 14, radius: 10, xp: 11, mass: 5, from: 15, weight: 0.5, blurb: "Robot dog with homing missiles." },
+  wisp: { kind: "wisp", name: "Neon Wisp", hp: 40, speed: 48, damage: 8, radius: 7, xp: 3, flying: true, mass: 0.8, from: 16, weight: 1, blurb: "Splits in two when popped." },
+  ghostcat: { kind: "ghostcat", name: "Ghost Cat", hp: 80, speed: 56, damage: 14, radius: 8, xp: 8, phasing: true, mass: 1.5, from: 17, weight: 0.6, blurb: "Walks through walls. Hard to see." },
+  mimic: { kind: "mimic", name: "Bin Mimic", hp: 150, speed: 80, damage: 20, radius: 9, xp: 12, mass: 4, from: 18, weight: 0.3, blurb: "That trash can has teeth." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
   ratking: { kind: "ratking", name: "Big Cheese, Rat King", hp: 2600, speed: 34, damage: 22, radius: 22, xp: 120, boss: true, mass: 40 },
   dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", hp: 6200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
   fatcat: { kind: "fatcat", name: "Chairman Fatcat", hp: 16000, speed: 30, damage: 32, radius: 26, xp: 400, boss: true, mass: 60 },
+  gatorking: { kind: "gatorking", name: "Sewer King Gnasher", hp: 30000, speed: 40, damage: 36, radius: 26, xp: 600, boss: true, mass: 60 },
   lookout: { kind: "lookout", name: "Lookout Tower", hp: 420, speed: 0, damage: 10, radius: 12, xp: 15, structure: true, mass: 999 },
   mortar: { kind: "mortar", name: "Mortar Rig", hp: 520, speed: 0, damage: 20, radius: 12, xp: 15, structure: true, mass: 999 },
   radio: { kind: "radio", name: "Pirate Radio", hp: 900, speed: 0, damage: 0, radius: 12, xp: 30, structure: true, mass: 999 },
   stash: { kind: "stash", name: "Gang Stash", hp: 700, speed: 0, damage: 0, radius: 14, xp: 25, structure: true, mass: 999 },
 };
+export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gatorking"];
 
 // ---------------------------------------------------------------- waves
-export type WaveDef = { pool: [EnemyKind, number][]; rate: number; cap: number; boss?: EnemyKind; elite: number };
+// Endless: every wave unlocks new enemies, raises density and every fifth wave brings a boss.
+export type WaveDef = { pool: [EnemyKind, number][]; rate: number; cap: number; boss?: EnemyKind; bossTier: number; elite: number; fresh: EnemyKind[] };
 export const WAVE_SECONDS = 60;
-export const WAVES: WaveDef[] = [
-  { pool: [["rat", 1]], rate: 1.6, cap: 40, elite: 0 },
-  { pool: [["rat", 3], ["pigeon", 2]], rate: 2.4, cap: 60, elite: 0 },
-  { pool: [["rat", 3], ["pigeon", 1], ["hound", 1]], rate: 3, cap: 80, elite: 0.01 },
-  { pool: [["rat", 3], ["hound", 1], ["slinger", 1], ["skunk", 1]], rate: 3.6, cap: 100, elite: 0.02 },
-  { pool: [["rat", 4], ["pigeon", 2], ["slinger", 1]], rate: 3.6, cap: 100, boss: "ratking", elite: 0.02 },
-  { pool: [["rat", 3], ["hound", 2], ["hypeman", 0.5], ["skunk", 1]], rate: 4.4, cap: 130, elite: 0.03 },
-  { pool: [["rat", 3], ["pigeon", 2], ["bruiser", 0.6], ["slinger", 1.2]], rate: 5, cap: 150, elite: 0.03 },
-  { pool: [["hound", 2], ["catcher", 0.6], ["drone", 1], ["rat", 3]], rate: 5.4, cap: 170, elite: 0.04 },
-  { pool: [["rat", 3], ["bruiser", 1], ["hypeman", 0.7], ["skunk", 1.5], ["drone", 1]], rate: 6, cap: 190, elite: 0.04 },
-  { pool: [["rat", 4], ["hound", 2], ["catcher", 0.8]], rate: 5.5, cap: 180, boss: "dogcatcher", elite: 0.05 },
-  { pool: [["pigeon", 3], ["drone", 2], ["slinger", 2], ["hound", 1]], rate: 6.8, cap: 220, elite: 0.05 },
-  { pool: [["rat", 4], ["bruiser", 1.4], ["catcher", 1], ["hypeman", 1]], rate: 7.2, cap: 240, elite: 0.06 },
-  { pool: [["hound", 3], ["skunk", 2], ["drone", 2], ["slinger", 2]], rate: 7.8, cap: 260, elite: 0.06 },
-  { pool: [["rat", 5], ["bruiser", 2], ["catcher", 1.5], ["hypeman", 1], ["pigeon", 3]], rate: 8.5, cap: 280, elite: 0.07 },
-  { pool: [["rat", 5], ["hound", 3], ["bruiser", 2], ["drone", 2], ["skunk", 2], ["catcher", 1.5]], rate: 9.5, cap: 300, elite: 0.08 },
-];
+export function waveDef(w: number): WaveDef {
+  const pool: [EnemyKind, number][] = [];
+  const fresh: EnemyKind[] = [];
+  for (const def of Object.values(ENEMIES)) {
+    if (def.from === undefined || def.from > w) continue;
+    const age = w - def.from;
+    if (age === 0) fresh.push(def.kind);
+    // New arrivals are featured, early fodder slowly thins out.
+    let weight = def.weight ?? 1;
+    if (age < 2) weight *= 1.8;
+    if ((def.kind === "rat" || def.kind === "pigeon") && w > 6) weight *= Math.max(0.35, 1 - (w - 6) * 0.06);
+    pool.push([def.kind, weight]);
+  }
+  const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;
+  return {
+    pool,
+    rate: 1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2,
+    cap: Math.min(440, 40 + w * 24),
+    boss: bossIndex >= 0 ? BOSS_CYCLE[bossIndex % BOSS_CYCLE.length] : undefined,
+    bossTier: bossIndex >= 0 ? Math.floor(bossIndex / BOSS_CYCLE.length) : 0,
+    elite: Math.min(0.15, w * 0.006),
+    fresh,
+  };
+}
 
 // ---------------------------------------------------------------- gear
 export type Slot = "hat" | "shades" | "jacket" | "kicks" | "charm" | "gadget";

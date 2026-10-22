@@ -11,7 +11,7 @@ import { Run } from "./game/run";
 import { RunView } from "./game/render";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, type Profile } from "./game/loot";
-import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, WAVES, ENEMIES, type Slot } from "./data/content";
+import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
 
@@ -20,13 +20,15 @@ const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;"
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 const SPECIES: Species[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
-const PORTRAIT: Record<Species, string> = { cat: "/strays/cat.webp", bear: "/strays/bear.webp", bunny: "/strays/bunny.webp", devil: "/strays/devil.webp", frog: "/strays/frog.webp", robot: "/strays/robot.webp" };
+// Public assets resolve against the deploy base so the game also works under a sub-path.
+const asset = (p: string) => import.meta.env.BASE_URL + p;
+const PORTRAIT = Object.fromEntries(SPECIES.map((s) => [s, asset(`strays/${s}.webp`)])) as Record<Species, string>;
 
 document.getElementById("app")!.innerHTML = `
 <canvas id="world" aria-label="Stray Afterhours game"></canvas>
 <section id="lobby">
   <header class="top">
-    <div class="brand"><img src="/brand/society-wordmark.webp" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
+    <div class="brand"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
     <nav><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
   </header>
   <div class="lobby-grid">
@@ -113,7 +115,7 @@ function renderGear() {
 }
 function renderDaily() {
   const left = runsLeft(profile);
-  $("daily").innerHTML = `${left >= 99 ? "DEV BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
+  $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
   const b = $<HTMLButtonElement>("start");
   b.disabled = left <= 0;
   b.textContent = left ? "Start the night →" : "Back after midnight";
@@ -138,6 +140,7 @@ function startShowcase() {
   const r = new Run("cat", {}, 4242);
   r.enemies.length = 0;
   showcase = { run: r, view: new RunView(r, renderer), t: 0 };
+  showcase.view.showPlayer = false;
 }
 
 // ---------------------------------------------------------------- run lifecycle
@@ -190,6 +193,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "toast") toast(text);
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") toast(`${text.toUpperCase()} APPROACHES`, true);
+  if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
   if (kind === "levelup") openLevelUp();
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   if (kind === "dead" || kind === "victory") setTimeout(openEnd, 900);
@@ -223,7 +227,7 @@ function renderSkills() {
   const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join();
   if (key === skillKey) return;
   skillKey = key;
-  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : ""}" title="${SKILLS[s.id].name}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><b>${s.evo ? "EVO" : s.level}</b></div>`).join("") + `<span class="sep"></span>` +
+  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
     [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("");
 }
 let lastHud = 0;
@@ -240,9 +244,9 @@ function updateHud(now: number) {
   $("hp").style.transform = `scaleX(${Math.max(0, run.hp / run.stats.maxHp)})`;
   $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
   $("lvl").textContent = String(run.level);
-  $("wave").textContent = run.champion ? "CHAMPION ARENA" : `WAVE ${run.wave + 1} / ${WAVES.length}`;
+  $("wave").textContent = `WAVE ${run.wave + 1}`;
   $("time").textContent = clock(run.time);
-  $("wave-left").textContent = run.champion ? "" : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
+  $("wave-left").textContent = (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
   $("district").textContent = run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
@@ -301,7 +305,8 @@ function openLevelUp() {
       const el = d.element;
       const tag = c.evo ? `<span class="tag evo">EVOLUTION</span>` : c.level === 1 ? `<span class="tag new">NEW SKILL</span>` : `<span class="tag">LVL ${c.level - 1} ➤ LVL ${c.level}</span>`;
       const text = c.evo ? d.evo.text : d.describe(c.level);
-      return `<button class="card frame" data-choice="${i}" style="--accent:${el ? ELEMENT_COLOR[el] : "#f2e6c8"}"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${c.evo ? d.evo.name : d.name}</h3>${tag}<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? " · BREAKS THIS WAVE'S SHIELDS" : ""}` : "NEUTRAL"}</div><p>${esc(text)}</p><span class="key">${i + 1}</span></button>`;
+      const evoLine = c.evo ? `<span class="evo-note">Uses evolution ${run!.evos + 1} of 2</span>` : c.level === 5 ? `<span class="evo-note">Max level. Next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}</span>` : `<span class="evo-note">Evolves at level 5 into ${d.evo.name}</span>`;
+      return `<button class="card frame" data-choice="${i}" style="--accent:${el ? ELEMENT_COLOR[el] : "#f2e6c8"}"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${c.evo ? d.evo.name : d.name}</h3>${tag}<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? " · BREAKS THIS WAVE'S SHIELDS" : ""}` : "NEUTRAL"}</div><p>${esc(text)}</p>${evoLine}<span class="key">${i + 1}</span></button>`;
     }
     if (c.type === "passive") {
       const d = PASSIVES[c.id];
@@ -309,7 +314,7 @@ function openLevelUp() {
     }
     return `<button class="card frame" data-choice="${i}"><h3>${c.type === "heal" ? "Snack Break" : "Pocket Change"}</h3><p>${c.type === "heal" ? "Recover 50 health." : "+25 caps."}</p></button>`;
   }).join("");
-  overlay(`<div><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE</div><h2>Level up.</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
+  overlay(`<div><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2>Level up.</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
 }

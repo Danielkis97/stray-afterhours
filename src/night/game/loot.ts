@@ -86,12 +86,13 @@ export function saveProfile(p: Profile) {
   }
 }
 const today = () => new Date().toISOString().slice(0, 10);
+const UNLIMITED = import.meta.env.DEV || import.meta.env.MODE === "playtest";
 export function runsLeft(p: Profile) {
-  if (import.meta.env.DEV) return 99;
+  if (UNLIMITED) return 99;
   return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));
 }
 export function spendRun(p: Profile) {
-  if (import.meta.env.DEV) return true;
+  if (UNLIMITED) return true;
   if (runsLeft(p) <= 0) return false;
   p.days = { [today()]: (p.days[today()] ?? 0) + 1 };
   return true;

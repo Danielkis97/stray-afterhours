@@ -10,6 +10,7 @@ import type { Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Enemy } from "./types";
 
+const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
 type Drawable = { y: number; draw: () => void };
 type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
 
@@ -17,6 +18,7 @@ export class RunView {
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private t = 0;
+  showPlayer = true;
   constructor(private run: Run, private r: Renderer) {
     r.setMap(run.map);
     for (const p of run.map.props) {
@@ -109,7 +111,7 @@ export class RunView {
       if (!r.onScreen(e.x, e.y, 90)) continue;
       list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
     }
-    list.push({ y: run.py, draw: () => this.drawPlayer() });
+    if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw();
 
@@ -158,8 +160,10 @@ export class RunView {
     for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
     for (const b of run.beams) if (lights.length < 320) for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color, a: 0.7 });
+    for (const e of run.enemies) if (e.kind === "spotlight") lights.push({ x: e.x + e.dx, y: e.y + e.dy, r: 46, color: e.tell ? "#ff8a7a" : "#fff6c8", a: 0.9 });
+    for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
-    r.lighting(run.district === 2 ? "#4a5478" : "#454c74", lights);
+    r.lighting(AMBIENT[run.district] ?? "#5a6290", lights);
 
     // Emissive layer after lighting: beams, particles, glows.
     c.globalCompositeOperation = "lighter";
@@ -217,7 +221,8 @@ export class RunView {
 
     // HP bars, shields and floating numbers: always readable on top.
     for (const e of run.enemies) {
-      if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0) continue;
+      if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0 || (e.kind === "mimic" && e.state === 0) || (e.kind === "gator" && e.state === 1)) continue;
+      if (e.kind === "ghostcat" && Math.hypot(e.x - run.px, e.y - run.py) > 110) continue;
       const s = foeSprite(e.kind, e.elite);
       const top = Y(e.y - s.ay - (e.def.flying ? 14 : 0)) + 4;
       if (e.hp < e.max || e.shield || e.def.structure) {
@@ -245,7 +250,7 @@ export class RunView {
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
-    const hpw = 24;
+    const hpw = this.showPlayer ? 24 : 0;
     c.fillStyle = "#16121f";
     c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
     c.fillStyle = "#4a1a24";
@@ -320,19 +325,44 @@ export class RunView {
       c.globalAlpha = 1;
       return;
     }
+    // Submerged gators only show a wake.
+    if (e.kind === "gator" && e.state === 1) {
+      c.globalAlpha = 0.5;
+      c.fillStyle = "#3a6a5a";
+      ellipse(c, x, y, 12, 4);
+      c.fillStyle = "#9ad8c0";
+      c.fillRect(x - 10 + Math.round(Math.sin(this.t * 8) * 2), y - 1, 6, 1);
+      c.fillRect(x + 4, y + 1, 5, 1);
+      c.globalAlpha = 1;
+      return;
+    }
+    if (e.kind === "spotlight") {
+      c.globalAlpha = 0.18 + (e.tell ? 0.15 : 0);
+      c.fillStyle = e.tell ? "#ff8a7a" : "#fff6c8";
+      ellipse(c, Math.round(e.x + e.dx - r.ox), Math.round(e.y + e.dy - r.oy), 26, 18);
+      c.globalAlpha = 1;
+    }
     c.fillStyle = "#0b0c1688";
     ellipse(c, x, y, Math.max(5, e.r), Math.max(2, e.r * 0.4));
-    const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0;
+    const disguised = e.kind === "mimic" && e.state === 0;
+    const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0 && !disguised && !(e.kind === "possum" && e.state === 9);
     const frame = moving ? Math.floor(e.anim) % s.frames.length : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
     let img = e.tell ? s.tell : s.frames[frame];
-    if (e.flash > 0) img = s.flash;
     const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
-    const squash = e.flash > 0 ? 1 : 0;
     c.save();
     c.translate(x, y - lift - bounce);
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
-    c.drawImage(img, -s.ax, -s.ay + squash, s.w, s.h - squash);
+    if (e.kind === "possum" && e.state === 9) { c.translate(0, -s.ay / 2); c.rotate(Math.PI); c.translate(0, s.ay / 2 - 4); }
+    if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }
+    c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
+    if (e.flash > 0) {
+      // Brief white flash on top; bosses only tint so they stay readable.
+      c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;
+      c.drawImage(s.flash, -s.ax, -s.ay, s.w, s.h);
+    }
     c.restore();
+    c.globalAlpha = 1;
+    void img;
     if (e.freeze > 0) { c.globalAlpha = 0.45; c.fillStyle = "#9ae8ff"; c.fillRect(x - s.ax + 3, y - s.ay + 6 - lift, s.w - 6, s.h - 10); c.globalAlpha = 1; }
     if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - s.ay + 4 + Math.sin(a) * 2 - lift), 2, 2); }
     if (e.shield) {

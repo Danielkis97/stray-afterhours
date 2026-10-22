@@ -4,7 +4,7 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateCity, districtAt, DISTRICT_NAMES, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
-  CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, PASSIVES, SKILLS, WAVES, WAVE_SECONDS, SLOTS,
+  CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Species } from "../../model";
@@ -25,6 +25,9 @@ export const MAX_PASSIVES = 6;
 export const MAX_EVOS = 2;
 
 const HASH = 32;
+// Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
+export const VIEW_HX = 360;
+export const VIEW_HY = 225;
 const HW = (MAP_W * TILE) / HASH;
 
 export class Run {
@@ -85,7 +88,8 @@ export class Run {
   spawnAcc = 0;
   affinity: Element[] = [];
   boss: Enemy | null = null;
-  champion = false;
+  waveDef: WaveDef = waveDef(0);
+  eventT = -1;
   goldT = 0;
   choices: Choice[] = [];
   rerolls = 2;
@@ -93,6 +97,7 @@ export class Run {
   shake = 0;
   hitStop = 0;
   heat: number;
+  fatcatDown = false;
   radioBuff = { damage: 0, hp: 0, speed: 0 };
   district = 0;
   flowT = 0;
@@ -169,67 +174,75 @@ export class Run {
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
-  needed(level = this.level) { return Math.floor(6 + level * 4.2 + Math.pow(level, 1.55)); }
+  needed(level = this.level) { return Math.floor(4 + level * 3.2 + Math.pow(level, 1.7) * 0.6); }
 
   // ------------------------------------------------------------ waves
   startWave(i: number) {
     this.wave = i;
     this.waveT = 0;
+    this.waveDef = waveDef(i);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
-    const def = WAVES[i];
-    if (def.boss) this.spawnBoss(def.boss);
+    if (this.waveDef.boss) this.spawnBoss(this.waveDef.boss, this.waveDef.bossTier);
     if (i > 0) this.onEvent("wave", `WAVE ${i + 1}`, this.affinity);
-    if (this.rng.chance(0.4 + this.stats.luck * 0.3)) this.goldT = this.rng.range(12, 50);
-    else this.goldT = -1;
+    for (const k of this.waveDef.fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
+    this.goldT = this.rng.chance(0.4 + this.stats.luck * 0.3) ? this.rng.range(12, 50) : -1;
+    // Swarm events from wave 4 on, roughly every other wave.
+    this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
   }
-  spawnBoss(kind: EnemyKind) {
-    const p = this.spawnPoint(260);
+  spawnBoss(kind: EnemyKind, tier = 0) {
+    const p = this.spawnPoint(30);
     const e = this.addEnemy(kind, p.x, p.y);
     e.boss = { phase: 0, pattern: 0 };
+    e.tier = tier;
+    e.max = e.hp = e.hp * (1 + tier * 1.6);
     this.boss = e;
     this.sound?.play("boss");
-    this.onEvent("boss", ENEMIES[kind].name);
+    this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
   }
-  spawnPoint(dist = 0): { x: number; y: number } {
-    const d0 = dist || 250 + this.rng.range(0, 60);
+  // A point just outside the visible screen, reachable on foot.
+  spawnPoint(margin = 0): { x: number; y: number } {
+    const hx = VIEW_HX + 24 + margin, hy = VIEW_HY + 24 + margin;
     for (let tries = 0; tries < 40; tries++) {
-      const a = this.rng.range(0, Math.PI * 2), d = d0 + this.rng.range(-30, 40);
-      const x = this.px + Math.cos(a) * d, y = this.py + Math.sin(a) * d;
+      const side = this.rng.int(4), t = this.rng.range(-1, 1), out = this.rng.range(0, 40);
+      const x = this.px + (side === 0 ? -hx - out : side === 1 ? hx + out : t * hx);
+      const y = this.py + (side === 2 ? -hy - out : side === 3 ? hy + out : t * hy);
       if (x < 180 || y < 180 || x > MAP_W * TILE - 180 || y > MAP_H * TILE - 180) continue;
       if (this.col.circleBlocked(x, y, 8)) continue;
-      const fd = this.flow.at(x, y);
-      if (fd > 40) continue;
+      if (this.flow.at(x, y) > 44) continue;
       return { x, y };
     }
-    return { x: this.px + this.rng.range(-200, 200), y: this.py + this.rng.range(-200, 200) };
+    const a = this.rng.range(0, Math.PI * 2);
+    return { x: this.px + Math.cos(a) * 200, y: this.py + Math.sin(a) * 200 };
   }
-  addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective } = {}): Enemy {
+  addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective; tier?: number } = {}): Enemy {
     const def = ENEMIES[kind];
-    const waveScale = 1 + this.wave * 0.16 + Math.max(0, this.wave - 7) * 0.12;
-    const hpScale = (def.boss || def.structure ? 1 + this.wave * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
+    const w = this.wave;
+    const waveScale = 1 + w * 0.15 + Math.max(0, w - 7) * 0.12 + Math.pow(Math.max(0, w - 15), 1.35) * 0.14;
+    const hpScale = (def.boss || def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
     const elite = !!opts.elite;
-    const max = def.hp * hpScale * (elite ? 6 : 1);
+    const tier = opts.tier ?? 0;
+    const max = def.hp * hpScale * (elite ? 6 : 1) * (tier ? 0.5 : 1);
     const e: Enemy = {
-      id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1), elite,
+      id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1) * (tier ? 0.75 : 1), elite,
       shield: opts.shield ? { el: opts.shield, hp: max * 0.6, max: max * 0.6 } : null,
       flash: 0, slow: 0, slowT: 0, burn: 0, burnT: 0, poison: 0, poisonT: 0, freeze: 0, stun: 0,
       state: 0, t: 0, cd: this.rng.range(0.5, 2), dx: 0, dy: 0, face: x < this.px ? 1 : -1, anim: this.rng.range(0, 4), tell: false, dead: false,
-      buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0,
+      buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0,
     };
     this.enemies.push(e);
     return e;
   }
   private spawnTick(dt: number) {
-    const def = WAVES[Math.min(this.wave, WAVES.length - 1)];
+    const def = this.waveDef;
     const alive = this.enemies.length;
-    const cap = def.cap * (this.boss ? 0.6 : 1);
-    if (this.champion) return;
-    this.spawnAcc += dt * def.rate * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15);
+    const cap = def.cap * (this.boss ? 0.65 : 1);
+    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
       const kind = this.rng.weighted(def.pool);
-      const pack = kind === "rat" || kind === "pigeon" ? this.rng.between(2, 4 + Math.floor(this.wave / 3)) : 1;
+      const p = ENEMIES[kind].pack;
+      const pack = p ? this.rng.between(p[0], p[1] + Math.floor(this.wave / 4)) : 1;
       const at = this.spawnPoint();
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
       for (let i = 0; i < pack; i++) {
@@ -240,14 +253,45 @@ export class Run {
     }
     if (this.spawnAcc > 3) this.spawnAcc = 3;
   }
+  // Scripted swarms that make endless runs feel alive.
+  private swarmEvent() {
+    const w = this.wave;
+    const kind = this.rng.weighted<string>([["ring", 3], ["stampede", w >= 4 ? 2 : 0], ["flock", 2], ["ambush", w >= 18 ? 1.2 : 0]]);
+    if (kind === "ring") {
+      const n = 24 + w * 2, foe: EnemyKind = w > 12 && this.rng.chance(0.5) ? "roach" : w > 6 && this.rng.chance(0.5) ? "plaguerat" : "rat";
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, x = this.px + Math.cos(a) * 300, y = this.py + Math.sin(a) * 210;
+        if (!this.col.circleBlocked(x, y, 6)) this.addEnemy(foe, x, y);
+      }
+      this.onEvent("toast", "SURROUNDED!");
+    } else if (kind === "stampede") {
+      const dir = this.rng.chance(0.5) ? 1 : -1, n = 8 + Math.floor(w / 2);
+      for (let i = 0; i < n; i++) {
+        const e = this.addEnemy(this.rng.chance(0.3) ? "bulldog" : "hound", this.px - dir * 380, this.py + (i - n / 2) * 18);
+        e.state = 2; e.t = 3.2; e.dx = dir; e.dy = 0;
+      }
+      this.onEvent("toast", "STAMPEDE!");
+    } else if (kind === "flock") {
+      const foe: EnemyKind = w >= 12 ? "moth" : w >= 4 ? "seagull" : "pigeon", n = 20 + w * 2;
+      const a = this.rng.range(0, Math.PI * 2);
+      for (let i = 0; i < n; i++) this.addEnemy(foe, this.px + Math.cos(a) * 340 + this.rng.range(-40, 40), this.py + Math.sin(a) * 240 + this.rng.range(-40, 40));
+      this.onEvent("toast", "INCOMING FLOCK!");
+    } else {
+      for (let i = 0; i < 4 + Math.floor(w / 6); i++) { const p = this.spawnPoint(-120); this.addEnemy("mimic", p.x, p.y); }
+      this.onEvent("toast", "SOMETHING IN THE TRASH...");
+    }
+  }
 
   // ------------------------------------------------------------ damage
   dealDamage(e: Enemy, base: number, el: El, opts: { knock?: number; kx?: number; ky?: number; slow?: number; slowT?: number; burn?: number; poison?: number; freeze?: number; noCrit?: boolean; quiet?: boolean } = {}) {
     if (e.dead || e.spawn > 0) return 0;
+    if (e.kind === "possum" && e.state === 9) return 0;
+    if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
     if (!opts.noCrit && this.rng.chance(this.stats.crit)) { dmg *= 2; crit = true; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
+    if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
     if (e.shield) {
       const match = el === e.shield.el;
       const amt = dmg * (match ? 1.2 : 0.12);
@@ -288,7 +332,15 @@ export class Run {
   }
   kill(e: Enemy) {
     if (e.dead) return;
+    if (e.kind === "possum" && e.state < 9) {
+      // Plays dead once, then gets back up.
+      e.state = 9; e.t = 2.2; e.hp = e.max * 0.5; e.shield = null; e.burnT = e.poisonT = 0;
+      this.particles.push({ x: e.x, y: e.y - 24, vx: 0, vy: -10, life: 1.2, max: 1.2, color: "#c8c0d0", size: 1, kind: "text", text: "X_X" });
+      return;
+    }
     e.dead = true;
+    if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
+    if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
     this.score += Math.round((e.def.xp * 10 + (e.elite ? 200 : 0)) * this.heat);
     this.sound?.play("kill");
@@ -316,7 +368,7 @@ export class Run {
       this.hitStop = 0.25;
       if (e === this.boss) this.boss = null;
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
-      if (e.kind === "fatcat") this.win();
+      if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
     }
     if (e.objective) this.onEvent("objective", e.kind);
   }
@@ -537,10 +589,8 @@ export class Run {
     this.waveT += dt;
     this.animT += dt;
     this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE));
-    if (this.waveT >= WAVE_SECONDS && !this.champion) {
-      if (this.wave + 1 < WAVES.length) this.startWave(this.wave + 1);
-      else if (!this.boss) { this.champion = true; this.spawnBoss("fatcat"); this.onEvent("toast", "THE CHAMPION ARRIVES"); }
-    }
+    if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
+    if (this.eventT > 0 && this.waveT >= this.eventT) { this.eventT = -1; this.swarmEvent(); }
     if (this.goldT > 0 && this.waveT >= this.goldT) {
       this.goldT = -1;
       const p = this.spawnPoint(200);
@@ -602,7 +652,7 @@ export class Run {
       if (e.dead || e.def.structure) continue;
       let ox = 0, oy = 0;
       this.eachEnemyNear(e.x, e.y, e.r + 12, (o) => {
-        if (o === e || o.def.structure || o.def.flying !== e.def.flying) return;
+        if (o === e || o.def.structure || !!o.def.flying !== !!e.def.flying) return;
         const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, min = e.r + o.r;
         if (d2 > min * min || d2 < 0.0001) return;
         const d = Math.sqrt(d2), push = ((min - d) / min) * (o.def.mass / (o.def.mass + e.def.mass));
@@ -611,7 +661,7 @@ export class Run {
       });
       if (ox || oy) {
         const k = 60 * dt;
-        if (e.def.flying) { e.x += ox * k; e.y += oy * k; }
+        if (e.def.flying || e.def.phasing) { e.x += ox * k; e.y += oy * k; }
         else this.col.move(e, ox * k, oy * k, e.r * 0.6);
       }
     }
@@ -636,6 +686,12 @@ export class Run {
         s.vy += ((dy / d) * sp - s.vy) * Math.min(1, dt * 5);
         if (Math.random() < 0.7) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#ffb04a", size: 2, kind: "ember" });
       }
+      if (s.kind === "missile") {
+        const dx = this.px - s.x, dy = this.py - 10 - s.y, d = Math.hypot(dx, dy) || 1;
+        s.vx += ((dx / d) * 110 - s.vx) * Math.min(1, dt * 1.6);
+        s.vy += ((dy / d) * 110 - s.vy) * Math.min(1, dt * 1.6);
+        if (Math.random() < 0.5) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#9aa0b0", size: 2, kind: "smoke" });
+      }
       if (s.kind === "frisbee") {
         if (!s.returning && s.t > 0.55 && !s.evo) { s.returning = true; s.hit.clear(); }
         if (s.returning) {
@@ -649,6 +705,7 @@ export class Run {
       if (s.hostile) {
         if (Math.hypot(s.x - this.px, s.y - (this.py - 10)) < s.r + 7) {
           if (s.kind === "net") { if (this.dashT <= 0) { this.root = 1.2; this.onEvent("toast", "NETTED!"); } }
+          else if (s.kind === "dart") { this.hurtPlayer(s.damage, s); this.root = Math.max(this.root, 0.5); }
           else this.hurtPlayer(s.damage, s);
           s.life = 0;
         }

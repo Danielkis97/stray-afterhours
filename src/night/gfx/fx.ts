@@ -50,6 +50,11 @@ export function shotSprite(kind: string): HTMLCanvasElement {
     case "net": return make("net", 14, 14, (p) => { for (let i = 0; i < 14; i += 3) { p.line(i, 0, 13 - i, 13, "#c8b070"); } p.ellipse(7, 7, 6, 6, "#00000000"); });
     case "bullet": return make("bullet", 6, 6, (p) => { p.disc(3, 3, 2, "#ff4a5a"); p.set(2, 2, "#ffd0d0"); });
     case "coin": return make("coin", 8, 8, (p) => { p.disc(4, 4, 3, "#ffd25c"); p.disc(4, 4, 1, "#c89a20"); p.set(3, 2, "#ffffff"); });
+    case "feather": return make("feather", 10, 4, (p) => { p.hline(0, 2, 10, "#2a2a38"); p.hline(2, 1, 6, "#4a4a62"); p.hline(2, 3, 6, "#4a4a62"); p.set(9, 2, "#c8c8d8"); });
+    case "dart": return make("dart", 10, 4, (p) => { p.hline(0, 2, 8, "#e8d060"); p.set(9, 2, "#ffffff"); p.set(1, 1, "#5ad0ff"); p.set(1, 3, "#5ad0ff"); });
+    case "sniper": return make("sniperb", 12, 4, (p) => { p.hline(0, 1, 12, "#ff6a5a"); p.hline(0, 2, 12, "#ffffff"); }, false);
+    case "missile": return make("missile", 12, 6, (p) => { p.rect(2, 1, 7, 4, "#9aa0b0"); p.poly([[9, 0], [12, 3], [9, 6]], "#e84a4a"); p.rect(0, 2, 2, 2, "#ffb04a"); });
+    case "spit": return make("spit", 8, 8, (p) => { p.ball(4, 4, 3, 3, "#6ad8a0", "#c8ffd8", "#2a8a5a"); });
     case "shell": return make("shell", 8, 8, (p) => { p.ball(4, 4, 3, 3, "#4a4a3a", "#7a7a62", "#2a2a20"); });
   }
   return make("x", 4, 4, (p) => p.rect(0, 0, 4, 4, "#ff00ff"));

@@ -1,7 +1,7 @@
-@font-face { font-family: "Barlow Condensed"; font-weight: 900; src: url("/fonts/barlow-condensed-latin-900-normal.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: "DM Sans"; font-weight: 400; src: url("/fonts/dm-sans-latin-400-normal.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: "DM Sans"; font-weight: 600; src: url("/fonts/dm-sans-latin-600-normal.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 900; src: url("../../public/fonts/barlow-condensed-latin-900-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "DM Sans"; font-weight: 400; src: url("../../public/fonts/dm-sans-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "DM Sans"; font-weight: 600; src: url("../../public/fonts/dm-sans-latin-600-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("../../public/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-display: swap; }
 
 :root {
   --ink: #0d0e18;
@@ -195,3 +195,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
   .card { width: 100%; min-height: 0; }
   .picks { grid-template-columns: repeat(3, 1fr); }
 }
+
+.hud-skills .slot .pips { position: absolute; left: 2px; right: 2px; bottom: 1px; display: flex; gap: 1px; }
+.hud-skills .slot .pips i { flex: 1; height: 3px; background: #2a2e48; }
+.hud-skills .slot .pips i.on { background: #c8c0ff; }
+.hud-skills .slot.ready { border-color: #ffd25c; animation: ready 1s infinite alternate; }
+.hud-skills .slot.evo .pips i { background: var(--gold); }
+.hud-skills .slot.evo b { position: absolute; left: 0; right: 0; top: -12px; text-align: center; font-size: 9px; color: var(--gold); }
+.hud-skills .evo-count { align-self: flex-end; font-size: 10px; color: var(--gold); padding: 0 4px 2px; }
+@keyframes ready { from { box-shadow: 0 0 0 #ffd25c00; } to { box-shadow: 0 0 10px #ffd25caa; } }
+.card .evo-note { font-family: var(--mono); font-size: 10px; color: var(--gold); opacity: .85; }
