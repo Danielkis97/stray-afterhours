@@ -1,0 +1,158 @@
+import { CHUNK, paintChunk } from "./city";
+import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
+
+const CHUNK_PX = CHUNK * TILE;
+export const TARGET_HEIGHT = 360;
+
+// Renders the world into a low-resolution buffer and scales it up with
+// nearest-neighbour filtering. Lighting is a multiply pass over that buffer.
+export class Renderer {
+  readonly display: HTMLCanvasElement;
+  private dctx: CanvasRenderingContext2D;
+  readonly buf = document.createElement("canvas");
+  readonly ctx: CanvasRenderingContext2D;
+  private light = document.createElement("canvas");
+  private lctx: CanvasRenderingContext2D;
+  scale = 2;
+  w = 640;
+  h = 360;
+  camX = 0;
+  camY = 0;
+  shakeX = 0;
+  shakeY = 0;
+  private chunks = new Map<number, HTMLCanvasElement>();
+  private glowCache = new Map<string, HTMLCanvasElement>();
+  map: CityMap | null = null;
+
+  constructor(display: HTMLCanvasElement) {
+    this.display = display;
+    this.dctx = display.getContext("2d")!;
+    this.ctx = this.buf.getContext("2d")!;
+    this.lctx = this.light.getContext("2d")!;
+    this.resize();
+    addEventListener("resize", () => this.resize());
+  }
+  resize() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+    this.display.width = W;
+    this.display.height = H;
+    this.scale = Math.max(1, Math.round(H / TARGET_HEIGHT));
+    if (W / this.scale < 300) this.scale = Math.max(1, Math.floor(W / 300));
+    this.w = Math.ceil(W / this.scale);
+    this.h = Math.ceil(H / this.scale);
+    this.buf.width = this.light.width = this.w;
+    this.buf.height = this.light.height = this.h;
+    this.ctx.imageSmoothingEnabled = false;
+    this.dctx.imageSmoothingEnabled = false;
+  }
+  setMap(map: CityMap) {
+    this.map = map;
+    this.chunks.clear();
+  }
+  follow(x: number, y: number) {
+    this.camX = Math.round(Math.max(0, Math.min(MAP_W * TILE - this.w, x - this.w / 2)));
+    this.camY = Math.round(Math.max(0, Math.min(MAP_H * TILE - this.h, y - this.h / 2)));
+  }
+  get ox() { return this.camX + Math.round(this.shakeX); }
+  get oy() { return this.camY + Math.round(this.shakeY); }
+  onScreen(x: number, y: number, margin = 64) {
+    return x > this.ox - margin && x < this.ox + this.w + margin && y > this.oy - margin && y < this.oy + this.h + margin;
+  }
+  chunk(cx: number, cy: number) {
+    const key = cy * 1000 + cx;
+    let c = this.chunks.get(key);
+    if (!c && this.map) {
+      c = paintChunk(this.map, cx, cy);
+      this.chunks.set(key, c);
+    }
+    return c;
+  }
+  // Pre-paint chunks around a point so walking never hitches.
+  warm(x: number, y: number, budget = 2) {
+    const cx = Math.floor(x / CHUNK_PX), cy = Math.floor(y / CHUNK_PX);
+    for (let r = 0; r <= 2 && budget > 0; r++)
+      for (let j = -r; j <= r && budget > 0; j++)
+        for (let i = -r; i <= r && budget > 0; i++) {
+          const key = (cy + j) * 1000 + cx + i;
+          if (cx + i < 0 || cy + j < 0 || (cx + i) * CHUNK >= MAP_W || (cy + j) * CHUNK >= MAP_H || this.chunks.has(key)) continue;
+          this.chunk(cx + i, cy + j);
+          budget--;
+        }
+  }
+  ground() {
+    const c = this.ctx;
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.fillStyle = "#0b0c16";
+    c.fillRect(0, 0, this.w, this.h);
+    const ox = this.ox, oy = this.oy;
+    for (let cy = Math.floor(oy / CHUNK_PX); cy <= Math.floor((oy + this.h) / CHUNK_PX); cy++)
+      for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {
+        if (cx < 0 || cy < 0 || cx * CHUNK >= MAP_W || cy * CHUNK >= MAP_H) continue;
+        const ch = this.chunk(cx, cy);
+        if (ch) c.drawImage(ch, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
+      }
+  }
+  glow(color: string, r: number) {
+    const key = `${color}:${r}`;
+    let g = this.glowCache.get(key);
+    if (!g) {
+      g = document.createElement("canvas");
+      g.width = g.height = r * 2;
+      const c = g.getContext("2d")!;
+      const grad = c.createRadialGradient(r, r, 0, r, r, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.35, color + "aa");
+      grad.addColorStop(1, color + "00");
+      c.fillStyle = grad;
+      c.fillRect(0, 0, r * 2, r * 2);
+      this.glowCache.set(key, g);
+    }
+    return g;
+  }
+  // Multiply darkness over the frame, punched open by coloured lights.
+  lighting(ambient: string, lights: { x: number; y: number; r: number; color: string; a?: number }[]) {
+    const l = this.lctx;
+    l.globalCompositeOperation = "source-over";
+    l.fillStyle = ambient;
+    l.fillRect(0, 0, this.w, this.h);
+    l.globalCompositeOperation = "lighter";
+    const ox = this.ox, oy = this.oy;
+    for (const s of lights) {
+      if (s.x + s.r < ox || s.x - s.r > ox + this.w || s.y + s.r < oy || s.y - s.r > oy + this.h) continue;
+      l.globalAlpha = s.a ?? 1;
+      const r = Math.max(4, Math.round(s.r / 4) * 4);
+      l.drawImage(this.glow(s.color, r), Math.round(s.x - ox - r), Math.round(s.y - oy - r));
+    }
+    l.globalAlpha = 1;
+    const c = this.ctx;
+    c.globalCompositeOperation = "multiply";
+    c.drawImage(this.light, 0, 0);
+    c.globalCompositeOperation = "source-over";
+  }
+  // Additive bloom for bright sources drawn after lighting.
+  bloom(lights: { x: number; y: number; r: number; color: string; a?: number }[]) {
+    const c = this.ctx, ox = this.ox, oy = this.oy;
+    c.globalCompositeOperation = "lighter";
+    for (const s of lights) {
+      if (!this.onScreen(s.x, s.y, s.r)) continue;
+      c.globalAlpha = s.a ?? 0.35;
+      const r = Math.max(4, Math.round(s.r / 4) * 4);
+      c.drawImage(this.glow(s.color, r), Math.round(s.x - ox - r), Math.round(s.y - oy - r));
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+  }
+  vignette() {
+    const c = this.ctx;
+    const g = c.createRadialGradient(this.w / 2, this.h / 2, this.h * 0.35, this.w / 2, this.h / 2, this.h * 0.95);
+    g.addColorStop(0, "#00000000");
+    g.addColorStop(1, "#05060dcc");
+    c.fillStyle = g;
+    c.fillRect(0, 0, this.w, this.h);
+  }
+  present() {
+    this.dctx.drawImage(this.buf, 0, 0, this.w * this.scale, this.h * this.scale);
+  }
+}

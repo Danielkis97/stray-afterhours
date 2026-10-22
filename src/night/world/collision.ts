@@ -1,0 +1,63 @@
+import { MAP_H, MAP_W, TILE, isSolidTile, type CityMap, type Prop } from "./map";
+
+// Blocker grid at half-tile resolution. Tiles and solid props are rasterised
+// once; breakable props clear their cells when destroyed.
+export const CELL = 8;
+const GW = (MAP_W * TILE) / CELL;
+const GH = (MAP_H * TILE) / CELL;
+
+export class Collision {
+  readonly grid = new Uint8Array(GW * GH);
+  constructor(map: CityMap) {
+    for (let ty = 0; ty < MAP_H; ty++)
+      for (let tx = 0; tx < MAP_W; tx++)
+        if (isSolidTile(map.tiles[ty * MAP_W + tx])) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) this.grid[(ty * 2 + j) * GW + tx * 2 + i] = 1;
+    for (const p of map.props) this.stamp(p, 1);
+  }
+  private cells(p: Prop, fn: (i: number) => void) {
+    let x0: number, y0: number, x1: number, y1: number;
+    if (p.w && p.h) { x0 = p.x - p.w / 2; x1 = p.x + p.w / 2; y0 = p.y - p.h; y1 = p.y; }
+    else if (p.r > 0) { x0 = p.x - p.r; x1 = p.x + p.r; y0 = p.y - p.r; y1 = p.y + p.r * 0.6; }
+    else return;
+    for (let y = Math.floor(y0 / CELL); y < Math.ceil(y1 / CELL); y++)
+      for (let x = Math.floor(x0 / CELL); x < Math.ceil(x1 / CELL); x++)
+        if (x >= 0 && y >= 0 && x < GW && y < GH) fn(y * GW + x);
+  }
+  stamp(p: Prop, v: 0 | 1) {
+    if (p.kind === "lamp" || p.kind === "tree" || p.kind === "hydrant") {
+      // Thin poles and trunks only block a small footprint.
+      const x = Math.floor(p.x / CELL), y = Math.floor((p.y - 2) / CELL);
+      if (x >= 0 && y >= 0 && x < GW && y < GH) this.grid[y * GW + x] = v;
+      return;
+    }
+    this.cells(p, (i) => (this.grid[i] = v));
+  }
+  blocked(px: number, py: number) {
+    const x = Math.floor(px / CELL), y = Math.floor(py / CELL);
+    if (x < 0 || y < 0 || x >= GW || y >= GH) return true;
+    return this.grid[y * GW + x] === 1;
+  }
+  circleBlocked(x: number, y: number, r: number) {
+    return this.blocked(x - r, y) || this.blocked(x + r, y) || this.blocked(x, y - r * 0.6) || this.blocked(x, y + r * 0.4)
+      || this.blocked(x - r * 0.7, y - r * 0.4) || this.blocked(x + r * 0.7, y - r * 0.4) || this.blocked(x - r * 0.7, y + r * 0.3) || this.blocked(x + r * 0.7, y + r * 0.3);
+  }
+  // Axis-separated slide so entities glide along walls instead of sticking.
+  move(e: { x: number; y: number }, dx: number, dy: number, r: number) {
+    let hit = false;
+    if (dx) {
+      if (!this.circleBlocked(e.x + dx, e.y, r)) e.x += dx;
+      else hit = true;
+    }
+    if (dy) {
+      if (!this.circleBlocked(e.x, e.y + dy, r)) e.y += dy;
+      else hit = true;
+    }
+    return hit;
+  }
+  // Line of sight for ranged enemies and lobbed projectiles.
+  clearLine(ax: number, ay: number, bx: number, by: number) {
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / CELL);
+    for (let i = 1; i < steps; i++) if (this.blocked(ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps)) return false;
+    return true;
+  }
+}

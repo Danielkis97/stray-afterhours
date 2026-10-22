@@ -1,0 +1,99 @@
+import { Pix } from "./pixel";
+import type { Element, Slot } from "../data/content";
+
+const INK = "#16121f";
+const cache = new Map<string, string>();
+
+function done(p: Pix, key: string) {
+  p.outline(INK);
+  const url = p.canvas().toDataURL();
+  cache.set(key, url);
+  return url;
+}
+
+// 24x24 pixel icons for skills (0-12), passives (20-31) and elements.
+export function icon(index: number): string {
+  const key = `i${index}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const p = new Pix(24, 24);
+  switch (index) {
+    case 0: // snapshot: camera with flash
+      p.rect(3, 7, 18, 12, "#ece6d4"); p.rect(3, 15, 18, 4, "#3a3e4a"); p.disc(12, 12, 4, "#2a3040"); p.disc(12, 12, 2, "#7ab8d0");
+      p.rect(5, 9, 3, 2, "#fffbe0"); for (let i = 0; i < 5; i++) p.rect(6 + i * 2, 17, 2, 1, ["#e04a3a", "#f09a2a", "#f0d040", "#40a060", "#3a6ad0"][i]);
+      p.line(18, 2, 22, 0, "#fff6a0"); p.line(20, 5, 23, 4, "#fff6a0"); break;
+    case 1: // molotov
+      p.rect(9, 9, 6, 12, "#4a8a5a"); p.rect(10, 5, 4, 5, "#4a8a5a"); p.rect(10, 4, 4, 2, "#d8c8a0"); p.rect(10, 13, 4, 4, "#e0d8b0");
+      p.ball(12, 3, 3, 3, "#ff8a3a", "#fff0a0", "#d8401a"); break;
+    case 2: // fireworks rocket
+      p.poly([[12, 1], [16, 8], [8, 8]], "#e84a4a"); p.rect(9, 8, 6, 9, "#f0e0c0"); p.rect(9, 11, 6, 2, "#e84a4a");
+      p.poly([[9, 14], [5, 19], [9, 17]], "#3a6ad0"); p.poly([[15, 14], [19, 19], [15, 17]], "#3a6ad0");
+      p.rect(10, 17, 4, 3, "#ffb04a"); p.rect(11, 20, 2, 3, "#fff0a0"); break;
+    case 3: // hot trail: shoe with flames
+      p.ball(6, 18, 4, 3, "#ff8a3a", "#fff0a0", "#d8401a"); p.ball(11, 16, 3, 4, "#ffb04a", "#fff0a0", "#e8601a");
+      p.rect(10, 14, 11, 5, "#ece4d0"); p.rect(10, 18, 12, 2, "#c83a3a"); p.rect(14, 10, 5, 5, "#ece4d0"); break;
+    case 4: // ice shards
+      for (const [x, y] of [[6, 18], [12, 14], [18, 18]]) { p.poly([[x, y - 12], [x + 3, y], [x, y + 4], [x - 3, y]], "#9ae8ff"); p.line(x, y - 10, x, y + 2, "#e8faff"); } break;
+    case 5: // cold shoulder aura
+      p.disc(12, 12, 10, "#2a5a7a"); p.disc(12, 12, 8, "#4a9ac0"); p.disc(12, 12, 5, "#9ae8ff");
+      for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; p.line(12, 12, 12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9, "#ffffff"); } break;
+    case 6: // snowglobe
+      p.ball(12, 11, 8, 8, "#b8e8ff", "#ffffff", "#6ab0d8"); p.rect(6, 18, 12, 4, "#8a5a3a"); p.hline(6, 18, 12, "#b07a50");
+      p.set(9, 8, "#ffffff"); p.set(14, 12, "#ffffff"); p.set(11, 14, "#ffffff"); break;
+    case 7: // live wire
+      p.poly([[14, 1], [5, 13], [11, 13], [8, 23], [19, 9], [13, 9], [17, 1]], "#c39bff"); p.poly([[14, 3], [7, 12], [12, 12], [10, 19], [17, 10], [12, 10]], "#f0e0ff"); break;
+    case 8: // neon beam
+      p.line(2, 21, 21, 2, "#ff4fd8", 5); p.line(2, 21, 21, 2, "#ffd0f4", 2); p.disc(3, 20, 3, "#ffffff"); break;
+    case 9: // tesla drone
+      p.hline(2, 6, 7, "#c0c8d8"); p.hline(15, 6, 7, "#c0c8d8"); p.ball(12, 12, 7, 5, "#4a5468", "#7a86a0", "#2e3446"); p.disc(12, 12, 2, "#c39bff");
+      p.line(8, 18, 5, 23, "#c39bff"); p.line(16, 18, 19, 23, "#c39bff"); break;
+    case 10: // spray can
+      p.rect(7, 8, 9, 14, "#8cf05a"); p.vline(7, 8, 14, "#c8ff9a"); p.rect(8, 5, 7, 3, "#d8dce4"); p.rect(10, 3, 3, 2, "#3a3e4a");
+      p.rect(9, 12, 5, 5, "#2a4a1a"); p.disc(19, 4, 2, "#8cf05a"); p.disc(21, 8, 1, "#8cf05a"); break;
+    case 11: // sewer bomb
+      p.ball(11, 14, 8, 8, "#3a4a3a", "#6a8a5a", "#1a2a1a"); p.rect(9, 5, 4, 2, "#5a5a5a"); p.line(11, 5, 15, 1, "#c8a070"); p.set(16, 0, "#fff0a0");
+      p.set(8, 13, "#8cf05a"); p.set(13, 16, "#8cf05a"); break;
+    case 12: // acid frisbee
+      p.ellipse(12, 12, 10, 5, "#4ad87a"); p.ellipse(12, 11, 8, 3, "#8cf05a"); p.ellipse(12, 11, 3, 1, "#c8ff9a"); break;
+    case 20: p.poly([[4, 18], [16, 6], [20, 10], [8, 22]], "#d8dce8"); p.rect(3, 17, 5, 5, "#8a5a3a"); p.disc(18, 6, 3, "#ffb04a"); break; // power
+    case 21: p.disc(12, 12, 9, "#e8d8a0"); p.disc(12, 12, 7, "#2a2e3a"); p.line(12, 12, 12, 6, "#ffffff"); p.line(12, 12, 16, 14, "#ffb04a"); break; // haste
+    case 22: for (const r of [10, 7, 4]) p.disc(12, 12, r, r === 10 ? "#6a4ab0" : r === 7 ? "#9a7ad8" : "#e0d0ff"); break; // reach
+    case 23: p.poly([[12, 21], [2, 10], [6, 4], [12, 8], [18, 4], [22, 10]], "#e84a5a"); p.set(7, 7, "#ffb0b8"); break; // nine lives
+    case 24: p.rect(4, 12, 16, 6, "#ece4d0"); p.rect(4, 17, 17, 2, "#3a6ad0"); p.rect(10, 7, 6, 6, "#ece4d0"); p.line(0, 10, 3, 10, "#9ae8ff"); p.line(0, 14, 3, 14, "#9ae8ff"); break; // kicks
+    case 25: p.rect(4, 4, 5, 12, "#e84a4a"); p.rect(15, 4, 5, 12, "#3a6ad0"); p.rect(4, 14, 16, 6, "#c8c8d0"); p.rect(9, 9, 6, 7, "#00000000"); p.rect(4, 2, 5, 3, "#f0f0f0"); p.rect(15, 2, 5, 3, "#f0f0f0"); break; // magnet
+    case 26: p.disc(12, 14, 6, "#f0c040"); for (const [x, y] of [[6, 7], [10, 4], [14, 4], [18, 7]]) p.disc(x, y, 2, "#f0c040"); p.disc(12, 14, 3, "#ffe8a0"); break; // luck
+    case 27: p.poly([[12, 2], [21, 6], [19, 16], [12, 22], [5, 16], [3, 6]], "#7a8aa8"); p.poly([[12, 5], [18, 8], [16, 15], [12, 19]], "#a8b8d0"); break; // armor
+    case 28: p.ellipse(12, 15, 9, 5, "#7a6aa8"); p.disc(16, 11, 4, "#7a6aa8"); p.set(17, 10, "#2a2a3a"); p.line(2, 4, 6, 4, "#ffffff"); p.line(6, 4, 2, 8, "#ffffff"); p.line(2, 8, 6, 8, "#ffffff"); break; // catnap
+    case 29: p.ball(8, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); p.ball(16, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); break; // multi
+    case 30: p.rect(9, 3, 6, 18, "#e0d8c0"); p.ball(12, 4, 3, 3, "#ff8a3a", "#fff0a0", "#d8401a"); p.hline(9, 12, 6, "#c0b8a0"); break; // duration
+    case 31: p.ellipse(12, 14, 9, 7, "#8a6a4a"); p.rect(8, 5, 8, 4, "#6a4a2a"); p.disc(12, 14, 3, "#f0c040"); break; // greed
+    default: p.disc(12, 12, 8, "#ff00ff");
+  }
+  return done(p, key);
+}
+
+export function elementIcon(el: Element): string {
+  const key = `e${el}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const p = new Pix(16, 16);
+  if (el === "fire") { p.ball(8, 9, 5, 6, "#ff7a3a", "#fff0a0", "#c8301a"); p.poly([[8, 0], [11, 6], [5, 6]], "#ffb04a"); }
+  else if (el === "frost") { for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; p.line(8 - Math.cos(a) * 7, 8 - Math.sin(a) * 7, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, "#9ae8ff", 2); } p.disc(8, 8, 2, "#ffffff"); }
+  else if (el === "volt") { p.poly([[10, 0], [3, 9], [7, 9], [5, 16], [13, 6], [9, 6], [12, 0]], "#c39bff"); }
+  else { p.ball(8, 9, 6, 6, "#4ad87a", "#c8ff9a", "#1a8a3a"); p.disc(6, 8, 1, "#1a3a1a"); p.disc(10, 8, 1, "#1a3a1a"); p.hline(6, 12, 5, "#1a3a1a"); }
+  return done(p, key);
+}
+
+export function slotIcon(slot: Slot, color: string): string {
+  const key = `s${slot}${color}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const p = new Pix(24, 24);
+  if (slot === "hat") { p.ball(12, 12, 8, 6, color, "#ffffff", "#2a2a3a"); p.rect(12, 14, 11, 3, color); }
+  else if (slot === "shades") { p.rect(2, 9, 8, 6, "#1a1c2a"); p.rect(14, 9, 8, 6, "#1a1c2a"); p.hline(2, 9, 20, color); p.rect(3, 10, 3, 2, "#c8e0ff"); p.rect(15, 10, 3, 2, "#c8e0ff"); }
+  else if (slot === "jacket") { p.poly([[6, 3], [18, 3], [22, 8], [20, 21], [4, 21], [2, 8]], color); p.vline(12, 4, 17, "#2a2a3a"); p.poly([[9, 3], [12, 8], [15, 3]], "#2a2a3a"); }
+  else if (slot === "kicks") { p.rect(3, 12, 17, 6, color); p.rect(3, 17, 19, 3, "#ece4d0"); p.rect(10, 7, 7, 6, color); p.hline(11, 9, 5, "#ffffff"); }
+  else if (slot === "charm") { p.disc(12, 13, 7, color); p.disc(12, 13, 4, "#fff6d0"); p.rect(11, 2, 2, 5, "#c0b8a0"); }
+  else { p.rect(3, 6, 18, 13, color); p.disc(8, 12, 3, "#2a2a3a"); p.disc(16, 12, 3, "#2a2a3a"); p.hline(4, 6, 16, "#ffffff"); }
+  return done(p, key);
+}

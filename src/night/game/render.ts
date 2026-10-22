@@ -1,0 +1,367 @@
+import type { Renderer } from "../gfx/renderer";
+import { propSprite } from "../gfx/props";
+import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
+import { foeSprite } from "../gfx/enemies";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite } from "../gfx/fx";
+import { ctxText } from "../gfx/font";
+import { buildingLights } from "../gfx/city";
+import { ELEMENT_COLOR } from "../data/content";
+import type { Prop } from "../world/map";
+import type { Run } from "./run";
+import type { Enemy } from "./types";
+
+type Drawable = { y: number; draw: () => void };
+type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
+
+export class RunView {
+  private buckets = new Map<number, Prop[]>();
+  private staticLights: LightSrc[] = [];
+  private t = 0;
+  constructor(private run: Run, private r: Renderer) {
+    r.setMap(run.map);
+    for (const p of run.map.props) {
+      const k = Math.floor(p.y / 256) * 1000 + Math.floor(p.x / 256);
+      (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
+    }
+    this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
+  }
+
+  draw(dt: number) {
+    const { run, r } = this;
+    this.t += dt;
+    r.shakeX = run.shake > 0 ? (Math.random() - 0.5) * run.shake * 6 : 0;
+    r.shakeY = run.shake > 0 ? (Math.random() - 0.5) * run.shake * 6 : 0;
+    r.follow(run.px, run.py - 12);
+    r.warm(run.px, run.py, 1);
+    r.ground();
+    const c = r.ctx, ox = r.ox, oy = r.oy;
+    const X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
+
+    // Ground layer: zones, telegraphs, shadows.
+    for (const z of run.zones) {
+      if (!r.onScreen(z.x, z.y, z.r)) continue;
+      const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
+      const col = z.kind === "fire" || z.kind === "lava" ? "#ff6a2a" : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      c.globalAlpha = 0.28 * fade;
+      c.fillStyle = col;
+      ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.7);
+      c.globalAlpha = 0.5 * fade;
+      ellipse(c, X(z.x), Y(z.y), z.r * 0.6, z.r * 0.42);
+      if (z.kind === "cloud" || z.kind === "acid") {
+        c.globalAlpha = 0.35 * fade;
+        c.fillStyle = "#b8ff8a";
+        for (let i = 0; i < 3; i++) ellipse(c, X(z.x + Math.sin(this.t * 2 + i * 2) * z.r * 0.4), Y(z.y - 3 + Math.cos(this.t * 2.3 + i) * z.r * 0.25), z.r * 0.35, z.r * 0.25);
+      }
+      c.globalAlpha = 1;
+    }
+    for (const t of run.telegraphs) {
+      const k = t.t / t.max;
+      c.globalAlpha = 0.25 + 0.35 * k;
+      c.strokeStyle = t.color;
+      c.fillStyle = t.color;
+      if (t.line) {
+        c.save();
+        c.translate(X(t.x), Y(t.y));
+        c.rotate(Math.atan2(t.line.dy, t.line.dx));
+        c.globalAlpha = 0.18;
+        c.fillRect(0, -t.line.w / 2, t.line.len, t.line.w);
+        c.globalAlpha = 0.5;
+        c.fillRect(0, -t.line.w / 2, t.line.len * k, t.line.w);
+        c.restore();
+      } else {
+        c.globalAlpha = 0.18;
+        ellipse(c, X(t.x), Y(t.y), t.r, t.r * 0.7);
+        c.globalAlpha = 0.45;
+        ellipse(c, X(t.x), Y(t.y), t.r * k, t.r * 0.7 * k);
+        c.globalAlpha = 0.9;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.ellipse(X(t.x), Y(t.y), t.r, t.r * 0.7, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+
+    // Y-sorted world.
+    const list: Drawable[] = [];
+    const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
+    for (let by = by0; by <= by1; by++)
+      for (let bx = bx0; bx <= bx1; bx++) {
+        for (const p of this.buckets.get(by * 1000 + bx) ?? []) {
+          if (p.hp === 0) continue;
+          if (!r.onScreen(p.x, p.y, 70)) continue;
+          const s = propSprite(p);
+          list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
+        }
+      }
+    for (const o of run.objectives)
+      if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
+        const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
+        list.push({ y: o.y, draw: () => c.drawImage(s, X(o.x - 15), Y(o.y - 42)) });
+      }
+    for (const p of run.pickups) {
+      if (!r.onScreen(p.x, p.y, 20)) continue;
+      const bob = Math.round(Math.sin(p.age * 5 + p.x) * 1.5);
+      const s = p.kind === "xp" ? gem(p.v) : pickupSprite(p.kind);
+      list.push({ y: p.y - 6, draw: () => { c.fillStyle = "#0008"; c.fillRect(X(p.x - 3), Y(p.y + 2), 6, 1); c.drawImage(s, X(p.x - s.width / 2), Y(p.y - s.height + bob)); } });
+    }
+    for (const e of run.enemies) {
+      if (!r.onScreen(e.x, e.y, 90)) continue;
+      list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
+    }
+    list.push({ y: run.py, draw: () => this.drawPlayer() });
+    list.sort((a, b) => a.y - b.y);
+    for (const d of list) d.draw();
+
+    // Projectiles and orbiters above the world.
+    for (const s of run.shots) {
+      if (!r.onScreen(s.x, s.y, 20)) continue;
+      const img = shotSprite(s.kind);
+      if (s.flight !== undefined) {
+        const k = Math.min(1, s.t / s.flight), arc = Math.sin(k * Math.PI) * (s.hostile ? 50 : 36);
+        c.fillStyle = "#0006";
+        c.fillRect(X(s.x - 2), Y(s.y + 4), 5, 2);
+        c.save();
+        c.translate(X(s.x), Y(s.y - arc));
+        c.rotate(s.t * 10);
+        c.drawImage(img, -img.width / 2, -img.height / 2);
+        c.restore();
+        continue;
+      }
+      c.save();
+      c.translate(X(s.x), Y(s.y));
+      if (s.kind === "frisbee" || s.kind === "coin") c.rotate(s.t * 14);
+      else c.rotate(Math.atan2(s.vy, s.vx));
+      c.drawImage(img, -img.width / 2, -img.height / 2);
+      c.restore();
+    }
+    for (const sk of run.skills) {
+      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 5), Y(sk.data[i + 1] - 5)); }
+      if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
+      if (sk.id === "coldshoulder" && sk.data[0]) {
+        c.globalAlpha = 0.16 + Math.sin(this.t * 4) * 0.04;
+        c.fillStyle = "#7ad8ff";
+        ellipse(c, X(run.px), Y(run.py - 2), sk.data[0], sk.data[0] * 0.7);
+        c.globalAlpha = 1;
+      }
+    }
+
+    // Lighting: static city lights plus dynamic glows from the action.
+    const lights: LightSrc[] = [];
+    for (const l of this.staticLights) {
+      if (!r.onScreen(l.x, l.y, l.r)) continue;
+      const fl = (l as { flicker?: number }).flicker;
+      lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
+    }
+    lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
+    for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
+    for (const b of run.beams) if (lights.length < 320) for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color, a: 0.7 });
+    for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
+    r.lighting(run.district === 2 ? "#4a5478" : "#454c74", lights);
+
+    // Emissive layer after lighting: beams, particles, glows.
+    c.globalCompositeOperation = "lighter";
+    for (const b of run.beams) {
+      const a = Math.max(0, b.life / b.max);
+      c.globalAlpha = a;
+      c.strokeStyle = b.color;
+      c.lineWidth = b.width + 2;
+      c.lineCap = "round";
+      c.beginPath();
+      b.pts.forEach((p, i) => (i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))));
+      c.stroke();
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = Math.max(1, b.width - 2);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
+    c.globalAlpha = 1;
+    for (const p of run.particles) {
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin") continue;
+      if (!r.onScreen(p.x, p.y, 40)) continue;
+      const a = Math.max(0, p.life / p.max);
+      if (p.kind === "ring") {
+        c.globalAlpha = a;
+        c.strokeStyle = p.color;
+        c.lineWidth = 2;
+        const rad = p.size * (1.2 - a * 0.6);
+        c.beginPath();
+        c.ellipse(X(p.x), Y(p.y), rad, rad * 0.7, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (p.kind === "flash") {
+        c.globalAlpha = a;
+        c.drawImage(r.glow(p.color, Math.max(4, Math.round(p.size))), X(p.x - p.size), Y(p.y - p.size));
+      } else if (p.kind === "glow") {
+        c.globalAlpha = a * 0.6;
+        c.drawImage(r.glow(p.color, 8), X(p.x - 8), Y(p.y - 8));
+      } else {
+        c.globalAlpha = a;
+        c.fillStyle = p.color;
+        c.fillRect(X(p.x), Y(p.y), p.size, p.size);
+      }
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    for (const p of run.particles) {
+      if (p.kind !== "smoke" && p.kind !== "shard" && p.kind !== "coin") continue;
+      const a = Math.max(0, p.life / p.max);
+      c.globalAlpha = p.kind === "smoke" ? a * 0.5 : a;
+      c.fillStyle = p.color;
+      if (p.kind === "smoke") ellipse(c, X(p.x), Y(p.y), p.size, p.size * 0.8);
+      else c.fillRect(X(p.x), Y(p.y), p.kind === "coin" ? 2 : p.size, p.kind === "coin" ? 2 : p.size);
+    }
+    c.globalAlpha = 1;
+
+    // HP bars, shields and floating numbers: always readable on top.
+    for (const e of run.enemies) {
+      if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0) continue;
+      const s = foeSprite(e.kind, e.elite);
+      const top = Y(e.y - s.ay - (e.def.flying ? 14 : 0)) + 4;
+      if (e.hp < e.max || e.shield || e.def.structure) {
+        const w = e.def.structure ? 28 : Math.max(12, Math.min(26, e.r * 2.2));
+        c.fillStyle = "#16121f";
+        c.fillRect(X(e.x) - w / 2 - 1, top - 1, w + 2, 4);
+        c.fillStyle = "#4a1a24";
+        c.fillRect(X(e.x) - w / 2, top, w, 2);
+        c.fillStyle = e.elite ? "#ffb84a" : e.def.structure ? "#ff8a5a" : "#e84a5a";
+        c.fillRect(X(e.x) - w / 2, top, Math.max(0, Math.round(w * (e.hp / e.max))), 2);
+        if (e.shield) {
+          c.fillStyle = ELEMENT_COLOR[e.shield.el];
+          c.fillRect(X(e.x) - w / 2, top - 3, Math.max(0, Math.round(w * (e.shield.hp / e.shield.max))), 2);
+        }
+      }
+    }
+    for (const p of run.particles) {
+      if (p.kind !== "text" || !r.onScreen(p.x, p.y, 30)) continue;
+      const a = Math.min(1, (p.life / p.max) * 2.5);
+      const s = p.big ? 2 : 1;
+      const w = p.text!.length * 4 * s;
+      c.globalAlpha = a;
+      ctxText(c, p.text!, X(p.x) - w / 2 + s, Y(p.y) + s, "#16121f", s);
+      ctxText(c, p.text!, X(p.x) - w / 2, Y(p.y), p.color, s);
+    }
+    c.globalAlpha = 1;
+    // Player health bar under the feet, Tollan style.
+    const hpw = 24;
+    c.fillStyle = "#16121f";
+    c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
+    c.fillStyle = "#4a1a24";
+    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, hpw, 2);
+    c.fillStyle = run.hp / run.stats.maxHp < 0.3 ? "#ff5a4a" : "#7ee08a";
+    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
+    // Off-screen pointers to the boss, gold rat and shrines when holding a key.
+    this.pointers();
+    r.vignette();
+    if (run.hurtT > 0) {
+      c.fillStyle = `rgba(255,40,40,${run.hurtT * 0.5})`;
+      c.fillRect(0, 0, r.w, r.h);
+    }
+    r.present();
+  }
+
+  private pointers() {
+    const { run, r } = this;
+    const c = r.ctx;
+    const targets: { x: number; y: number; color: string }[] = [];
+    for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
+    if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
+    for (const t of targets) {
+      if (r.onScreen(t.x, t.y, -10)) continue;
+      const cx = r.w / 2, cy = r.h / 2, dx = t.x - (r.ox + cx), dy = t.y - (r.oy + cy);
+      const k = Math.min((cx - 14) / Math.abs(dx || 1), (cy - 14) / Math.abs(dy || 1));
+      const x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx);
+      c.save();
+      c.translate(Math.round(x), Math.round(y));
+      c.rotate(a);
+      c.fillStyle = "#16121f";
+      c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -6); c.lineTo(-5, 6); c.closePath(); c.fill();
+      c.fillStyle = t.color;
+      c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-4, 4); c.closePath(); c.fill();
+      c.restore();
+    }
+  }
+
+  private drawPlayer() {
+    const { run, r } = this;
+    const c = r.ctx;
+    const atlas = strayAtlas(run.species);
+    let anim: Anim = run.moving || run.dashT > 0 ? "run" : "idle";
+    if (run.castT > 0 && !run.moving) anim = "cast";
+    if (run.hurtT > 0.1) anim = "hurt";
+    const frames = atlas.frames[anim];
+    const fps = anim === "run" ? 12 : anim === "cast" ? 14 : 5;
+    const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[Math.floor(run.animT * fps) % frames.length];
+    const x = Math.round(run.px - r.ox), y = Math.round(run.py - r.oy);
+    c.fillStyle = "#0b0c1688";
+    ellipse(c, x, y, 8, 3);
+    if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
+    c.save();
+    c.translate(x, y - FOOT_Y);
+    if (run.face < 0) { c.scale(-1, 1); }
+    if (run.dashT > 0) c.globalAlpha = 0.75;
+    c.drawImage(img, -FRAME_W / 2, 0);
+    c.restore();
+    c.globalAlpha = 1;
+  }
+
+  private drawEnemy(e: Enemy) {
+    const { r } = this;
+    const c = r.ctx;
+    const s = foeSprite(e.kind, e.elite);
+    const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
+    const lift = e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0;
+    if (e.spawn > 0) {
+      c.globalAlpha = 0.6;
+      c.fillStyle = "#16121f";
+      ellipse(c, x, y, e.r * (1 - e.spawn / 0.35) + 2, (e.r * (1 - e.spawn / 0.35) + 2) * 0.5);
+      c.globalAlpha = 1;
+      return;
+    }
+    c.fillStyle = "#0b0c1688";
+    ellipse(c, x, y, Math.max(5, e.r), Math.max(2, e.r * 0.4));
+    const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0;
+    const frame = moving ? Math.floor(e.anim) % s.frames.length : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
+    let img = e.tell ? s.tell : s.frames[frame];
+    if (e.flash > 0) img = s.flash;
+    const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
+    const squash = e.flash > 0 ? 1 : 0;
+    c.save();
+    c.translate(x, y - lift - bounce);
+    if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
+    c.drawImage(img, -s.ax, -s.ay + squash, s.w, s.h - squash);
+    c.restore();
+    if (e.freeze > 0) { c.globalAlpha = 0.45; c.fillStyle = "#9ae8ff"; c.fillRect(x - s.ax + 3, y - s.ay + 6 - lift, s.w - 6, s.h - 10); c.globalAlpha = 1; }
+    if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - s.ay + 4 + Math.sin(a) * 2 - lift), 2, 2); }
+    if (e.shield) {
+      const col = ELEMENT_COLOR[e.shield.el];
+      c.globalAlpha = 0.35 + Math.sin(this.t * 5 + e.id) * 0.1;
+      c.strokeStyle = col;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(x, y - s.ay / 2 - lift, s.w / 2 + 1, s.ay / 2 + 3, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 0.12;
+      c.fillStyle = col;
+      c.fill();
+      c.globalAlpha = 1;
+    }
+    if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - s.ay - lift - 2, 2, 2); }
+    if (e.kind === "hypeman") {
+      c.globalAlpha = 0.12 + Math.sin(this.t * 6) * 0.05;
+      c.strokeStyle = "#ff4fd8";
+      c.beginPath();
+      c.ellipse(x, y, 90, 63, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+  }
+}
+
+function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
+  c.beginPath();
+  c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
+  c.fill();
+}

@@ -1,0 +1,122 @@
+import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, Stat } from "../data/content";
+import type { Prop } from "../world/map";
+
+export type El = Element | null;
+
+export type Enemy = {
+  id: number;
+  def: EnemyDef;
+  kind: EnemyKind;
+  x: number; y: number;
+  vx: number; vy: number; // knockback velocity
+  hp: number; max: number;
+  r: number;
+  elite: boolean;
+  shield: { el: Element; hp: number; max: number } | null;
+  flash: number;
+  slow: number; slowT: number;
+  burn: number; burnT: number;
+  poison: number; poisonT: number;
+  freeze: number;
+  stun: number;
+  state: number; // AI phase
+  t: number; // phase timer
+  cd: number; // attack cooldown
+  dx: number; dy: number; // locked attack direction
+  face: number;
+  anim: number;
+  tell: boolean;
+  dead: boolean;
+  buff: number; // hype aura timer
+  spawn: number; // spawn-in timer
+  life: number; // seconds alive
+  objective?: Objective;
+  boss?: { phase: number; pattern: number };
+  tick: number; // DOT tick accumulator
+};
+
+export type Shot = {
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet";
+  x: number; y: number; vx: number; vy: number;
+  r: number;
+  damage: number;
+  el: El;
+  life: number;
+  pierce: number;
+  hit: Set<number>;
+  hostile: boolean;
+  t: number;
+  // lobbed projectiles travel to a target point
+  sx?: number; sy?: number; tx?: number; ty?: number; flight?: number;
+  target?: Enemy | null;
+  bounce?: number;
+  returning?: boolean;
+  evo?: boolean;
+};
+
+export type Zone = {
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage";
+  x: number; y: number; r: number;
+  dps: number;
+  el: El;
+  t: number; life: number;
+  tick: number;
+  hostile: boolean;
+  evo?: boolean;
+};
+
+export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; onDone?: () => void };
+
+export type Pickup = {
+  kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot";
+  x: number; y: number; vx: number; vy: number;
+  v: number;
+  age: number;
+  pulled: boolean;
+  rarity?: Rarity;
+};
+
+export type Particle = {
+  x: number; y: number; vx: number; vy: number;
+  life: number; max: number;
+  color: string;
+  size: number;
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow";
+  text?: string;
+  grav?: number;
+  big?: boolean;
+};
+
+export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number };
+
+export type Item = {
+  id: string;
+  slot: Slot;
+  name: string;
+  rarity: Rarity;
+  level: number;
+  element: Element | null;
+  stats: { stat: Stat; value: number }[];
+  found: number;
+};
+
+export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[] };
+
+export type Objective = {
+  kind: "hideout" | "shrine" | "radio" | "mortar";
+  x: number; y: number;
+  done: boolean;
+  label: string;
+  buff?: "damage" | "hp" | "speed";
+  enemies?: Enemy[];
+  guardT?: number;
+  used?: boolean;
+};
+
+export type Choice =
+  | { type: "skill"; id: SkillId; level: number; evo: boolean }
+  | { type: "passive"; id: PassiveId; level: number }
+  | { type: "heal" }
+  | { type: "caps" };
+
+export type Breakable = Prop & { broken?: boolean };

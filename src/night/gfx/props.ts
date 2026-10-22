@@ -1,0 +1,184 @@
+import { Rng } from "../core/rng";
+import { Pix, darken, lighten, type Color } from "./pixel";
+import type { Prop, PropKind } from "../world/map";
+
+export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean };
+const cache = new Map<string, Sprite>();
+const INK = "#14111f";
+
+const CAR_COLORS = ["#b8463e", "#3e6eb8", "#d8c070", "#4c9a7a", "#8a5ab0", "#c8c8d0", "#2e3240", "#d07a3a"];
+
+export function propSprite(p: Prop): Sprite {
+  const key = `${p.kind}:${p.variant}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const s = paint(p.kind, p.variant);
+  cache.set(key, s);
+  return s;
+}
+
+function sprite(pix: Pix, ax: number, ay: number, outline = true, flat = false): Sprite {
+  if (outline) pix.outline(INK);
+  return { img: pix.canvas(), ax, ay, flat };
+}
+
+function paint(kind: PropKind, v: number): Sprite {
+  const r = new Rng(v * 131 + kind.length * 7);
+  switch (kind) {
+    case "lamp": {
+      const p = new Pix(18, 48);
+      p.ellipse(9, 45, 5, 2, "#00000055");
+      p.rect(7, 40, 4, 5, "#2a2e3a"); p.rect(8, 8, 2, 33, "#3a3f4c"); p.vline(8, 8, 33, "#5a6070");
+      p.rect(8, 6, 7, 2, "#3a3f4c"); p.rect(11, 6, 6, 4, "#2a2e3a"); p.rect(12, 9, 4, 2, "#fff2c8");
+      return sprite(p, 9, 45);
+    }
+    case "tree": {
+      const p = new Pix(40, 48);
+      p.ellipse(20, 45, 12, 3, "#00000066");
+      p.rect(18, 30, 4, 15, "#4a3428"); p.vline(18, 30, 15, "#5e4434");
+      const greens = [["#2a4a34", "#386248", "#4c7d58", "#69a06c"], ["#344a2c", "#4a6438", "#638048", "#86a65a"], ["#3a3550", "#4a4a6a", "#5f6488", "#8088b0"]][v % 3];
+      const blobs = [[20, 20, 13, 11], [12, 24, 8, 7], [28, 24, 8, 7], [20, 12, 9, 8]];
+      for (const [x, y, rx, ry] of blobs) p.ellipse(x, y + 1, rx, ry, greens[0]);
+      for (const [x, y, rx, ry] of blobs) p.ellipse(x, y, rx - 1, ry - 1, greens[1]);
+      for (const [x, y, rx, ry] of blobs) p.ellipse(x - 2, y - 2, rx - 4, ry - 4, greens[2]);
+      for (let i = 0; i < 18; i++) p.set(8 + r.int(24), 6 + r.int(22), greens[3]);
+      return sprite(p, 20, 45);
+    }
+    case "bush": {
+      const p = new Pix(18, 12);
+      p.ellipse(9, 7, 8, 4, "#2a4a34"); p.ellipse(8, 6, 6, 3, "#386248"); p.ellipse(6, 5, 3, 2, "#4c7d58");
+      if (v % 3 === 0) { p.set(5, 5, "#e0a0c0"); p.set(11, 6, "#f0e0a0"); }
+      return sprite(p, 9, 10);
+    }
+    case "bench": {
+      const p = new Pix(26, 14);
+      p.rect(2, 3, 22, 3, "#7a5a40"); p.hline(2, 3, 22, "#a07a58"); p.rect(2, 7, 22, 3, "#6a4a34"); p.hline(2, 7, 22, "#8a6448");
+      p.rect(3, 10, 2, 3, "#2a2e3a"); p.rect(21, 10, 2, 3, "#2a2e3a");
+      return sprite(p, 13, 12);
+    }
+    case "car": {
+      const vertical = v >= 100;
+      const color = CAR_COLORS[v % CAR_COLORS.length];
+      if (vertical) {
+        const p = new Pix(22, 34);
+        p.ellipse(11, 30, 10, 4, "#00000066");
+        p.rect(2, 3, 18, 28, darken(color, 0.3)); p.rect(3, 3, 16, 27, color);
+        p.rect(4, 8, 14, 6, "#2a3a52"); p.hline(4, 8, 14, "#5a7aa0"); p.rect(4, 21, 14, 5, "#24324a");
+        p.rect(4, 14, 14, 7, lighten(color, 0.15)); p.hline(3, 3, 16, lighten(color, 0.3));
+        p.rect(4, 2, 3, 2, "#ffe8a8"); p.rect(15, 2, 3, 2, "#ffe8a8"); p.rect(4, 30, 3, 1, "#d84a4a"); p.rect(15, 30, 3, 1, "#d84a4a");
+        p.rect(1, 6, 1, 4, INK); p.rect(20, 6, 1, 4, INK); p.rect(1, 23, 1, 4, INK); p.rect(20, 23, 1, 4, INK);
+        return sprite(p, 11, 30);
+      }
+      const p = new Pix(36, 22);
+      p.ellipse(18, 18, 17, 4, "#00000066");
+      p.rect(2, 6, 32, 12, darken(color, 0.3)); p.rect(2, 5, 32, 11, color);
+      p.rect(9, 2, 16, 8, darken(color, 0.15)); p.rect(10, 3, 6, 5, "#2a3a52"); p.rect(18, 3, 6, 5, "#2a3a52"); p.hline(10, 3, 14, "#5a7aa0");
+      p.hline(2, 5, 32, lighten(color, 0.3)); p.rect(33, 8, 2, 3, "#ffe8a8"); p.rect(1, 8, 1, 3, "#d84a4a");
+      p.disc(8, 17, 3, "#1a1c24"); p.disc(28, 17, 3, "#1a1c24"); p.set(8, 17, "#6a6e7a"); p.set(28, 17, "#6a6e7a");
+      return sprite(p, 18, 18);
+    }
+    case "dumpster": {
+      const p = new Pix(28, 20);
+      const c = ["#3e6a52", "#3e4e7a", "#6a4a3e"][v % 3];
+      p.rect(2, 6, 24, 12, darken(c, 0.2)); p.rect(2, 4, 24, 4, lighten(c, 0.15)); p.hline(2, 4, 24, lighten(c, 0.35));
+      for (let x = 5; x < 24; x += 5) p.vline(x, 9, 8, darken(c, 0.4));
+      p.rect(3, 18, 3, 2, "#1a1c24"); p.rect(22, 18, 3, 2, "#1a1c24");
+      if (v % 2) { p.rect(6, 2, 6, 3, "#5a5248"); p.rect(14, 1, 5, 4, "#4a6a8a"); }
+      return sprite(p, 14, 18);
+    }
+    case "trash": {
+      const p = new Pix(12, 16);
+      p.ellipse(6, 14, 5, 2, "#00000055");
+      p.rect(2, 4, 8, 10, "#5a6070"); p.vline(2, 4, 10, "#7a8090"); p.rect(1, 2, 10, 3, "#6a7080"); p.hline(1, 2, 10, "#9aa0b0");
+      for (let y = 6; y < 14; y += 3) p.hline(3, y, 6, "#4a5060");
+      if (v % 2) { p.set(4, 1, "#a0c070"); p.set(6, 0, "#d0a060"); }
+      return sprite(p, 6, 14);
+    }
+    case "crate": {
+      const p = new Pix(16, 16);
+      p.ellipse(8, 14, 7, 2, "#00000055");
+      p.rect(1, 4, 14, 10, "#7a5a40"); p.rect(1, 2, 14, 3, "#a07a58"); p.hline(1, 2, 14, "#c09a70");
+      p.line(2, 5, 13, 13, "#5a4030"); p.vline(1, 4, 10, "#8a6a4c"); p.vline(14, 4, 10, "#5a4030");
+      return sprite(p, 8, 14);
+    }
+    case "barrel": {
+      const p = new Pix(14, 18);
+      p.ellipse(7, 16, 6, 2, "#00000055");
+      const c = ["#b84a3a", "#3a6ab8", "#d0a040"][v % 3];
+      p.rect(2, 4, 10, 12, c); p.vline(2, 4, 12, lighten(c, 0.25)); p.vline(11, 4, 12, darken(c, 0.35));
+      p.ellipse(7, 4, 5, 2, lighten(c, 0.3)); p.ellipse(7, 4, 3, 1, darken(c, 0.4));
+      p.hline(2, 8, 10, darken(c, 0.4)); p.hline(2, 12, 10, darken(c, 0.4));
+      if (v % 3 === 0) { p.disc(7, 10, 2, "#f0e060"); p.set(7, 10, INK); }
+      return sprite(p, 7, 16);
+    }
+    case "hydrant": {
+      const p = new Pix(10, 14);
+      p.rect(3, 4, 4, 9, "#c83a34"); p.rect(2, 7, 6, 2, "#a02a26"); p.rect(3, 2, 4, 2, "#e0584a"); p.vline(3, 4, 9, "#e0584a");
+      return sprite(p, 5, 12);
+    }
+    case "vending": {
+      const p = new Pix(18, 30);
+      p.rect(2, 2, 14, 26, "#c8d0dc"); p.rect(3, 3, 12, 14, "#7ad0f0"); p.rect(3, 3, 12, 2, "#c8f0ff");
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) p.rect(4 + i * 4, 7 + j * 5, 2, 3, ["#ff6a5a", "#ffd25a", "#6aff8a"][(i + j) % 3]);
+      p.rect(4, 19, 10, 3, "#2a2e3a"); p.rect(4, 24, 10, 2, "#2a2e3a"); p.vline(15, 2, 26, "#8a92a0");
+      return sprite(p, 9, 28);
+    }
+    case "phone_booth": {
+      const p = new Pix(18, 34);
+      p.rect(2, 2, 14, 30, "#3a5a8a"); p.rect(4, 6, 10, 22, "#9ad0f0"); p.rect(4, 6, 10, 2, "#d0f0ff"); p.rect(2, 2, 14, 4, "#ffd27a");
+      p.rect(7, 12, 4, 6, "#2a2e3a");
+      return sprite(p, 9, 32);
+    }
+    case "cone": {
+      const p = new Pix(10, 12);
+      p.poly([[5, 1], [8, 10], [2, 10]], "#f07a2a"); p.hline(3, 6, 4, "#f0f0e0"); p.rect(1, 10, 8, 2, "#c05a1a");
+      return sprite(p, 5, 11);
+    }
+    case "planter": {
+      const p = new Pix(26, 20);
+      p.rect(2, 10, 22, 8, "#6a5a52"); p.hline(2, 10, 22, "#9a867a");
+      for (let i = 0; i < 7; i++) p.ellipse(4 + i * 3 + r.int(2), 8 - r.int(3), 3, 3, r.pick(["#386248", "#4c7d58", "#2a4a34"]));
+      for (let i = 0; i < 4; i++) p.set(4 + r.int(18), 4 + r.int(5), r.pick(["#ff9ec0", "#ffe08a", "#ffffff"]));
+      return sprite(p, 13, 18);
+    }
+    case "stall": {
+      const p = new Pix(36, 32);
+      const awn = ["#c84a4a", "#3a8a6a", "#d0902a", "#6a4ab0"][v % 4];
+      p.rect(3, 10, 2, 20, "#3a2e2a"); p.rect(31, 10, 2, 20, "#3a2e2a");
+      for (let x = 1; x < 35; x++) { const c = Math.floor(x / 4) % 2 ? awn : "#ece0c8"; p.vline(x, 4, 7, c); p.set(x, 11, darken(c, 0.35)); }
+      p.hline(1, 3, 34, lighten(awn, 0.3));
+      p.rect(4, 20, 28, 9, "#6a4a3a"); p.hline(4, 20, 28, "#9a7458");
+      for (let i = 0; i < 8; i++) p.disc(6 + i * 3 + r.int(2), 18, 2, r.pick(["#e86a4a", "#f0c050", "#8ad070", "#f0a0c0", "#e0e0d0"]));
+      p.rect(14, 13, 8, 3, "#ffd27a");
+      return sprite(p, 18, 29);
+    }
+    case "container": {
+      const p = new Pix(48, 30);
+      const c = ["#b8503a", "#3a6ab0", "#3a8a5a", "#c89a3a", "#7a4a8a"][v % 5];
+      p.rect(1, 2, 46, 14, lighten(c, 0.1)); p.hline(1, 2, 46, lighten(c, 0.35));
+      for (let x = 3; x < 46; x += 4) p.vline(x, 3, 12, darken(c, 0.1));
+      p.rect(1, 16, 46, 12, darken(c, 0.2));
+      for (let x = 3; x < 46; x += 3) p.vline(x, 17, 10, darken(c, 0.4));
+      p.rect(40, 17, 6, 10, darken(c, 0.3)); p.vline(43, 17, 10, "#2a2e3a");
+      return sprite(p, 24, 28);
+    }
+    case "wagon": {
+      const p = new Pix(96, 40);
+      const c = ["#6a3a2e", "#3a4a5a", "#5a5a3a", "#4a3a5a"][v % 4];
+      p.rect(2, 4, 92, 18, lighten(c, 0.12)); p.hline(2, 4, 92, lighten(c, 0.35));
+      for (let x = 6; x < 92; x += 10) p.rect(x, 7, 6, 12, darken(c, 0.15));
+      p.rect(2, 22, 92, 14, darken(c, 0.2));
+      for (let x = 4; x < 92; x += 4) p.vline(x, 23, 12, darken(c, 0.4));
+      p.rect(10, 35, 10, 4, "#1a1c24"); p.rect(76, 35, 10, 4, "#1a1c24");
+      if (v % 2) for (let i = 0; i < 20; i += 2) p.line(30 + i, 28 + Math.round(Math.sin(i) * 2), 32 + i, 28 + Math.round(Math.sin(i + 2) * 2), r.pick(["#ff5cae", "#5cf0ff", "#b6ff5c"]));
+      return sprite(p, 48, 36);
+    }
+    default: {
+      const p = new Pix(8, 8);
+      p.rect(0, 0, 8, 8, "#ff00ff");
+      return sprite(p, 4, 8);
+    }
+  }
+}
+
+export const propColor = (c: Color) => c;

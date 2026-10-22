@@ -8,3 +8,5 @@ playwright-report/
 *.blend1
 *.blend2
 __pycache__/
+
+.claude/

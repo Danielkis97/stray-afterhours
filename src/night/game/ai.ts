@@ -1,0 +1,319 @@
+import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
+import type { Run } from "./run";
+import type { Enemy } from "./types";
+
+const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
+  run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
+};
+const enemyLob = (run: Run, kind: "bottle" | "shell", x: number, y: number, tx: number, ty: number, damage: number, r: number, flight: number) => {
+  run.shots.push({ kind, x, y, vx: 0, vy: 0, r, damage, el: null, life: flight + 1, pierce: 0, hit: new Set(), hostile: true, t: 0, sx: x, sy: y, tx, ty, flight });
+  run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: flight, color: kind === "shell" ? "#ff6a3a" : "#8cf05a" });
+};
+
+function moveToward(run: Run, e: Enemy, tx: number, ty: number, speed: number, dt: number) {
+  let dx = tx - e.x, dy = ty - e.y;
+  const d = Math.hypot(dx, dy) || 1;
+  dx /= d; dy /= d;
+  if (!e.def.flying && d > 40) {
+    const f = run.flow.dir(e.x, e.y);
+    if (f && !run.col.clearLine(e.x, e.y - 4, tx, ty - 4)) { dx = f.x; dy = f.y; }
+  }
+  const sx = dx * speed * dt, sy = dy * speed * dt;
+  if (e.def.flying) { e.x += sx; e.y += sy; }
+  else run.col.move(e, sx, sy, e.r * 0.6);
+  if (Math.abs(dx) > 0.2) e.face = dx > 0 ? 1 : -1;
+}
+
+export function updateEnemy(run: Run, e: Enemy, dt: number) {
+  e.life += dt;
+  e.flash -= dt;
+  e.anim += dt * (e.def.flying ? 10 : 7);
+  if (e.spawn > 0) { e.spawn -= dt; return; }
+  // Status effects.
+  e.tick -= dt;
+  if (e.tick <= 0) {
+    e.tick = 0.5;
+    if (e.burnT > 0) { run.dealDamage(e, e.burn, "fire", { noCrit: true, quiet: true }); if (run.stats.burnHeal) run.heal(0.15); }
+    if (e.poisonT > 0) run.dealDamage(e, e.poison, "toxic", { noCrit: true, quiet: true });
+    if (e.dead) return;
+  }
+  e.burnT -= dt; e.poisonT -= dt; e.slowT -= dt; e.freeze -= dt; e.stun -= dt; e.buff -= dt; e.cd -= dt;
+  if (e.burnT > 0 && Math.random() < 0.15) run.particles.push({ x: e.x + (Math.random() - 0.5) * e.r, y: e.y - e.r * 1.5, vx: 0, vy: -25, life: 0.4, max: 0.4, color: "#ff8a3a", size: 1, kind: "ember" });
+  if (e.poisonT > 0 && Math.random() < 0.08) run.particles.push({ x: e.x + (Math.random() - 0.5) * e.r, y: e.y - e.r * 1.5, vx: 0, vy: -18, life: 0.5, max: 0.5, color: "#8cf05a", size: 1, kind: "spark" });
+  // Knockback.
+  if (e.vx || e.vy) {
+    if (e.def.flying) { e.x += e.vx * dt; e.y += e.vy * dt; }
+    else run.col.move(e, e.vx * dt, e.vy * dt, e.r * 0.6);
+    e.vx *= Math.pow(0.0015, dt); e.vy *= Math.pow(0.0015, dt);
+    if (Math.abs(e.vx) + Math.abs(e.vy) < 2) e.vx = e.vy = 0;
+  }
+  if (e.freeze > 0 || e.stun > 0) { e.tell = false; return; }
+  const slow = e.slowT > 0 ? 1 - e.slow : 1;
+  const hype = e.buff > 0 ? 1.25 : 1;
+  const speed = e.def.speed * slow * hype * (1 + run.radioBuff.speed) * (1 + Math.min(0.5, run.wave * 0.02));
+  const px = run.px, py = run.py;
+  const dist = Math.hypot(px - e.x, py - e.y);
+  // Far stragglers teleport closer so the pressure stays on.
+  if (!e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat") {
+    const p = run.spawnPoint();
+    e.x = p.x; e.y = p.y;
+    return;
+  }
+  const contact = () => {
+    if (dist < e.r + 7 && e.def.damage > 0) run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1) * (e.buff > 0 ? 1.2 : 1), e);
+  };
+  const kind: EnemyKind = e.kind;
+  switch (kind) {
+    case "rat":
+    case "pigeon":
+      moveToward(run, e, px + (kind === "pigeon" ? Math.sin(e.life * 3 + e.id) * 30 : 0), py - (kind === "pigeon" ? 4 : 0), speed, dt);
+      contact();
+      break;
+    case "bruiser": {
+      const rage = e.hp < e.max * 0.5;
+      if (rage && e.state === 0) { e.state = 1; run.particles.push({ x: e.x, y: e.y - 40, vx: 0, vy: -20, life: 0.9, max: 0.9, color: "#ff5a4a", size: 1, kind: "text", text: "ENRAGED", big: true }); }
+      moveToward(run, e, px, py, speed * (rage ? 1.7 : 1), dt);
+      e.tell = rage && Math.floor(e.life * 6) % 2 === 0;
+      contact();
+      break;
+    }
+    case "hound": {
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt);
+        if (dist < 110 && e.cd <= 0 && run.col.clearLine(e.x, e.y - 4, px, py - 4)) {
+          e.state = 1; e.t = 0.5; e.tell = true;
+          e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 6, t: 0, max: 0.5, color: "#ff5a4a", line: { dx: e.dx, dy: e.dy, len: 130, w: 10 } });
+        }
+        contact();
+      } else if (e.state === 1) {
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 2; e.t = 0.42; e.tell = false; }
+      } else {
+        e.t -= dt;
+        run.col.move(e, e.dx * speed * 3.6 * dt, e.dy * speed * 3.6 * dt, e.r * 0.6);
+        e.face = e.dx > 0 ? 1 : -1;
+        contact();
+        if (e.t <= 0) { e.state = 0; e.cd = 2.4; }
+      }
+      break;
+    }
+    case "slinger": {
+      const want = 130;
+      if (dist > want + 20) moveToward(run, e, px, py, speed, dt);
+      else if (dist < want - 30) moveToward(run, e, e.x * 2 - px, e.y * 2 - py, speed * 0.8, dt);
+      e.face = px > e.x ? 1 : -1;
+      e.tell = e.cd < 0.35;
+      if (e.cd <= 0 && dist < 220) {
+        e.cd = 2.6 + Math.random();
+        enemyLob(run, "bottle", e.x, e.y - 20, px + run.rng.range(-10, 10), py + run.rng.range(-8, 8), e.def.damage, 22, 0.95);
+      }
+      break;
+    }
+    case "hypeman": {
+      // Stays behind the crowd and buffs everyone around it.
+      const want = 150;
+      if (dist > want) moveToward(run, e, px, py, speed, dt);
+      else if (dist < want - 40) moveToward(run, e, e.x * 2 - px, e.y * 2 - py, speed * 0.7, dt);
+      if (e.cd <= 0) {
+        e.cd = 0.6;
+        run.eachEnemyNear(e.x, e.y, 90, (o) => { if (o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 90) o.buff = 1; });
+      }
+      contact();
+      break;
+    }
+    case "catcher": {
+      if (e.state === 0) {
+        if (dist > 120) moveToward(run, e, px, py, speed, dt); else moveToward(run, e, px, py, speed * 0.4, dt);
+        if (dist < 170 && e.cd <= 0 && run.col.clearLine(e.x, e.y - 10, px, py - 10)) { e.state = 1; e.t = 0.7; e.tell = true; }
+        contact();
+      } else {
+        e.t -= dt;
+        e.face = px > e.x ? 1 : -1;
+        if (e.t <= 0) {
+          const d = Math.hypot(px - e.x, py - 10 - (e.y - 20)) || 1;
+          enemyShot(run, "net", e.x, e.y - 20, (px - e.x) / d, (py - 10 - (e.y - 20)) / d, 170, 0, 7);
+          e.state = 0; e.cd = 4; e.tell = false;
+        }
+      }
+      break;
+    }
+    case "drone": {
+      const want = 120;
+      const ang = Math.atan2(e.y - py, e.x - px) + dt * 0.6;
+      moveToward(run, e, px + Math.cos(ang) * want, py + Math.sin(ang) * want, speed, dt);
+      e.tell = e.cd < 0.3;
+      if (e.cd <= 0 && dist < 220) {
+        e.cd = 2.2;
+        const d = Math.hypot(px - e.x, py - 10 - (e.y - 16)) || 1;
+        for (let i = -1; i <= 1; i++) {
+          const a = Math.atan2((py - 10 - (e.y - 16)) / d, (px - e.x) / d) + i * 0.18;
+          enemyShot(run, "bullet", e.x, e.y - 16, Math.cos(a), Math.sin(a), 120, e.def.damage);
+        }
+      }
+      break;
+    }
+    case "skunk": {
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt);
+        if (dist < 30) { e.state = 1; e.t = 0.6; run.telegraphs.push({ x: e.x, y: e.y, r: 38, t: 0, max: 0.6, color: "#8cf05a" }); }
+      } else {
+        e.t -= dt;
+        e.tell = Math.floor(e.t * 12) % 2 === 0;
+        if (e.t <= 0) {
+          run.explode(e.x, e.y, 38, e.def.damage, "toxic", true);
+          run.zones.push({ kind: "acid", x: e.x, y: e.y, r: 26, dps: 6, el: "toxic", t: 0, life: 2.5, tick: 0, hostile: true });
+          e.dead = true;
+        }
+      }
+      break;
+    }
+    case "goldrat": {
+      // Runs away and vanishes after a while.
+      moveToward(run, e, e.x * 2 - px + Math.sin(e.life * 2) * 60, e.y * 2 - py + Math.cos(e.life * 2) * 60, dist < 160 ? speed : speed * 0.4, dt);
+      if (Math.random() < 0.2) run.particles.push({ x: e.x, y: e.y - 6, vx: 0, vy: -10, life: 0.6, max: 0.6, color: "#ffd25c", size: 1, kind: "glow" });
+      if (e.life > 28) { e.dead = true; run.onEvent("toast", "THE GOLDEN RAT GOT AWAY"); }
+      break;
+    }
+    case "ratking": bossRatKing(run, e, dt, dist, speed); break;
+    case "dogcatcher": bossDogcatcher(run, e, dt, dist, speed); break;
+    case "fatcat": bossFatcat(run, e, dt, dist, speed); break;
+    case "lookout": {
+      e.tell = e.cd < 0.4 && dist < 210;
+      if (e.cd <= 0 && dist < 210) {
+        e.cd = 1.8;
+        enemyLob(run, "bottle", e.x, e.y - 40, px, py, e.def.damage, 20, 0.9);
+      }
+      break;
+    }
+    case "mortar": {
+      e.tell = e.cd < 0.5 && dist < 300;
+      if (e.cd <= 0 && dist < 300) {
+        e.cd = 3.4;
+        enemyLob(run, "shell", e.x, e.y - 20, px + run.rng.range(-16, 16), py + run.rng.range(-12, 12), e.def.damage, 36, 1.3);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: number, color = "#ff5a4a") {
+  run.telegraphs.push({ x, y, r, t: 0, max: delay, color, onDone: () => run.explode(x, y, r, dmg, null, true) });
+}
+
+function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
+  const b = e.boss!;
+  const enraged = e.hp < e.max * 0.5;
+  if (enraged && b.phase === 0) { b.phase = 1; run.onEvent("toast", "BIG CHEESE IS FURIOUS"); }
+  e.t -= dt;
+  if (e.state === 0) {
+    moveToward(run, e, run.px, run.py, speed * (enraged ? 1.4 : 1), dt);
+    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
+    if (e.cd <= 0) {
+      b.pattern = (b.pattern + 1) % 3;
+      e.state = 1 + b.pattern;
+      e.t = 0.8;
+      e.tell = true;
+      if (e.state === 1) for (let i = 0; i < (enraged ? 5 : 3); i++) slam(run, run.px + run.rng.range(-50, 50), run.py + run.rng.range(-40, 40), 30, e.def.damage, 0.9 + i * 0.15);
+      if (e.state === 2) { e.dx = (run.px - e.x) / (dist || 1); e.dy = (run.py - e.y) / (dist || 1); run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: 0.8, color: "#ff5a4a", line: { dx: e.dx, dy: e.dy, len: 220, w: 34 } }); }
+    }
+  } else if (e.state === 1) {
+    if (e.t <= 0) { e.state = 0; e.cd = 2.6; e.tell = false; }
+  } else if (e.state === 2) {
+    if (e.t <= 0) {
+      run.col.move(e, e.dx * speed * 5 * dt, e.dy * speed * 5 * dt, e.r * 0.5);
+      if (dist < e.r + 10) run.hurtPlayer(e.def.damage * 1.3, e);
+      if (e.t < -0.5) { e.state = 0; e.cd = 2.2; e.tell = false; run.shake = 0.6; }
+    }
+  } else {
+    if (e.t <= 0) {
+      for (let i = 0; i < (enraged ? 10 : 6); i++) { const a = (i / 6) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30); }
+      e.state = 0; e.cd = 3; e.tell = false;
+    }
+  }
+}
+
+function bossDogcatcher(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
+  const b = e.boss!;
+  e.t -= dt;
+  if (e.state === 0) {
+    if (dist > 100) moveToward(run, e, run.px, run.py, speed, dt); else moveToward(run, e, run.px, run.py, speed * 0.3, dt);
+    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
+    if (e.cd <= 0) {
+      b.pattern = (b.pattern + 1) % 3;
+      e.state = 1 + b.pattern; e.t = 0.7; e.tell = true;
+    }
+  } else if (e.state === 1) {
+    // Net volley.
+    if (e.t <= 0) {
+      const base = Math.atan2(run.py - 10 - (e.y - 30), run.px - e.x);
+      for (let i = -2; i <= 2; i++) enemyShot(run, "net", e.x, e.y - 30, Math.cos(base + i * 0.22), Math.sin(base + i * 0.22), 150, 0, 7);
+      e.state = 0; e.cd = 2.4; e.tell = false;
+    }
+  } else if (e.state === 2) {
+    // Cage: a ring of slams around the player.
+    if (e.t <= 0) {
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; slam(run, run.px + Math.cos(a) * 60, run.py + Math.sin(a) * 45, 22, e.def.damage, 1.1, "#ffd25c"); }
+      slam(run, run.px, run.py, 26, e.def.damage, 1.6, "#ff5a4a");
+      e.state = 0; e.cd = 3; e.tell = false;
+    }
+  } else {
+    if (e.t <= 0) {
+      for (let i = 0; i < 4; i++) run.addEnemy(i % 2 ? "drone" : "hound", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
+      e.state = 0; e.cd = 3.2; e.tell = false;
+    }
+  }
+}
+
+function bossFatcat(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
+  const b = e.boss!;
+  e.t -= dt;
+  const phase2 = e.hp < e.max * 0.5;
+  if (phase2 && b.phase === 0) { b.phase = 1; run.onEvent("toast", "CHAIRMAN FATCAT GOES ALL IN"); }
+  if (e.state === 0) {
+    moveToward(run, e, run.px, run.py, speed * (phase2 ? 1.3 : 1), dt);
+    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
+    if (e.cd <= 0) { b.pattern = (b.pattern + 1) % 4; e.state = 1 + b.pattern; e.t = 0.6; e.tell = true; e.dx = 0; }
+  } else if (e.state === 1) {
+    // Coin spiral.
+    if (e.t <= 0) {
+      e.dx += dt;
+      if (Math.floor(e.dx * 14) !== Math.floor((e.dx - dt) * 14)) {
+        const arms = phase2 ? 5 : 3;
+        for (let i = 0; i < arms; i++) { const a = e.dx * 3 + (i / arms) * Math.PI * 2; enemyShot(run, "coin", e.x, e.y - 40, Math.cos(a), Math.sin(a), 95, e.def.damage * 0.5, 5); }
+      }
+      if (e.dx > 2.2) { e.state = 0; e.cd = 2; e.tell = false; }
+    }
+  } else if (e.state === 2) {
+    // Money rain slams.
+    if (e.t <= 0) {
+      for (let i = 0; i < (phase2 ? 12 : 8); i++) slam(run, run.px + run.rng.range(-110, 110), run.py + run.rng.range(-80, 80), 26, e.def.damage, 0.8 + run.rng.range(0, 0.7), "#ffd25c");
+      e.state = 0; e.cd = 2.4; e.tell = false;
+    }
+  } else if (e.state === 3) {
+    // Goons.
+    if (e.t <= 0) {
+      for (let i = 0; i < 4; i++) run.addEnemy(run.rng.pick(["bruiser", "catcher", "hound", "slinger"]), e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40), { shield: run.rng.pick(run.affinity) });
+      e.state = 0; e.cd = 3; e.tell = false;
+    }
+  } else {
+    // Golden laser sweep: line telegraph then a beam.
+    if (e.dx === 0) {
+      e.dx = 0.0001;
+      e.dy = Math.atan2(run.py - e.y, run.px - e.x);
+      run.telegraphs.push({ x: e.x, y: e.y - 30, r: 8, t: 0, max: 0.9, color: "#ffd25c", line: { dx: Math.cos(e.dy), dy: Math.sin(e.dy), len: 320, w: 20 } });
+    }
+    if (e.t <= -0.3) {
+      const ux = Math.cos(e.dy), uy = Math.sin(e.dy);
+      run.beams.push({ pts: [{ x: e.x, y: e.y - 30 }, { x: e.x + ux * 320, y: e.y - 30 + uy * 320 }], life: 0.35, max: 0.35, color: "#ffd25c", width: 10 });
+      const rx = run.px - e.x, ry = run.py - 10 - (e.y - 30), along = rx * ux + ry * uy;
+      if (along > 0 && along < 320 && Math.abs(rx * uy - ry * ux) < 14) run.hurtPlayer(e.def.damage * 1.4, e);
+      run.shake = 0.7;
+      e.state = 0; e.cd = 2.2; e.tell = false;
+    }
+  }
+}
+
+export { ELEMENT_COLOR };

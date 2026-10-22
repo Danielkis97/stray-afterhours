@@ -1,0 +1,107 @@
+import { Rng } from "../core/rng";
+import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Slot, type Stat } from "../data/content";
+import type { Item } from "./types";
+
+// Per-point value of each stat at item level 1, common rarity.
+const STAT_BASE: Record<Stat, number> = { damage: 0.04, haste: 0.03, area: 0.04, maxhp: 8, speed: 0.025, pickup: 0.08, luck: 0.04, armor: 0.5, regen: 0.12, crit: 0.02, xp: 0.04, elemental: 0.06 };
+const RARITY_MULT: Record<Rarity, number> = { common: 1, uncommon: 1.45, rare: 2.1, epic: 2.9, legendary: 4 };
+const RARITY_LINES: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 2, epic: 3, legendary: 3 };
+const PREFIX: Record<Rarity, string[]> = {
+  common: ["Worn", "Thrifted", "Plain", "Street"],
+  uncommon: ["Fresh", "Clean", "Lucky", "Tagged"],
+  rare: ["Limited", "Signed", "Neon", "Vintage"],
+  epic: ["Grail", "Prototype", "Midnight", "Bootleg"],
+  legendary: ["Mythic", "One-of-one", "Crowned", "Afterhours"],
+};
+
+export function rollRarity(rng: Rng, luck: number, floor: Rarity = "common"): Rarity {
+  const w: [Rarity, number][] = [["common", 60], ["uncommon", 26 + luck * 20], ["rare", 10 + luck * 14], ["epic", 3 + luck * 6], ["legendary", 0.6 + luck * 2]];
+  const min = RARITIES.indexOf(floor);
+  return rng.weighted(w.filter(([r]) => RARITIES.indexOf(r) >= min));
+}
+
+export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot): Item {
+  const s = slot ?? rng.pick(SLOTS);
+  const pool = rng.shuffle([...SLOT_STATS[s]]);
+  const lines = RARITY_LINES[rarity];
+  const element = rarity !== "common" && rng.chance(0.4) ? rng.pick(ELEMENTS) : null;
+  const scale = RARITY_MULT[rarity] * (1 + level * 0.06);
+  const stats = pool.slice(0, lines).map((stat) => {
+    const raw = STAT_BASE[stat] * scale * rng.range(0.8, 1.2);
+    const value = stat === "maxhp" ? Math.round(raw) : stat === "armor" ? Math.max(1, Math.round(raw)) : Math.round(raw * 1000) / 1000;
+    return { stat, value };
+  });
+  if (element && !stats.some((x) => x.stat === "elemental")) stats.push({ stat: "elemental", value: Math.round(STAT_BASE.elemental * scale * 1000) / 1000 });
+  return {
+    id: `${Date.now().toString(36)}-${rng.int(1e9).toString(36)}`,
+    slot: s,
+    name: `${rng.pick(PREFIX[rarity])} ${rng.pick(SLOT_NAMES[s])}`,
+    rarity, level, element, stats, found: Date.now(),
+  };
+}
+
+export function itemPower(i: Item) {
+  return RARITY_MULT[i.rarity] * 10 + i.level + i.stats.length * 3;
+}
+
+export function formatStat(stat: Stat, value: number) {
+  if (stat === "maxhp") return `+${value}`;
+  if (stat === "armor") return `+${value}`;
+  if (stat === "regen") return `+${value.toFixed(2)}/s`;
+  if (stat === "haste") return `-${Math.round(value * 100)}%`;
+  return `+${Math.round(value * 100)}%`;
+}
+
+// ---------------------------------------------------------------- profile
+export type Profile = {
+  version: 2;
+  stash: Item[];
+  equipped: Partial<Record<Slot, string>>;
+  caps: number;
+  best: number;
+  runs: number;
+  wins: number;
+  days: Record<string, number>;
+  bestWave: number;
+};
+const KEY = "stray-night-profile-v2";
+export const DAILY_RUNS = 3;
+const empty = (): Profile => ({ version: 2, stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0 });
+
+export function loadProfile(): Profile {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (p && p.version === 2) return { ...empty(), ...p };
+  } catch {
+    // Storage can be blocked; play continues with a fresh profile.
+  }
+  return empty();
+}
+export function saveProfile(p: Profile) {
+  try {
+    p.stash = p.stash.slice(-400);
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    // Ignore quota or privacy-mode failures.
+  }
+}
+const today = () => new Date().toISOString().slice(0, 10);
+export function runsLeft(p: Profile) {
+  if (import.meta.env.DEV) return 99;
+  return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));
+}
+export function spendRun(p: Profile) {
+  if (import.meta.env.DEV) return true;
+  if (runsLeft(p) <= 0) return false;
+  p.days = { [today()]: (p.days[today()] ?? 0) + 1 };
+  return true;
+}
+export function equippedItems(p: Profile): Partial<Record<Slot, Item>> {
+  const out: Partial<Record<Slot, Item>> = {};
+  for (const s of SLOTS) {
+    const id = p.equipped[s];
+    const it = id ? p.stash.find((i) => i.id === id) : undefined;
+    if (it) out[s] = it;
+  }
+  return out;
+}

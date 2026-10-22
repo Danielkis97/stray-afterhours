@@ -1,0 +1,499 @@
+import "./style.css";
+import { STRAYS, type Stray, type Species } from "../model";
+import { StrayWallet } from "../wallet";
+import { Renderer } from "./gfx/renderer";
+import { strayAtlas, FRAME_W, FRAME_H } from "./gfx/strays";
+import { paintMinimap } from "./gfx/city";
+import { icon, elementIcon, slotIcon } from "./gfx/icons";
+import { Input } from "./core/input";
+import { Sound } from "./core/audio";
+import { Run } from "./game/run";
+import { RunView } from "./game/render";
+import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
+import { loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, type Profile } from "./game/loot";
+import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, WAVES, ENEMIES, type Slot } from "./data/content";
+import type { Item } from "./game/types";
+import { MAP_W, TILE } from "./world/map";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+const SPECIES: Species[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
+const PORTRAIT: Record<Species, string> = { cat: "/strays/cat.webp", bear: "/strays/bear.webp", bunny: "/strays/bunny.webp", devil: "/strays/devil.webp", frog: "/strays/frog.webp", robot: "/strays/robot.webp" };
+
+document.getElementById("app")!.innerHTML = `
+<canvas id="world" aria-label="Stray Afterhours game"></canvas>
+<section id="lobby">
+  <header class="top">
+    <div class="brand"><img src="/brand/society-wordmark.webp" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
+    <nav><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
+  </header>
+  <div class="lobby-grid">
+    <section class="hero">
+      <span class="eyebrow">THE CITY BELONGS TO THE STRAYS</span>
+      <h1>NIGHT<br><em>SHIFT</em></h1>
+      <p>Fifteen waves. Five districts. One very fat cat at the top. Break elemental shields, clear gang hideouts, chase the Golden Rat and build a run nobody believes.</p>
+      <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
+      <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
+      <div id="daily" class="daily"></div>
+    </section>
+    <section class="stage"><canvas id="stage" width="${FRAME_W * 6}" height="${FRAME_H * 6}"></canvas><div class="plinth"></div></section>
+    <section class="panel frame">
+      <div class="eyebrow"><span>CHOOSE YOUR STRAY</span><span id="nft-tag">TEST STRAY</span></div>
+      <div class="picks" id="picks"></div>
+      <h3 id="class-title"></h3>
+      <div class="class-info" id="class-info"></div>
+      <div class="eyebrow" style="margin-top:14px"><span>EQUIPPED GEAR</span><span id="gear-power"></span></div>
+      <div class="gear" id="gear"></div>
+      <div class="owned-nft" id="owned-nft"></div>
+    </section>
+  </div>
+</section>
+<section id="hud" class="hidden">
+  <div class="hud-score frame">
+    <div class="digits" id="score"></div>
+    <div class="hud-row"><span class="cap">● <b id="caps">0</b> caps</span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b> kills</span></div>
+    <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i id="hp"></i></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
+  </div>
+  <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
+  <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><div class="bar"><i id="boss-hp"></i></div></div>
+  <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
+  <div class="hud-skills" id="skills"></div>
+  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
+  <div class="hud-xp frame"><i class="fill" id="xp"></i><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
+  <div class="interact-hint frame hidden" id="interact"></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="loot-feed" id="loot"></div>
+  <div class="joystick" id="stick"><span id="knob"></span></div>
+</section>
+<div class="overlay hidden" id="overlay"></div>`;
+
+const renderer = new Renderer($<HTMLCanvasElement>("world"));
+const input = new Input($("world"));
+const sound = new Sound();
+const wallet = new StrayWallet();
+let profile: Profile = loadProfile();
+let species: Species = "cat";
+let nft: Stray | null = null;
+let ownedNfts: Stray[] = [];
+let heat = 1;
+let run: Run | null = null;
+let view: RunView | null = null;
+let showcase: { run: Run; view: RunView; t: number } | null = null;
+let minimapBase: HTMLCanvasElement | null = null;
+let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" = "";
+let blessings: Blessing[] = [];
+
+// ---------------------------------------------------------------- lobby
+function renderPicks() {
+  $("picks").innerHTML = SPECIES.map((s) => {
+    const owned = ownedNfts.find((n) => n.species === s);
+    return `<button data-sp="${s}" aria-pressed="${s === species}" aria-label="${CLASSES[s].title}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : ""}</button>`;
+  }).join("");
+  document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { species = b.dataset.sp as Species; nft = ownedNfts.find((n) => n.species === species) ?? null; renderPicks(); renderClass(); }));
+}
+function renderClass() {
+  const c = CLASSES[species], sk = SKILLS[c.start];
+  $("class-title").textContent = `${c.title.toUpperCase()}`;
+  $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
+  $("class-info").innerHTML = `<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Starts with <b>${sk.name}</b> (${sk.element ? ELEMENT_NAME[sk.element] : "—"}) and Snapshot</span></div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>`;
+  renderGear();
+}
+function renderGear() {
+  const eq = equippedItems(profile);
+  $("gear").innerHTML = SLOTS.map((s) => {
+    const it = eq[s];
+    return `<button class="${it ? "filled" : ""}" style="--rarity:${it ? RARITY_COLOR[it.rarity] : "#3a3e5c"}" data-slot="${s}" title="${it ? esc(it.name) : s}"><img src="${slotIcon(s, it ? RARITY_COLOR[it.rarity] : "#3a3e5c")}" alt=""/></button>`;
+  }).join("");
+  document.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((b) => (b.onclick = () => openStash(b.dataset.slot as Slot)));
+  const power = Object.values(eq).reduce((n, i) => n + itemPower(i!), 0);
+  $("gear-power").textContent = power ? `POWER ${Math.round(power)}` : "EMPTY";
+  $("owned-nft").innerHTML = wallet.address ? `Wallet ${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · ${ownedNfts.length} Strays` : `Connect a wallet to play as your own Stray Society NFT.`;
+}
+function renderDaily() {
+  const left = runsLeft(profile);
+  $("daily").innerHTML = `${left >= 99 ? "DEV BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
+  const b = $<HTMLButtonElement>("start");
+  b.disabled = left <= 0;
+  b.textContent = left ? "Start the night →" : "Back after midnight";
+}
+document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.onclick = () => {
+  heat = Number(b.dataset.heat);
+  document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $("heat-note").textContent = heat === 1 ? "Normal" : `Enemies ×${heat} tougher · score ×${heat}`;
+}));
+
+let stageT = 0;
+function drawStage(dt: number) {
+  stageT += dt;
+  const c = $<HTMLCanvasElement>("stage").getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
+  const f = strayAtlas(species).frames.idle;
+  c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
+}
+
+function startShowcase() {
+  const r = new Run("cat", {}, 4242);
+  r.enemies.length = 0;
+  showcase = { run: r, view: new RunView(r, renderer), t: 0 };
+}
+
+// ---------------------------------------------------------------- run lifecycle
+function startRun() {
+  if (run) return;
+  if (!spendRun(profile)) { renderDaily(); return; }
+  saveProfile(profile);
+  sound.unlock();
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  run = new Run(species, equippedItems(profile), seed, heat);
+  run.sound = sound;
+  run.onEvent = onEvent;
+  view = new RunView(run, renderer);
+  showcase = null;
+  minimapBase = paintMinimap(run.map);
+  $("lobby").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  $<HTMLImageElement>("hud-portrait").src = nft?.image ?? PORTRAIT[species];
+  closeOverlay();
+  toast("SURVIVE THE NIGHT", true);
+  renderSkills();
+}
+function endRun() {
+  if (!run) return;
+  profile = loadProfile();
+  for (const it of run.found) profile.stash.push(it);
+  // Auto-equip what the run equipped.
+  for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
+  const earned = Math.round(run.caps + run.score / 500);
+  profile.caps += earned;
+  profile.runs++;
+  if (run.phase === "victory") profile.wins++;
+  profile.best = Math.max(profile.best, Math.round(run.score));
+  profile.bestWave = Math.max(profile.bestWave, run.wave + 1);
+  saveProfile(profile);
+  return earned;
+}
+function leaveRun() {
+  run = null;
+  view = null;
+  $("hud").classList.add("hidden");
+  $("lobby").classList.remove("hidden");
+  closeOverlay();
+  startShowcase();
+  renderClass();
+  renderDaily();
+}
+
+function onEvent(kind: string, text: string, data?: unknown) {
+  if (kind === "toast") toast(text);
+  if (kind === "wave") { toast(text, true); renderAffinity(); }
+  if (kind === "boss") toast(`${text.toUpperCase()} APPROACHES`, true);
+  if (kind === "levelup") openLevelUp();
+  if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
+  if (kind === "dead" || kind === "victory") setTimeout(openEnd, 900);
+}
+
+// ---------------------------------------------------------------- HUD
+function toast(text: string, big = false) {
+  const el = document.createElement("div");
+  el.className = `toast${big ? " big" : ""}`;
+  el.textContent = text;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+  while ($("toasts").children.length > 4) $("toasts").firstElementChild!.remove();
+}
+function lootCard(d: { item: Item; equipped: boolean; jackpot: boolean }) {
+  const el = document.createElement("div");
+  el.className = "loot-card frame";
+  el.style.setProperty("--rarity", RARITY_COLOR[d.item.rarity]);
+  el.innerHTML = `<img src="${slotIcon(d.item.slot, RARITY_COLOR[d.item.rarity])}" alt=""/><div><b>${esc(d.item.name)}</b>${d.item.rarity.toUpperCase()} · LV ${d.item.level}${d.equipped ? " · EQUIPPED" : ""}<br>${d.item.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join(" · ")}</div>`;
+  $("loot").appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+  if (d.jackpot) toast("JACKPOT!", true);
+}
+function renderAffinity() {
+  if (!run) return;
+  $("aff").innerHTML = run.affinity.map((e) => `<img src="${elementIcon(e)}" title="${ELEMENT_NAME[e]} shields" alt="${ELEMENT_NAME[e]}"/>`).join("");
+}
+let skillKey = "";
+function renderSkills() {
+  if (!run) return;
+  const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join();
+  if (key === skillKey) return;
+  skillKey = key;
+  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : ""}" title="${SKILLS[s.id].name}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><b>${s.evo ? "EVO" : s.level}</b></div>`).join("") + `<span class="sep"></span>` +
+    [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("");
+}
+let lastHud = 0;
+function updateHud(now: number) {
+  if (!run || now - lastHud < 80) return;
+  lastHud = now;
+  const s = String(Math.round(run.score)).padStart(8, "0");
+  const firstLit = s.search(/[1-9]/);
+  $("score").innerHTML = [...s].map((d, i) => `<span class="${firstLit >= 0 && i >= firstLit ? "lit" : ""}">${d}</span>`).join("");
+  $("caps").textContent = String(run.caps);
+  $("keys").textContent = String(run.keys);
+  $("kills").textContent = String(run.kills);
+  $("hp-text").textContent = String(Math.ceil(run.hp));
+  $("hp").style.transform = `scaleX(${Math.max(0, run.hp / run.stats.maxHp)})`;
+  $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
+  $("lvl").textContent = String(run.level);
+  $("wave").textContent = run.champion ? "CHAMPION ARENA" : `WAVE ${run.wave + 1} / ${WAVES.length}`;
+  $("time").textContent = clock(run.time);
+  $("wave-left").textContent = run.champion ? "" : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
+  $("district").textContent = run.districtName();
+  const need = run.needed();
+  $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
+  $("xp-text").textContent = run.level >= run.stats.levelCap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
+  $("dash-cd").style.transform = `scaleY(${Math.max(0, run.dashCd / run.stats.dashCd)})`;
+  const boss = run.boss && !run.boss.dead ? run.boss : null;
+  $("boss").classList.toggle("hidden", !boss);
+  if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  const obj = run.objectives;
+  const count = (k: string) => `${obj.filter((o) => o.kind === k && o.done).length}/${obj.filter((o) => o.kind === k).length}`;
+  const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
+  $("objectives").innerHTML = line("Hideouts", count("hideout"), obj.filter((o) => o.kind === "hideout").every((o) => o.done)) + line("Pirate radios", count("radio"), obj.filter((o) => o.kind === "radio").every((o) => o.done)) + line("Mortars", count("mortar"), false) + line("Shrines used", `${obj.filter((o) => o.kind === "shrine" && o.used).length}`, false) + line("Rerolls", String(run.rerolls), false);
+  renderSkills();
+  const shrine = nearShrine(run);
+  const hint = $("interact");
+  hint.classList.toggle("hidden", !shrine);
+  if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd>E</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
+  drawMinimap();
+}
+function drawMinimap() {
+  if (!run || !minimapBase) return;
+  const c = $<HTMLCanvasElement>("minimap").getContext("2d")!;
+  const k = 160 / (MAP_W * TILE);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(minimapBase, 0, 0, 160, 160);
+  c.fillStyle = "#05060c55";
+  c.fillRect(0, 0, 160, 160);
+  const dot = (x: number, y: number, color: string, s = 3) => { c.fillStyle = "#000"; c.fillRect(Math.round(x * k) - (s >> 1) - 1, Math.round(y * k) - (s >> 1) - 1, s + 2, s + 2); c.fillStyle = color; c.fillRect(Math.round(x * k) - (s >> 1), Math.round(y * k) - (s >> 1), s, s); };
+  for (const o of run.objectives) {
+    if (o.done && o.kind !== "shrine") continue;
+    dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 5 : 3);
+  }
+  for (const p of run.pickups) if (p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") dot(p.x, p.y, "#7ad8ff", 2);
+  for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 5);
+  c.strokeStyle = "#ffffff55";
+  c.strokeRect(Math.round((renderer.ox) * k) + 0.5, Math.round(renderer.oy * k) + 0.5, Math.round(renderer.w * k), Math.round(renderer.h * k));
+  dot(run.px, run.py, "#ffffff", 3);
+}
+
+// ---------------------------------------------------------------- overlays
+function overlay(html: string, mode: typeof overlayMode) {
+  overlayMode = mode;
+  $("overlay").innerHTML = html;
+  $("overlay").classList.remove("hidden");
+}
+function closeOverlay() {
+  overlayMode = "";
+  $("overlay").classList.add("hidden");
+  $("overlay").innerHTML = "";
+}
+function openLevelUp() {
+  if (!run) return;
+  const cards = run.choices.map((c, i) => {
+    if (c.type === "skill") {
+      const d = SKILLS[c.id];
+      const el = d.element;
+      const tag = c.evo ? `<span class="tag evo">EVOLUTION</span>` : c.level === 1 ? `<span class="tag new">NEW SKILL</span>` : `<span class="tag">LVL ${c.level - 1} ➤ LVL ${c.level}</span>`;
+      const text = c.evo ? d.evo.text : d.describe(c.level);
+      return `<button class="card frame" data-choice="${i}" style="--accent:${el ? ELEMENT_COLOR[el] : "#f2e6c8"}"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${c.evo ? d.evo.name : d.name}</h3>${tag}<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? " · BREAKS THIS WAVE'S SHIELDS" : ""}` : "NEUTRAL"}</div><p>${esc(text)}</p><span class="key">${i + 1}</span></button>`;
+    }
+    if (c.type === "passive") {
+      const d = PASSIVES[c.id];
+      return `<button class="card frame" data-choice="${i}" style="--accent:#c8c0ff"><div class="art"><img src="${icon(d.icon)}" alt=""/></div><h3>${d.name}</h3><span class="tag ${c.level === 1 ? "new" : ""}">${c.level === 1 ? "NEW PASSIVE" : `LVL ${c.level - 1} ➤ LVL ${c.level}`}</span><p>${esc(d.describe(c.level))}</p><span class="key">${i + 1}</span></button>`;
+    }
+    return `<button class="card frame" data-choice="${i}"><h3>${c.type === "heal" ? "Snack Break" : "Pocket Change"}</h3><p>${c.type === "heal" ? "Recover 50 health." : "+25 caps."}</p></button>`;
+  }).join("");
+  overlay(`<div><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE</div><h2>Level up.</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
+  document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
+  $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
+}
+function pick(i: number) {
+  if (!run || run.phase !== "levelup") return;
+  closeOverlay();
+  run.choose(i);
+  renderSkills();
+}
+function openPause() {
+  if (!run || run.phase !== "play") return;
+  run.phase = "paused";
+  const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
+  overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
+    <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
+    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Bank loot &amp; leave</button></div>
+    <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div>`, "pause");
+  $("resume").onclick = resume;
+  $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
+  $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
+  $("quit").onclick = () => { if (!run) return; run.phase = "dead"; openEnd(); };
+}
+function resume() {
+  if (!run || run.phase !== "paused") return;
+  run.phase = "play";
+  closeOverlay();
+}
+function openShrine() {
+  if (!run || run.phase !== "play") return;
+  const o = nearShrine(run);
+  if (!o || run.keys <= 0) return;
+  run.phase = "paused";
+  blessings = rollBlessings(run);
+  overlay(`<div><div class="eyebrow">LUCKY CAT SHRINE · ${run.keys} KEY${run.keys === 1 ? "" : "S"}</div><h2>The cat waves back.</h2><div class="cards">${blessings.map((b, i) => `<button class="card frame" data-bless="${i}" style="--accent:#ffd25c;min-height:180px"><h3>${b.name}</h3><span class="tag evo">BLESSING</span><p>${b.text}</p><span class="key">${i + 1}</span></button>`).join("")}</div><div class="modal-actions"><button class="btn" id="leave-shrine">Not now</button></div></div>`, "shrine");
+  document.querySelectorAll<HTMLButtonElement>("[data-bless]").forEach((b) => (b.onclick = () => chooseBlessing(Number(b.dataset.bless))));
+  $("leave-shrine").onclick = () => { run!.phase = "play"; closeOverlay(); };
+}
+function chooseBlessing(i: number) {
+  if (!run) return;
+  const o = nearShrine(run);
+  if (o && blessings[i]) { useShrine(run, o, blessings[i]); toast(`${blessings[i].name.toUpperCase()}`); }
+  run.phase = "play";
+  closeOverlay();
+}
+function openEnd() {
+  if (!run || overlayMode === "end") return;
+  const won = run.phase === "victory";
+  const r = run;
+  const earned = endRun();
+  overlay(`<div style="max-width:760px"><div class="eyebrow">${won ? "THE CHAMPION FELL" : "THE NIGHT CAUGHT UP"}</div><h2>${won ? "You own the city." : "Not your last life."}</h2>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
+    <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS EARNED</small><b>${earned}</b></div><div><small>ITEMS</small><b>${r.found.length}</b></div></div>
+    <div class="found">${r.found.map(itemHtml).join("")}</div>
+    <div class="modal-actions"><button class="btn primary" id="again">${runsLeft(profile) ? "Run it back" : "Daily runs used"}</button><button class="btn" id="home">Back to the street</button></div>
+    <p class="fine">Items are saved to your local stash and equipped automatically when they are better. Scores and items are not verified on-chain yet.</p></div>`, "end");
+  $("again").onclick = () => { leaveRun(); startRun(); };
+  ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
+  $("home").onclick = leaveRun;
+}
+function itemHtml(i: Item) {
+  return `<div class="item" style="--rarity:${RARITY_COLOR[i.rarity]}"><img src="${slotIcon(i.slot, RARITY_COLOR[i.rarity])}" alt=""/><div><b>${esc(i.name)}</b>${i.rarity.toUpperCase()} · LV ${i.level}${i.element ? ` · ${ELEMENT_NAME[i.element]}` : ""}<div class="stats">${i.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join("<br>")}</div></div></div>`;
+}
+function openStash(filter?: Slot) {
+  profile = loadProfile();
+  const items = [...profile.stash].reverse().filter((i) => !filter || i.slot === filter);
+  overlay(`<div style="width:min(980px,96vw)"><div class="eyebrow">YOUR STASH · ${profile.stash.length} ITEMS · ${profile.caps} CAPS</div><h2>Gear up.</h2>
+    <div class="modal-actions" style="margin:0 0 12px">${["all", ...SLOTS].map((s) => `<button class="btn" data-filter="${s}" style="font-size:15px;padding:6px 10px;${(filter ?? "all") === s ? "border-color:var(--gold)" : ""}">${s.toUpperCase()}</button>`).join("")}</div>
+    <div class="stash-grid">${items.map((i) => `<button class="item${profile.equipped[i.slot] === i.id ? " on" : ""}" data-item="${esc(i.id)}" style="--rarity:${RARITY_COLOR[i.rarity]}"><img src="${slotIcon(i.slot, RARITY_COLOR[i.rarity])}" alt=""/><div><b>${esc(i.name)}</b>${i.rarity.toUpperCase()} · LV ${i.level} · ${i.slot.toUpperCase()}${profile.equipped[i.slot] === i.id ? " · EQUIPPED" : ""}<div class="stats">${i.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join("<br>")}</div></div></button>`).join("") || `<p class="fine">Nothing yet. Chests, elites, hideouts and the Golden Rat drop gear during runs.</p>`}</div>
+    <div class="modal-actions"><button class="btn primary" id="close">Done</button></div>
+    <p class="fine">Click an item to equip or unequip it. Items are local for now; on-chain items and $STRAY trading come after server-side run verification.</p></div>`, "stash");
+  document.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach((b) => (b.onclick = () => openStash(b.dataset.filter === "all" ? undefined : (b.dataset.filter as Slot))));
+  document.querySelectorAll<HTMLButtonElement>("[data-item]").forEach((b) => (b.onclick = () => {
+    const it = profile.stash.find((i) => i.id === b.dataset.item);
+    if (!it) return;
+    profile.equipped[it.slot] = profile.equipped[it.slot] === it.id ? undefined : it.id;
+    saveProfile(profile);
+    renderGear();
+    openStash(filter);
+  }));
+  $("close").onclick = closeOverlay;
+}
+function openHelp() {
+  overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
+    <div class="cards">
+      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p><kbd>WASD</kbd> or arrows to move, <kbd>SPACE</kbd> to dash through danger. Skills fire on their own.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
+      <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Bosses</h3><p>Big Cheese at wave 5, The Dogcatcher at wave 10, Chairman Fatcat after wave 15. Red circles and lines are attacks. Move.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Golden Rat</h3><p>Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.</p></div>
+    </div><div class="modal-actions"><button class="btn primary" id="close">Got it</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+}
+function openWallet() {
+  overlay(`<div style="max-width:640px"><div class="eyebrow">YOUR STRAY · YOUR RUN</div><h2>Bring your own trouble.</h2>
+    <p class="fine">Connect MetaMask to read your Stray Society NFTs on Robinhood Chain (4663). Read-only: no transaction or signature.</p>
+    <div class="modal-actions"><button class="btn primary" id="connect">${wallet.address ? "Reload my Strays" : "Connect MetaMask"}</button><button class="btn" id="close">Close</button></div>
+    <p class="fine" id="wallet-status"></p><div class="wallet-list" id="wallet-list"></div></div>`, "wallet");
+  $("close").onclick = closeOverlay;
+  $("connect").onclick = async () => {
+    const st = $("wallet-status");
+    try {
+      if (!wallet.address) await wallet.connect();
+      st.textContent = "Reading ownership…";
+      ownedNfts = await wallet.owned((n) => (st.textContent = `Checking collection IDs: ${n} / 1888`));
+      st.textContent = ownedNfts.length ? `${ownedNfts.length} Stray${ownedNfts.length === 1 ? "" : "s"} verified.` : "No Stray Society NFTs in this wallet. Test Strays are still available.";
+      $("wallet-list").innerHTML = ownedNfts.map((n) => `<button data-nft="${esc(n.id)}"><img src="${esc(n.image)}" alt=""/>${esc(n.name)}<br><small>${CLASSES[n.species].title}</small></button>`).join("");
+      document.querySelectorAll<HTMLButtonElement>("[data-nft]").forEach((b) => (b.onclick = () => { nft = ownedNfts.find((n) => n.id === b.dataset.nft) ?? null; if (nft) species = nft.species; renderPicks(); renderClass(); closeOverlay(); }));
+      $("open-wallet").textContent = `${wallet.address!.slice(0, 6)}…${wallet.address!.slice(-4)}`;
+      renderPicks();
+      renderGear();
+    } catch (e) {
+      st.textContent = e instanceof Error ? e.message : "Wallet lookup failed.";
+    }
+  };
+}
+wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textContent = "Connect wallet"; renderPicks(); renderClass(); };
+
+$("start").onclick = startRun;
+$("open-stash").onclick = () => openStash();
+$("open-help").onclick = openHelp;
+$("open-wallet").onclick = openWallet;
+$("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
+$("btn-dash").onclick = () => input.pressed.add(" ");
+
+// Touch stick.
+const stick = $("stick"), knob = $("knob");
+let pointer: number | null = null;
+stick.onpointerdown = (e) => { pointer = e.pointerId; stick.setPointerCapture(pointer); moveStick(e); };
+stick.onpointermove = (e) => { if (e.pointerId === pointer) moveStick(e); };
+const release = () => { pointer = null; input.stick.x = input.stick.y = 0; knob.style.transform = ""; };
+stick.onpointerup = release;
+stick.onpointercancel = release;
+function moveStick(e: PointerEvent) {
+  const r = stick.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(r.width * 0.32, Math.hypot(x, y));
+  input.stick.x = x / d; input.stick.y = y / d;
+  knob.style.transform = `translate(${(x / d) * 30}px,${(y / d) * 30}px)`;
+}
+
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
+  if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
+  if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
+  if (k === "e" && run?.phase === "play") openShrine();
+});
+addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
+
+// ---------------------------------------------------------------- loop
+const STEP = 1 / 60;
+let last = performance.now(), acc = 0;
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (run && view) {
+    acc += dt;
+    while (acc >= STEP) {
+      const m = input.move();
+      run.step(STEP, m.x, m.y, input.take(" "));
+      acc -= STEP;
+    }
+    view.draw(dt);
+    updateHud(now);
+    sound.tickMusic();
+  } else if (showcase) {
+    showcase.t += dt;
+    const sr = showcase.run;
+    sr.px = sr.map.spawn.x + Math.sin(showcase.t * 0.05) * 600;
+    sr.py = sr.map.spawn.y + Math.cos(showcase.t * 0.04) * 300;
+    sr.animT += dt;
+    showcase.view.draw(dt);
+    drawStage(dt);
+  }
+  input.endFrame();
+  requestAnimationFrame(frame);
+}
+
+(async () => {
+  try { await document.fonts.ready; } catch { /* fonts are optional */ }
+  startShowcase();
+  renderPicks();
+  renderClass();
+  renderDaily();
+  requestAnimationFrame(frame);
+  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES };
+})();

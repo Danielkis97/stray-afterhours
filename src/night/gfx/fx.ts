@@ -1,0 +1,80 @@
+import { Pix } from "./pixel";
+
+const INK = "#16121f";
+const cache = new Map<string, HTMLCanvasElement>();
+function make(key: string, w: number, h: number, paint: (p: Pix) => void, outline = true) {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const p = new Pix(w, h);
+  paint(p);
+  if (outline) p.outline(INK);
+  const c = p.canvas();
+  cache.set(key, c);
+  return c;
+}
+
+export const GEM_COLORS = ["#5ad0ff", "#7ee08a", "#ff6a8a", "#ffd25c"];
+export function gem(v: number) {
+  const tier = v >= 50 ? 3 : v >= 12 ? 2 : v >= 4 ? 1 : 0;
+  const c = GEM_COLORS[tier];
+  return make(`gem${tier}`, 9, 11, (p) => {
+    p.poly([[4, 0], [8, 4], [4, 10], [0, 4]], c);
+    p.poly([[4, 0], [8, 4], [4, 5]], "#ffffff88");
+    p.set(3, 3, "#ffffff");
+  });
+}
+
+export function pickupSprite(kind: string): HTMLCanvasElement {
+  switch (kind) {
+    case "heal": return make("heal", 16, 10, (p) => { p.ellipse(6, 5, 5, 3, "#f0a0a0"); p.poly([[10, 5], [15, 1], [15, 9]], "#e08a8a"); p.set(4, 4, "#1a1a1a"); p.hline(3, 6, 4, "#ffd0d0"); });
+    case "caps": return make("caps", 9, 9, (p) => { p.disc(4, 4, 4, "#e8c040"); p.disc(4, 4, 2, "#c89a20"); p.set(3, 3, "#fff0a0"); });
+    case "key": return make("key", 14, 9, (p) => { p.disc(3, 4, 3, "#ffd25c"); p.disc(3, 4, 1, "#16121f"); p.hline(6, 4, 7, "#ffd25c"); p.vline(11, 4, 3, "#ffd25c"); p.vline(9, 4, 2, "#ffd25c"); });
+    case "magnet": return make("magnet", 12, 12, (p) => { p.rect(1, 1, 3, 8, "#e84a4a"); p.rect(8, 1, 3, 8, "#3a6ad0"); p.rect(1, 8, 10, 3, "#c8c8d0"); p.rect(1, 0, 3, 2, "#ffffff"); p.rect(8, 0, 3, 2, "#ffffff"); });
+    case "bomb": return make("bomb", 12, 13, (p) => { p.ball(6, 8, 5, 5, "#3a3a4a", "#6a6a7a", "#1a1a24"); p.line(6, 3, 9, 0, "#c8a070"); p.set(10, 0, "#ffd25c"); });
+    case "chest": return make("chest", 18, 15, (p) => { p.rect(1, 5, 16, 9, "#8a5a3a"); p.rect(1, 2, 16, 5, "#b07a50"); p.hline(1, 2, 16, "#d8a070"); p.vline(4, 2, 12, "#e8c040"); p.vline(13, 2, 12, "#e8c040"); p.rect(7, 6, 4, 4, "#e8c040"); p.set(8, 7, INK); });
+    case "jackpot": return make("jackpot", 20, 17, (p) => { p.rect(1, 6, 18, 10, "#c89a20"); p.rect(1, 2, 18, 6, "#f0c040"); p.hline(1, 2, 18, "#fff0a0"); p.vline(5, 2, 14, "#ffffff"); p.vline(14, 2, 14, "#ffffff"); p.rect(8, 7, 4, 4, "#ff4a6a"); p.set(3, 0, "#ffffff"); p.set(17, 1, "#ffffff"); });
+  }
+  return make("x", 4, 4, (p) => p.rect(0, 0, 4, 4, "#ff00ff"));
+}
+
+export function shotSprite(kind: string): HTMLCanvasElement {
+  switch (kind) {
+    case "bolt": return make("bolt", 10, 6, (p) => { p.ellipse(5, 3, 4, 2, "#fff6c0"); p.ellipse(6, 3, 2, 1, "#ffffff"); }, false);
+    case "shard": return make("shard", 10, 6, (p) => { p.poly([[0, 3], [6, 0], [10, 3], [6, 6]], "#9ae8ff"); p.hline(2, 3, 7, "#ffffff"); }, false);
+    case "rocket": return make("rocket", 10, 6, (p) => { p.rect(1, 1, 6, 4, "#f0e0c0"); p.poly([[7, 0], [10, 3], [7, 6]], "#e84a4a"); p.rect(0, 2, 2, 2, "#ffb04a"); });
+    case "frisbee": return make("frisbee", 14, 8, (p) => { p.ellipse(7, 4, 6, 3, "#4ad87a"); p.ellipse(7, 3, 4, 1, "#c8ff9a"); });
+    case "bottle": return make("bottle", 6, 10, (p) => { p.rect(1, 3, 4, 7, "#4a8a5a"); p.rect(2, 0, 2, 3, "#4a8a5a"); p.set(2, 0, "#ffb04a"); p.set(3, 0, "#fff0a0"); });
+    case "bomb": return make("sbomb", 9, 9, (p) => { p.ball(4, 5, 4, 4, "#3a4a3a", "#6a8a5a", "#1a2a1a"); p.set(4, 0, "#8cf05a"); });
+    case "bomblet": return make("bomblet", 5, 5, (p) => { p.disc(2, 2, 2, "#ff8a3a"); p.set(2, 2, "#fff0a0"); });
+    case "snow": return make("snow", 10, 10, (p) => { p.ball(5, 5, 4, 4, "#d8f4ff", "#ffffff", "#8ac8e8"); });
+    case "net": return make("net", 14, 14, (p) => { for (let i = 0; i < 14; i += 3) { p.line(i, 0, 13 - i, 13, "#c8b070"); } p.ellipse(7, 7, 6, 6, "#00000000"); });
+    case "bullet": return make("bullet", 6, 6, (p) => { p.disc(3, 3, 2, "#ff4a5a"); p.set(2, 2, "#ffd0d0"); });
+    case "coin": return make("coin", 8, 8, (p) => { p.disc(4, 4, 3, "#ffd25c"); p.disc(4, 4, 1, "#c89a20"); p.set(3, 2, "#ffffff"); });
+    case "shell": return make("shell", 8, 8, (p) => { p.ball(4, 4, 3, 3, "#4a4a3a", "#7a7a62", "#2a2a20"); });
+  }
+  return make("x", 4, 4, (p) => p.rect(0, 0, 4, 4, "#ff00ff"));
+}
+
+export function droneSprite(f: number) {
+  return make(`pdrone${f % 2}`, 14, 10, (p) => {
+    p.hline(0, 1, 5, f % 2 ? "#e0e8ff" : "#6a7090"); p.hline(9, 1, 5, f % 2 ? "#6a7090" : "#e0e8ff");
+    p.ball(7, 5, 5, 3, "#5a5aa0", "#9a9ae0", "#34346a"); p.set(7, 5, "#e0d0ff");
+  });
+}
+
+// Lucky Cat shrine: a waving maneki-neko on a stone plinth.
+export function shrineSprite(used: boolean, f: number) {
+  return make(`shrine${used}${f % 2}`, 30, 44, (p) => {
+    p.rect(3, 30, 24, 12, "#5a5468"); p.hline(3, 30, 24, "#8a8498"); p.rect(5, 34, 20, 2, "#3a3448");
+    const body = used ? "#9a9488" : "#f4eee0", red = used ? "#6a5a5a" : "#e84a4a", gold = used ? "#8a8070" : "#f0c040";
+    p.ball(15, 22, 9, 8, body, "#ffffff", "#c8c0b0");
+    p.ball(15, 11, 8, 7, body, "#ffffff", "#c8c0b0");
+    p.poly([[8, 7], [9, 1], [12, 5]], body); p.poly([[18, 5], [21, 1], [22, 7]], body);
+    p.set(10, 4, red); p.set(20, 4, red);
+    p.hline(10, 10, 3, "#2a2a2a"); p.hline(17, 10, 3, "#2a2a2a"); p.set(15, 13, "#e88a9a");
+    p.hline(8, 16, 14, red); p.disc(15, 18, 2, gold);
+    const wave = f % 2 ? -2 : 0;
+    p.ball(24, 8 + wave, 3, 4, body, "#ffffff", "#c8c0b0");
+    p.disc(15, 25, 4, gold); p.set(14, 24, "#fff0a0");
+  });
+}

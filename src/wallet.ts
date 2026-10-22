@@ -30,7 +30,7 @@ window.addEventListener("eip6963:announceProvider", ((event: CustomEvent<{info?:
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 export function provider(): Provider | undefined {
   const injected=(window as unknown as { ethereum?: Provider }).ethereum;
-  return discoveredMetaMask ?? injected?.providers?.find(p=>p.isMetaMask) ?? injected;
+  return discoveredMetaMask ?? injected?.providers?.find((p:Provider)=>p.isMetaMask) ?? injected;
 }
 export function assetUrl(raw: unknown): string | undefined {
   if (typeof raw !== "string") return;
