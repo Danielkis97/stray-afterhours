@@ -32,6 +32,7 @@ export function pickupSprite(kind: string): HTMLCanvasElement {
     case "magnet": return make("magnet", 12, 12, (p) => { p.rect(1, 1, 3, 8, "#e84a4a"); p.rect(8, 1, 3, 8, "#3a6ad0"); p.rect(1, 8, 10, 3, "#c8c8d0"); p.rect(1, 0, 3, 2, "#ffffff"); p.rect(8, 0, 3, 2, "#ffffff"); });
     case "bomb": return make("bomb", 12, 13, (p) => { p.ball(6, 8, 5, 5, "#3a3a4a", "#6a6a7a", "#1a1a24"); p.line(6, 3, 9, 0, "#c8a070"); p.set(10, 0, "#ffd25c"); });
     case "chest": return make("chest", 18, 15, (p) => { p.rect(1, 5, 16, 9, "#8a5a3a"); p.rect(1, 2, 16, 5, "#b07a50"); p.hline(1, 2, 16, "#d8a070"); p.vline(4, 2, 12, "#e8c040"); p.vline(13, 2, 12, "#e8c040"); p.rect(7, 6, 4, 4, "#e8c040"); p.set(8, 7, INK); });
+    case "relic": return make("relic", 16, 18, (p) => { p.poly([[8, 0], [15, 7], [8, 17], [1, 7]], "#c89a20"); p.poly([[8, 2], [13, 7], [8, 14], [3, 7]], "#ffd25c"); p.poly([[8, 4], [10, 7], [8, 10], [6, 7]], "#fff6c0"); p.set(5, 4, "#ffffff"); p.set(12, 12, "#ffffff"); });
     case "jackpot": return make("jackpot", 20, 17, (p) => { p.rect(1, 6, 18, 10, "#c89a20"); p.rect(1, 2, 18, 6, "#f0c040"); p.hline(1, 2, 18, "#fff0a0"); p.vline(5, 2, 14, "#ffffff"); p.vline(14, 2, 14, "#ffffff"); p.rect(8, 7, 4, 4, "#ff4a6a"); p.set(3, 0, "#ffffff"); p.set(17, 1, "#ffffff"); });
   }
   return make("x", 4, 4, (p) => p.rect(0, 0, 4, 4, "#ff00ff"));

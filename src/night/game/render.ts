@@ -207,6 +207,21 @@ export class RunView {
     for (const sk of run.skills) {
       if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"), k = 1 + sk.level * 0.14 + (sk.evo ? 0.4 : 0); c.drawImage(img, X(sk.data[i] - 5 * k), Y(sk.data[i + 1] - 5 * k), 10 * k, 10 * k); }
       if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
+      if (sk.level >= 7 && this.showPlayer) {
+        // Ascended: a slow golden halo under the player.
+        c.globalAlpha = 0.55 + Math.sin(this.t * 4) * 0.15;
+        c.strokeStyle = "#ffd25c"; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 22, 9, 0, this.t * 2, this.t * 2 + Math.PI * 1.6); c.stroke();
+        c.strokeStyle = "#fff6c0"; c.lineWidth = 1;
+        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 26, 11, 0, -this.t * 3, -this.t * 3 + Math.PI); c.stroke();
+        c.globalAlpha = 1;
+      }
+      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
+      if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
+      if (sk.id === "burningman") for (let i = 0; i < 7; i++) {
+        const a = this.t * 2.2 + (i / 7) * Math.PI * 2, img = flame(Math.floor(this.t * 12 + i * 1.7), "hell");
+        c.drawImage(img, X(run.px + Math.cos(a) * 20 - img.width / 2), Y(run.py + Math.sin(a) * 9 - img.height + 2));
+      }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         const rad = sk.data[0];
@@ -462,6 +477,7 @@ export class RunView {
     const c = r.ctx;
     const targets: { x: number; y: number; color: string }[] = [];
     if (run.exfil) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
+    for (const p of run.pickups) if (p.kind === "relic") targets.push({ x: p.x, y: p.y, color: "#ffd25c" });
     for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
     if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
     for (const t of targets) {

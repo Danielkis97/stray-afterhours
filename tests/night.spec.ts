@@ -93,6 +93,73 @@ test("arcana pick at wave 10 changes rules and replays exactly", async ({ page }
   expect(check!.match, JSON.stringify(check)).toBe(true);
   expect(errors).toEqual([]);
 });
+test("two maxed skills fuse into one weapon", async ({ page }) => {
+  const errors = await startRun(page, "devil");
+  await drive(page, 3);
+  const res = await page.evaluate(() => {
+    type R = { phase: string; skills: { id: string; level: number; fused?: boolean }[]; choices: { fuse?: boolean; id: string }[]; devSetSkill: (id: string, l: number) => void; rollChoices: () => { fuse?: boolean; id: string }[]; choose: (i: number) => void };
+    const r = window.__night.run as unknown as R;
+    r.phase = "play";
+    r.devSetSkill("molotov", 5); r.devSetSkill("hottrail", 5);
+    let choices = r.rollChoices();
+    for (let k = 0; k < 50 && !choices.some((c) => c.fuse); k++) choices = r.rollChoices();
+    r.choices = choices; r.phase = "levelup";
+    const i = choices.findIndex((c) => c.fuse);
+    const offered = choices[i]?.id;
+    r.choose(i);
+    return { offered, skills: r.skills.map((s) => s.id), fused: r.skills.find((s) => s.id === "burningman")?.fused };
+  });
+  expect(res.offered).toBe("burningman");
+  expect(res.skills).toContain("burningman");
+  expect(res.skills).not.toContain("molotov");
+  expect(res.skills).not.toContain("hottrail");
+  expect(res.fused).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("fusion weapons replay exactly", async ({ page }) => {
+  const errors = await startRun(page, "frog");
+  await drive(page, 4);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; for (const id of ["burningman", "thunderdome", "blizzard", "biohazard"]) r.devSetSkill(id, 6); });
+  await drive(page, 14);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("a boss drops a relic that ascends the evolved signature", async ({ page }) => {
+  const errors = await startRun(page, "bear");
+  await drive(page, 3);
+  const res = await page.evaluate(() => {
+    type P = { kind: string };
+    type R = { phase: string; boss: object | null; pickups: P[]; skills: { id: string; level: number }[]; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void; kill: (e: object) => void; collect: (p: P) => void };
+    const r = window.__night.run as unknown as R;
+    r.phase = "play";
+    r.devSetSkill("katana", 6);
+    r.devSkipWave(4);
+    r.kill(r.boss!);
+    const relic = r.pickups.find((p) => p.kind === "relic");
+    if (relic) r.collect(relic);
+    return { relic: !!relic, level: r.skills.find((s) => s.id === "katana")!.level };
+  });
+  expect(res.relic).toBe(true);
+  expect(res.level).toBe(7);
+  await expect(page.locator("#ult-card")).toContainText("MOONLIGHT BLADE");
+  expect(errors).toEqual([]);
+});
+
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"]]) {
+  test(`ascended ${sig} replays exactly`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    await drive(page, 4);
+    await page.evaluate((id) => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; r.devSetSkill(id, 7); }, sig);
+    await drive(page, 11);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("stray-night-profile-v3")) return;

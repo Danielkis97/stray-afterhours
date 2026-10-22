@@ -2,9 +2,17 @@
 export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key";
 const GAP: Partial<Record<Cue, number>> = { shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05 };
 
+const PREFS = "stray-night-sound";
+function loadPrefs(): { enabled: boolean; music: boolean } {
+  try { return { enabled: true, music: true, ...JSON.parse(localStorage.getItem(PREFS) ?? "{}") }; } catch { return { enabled: true, music: true }; }
+}
+
 export class Sound {
-  enabled = true;
-  music = true;
+  enabled = loadPrefs().enabled;
+  private musicOn = loadPrefs().music;
+  get music() { return this.musicOn; }
+  set music(v: boolean) { this.musicOn = v; this.save(); }
+  private save() { try { localStorage.setItem(PREFS, JSON.stringify({ enabled: this.enabled, music: this.musicOn })); } catch { /* preferences are optional */ } }
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private master: GainNode | null = null;
@@ -30,6 +38,7 @@ export class Sound {
   }
   toggle() {
     this.enabled = !this.enabled;
+    this.save();
     if (this.enabled) this.unlock();
     return this.enabled;
   }

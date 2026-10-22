@@ -49,6 +49,7 @@ export function updateSkills(run: Run, dt: number) {
     const def = SKILLS[s.id];
     const dmg = dmgAt(s.id, s.level);
     const evo = s.evo;
+    if (s.level >= 7 && ascended(run, s, dmg, dt)) continue;
     switch (s.id) {
       case "snapshot": {
         if (s.cd > 0) break;
@@ -184,6 +185,106 @@ export function updateSkills(run: Run, dt: number) {
           shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
         }
         run.sound?.play("shot");
+        break;
+      }
+      // ---- fusions
+      case "burningman": {
+        const r = 46 * st.area;
+        if (Math.random() < 0.6) run.particles.push({ x: run.px + (Math.random() - 0.5) * r * 1.2, y: run.py - Math.random() * 18, vx: 0, vy: -40, life: 0.5, max: 0.5, color: Math.random() < 0.5 ? "#ff8a3a" : "#ffd25c", size: 1 + Math.floor(Math.random() * 2), kind: "ember" });
+        s.data[1] = (s.data[1] ?? 0) - dt;
+        if (s.data[1] <= 0 && (run.moving || run.dashT > 0)) {
+          s.data[1] = 0.15;
+          run.zones.push({ kind: "lava", x: run.px, y: run.py - 2, r: 14 * st.area, dps: dmg * 0.6, el: "fire", t: 0, life: 2.4 * st.duration, tick: 0, hostile: false, evo: true });
+        }
+        if (s.cd > 0) break;
+        s.cd = 0.3;
+        run.eachEnemyNear(run.px, run.py, r + 10, (e) => {
+          const d = Math.hypot(e.x - run.px, e.y - run.py);
+          if (d > r + e.r * 0.5) return;
+          run.dealDamage(e, dmg * 0.5, "fire", { burn: dmg * 0.2, knock: 30, kx: (e.x - run.px) / (d || 1), ky: (e.y - run.py) / (d || 1) });
+        });
+        s.data[2] = (s.data[2] ?? 0) + 1;
+        if (s.data[2] % 10 === 0) {
+          run.ring(run.px, run.py - 4, 150 * st.area, 260, dmg * 1.5, "fire", "#ff8a3a", { knock: 200, width: 9, big: true });
+          run.sound?.play("boom");
+        }
+        break;
+      }
+      case "thunderdome": {
+        const n = 6 + st.multi, R = 80 * st.area;
+        const hits = memo(s);
+        const pts: { x: number; y: number }[] = [];
+        s.data.length = 0;
+        for (let i = 0; i < n; i++) {
+          const a = s.t * 1.1 + (i / n) * Math.PI * 2;
+          const x = run.px + Math.cos(a) * R, y = run.py - 12 + Math.sin(a) * R * 0.75;
+          s.data.push(x, y);
+          pts.push({ x, y });
+        }
+        if (s.cd > 0) break;
+        s.cd = 0.1;
+        run.beams.push({ pts: [...pts, pts[0]], life: 0.12, max: 0.12, color: "#e8d8ff", width: 2, jag: 5 });
+        for (let i = 0; i < n; i++) {
+          const a = pts[i], b = pts[(i + 1) % n];
+          const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+          run.eachEnemyNear((a.x + b.x) / 2, (a.y + b.y) / 2, len / 2 + 20, (e) => {
+            const rx = e.x - a.x, ry = e.y - e.r - a.y, along = Math.max(0, Math.min(len, rx * ux + ry * uy));
+            if (Math.hypot(rx - ux * along, ry - uy * along) > 8 + e.r) return;
+            if (run.time - (hits.get(e.id) ?? -9) < 0.35) return;
+            hits.set(e.id, run.time);
+            const d = Math.hypot(e.x - run.px, e.y - run.py) || 1;
+            run.dealDamage(e, dmg, "volt", { stun: 0.25, knock: 90, kx: (e.x - run.px) / d, ky: (e.y - run.py) / d });
+          });
+        }
+        // Every 1.2 s each node also zaps the nearest enemy outside.
+        const zap = (hits.get(-1) ?? 0) + 0.1;
+        hits.set(-1, zap >= 1.2 ? 0 : zap);
+        if (zap >= 1.2) {
+          for (const p of pts) {
+            const e = run.nearest(p.x, p.y, 120, undefined, false);
+            if (!e) continue;
+            run.beams.push({ pts: [p, { x: e.x, y: e.y - e.r }], life: 0.18, max: 0.18, color: ELEMENT_COLOR.volt, width: 2, jag: 6 });
+            run.dealDamage(e, dmg * 0.8, "volt", { stun: 0.2 });
+          }
+          run.sound?.play("zap");
+        }
+        if (hits.size > 600) hits.clear();
+        break;
+      }
+      case "blizzard": {
+        const n = 4 + st.multi, R = 62 * st.area;
+        const hits = memo(s);
+        const fire = s.cd <= 0;
+        if (fire) s.cd = def.cooldown * st.haste;
+        s.data.length = 0;
+        for (let i = 0; i < n; i++) {
+          const a = s.t * 2.4 + (i / n) * Math.PI * 2;
+          const ox = run.px + Math.cos(a) * R, oy = run.py - 10 + Math.sin(a) * R * 0.75;
+          s.data.push(ox, oy);
+          run.eachEnemyNear(ox, oy + 8, 30, (e) => {
+            if (Math.hypot(e.x - ox, e.y - e.r - oy) > e.r + 11) return;
+            if (run.time - (hits.get(e.id) ?? -9) < 0.5) return;
+            hits.set(e.id, run.time);
+            run.dealDamage(e, dmg * 1.4, "frost", { knock: 70, kx: Math.cos(a), ky: Math.sin(a), slow: 0.45, slowT: 1.5, freeze: 0.7 });
+          });
+          if (fire) shot(run, "shard", ox, oy, Math.cos(a), Math.sin(a), 220, dmg * 0.6, "frost", { pierce: 2, evo: true });
+        }
+        if (hits.size > 600) hits.clear();
+        break;
+      }
+      case "biohazard": {
+        if (s.cd > 0) break;
+        s.cd = def.cooldown;
+        const k = (s.data[0] = (s.data[0] ?? 0) + 1);
+        for (let arm = 0; arm < 3; arm++) {
+          const a = k * 0.35 + (arm * Math.PI * 2) / 3, d = (30 + ((k * 7) % 110)) * st.area;
+          run.zones.push({ kind: "cloud", x: run.px + Math.cos(a) * d, y: run.py - 4 + Math.sin(a) * d * 0.75, r: 16 * st.area, dps: dmg * 0.5, el: "toxic", t: 0, life: 1.6 * st.duration, tick: 0.05, hostile: false });
+        }
+        if (k % 8 === 0) {
+          const e = run.randomNear(px, py, 200);
+          const tx = e ? e.x : px + run.rng.range(-150, 150), ty = e ? e.y : py + run.rng.range(-110, 110);
+          run.shots.push({ kind: "bomb", x: tx, y: ty - 160, vx: 0, vy: 0, r: 6, damage: dmg * 2, el: "toxic", life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: tx, sy: ty - 160, tx, ty, flight: 0.5 });
+        }
         break;
       }
       case "molotov": {
@@ -416,4 +517,95 @@ export function updateSkills(run: Run, dt: number) {
       }
     }
   }
+}
+
+// Ascended signature forms (level 7): a different, much larger identity, not just bigger numbers.
+function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
+  const st = run.stats;
+  const px = run.px, py = run.py - 14;
+  switch (s.id) {
+    case "snapshot": {
+      if (s.cd > 0) return true;
+      s.cd = 0.5 * st.haste;
+      s.data[0] = (s.data[0] ?? 0) + 1;
+      const n = 8 + st.multi * 2, spin = s.data[0] * 0.2;
+      for (let i = 0; i < n; i++) { const a = spin + (i / n) * Math.PI * 2; shot(run, "bolt", px, py, Math.cos(a), Math.sin(a), 360, dmg, "volt", { pierce: 99, r: 7, evo: true, bounce: 4, life: 1.2 }); }
+      run.sound?.play("shot");
+      if (s.data[0] % 4 === 0) {
+        run.ring(run.px, run.py - 4, 230 * st.area, 520, dmg * 1.4, "volt", "#ffffff", { knock: 160, width: 10, stun: 0.6, big: true });
+        run.particles.push({ x: px, y: py, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#ffffff", size: 90, kind: "flash" });
+        run.sound?.play("zap");
+      }
+      return true;
+    }
+    case "katana": {
+      if (s.cd > 0) return true;
+      const target = run.nearest(px, py, 220);
+      if (!target) { s.cd = 0.1; return true; }
+      s.cd = 0.9 * st.haste;
+      s.data[0] = (s.data[0] ?? 0) + 1;
+      const t = toward(run, target), base = Math.atan2(t.y, t.x), spin = s.data[0] % 2 === 0;
+      run.face = t.x >= 0 ? 1 : -1;
+      run.castT = 0.3;
+      slash(run, run.px, run.py - 12, base, spin ? Math.PI * 2 : 3.4, (spin ? 120 : 150) * st.area, dmg * 1.3, true);
+      run.particles.push({ x: run.px, y: run.py - 12, vx: 0, vy: 0, life: 0.45, max: 0.45, color: "#fff2c8", size: 170 * st.area, kind: "slash", angle: base, arc: spin ? Math.PI * 2 : 3.4 });
+      if (spin) for (let i = 0; i < 6; i++) { const a = base + (i / 6) * Math.PI * 2; const w = shot(run, "wave", run.px, run.py - 14, Math.cos(a), Math.sin(a), 280, dmg * 0.9, null, { pierce: 999, r: 14, life: 1 }); w.evo = true; }
+      run.shake = Math.min(1, run.shake + 0.25);
+      return true;
+    }
+    case "hellfire": {
+      if (s.cd > 0) return true;
+      s.cd = 0.3 * st.haste;
+      const e = run.randomNear(px, py, 260);
+      const tx = e ? e.x : px + run.rng.range(-180, 180), ty = e ? e.y : run.py + run.rng.range(-120, 120);
+      const r = 38 * st.area;
+      run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: 0.5, color: "#ff6a2a", drop: "meteor", onDone: () => {
+        run.explode(tx, ty, r, dmg * 1.2, "fire", false);
+        if (run.rng.chance(0.3)) run.zones.push({ kind: "lava", x: tx, y: ty, r: r * 0.7, dps: dmg * 0.3, el: "fire", t: 0, life: 2.5 * st.duration, tick: 0, hostile: false, evo: true });
+      } });
+      return true;
+    }
+    case "bassdrop": {
+      if (s.cd > 0) return true;
+      s.cd = 1.4 * st.haste;
+      s.data[0] = (s.data[0] ?? 0) + 1;
+      const quake = (delay: number, max: number) => run.later(delay, () => {
+        run.ring(run.px, run.py - 4, max * st.area, 340, dmg * 1.2, "toxic", "#c8ff6a", { knock: 280, width: 14, stun: 0.9, poison: true, smash: true, big: true });
+        run.shake = 1;
+        run.sound?.play("boom");
+      });
+      quake(0, 320);
+      if (s.data[0] % 3 === 0) quake(0.3, 380);
+      run.castT = 0.3;
+      return true;
+    }
+    case "duckarmy": {
+      if (s.cd > 0) return true;
+      s.cd = 1.6 * st.haste;
+      s.data[0] = (s.data[0] ?? 0) + 1;
+      const turn = s.data[0] * 0.4;
+      for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
+      run.sound?.play("boss");
+      return true;
+    }
+    case "seedgun": {
+      s.data[1] = (s.data[1] ?? 0.7) - dt;
+      if (s.data[1] <= 0) {
+        s.data[1] = 0.7 * st.haste;
+        const e = run.randomNear(px, py, 220);
+        const tx = e ? e.x : px + run.rng.range(-150, 150), ty = e ? e.y : run.py + run.rng.range(-100, 100);
+        run.shots.push({ kind: "bomb", x: tx, y: ty - 170, vx: 0, vy: 0, r: 7, damage: dmg * 6, el: null, life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: tx, sy: ty - 170, tx, ty, flight: 0.45 });
+      }
+      if (s.cd > 0) return true;
+      const target = run.nearest(px, py, 240);
+      if (!target) { s.cd = 0.1; return true; }
+      s.cd = 0.06 * st.haste;
+      const t = toward(run, target), base = Math.atan2(t.y, t.x);
+      for (let i = -1; i <= 1; i++) shot(run, "seed", px, py, Math.cos(base + i * 0.16), Math.sin(base + i * 0.16), 380, dmg, null, { r: 3, life: 0.8, pierce: 2 });
+      run.face = t.x >= 0 ? 1 : -1;
+      run.castT = 0.1;
+      return true;
+    }
+  }
+  return false;
 }

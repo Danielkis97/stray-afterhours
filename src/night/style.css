@@ -320,3 +320,18 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .lvcard.arcana .cost::before { content: "PRICE · "; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; opacity: .8; }
 .hud-skills .slot.arcana { border-color: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); }
 .hud-skills .slot.arcana b { color: var(--accent); }
+
+/* Fusion */
+.lvcard .ribbon.fusion { border-color: #ff4fd8; color: #ff4fd8; background: linear-gradient(90deg, #2a0c2a, #0b0c16, #2a0c2a); }
+.lvcard.tier-gold:has(.ribbon.fusion) h3 { background: linear-gradient(90deg, #ff4fd8, #ffd25c, #5af0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hud-skills .slot b.fuse { color: #ff4fd8; }
+
+@media (max-width: 640px) {
+  .toast { font-size: 14px; }
+  .toast.big { font-size: 20px; }
+  .toasts { top: 200px; width: 92vw; }
+  .combo { top: 230px; left: 12px; }
+  .combo b { font-size: 24px; }
+  .ult-card b, .boss-card b { font-size: 40px; }
+}
+.hud-skills .slot b.asc { color: #ffd25c; text-shadow: 0 0 6px #ffd25c; }

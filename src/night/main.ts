@@ -17,7 +17,7 @@ import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
-import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
+import { ASCENSIONS, CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
 
@@ -268,6 +268,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") bossCard(text);
   if (kind === "ult") ultCard(text, data as ClassId);
+  if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
   if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
@@ -282,10 +283,10 @@ function onEvent(kind: string, text: string, data?: unknown) {
 // ---------------------------------------------------------------- HUD
 // Big slanted name cards for ultimates and boss entrances.
 let cardTimer = 0, bossTimer = 0;
-function ultCard(name: string, cls: ClassId) {
+function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color) {
   const el = $("ult-card");
-  el.style.setProperty("--ult", ULTIMATES[cls].color);
-  $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ULTIMATE`;
+  el.style.setProperty("--ult", color);
+  $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(cardTimer);
@@ -327,7 +328,7 @@ function renderSkills() {
   const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join() + run.arcana.join();
   if (key === skillKey) return;
   skillKey = key;
-  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
+  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
     [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
     (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
 }
@@ -403,6 +404,7 @@ function drawMinimap() {
     dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 5 : 3);
   }
   for (const p of run.pickups) if ((p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") && run.isRevealed(p.x, p.y)) dot(p.x, p.y, "#7ad8ff", 2);
+  for (const p of run.pickups) if (p.kind === "relic") dot(p.x, p.y, "#ffd25c", 4);
   if (run.exfil) dot(run.exfil.x, run.exfil.y, "#5af0a0", 6);
   for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 5);
   c.strokeStyle = "#ffffff55";
@@ -441,6 +443,7 @@ function openLevelUp() {
     if (c.type === "skill") {
       const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
       const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
+      if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", icon: icon(d.icon), title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot` }); }
       if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", icon: icon(d.icon), title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${run!.evos + 1} of 2`, pipsHtml: pips(5, 5, true) });
       const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
       return card(i, { accent, tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW SKILL" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level) });

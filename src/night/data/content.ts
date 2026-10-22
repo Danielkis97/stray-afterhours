@@ -9,7 +9,8 @@ export const ELEMENT_NAME: Record<Element, string> = { fire: "FIRE", frost: "FRO
 export type SkillId =
   | "snapshot" | "molotov" | "fireworks" | "hottrail" | "shards" | "coldshoulder" | "snowglobe"
   | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
-  | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun";
+  | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
+  | "burningman" | "thunderdome" | "blizzard" | "biohazard";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -21,6 +22,7 @@ export type SkillDef = {
   evo: { name: string; text: string };
   signature?: ClassId; // class base attack: always owned, never offered to others
   shieldPierce?: number; // share of damage that still hits mismatched shields
+  fusion?: [SkillId, SkillId]; // fused from two level-5 skills; never offered as a new skill
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -78,7 +80,30 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   frisbee: { id: "frisbee", name: "Acid Frisbee", element: "toxic", cooldown: 2.0, damage: 15, icon: 12,
     describe: (n) => `Throw ${1 + Math.floor(n / 2)} returning frisbee${n >= 2 ? "s" : ""} that pierce for ${lv(n, 15, 4)} damage.`,
     evo: { name: "Frisbee Golf", text: "Frisbees ricochet between enemies and never stop." } },
+  // Fusions: two maxed skills become one new weapon and free a skill slot.
+  burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
+    describe: () => "You burn: a searing aura, a lava trail behind you and a fire nova every few seconds.",
+    evo: { name: "Burning Man", text: "Walk as a living bonfire. Searing aura, lava trail, fire nova." } },
+  thunderdome: { id: "thunderdome", name: "Thunderdome", element: "volt", cooldown: 0.1, damage: 9, icon: 9, fusion: ["livewire", "drones"],
+    describe: () => "Six drones circle you, fenced together by lightning. Crossing the fence shocks and stuns.",
+    evo: { name: "Thunderdome", text: "A rotating cage of drones and lightning. Nothing gets through unshocked." } },
+  blizzard: { id: "blizzard", name: "Blizzard", element: "frost", cooldown: 0.4, damage: 9, icon: 6, fusion: ["shards", "snowglobe"],
+    describe: () => "Four giant snowglobes orbit you, freeze what they touch and spray ice shards outward.",
+    evo: { name: "Blizzard", text: "Giant orbiting snowglobes that freeze on contact and fire shard storms." } },
+  biohazard: { id: "biohazard", name: "Biohazard", element: "toxic", cooldown: 0.16, damage: 7, icon: 11, fusion: ["spraycan", "sewerbomb"],
+    describe: () => "A toxic spiral spins out around you while sewer bombs rain on the crowd.",
+    evo: { name: "Biohazard", text: "A spinning toxic vortex and a constant rain of sewer bombs." } },
 };
+// Ascension: the endgame form of each class signature skill, from a boss relic. One per run.
+export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
+  cat: { name: "Red Carpet", text: "Eight-way piercing flash volleys, and every fourth volley a blinding camera nova." },
+  bear: { name: "Moonlight Blade", text: "Every swing is a screen-wide crescent; every second swing spins and throws blade waves." },
+  devil: { name: "Armageddon", text: "Hellfire becomes a meteor storm that never stops falling." },
+  frog: { name: "World Tour", text: "Every pulse is a stadium-sized quake that stuns and poisons the whole street." },
+  bunny: { name: "Mother Duck", text: "Four giant ducks sweep out in a turning cross, freezing everything in their path." },
+  robot: { name: "Melon Mech", text: "A three-way seed stream that never stops, plus melon bombs raining from above." },
+};
+export const FUSIONS = (Object.keys(SKILLS) as SkillId[]).filter((id) => SKILLS[id].fusion);
 
 // ---------------------------------------------------------------- passives
 export type PassiveId = "power" | "haste" | "reach" | "nine" | "sneakers" | "magnet" | "luck" | "armor" | "regen" | "multi" | "duration" | "greed";

@@ -4,7 +4,7 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateCity, districtAt, DISTRICT_NAMES, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
-  CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
+  ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
@@ -27,10 +27,11 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.11.0";
+export const CONTENT_VERSION = "ns-0.12.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
-// 6 dev ultimate grant and 8 dev wave skip (tests and bench only; a server would reject both), 7 arcana pick.
+// 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
+// them), 7 arcana pick.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -486,6 +487,9 @@ export class Run {
       this.bossKinds.add(e.kind);
       this.drop("chest", e.x, e.y, 0);
       this.pickups[this.pickups.length - 1].rarity = "epic";
+      // Ascension relic: only once the signature skill has evolved, one per run.
+      const sig = this.skill(this.cls.start);
+      if (sig && sig.level === 6 && !this.pickups.some((p) => p.kind === "relic")) { this.drop("relic", e.x + 12, e.y, 0); this.onEvent("toast", "A GOLDEN RELIC FELL. ASCEND YOUR SIGNATURE!"); }
       this.score += 5000 * this.heat;
       this.shake = 1;
       this.hitStop = 0.25;
@@ -495,6 +499,20 @@ export class Run {
     }
     if (e.objective) this.onEvent("objective", e.kind);
   }
+  ascend() {
+    const sig = this.skill(this.cls.start);
+    if (!sig || sig.level >= 7) return;
+    sig.level = 7;
+    sig.cd = 0.2;
+    sig.data.length = 0;
+    this.ultFlash = 1;
+    this.hitStop = Math.max(this.hitStop, 0.4);
+    this.shake = 1;
+    this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.9, max: 0.9, color: "#ffd25c", size: 260, kind: "ring" });
+    this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.8, max: 0.8, color: "#ffd25c", size: 110, kind: "flash" });
+    this.sound?.play("boss");
+    this.onEvent("ascend", ASCENSIONS[this.classId].name.toUpperCase(), this.classId);
+  }
   chargeUlt(v: number) {
     if (this.ult >= 1) return;
     this.ult = Math.min(1, this.ult + v);
@@ -502,6 +520,15 @@ export class Run {
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
+  devSetSkill(id: SkillId, level: number) {
+    const ids = Object.keys(SKILLS) as SkillId[];
+    this.log.events.push([this.tick, 9, ids.indexOf(id) * 10 + level]);
+    const fused = !!SKILLS[id].fusion;
+    if (fused) this.skills = this.skills.filter((s) => !SKILLS[id].fusion!.includes(s.id));
+    const s = this.skill(id);
+    if (s) { s.level = level; s.evo = level >= 6; }
+    else this.skills.push({ id, level, cd: 0.3, evo: level >= 6, t: 0, data: [], fused });
+  }
   // Called between steps like choose(); recorded so replays fire it on the same tick.
   triggerUltimate() {
     if (this.phase !== "play" || this.ult < 1 || this.ultT > 0) return false;
@@ -596,8 +623,13 @@ export class Run {
       if (s.level < 5) pool.push([{ type: "skill", id: s.id, level: s.level + 1, evo: false }, 3]);
       else if (s.level === 5 && !s.evo && this.evos < MAX_EVOS) pool.push([{ type: "skill", id: s.id, level: 6, evo: true }, 5]);
     }
+    // Fusion: both ingredients at level 5 (evolved or not). Rare and loud, so weighted high.
+    for (const id of FUSIONS) {
+      const [a, b] = SKILLS[id].fusion!, sa = this.skill(a), sb = this.skill(b);
+      if (sa && sb && sa.level >= 5 && sb.level >= 5) pool.push([{ type: "skill", id, level: 6, evo: true, fuse: true }, 8]);
+    }
     if (this.skills.length < MAX_SKILLS)
-      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
+      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
       const n = this.passive(id);
       if (n >= PASSIVES[id].max) continue;
@@ -635,7 +667,15 @@ export class Run {
       const k = (220 * (1 - d / 140)) / Math.sqrt(e.def.mass);
       e.vx += (dx / d) * k; e.vy += (dy / d) * k;
     }
-    if (c.type === "skill") {
+    if (c.type === "skill" && c.fuse) {
+      const parts = SKILLS[c.id].fusion!;
+      this.skills = this.skills.filter((s) => !parts.includes(s.id));
+      this.skills.push({ id: c.id, level: 6, cd: 0.3, evo: true, t: 0, data: [], fused: true });
+      this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: "#ff4fd8", size: 200, kind: "ring" });
+      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.6, max: 0.6, color: ELEMENT_COLOR[SKILLS[c.id].element ?? "none"], size: 80, kind: "flash" });
+      this.shake = 1;
+      this.onEvent("toast", `FUSION: ${SKILLS[c.id].name.toUpperCase()}`);
+    } else if (c.type === "skill") {
       const s = this.skill(c.id);
       if (s) { s.level = c.level; if (c.evo) { s.evo = true; this.evos++; this.onEvent("toast", `EVOLVED: ${SKILLS[c.id].evo.name.toUpperCase()}`); } }
       else this.skills.push({ id: c.id, level: 1, cd: 0.3, evo: false, t: 0, data: [] });
@@ -1100,7 +1140,7 @@ export class Run {
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.vx *= 0.9; p.vy = p.vy * 0.9 + 0;
         const d = Math.hypot(this.px - p.x, this.py - 8 - p.y);
-        const reach = p.kind === "chest" || p.kind === "jackpot" ? 14 : p.kind === "key" ? range * 1.5 : range;
+        const reach = p.kind === "chest" || p.kind === "jackpot" || p.kind === "relic" ? 14 : p.kind === "key" ? range * 1.5 : range;
         if (d < reach && p.age > 0.25) p.pulled = true;
       } else {
         const dx = this.px - p.x, dy = this.py - 8 - p.y, d = Math.hypot(dx, dy) || 1;
@@ -1125,6 +1165,7 @@ export class Run {
         for (const e of this.enemies) if (!e.def.boss && !e.def.structure && Math.hypot(e.x - this.px, e.y - this.py) < 260) this.dealDamage(e, 9999, null, { noCrit: true, quiet: true });
         break;
       case "chest": case "jackpot": this.openChest(p); break;
+      case "relic": this.ascend(); break;
     }
   }
   textCount = 0;
@@ -1166,6 +1207,7 @@ export class Run {
         else if (type === 6) r.devGrantUlt();
         else if (type === 7) r.chooseArcana(value);
         else if (type === 8) r.devSkipWave(value);
+        else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }
       if (t === ticks) break;
       // Shrine menus pause the run; replay resumes them the same way the UI did.

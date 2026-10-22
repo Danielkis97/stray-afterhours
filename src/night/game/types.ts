@@ -73,7 +73,7 @@ export type Ring = { x: number; y: number; r: number; max: number; speed: number
 export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void };
 
 export type Pickup = {
-  kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot";
+  kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic";
   x: number; y: number; vx: number; vy: number;
   v: number;
   age: number;
@@ -114,7 +114,7 @@ export type Item = {
   found: number;
 };
 
-export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[] };
+export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[]; fused?: boolean };
 
 export type Objective = {
   kind: "hideout" | "shrine" | "radio" | "mortar";
@@ -128,7 +128,7 @@ export type Objective = {
 };
 
 export type Choice =
-  | { type: "skill"; id: SkillId; level: number; evo: boolean }
+  | { type: "skill"; id: SkillId; level: number; evo: boolean; fuse?: boolean }
   | { type: "passive"; id: PassiveId; level: number }
   | { type: "heal" }
   | { type: "caps" };
