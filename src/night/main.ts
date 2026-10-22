@@ -14,6 +14,7 @@ import { Sound } from "./core/audio";
 import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
 import { RunView } from "./game/render";
 import { ULTIMATES } from "./game/ultimates";
+import { ARCANA } from "./data/arcana";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
 import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
@@ -98,7 +99,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 // Scenes: the Undercity hub, expedition prep (the class/loadout screen) and the run itself.
@@ -271,6 +272,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
   if (kind === "levelup") openLevelUp();
+  if (kind === "arcana") openArcana();
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
@@ -322,11 +324,12 @@ function renderAffinity() {
 let skillKey = "";
 function renderSkills() {
   if (!run) return;
-  const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join();
+  const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join() + run.arcana.join();
   if (key === skillKey) return;
   skillKey = key;
   $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
-    [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("");
+    [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
+    (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
 }
 let lastHud = 0;
 function updateHud(now: number) {
@@ -451,7 +454,30 @@ function openLevelUp() {
   overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
-}function pick(i: number) {
+}// Arcana: tarot-like rule cards with a gain and a price.
+function openArcana() {
+  if (!run) return;
+  const cards = run.arcanaChoices.map((id, i) => {
+    const a = ARCANA[id];
+    return `<button class="lvcard arcana tier-gold" data-arcana="${i}" style="--accent:${a.color};--frame:url(${cardFrame(a.color, "gold")});--delay:${i * 90}ms">
+      <span class="ribbon gold">ARCANA ${a.numeral}</span>
+      <div class="art"><img src="${icon(a.icon)}" alt=""/><i class="glint"></i></div>
+      <h3>${a.name}</h3>
+      <p class="gain">${esc(a.gain)}</p>
+      <p class="cost">${esc(a.cost)}</p>
+      <span class="key">${i + 1}</span>
+    </button>`;
+  }).join("");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div></div>`, "arcana");
+  document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
+}
+function pickArcana(i: number) {
+  if (!run || run.phase !== "arcana") return;
+  closeOverlay();
+  run.chooseArcana(i);
+  renderSkills();
+}
+function pick(i: number) {
   if (!run || run.phase !== "levelup") return;
   closeOverlay();
   run.choose(i);
@@ -608,6 +634,7 @@ function moveStick(e: PointerEvent) {
 
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
+  if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }

@@ -310,3 +310,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .boss-card span { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .ult-card::before, .boss-card::before { content: ""; position: absolute; inset: -14px 0; background: linear-gradient(90deg, transparent, #05050acc 20%, #05050acc 80%, transparent); z-index: -1; }
 @keyframes namecard { 0% { opacity: 0; transform: translateX(-80px) scaleY(.4); } 12% { opacity: 1; transform: translateX(8px) scaleY(1); } 20% { transform: none; } 80% { opacity: 1; transform: translateX(20px); } 100% { opacity: 0; transform: translateX(120px); } }
+
+/* Arcana cards */
+.arcana-pick .lvtitle { color: #e8c8ff; text-shadow: 0 0 24px #c39bff, 0 3px 0 #000; letter-spacing: .12em; }
+.lvcard.arcana { background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
+.lvcard.arcana h3 { font-size: 23px; }
+.lvcard.arcana .gain { color: #9ff0a8; margin: 2px 0 0; }
+.lvcard.arcana .cost { color: #ff8a8a; margin: 0; font-size: 12px; }
+.lvcard.arcana .cost::before { content: "PRICE · "; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; opacity: .8; }
+.hud-skills .slot.arcana { border-color: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); }
+.hud-skills .slot.arcana b { color: var(--accent); }

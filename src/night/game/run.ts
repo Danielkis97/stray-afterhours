@@ -13,8 +13,9 @@ import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
+import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 
-export type Phase = "play" | "levelup" | "paused" | "dead" | "victory" | "extracted";
+export type Phase = "play" | "levelup" | "arcana" | "paused" | "dead" | "victory" | "extracted";
 // Extraction van: appears after each 5-wave block, stays for a while; standing in its zone extracts.
 export const EXFIL_WINDOW = 45;
 export const EXFIL_CHANNEL = 3;
@@ -29,7 +30,7 @@ export type Stats = {
 export const CONTENT_VERSION = "ns-0.10.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
-// 6 dev ultimate grant (tests and bench only; a server would reject it).
+// 6 dev ultimate grant and 8 dev wave skip (tests and bench only; a server would reject both), 7 arcana pick.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -131,6 +132,13 @@ export class Run {
   ultBase = 0;
   ultFlash = 0;
   ultHit = new Set<number>();
+  // Arcana: run rule cards and their bookkeeping.
+  arcana: ArcanaId[] = [];
+  arcanaChoices: ArcanaId[] = [];
+  secondWindUsed = false;
+  feedKills = 0;
+  magnetT = 10;
+  private arcanaGuard = false;
   combo = 0;
   comboT = 0;
   bestCombo = 0;
@@ -187,25 +195,26 @@ export class Run {
     }
     return v;
   }
+  has(a: ArcanaId) { return this.arcana.includes(a); }
   recompute() {
-    const m = this.cls.mods, p = (id: PassiveId) => this.passive(id);
+    const m = this.cls.mods, p = (id: PassiveId) => this.passive(id), a = (id: ArcanaId, on: number, off = 1) => (this.has(id) ? on : off);
     const old = this.stats?.maxHp ?? 0;
     const elemental = {} as Record<Element, number>;
-    for (const el of ELEMENTS) elemental[el] = this.gearStat("elemental", el) + (el === "fire" ? m.fire ?? 0 : 0);
+    for (const el of ELEMENTS) elemental[el] = this.gearStat("elemental", el) + (el === "fire" ? (m.fire ?? 0) + a("coldblood", -0.25, 0) : 0);
     this.stats = {
-      maxHp: Math.round((this.cls.hp + p("nine") * 20 + this.gearStat("maxhp") + this.bless.hp) * (1 + this.perm.hp)),
-      speed: 92 * this.cls.speed * (1 + p("sneakers") * 0.08 + this.gearStat("speed") + this.bless.speed + this.perm.speed),
-      damage: (1 + p("power") * 0.1 + this.gearStat("damage") + (m.damage ?? 0) + this.bless.damage) * (1 + this.perm.damage),
-      haste: Math.max(0.35, 1 - p("haste") * 0.08 - this.gearStat("haste") - this.bless.haste),
-      area: 1 + p("reach") * 0.1 + this.gearStat("area") + (m.area ?? 0) + this.bless.area,
-      pickup: 34 * (1 + p("magnet") * 0.3 + this.gearStat("pickup")),
+      maxHp: Math.max(10, Math.round((this.cls.hp + p("nine") * 20 + this.gearStat("maxhp") + this.bless.hp - a("secondwind", 15, 0)) * (1 + this.perm.hp) * a("glass", 0.65))),
+      speed: 92 * this.cls.speed * (1 + p("sneakers") * 0.08 + this.gearStat("speed") + this.bless.speed + this.perm.speed) * a("static", 0.92),
+      damage: (1 + p("power") * 0.1 + this.gearStat("damage") + (m.damage ?? 0) + this.bless.damage) * (1 + this.perm.damage) * a("glass", 1.4) * a("chain", 0.9) * a("magnetar", 0.9),
+      haste: Math.max(0.35, 1 - p("haste") * 0.08 - this.gearStat("haste") - this.bless.haste) * a("overclock", 0.75),
+      area: (1 + p("reach") * 0.1 + this.gearStat("area") + (m.area ?? 0) + this.bless.area) * a("minibombs", 0.9),
+      pickup: 34 * (1 + p("magnet") * 0.3 + this.gearStat("pickup")) * a("magnetar", 2.5),
       luck: p("luck") * 0.1 + this.gearStat("luck") + this.bless.luck,
       armor: p("armor") + this.gearStat("armor") + (m.armor ?? 0) + this.bless.armor,
-      regen: this.cls.mods.noRegen ? 0 : p("regen") * 0.4 + this.gearStat("regen"),
-      crit: 0.05 + this.gearStat("crit") + (m.crit ?? 0) + p("luck") * 0.02,
+      regen: this.cls.mods.noRegen || this.has("vampire") ? 0 : p("regen") * 0.4 + this.gearStat("regen"),
+      crit: 0.05 + this.gearStat("crit") + (m.crit ?? 0) + p("luck") * 0.02 + a("lucky", 0.15, 0),
       multi: p("multi") + this.bless.multi,
       duration: 1 + p("duration") * 0.12,
-      xp: 1 + p("greed") * 0.12 + this.gearStat("xp") + (m.xp ?? 0),
+      xp: (1 + p("greed") * 0.12 + this.gearStat("xp") + (m.xp ?? 0)) * a("rushhour", 1.35),
       dashCd: 2.2 * (1 + (m.dashCd ?? 0)),
       knock: 1 + (m.knock ?? 0),
       elemental,
@@ -232,6 +241,8 @@ export class Run {
     this.goldT = this.rng.chance(0.4 + this.stats.luck * 0.3) ? this.rng.range(12, 50) : -1;
     // Swarm events from wave 4 on, roughly every other wave.
     this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
+    // Start of waves 10, 20, 30, ...: an Arcana pick.
+    if (i > 0 && (i + 1) % ARCANA_EVERY === 0 && this.arcana.length < ARCANA_IDS.length) this.openArcana();
     // Start of waves 6, 11, 16, ...: offer extraction.
     if (i > 0 && i % 5 === 0) {
       const p = this.spawnPoint(-150);
@@ -288,7 +299,7 @@ export class Run {
     const def = this.waveDef;
     const alive = this.enemies.length;
     const cap = def.cap * (this.boss ? 0.65 : 1);
-    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15);
+    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.3 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
       const kind = this.rng.weighted(def.pool);
@@ -340,7 +351,10 @@ export class Run {
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
-    if (!opts.noCrit && this.rng.chance(this.stats.crit)) { dmg *= 2; crit = true; }
+    if (!opts.noCrit && this.rng.chance(this.stats.crit)) { dmg *= this.has("lucky") ? 2.5 : 2; crit = true; }
+    else if (this.has("lucky")) dmg *= 0.9;
+    if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.5;
+    if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.6 : 0.85;
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
@@ -380,7 +394,39 @@ export class Run {
     if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
     this.sound?.play("hit");
     if (e.hp <= 0) this.kill(e);
+    if (!this.arcanaGuard && this.arcana.length) this.arcanaOnHit(e, dmg, crit, el);
     return dmg;
+  }
+  // Arcana on-hit rules. Guarded so their own damage never re-triggers them.
+  private arcanaOnHit(e: Enemy, dmg: number, crit: boolean, el: El) {
+    this.arcanaGuard = true;
+    if (crit && this.has("chain")) this.explode(e.x, e.y - 4, 26 * this.stats.area, dmg * 0.4 / this.stats.damage, el, false);
+    if (this.has("static") && this.rng.chance(0.12)) {
+      const skip = new Set([e.id]);
+      const n = this.nearest(e.x, e.y, 80, skip, false);
+      if (n) {
+        this.dealDamage(n, (dmg * 0.5) / this.stats.damage, "volt", { noCrit: true });
+        this.beams.push({ pts: [{ x: e.x, y: e.y - e.r }, { x: n.x, y: n.y - n.r }], life: 0.18, max: 0.18, color: "#c39bff", width: 1, jag: 5 });
+      }
+    }
+    this.arcanaGuard = false;
+  }
+  openArcana() {
+    this.arcanaChoices = this.rng.shuffle(ARCANA_IDS.filter((a) => !this.has(a))).slice(0, 3);
+    this.phase = "arcana";
+    this.sound?.play("level");
+    this.onEvent("arcana", "");
+  }
+  chooseArcana(i: number) {
+    const id = this.arcanaChoices[i];
+    if (!id || this.phase !== "arcana") return;
+    this.log.events.push([this.tick, 7, i]);
+    this.arcana.push(id);
+    this.arcanaChoices = [];
+    this.recompute();
+    this.onEvent("toast", `ARCANA ${ARCANA[id].numeral}: ${ARCANA[id].name.toUpperCase()}`);
+    this.phase = "play";
+    if (this.pendingLevels) this.openLevelUp();
   }
   // Damage numbers are summed per enemy and shown at most every 0.25s.
   numberFor(e: Enemy, v: number, color: string, crit: boolean) {
@@ -413,7 +459,12 @@ export class Run {
     for (const [n, label] of COMBO_TIERS) if (this.combo === n) this.onEvent("combo", label, n);
     if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite ? 0.06 : 1 / (90 + this.wave * 10));
     if (e.elite) this.hitStop = Math.max(this.hitStop, 0.06);
-    this.score += Math.round((e.def.xp * 10 + (e.elite ? 200 : 0)) * this.heat);
+    this.score += Math.round((e.def.xp * 10 + (e.elite ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.25 : 1));
+    if (this.has("vampire") && ++this.feedKills % 8 === 0) this.heal(2);
+    if (this.has("minibombs") && !e.def.structure && this.rng.chance(0.1)) {
+      const x = e.x, y = e.y, dmg = 14 * this.waveScale();
+      this.telegraphs.push({ x, y, r: 28 * this.stats.area, t: 0, max: 0.7, color: "#ffb04a", onDone: () => this.explode(x, y, 28 * this.stats.area, dmg, "fire", false) });
+    }
     this.sound?.play("kill");
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
@@ -450,6 +501,7 @@ export class Run {
     if (this.ult >= 1) { this.sound?.play("level"); this.onEvent("ultready", ""); }
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
+  devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
   // Called between steps like choose(); recorded so replays fire it on the same tick.
   triggerUltimate() {
     if (this.phase !== "play" || this.ult < 1 || this.ultT > 0) return false;
@@ -481,7 +533,7 @@ export class Run {
   }
   hurtPlayer(dmg: number, src?: { x: number; y: number }) {
     if (this.iframes > 0 || this.dashT > 0 || this.phase !== "play") return;
-    const d = Math.max(1, Math.round(dmg * this.heat * (1 + this.radioBuff.damage) * (0.9 + this.wave * 0.02) - this.stats.armor));
+    const d = Math.max(1, Math.round(dmg * this.heat * (1 + this.radioBuff.damage) * (0.9 + this.wave * 0.02) * (this.has("overclock") ? 1.2 : 1) - this.stats.armor));
     this.hp -= d;
     this.iframes = 0.55;
     this.hurtT = 0.25;
@@ -489,6 +541,22 @@ export class Run {
     this.sound?.play("hurt");
     this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.8, max: 0.8, color: "#ff5a5a", size: 1, kind: "text", text: `-${d}`, big: true });
     if (src) this.burst(this.px, this.py - 12, "#ff7a7a", 6, 60);
+    if (this.hp <= 0 && this.has("secondwind") && !this.secondWindUsed) {
+      this.secondWindUsed = true;
+      this.hp = Math.round(this.stats.maxHp * 0.5);
+      this.iframes = 2;
+      this.shake = 1;
+      this.hitStop = 0.3;
+      this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.6, max: 0.6, color: "#7ee08a", size: 220, kind: "ring" });
+      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#7ee08a", size: 70, kind: "flash" });
+      for (const e of this.enemies) {
+        if (e.dead || e.def.boss || e.def.structure) continue;
+        const dx = e.x - this.px, dy = e.y - this.py, dd = Math.hypot(dx, dy);
+        if (dd > 200 || dd < 1) continue;
+        e.vx += (dx / dd) * 420 / Math.sqrt(e.def.mass); e.vy += (dy / dd) * 420 / Math.sqrt(e.def.mass); e.stun = Math.max(e.stun, 1);
+      }
+      this.onEvent("toast", "SECOND WIND!");
+    }
     if (this.hp <= 0) {
       this.hp = 0;
       this.phase = "dead";
@@ -709,6 +777,7 @@ export class Run {
     }
     this.spawnTick(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    if (this.has("magnetar") && (this.magnetT -= dt) <= 0) { this.magnetT = 10; for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; }
     if (this.exfil) {
       const x = this.exfil;
       x.left -= dt;
@@ -1045,7 +1114,7 @@ export class Run {
   collect(p: Pickup) {
     switch (p.kind) {
       case "xp": this.gainXp(p.v); this.sound?.play("gem"); break;
-      case "heal": this.heal(p.v); this.burst(this.px, this.py - 14, "#7ee08a", 8, 50); this.sound?.play("gem"); break;
+      case "heal": this.heal(this.has("vampire") ? p.v / 2 : p.v); this.burst(this.px, this.py - 14, "#7ee08a", 8, 50); this.sound?.play("gem"); break;
       case "caps": this.caps += p.v; this.sound?.play("coin"); break;
       case "key": this.keys++; this.sound?.play("key"); this.onEvent("toast", "SHRINE KEY FOUND"); break;
       case "magnet": for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; this.sound?.play("level"); break;
@@ -1095,6 +1164,8 @@ export class Run {
         else if (type === 4) hooks.pickShrine(r, value);
         else if (type === 5) r.triggerUltimate();
         else if (type === 6) r.devGrantUlt();
+        else if (type === 7) r.chooseArcana(value);
+        else if (type === 8) r.devSkipWave(value);
       }
       if (t === ticks) break;
       // Shrine menus pause the run; replay resumes them the same way the UI did.

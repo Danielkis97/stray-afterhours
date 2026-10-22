@@ -29,6 +29,7 @@ async function drive(page: Page, seconds: number) {
     const id = setInterval(() => {
       const r = N.run!;
       if (r.phase === "levelup") { r.choose(0); return; }
+      if (r.phase === "arcana") { (r as unknown as { chooseArcana: (i: number) => void }).chooseArcana(0); return; }
       let fx = 0.01, fy = 0;
       for (const e of r.enemies) {
         if (e.def.structure) continue;
@@ -76,6 +77,22 @@ for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot"]) {
   });
 }
 
+test("arcana pick at wave 10 changes rules and replays exactly", async ({ page }) => {
+  const errors = await startRun(page, "bear");
+  await drive(page, 4);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(9); });
+  await expect(page.locator(".arcana-pick")).toBeVisible();
+  const choices = await page.evaluate(() => (window.__night.run as unknown as { arcanaChoices: string[] }).arcanaChoices);
+  expect(choices.length).toBe(3);
+  await page.keyboard.press("1");
+  await expect(page.locator(".arcana-pick")).toBeHidden();
+  expect(await page.evaluate(() => (window.__night.run as unknown as { arcana: string[] }).arcana)).toEqual([choices[0]]);
+  await page.evaluate(() => { const r = window.__night.run!; if (r.phase === "paused") r.phase = "play"; });
+  await drive(page, 14);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
 test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("stray-night-profile-v3")) return;
