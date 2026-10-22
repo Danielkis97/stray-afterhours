@@ -13,6 +13,8 @@ async function startRun(page: Page, species = "cat") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/night.html?all");
   await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
+  // First visit opens the character creator; accept the default look.
+  if (await page.locator("#cr-save").isVisible()) await page.click("#cr-save");
   await page.click(`[data-sp="${species}"]`);
   await page.click("#start");
   await expect(page.locator("#hud")).toBeVisible();
@@ -76,4 +78,21 @@ test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
   expect(p.stash[0].defId).toBe("hat.snapback");
   expect(p.stash[0].state).toBe("equipped");
   expect(p.accountId).toMatch(/^local-/);
+});
+
+test("character creator saves a look that survives a reload", async ({ page }) => {
+  await page.goto("/night.html");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.fill("#cr-name", "Night Owl");
+  await page.click('[data-arch="longear"]');
+  await page.click('[data-step="hair:1"]');
+  await page.click("#cr-save");
+  await expect(page.locator("#cr-save")).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
+  await expect(page.locator("#cr-save")).toBeHidden();
+  const ch = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "null"); return p.characters.find((c: { id: string }) => c.id === p.activeCharacter); });
+  expect(ch.name).toBe("Night Owl");
+  expect(ch.appearance.archetype).toBe("longear");
+  expect(ch.appearance.layers.hair).toBe("pomp");
 });

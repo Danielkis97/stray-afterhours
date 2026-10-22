@@ -2,6 +2,7 @@
 import { ANIM_FRAMES, paintStray, type Anim } from "./gfx/strays";
 import type { Species } from "../model";
 import { foeSprite } from "./gfx/enemies";
+import { PRESETS, VIEWS, paintAvatar, randomAppearance, type AvAnim } from "./gfx/avatar";
 import { ENEMIES, type EnemyKind } from "./data/content";
 
 const root = document.getElementById("lab")!;
@@ -19,6 +20,18 @@ function show(c: HTMLCanvasElement, s = scale) {
   return big;
 }
 
+if (what === "avatars") {
+  for (const pr of [...PRESETS, { name: "random", a: randomAppearance() }, { name: "random", a: randomAppearance() }]) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const label = document.createElement("span");
+    label.textContent = pr.name;
+    label.style.width = "90px";
+    row.appendChild(label);
+    for (const v of VIEWS) for (const an of ["idle", "run"] as AvAnim[]) for (let f = 0; f < (an === "run" ? 3 : 1); f++) row.appendChild(show(paintAvatar(pr.a, v, an, f * 2).canvas()));
+    root.appendChild(row);
+  }
+}
 if (what === "enemies") {
   const kinds = Object.keys(ENEMIES) as EnemyKind[];
   for (const k of kinds) {

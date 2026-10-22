@@ -6,12 +6,14 @@ import { strayAtlas, FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
+import { avatarAtlas, AV_W, AV_H } from "./gfx/avatar";
+import { openCreator } from "./ui/creator";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS } from "./game/run";
 import { RunView } from "./game/render";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
+import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
 import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
@@ -30,7 +32,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="lobby">
   <header class="top">
     <div class="brand"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
-    <nav><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
+    <nav><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
   </header>
   <div class="lobby-grid">
     <section class="hero">
@@ -85,7 +87,8 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" = "";
+let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
+let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 let freshUnlocks: Species[] = [];
 
@@ -141,6 +144,10 @@ function drawStage(dt: number) {
   const c = $<HTMLCanvasElement>("stage").getContext("2d")!;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
+  // The lobby shows the player's own avatar; the class panel shows what they will fight with.
+  const ch = activeCharacter(profile);
+  c.filter = "none";
+  if (ch) { const f = avatarAtlas(ch.appearance).front.idle; c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, AV_W * 6, AV_H * 6); return; }
   const f = strayAtlas(species).frames.idle;
   c.filter = isUnlocked(profile, species, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
@@ -324,6 +331,8 @@ function overlay(html: string, mode: typeof overlayMode) {
   $("overlay").classList.remove("hidden");
 }
 function closeOverlay() {
+  stopCreator?.();
+  stopCreator = null;
   overlayMode = "";
   $("overlay").classList.add("hidden");
   $("overlay").innerHTML = "";
@@ -439,6 +448,15 @@ function openStash(filter?: Slot) {
   }));
   $("close").onclick = closeOverlay;
 }
+function openCharacter(first = false) {
+  const ch = activeCharacter(profile);
+  overlay("", "creator");
+  stopCreator = openCreator($("overlay"), {
+    name: ch?.name ?? "", appearance: ch?.appearance, first,
+    onSave: (name, a) => { profile = loadProfile(); const saved = saveCharacter(profile, name, a, ch?.id); saveProfile(profile); closeOverlay(); renderClass(); toast(first ? `WELCOME, ${saved.name.toUpperCase()}` : "LOOK SAVED"); },
+    onClose: closeOverlay,
+  });
+}
 function openHelp() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
     <div class="cards">
@@ -478,6 +496,7 @@ wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textConte
 
 $("start").onclick = startRun;
 $("open-stash").onclick = () => openStash();
+$("open-char").onclick = () => openCharacter(false);
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
@@ -555,6 +574,7 @@ function frame(now: number) {
   renderClass();
   renderDaily();
   requestAnimationFrame(frame);
+  if (!activeCharacter(profile)) openCharacter(true);
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
   if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input, replayCheck };
 })();

@@ -3,6 +3,10 @@ import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Sl
 import type { Item } from "./types";
 import { ITEM_DEF_VERSION, defIdFor, guessDefId } from "../data/items";
 import type { Species } from "../../model";
+import type { Appearance } from "../gfx/avatar";
+
+// A player-made avatar. Appearance only; the combat class is chosen per run.
+export type Character = { id: string; name: string; appearance: Appearance; created: number };
 
 // Per-point value of each stat at item level 1, common rarity.
 const STAT_BASE: Record<Stat, number> = { damage: 0.04, haste: 0.03, area: 0.04, maxhp: 8, speed: 0.025, pickup: 0.08, luck: 0.04, armor: 0.5, regen: 0.12, crit: 0.02, xp: 0.04, elemental: 0.06 };
@@ -71,6 +75,8 @@ export type Profile = {
   unlocked: Species[];
   bosses: string[];
   kills: number;
+  characters: Character[];
+  activeCharacter: string | null;
 };
 
 // ---------------------------------------------------------------- unlocks
@@ -101,7 +107,7 @@ const KEY = "stray-night-profile-v3";
 const LEGACY_KEYS = ["stray-night-profile-v2"];
 export const DAILY_RUNS = 3;
 const localId = () => `local-${Math.floor(Math.random() * 1e12).toString(36)}`;
-const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0 });
+const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0, characters: [], activeCharacter: null });
 
 // Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile.
 export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): void };
@@ -152,6 +158,16 @@ export function spendRun(p: Profile) {
   if (runsLeft(p) <= 0) return false;
   p.days = { [today()]: (p.days[today()] ?? 0) + 1 };
   return true;
+}
+export const activeCharacter = (p: Profile) => p.characters.find((c) => c.id === p.activeCharacter) ?? p.characters[0] ?? null;
+export function saveCharacter(p: Profile, name: string, appearance: Appearance, id?: string): Character {
+  const existing = id ? p.characters.find((c) => c.id === id) : undefined;
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 18) || "Stray";
+  if (existing) { existing.name = clean; existing.appearance = structuredClone(appearance); p.activeCharacter = existing.id; return existing; }
+  const c: Character = { id: `char-${Math.floor(Math.random() * 1e12).toString(36)}`, name: clean, appearance: structuredClone(appearance), created: Date.now() };
+  p.characters.push(c);
+  p.activeCharacter = c.id;
+  return c;
 }
 export function equippedItems(p: Profile): Partial<Record<Slot, Item>> {
   const out: Partial<Record<Slot, Item>> = {};
