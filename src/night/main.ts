@@ -542,5 +542,5 @@ function frame(now: number) {
   renderClass();
   renderDaily();
   requestAnimationFrame(frame);
-  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES };
+  if (import.meta.env.DEV) (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input };
 })();
