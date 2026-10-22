@@ -1,12 +1,12 @@
 import "./style.css";
-import { STRAYS, type Stray, type Species } from "../model";
+import { STRAYS, type Stray } from "../model";
 import { StrayWallet } from "../wallet";
 import { Renderer } from "./gfx/renderer";
 import { strayAtlas, FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
-import { avatarAtlas, AV_W, AV_H } from "./gfx/avatar";
+import { avatarAtlas, classLook, AV_W, AV_H } from "./gfx/avatar";
 import { openCreator } from "./ui/creator";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
@@ -14,7 +14,7 @@ import { Run, SECTIONS } from "./game/run";
 import { RunView } from "./game/render";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
-import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot } from "./data/content";
+import { CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
 
@@ -22,10 +22,10 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-const SPECIES: Species[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
+const SPECIES: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
 // Public assets resolve against the deploy base so the game also works under a sub-path.
 const asset = (p: string) => import.meta.env.BASE_URL + p;
-const PORTRAIT = Object.fromEntries(SPECIES.map((s) => [s, asset(`strays/${s}.webp`)])) as Record<Species, string>;
+const PORTRAIT = Object.fromEntries(SPECIES.map((s) => [s, asset(`strays/${s}.webp`)])) as Record<ClassId, string>;
 
 document.getElementById("app")!.innerHTML = `
 <canvas id="world" aria-label="Stray Afterhours game"></canvas>
@@ -79,7 +79,7 @@ const input = new Input($("world"));
 const sound = new Sound();
 const wallet = new StrayWallet();
 let profile: Profile = loadProfile();
-let species: Species = "cat";
+let classId: ClassId = "cat";
 let nft: Stray | null = null;
 let ownedNfts: Stray[] = [];
 let heat = 1;
@@ -90,26 +90,26 @@ let minimapBase: HTMLCanvasElement | null = null;
 let overlayMode: "" | "levelup" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
-let freshUnlocks: Species[] = [];
+let freshUnlocks: ClassId[] = [];
 
 // ---------------------------------------------------------------- lobby
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const owned = ownedNfts.find((n) => n.playable && n.species === s);
     const locked = !isUnlocked(profile, s, nftSpecies());
-    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === species}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
+    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
   }).join("");
-  document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { species = b.dataset.sp as Species; nft = ownedNfts.find((n) => n.playable && n.species === species) ?? null; renderPicks(); renderClass(); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; nft = ownedNfts.find((n) => n.playable && n.species === classId) ?? null; renderPicks(); renderClass(); }));
 }
 const nftSpecies = () => ownedNfts.filter((n) => n.playable).map((n) => n.species);
 function renderClass() {
-  const c = CLASSES[species], sk = SKILLS[c.start];
-  const locked = !isUnlocked(profile, species, nftSpecies()), u = UNLOCKS[species];
+  const c = CLASSES[classId], sk = SKILLS[c.start];
+  const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)}${species === "devil" || species === "bunny" ? ` (best: wave ${profile.bestWave})` : ""}</span><span>or own this Stray as an NFT</span><button class="btn" id="buy-unlock" ${profile.caps >= u.cost ? "" : "disabled"}>Unlock for ${u.cost} caps (${profile.caps})</button></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)}${classId === "devil" || classId === "bunny" ? ` (best: wave ${profile.bestWave})` : ""}</span><span>or own this Stray as an NFT</span><button class="btn" id="buy-unlock" ${profile.caps >= u.cost ? "" : "disabled"}>Unlock for ${u.cost} caps (${profile.caps})</button></div>` : ""}`;
   const buy = document.getElementById("buy-unlock");
-  if (buy) buy.onclick = () => { if (buyUnlock(profile, species)) { saveProfile(profile); toast(`${c.title.toUpperCase()} UNLOCKED`, true); renderPicks(); renderClass(); } };
+  if (buy) buy.onclick = () => { if (buyUnlock(profile, classId)) { saveProfile(profile); toast(`${c.title.toUpperCase()} UNLOCKED`, true); renderPicks(); renderClass(); } };
   renderGear();
   renderDaily();
 }
@@ -128,7 +128,7 @@ function renderDaily() {
   const left = runsLeft(profile);
   $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
   const b = $<HTMLButtonElement>("start");
-  const locked = !isUnlocked(profile, species, nftSpecies());
+  const locked = !isUnlocked(profile, classId, nftSpecies());
   b.disabled = left <= 0 || locked;
   b.textContent = locked ? "Locked Stray" : left ? "Start the night →" : "Back after midnight";
 }
@@ -147,9 +147,9 @@ function drawStage(dt: number) {
   // The lobby shows the player's own avatar; the class panel shows what they will fight with.
   const ch = activeCharacter(profile);
   c.filter = "none";
-  if (ch) { const f = avatarAtlas(ch.appearance).front.idle; c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, AV_W * 6, AV_H * 6); return; }
-  const f = strayAtlas(species).frames.idle;
-  c.filter = isUnlocked(profile, species, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
+  if (ch) { const f = avatarAtlas(classLook(ch.appearance, classId)).front.idle; c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, AV_W * 6, AV_H * 6); return; }
+  const f = strayAtlas(classId).frames.idle;
+  c.filter = isUnlocked(profile, classId, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
 }
 
@@ -163,20 +163,21 @@ function startShowcase() {
 // ---------------------------------------------------------------- run lifecycle
 function startRun() {
   if (run) return;
-  if (!isUnlocked(profile, species, nftSpecies())) { renderClass(); return; }
+  if (!isUnlocked(profile, classId, nftSpecies())) { renderClass(); return; }
   if (!spendRun(profile)) { renderDaily(); return; }
   saveProfile(profile);
   sound.unlock();
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  run = new Run(species, equippedItems(profile), seed, heat);
+  run = new Run(classId, equippedItems(profile), seed, heat);
   run.sound = sound;
   run.onEvent = onEvent;
   view = new RunView(run, renderer);
+  view.look = activeCharacter(profile)?.appearance ?? null;
   showcase = null;
   minimapBase = paintMinimap(run.map);
   $("lobby").classList.add("hidden");
   $("hud").classList.remove("hidden");
-  $<HTMLImageElement>("hud-portrait").src = nft?.image ?? PORTRAIT[species];
+  $<HTMLImageElement>("hud-portrait").src = nft?.image ?? PORTRAIT[classId];
   closeOverlay();
   toast("SURVIVE THE NIGHT", true);
   renderSkills();
@@ -483,7 +484,7 @@ function openWallet() {
       ownedNfts = await wallet.owned((n) => (st.textContent = `Checking collection IDs: ${n} / 1888`));
       st.textContent = ownedNfts.length ? `${ownedNfts.length} Stray${ownedNfts.length === 1 ? "" : "s"} verified.` : "No Stray Society NFTs in this wallet. Test Strays are still available.";
       $("wallet-list").innerHTML = ownedNfts.map((n) => `<button data-nft="${esc(n.id)}"><img src="${esc(n.image)}" alt=""/>${esc(n.name)}<br><small>${n.playable ? CLASSES[n.species].title : `${esc(n.nftSpecies ?? "unknown")} · no class yet`}</small></button>`).join("");
-      document.querySelectorAll<HTMLButtonElement>("[data-nft]").forEach((b) => (b.onclick = () => { const pick = ownedNfts.find((n) => n.id === b.dataset.nft) ?? null; if (!pick?.playable) { toast("THIS SPECIES HAS NO PLAYABLE CLASS YET"); return; } nft = pick; species = pick.species; renderPicks(); renderClass(); closeOverlay(); }));
+      document.querySelectorAll<HTMLButtonElement>("[data-nft]").forEach((b) => (b.onclick = () => { const pick = ownedNfts.find((n) => n.id === b.dataset.nft) ?? null; if (!pick?.playable) { toast("THIS SPECIES HAS NO PLAYABLE CLASS YET"); return; } nft = pick; classId = pick.species; renderPicks(); renderClass(); closeOverlay(); }));
       $("open-wallet").textContent = `${wallet.address!.slice(0, 6)}…${wallet.address!.slice(-4)}`;
       renderPicks();
       renderGear();
@@ -530,7 +531,7 @@ function replayCheck() {
   if (!run) return null;
   const live = run.result("in_progress");
   let shrineChoices: Blessing[] = [];
-  const rep = Run.replay(run.species, run.startGear, run.seed, run.heat, live.log, {
+  const rep = Run.replay(run.classId, run.startGear, run.seed, run.heat, live.log, {
     openShrine: (r) => { shrineChoices = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
   }).result("in_progress");

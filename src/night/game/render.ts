@@ -1,6 +1,7 @@
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
 import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
+import { avatarAtlas, classLook, type Appearance } from "../gfx/avatar";
 import { foeSprite } from "../gfx/enemies";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite } from "../gfx/fx";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, puff, snowflake } from "../gfx/vfx";
@@ -20,6 +21,8 @@ export class RunView {
   private staticLights: LightSrc[] = [];
   private t = 0;
   showPlayer = true;
+  // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
+  look: Appearance | null = null;
   constructor(private run: Run, private r: Renderer) {
     r.setMap(run.map);
     for (const p of run.map.props) {
@@ -393,7 +396,8 @@ export class RunView {
   private drawPlayer() {
     const { run, r } = this;
     const c = r.ctx;
-    const atlas = strayAtlas(run.species);
+    const look = this.look ? avatarAtlas(classLook(this.look, run.classId)).side : null;
+    const atlas = look ? { frames: look, flash: look.hurt[0] } : strayAtlas(run.classId);
     let anim: Anim = run.moving || run.dashT > 0 ? "run" : "idle";
     if (run.castT > 0 && !run.moving) anim = "cast";
     if (run.hurtT > 0.1) anim = "hurt";

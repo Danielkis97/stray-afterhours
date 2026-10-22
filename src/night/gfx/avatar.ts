@@ -271,3 +271,25 @@ export const PRESETS: { name: string; a: Appearance }[] = [
   { name: "Mic Drop", a: { archetype: "smooth", colors: { fur: "#acd04a", top: "#d8443a", pants: "#3a5a8a", shoes: "#ece4d0", accent: "#3a6ad0", hair: "#16151e", eyes: "#1a1a24" }, layers: { eyes: "big", brows: "none", mouth: "wide", hair: "none", headwear: "cap", face: "none", top: "colorblock", pants: "jeans", shoes: "sneakers", back: "none", held: "mic" } } },
   { name: "Clown Bot", a: { archetype: "smooth", colors: { fur: "#f0d8b0", top: "#ee8a2a", pants: "#4a3a6a", shoes: "#3a3a44", accent: "#ee8a2a", hair: "#e8443a", eyes: "#3a6ad8" }, layers: { eyes: "dot", brows: "flat", mouth: "grin", hair: "none", headwear: "cap", face: "none", top: "colorblock", pants: "track", shoes: "boots", back: "none", held: "melon" } } },
 ];
+
+// ---------------------------------------------------------------- class look (hybrid)
+// In a run the class supplies the silhouette: outfit, footwear, back item and weapon.
+// The avatar keeps its head: archetype, fur, eyes, hair, headwear and face; its accent tints the outfit.
+type Outfit = Pick<Appearance["layers"], "top" | "pants" | "shoes" | "back" | "held"> & { top_color: Color; pants_color: Color; shoes_color: Color };
+export const CLASS_OUTFITS: Record<string, Outfit> = {
+  cat: { top: "bomber", pants: "jeans", shoes: "sneakers", back: "none", held: "camera", top_color: "#2d3654", pants_color: "#262c40", shoes_color: "#ece4d0" },
+  bear: { top: "hoodie", pants: "jeans", shoes: "boots", back: "katana", held: "none", top_color: "#d6563a", pants_color: "#2e3446", shoes_color: "#3a3a44" },
+  bunny: { top: "tux", pants: "jeans", shoes: "sneakers", back: "none", held: "duck", top_color: "#24232e", pants_color: "#1c1b24", shoes_color: "#101016" },
+  devil: { top: "tux", pants: "jeans", shoes: "boots", back: "cape", held: "none", top_color: "#26252f", pants_color: "#1e1d26", shoes_color: "#3a3a44" },
+  frog: { top: "colorblock", pants: "jeans", shoes: "sneakers", back: "none", held: "mic", top_color: "#d8443a", pants_color: "#3a5a8a", shoes_color: "#ece4d0" },
+  robot: { top: "colorblock", pants: "track", shoes: "boots", back: "backpack", held: "melon", top_color: "#ee8a2a", pants_color: "#4a3a6a", shoes_color: "#3a3a44" },
+};
+export function classLook(a: Appearance, classId: string): Appearance {
+  const o = CLASS_OUTFITS[classId];
+  if (!o) return a;
+  return {
+    archetype: a.archetype,
+    colors: { ...a.colors, top: o.top_color, pants: o.pants_color, shoes: o.shoes_color },
+    layers: { ...a.layers, top: o.top, pants: o.pants, shoes: o.shoes, back: o.back, held: o.held },
+  };
+}

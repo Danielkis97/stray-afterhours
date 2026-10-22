@@ -19,7 +19,7 @@ export type SkillDef = {
   icon: number;
   describe: (level: number) => string;
   evo: { name: string; text: string };
-  signature?: Species; // class base attack: always owned, never offered to others
+  signature?: ClassId; // class base attack: always owned, never offered to others
   shieldPierce?: number; // share of damage that still hits mismatched shields
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
@@ -99,14 +99,18 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 };
 
 // ---------------------------------------------------------------- classes
-export type ClassDef = { species: Species; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
-export const CLASSES: Record<Species, ClassDef> = {
-  cat: { species: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
-  bear: { species: "bear", title: "Ronin", style: "Melee · Blademaster", start: "katana", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
-  bunny: { species: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
-  devil: { species: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
-  frog: { species: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
-  robot: { species: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+// Combat classes are independent of NFT species. The first six ids happen to match
+// species names for save compatibility; new classes will not.
+export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot";
+export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
+export type ClassDef = { id: ClassId; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
+export const CLASSES: Record<ClassId, ClassDef> = {
+  cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
+  bear: { id: "bear", title: "Ronin", style: "Melee · Blademaster", start: "katana", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
+  bunny: { id: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
+  devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
+  frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
+  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
 };
 
 // ---------------------------------------------------------------- enemies

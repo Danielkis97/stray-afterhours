@@ -145,7 +145,7 @@ export function updateSkills(run: Run, dt: number) {
         }
         if (s.cd > 0) break;
         s.cd = def.cooldown * st.haste;
-        const count = 1 + Math.floor((s.level + 1) / 2) + st.multi + (run.species === "bunny" ? 1 : 0);
+        const count = 1 + Math.floor((s.level + 1) / 2) + st.multi + (run.classId === "bunny" ? 1 : 0);
         for (let i = 0; i < count; i++) {
           const a = (i / count) * Math.PI * 2 + s.t;
           shot(run, "duck", run.px + Math.cos(a) * 12, run.py - 4 + Math.sin(a) * 8, Math.cos(a), Math.sin(a), 70, dmg, "frost", { life: 4, r: 6, target: run.randomNear(px, py, 200), evo });
@@ -250,7 +250,7 @@ export function updateSkills(run: Run, dt: number) {
         break;
       }
       case "snowglobe": {
-        const n = (1 + Math.ceil(s.level / 2) + st.multi + (run.species === "bunny" ? 1 : 0)) * (evo ? 2 : 1);
+        const n = (1 + Math.ceil(s.level / 2) + st.multi + (run.classId === "bunny" ? 1 : 0)) * (evo ? 2 : 1);
         const radius = (evo ? 50 : 36) * st.area;
         const hits = memo(s);
         s.data.length = 0;

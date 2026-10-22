@@ -5,9 +5,8 @@ import { FlowField } from "../world/flow";
 import { generateCity, districtAt, DISTRICT_NAMES, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
   CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
-  type ClassDef, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
+  type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
-import type { Species } from "../../model";
 import type { Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower } from "./loot";
 import { updateSkills } from "./skills";
@@ -26,7 +25,7 @@ export const CONTENT_VERSION = "ns-0.9.0";
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
-  contentVersion: string; seed: number; species: Species; heat: number;
+  contentVersion: string; seed: number; classId: ClassId; heat: number;
   outcome: "extracted" | "died" | "abandoned" | "in_progress";
   wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
 };
@@ -49,7 +48,7 @@ export class Run {
   readonly col: Collision;
   readonly flow: FlowField;
   readonly cls: ClassDef;
-  readonly species: Species;
+  readonly classId: ClassId;
   readonly startGear: Partial<Record<Slot, Item>>;
   tick = 0;
   log: RunLog = { inputs: [], events: [] };
@@ -128,14 +127,14 @@ export class Run {
   private head = new Int32Array(HW * HW).fill(-1);
   private next = new Int32Array(4096);
 
-  constructor(species: Species, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1) {
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1) {
     this.seed = seed;
     this.rng = new Rng(seed);
     this.map = generateCity(seed);
     this.col = new Collision(this.map);
     this.flow = new FlowField(this.map);
-    this.species = species;
-    this.cls = CLASSES[species];
+    this.classId = classId;
+    this.cls = CLASSES[classId];
     this.gear = { ...gear };
     this.startGear = { ...gear };
     this.heat = heat;
@@ -191,7 +190,7 @@ export class Run {
       burnHeal: m.burnHeal ?? 0,
       poison: 1 + (m.poison ?? 0),
       noRegen: !!m.noRegen,
-      levelCap: this.species === "robot" ? 55 : 40,
+      levelCap: this.classId === "robot" ? 55 : 40,
     };
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
@@ -992,11 +991,11 @@ export class Run {
 
   districtName() { return DISTRICT_NAMES[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
-    return { contentVersion: CONTENT_VERSION, seed: this.seed, species: this.species, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
-  static replay(species: Species, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }): Run {
-    const r = new Run(species, gear, seed, heat);
+  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }): Run {
+    const r = new Run(classId, gear, seed, heat);
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;
