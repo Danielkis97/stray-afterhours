@@ -2,6 +2,8 @@
 
 Date: 2026-10-22. Scope: the brief "Stray Gaming Ecosystem: master product brief and technical discovery". Basis: the code on branch `feat/night-shift-overhaul` (commit `085af49` plus local benchmark tooling), measurements taken today, the `stray-society` repository, and public Cambria documentation.
 
+> Superseded in parts by ECOSYSTEM_PLAN_V2.md (roadmap, decisions, infrastructure timing). Audit facts remain valid.
+
 Labels used throughout: **[Fact]** verified in code or by measurement, **[Proposal]** my recommendation, **[Cambria, public]** sourced from Cambria's public docs or press, **[Unverified]** could not be confirmed.
 
 No large-scale changes were made for this assessment. The only code change was exposing the input object to the dev-only debug hook so the balance bot can steer.

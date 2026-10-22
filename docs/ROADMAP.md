@@ -1,6 +1,6 @@
 # Night Shift roadmap
 
-Living plan. Updated 2026-10-22. Target: a highly polished, bug-free browser bullet heaven with Tollan-level depth and an over-the-top endgame.
+The current plan is `docs/ECOSYSTEM_PLAN_V2.md` (milestones M0-M8). This file keeps the history of what is done.
 
 ## Done
 - New engine: low-res pixel renderer with night lighting, 4096 px procedural city (5 districts), minimap, flow-field pathing.
