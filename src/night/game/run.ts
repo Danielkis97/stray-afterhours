@@ -521,7 +521,7 @@ export class Run {
     const jackpot = p.kind === "jackpot";
     const floor = jackpot ? "epic" : p.rarity ?? (this.wave >= 8 ? "uncommon" : "common");
     const rarity = rollRarity(this.rng, this.stats.luck + (jackpot ? 0.5 : 0), floor);
-    const item = rollItem(this.rng, 1 + this.wave * 2 + this.rng.between(0, 3), rarity);
+    const item = rollItem(this.rng, 1 + this.wave * 2 + this.rng.between(0, 3), rarity, undefined, { mode: "nightshift", seed: this.seed, wave: this.wave + 1 });
     this.found.push(item);
     const cur = this.gear[item.slot];
     const equip = !cur || itemPower(item) > itemPower(cur);

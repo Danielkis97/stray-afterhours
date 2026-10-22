@@ -59,3 +59,21 @@ for (const species of ["cat", "bear", "frog"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a v2 save migrates to v3 with item definitions", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("stray-night-profile-v3")) return;
+    localStorage.setItem("stray-night-profile-v2", JSON.stringify({
+      version: 2, stash: [{ id: "old-1", slot: "hat", name: "Fresh Snapback", rarity: "uncommon", level: 3, element: null, stats: [{ stat: "maxhp", value: 9 }], found: 1 }],
+      equipped: { hat: "old-1" }, caps: 120, best: 5000, runs: 3, wins: 0, days: {}, bestWave: 6, unlocked: ["cat", "bear"], bosses: ["ratking"], kills: 400,
+    }));
+  });
+  await page.goto("/night.html");
+  await expect(page.locator("#start")).toBeEnabled({ timeout: 15_000 });
+  const p = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "null"));
+  expect(p.version).toBe(3);
+  expect(p.caps).toBe(120);
+  expect(p.stash[0].defId).toBe("hat.snapback");
+  expect(p.stash[0].state).toBe("equipped");
+  expect(p.accountId).toMatch(/^local-/);
+});

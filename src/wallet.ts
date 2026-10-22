@@ -6,7 +6,7 @@ import {
   type Address,
   type EIP1193Provider,
 } from "viem";
-import type { Stray, Species } from "./model";
+import { NFT_SPECIES, type Stray, type Species } from "./model";
 export const COLLECTION: Address = "0xdf4E30CBbBE43Db34f0eB8f97F81A103C7EAF6a8";
 export const CHAIN_ID = 4663;
 const abi = parseAbi([
@@ -159,7 +159,9 @@ export class StrayWallet {
         throw Error("Wallet changed. Connect again.");
       let name = `Stray #${tokenId}`,
         image = "/strays/cat.webp",
-        species: Species = "cat";
+        species: Species = "cat",
+        nftSpecies = "unknown",
+        playable = false;
       try {
         const uri = await client.readContract({
           address: COLLECTION,
@@ -194,10 +196,13 @@ export class StrayWallet {
           metadata.attributes
             ?.find((a) => /species|type|animal/i.test(a.trait_type ?? ""))
             ?.value?.toLowerCase() ?? "";
-        species =
-          (
-            ["cat", "frog", "robot", "bear", "bunny", "devil"] as Species[]
-          ).find((s) => trait.includes(s)) ?? "cat";
+        // Exact species match against all twelve; never fall back to a different playable species.
+        const key = Object.keys(NFT_SPECIES).find((s) => trait === s) ?? Object.keys(NFT_SPECIES).find((s) => trait.includes(s));
+        if (key) {
+          nftSpecies = key;
+          const mapped = NFT_SPECIES[key];
+          if (mapped) { species = mapped; playable = true; }
+        }
       } catch {
         /* Verified ownership remains valid when a metadata gateway is unavailable. */
       }
@@ -213,9 +218,12 @@ export class StrayWallet {
             : species === "robot"
               ? 0x91b6cb
               : 0x9bcaa4,
-        description:
-          "Verified Stray Society NFT. Its species selects your play style.",
+        description: playable
+          ? "Verified Stray Society NFT. Its species unlocks this class."
+          : "Verified Stray Society NFT. This species has no playable class yet.",
         owned: true,
+        nftSpecies,
+        playable,
       });
     }
     if (this.generation !== generation)

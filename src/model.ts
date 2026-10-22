@@ -8,7 +8,11 @@ export type Stray = {
   description: string;
   tokenId?: bigint;
   owned?: boolean;
+  nftSpecies?: string; // species trait as written in the NFT metadata
+  playable?: boolean; // false when that species has no class yet (cosmetic recognition only)
 };
+// All twelve collection species. Only six map to a playable class today.
+export const NFT_SPECIES: Record<string, Species | null> = { cat: "cat", bear: "bear", bunny: "bunny", devil: "devil", frog: "frog", robot: "robot", human: null, dog: null, bull: null, zombie: null, dragon: null, alien: null };
 export const STRAYS: Stray[] = [
   {
     id: "demo-cat",

@@ -1,6 +1,7 @@
 import { Rng } from "../core/rng";
 import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Slot, type Stat } from "../data/content";
 import type { Item } from "./types";
+import { ITEM_DEF_VERSION, defIdFor, guessDefId } from "../data/items";
 import type { Species } from "../../model";
 
 // Per-point value of each stat at item level 1, common rarity.
@@ -21,7 +22,7 @@ export function rollRarity(rng: Rng, luck: number, floor: Rarity = "common"): Ra
   return rng.weighted(w.filter(([r]) => RARITIES.indexOf(r) >= min));
 }
 
-export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot): Item {
+export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot, origin: Item["origin"] = null): Item {
   const s = slot ?? rng.pick(SLOTS);
   const pool = rng.shuffle([...SLOT_STATS[s]]);
   const lines = RARITY_LINES[rarity];
@@ -33,10 +34,12 @@ export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot): 
     return { stat, value };
   });
   if (element && !stats.some((x) => x.stat === "elemental")) stats.push({ stat: "elemental", value: Math.round(STAT_BASE.elemental * scale * 1000) / 1000 });
+  const base = rng.pick(SLOT_NAMES[s]);
   return {
     id: `${Date.now().toString(36)}-${rng.int(1e9).toString(36)}`,
+    defId: defIdFor(s, base), defVersion: ITEM_DEF_VERSION, origin, state: "runbag",
     slot: s,
-    name: `${rng.pick(PREFIX[rarity])} ${rng.pick(SLOT_NAMES[s])}`,
+    name: `${rng.pick(PREFIX[rarity])} ${base}`,
     rarity, level, element, stats, found: Date.now(),
   };
 }
@@ -55,7 +58,8 @@ export function formatStat(stat: Stat, value: number) {
 
 // ---------------------------------------------------------------- profile
 export type Profile = {
-  version: 2;
+  version: 3;
+  accountId: string; // local profile id; not an authenticated account
   stash: Item[];
   equipped: Partial<Record<Slot, string>>;
   caps: number;
@@ -78,7 +82,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
   robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
 };
-const DEV_ALL = import.meta.env.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
+const DEV_ALL = import.meta.env?.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
 export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
 // Grants every milestone the profile has reached; returns the newly unlocked species.
 export function checkUnlocks(p: Profile): Species[] {
@@ -93,29 +97,52 @@ export function buyUnlock(p: Profile, s: Species) {
   p.unlocked.push(s);
   return true;
 }
-const KEY = "stray-night-profile-v2";
+const KEY = "stray-night-profile-v3";
+const LEGACY_KEYS = ["stray-night-profile-v2"];
 export const DAILY_RUNS = 3;
-const empty = (): Profile => ({ version: 2, stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0 });
+const localId = () => `local-${Math.floor(Math.random() * 1e12).toString(36)}`;
+const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0 });
+
+// Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile.
+export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): void };
+export const localStore: ProfileStore = {
+  read: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  write: (k, v) => { try { localStorage.setItem(k, v); } catch { /* quota or privacy mode */ } },
+};
+let store: ProfileStore = localStore;
+export const setProfileStore = (s: ProfileStore) => { store = s; };
+
+// Upgrades older saves step by step to the current schema.
+export function migrateProfile(raw: Record<string, unknown>): Profile {
+  const p = { ...raw } as Record<string, unknown> & Partial<Profile>;
+  if ((p.version as number) === 2) {
+    p.version = 3;
+    p.accountId = localId();
+    p.stash = (p.stash ?? []).map((i) => ({ ...i, defId: i.defId ?? guessDefId(i.slot, i.name), defVersion: i.defVersion ?? ITEM_DEF_VERSION, origin: i.origin ?? null, state: i.state ?? "stash" }));
+  }
+  return { ...empty(), ...(p as Profile) };
+}
 
 export function loadProfile(): Profile {
   try {
-    const p = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (p && p.version === 2) return { ...empty(), ...p };
+    const cur = store.read(KEY);
+    if (cur) { const p = JSON.parse(cur); if (p?.version === 3) return { ...empty(), ...p }; }
+    for (const k of LEGACY_KEYS) {
+      const old = store.read(k);
+      if (old) { const p = migrateProfile(JSON.parse(old)); saveProfile(p); return p; }
+    }
   } catch {
-    // Storage can be blocked; play continues with a fresh profile.
+    // Corrupt or blocked storage: play continues with a fresh profile.
   }
   return empty();
 }
 export function saveProfile(p: Profile) {
-  try {
-    p.stash = p.stash.slice(-400);
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    // Ignore quota or privacy-mode failures.
-  }
+  p.stash = p.stash.slice(-400);
+  for (const i of p.stash) i.state = Object.values(p.equipped).includes(i.id) ? "equipped" : "stash";
+  store.write(KEY, JSON.stringify(p));
 }
 const today = () => new Date().toISOString().slice(0, 10);
-const UNLIMITED = import.meta.env.DEV || import.meta.env.MODE === "playtest";
+const UNLIMITED = !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest";
 export function runsLeft(p: Profile) {
   if (UNLIMITED) return 99;
   return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));

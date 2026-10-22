@@ -97,8 +97,14 @@ export type Particle = {
 
 export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean };
 
+// An owned item instance. `id` is the instance uid (server-issued later); `defId` points to the shared definition.
+export type ItemState = "stash" | "equipped" | "runbag";
 export type Item = {
   id: string;
+  defId: string;
+  defVersion: number;
+  origin: { mode: "nightshift"; seed: number; wave: number } | null;
+  state: ItemState;
   slot: Slot;
   name: string;
   rarity: Rarity;
@@ -126,5 +132,8 @@ export type Choice =
   | { type: "passive"; id: PassiveId; level: number }
   | { type: "heal" }
   | { type: "caps" };
+
+// Contract between the hub and a run (used from M3; defined now so the data shape is stable).
+export type ExpeditionTicket = { characterId: string; classId: string; loadout: string[]; mode: "standard" | "nightmare" | "weekly" | "endless"; seed: number; contentVersion: string };
 
 export type Breakable = Prop & { broken?: boolean };

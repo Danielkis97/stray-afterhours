@@ -92,13 +92,13 @@ let freshUnlocks: Species[] = [];
 // ---------------------------------------------------------------- lobby
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
-    const owned = ownedNfts.find((n) => n.species === s);
+    const owned = ownedNfts.find((n) => n.playable && n.species === s);
     const locked = !isUnlocked(profile, s, nftSpecies());
     return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === species}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
   }).join("");
-  document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { species = b.dataset.sp as Species; nft = ownedNfts.find((n) => n.species === species) ?? null; renderPicks(); renderClass(); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { species = b.dataset.sp as Species; nft = ownedNfts.find((n) => n.playable && n.species === species) ?? null; renderPicks(); renderClass(); }));
 }
-const nftSpecies = () => ownedNfts.map((n) => n.species);
+const nftSpecies = () => ownedNfts.filter((n) => n.playable).map((n) => n.species);
 function renderClass() {
   const c = CLASSES[species], sk = SKILLS[c.start];
   const locked = !isUnlocked(profile, species, nftSpecies()), u = UNLOCKS[species];
@@ -464,8 +464,8 @@ function openWallet() {
       st.textContent = "Reading ownership…";
       ownedNfts = await wallet.owned((n) => (st.textContent = `Checking collection IDs: ${n} / 1888`));
       st.textContent = ownedNfts.length ? `${ownedNfts.length} Stray${ownedNfts.length === 1 ? "" : "s"} verified.` : "No Stray Society NFTs in this wallet. Test Strays are still available.";
-      $("wallet-list").innerHTML = ownedNfts.map((n) => `<button data-nft="${esc(n.id)}"><img src="${esc(n.image)}" alt=""/>${esc(n.name)}<br><small>${CLASSES[n.species].title}</small></button>`).join("");
-      document.querySelectorAll<HTMLButtonElement>("[data-nft]").forEach((b) => (b.onclick = () => { nft = ownedNfts.find((n) => n.id === b.dataset.nft) ?? null; if (nft) species = nft.species; renderPicks(); renderClass(); closeOverlay(); }));
+      $("wallet-list").innerHTML = ownedNfts.map((n) => `<button data-nft="${esc(n.id)}"><img src="${esc(n.image)}" alt=""/>${esc(n.name)}<br><small>${n.playable ? CLASSES[n.species].title : `${esc(n.nftSpecies ?? "unknown")} · no class yet`}</small></button>`).join("");
+      document.querySelectorAll<HTMLButtonElement>("[data-nft]").forEach((b) => (b.onclick = () => { const pick = ownedNfts.find((n) => n.id === b.dataset.nft) ?? null; if (!pick?.playable) { toast("THIS SPECIES HAS NO PLAYABLE CLASS YET"); return; } nft = pick; species = pick.species; renderPicks(); renderClass(); closeOverlay(); }));
       $("open-wallet").textContent = `${wallet.address!.slice(0, 6)}…${wallet.address!.slice(-4)}`;
       renderPicks();
       renderGear();
