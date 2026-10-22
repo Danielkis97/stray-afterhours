@@ -327,4 +327,4 @@ All points below come from Cambria's public documentation (docs.cambria.gg), its
 
 ## Appendix: balance runs
 
-See `docs/balance-2026-10-22.md` (added when the runs finish).
+Seeded bot runs (kiting bot, 5 minutes per class) are in progress. First result: the cat died after 48 seconds in wave 1 at level 2 (29 kills). Either the bot is weak or the opening is too hard (one weapon, slow early XP). This needs a check before M1; results go to `docs/balance-2026-10-22.md`.
