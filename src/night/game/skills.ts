@@ -189,6 +189,48 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         break;
       }
+      // ---- alien
+      case "singularity": {
+        if (s.cd > 0) break;
+        const first = run.nearest(px, py, 240);
+        if (!first) { s.cd = 0.15; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.3;
+        run.sound?.play("throw");
+        const count = 1 + Math.floor((s.level - 1) / 2) + st.multi;
+        for (let i = 0; i < count; i++) {
+          const e = i === 0 ? first : run.randomNear(px, py, 240) ?? first;
+          run.shots.push({ kind: "grav", x: px, y: py, vx: 0, vy: 0, r: (38 + s.level * 4) * st.area * (evo ? 1.2 : 1), damage: dmg, el: "volt", life: 1.5, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: px, sy: py, tx: e.x, ty: e.y, flight: 0.4 + i * 0.06, evo });
+        }
+        break;
+      }
+      case "abduction": {
+        if (s.cd > 0) break;
+        // Lift the biggest regular enemies nearby.
+        const n = (s.level >= 3 ? 2 : 1) + (evo ? 1 : 0);
+        const picks = run.enemies.filter((e) => !e.dead && e.spawn <= 0 && !e.def.boss && !e.def.structure && (e.x - px) ** 2 + (e.y - py) ** 2 < 230 * 230).sort((a, b) => b.hp - a.hp || a.id - b.id).slice(0, n);
+        if (!picks.length) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data.length = 0;
+        for (const e of picks) {
+          e.stun = Math.max(e.stun, 1.1);
+          s.data.push(e.id);
+          for (let k = 0; k < 4; k++) run.later(k * 0.25, () => { if (!e.dead) run.dealDamage(e, dmg * 0.4, "volt", { noCrit: k < 3 }); });
+          run.later(1.05, () => {
+            const x = e.x, y = e.y, r = (34 + s.level * 4) * st.area * (evo ? 1.3 : 1);
+            run.explodeFx(x, y, r, "volt");
+            run.eachEnemyNear(x, y, r + 16, (o) => {
+              const d = Math.hypot(o.x - x, o.y - y);
+              if (d > r + o.r) return;
+              run.dealDamage(o, dmg * 2, "volt", { knock: evo ? -120 : 120, kx: (o.x - x) / (d || 1), ky: (o.y - y) / (d || 1), stun: 0.5 });
+            });
+            run.shake = Math.min(1, run.shake + 0.4);
+          });
+        }
+        s.t = 0;
+        run.sound?.play("zap");
+        break;
+      }
       // ---- fusions
       case "burningman": {
         const r = 46 * st.area;
@@ -588,6 +630,18 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "singularity": {
+      if (s.cd > 0) return true;
+      s.cd = 1.6 * st.haste;
+      for (let i = 0; i < 3; i++) {
+        const e = run.randomNear(px, py, 240);
+        const a = (i / 3) * Math.PI * 2 + s.t;
+        const tx = e ? e.x : run.px + Math.cos(a) * 110, ty = e ? e.y : run.py + Math.sin(a) * 80;
+        // bounce 7 marks an ascended (supernova) well.
+        run.shots.push({ kind: "grav", x: px, y: py, vx: 0, vy: 0, r: 90 * st.area, damage: dmg, el: "volt", life: 1.5, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: px, sy: py, tx, ty, flight: 0.35, bounce: 7 });
+      }
       return true;
     }
     case "seedgun": {

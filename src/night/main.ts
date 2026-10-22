@@ -2,11 +2,11 @@ import "./style.css";
 import { STRAYS, type Stray } from "../model";
 import { StrayWallet } from "../wallet";
 import { Renderer } from "./gfx/renderer";
-import { strayAtlas, FRAME_W, FRAME_H } from "./gfx/strays";
+import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
-import { avatarAtlas, classLook, AV_W, AV_H } from "./gfx/avatar";
+import { speciesAtlas, type SpeciesId } from "./gfx/species";
 import { openCreator } from "./ui/creator";
 import { Hub } from "./game/hub";
 import { Input } from "./core/input";
@@ -17,7 +17,7 @@ import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
-import { ASCENSIONS, CLASSES, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
+import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
 
@@ -25,10 +25,12 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-const SPECIES: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
+const SPECIES: ClassId[] = [...CLASS_IDS];
 // Public assets resolve against the deploy base so the game also works under a sub-path.
 const asset = (p: string) => import.meta.env.BASE_URL + p;
-const PORTRAIT = Object.fromEntries(SPECIES.map((s) => [s, asset(`strays/${s}.webp`)])) as Record<ClassId, string>;
+// Character portraits are the in-game species sprites; an owned NFT shows its own art instead.
+const portraits: Partial<Record<ClassId, string>> = {};
+const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).frames.idle[0].toDataURL());
 
 document.getElementById("app")!.innerHTML = `
 <canvas id="world" aria-label="Stray Afterhours game"></canvas>
@@ -112,7 +114,7 @@ function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const owned = ownedNfts.find((n) => n.playable && n.species === s);
     const locked = !isUnlocked(profile, s, nftSpecies());
-    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img src="${owned?.image ?? PORTRAIT[s]}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
+    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="${owned ? "" : "px"}" src="${owned?.image ?? portrait(s)}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
   }).join("");
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; nft = ownedNfts.find((n) => n.playable && n.species === classId) ?? null; renderPicks(); renderClass(); }));
 }
@@ -159,11 +161,8 @@ function drawStage(dt: number) {
   const c = $<HTMLCanvasElement>("stage").getContext("2d")!;
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
-  // The lobby shows the player's own avatar; the class panel shows what they will fight with.
-  const ch = activeCharacter(profile);
-  c.filter = "none";
-  if (ch) { const f = avatarAtlas(classLook(ch.appearance, classId)).front.idle; c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, AV_W * 6, AV_H * 6); return; }
-  const f = strayAtlas(classId).frames.idle;
+  // Prep shows the species character you will play, not the avatar.
+  const f = speciesAtlas(classId as SpeciesId).frames.idle;
   c.filter = isUnlocked(profile, classId, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
 }
@@ -194,7 +193,7 @@ function startRun() {
   minimapBase = paintMinimap(run.map);
   $("lobby").classList.add("hidden");
   $("hud").classList.remove("hidden");
-  $<HTMLImageElement>("hud-portrait").src = nft?.image ?? PORTRAIT[classId];
+  $<HTMLImageElement>("hud-portrait").src = nft?.image ?? portrait(classId);
   closeOverlay();
   toast("SURVIVE THE NIGHT", true);
   renderSkills();

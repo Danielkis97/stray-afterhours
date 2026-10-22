@@ -1,9 +1,10 @@
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
-import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
-import { avatarAtlas, classLook, type Appearance } from "../gfx/avatar";
+import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
+import type { Appearance } from "../gfx/avatar";
+import { speciesAtlas, type SpeciesId } from "../gfx/species";
 import { foeSprite } from "../gfx/enemies";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite } from "../gfx/fx";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
@@ -50,6 +51,22 @@ export class RunView {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
       const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "well") {
+        // Gravity well: a dark core, spiral arms that tighten as it nears collapse, a dashed rim.
+        const k = z.t / z.life, rr = z.r * (1 - k * 0.5), cx = X(z.x), cy = Y(z.y);
+        c.globalAlpha = 0.35 * fade; c.drawImage(r.glow(z.nova ? "#e8d8ff" : "#8a4aff", 32), cx - rr * 1.2, cy - rr * 0.9, rr * 2.4, rr * 1.8);
+        c.globalAlpha = 0.85 * fade; c.fillStyle = "#0a0614"; ellipse(c, cx, cy, Math.max(4, rr * 0.3), Math.max(3, rr * 0.22));
+        c.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const a = this.t * (4 + k * 8) + (i * Math.PI) / 2;
+          c.globalAlpha = (0.5 + 0.12 * i) * fade; c.strokeStyle = i % 2 ? "#c8a0ff" : "#5af0ff";
+          c.beginPath(); c.ellipse(cx, cy, rr * (0.45 + i * 0.13), rr * (0.32 + i * 0.09), 0, a, a + 1.6); c.stroke();
+        }
+        c.globalAlpha = 0.6 * fade; c.strokeStyle = "#8a4aff"; c.lineWidth = 1; c.setLineDash([3, 4]);
+        c.beginPath(); c.ellipse(cx, cy, z.r, z.r * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+        c.globalAlpha = 1;
+        continue;
+      }
       if (z.kind === "fire" || z.kind === "lava") {
         // Fire sits on a soft scorched glow instead of a hard disc. Skipped trail segments draw nothing.
         if (z.r < 16 && Math.floor(z.x * 7 + z.y * 13) % 2) continue;
@@ -241,6 +258,20 @@ export class RunView {
         c.beginPath(); c.ellipse(X(run.px), Y(run.py), 26, 11, 0, -this.t * 3, -this.t * 3 + Math.PI); c.stroke();
         c.globalAlpha = 1;
       }
+      if (sk.id === "abduction" && this.showPlayer) {
+        const ux = run.px - 4, uy = run.py - 62 + Math.round(Math.sin(this.t * 3) * 2);
+        if (sk.t < 1.05) for (const id of sk.data) {
+          const e = run.enemies.find((q) => q.id === id);
+          if (!e) continue;
+          const lift = Math.min(1, sk.t * 3) * 10;
+          c.globalAlpha = 0.3; c.fillStyle = "#5af0ff";
+          c.beginPath(); c.moveTo(X(ux + 9), Y(uy + 10)); c.lineTo(X(ux + 17), Y(uy + 10)); c.lineTo(X(e.x + 12), Y(e.y + 2)); c.lineTo(X(e.x - 12), Y(e.y + 2)); c.closePath(); c.fill();
+          c.globalAlpha = 0.8; c.strokeStyle = "#c8ffff"; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(X(ux + 13), Y(uy + 10)); c.lineTo(X(e.x), Y(e.y - lift)); c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.drawImage(ufoSprite(Math.floor(this.t * 6)), X(ux), Y(uy));
+      }
       if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
@@ -269,6 +300,8 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    for (const z of run.zones) if (z.kind === "well" && lights.length < 240) lights.push({ x: z.x, y: z.y, r: z.r * 1.2, color: "#8a4aff", a: 0.8 });
+    if (run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7 });
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
@@ -566,8 +599,8 @@ export class RunView {
   private drawPlayer() {
     const { run, r } = this;
     const c = r.ctx;
-    const look = this.look ? avatarAtlas(classLook(this.look, run.classId)).side : null;
-    const atlas = look ? { frames: look, flash: look.hurt[0] } : strayAtlas(run.classId);
+    // In Night Shift you play the species character itself; the avatar belongs to the world outside.
+    const atlas = speciesAtlas(run.classId as SpeciesId);
     let anim: Anim = run.moving || run.dashT > 0 ? "run" : "idle";
     if (run.castT > 0 && !run.moving) anim = "cast";
     if (run.hurtT > 0.1) anim = "hurt";

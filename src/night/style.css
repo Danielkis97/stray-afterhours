@@ -335,3 +335,4 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
   .ult-card b, .boss-card b { font-size: 40px; }
 }
 .hud-skills .slot b.asc { color: #ffd25c; text-shadow: 0 0 6px #ffd25c; }
+img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; background: #1a1c28; }

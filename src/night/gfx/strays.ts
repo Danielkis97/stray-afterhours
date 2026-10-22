@@ -11,7 +11,7 @@ export const ANIM_FRAMES: Record<Anim, number> = { idle: 4, run: 6, cast: 3, hur
 const INK = "#16121f";
 
 type Pal = { fur: Color; furS: Color; furL: Color; top: Color; topS: Color; topL: Color; pants: Color; shoe: Color; sole: Color };
-const PAL: Record<Species, Pal> = {
+const PAL: Partial<Record<Species, Pal>> & Record<"cat" | "bear" | "bunny" | "devil" | "frog" | "robot", Pal> = {
   cat: { fur: "#78d2ad", furS: "#479a80", furL: "#b8f2d6", top: "#2d3654", topS: "#1d2238", topL: "#4a5778", pants: "#262c40", shoe: "#ece4d0", sole: "#9aa0ac" },
   bear: { fur: "#5f6678", furS: "#40465a", furL: "#8a92a6", top: "#d6563a", topS: "#9a3628", topL: "#f08a5a", pants: "#2e3446", shoe: "#3a3a44", sole: "#8a8a92" },
   bunny: { fur: "#ebe8f2", furS: "#b4b0c8", furL: "#ffffff", top: "#24232e", topS: "#14131c", topL: "#3e3c4e", pants: "#1c1b24", shoe: "#101016", sole: "#5a5a66" },
@@ -47,7 +47,7 @@ function limb(p: Pix, x0: number, y0: number, x1: number, y1: number, c: Color) 
 
 export function paintStray(sp: Species, anim: Anim, f: number): Pix {
   const p = new Pix(FRAME_W, FRAME_H);
-  const k = PAL[sp];
+  const k = PAL[sp] ?? PAL.cat;
   const ps = pose(anim, f);
   const b = ps.bob, L = ps.lean;
   const hipY = 31 + b;

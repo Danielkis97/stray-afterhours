@@ -64,7 +64,7 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
-for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot"]) {
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien"]) {
   test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 6);
@@ -117,6 +117,27 @@ test("two maxed skills fuse into one weapon", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("graviton wells and abduction replay exactly", async ({ page }) => {
+  const errors = await startRun(page, "alien");
+  await drive(page, 4);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; r.devSetSkill("singularity", 6); r.devSetSkill("abduction", 6); });
+  await drive(page, 14);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("species-exclusive skills are only offered to their species", async ({ page }) => {
+  await startRun(page, "cat");
+  const offered = await page.evaluate(() => {
+    const r = window.__night.run as unknown as { rollChoices: () => { type: string; id?: string }[] };
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) for (const c of r.rollChoices()) if (c.id) seen.add(c.id);
+    return [...seen];
+  });
+  expect(offered).not.toContain("abduction");
+});
+
 test("fusion weapons replay exactly", async ({ page }) => {
   const errors = await startRun(page, "frog");
   await drive(page, 4);
@@ -148,7 +169,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   expect(errors).toEqual([]);
 });
 
-for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"]]) {
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"]]) {
   test(`ascended ${sig} replays exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 4);

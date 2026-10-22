@@ -39,7 +39,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -58,7 +58,7 @@ export type Shot = {
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well";
   x: number; y: number; r: number;
   dps: number;
   el: El;
@@ -67,6 +67,10 @@ export type Zone = {
   hostile: boolean;
   evo?: boolean;
   lv?: number; // skill level that made it; flames grow with it
+  pull?: number; // gravity wells: pull speed toward the centre
+  caught?: number; // gravity wells: most enemies held at once
+  mate?: Zone; // twin wells share a damaging tether
+  nova?: boolean; // ascended wells end in a supernova
 };
 
 export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };

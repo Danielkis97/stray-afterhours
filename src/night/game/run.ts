@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.12.0";
+export const CONTENT_VERSION = "ns-0.13.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -208,7 +208,7 @@ export class Run {
       damage: (1 + p("power") * 0.1 + this.gearStat("damage") + (m.damage ?? 0) + this.bless.damage) * (1 + this.perm.damage) * a("glass", 1.4) * a("chain", 0.9) * a("magnetar", 0.9),
       haste: Math.max(0.35, 1 - p("haste") * 0.08 - this.gearStat("haste") - this.bless.haste) * a("overclock", 0.75),
       area: (1 + p("reach") * 0.1 + this.gearStat("area") + (m.area ?? 0) + this.bless.area) * a("minibombs", 0.9),
-      pickup: 34 * (1 + p("magnet") * 0.3 + this.gearStat("pickup")) * a("magnetar", 2.5),
+      pickup: 34 * (1 + p("magnet") * 0.3 + this.gearStat("pickup") + (m.pickup ?? 0)) * a("magnetar", 2.5),
       luck: p("luck") * 0.1 + this.gearStat("luck") + this.bless.luck,
       armor: p("armor") + this.gearStat("armor") + (m.armor ?? 0) + this.bless.armor,
       regen: this.cls.mods.noRegen || this.has("vampire") ? 0 : p("regen") * 0.4 + this.gearStat("regen"),
@@ -629,7 +629,7 @@ export class Run {
       if (sa && sb && sa.level >= 5 && sb.level >= 5) pool.push([{ type: "skill", id, level: 6, evo: true, fuse: true }, 8]);
     }
     if (this.skills.length < MAX_SKILLS)
-      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
+      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && (!SKILLS[id].only || SKILLS[id].only!.includes(this.classId))) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
       const n = this.passive(id);
       if (n >= PASSIVES[id].max) continue;
@@ -1079,12 +1079,16 @@ export class Run {
       this.zones.push({ kind: "acid", x, y, r: 22 * this.stats.area, dps: s.damage * 0.18, el: "toxic", t: 0, life: 3 * this.stats.duration, tick: 0, hostile: false });
     } else if (s.kind === "bomblet") {
       this.explode(x, y, 16 * this.stats.area, s.damage, "fire", false);
+    } else if (s.kind === "grav") {
+      const w = this.spawnWell(x, y, s.r, s.damage, 1.5, s.evo ? 190 : 140, (s.bounce ?? 0) >= 7);
+      if (s.evo) { const mate = this.spawnWell(x + 46, y + 10, s.r, s.damage, 1.5, 190); w.mate = mate; }
     }
   }
   private updateZones(dt: number) {
     for (const z of this.zones) {
       z.t += dt;
       z.tick -= dt;
+      if (z.kind === "well") { this.updateWell(z, dt); continue; }
       if (z.kind === "fire" && Math.random() < 0.3) this.particles.push({ x: z.x + (Math.random() - 0.5) * z.r * 1.6, y: z.y + (Math.random() - 0.5) * z.r, vx: 0, vy: -20 - Math.random() * 20, life: 0.5, max: 0.5, color: Math.random() < 0.5 ? "#ffb04a" : "#ff6a2a", size: 1 + Math.floor(Math.random() * 2), kind: "ember" });
       if (z.tick > 0) continue;
       z.tick = z.hostile ? 0.5 : 0.33;
@@ -1106,6 +1110,51 @@ export class Run {
     }
     this.zones = this.zones.filter((z) => z.t < z.life);
     if (this.zones.length > 260) this.zones.splice(0, this.zones.length - 260);
+  }
+  // Gravity wells (Graviton): pull enemies to the centre, then collapse harder the more they hold.
+  spawnWell(x: number, y: number, r: number, dmg: number, life: number, pull: number, nova = false): Zone {
+    const z: Zone = { kind: "well", x, y, r, dps: dmg, el: "volt", t: 0, life, tick: 0, hostile: false, pull, caught: 0, nova };
+    this.zones.push(z);
+    this.sound?.play("zap");
+    return z;
+  }
+  private updateWell(z: Zone, dt: number) {
+    let held = 0;
+    this.eachEnemyNear(z.x, z.y, z.r + 20, (e) => {
+      if (e.def.structure) return;
+      const dx = z.x - e.x, dy = z.y - e.y, d = Math.hypot(dx, dy);
+      if (d > z.r + e.r || d < 2) return;
+      held++;
+      const k = (e.def.boss ? 0.15 : 1) * z.pull! * dt * (0.5 + 0.5 * (d / z.r));
+      this.col.move(e, (dx / d) * k, (dy / d) * k, e.r * 0.6);
+    });
+    z.caught = Math.max(z.caught ?? 0, held);
+    if (z.tick <= 0) {
+      z.tick = 0.33;
+      this.eachEnemyNear(z.x, z.y, z.r, (e) => { if (Math.hypot(e.x - z.x, e.y - z.y) < z.r * 0.5) this.dealDamage(e, z.dps * 0.25, "volt", { noCrit: true, quiet: true, slow: 0.4, slowT: 0.5 }); });
+      // Twin wells: a tether between the pair crushes whatever crosses it.
+      const m = z.mate;
+      if (m && m.t < m.life) {
+        const len = Math.hypot(m.x - z.x, m.y - z.y) || 1, ux = (m.x - z.x) / len, uy = (m.y - z.y) / len;
+        this.eachEnemyNear((z.x + m.x) / 2, (z.y + m.y) / 2, len / 2 + 16, (e) => {
+          const along = Math.max(0, Math.min(len, (e.x - z.x) * ux + (e.y - z.y) * uy));
+          if (Math.hypot(e.x - z.x - ux * along, e.y - z.y - uy * along) < 8 + e.r) this.dealDamage(e, z.dps * 0.6, "volt", { noCrit: true, stun: 0.2 });
+        });
+        this.beams.push({ pts: [{ x: z.x, y: z.y - 6 }, { x: m.x, y: m.y - 6 }], life: 0.34, max: 0.34, color: "#8a4aff", width: 3, jag: 3 });
+      }
+    }
+    if (z.t >= z.life) {
+      const n = Math.min(20, z.caught ?? 0), dmg = z.dps * (1 + n * 0.2), r = z.r * (z.nova ? 1.6 : 0.9);
+      this.explodeFx(z.x, z.y - 4, r, "volt");
+      this.particles.push({ x: z.x, y: z.y - 4, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#c8a0ff", size: r * 1.4, kind: "ring" });
+      this.eachEnemyNear(z.x, z.y, r + 16, (e) => {
+        const d = Math.hypot(e.x - z.x, e.y - z.y);
+        if (d > r + e.r) return;
+        this.dealDamage(e, e.def.boss ? z.dps : dmg, "volt", { knock: z.nova ? 260 : 60, kx: (e.x - z.x) / (d || 1), ky: (e.y - z.y) / (d || 1), stun: 0.4 });
+      });
+      if (z.nova) { this.ring(z.x, z.y - 4, r * 2, 380, dmg * 0.6, "volt", "#e8d8ff", { knock: 240, width: 10, big: true }); this.shake = 1; }
+      if (n >= 8) this.hitStop = Math.max(this.hitStop, 0.05);
+    }
   }
   later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
   ring(x: number, y: number, max: number, speed: number, damage: number, el: El, color: string, opts: Partial<Ring> = {}) {

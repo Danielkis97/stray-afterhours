@@ -1,4 +1,4 @@
-export type Species = "cat" | "frog" | "robot" | "bear" | "bunny" | "devil";
+export type Species = "cat" | "frog" | "robot" | "bear" | "bunny" | "devil" | "alien";
 export type Stray = {
   id: string;
   name: string;
@@ -11,8 +11,8 @@ export type Stray = {
   nftSpecies?: string; // species trait as written in the NFT metadata
   playable?: boolean; // false when that species has no class yet (cosmetic recognition only)
 };
-// All twelve collection species. Only six map to a playable class today.
-export const NFT_SPECIES: Record<string, Species | null> = { cat: "cat", bear: "bear", bunny: "bunny", devil: "devil", frog: "frog", robot: "robot", human: null, dog: null, bull: null, zombie: null, dragon: null, alien: null };
+// All twelve collection species. Those mapped to null have no playable character yet.
+export const NFT_SPECIES: Record<string, Species | null> = { cat: "cat", bear: "bear", bunny: "bunny", devil: "devil", frog: "frog", robot: "robot", human: null, dog: null, bull: null, zombie: null, dragon: null, alien: "alien" };
 export const STRAYS: Stray[] = [
   {
     id: "demo-cat",

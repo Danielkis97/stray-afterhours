@@ -1,0 +1,361 @@
+import { Pix, darken, lighten, type Color } from "./pixel";
+
+// The twelve playable species, each drawn as its own game character (not the NFT portraits and
+// not the avatar presets). 36x40 frames facing right, feet on y=37, same pose rig for all.
+export type SpeciesId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "human" | "dog" | "bull" | "zombie" | "dragon" | "alien";
+export const SPECIES_IDS: SpeciesId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "human", "dog", "bull", "zombie", "dragon", "alien"];
+export const SP_W = 36;
+export const SP_H = 40;
+export const SP_FOOT = 37;
+export type SpAnim = "idle" | "run" | "cast" | "hurt";
+export const SP_FRAMES: Record<SpAnim, number> = { idle: 4, run: 6, cast: 3, hurt: 1 };
+const INK = "#16121f";
+
+type Look = { skin: Color; skinS: Color; skinL: Color; top: Color; topS: Color; topL: Color; pants: Color; shoe: Color; sole: Color; wide?: number };
+const LOOK: Record<SpeciesId, Look> = {
+  cat: { skin: "#e8a85a", skinS: "#b0703a", skinL: "#ffd8a0", top: "#4a3a32", topS: "#2e241f", topL: "#6e584a", pants: "#2a2a36", shoe: "#5a3a2a", sole: "#2a1a14" },
+  bear: { skin: "#7a5238", skinS: "#523422", skinL: "#a87a58", top: "#b8323a", topS: "#7a1e26", topL: "#e8585a", pants: "#2a2a36", shoe: "#3a2e24", sole: "#1a1410", wide: 1 },
+  bunny: { skin: "#f2eef6", skinS: "#bab4cc", skinL: "#ffffff", top: "#3a2e4e", topS: "#241c34", topL: "#5a4a74", pants: "#2e2440", shoe: "#16121c", sole: "#4a4458" },
+  devil: { skin: "#d8443a", skinS: "#982a26", skinL: "#ff7a5a", top: "#1e1c26", topS: "#121018", topL: "#3a3648", pants: "#1a1820", shoe: "#2a1414", sole: "#100808" },
+  frog: { skin: "#6ad05a", skinS: "#3a8a3a", skinL: "#b0f08a", top: "#f0f0f0", topS: "#a8a8b8", topL: "#ffffff", pants: "#2a3a6a", shoe: "#e8e4dc", sole: "#d8443a" },
+  robot: { skin: "#b8c0cc", skinS: "#7a8494", skinL: "#e8eef6", top: "#e8842a", topS: "#a8561a", topL: "#ffb05a", pants: "#4a5060", shoe: "#2a2e38", sole: "#14161c" },
+  human: { skin: "#e8c0a0", skinS: "#b88a6a", skinL: "#ffe0c8", top: "#262a40", topS: "#161828", topL: "#3e4466", pants: "#1c1e2c", shoe: "#14141c", sole: "#08080c" },
+  dog: { skin: "#c8925a", skinS: "#8a5a32", skinL: "#f0c890", top: "#3a5aa0", topS: "#243a6a", topL: "#5a82d0", pants: "#2e2e3a", shoe: "#e8e4dc", sole: "#8a8a92" },
+  bull: { skin: "#5a4038", skinS: "#3a2822", skinL: "#7e5e52", top: "#e8e4dc", topS: "#a8a49c", topL: "#ffffff", pants: "#a02a2a", shoe: "#2a2228", sole: "#120e10", wide: 2 },
+  zombie: { skin: "#8ab07a", skinS: "#5a7a4a", skinL: "#b8d8a0", top: "#6a5a7a", topS: "#463a52", topL: "#8a7aa0", pants: "#3a3a2e", shoe: "#2a2420", sole: "#14100c" },
+  dragon: { skin: "#4ab0a0", skinS: "#2a7a70", skinL: "#8ae0d0", top: "#d8a040", topS: "#9a6a20", topL: "#ffd27a", pants: "#2a3a44", shoe: "#2a3a44", sole: "#141c22" },
+  alien: { skin: "#a8e8d8", skinS: "#6aa89a", skinL: "#e0fff6", top: "#b8c0d0", topS: "#7a8294", topL: "#eef2fa", pants: "#8a92a6", shoe: "#5a6274", sole: "#2a2e38" },
+};
+
+type Pose = { bob: number; lean: number; footF: number; footB: number; liftF: number; liftB: number; handF: number; handFy: number; handB: number; blink: boolean; cast: number; squash: number; f: number };
+function pose(anim: SpAnim, f: number): Pose {
+  const base: Pose = { bob: 0, lean: 0, footF: 0, footB: 0, liftF: 0, liftB: 0, handF: 0, handFy: 0, handB: 0, blink: false, cast: 0, squash: 0, f };
+  if (anim === "idle") return { ...base, bob: f >= 2 ? 1 : 0, handFy: f >= 2 ? 1 : 0, blink: f === 3 };
+  if (anim === "run") {
+    const cyc = [
+      { footF: 3, footB: -3, liftF: 0, liftB: 1, bob: 0 }, { footF: 1, footB: -1, liftF: 0, liftB: 2, bob: 1 }, { footF: -1, footB: 1, liftF: 1, liftB: 0, bob: 0 },
+      { footF: -3, footB: 3, liftF: 1, liftB: 0, bob: 0 }, { footF: -1, footB: 1, liftF: 2, liftB: 0, bob: 1 }, { footF: 1, footB: -1, liftF: 0, liftB: 1, bob: 0 },
+    ][f % 6];
+    return { ...base, ...cyc, lean: 1, handF: -cyc.footF, handB: -cyc.footB };
+  }
+  if (anim === "cast") return { ...base, lean: f === 1 ? 1 : 0, handF: 4 + f, handFy: -3 - (f === 1 ? 1 : 0), cast: f + 1, bob: f === 0 ? 1 : 0 };
+  return { ...base, lean: -1, bob: 1, handF: -2, handFy: -2, handB: 2, squash: 1 };
+}
+
+const limb = (p: Pix, x0: number, y0: number, x1: number, y1: number, c: Color) => p.line(x0, y0, x1, y1, c, 3);
+const hand = (sp: SpeciesId, k: Look) => (sp === "bull" ? "#d8303a" : sp === "robot" ? k.skinL : sp === "human" ? "#2a2a34" : k.skin);
+
+export function paintSpecies(sp: SpeciesId, anim: SpAnim, f: number): Pix {
+  const p = new Pix(SP_W, SP_H);
+  const k = LOOK[sp], ps = pose(anim, f), b = ps.bob, L = ps.lean, w = k.wide ?? 0;
+  const hipY = 31 + b;
+  // Behind the body: tails, wings, capes.
+  behind(p, sp, k, b, ps);
+  const legB = 15 + ps.footB, legF = 20 + ps.footF;
+  p.rect(legB - 1, hipY, 3, SP_FOOT - hipY - ps.liftB, darken(k.pants, 0.25));
+  p.rect(legB - 2, SP_FOOT - 2 - ps.liftB, 5, 2, darken(k.shoe, 0.25));
+  p.hline(legB - 2, SP_FOOT - ps.liftB, 5, darken(k.sole, 0.2));
+  const shY = 23 + b + ps.squash;
+  limb(p, 14 + L - w, shY, 12 + L - w + ps.handB, 29 + b, darken(k.top, 0.3));
+  p.rect(11 + L - w + ps.handB, 29 + b, 3 + (sp === "bull" ? 1 : 0), 2 + (sp === "bull" ? 1 : 0), darken(hand(sp, k), 0.25));
+  // Torso.
+  const ty = 22 + b + ps.squash, x = 12 + L - w;
+  p.poly([[13 + L - w, ty], [23 + L + w, ty], [24 + L + w, ty + 3], [24 + L + w, hipY + 1], [12 + L - w, hipY + 1], [12 + L - w, ty + 3]], k.top);
+  p.rect(12 + L - w, hipY - 1, 13 + w * 2, 2, k.topS);
+  torso(p, sp, k, x, ty, hipY, w);
+  p.rect(legF - 1, hipY, 3, SP_FOOT - hipY - ps.liftF, k.pants);
+  p.vline(legF - 1, hipY, SP_FOOT - hipY - ps.liftF, lighten(k.pants, 0.15));
+  p.rect(legF - 2, SP_FOOT - 2 - ps.liftF, 5, 2, k.shoe);
+  p.hline(legF - 1, SP_FOOT - 2 - ps.liftF, 3, lighten(k.shoe, 0.3));
+  p.hline(legF - 2, SP_FOOT - ps.liftF, 5, k.sole);
+  const hx = 22 + L + w + ps.handF, hy = 28 + b + ps.handFy;
+  held(p, sp, hx, hy, ps.cast, f);
+  limb(p, 22 + L + w, shY, hx, hy, k.top);
+  p.line(22 + L + w, shY, hx, hy, k.topL);
+  const hc = hand(sp, k), big = sp === "bull" ? 1 : 0;
+  p.rect(hx - 1 - big, hy - big, 3 + big * 2, 3 + big * 2, hc);
+  p.set(hx - 1 - big, hy - big, lighten(hc, 0.3));
+  head(p, sp, k, 18 + L, 14 + b, ps);
+  p.rim("#fff3d6", "#0d0f1c", 0.18, 0.25);
+  p.outline(INK);
+  return p;
+}
+
+function behind(p: Pix, sp: SpeciesId, k: Look, b: number, ps: Pose) {
+  const wag = ps.f % 2;
+  if (sp === "cat") {
+    p.line(12, 30 + b, 8, 27 + b - wag, k.skin, 2); p.line(8, 27 + b - wag, 6, 22 + b, k.skin, 2);
+    p.set(8, 27 + b - wag, k.skinS); p.set(6, 23 + b, k.skinS);
+  } else if (sp === "devil") {
+    p.line(12, 30 + b, 7, 29 + b - wag, k.skinS, 2); p.line(7, 29 + b - wag, 5, 24 + b, k.skinS, 2);
+    p.poly([[3, 23 + b], [8, 23 + b], [5, 19 + b]], k.skin);
+  } else if (sp === "dog") {
+    p.line(12, 29 + b, 8, 25 + b - wag * 2, k.skin, 2); p.set(8, 25 + b - wag * 2, k.skinL);
+  } else if (sp === "dragon") {
+    // Tail with back spikes and folded wings.
+    p.line(12, 31 + b, 6, 33 + b, k.skin, 3); p.line(6, 33 + b, 2, 30 + b - wag, k.skin, 2);
+    p.set(5, 31 + b, k.topL); p.set(3, 29 + b - wag, k.topL);
+    p.poly([[13, 22 + b], [4, 12 + b - wag], [6, 20 + b], [3, 19 + b - wag], [10, 26 + b]], k.skinS);
+    p.line(13, 22 + b, 4, 12 + b - wag, k.skinL);
+  } else if (sp === "human") {
+    // Scarf tail streaming back.
+    p.poly([[14, 21 + b], [5, 22 + b + wag], [4, 25 + b + wag], [14, 24 + b]], "#8a2ad8");
+    p.hline(6, 23 + b + wag, 6, "#b05aff");
+  } else if (sp === "zombie") {
+    p.rect(10, 26 + b, 3, 6, k.topS);
+  } else if (sp === "bull") {
+    p.line(11, 30 + b, 8, 33 + b, k.skinS, 1); p.rect(7, 33 + b, 2, 2, INK);
+  } else if (sp === "bunny" || sp === "bear") {
+    p.disc(11, 30 + b, 2, sp === "bunny" ? k.skinL : k.skinS);
+  }
+}
+
+function torso(p: Pix, sp: SpeciesId, k: Look, x: number, ty: number, hipY: number, w: number) {
+  const cx = x + 6 + w;
+  switch (sp) {
+    case "cat":
+      // Long duster coat with a gun belt.
+      p.rect(x - 1, hipY - 2, 3, 5, k.top); p.rect(x + 11, hipY - 2, 3, 5, k.top);
+      p.line(cx - 2, ty, cx, hipY, k.topL); p.hline(x, hipY - 3, 13, "#8a5a2a"); p.set(cx + 3, hipY - 3, "#e8c04a");
+      p.poly([[x, ty], [x + 3, ty - 2], [x + 4, ty + 2]], k.topL);
+      break;
+    case "bear":
+      // Haori with white trim and an obi belt.
+      p.line(cx - 3, ty, cx + 1, hipY - 2, "#f0ece0"); p.line(cx + 3, ty, cx + 1, hipY - 2, "#f0ece0");
+      p.rect(x, hipY - 4, 13 + w * 2, 2, "#2a2a36"); p.set(cx, hipY - 4, "#e8c04a");
+      break;
+    case "bunny":
+      // Pinstripe suit, red shirt, gold chain.
+      for (let i = 0; i < 4; i++) p.vline(x + 2 + i * 3, ty + 3, hipY - ty - 3, k.topL);
+      p.poly([[cx - 2, ty], [cx + 3, ty], [cx + 1, ty + 6]], "#c8303a");
+      p.line(cx - 3, ty + 2, cx + 4, ty + 2, "#e8c04a"); p.set(cx + 1, ty + 3, "#ffe08a");
+      break;
+    case "devil":
+      // Hoodie with a glowing sigil.
+      p.hline(x, ty, 13, k.topL); p.rect(x + 3, ty + 5, 7, 3, k.topS);
+      p.set(cx, ty + 3, "#ff8a3a"); p.set(cx - 1, ty + 4, "#ff8a3a"); p.set(cx + 1, ty + 4, "#ff8a3a"); p.set(cx, ty + 5, "#ffd25c");
+      break;
+    case "frog":
+      // Track jacket: zip and side stripes.
+      p.vline(cx, ty, hipY - ty, "#2a3a6a"); p.vline(x, ty + 2, hipY - ty - 2, "#d8443a"); p.vline(x + 12, ty + 2, hipY - ty - 2, "#d8443a");
+      break;
+    case "robot":
+      // Chest plate with vents and a core light.
+      p.rect(x + 2, ty + 2, 9, 5, k.skinS); p.rect(x + 3, ty + 3, 7, 3, "#2a2e38");
+      p.disc(cx, ty + 4, 1, "#5af0ff"); for (let i = 0; i < 3; i++) p.hline(x + 3, hipY - 4 + i, 7, i % 2 ? k.topS : k.topL);
+      break;
+    case "human":
+      // Hooded cloak with straps and a belt of throwing knives.
+      p.line(x + 1, ty + 1, x + 11, hipY - 3, "#4a3a2a"); p.hline(x, hipY - 3, 13, "#2a2a34");
+      for (let i = 0; i < 3; i++) p.set(x + 3 + i * 3, hipY - 4, "#d8dce8");
+      break;
+    case "dog":
+      // Varsity jacket with a big letter.
+      p.rect(x, ty, 3, hipY - ty, "#f0ece0"); p.rect(x + 10, ty, 3, hipY - ty, "#f0ece0");
+      p.rect(cx - 1, ty + 3, 3, 4, "#f0ece0"); p.set(cx, ty + 4, k.top);
+      break;
+    case "bull":
+      // Tank top and a champion belt.
+      p.rect(x + 2 + w, ty, 9, 3, k.skin); p.set(cx, ty + 1, k.skinS);
+      p.rect(x, hipY - 4, 13 + w * 2, 3, "#e8c04a"); p.rect(cx - 2, hipY - 5, 5, 4, "#ffd25c"); p.set(cx, hipY - 4, "#d8303a");
+      break;
+    case "zombie":
+      // Torn shirt, ribs showing through, stitches.
+      p.poly([[x + 7, ty + 2], [x + 12, ty + 2], [x + 11, ty + 7], [x + 8, ty + 6]], k.skin);
+      p.hline(x + 8, ty + 3, 3, k.skinS); p.hline(x + 8, ty + 5, 3, k.skinS);
+      for (let i = 0; i < 3; i++) p.set(x + 2 + i * 2, hipY - 2 + (i % 2), k.topS);
+      break;
+    case "dragon":
+      // Gold scale chest plate.
+      p.poly([[cx - 4, ty], [cx + 5, ty], [cx + 3, hipY - 1], [cx - 2, hipY - 1]], k.top);
+      for (let r = 0; r < 3; r++) p.hline(cx - 3 + r, ty + 2 + r * 2, 7 - r * 2, k.topL);
+      break;
+    case "alien":
+      // Silver jumpsuit with a glowing badge and a seam.
+      p.vline(cx, ty, hipY - ty, k.topS); p.disc(cx - 3, ty + 3, 1, "#5af0a0"); p.hline(x, hipY - 3, 13, k.topL);
+      break;
+  }
+}
+
+function held(p: Pix, sp: SpeciesId, hx: number, hy: number, cast: number, f: number) {
+  const fire = cast === 1 || cast === 2;
+  switch (sp) {
+    case "cat":
+      // Revolver; muzzle flash crackles with volt.
+      p.rect(hx, hy - 2, 7, 2, "#3a3a44"); p.hline(hx, hy - 2, 7, "#8a8a9a"); p.rect(hx + 1, hy, 2, 3, "#6a4a2a"); p.disc(hx + 3, hy - 1, 1, "#5a5a66");
+      if (fire) { p.set(hx + 8, hy - 2, "#ffffff"); p.set(hx + 9, hy - 3, "#c39bff"); p.set(hx + 9, hy - 1, "#c39bff"); p.set(hx + 10, hy - 2, "#e8d8ff"); }
+      break;
+    case "bear":
+      p.line(hx, hy + 1, hx + (fire ? 11 : 6), hy - (fire ? 6 : 11), "#e8eef6"); p.line(hx + 1, hy + 1, hx + (fire ? 12 : 7), hy - (fire ? 5 : 10), "#9aa0b0");
+      p.rect(hx - 1, hy, 2, 2, "#e8c04a");
+      break;
+    case "bunny":
+      // A rubber duck henchman.
+      p.disc(hx + 1, hy - 1, 3, "#f8d030"); p.disc(hx + 2, hy - 4, 2, "#f8d030"); p.set(hx + 4, hy - 4, "#f08a20"); p.set(hx + 2, hy - 5, INK);
+      break;
+    case "devil":
+      p.disc(hx + 1, hy - 3, fire ? 3 : 2, "#ff6a2a"); p.disc(hx + 1, hy - 3, 1, "#fff0a0"); p.set(hx + 1, hy - 6 - (f % 2), "#ffb04a");
+      break;
+    case "frog":
+      p.vline(hx + 1, hy - 3, 6, "#2a2a34"); p.ball(hx + 1, hy - 5, 2, 2, "#9aa0ac", "#e8ecf4", "#5a6070");
+      if (fire) { p.set(hx + 4, hy - 7, "#8cf05a"); p.set(hx + 5, hy - 5, "#8cf05a"); p.set(hx + 4, hy - 3, "#8cf05a"); }
+      break;
+    case "robot":
+      // Gatling arm.
+      p.rect(hx, hy - 2, 9, 5, "#5a6070"); for (let i = 0; i < 3; i++) p.hline(hx + 1, hy - 2 + i * 2, 9, i === (f % 3) ? "#e8eef6" : "#2a2e38");
+      if (fire) p.rect(hx + 10, hy - 2, 2, 5, "#ffd25c");
+      break;
+    case "human":
+      p.line(hx + 1, hy, hx + 6, hy - 5, "#d8dce8"); p.set(hx + 6, hy - 5, "#ffffff"); p.rect(hx, hy, 2, 2, "#4a3a2a");
+      if (fire) { p.set(hx + 7, hy - 7, "#b05aff"); p.set(hx + 8, hy - 6, "#8a2ad8"); }
+      break;
+    case "dog":
+      // Spiked baseball bat.
+      p.line(hx, hy + 1, hx + 4, hy - 9, "#b0804a", 2); p.line(hx + 3, hy - 6, hx + 5, hy - 10, "#c8945a", 3);
+      p.set(hx + 6, hy - 8, "#d8dce8"); p.set(hx + 2, hy - 9, "#d8dce8");
+      break;
+    case "bull":
+      if (fire) { p.set(hx + 4, hy - 1, "#ffffff"); p.set(hx + 5, hy, "#ffd25c"); p.set(hx + 4, hy + 2, "#ffffff"); }
+      break;
+    case "zombie":
+      // Grave lantern with a green flame.
+      p.vline(hx + 1, hy - 3, 3, "#3a3a44"); p.rect(hx - 1, hy - 1, 5, 6, "#3a3a44"); p.rect(hx, hy, 3, 4, "#8cf05a"); p.set(hx + 1, hy + 1, "#e0ffc0");
+      break;
+    case "dragon":
+      if (fire) { p.disc(hx + 2, hy - 2, 2, "#ffb04a"); p.set(hx + 2, hy - 2, "#fff0a0"); }
+      break;
+    case "alien":
+      // Floating gravity orb with an orbiting speck.
+      p.disc(hx + 2, hy - 5, 3, "#3a1a6a"); p.disc(hx + 2, hy - 5, 2, "#8a4aff"); p.set(hx + 1, hy - 6, "#e8d8ff");
+      p.set(hx + 2 + [4, 0, -4, 0][f % 4], hy - 5 + [0, 3, 0, -3][f % 4], "#5af0ff");
+      break;
+  }
+}
+
+function eyes(p: Pix, fx: number, y: number, ps: Pose, white: Color, pupil: Color = INK) {
+  p.disc(fx - 1, y, 2, white); p.disc(fx + 4, y, 2, white);
+  if (!ps.blink) { p.set(fx - 1, y, pupil); p.set(fx + 4, y, pupil); p.set(fx, y, pupil); p.set(fx + 5, y, pupil); }
+  else { p.hline(fx - 3, y, 4, INK); p.hline(fx + 2, y, 4, INK); }
+}
+
+function head(p: Pix, sp: SpeciesId, k: Look, hx: number, hy: number, ps: Pose) {
+  const fx = hx + 2, ey = hy;
+  // Things behind the skull.
+  if (sp === "bunny") {
+    p.ellipse(hx - 4, hy - 12, 2, 6, k.skin); p.ellipse(hx - 4, hy - 12, 1, 4, "#f0a0b8");
+    p.poly([[hx + 1, hy - 6], [hx + 4, hy - 6], [hx + 9, hy - 14], [hx + 6, hy - 16]], k.skin); p.line(hx + 3, hy - 7, hx + 7, hy - 14, "#f0a0b8");
+  }
+  if (sp === "cat") { p.poly([[hx - 8, hy - 3], [hx - 7, hy - 11], [hx - 2, hy - 6]], k.skin); p.poly([[hx + 3, hy - 6], [hx + 7, hy - 11], [hx + 8, hy - 3]], k.skin); p.set(hx + 6, hy - 8, "#f0a0b8"); }
+  if (sp === "bear") { p.disc(hx - 6, hy - 6, 3, k.skin); p.disc(hx + 6, hy - 6, 3, k.skin); p.disc(hx + 6, hy - 6, 1, k.skinS); }
+  if (sp === "dog") { p.ellipse(hx - 7, hy + 1, 3, 6, k.skinS); p.ellipse(hx - 7, hy + 2, 2, 4, darken(k.skinS, 0.2)); }
+  if (sp === "bull") {
+    p.poly([[hx - 7, hy - 3], [hx - 14, hy - 7], [hx - 13, hy - 12], [hx - 10, hy - 6]], "#f0ece0");
+    p.poly([[hx + 7, hy - 3], [hx + 14, hy - 7], [hx + 13, hy - 12], [hx + 10, hy - 6]], "#f0ece0");
+    p.set(hx - 13, hy - 11, "#c8c0b0"); p.set(hx + 13, hy - 11, "#c8c0b0");
+  }
+  if (sp === "dragon") { p.poly([[hx - 5, hy - 5], [hx - 10, hy - 12], [hx - 3, hy - 7]], "#f0e0b0"); p.poly([[hx + 1, hy - 7], [hx + 2, hy - 14], [hx + 5, hy - 6]], "#f0e0b0"); }
+  if (sp === "alien") { p.line(hx - 3, hy - 9, hx - 6, hy - 15, k.skinS); p.disc(hx - 6, hy - 15, 1, "#5af0a0"); p.line(hx + 3, hy - 9, hx + 6, hy - 15, k.skinS); p.disc(hx + 6, hy - 15, 1, "#5af0a0"); }
+  if (sp === "devil") { p.poly([[hx - 5, hy - 6], [hx - 9, hy - 13], [hx - 2, hy - 8]], "#2a2028"); p.poly([[hx + 2, hy - 8], [hx + 7, hy - 14], [hx + 6, hy - 6]], "#2a2028"); p.set(hx - 8, hy - 12, "#5a4a5a"); }
+  if (sp === "frog") { p.ball(fx - 2, hy - 6, 3.5, 3, k.skin, k.skinL, k.skinS); p.ball(fx + 5, hy - 6, 3.5, 3, k.skin, k.skinL, k.skinS); }
+
+  // Skull.
+  const rx = sp === "alien" ? 9.5 : sp === "frog" ? 9.5 : sp === "bull" ? 9 : 8.5, ry = sp === "alien" ? 9 : sp === "frog" ? 6.5 : 7.5;
+  p.ball(hx, hy + 1, rx, ry - 1, k.skin, k.skinL, k.skinS);
+  p.ball(hx, hy, rx - 0.5, ry, k.skin, k.skinL, k.skinS);
+
+  switch (sp) {
+    case "cat":
+      // Wide-brim gunslinger hat, whiskers, sly eyes.
+      p.ellipse(hx + 1, hy - 5, 12, 2, "#3a2a22"); p.rect(hx - 5, hy - 10, 11, 5, "#4a362a"); p.hline(hx - 5, hy - 7, 11, "#c8303a"); p.hline(hx - 5, hy - 10, 11, "#6a4e3a");
+      for (let i = 0; i < 3; i++) p.set(hx - 6 + i * 3, hy - 2, k.skinS);
+      eyes(p, fx, ey, ps, "#f0f0a0"); p.set(fx + 2, ey + 3, "#f08aa0");
+      p.hline(fx + 6, ey + 3, 4, k.skinL); p.hline(fx + 6, ey + 5, 3, k.skinL); p.hline(fx + 1, ey + 5, 3, INK);
+      break;
+    case "bear":
+      // Straw kasa hat and a scar.
+      p.poly([[hx - 12, hy - 4], [hx + 13, hy - 4], [hx + 1, hy - 13]], "#d8b870"); p.line(hx - 12, hy - 4, hx + 13, hy - 4, "#a8884a"); p.line(hx - 5, hy - 7, hx + 7, hy - 7, "#e8d090");
+      p.ellipse(fx + 2, ey + 4, 4, 3, k.skinL); eyes(p, fx, ey, ps, "#f0ece0");
+      p.rect(fx + 1, ey + 2, 3, 2, INK); p.line(fx - 3, ey - 3, fx, ey + 2, "#c86a5a");
+      break;
+    case "bunny":
+      // Fedora between the ears, half-lidded boss eyes, cigar.
+      p.ellipse(hx, hy - 6, 10, 2, "#241c34"); p.rect(hx - 6, hy - 11, 12, 5, "#2e2440"); p.hline(hx - 6, hy - 8, 12, "#c8303a");
+      eyes(p, fx, ey, ps, "#ffffff"); p.hline(fx - 3, ey - 2, 4, k.skinS); p.hline(fx + 2, ey - 2, 4, k.skinS);
+      p.set(fx + 2, ey + 3, "#f0a0b8"); p.hline(fx + 3, ey + 5, 6, "#8a5a3a"); p.set(fx + 9, ey + 5, "#ff6a2a");
+      break;
+    case "devil":
+      // Hood up, glowing eyes, goatee.
+      p.poly([[hx - 9, hy + 6], [hx - 9, hy - 3], [hx - 3, hy - 9], [hx + 6, hy - 8], [hx + 9, hy - 2], [hx + 4, hy - 5], [hx - 4, hy - 4], [hx - 6, hy + 6]], "#1e1c26");
+      p.rect(fx - 3, ey - 1, 3, 2, "#ffd25c"); p.rect(fx + 3, ey - 1, 3, 2, "#ffd25c"); p.set(fx - 2, ey - 1, "#ffffff"); p.set(fx + 4, ey - 1, "#ffffff");
+      p.hline(fx, ey + 4, 5, INK); p.poly([[fx + 1, ey + 5], [fx + 4, ey + 5], [fx + 2, ey + 8]], "#2a1414");
+      break;
+    case "frog":
+      // Eye bulbs on top, wide grin, big headphones.
+      p.disc(fx - 2, hy - 6, 2, "#f6f4ec"); p.disc(fx + 5, hy - 6, 2, "#f6f4ec");
+      if (!ps.blink) { p.rect(fx - 1, hy - 7, 2, 2, INK); p.rect(fx + 6, hy - 7, 2, 2, INK); } else { p.hline(fx - 4, hy - 6, 5, k.skinS); p.hline(fx + 3, hy - 6, 5, k.skinS); }
+      p.hline(fx - 5, ey + 3, 12, k.skinS); p.set(fx + 7, ey + 2, k.skinS);
+      p.ellipse(hx - 1, hy - 3, 9, 2, "#2a2a34"); p.rect(hx - 10, hy - 2, 4, 7, "#d8443a"); p.rect(hx - 9, hy - 1, 2, 5, "#ff6a5a");
+      break;
+    case "robot":
+      // Square head plate with an LED visor scanning across.
+      p.rect(hx - 8, hy - 7, 17, 14, k.skin); p.rect(hx - 8, hy - 7, 17, 2, k.skinL); p.rect(hx - 8, hy + 5, 17, 2, k.skinS);
+      p.rect(hx - 5, ey - 2, 14, 5, "#14161c"); p.rect(hx - 4 + ((ps.f * 3) % 10), ey - 1, 4, 3, "#ff3a4a"); p.hline(hx - 5, ey - 2, 14, "#3a3e4a");
+      p.vline(hx, hy - 12, 5, k.skinS); p.disc(hx, hy - 13, 2, "#ffd25c"); p.rect(hx - 10, hy - 2, 2, 5, k.topS);
+      break;
+    case "human":
+      // Deep hood, cloth mask, violet eyes.
+      p.poly([[hx - 10, hy + 7], [hx - 10, hy - 2], [hx - 4, hy - 10], [hx + 6, hy - 10], [hx + 10, hy - 2], [hx + 10, hy + 4], [hx + 4, hy - 4], [hx - 4, hy - 4], [hx - 6, hy + 7]], "#262a40");
+      p.line(hx - 4, hy - 9, hx + 5, hy - 9, "#3e4466");
+      p.rect(fx - 4, ey + 2, 12, 5, "#3a2a4a"); p.hline(fx - 4, ey + 2, 12, "#5a4a6a");
+      p.rect(fx - 2, ey - 1, 3, 2, "#c88aff"); p.rect(fx + 3, ey - 1, 3, 2, "#c88aff"); if (!ps.blink) { p.set(fx - 1, ey - 1, "#ffffff"); p.set(fx + 4, ey - 1, "#ffffff"); }
+      break;
+    case "dog":
+      // Snout, nose, backwards cap, spiked collar.
+      p.ellipse(fx + 5, ey + 3, 4, 3, k.skinL); p.rect(fx + 7, ey + 1, 3, 2, INK); p.hline(fx + 3, ey + 5, 5, INK);
+      eyes(p, fx - 1, ey - 1, ps, "#ffffff");
+      p.ellipse(hx - 1, hy - 6, 8, 3, "#3a5aa0"); p.rect(hx - 11, hy - 6, 4, 2, "#243a6a");
+      p.hline(hx - 6, hy + 8, 12, "#c8303a"); for (let i = 0; i < 4; i++) p.set(hx - 5 + i * 3, hy + 9, "#d8dce8");
+      break;
+    case "bull":
+      // Heavy brow, wide muzzle, gold nose ring.
+      p.ellipse(fx + 3, ey + 4, 6, 3, "#8a6a5e"); p.set(fx + 1, ey + 3, INK); p.set(fx + 5, ey + 3, INK);
+      p.disc(fx + 3, ey + 7, 2, "#e8c04a"); p.disc(fx + 3, ey + 7, 1, "#8a6a5e");
+      p.hline(fx - 4, ey - 3, 12, k.skinS); p.rect(fx - 2, ey - 2, 2, 2, "#ff5a4a"); p.rect(fx + 4, ey - 2, 2, 2, "#ff5a4a");
+      p.rect(hx - 4, hy - 9, 6, 3, "#2a1a14");
+      break;
+    case "zombie":
+      // Mismatched eyes, stitched scalp, exposed brain patch.
+      p.ellipse(hx - 2, hy - 6, 5, 2, "#e88aa0"); p.set(hx - 3, hy - 6, "#c86a80"); p.set(hx, hy - 7, "#c86a80");
+      p.line(hx + 2, hy - 7, hx + 7, hy - 2, k.skinS); for (let i = 0; i < 3; i++) p.set(hx + 3 + i * 2, hy - 7 + i * 2, INK);
+      p.disc(fx - 1, ey, 3, "#f0f0d0"); p.set(fx - 1, ey, INK); p.disc(fx + 5, ey, 1, "#f0f0d0"); p.set(fx + 5, ey, "#c8303a");
+      p.hline(fx - 1, ey + 4, 6, INK); p.set(fx + 1, ey + 5, "#f0f0d0"); p.set(fx + 3, ey + 5, "#f0f0d0");
+      break;
+    case "dragon":
+      // Long snout with nostrils, slit eyes, a lick of fire on cast.
+      p.ellipse(fx + 6, ey + 3, 5, 3, k.skin); p.hline(fx + 3, ey + 5, 8, k.skinS); p.set(fx + 9, ey + 1, INK);
+      p.disc(fx, ey - 1, 2, "#ffd25c"); if (!ps.blink) p.vline(fx, ey - 2, 3, INK);
+      p.hline(hx - 6, hy - 4, 8, k.skinL);
+      if (ps.cast) { p.set(fx + 12, ey + 3, "#ffb04a"); p.set(fx + 13, ey + 2, "#ff6a2a"); p.set(fx + 13, ey + 4, "#ffd25c"); }
+      break;
+    case "alien":
+      // Huge black almond eyes, tiny mouth.
+      p.poly([[fx - 5, ey - 1], [fx - 1, ey - 3], [fx, ey + 1], [fx - 3, ey + 3]], INK); p.poly([[fx + 3, ey + 1], [fx + 4, ey - 3], [fx + 8, ey - 1], [fx + 6, ey + 3]], INK);
+      p.set(fx - 2, ey - 1, "#8af0ff"); p.set(fx + 5, ey - 1, "#8af0ff");
+      p.hline(fx + 1, ey + 5, 2, k.skinS);
+      break;
+  }
+}
+
+export type SpeciesAtlas = { frames: Record<SpAnim, HTMLCanvasElement[]>; flash: HTMLCanvasElement };
+const atlas = new Map<SpeciesId, SpeciesAtlas>();
+export function speciesAtlas(sp: SpeciesId): SpeciesAtlas {
+  let a = atlas.get(sp);
+  if (a) return a;
+  const frames = {} as Record<SpAnim, HTMLCanvasElement[]>;
+  for (const anim of Object.keys(SP_FRAMES) as SpAnim[]) frames[anim] = Array.from({ length: SP_FRAMES[anim] }, (_, f) => paintSpecies(sp, anim, f).canvas());
+  const fl = paintSpecies(sp, "hurt", 0);
+  fl.silhouette("#fff6e8");
+  a = { frames, flash: fl.canvas() };
+  atlas.set(sp, a);
+  return a;
+}

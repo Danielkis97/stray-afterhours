@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
 };
 
 // Bosses take a fraction so an ultimate is a burst, not a boss skip.
@@ -71,6 +72,13 @@ export function startUltimate(run: Run) {
         run.sound?.play("boom");
       });
       quake(0, 260, 0.9); quake(0.45, 300, 0.9); quake(0.9, 340, 0.9); quake(1.5, 420, 1.6);
+      break;
+    }
+    case "alien": {
+      // A screen-sized well on the player; bosses only feel a tug.
+      const z = run.spawnWell(px, py, 300, run.ultBase * 1.6, def.duration, 260, true);
+      z.dps = run.ultBase * 1.6;
+      run.iframes = Math.max(run.iframes, 0.6);
       break;
     }
     case "bunny": {

@@ -10,7 +10,8 @@ export type SkillId =
   | "snapshot" | "molotov" | "fireworks" | "hottrail" | "shards" | "coldshoulder" | "snowglobe"
   | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
   | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
-  | "burningman" | "thunderdome" | "blizzard" | "biohazard";
+  | "burningman" | "thunderdome" | "blizzard" | "biohazard"
+  | "singularity" | "abduction";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -23,6 +24,7 @@ export type SkillDef = {
   signature?: ClassId; // class base attack: always owned, never offered to others
   shieldPierce?: number; // share of damage that still hits mismatched shields
   fusion?: [SkillId, SkillId]; // fused from two level-5 skills; never offered as a new skill
+  only?: ClassId[]; // species-exclusive: only these characters can find it
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -80,6 +82,13 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   frisbee: { id: "frisbee", name: "Acid Frisbee", element: "toxic", cooldown: 2.0, damage: 15, icon: 12,
     describe: (n) => `Throw ${1 + Math.floor(n / 2)} returning frisbee${n >= 2 ? "s" : ""} that pierce for ${lv(n, 15, 4)} damage.`,
     evo: { name: "Frisbee Golf", text: "Frisbees ricochet between enemies and never stop." } },
+  // Alien (Graviton).
+  singularity: { id: "singularity", name: "Singularity", element: "volt", cooldown: 1.9, damage: 9, icon: 40, signature: "alien",
+    describe: (n) => `Hurl ${1 + Math.floor((n - 1) / 2)} gravity well${n >= 3 ? "s" : ""} that drag enemies together, then collapse for ${lv(n, 9, 3)} damage plus 20% per enemy caught.`,
+    evo: { name: "Twin Wells", text: "Wells come in pairs, pull harder and are joined by a crushing tether." } },
+  abduction: { id: "abduction", name: "Abduction Beam", element: "volt", cooldown: 3.2, damage: 14, icon: 41, only: ["alien"],
+    describe: (n) => `A saucer lifts the ${n >= 3 ? "two biggest enemies" : "biggest enemy"} nearby, probes it for ${lv(n, 14, 4)} damage and slams it into the crowd.`,
+    evo: { name: "Mothership", text: "Three beams at once, and every slam drags the crowd into the crater." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "You burn: a searing aura, a lava trail behind you and a fire nova every few seconds.",
@@ -102,6 +111,7 @@ export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
   frog: { name: "World Tour", text: "Every pulse is a stadium-sized quake that stuns and poisons the whole street." },
   bunny: { name: "Mother Duck", text: "Four giant ducks sweep out in a turning cross, freezing everything in their path." },
   robot: { name: "Melon Mech", text: "A three-way seed stream that never stops, plus melon bombs raining from above." },
+  alien: { name: "Collapse", text: "Three wells open around you at once and end in a supernova." },
 };
 export const FUSIONS = (Object.keys(SKILLS) as SkillId[]).filter((id) => SKILLS[id].fusion);
 
@@ -124,10 +134,9 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 };
 
 // ---------------------------------------------------------------- classes
-// Combat classes are independent of NFT species. The first six ids happen to match
-// species names for save compatibility; new classes will not.
-export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot";
-export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot"];
+// One playable character per collection species, each with its own kit.
+export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "alien";
+export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "alien"];
 export type ClassDef = { id: ClassId; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
 export const CLASSES: Record<ClassId, ClassDef> = {
   cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
@@ -136,6 +145,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
   frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
   robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  alien: { id: "alien", title: "Graviton", style: "Control · Gravity", start: "singularity", hp: 90, speed: 1, perk: "Zero-G: +40% pickup range, +10% area", drawback: "-10 max health", mods: { pickup: 0.4, area: 0.1 } },
 };
 
 // ---------------------------------------------------------------- enemies

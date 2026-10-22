@@ -88,6 +88,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   frog: { goal: "Defeat Big Cheese, the Rat King", cost: 900, done: (p) => p.bosses.includes("ratking") },
   bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
   robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
+  alien: { goal: "Reach wave 15", cost: 2000, done: (p) => p.bestWave >= 15 },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
 export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);

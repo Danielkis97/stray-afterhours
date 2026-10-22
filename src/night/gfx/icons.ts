@@ -83,6 +83,11 @@ export function icon(index: number): string {
     case 29: p.ball(8, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); p.ball(16, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); break; // multi
     case 30: p.rect(9, 3, 6, 18, "#e0d8c0"); p.ball(12, 4, 3, 3, "#ff8a3a", "#fff0a0", "#d8401a"); p.hline(9, 12, 6, "#c0b8a0"); break; // duration
     case 31: p.ellipse(12, 14, 9, 7, "#8a6a4a"); p.rect(8, 5, 8, 4, "#6a4a2a"); p.disc(12, 14, 3, "#f0c040"); break; // greed
+    case 40: // singularity: black hole with an accretion ring
+      p.ellipse(12, 12, 11, 5, "#8a4aff"); p.ellipse(12, 12, 9, 3, "#c8a0ff"); p.disc(12, 12, 6, "#0a0614"); p.disc(12, 12, 4, "#1a0a2e"); p.hline(2, 12, 4, "#e8d8ff"); p.set(11, 9, "#5af0ff"); break;
+    case 41: // abduction beam: saucer and a tractor cone
+      p.poly([[8, 9], [16, 9], [21, 23], [3, 23]], "#5af0ff"); p.poly([[10, 9], [14, 9], [17, 23], [7, 23]], "#c8ffff");
+      p.ellipse(12, 7, 10, 3, "#b8c0d0"); p.ellipse(12, 5, 5, 3, "#5af0a0"); p.set(6, 8, "#ffd25c"); p.set(12, 9, "#ffd25c"); p.set(18, 8, "#ffd25c"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);
