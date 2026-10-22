@@ -205,3 +205,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hud-skills .evo-count { align-self: flex-end; font-size: 10px; color: var(--gold); padding: 0 4px 2px; }
 @keyframes ready { from { box-shadow: 0 0 0 #ffd25c00; } to { box-shadow: 0 0 10px #ffd25caa; } }
 .card .evo-note { font-family: var(--mono); font-size: 10px; color: var(--gold); opacity: .85; }
+
+.class-info .style { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--gold); }
+.class-info .start small { color: var(--muted); font-size: 12px; }

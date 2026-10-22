@@ -3,6 +3,7 @@ import { propSprite } from "../gfx/props";
 import { strayAtlas, FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import { foeSprite } from "../gfx/enemies";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite } from "../gfx/fx";
+import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
@@ -117,7 +118,23 @@ export class RunView {
 
     // Projectiles and orbiters above the world.
     for (const s of run.shots) {
-      if (!r.onScreen(s.x, s.y, 20)) continue;
+      if (!r.onScreen(s.x, s.y, 40)) continue;
+      if (s.kind === "duck" || s.kind === "bigduck") {
+        const img = duck(Math.floor(s.t * 10), s.kind === "bigduck");
+        c.fillStyle = "#0008";
+        ellipse(c, X(s.x), Y(s.y + (s.kind === "bigduck" ? 14 : 5)), img.width * 0.35, 2);
+        c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -img.width / 2, -img.height / 2); c.restore();
+        continue;
+      }
+      if (s.kind === "orb" || s.kind === "seed" || s.kind === "wave") {
+        const img = s.kind === "orb" ? orb(Math.floor(s.t * 12), !!s.evo) : s.kind === "seed" ? seed() : bladeWave();
+        c.save(); c.translate(X(s.x), Y(s.y));
+        if (s.kind !== "orb") c.rotate(Math.atan2(s.vy, s.vx));
+        const k = s.kind === "orb" ? 0.8 + (s.bounce ?? 1) * 0.1 : 1;
+        c.drawImage(img, (-img.width / 2) * k, (-img.height / 2) * k, img.width * k, img.height * k);
+        c.restore();
+        continue;
+      }
       const img = shotSprite(s.kind);
       if (s.flight !== undefined) {
         const k = Math.min(1, s.t / s.flight), arc = Math.sin(k * Math.PI) * (s.hostile ? 50 : 36);
@@ -134,11 +151,14 @@ export class RunView {
       c.translate(X(s.x), Y(s.y));
       if (s.kind === "frisbee" || s.kind === "coin") c.rotate(s.t * 14);
       else c.rotate(Math.atan2(s.vy, s.vx));
-      c.drawImage(img, -img.width / 2, -img.height / 2);
+      // Player projectiles grow with skill level.
+      const grow = !s.hostile && s.bounce ? 1 + Math.min(6, s.bounce) * 0.12 : 1;
+      c.drawImage(img, (-img.width / 2) * grow, (-img.height / 2) * grow, img.width * grow, img.height * grow);
       c.restore();
     }
     for (const sk of run.skills) {
       if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 5), Y(sk.data[i + 1] - 5)); }
+      if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         c.globalAlpha = 0.16 + Math.sin(this.t * 4) * 0.04;
@@ -159,14 +179,48 @@ export class RunView {
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
+    for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
+    for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
+    for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
     for (const b of run.beams) if (lights.length < 320) for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color, a: 0.7 });
     for (const e of run.enemies) if (e.kind === "spotlight") lights.push({ x: e.x + e.dx, y: e.y + e.dy, r: 46, color: e.tell ? "#ff8a7a" : "#fff6c8", a: 0.9 });
     for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
     r.lighting(AMBIENT[run.district] ?? "#5a6290", lights);
 
+    // Explosions are drawn after lighting so they always read at full brightness.
+    for (const p of run.particles) {
+      if (p.kind !== "boom" || !r.onScreen(p.x, p.y, p.size + 20)) continue;
+      const frames = boomFrames(p.el ?? "none", p.size);
+      const f = Math.min(BOOM_FRAMES - 1, Math.floor((1 - p.life / p.max) * BOOM_FRAMES));
+      const img = frames[f], k = (p.size * 2 + 8) / img.width;
+      c.drawImage(img, X(p.x - (img.width * k) / 2), Y(p.y - (img.height * k) / 2), img.width * k, img.height * k);
+    }
     // Emissive layer after lighting: beams, particles, glows.
     c.globalCompositeOperation = "lighter";
+    for (const g of run.rings) {
+      const a = Math.max(0, 1 - g.r / g.max);
+      c.globalAlpha = Math.min(1, a * 1.4);
+      c.strokeStyle = g.color;
+      c.lineWidth = g.width * (0.5 + a);
+      c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r, g.r * 0.72, 0, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = Math.max(1, g.width * 0.3);
+      c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r, g.r * 0.72, 0, 0, Math.PI * 2); c.stroke();
+      if (g.big) { c.globalAlpha = a * 0.35; c.lineWidth = g.width * 3; c.strokeStyle = g.color; c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r * 0.85, g.r * 0.6, 0, 0, Math.PI * 2); c.stroke(); }
+    }
+    for (const p of run.particles) {
+      if (p.kind !== "slash") continue;
+      const k = 1 - p.life / p.max, a0 = p.angle! - p.arc! / 2, sweep = p.arc! * Math.min(1, k * 2.2);
+      c.globalAlpha = Math.min(1, (p.life / p.max) * 2);
+      c.lineCap = "round";
+      c.strokeStyle = p.color;
+      c.lineWidth = Math.max(2, p.size * 0.22);
+      c.beginPath(); c.arc(X(p.x), Y(p.y), p.size * 0.82, a0, a0 + sweep); c.stroke();
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = Math.max(1, p.size * 0.08);
+      c.beginPath(); c.arc(X(p.x), Y(p.y), p.size * 0.9, a0, a0 + sweep); c.stroke();
+    }
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
       c.globalAlpha = a;
@@ -184,7 +238,7 @@ export class RunView {
     for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom") continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring") {

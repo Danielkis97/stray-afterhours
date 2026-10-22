@@ -38,7 +38,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -67,6 +67,8 @@ export type Zone = {
   evo?: boolean;
 };
 
+export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
+
 export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; onDone?: () => void };
 
 export type Pickup = {
@@ -83,7 +85,10 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow";
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom";
+  angle?: number;
+  arc?: number;
+  el?: string;
   text?: string;
   grav?: number;
   big?: boolean;

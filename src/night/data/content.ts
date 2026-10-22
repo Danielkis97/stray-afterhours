@@ -8,7 +8,8 @@ export const ELEMENT_NAME: Record<Element, string> = { fire: "FIRE", frost: "FRO
 // ---------------------------------------------------------------- skills
 export type SkillId =
   | "snapshot" | "molotov" | "fireworks" | "hottrail" | "shards" | "coldshoulder" | "snowglobe"
-  | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee";
+  | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
+  | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -18,12 +19,29 @@ export type SkillDef = {
   icon: number;
   describe: (level: number) => string;
   evo: { name: string; text: string };
+  signature?: Species; // class base attack: always owned, never offered to others
+  shieldPierce?: number; // share of damage that still hits mismatched shields
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
 export const SKILLS: Record<SkillId, SkillDef> = {
-  snapshot: { id: "snapshot", name: "Snapshot", element: null, cooldown: 0.62, damage: 12, icon: 0,
-    describe: (n) => `Fire ${1 + Math.floor((n - 1) / 2)} flash bolt${n > 2 ? "s" : ""} at the nearest enemy for ${lv(n, 12, 4)} damage.`,
-    evo: { name: "Paparazzi", text: "Bolts fire in a five-way burst and pierce everything." } },
+  snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.62, damage: 12, icon: 0, signature: "cat",
+    describe: (n) => `Fire ${1 + Math.floor((n - 1) / 2)} flash bolt${n > 2 ? "s" : ""} at the nearest enemy for ${lv(n, 12, 4)} damage.${n >= 4 ? " Bolts pierce." : ""}`,
+    evo: { name: "Paparazzi", text: "Every shot is a five-way flash burst that pierces everything and dazzles enemies." } },
+  katana: { id: "katana", name: "Katana", element: null, cooldown: 0.85, damage: 24, icon: 13, signature: "bear", shieldPierce: 0.5,
+    describe: (n) => `Slash a wide arc in front of you for ${lv(n, 24, 7)} damage.${n >= 3 ? " Double slash." : ""}${n >= 5 ? " Every third swing is a full spin." : ""} Cuts through half of any shield.`,
+    evo: { name: "Thousand Cuts", text: "Three lightning slashes per swing, and every swing sends a blade wave through the crowd." } },
+  hellfire: { id: "hellfire", name: "Hellfire", element: "fire", cooldown: 1.15, damage: 16, icon: 14, signature: "devil",
+    describe: (n) => `Conjure ${1 + Math.floor(n / 2)} homing hellfire orb${n >= 2 ? "s" : ""} that explode for ${lv(n, 16, 5)} damage.`,
+    evo: { name: "Brimstone", text: "Orbs split into three on impact and leave pools of burning brimstone." } },
+  bassdrop: { id: "bassdrop", name: "Bass Drop", element: "toxic", cooldown: 1.6, damage: 12, icon: 15, signature: "frog",
+    describe: (n) => `Pulse a sonic wave around you for ${lv(n, 12, 4)} damage and knockback.${n >= 3 ? " Double pulse." : ""}${n >= 5 ? " Poisons." : ""}`,
+    evo: { name: "Mic Drop", text: "Every third pulse drops the bass: a huge shockwave that stuns everything it reaches." } },
+  duckarmy: { id: "duckarmy", name: "Duck Army", element: "frost", cooldown: 1.5, damage: 20, icon: 16, signature: "bunny",
+    describe: (n) => `Release ${1 + Math.floor((n + 1) / 2)} rubber ducks that waddle into enemies and burst into ice for ${lv(n, 20, 6)} damage.`,
+    evo: { name: "Duck Tsunami", text: "A giant duck charges through the crowd, freezing everything it touches." } },
+  seedgun: { id: "seedgun", name: "Seed Gun", element: null, cooldown: 0.13, damage: 4, icon: 17, signature: "robot",
+    describe: (n) => `Rapid-fire watermelon seeds for ${lv(n, 4, 1.5)} damage each.${n >= 3 ? " Spread shot." : ""}${n >= 4 ? " Seeds pierce." : ""}`,
+    evo: { name: "Melon Turrets", text: "Deploy melon turrets that fire their own seed streams." } },
   molotov: { id: "molotov", name: "Molotov", element: "fire", cooldown: 3.2, damage: 9, icon: 1,
     describe: (n) => `Lob ${1 + Math.floor(n / 3)} bottle${n >= 3 ? "s" : ""} that leave burning puddles for ${lv(n, 9, 3)} damage per tick.`,
     evo: { name: "Inferno Party", text: "Puddles grow, merge and set everything inside ablaze." } },
@@ -81,14 +99,14 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 };
 
 // ---------------------------------------------------------------- classes
-export type ClassDef = { species: Species; title: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
+export type ClassDef = { species: Species; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
 export const CLASSES: Record<Species, ClassDef> = {
-  cat: { species: "cat", title: "Alley Cat", start: "livewire", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
-  bear: { species: "bear", title: "Ronin", start: "molotov", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
-  bunny: { species: "bunny", title: "The Don", start: "snowglobe", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
-  devil: { species: "devil", title: "Smoker", start: "fireworks", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
-  frog: { species: "frog", title: "Mic Drop", start: "sewerbomb", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
-  robot: { species: "robot", title: "Clown Bot", start: "drones", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  cat: { species: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
+  bear: { species: "bear", title: "Ronin", style: "Melee · Blademaster", start: "katana", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
+  bunny: { species: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
+  devil: { species: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
+  frog: { species: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
+  robot: { species: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
 };
 
 // ---------------------------------------------------------------- enemies

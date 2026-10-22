@@ -99,7 +99,7 @@ function renderClass() {
   const c = CLASSES[species], sk = SKILLS[c.start];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Starts with <b>${sk.name}</b> (${sk.element ? ELEMENT_NAME[sk.element] : "—"}) and Snapshot</span></div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>`;
   renderGear();
 }
 function renderGear() {

@@ -23,6 +23,23 @@ const toward = (run: Run, e: Enemy) => {
   return { x: dx / d, y: dy / d };
 };
 
+// Melee arc: hits everything inside the wedge, with a crescent effect.
+function slash(run: Run, x: number, y: number, ang: number, arc: number, range: number, dmg: number, evo: boolean) {
+  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: evo ? "#b8e8ff" : "#fff6e0", size: range, kind: "slash", angle: ang, arc });
+  run.sound?.play("throw");
+  run.smash(x + Math.cos(ang) * range * 0.6, y + 12 + Math.sin(ang) * range * 0.6, range * 0.4);
+  run.eachEnemyNear(x, y, range + 30, (e) => {
+    const dx = e.x - x, dy = e.y - e.r - y, d = Math.hypot(dx, dy);
+    if (d > range + e.r) return;
+    let diff = Math.atan2(dy, dx) - ang;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > arc / 2 + 0.15) return;
+    run.dealDamage(e, dmg, null, { knock: 150, kx: dx / (d || 1), ky: dy / (d || 1), shieldPierce: 0.5 });
+    run.burst(e.x, e.y - e.r, "#fff6e0", 3, 70, "spark");
+  });
+}
+
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
   const px = run.px, py = run.py - 14;
@@ -44,7 +61,7 @@ export function updateSkills(run: Run, dt: number) {
         if (evo) {
           const t = toward(run, target);
           const base = Math.atan2(t.y, t.x);
-          for (let i = -2; i <= 2; i++) { const a = base + i * 0.2; shot(run, "bolt", px + run.face * 8, py, Math.cos(a), Math.sin(a), 330, dmg, null, { pierce: 99, r: 5 }); }
+          for (let i = -2; i <= 2; i++) { const a = base + i * 0.2; shot(run, "bolt", px + run.face * 8, py, Math.cos(a), Math.sin(a), 330, dmg, "volt", { pierce: 99, r: 6, evo: true, bounce: 6 }); }
           break;
         }
         const count = 1 + Math.floor((s.level - 1) / 2) + st.multi;
@@ -53,9 +70,120 @@ export function updateSkills(run: Run, dt: number) {
           const e = run.nearest(px, py, 240, skip) ?? target;
           skip.add(e.id);
           const t = toward(run, e);
-          shot(run, "bolt", px + run.face * 8, py, t.x, t.y, 300, dmg, null, { pierce: s.level >= 4 ? 1 : 0 });
+          shot(run, "bolt", px + run.face * 8, py, t.x, t.y, 300 + s.level * 15, dmg, "volt", { pierce: s.level >= 4 ? 1 : 0, r: 4 + Math.floor(s.level / 2), bounce: s.level });
         }
         run.particles.push({ x: px + run.face * 9, y: py, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#fffbe0", size: 7, kind: "flash" });
+        break;
+      }
+      case "katana": {
+        if (s.cd > 0) break;
+        const range = (44 + s.level * 5) * st.area * (evo ? 1.25 : 1);
+        const target = run.nearest(px, py, range + 26);
+        if (!target) { s.cd = 0.08; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = (s.data[0] ?? 0) + 1;
+        const spin = s.level >= 5 && s.data[0] % 3 === 0;
+        const t = toward(run, target);
+        const base = Math.atan2(t.y, t.x);
+        run.face = t.x >= 0 ? 1 : -1;
+        run.castT = 0.25;
+        const swings = evo ? 3 : s.level >= 3 ? 2 : 1;
+        for (let k = 0; k < swings; k++) {
+          run.later(k * 0.11, () => {
+            const ang = base + (k % 2 ? 0.35 : -0.2);
+            slash(run, run.px, run.py - 12, ang, spin ? Math.PI * 2 : 1.7 + s.level * 0.12, range, dmg * (k ? 0.7 : 1), evo);
+            if (evo) {
+              const w = shot(run, "wave", run.px, run.py - 14, Math.cos(ang), Math.sin(ang), 260, dmg * 0.8, null, { pierce: 999, r: 12, life: 0.9 });
+              w.evo = true;
+            }
+          });
+        }
+        break;
+      }
+      case "hellfire": {
+        if (s.cd > 0) break;
+        const first = run.nearest(px, py, 240);
+        if (!first) { s.cd = 0.15; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.25;
+        run.sound?.play("throw");
+        const count = 1 + Math.floor(s.level / 2) + st.multi;
+        for (let i = 0; i < count; i++) {
+          const a = -Math.PI / 2 + (i - (count - 1) / 2) * 0.7;
+          const target = i === 0 ? first : run.randomNear(px, py, 240) ?? first;
+          shot(run, "orb", px + Math.cos(a) * 10, py - 12, Math.cos(a), Math.sin(a), 90, dmg, "fire", { target, life: 3, r: 5 + (s.level >= 4 ? 1 : 0), evo, bounce: s.level });
+        }
+        run.particles.push({ x: px, y: py - 14, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#ff6a2a", size: 16, kind: "flash" });
+        break;
+      }
+      case "bassdrop": {
+        if (s.cd > 0) break;
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = (s.data[0] ?? 0) + 1;
+        const drop = evo && s.data[0] % 3 === 0;
+        const max = (70 + s.level * 10) * st.area * (drop ? 1.9 : 1);
+        const pulse = (delay: number, scale: number) => run.later(delay, () => {
+          run.ring(run.px, run.py - 4, max * scale, drop ? 260 : 210, dmg * (drop ? 2.2 : 1) * scale, "toxic", drop ? "#c8ff6a" : "#8cf05a", { knock: drop ? 260 : 150, width: drop ? 10 : 5 + s.level, stun: drop ? 1.2 : 0, poison: s.level >= 5, smash: true, big: drop });
+          run.sound?.play(drop ? "boom" : "zap");
+          if (drop) { run.shake = Math.min(1, run.shake + 0.6); run.hitStop = 0.06; }
+        });
+        pulse(0, 1);
+        if (s.level >= 3) pulse(0.22, 0.75);
+        run.castT = 0.3;
+        break;
+      }
+      case "duckarmy": {
+        if (evo) {
+          s.data[0] = (s.data[0] ?? 0) - dt;
+          if (s.data[0] <= 0) {
+            s.data[0] = 6 * st.haste;
+            const tgt = run.nearest(px, py, 260);
+            const t = tgt ? toward(run, tgt) : { x: run.face, y: 0 };
+            shot(run, "bigduck", run.px - t.x * 40, run.py - 10 - t.y * 40, t.x, t.y, 150, dmg * 1.6, "frost", { pierce: 999, r: 18, life: 3.2, evo: true });
+            run.sound?.play("boss");
+          }
+        }
+        if (s.cd > 0) break;
+        s.cd = def.cooldown * st.haste;
+        const count = 1 + Math.floor((s.level + 1) / 2) + st.multi + (run.species === "bunny" ? 1 : 0);
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + s.t;
+          shot(run, "duck", run.px + Math.cos(a) * 12, run.py - 4 + Math.sin(a) * 8, Math.cos(a), Math.sin(a), 70, dmg, "frost", { life: 4, r: 6, target: run.randomNear(px, py, 200), evo });
+        }
+        break;
+      }
+      case "seedgun": {
+        if (evo) {
+          // Turrets: [x, y, life, cooldown] quadruples.
+          s.data[0] = (s.data[0] ?? 3) - dt;
+          if (s.data[0] <= 0 && s.data.length < 1 + 4 * 3) { s.data[0] = 7 * st.haste; s.data.push(run.px + run.face * 14, run.py, 12, 0); }
+          for (let i = 1; i < s.data.length; i += 4) {
+            s.data[i + 2] -= dt;
+            s.data[i + 3] -= dt;
+            if (s.data[i + 3] <= 0) {
+              const e = run.nearest(s.data[i], s.data[i + 1] - 10, 200);
+              if (e) {
+                s.data[i + 3] = 0.16;
+                const dx = e.x - s.data[i], dy = e.y - e.r - (s.data[i + 1] - 12), d = Math.hypot(dx, dy) || 1;
+                shot(run, "seed", s.data[i], s.data[i + 1] - 12, dx / d + (Math.random() - 0.5) * 0.1, dy / d, 360, dmg, null, { r: 3, life: 0.8 });
+              }
+            }
+          }
+          for (let i = s.data.length - 4; i >= 1; i -= 4) if (s.data[i + 2] <= 0) s.data.splice(i, 4);
+        }
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 210);
+        if (!target) { s.cd = 0.1; break; }
+        s.cd = def.cooldown * st.haste * (s.level >= 2 ? 0.85 : 1);
+        run.face = target.x >= run.px ? 1 : -1;
+        run.castT = 0.15;
+        const t = toward(run, target);
+        const spread = s.level >= 3 ? 1 + Math.floor((s.level - 1) / 2) + st.multi : 1 + st.multi;
+        for (let i = 0; i < spread; i++) {
+          const a = Math.atan2(t.y, t.x) + (i - (spread - 1) / 2) * 0.12 + (Math.random() - 0.5) * 0.08;
+          shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
+        }
+        run.sound?.play("shot");
         break;
       }
       case "molotov": {

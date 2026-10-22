@@ -8,7 +8,7 @@ import {
   type ClassDef, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Species } from "../../model";
-import type { Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Shot, Telegraph, Zone } from "./types";
+import type { Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower } from "./loot";
 import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
@@ -75,6 +75,8 @@ export class Run {
   particles: Particle[] = [];
   beams: Beam[] = [];
   telegraphs: Telegraph[] = [];
+  rings: Ring[] = [];
+  timers: { t: number; fn: () => void }[] = [];
   objectives: Objective[] = [];
   breakables: Prop[] = [];
   private breakBuckets = new Map<number, Prop[]>();
@@ -98,6 +100,7 @@ export class Run {
   hitStop = 0;
   heat: number;
   fatcatDown = false;
+  lastBreakText = -1;
   radioBuff = { damage: 0, hp: 0, speed: 0 };
   district = 0;
   flowT = 0;
@@ -123,8 +126,7 @@ export class Run {
       const k = this.bucketKey(b.x, b.y);
       (this.breakBuckets.get(k) ?? this.breakBuckets.set(k, []).get(k)!).push(b);
     }
-    this.skills.push({ id: "snapshot", level: 1, cd: 0.5, evo: false, t: 0, data: [] });
-    this.skills.push({ id: this.cls.start, level: 1, cd: 1, evo: false, t: 0, data: [] });
+    this.skills.push({ id: this.cls.start, level: 1, cd: 0.4, evo: false, t: 0, data: [] });
     this.recompute();
     this.hp = this.stats.maxHp;
     this.objectives = setupObjectives(this);
@@ -283,7 +285,7 @@ export class Run {
   }
 
   // ------------------------------------------------------------ damage
-  dealDamage(e: Enemy, base: number, el: El, opts: { knock?: number; kx?: number; ky?: number; slow?: number; slowT?: number; burn?: number; poison?: number; freeze?: number; noCrit?: boolean; quiet?: boolean } = {}) {
+  dealDamage(e: Enemy, base: number, el: El, opts: { shieldPierce?: number; stun?: number; knock?: number; kx?: number; ky?: number; slow?: number; slowT?: number; burn?: number; poison?: number; freeze?: number; noCrit?: boolean; quiet?: boolean } = {}) {
     if (e.dead || e.spawn > 0) return 0;
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
@@ -294,7 +296,7 @@ export class Run {
     if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
     if (e.shield) {
       const match = el === e.shield.el;
-      const amt = dmg * (match ? 1.2 : 0.12);
+      const amt = dmg * (match ? 1.2 : Math.max(0.12, opts.shieldPierce ?? 0));
       e.shield.hp -= amt;
       e.flash = 0.06;
       if (!opts.quiet) this.number(e.x, e.y - e.r * 2, amt, ELEMENT_COLOR[e.shield.el], false, match);
@@ -305,7 +307,7 @@ export class Run {
         e.stun = Math.max(e.stun, 1.1);
         this.sound?.play("break");
         this.burst(e.x, e.y - e.r, col, 14, 90, "shard");
-        this.particles.push({ x: e.x, y: e.y - e.r * 2 - 6, vx: 0, vy: -20, life: 0.9, max: 0.9, color: col, size: 1, kind: "text", text: "BREAK!", big: true });
+        if (this.time - this.lastBreakText > 0.35) { this.lastBreakText = this.time; this.particles.push({ x: e.x, y: e.y - e.r * 2 - 6, vx: 0, vy: -20, life: 0.8, max: 0.8, color: col, size: 1, kind: "text", text: "BREAK", big: false }); }
         this.score += 25;
       }
       return amt;
@@ -322,6 +324,7 @@ export class Run {
     if (opts.burn) { e.burn = Math.max(e.burn, opts.burn); e.burnT = 3 * this.stats.duration; }
     if (opts.poison) { e.poison = Math.max(e.poison, opts.poison); e.poisonT = 3 * this.stats.duration * this.stats.poison; }
     if (opts.freeze && !e.def.boss && !e.def.structure) e.freeze = Math.max(e.freeze, opts.freeze);
+    if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
     this.sound?.play("hit");
     if (e.hp <= 0) this.kill(e);
     return dmg;
@@ -440,7 +443,7 @@ export class Run {
       else if (s.level === 5 && !s.evo && this.evos < MAX_EVOS) pool.push([{ type: "skill", id: s.id, level: 6, evo: true }, 5]);
     }
     if (this.skills.length < MAX_SKILLS)
-      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && id !== "snapshot") pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
+      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
       const n = this.passive(id);
       if (n >= PASSIVES[id].max) continue;
@@ -528,7 +531,7 @@ export class Run {
     this.sound?.play("boom");
     this.shake = Math.min(1, this.shake + 0.25);
     this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "ring" });
-    this.particles.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: "#fff4d8", size: r * 0.8, kind: "flash" });
+    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
     for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
     this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
     if (hostile) {
@@ -638,6 +641,9 @@ export class Run {
     this.updateShots(dt);
     this.updateZones(dt);
     this.updateTelegraphs(dt);
+    this.updateRings(dt);
+    for (const t of this.timers) { t.t -= dt; if (t.t <= 0) t.fn(); }
+    this.timers = this.timers.filter((t) => t.t > 0);
     this.updatePickups(dt);
     this.updateParticles(dt);
     for (const b of this.beams) b.life -= dt;
@@ -686,6 +692,26 @@ export class Run {
         s.vy += ((dy / d) * sp - s.vy) * Math.min(1, dt * 5);
         if (Math.random() < 0.7) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#ffb04a", size: 2, kind: "ember" });
       }
+      if (s.kind === "orb") {
+        // Hellfire orbs drift up, then dive at their target with a wobble.
+        if (!s.target || s.target.dead) s.target = this.nearest(s.x, s.y, 260, undefined, true);
+        if (s.t > 0.25 && s.target) {
+          const dx = s.target.x - s.x, dy = s.target.y - s.target.r - s.y, d = Math.hypot(dx, dy) || 1;
+          const sp = 150 + s.t * 80;
+          s.vx += ((dx / d) * sp - s.vx) * Math.min(1, dt * 4) + Math.cos(s.t * 14) * 6;
+          s.vy += ((dy / d) * sp - s.vy) * Math.min(1, dt * 4) + Math.sin(s.t * 14) * 6;
+        } else { s.vx *= 0.92; s.vy *= 0.92; }
+        if (Math.random() < 0.8) this.particles.push({ x: s.x + (Math.random() - 0.5) * 4, y: s.y + (Math.random() - 0.5) * 4, vx: -s.vx * 0.1, vy: -s.vy * 0.1 - 10, life: 0.4, max: 0.4, color: Math.random() < 0.5 ? "#ff6a2a" : "#ffd25c", size: s.evo ? 2 : 1, kind: "ember" });
+      }
+      if (s.kind === "duck") {
+        // Ducks waddle on the ground toward their target.
+        if (!s.target || s.target.dead) s.target = this.randomNear(s.x, s.y, 200);
+        const tx = s.target ? s.target.x : s.x + s.vx, ty = s.target ? s.target.y - 4 : s.y + s.vy;
+        const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, sp = 78 + s.t * 30;
+        s.vx = (dx / d) * sp; s.vy = (dy / d) * sp + Math.sin(s.t * 18) * 14;
+        if (s.life <= 0.05) this.duckPop(s);
+      }
+      if (s.kind === "bigduck" && Math.random() < 0.5) this.particles.push({ x: s.x - s.vx * 0.05, y: s.y + 10, vx: 0, vy: -10, life: 0.6, max: 0.6, color: "#bff0ff", size: 2, kind: "shard" });
       if (s.kind === "missile") {
         const dx = this.px - s.x, dy = this.py - 10 - s.y, d = Math.hypot(dx, dy) || 1;
         s.vx += ((dx / d) * 110 - s.vx) * Math.min(1, dt * 1.6);
@@ -712,8 +738,9 @@ export class Run {
         if (s.kind !== "coin" && this.col.blocked(s.x, s.y + 8)) s.life = 0;
         continue;
       }
-      if (s.kind !== "frisbee" && s.kind !== "snow" && this.col.blocked(s.x, s.y + 8)) {
+      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
         if (s.kind === "rocket") this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false);
+        if (s.kind === "duck") { this.duckPop(s); continue; }
         this.smash(s.x, s.y + 8, 6);
         s.life = 0;
         continue;
@@ -731,8 +758,26 @@ export class Run {
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
     if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
+    if (s.kind === "orb") {
+      s.life = 0;
+      const r = (s.evo ? 30 : 22) * this.stats.area * (1 + (s.bounce ?? 0) * 0.08);
+      this.explode(s.x, s.y + 8, r, s.damage, "fire", false);
+      this.particles.push({ x: s.x, y: s.y + 4, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#ff6a2a", size: r, kind: "boom", el: "fire" });
+      if (s.evo) {
+        this.zones.push({ kind: "fire", x: s.x, y: s.y + 8, r: r * 0.7, dps: s.damage * 0.25, el: "fire", t: 0, life: 2.5 * this.stats.duration, tick: 0, hostile: false, evo: true });
+        if (!s.returning) for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 + this.time;
+          this.shots.push({ kind: "orb", x: s.x, y: s.y, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, r: 4, damage: s.damage * 0.45, el: "fire", life: 2, pierce: 0, hit: new Set([e.id]), hostile: false, t: 0.1, evo: true, returning: true });
+        }
+      }
+      return;
+    }
+    if (s.kind === "duck") { this.duckPop(s); return; }
+    if (s.kind === "bigduck") { this.dealDamage(e, s.damage, "frost", { knock: 180, kx, ky, freeze: 1.6, slow: 0.5, slowT: 2 }); return; }
+    if (s.kind === "wave") { this.dealDamage(e, s.damage, null, { knock: 90, kx, ky, shieldPierce: 0.5 }); return; }
+    if (s.kind === "seed") { this.dealDamage(e, s.damage, null, { knock: 14, kx, ky }); if (s.pierce-- <= 0) s.life = 0; return; }
     this.dealDamage(e, s.damage, s.el, {
-      knock: s.kind === "bolt" ? 40 : 60, kx, ky,
+      knock: s.kind === "bolt" ? 40 : 60, kx, ky, stun: s.kind === "bolt" && s.evo ? 0.35 : 0,
       slow: s.el === "frost" ? 0.35 : 0, slowT: 1.2,
       freeze: s.kind === "shard" && s.evo ? 0.5 : 0,
       poison: s.el === "toxic" ? s.damage * 0.25 : 0,
@@ -745,6 +790,21 @@ export class Run {
     }
     if (s.kind === "frisbee") return;
     if (s.pierce-- <= 0) s.life = 0;
+  }
+  duckPop(s: Shot) {
+    if (s.life < -1) return;
+    s.life = -2;
+    const r = (s.evo ? 34 : 24) * this.stats.area;
+    this.sound?.play("break");
+    this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.45, max: 0.45, color: "#9ae8ff", size: r, kind: "boom", el: "frost" });
+    this.burst(s.x, s.y, "#e8faff", 12, 110, "shard");
+    this.burst(s.x, s.y, "#ffd84a", 5, 80, "spark");
+    this.smash(s.x, s.y + 4, r * 0.6);
+    this.eachEnemyNear(s.x, s.y, r + 16, (e) => {
+      const d = Math.hypot(e.x - s.x, e.y - s.y);
+      if (d > r + e.r) return;
+      this.dealDamage(e, s.damage, "frost", { knock: 70, kx: (e.x - s.x) / (d || 1), ky: (e.y - s.y) / (d || 1), slow: 0.45, slowT: 1.6, freeze: s.evo ? 0.8 : 0 });
+    });
   }
   bomblets(x: number, y: number, dmg: number) {
     for (let i = 0; i < 6; i++) {
@@ -800,6 +860,25 @@ export class Run {
     }
     this.zones = this.zones.filter((z) => z.t < z.life);
     if (this.zones.length > 260) this.zones.splice(0, this.zones.length - 260);
+  }
+  later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
+  ring(x: number, y: number, max: number, speed: number, damage: number, el: El, color: string, opts: Partial<Ring> = {}) {
+    this.rings.push({ x, y, r: 4, max, speed, damage, el, color, hit: new Set(), knock: 120, width: 6, ...opts });
+  }
+  // Expanding shockwaves hit each enemy once as the front passes over it.
+  private updateRings(dt: number) {
+    for (const g of this.rings) {
+      g.r += g.speed * dt;
+      this.eachEnemyNear(g.x, g.y, g.r + 20, (e) => {
+        if (g.hit.has(e.id)) return;
+        const d = Math.hypot(e.x - g.x, (e.y - g.y) * 1.3);
+        if (d > g.r + e.r || d < g.r - g.width * 3 - e.r) return;
+        g.hit.add(e.id);
+        this.dealDamage(e, g.damage, g.el, { knock: g.knock, kx: (e.x - g.x) / (d || 1), ky: (e.y - g.y) / (d || 1), stun: g.stun, poison: g.poison ? g.damage * 0.3 : 0, slow: g.slow ?? 0, slowT: 1 });
+      });
+      if (g.smash) this.smash(g.x + g.r * Math.cos(this.time * 7), g.y + g.r * Math.sin(this.time * 7) * 0.7, 10);
+    }
+    this.rings = this.rings.filter((g) => g.r < g.max);
   }
   private updateTelegraphs(dt: number) {
     for (const t of this.telegraphs) {

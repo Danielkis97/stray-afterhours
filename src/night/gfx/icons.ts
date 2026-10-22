@@ -55,6 +55,22 @@ export function icon(index: number): string {
       p.set(8, 13, "#8cf05a"); p.set(13, 16, "#8cf05a"); break;
     case 12: // acid frisbee
       p.ellipse(12, 12, 10, 5, "#4ad87a"); p.ellipse(12, 11, 8, 3, "#8cf05a"); p.ellipse(12, 11, 3, 1, "#c8ff9a"); break;
+    case 13: // katana
+      p.line(4, 20, 20, 4, "#e8eef8", 3); p.line(5, 19, 20, 4, "#9aa8c0"); p.set(20, 3, "#ffffff");
+      p.rect(3, 17, 5, 5, "#2a2a34"); p.line(2, 16, 8, 22, "#d8b050", 2); p.line(1, 23, 4, 20, "#7a2a2a", 2); break;
+    case 14: // hellfire orb
+      p.ball(12, 13, 9, 9, "#e8501e", "#ffb03a", "#8a1a10"); p.ball(12, 13, 5, 5, "#fff2a0", "#ffffff", "#ffb03a");
+      p.poly([[12, 0], [15, 6], [9, 6]], "#ff8a3a"); p.poly([[4, 4], [8, 8], [5, 9]], "#ff6a2a"); p.poly([[20, 4], [19, 9], [16, 8]], "#ff6a2a"); break;
+    case 15: // bass drop: mic and sound rings
+      for (const r of [11, 8]) { p.disc(12, 12, r, r === 11 ? "#2e9a3a" : "#8cf05a"); p.disc(12, 12, r - 2, "#16121f"); }
+      p.ball(12, 9, 3, 3, "#9aa0ac", "#d8dce4", "#5a6070"); p.rect(11, 12, 2, 7, "#2a2a34"); break;
+    case 16: // rubber duck
+      p.ball(10, 15, 8, 6, "#ffd84a", "#fff4a8", "#d8a020"); p.ball(15, 8, 5, 5, "#ffd84a", "#fff4a8", "#d8a020");
+      p.poly([[19, 8], [23, 9], [19, 11]], "#ff8a2a"); p.set(16, 7, "#16121f"); p.set(3, 20, "#9ae8ff"); p.set(21, 19, "#9ae8ff"); break;
+    case 17: // seed gun: melon slice with seeds
+      p.poly([[2, 8], [22, 8], [12, 22]], "#3a8a3a"); p.poly([[4, 8], [20, 8], [12, 19]], "#e8484a");
+      for (const [x, y] of [[8, 11], [12, 10], [16, 11], [10, 14], [14, 14], [12, 17]]) p.set(x, y, "#16121f");
+      p.line(14, 3, 22, 1, "#ffd25c"); p.line(16, 5, 23, 4, "#ffd25c"); break;
     case 20: p.poly([[4, 18], [16, 6], [20, 10], [8, 22]], "#d8dce8"); p.rect(3, 17, 5, 5, "#8a5a3a"); p.disc(18, 6, 3, "#ffb04a"); break; // power
     case 21: p.disc(12, 12, 9, "#e8d8a0"); p.disc(12, 12, 7, "#2a2e3a"); p.line(12, 12, 12, 6, "#ffffff"); p.line(12, 12, 16, 14, "#ffb04a"); break; // haste
     case 22: for (const r of [10, 7, 4]) p.disc(12, 12, r, r === 10 ? "#6a4ab0" : r === 7 ? "#9a7ad8" : "#e0d0ff"); break; // reach
