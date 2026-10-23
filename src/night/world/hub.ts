@@ -65,7 +65,7 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
     { id: "merchant", x: px(18), y: py(38), label: "Merchant", prompt: "Browse today's gear" },
     { id: "locker", x: px(10), y: py(52), label: "Bank", prompt: "Open your locker" },
     { id: "board", x: px(90), y: py(38), label: "Contracts", prompt: "Read the contract board" },
-    { id: "workshop", x: px(104), y: py(38), label: "Workshop", prompt: "Workshop (coming soon)", soon: true },
+    { id: "workshop", x: px(104), y: py(38), label: "Workshop", prompt: "Upgrade, salvage and craft gear" },
     { id: "mirror", x: px(106), y: py(52), label: "Barber", prompt: "Change your look" },
     { id: "fishing", x: px(30), y: py(76), label: "Fishing Pier", prompt: "Fishing (coming soon)", soon: true },
     { id: "depths", x: px(61), y: py(84), label: "The Depths", prompt: "The Depths (coming soon)", soon: true },

@@ -14,6 +14,7 @@ import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
+import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
 
 export type Phase = "play" | "levelup" | "arcana" | "paused" | "dead" | "victory" | "extracted";
 // Extraction van: appears after each 5-wave block, stays for a while; standing in its zone extracts.
@@ -27,7 +28,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.20.0";
+export const CONTENT_VERSION = "ns-0.21.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -87,6 +88,8 @@ export class Run {
   evos = 0;
   gear: Partial<Record<Slot, Item>>;
   found: Item[] = [];
+  // Crafting materials picked up this run; secured only by extraction.
+  mats: Mats = noMats();
   blessings: string[] = [];
   bless = { damage: 0, hp: 0, speed: 0, area: 0, armor: 0, luck: 0, multi: 0, haste: 0 };
   perm = { damage: 0, hp: 0, speed: 0 };
@@ -514,6 +517,14 @@ export class Run {
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
     if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
     if (e.elite && this.rng.chance(0.35 + luck * 0.2 + this.passive("bounty") * 0.1)) this.drop("chest", e.x, e.y, 0);
+    // Crafting materials.
+    if (!e.def.boss && !e.def.structure) {
+      if (e.elite) {
+        if (this.rng.chance(0.6)) this.dropMat("wire", e.x + 6, e.y, 1);
+        if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
+        if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
+      } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
+    }
     if (e.kind === "goldrat") { this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
     // Cement Shoes: frozen enemies shatter into ice shards.
     const cement = this.skill("cementshoes");
@@ -528,6 +539,9 @@ export class Run {
       this.bossKinds.add(e.kind);
       this.drop("chest", e.x, e.y, 0);
       this.pickups[this.pickups.length - 1].rarity = "epic";
+      this.dropMat("core", e.x - 14, e.y, 1);
+      this.dropMat("neon", e.x + 14, e.y, 2);
+      this.dropMat("wire", e.x, e.y + 12, 3);
       // Ascension relic: only once the signature skill has evolved, one per run.
       const sig = this.skill(this.cls.start);
       if (sig && sig.level === 6 && !this.pickups.some((p) => p.kind === "relic")) { this.drop("relic", e.x + 12, e.y, 0); this.onEvent("toast", "A GOLDEN RELIC FELL. ASCEND YOUR SIGNATURE!"); }
@@ -591,6 +605,10 @@ export class Run {
       const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
       this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - speed * 0.2, life: 0.3 + Math.random() * 0.35, max: 0.65, color, size: 1 + Math.floor(Math.random() * 2), kind, grav: 180 });
     }
+  }
+  dropMat(mat: MatId, x: number, y: number, n: number) {
+    this.drop("mat", x, y, n);
+    this.pickups[this.pickups.length - 1].mat = mat;
   }
   drop(kind: Pickup["kind"], x: number, y: number, v: number) {
     // Merge gems when the floor gets crowded.
@@ -781,6 +799,7 @@ export class Run {
           else if (roll < 0.35) this.drop("bomb", b.x, b.y, 0);
           else if (roll < 0.37 + this.stats.luck * 0.02) this.drop("chest", b.x, b.y, 0);
           else for (let k = 0; k < 3; k++) this.drop("xp", b.x, b.y, 2);
+          if (this.rng.chance(0.3)) this.dropMat("scrap", b.x + 6, b.y, this.rng.between(1, 2));
           if (b.kind === "barrel") {
             this.explode(b.x, b.y - 4, 34, 30, "fire", false);
           }
@@ -1358,7 +1377,7 @@ export class Run {
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.vx *= 0.9; p.vy = p.vy * 0.9 + 0;
         const d = Math.hypot(this.px - p.x, this.py - 8 - p.y);
-        const reach = p.kind === "chest" || p.kind === "jackpot" || p.kind === "relic" ? 14 : p.kind === "key" ? range * 1.5 : range;
+        const reach = p.kind === "chest" || p.kind === "jackpot" || p.kind === "relic" ? 14 : p.kind === "mat" ? range * 1.3 : p.kind === "key" ? range * 1.5 : range;
         if (d < reach && p.age > 0.25) p.pulled = true;
       } else {
         const dx = this.px - p.x, dy = this.py - 8 - p.y, d = Math.hypot(dx, dy) || 1;
@@ -1384,6 +1403,13 @@ export class Run {
         break;
       case "chest": case "jackpot": this.openChest(p); break;
       case "relic": this.ascend(); break;
+      case "mat": {
+        const m = p.mat ?? "scrap";
+        this.mats[m] += p.v;
+        this.sound?.play("coin");
+        if (this.particles.length < 800) this.particles.push({ x: this.px, y: this.py - 30, vx: 0, vy: -26, life: 0.8, max: 0.8, color: MATERIALS[m].color, size: 1, kind: "text", text: `+${p.v} ${MATERIALS[m].name.toUpperCase()}` });
+        break;
+      }
     }
   }
   textCount = 0;

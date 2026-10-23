@@ -1,7 +1,7 @@
 import type { SpeciesId } from "../gfx/species";
 
 // Named Undercity characters who run the town's services, and the barks townsfolk say in passing.
-export type NpcId = "merchant" | "fixer" | "barber" | "gatekeeper" | "curator" | "banker";
+export type NpcId = "merchant" | "fixer" | "barber" | "gatekeeper" | "curator" | "banker" | "tinker";
 export type NamedNpc = { id: NpcId; name: string; title: string; species: SpeciesId; station: string; lines: string[] };
 
 export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
@@ -28,6 +28,11 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "Twelve Strays, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
     "The dark statues? Earn them, or carry their mark on your wallet.",
     "Every legend in this hall started with one bad night.",
+  ] },
+  tinker: { id: "tinker", name: "Kiln", title: "Tinker", species: "dragon", station: "workshop", lines: [
+    "Bring me scrap and I'll make it sing. Bring me a boss core and I'll make it scream.",
+    "Five upgrades per piece. After that the metal starts to argue.",
+    "Don't need it? Salvage it. Nothing goes to waste in the Undercity.",
   ] },
   banker: { id: "banker", name: "Vault", title: "Banker", species: "alien", station: "locker", lines: [
     "Whatever you extract lands here. Whatever you lose stays in the city.",

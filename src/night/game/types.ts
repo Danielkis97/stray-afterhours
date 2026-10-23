@@ -1,5 +1,6 @@
 import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, Stat } from "../data/content";
 import type { Prop } from "../world/map";
+import type { MatId } from "../data/materials";
 
 export type El = Element | null;
 
@@ -81,7 +82,8 @@ export type Ring = { x: number; y: number; r: number; max: number; speed: number
 export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void };
 
 export type Pickup = {
-  kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic";
+  kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic" | "mat";
+  mat?: MatId;
   x: number; y: number; vx: number; vy: number;
   v: number;
   age: number;
@@ -111,7 +113,7 @@ export type Item = {
   id: string;
   defId: string;
   defVersion: number;
-  origin: { mode: "nightshift"; seed: number; wave: number } | { mode: "shop"; day: string } | null;
+  origin: { mode: "nightshift"; seed: number; wave: number } | { mode: "shop"; day: string } | { mode: "workshop"; day: string } | null;
   state: ItemState;
   slot: Slot;
   name: string;
@@ -120,6 +122,8 @@ export type Item = {
   element: Element | null;
   stats: { stat: Stat; value: number }[];
   found: number;
+  upgrade?: number; // workshop level 0..5
+  base?: { stat: Stat; value: number }[]; // stats before any upgrade
 };
 
 export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[]; fused?: boolean };

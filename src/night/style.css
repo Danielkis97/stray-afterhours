@@ -359,3 +359,26 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .npc-head b { display: block; color: var(--gold); font-size: 15px; }
 .npc-head small { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--muted); }
 .npc-head q { display: block; margin-top: 4px; font-style: italic; color: #e8e4dc; }
+
+/* Workshop */
+.mat-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; font-size: 12px; color: var(--muted); }
+.mat-row.lost { opacity: .5; text-decoration: line-through; }
+.mat-row.bank { padding: 6px 8px; border: 1px solid #3a3e5c; background: #12131f; }
+.mat { display: inline-flex; gap: 4px; align-items: center; color: #e8e4dc; }
+.mat img { width: 20px; height: 18px; }
+.mat b { color: var(--gold); }
+.mat.short { color: #ff8a8a; }
+.ws-tabs { display: flex; gap: 6px; margin: 8px 0; }
+.ws-body { display: grid; gap: 8px; max-height: 46vh; overflow: auto; padding-right: 4px; }
+.ws-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.ws-act { display: grid; gap: 4px; justify-items: end; }
+.ws-act .cost, .recipe .cost { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.ws-slots { display: flex; gap: 6px; }
+.ws-slots button { width: 44px; height: 44px; border: 1px solid #3a3e5c; background: #12131f; }
+.ws-slots button.on { border-color: var(--gold); box-shadow: 0 0 8px #ffd25c88; }
+.ws-slots img { width: 28px; height: 28px; image-rendering: pixelated; }
+.ws-recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.recipe { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--rarity); background: #12131f; }
+.recipe b { color: var(--rarity); }
+.item .upg { color: var(--gold); }
+.ws-act .btn:disabled, .recipe .btn:disabled { filter: grayscale(1); opacity: .45; cursor: not-allowed; }

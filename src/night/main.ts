@@ -17,6 +17,9 @@ import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
 import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
+import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
+import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost } from "./game/workshop";
+import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
@@ -66,7 +69,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="hud" class="hidden">
   <div class="hud-score frame">
     <div class="digits" id="score"></div>
-    <div class="hud-row"><span class="cap">● <b id="caps">0</b> caps</span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b> kills</span></div>
+    <div class="hud-row"><span class="cap">● <b id="caps">0</b> caps</span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b> kills</span><span title="Materials found this run">⚙ <b id="mats">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i id="hp"></i></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
@@ -216,6 +219,8 @@ function endRun() {
     for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
     profile.caps += carried;
     profile.unseen += run.found.length;
+    const bank = mats(profile);
+    for (const m of MAT_IDS) bank[m] += run.mats[m];
   }
   const earned = pay;
   profile.caps += earned;
@@ -269,6 +274,7 @@ function useStation(s: Station) {
   else if (s.id === "merchant") openShop();
   else if (s.id === "board") openContracts();
   else if (s.id === "statue") pickStatue(s.species as ClassId);
+  else if (s.id === "workshop") openWorkshop("upgrade");
   else toast(`${s.label.toUpperCase()} OPENS SOON`);
 }
 // Statues in the Hall of Strays pick the character you play.
@@ -303,6 +309,39 @@ function openContracts() {
     <div class="modal-actions"><button class="btn" id="contracts-close">Leave</button></div></div>`, "stash");
   document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
   $("contracts-close").onclick = closeOverlay;
+}
+// ---------------------------------------------------------------- workshop
+const matIcon = (m: string) => pickupSprite(`mat:${m}`).toDataURL();
+function matChips(m: Partial<Mats>, have?: Mats) {
+  return MAT_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span class="mat ${have && have[id] < (m[id] ?? 0) ? "short" : ""}" title="${MATERIALS[id].name}"><img class="px" src="${matIcon(id)}" alt=""/>${m[id]}</span>`).join("");
+}
+const costHtml = (c: Cost, have: Mats) => `${matChips(c.mats, have)}<span class="mat ${profile.caps < c.caps ? "short" : ""}">● ${c.caps}</span>`;
+let craftSlot: Slot = "jacket";
+function openWorkshop(tab: "upgrade" | "craft" | "salvage") {
+  profile = loadProfile();
+  const have = mats(profile);
+  const eq = new Set(Object.values(profile.equipped));
+  const items = [...profile.stash].sort((a, b) => itemPower(b) - itemPower(a));
+  let body = "";
+  if (tab === "upgrade") body = items.length ? items.map((it) => {
+    const u = it.upgrade ?? 0, c = upgradeCost(it), max = u >= MAX_UPGRADE;
+    return `<div class="ws-row">${itemHtml(it)}<div class="ws-act">${max ? `<span class="fine">MAX +${MAX_UPGRADE}</span>` : `<div class="cost">${costHtml(c, have)}</div><button class="btn primary" data-up="${it.id}" ${affordable(profile, c) ? "" : "disabled"}>Upgrade to +${u + 1}</button>`}</div></div>`;
+  }).join("") : `<p class="fine">Your locker is empty. Extract with gear first.</p>`;
+  if (tab === "salvage") body = items.filter((i) => !eq.has(i.id)).map((it) => `<div class="ws-row">${itemHtml(it)}<div class="ws-act"><div class="cost">${matChips(salvageYield(it))}</div><button class="btn" data-salv="${it.id}">Salvage</button></div></div>`).join("") || `<p class="fine">Nothing to salvage. Equipped gear can't be salvaged.</p>`;
+  if (tab === "craft") body = `<div class="ws-slots">${SLOTS.map((s) => `<button class="${s === craftSlot ? "on" : ""}" data-slot-pick="${s}" title="${s}"><img src="${slotIcon(s, "#e8e4dc")}" alt=""/></button>`).join("")}</div>
+    <div class="ws-recipes">${RECIPES.map((r, i) => `<div class="recipe" style="--rarity:${RARITY_COLOR[r.rarity]}"><b>${r.rarity.toUpperCase()} ${craftSlot.toUpperCase()}</b><div class="cost">${costHtml(r.cost, have)}</div><button class="btn primary" data-craft="${i}" ${affordable(profile, r.cost) ? "" : "disabled"}>Craft</button></div>`).join("")}</div>`;
+  overlay(`<div style="max-width:820px"><div class="eyebrow">WORKSHOP ROW · UPGRADE, SALVAGE AND CRAFT</div><h2>The Workshop</h2>${npcHeader("tinker")}
+    <div class="mat-row bank">${MAT_IDS.map((m) => `<span class="mat" title="${MATERIALS[m].blurb}"><img class="px" src="${matIcon(m)}" alt=""/>${MATERIALS[m].name} <b>${have[m]}</b></span>`).join("")}<span class="mat">● Caps <b>${profile.caps}</b></span></div>
+    <div class="ws-tabs">${(["upgrade", "craft", "salvage"] as const).map((t) => `<button class="btn ${t === tab ? "primary" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
+    <div class="ws-body">${body}</div>
+    <p class="fine">Materials drop in Night Shift: scrap from crates and enemies, wire and neon from elites, cores from bosses. Like items, they only count once you extract.</p>
+    <div class="modal-actions"><button class="btn" id="ws-close">Leave</button></div></div>`, "stash");
+  document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => (b.onclick = () => openWorkshop(b.dataset.tab as "upgrade")));
+  document.querySelectorAll<HTMLButtonElement>("[data-up]").forEach((b) => (b.onclick = () => { if (upgradeItem(profile, b.dataset.up!)) { saveProfile(profile); toast("UPGRADED", true); openWorkshop("upgrade"); } }));
+  document.querySelectorAll<HTMLButtonElement>("[data-salv]").forEach((b) => (b.onclick = () => { if (salvageItem(profile, b.dataset.salv!)) { saveProfile(profile); toast("SALVAGED"); openWorkshop("salvage"); } }));
+  document.querySelectorAll<HTMLButtonElement>("[data-slot-pick]").forEach((b) => (b.onclick = () => { craftSlot = b.dataset.slotPick as Slot; openWorkshop("craft"); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-craft]").forEach((b) => (b.onclick = () => { const it = craftItem(profile, craftSlot, Number(b.dataset.craft)); if (it) { saveProfile(profile); renderLockerBadge(); toast(`CRAFTED: ${it.name.toUpperCase()}`, true); openWorkshop("craft"); } }));
+  $("ws-close").onclick = closeOverlay;
 }
 // A named NPC's portrait and a line, shown at the top of their service window.
 function npcHeader(id: NpcId) {
@@ -414,6 +453,7 @@ function updateHud(now: number) {
   $("caps").textContent = String(run.caps);
   $("keys").textContent = String(run.keys);
   $("kills").textContent = String(run.kills);
+  $("mats").textContent = String(MAT_IDS.reduce((n, m) => n + run!.mats[m], 0));
   $("hp-text").textContent = String(Math.ceil(run.hp));
   $("hp").style.transform = `scaleX(${Math.max(0, run.hp / run.stats.maxHp)})`;
   $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
@@ -604,6 +644,7 @@ function openEnd() {
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
+    ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to the Undercity</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
     <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. Extraction vans arrive after every fifth wave.`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
@@ -612,7 +653,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 function itemHtml(i: Item) {
-  return `<div class="item" style="--rarity:${RARITY_COLOR[i.rarity]}"><img src="${slotIcon(i.slot, RARITY_COLOR[i.rarity])}" alt=""/><div><b>${esc(i.name)}</b>${i.rarity.toUpperCase()} · LV ${i.level}${i.element ? ` · ${ELEMENT_NAME[i.element]}` : ""}<div class="stats">${i.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join("<br>")}</div></div></div>`;
+  return `<div class="item" style="--rarity:${RARITY_COLOR[i.rarity]}"><img src="${slotIcon(i.slot, RARITY_COLOR[i.rarity])}" alt=""/><div><b>${esc(i.name)}${i.upgrade ? ` <span class="upg">+${i.upgrade}</span>` : ""}</b>${i.rarity.toUpperCase()} · LV ${i.level}${i.element ? ` · ${ELEMENT_NAME[i.element]}` : ""}<div class="stats">${i.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join("<br>")}</div></div></div>`;
 }
 function openStash(filter?: Slot) {
   profile = loadProfile();

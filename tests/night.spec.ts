@@ -439,3 +439,68 @@ test("undercity fast travel walks toward a spot picked on the minimap", async ({
   expect(await dist()).toBeLessThan(start * 0.5);
   expect(errors).toEqual([]);
 });
+
+test("workshop: upgrade, salvage and craft use materials", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  // Seed the bank with caps, materials and two items, then reload.
+  await page.evaluate(() => {
+    const key = "stray-night-profile-v3", p = JSON.parse(localStorage.getItem(key)!);
+    const item = (id: string) => ({ id, defId: "jacket.hoodie", defVersion: 1, origin: null, state: "stash", slot: "jacket", name: "Test Hoodie", rarity: "rare", level: 5, element: null, stats: [{ stat: "maxhp", value: 20 }, { stat: "armor", value: 1 }], found: 1 });
+    p.caps = 5000; p.materials = { scrap: 200, wire: 40, neon: 20, core: 3 }; p.stash = [item("a"), item("b")]; p.equipped = {};
+    localStorage.setItem(key, JSON.stringify(p));
+  });
+  await page.reload();
+  await expect(page.locator("#hub-map")).toBeVisible({ timeout: 15_000 });
+  const prof = () => page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!) as { caps: number; materials: Record<string, number>; stash: { id: string; upgrade?: number; stats: { value: number }[] }[] });
+  await page.evaluate(() => { const h = (window.__night as unknown as { hub: { x: number; y: number; stations: { id: string; x: number; y: number }[] } }).hub; const s = h.stations.find((q) => q.id === "workshop")!; h.x = s.x; h.y = s.y + 12; });
+  await page.waitForTimeout(200);
+  await page.keyboard.press("e");
+  // Upgrade item a twice.
+  await page.click('[data-up="a"]');
+  await page.click('[data-up="a"]');
+  let p = await prof();
+  const a = p.stash.find((i) => i.id === "a")!;
+  expect(a.upgrade).toBe(2);
+  expect(a.stats[0].value).toBeGreaterThan(20);
+  expect(p.materials.scrap).toBeLessThan(200);
+  // Salvage item b.
+  await page.click('[data-tab="salvage"]');
+  const scrapBefore = p.materials.scrap;
+  await page.click('[data-salv="b"]');
+  p = await prof();
+  expect(p.stash.some((i) => i.id === "b")).toBe(false);
+  expect(p.materials.scrap).toBeGreaterThan(scrapBefore);
+  // Craft a rare item.
+  await page.click('[data-tab="craft"]');
+  await page.click('[data-craft="1"]');
+  p = await prof();
+  expect(p.stash.length).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("materials drop in runs and extraction banks them", async ({ page }) => {
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  await page.click("#hub-portal");
+  await page.click("#start");
+  await expect(page.locator("#hud")).toBeVisible();
+  const got = await page.evaluate(() => {
+    type R = { devSkipWave: (i: number) => void; boss: object | null; kill: (e: object) => void; pickups: { kind: string; mat?: string; v: number }[]; collect: (p: object) => void; mats: Record<string, number> };
+    const r = window.__night.run as unknown as R;
+    r.devSkipWave(4);
+    r.kill(r.boss!);
+    for (const p of r.pickups.filter((q) => q.kind === "mat")) r.collect(p);
+    return r.mats;
+  });
+  expect(got.core).toBe(1);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; exfil: { x: number; y: number }; px: number; py: number }; r.startWave(5); r.px = r.exfil.x; r.py = r.exfil.y; });
+  await page.waitForFunction(() => { const r = window.__night.run as unknown as { phase: string; hp: number; stats: { maxHp: number }; px: number; py: number; exfil: { x: number; y: number } | null }; if (r.exfil) { r.px = r.exfil.x; r.py = r.exfil.y; } r.hp = r.stats.maxHp; return r.phase === "extracted"; }, null, { timeout: 15_000 });
+  await expect(page.locator("#overlay")).toContainText("materials secured");
+  const bank = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!).materials);
+  expect(bank.core).toBeGreaterThanOrEqual(1);
+});

@@ -224,7 +224,7 @@ export class RunView {
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
       const bob = Math.round(Math.sin(p.age * 5 + p.x) * 1.5);
-      const s = p.kind === "xp" ? gem(p.v) : pickupSprite(p.kind);
+      const s = p.kind === "xp" ? gem(p.v) : pickupSprite(p.kind === "mat" ? `mat:${p.mat ?? "scrap"}` : p.kind);
       list.push({ y: p.y - 6, draw: () => { c.fillStyle = "#0008"; c.fillRect(X(p.x - 3), Y(p.y + 2), 6, 1); c.drawImage(s, X(p.x - s.width / 2), Y(p.y - s.height + bob)); } });
     }
     for (const e of run.enemies) {
