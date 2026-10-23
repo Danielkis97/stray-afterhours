@@ -108,6 +108,11 @@ export function icon(index: number): string {
     case 49: // smoke bomb
       p.ball(9, 15, 6, 6, "#3a3a4a", "#6a6a7a", "#1a1a24"); p.line(12, 9, 15, 5, "#c8a070"); p.set(16, 4, "#ffd25c");
       p.disc(17, 15, 5, "#6a6a7a"); p.disc(20, 11, 3, "#8a8a9a"); p.disc(14, 19, 3, "#5a5a6a"); break;
+    case 50: // fetch: tennis ball with motion lines
+      p.ball(14, 12, 7, 7, "#d8f040", "#f8ffa0", "#9ab020"); p.line(9, 7, 18, 17, "#ffffff"); p.line(1, 9, 5, 9, "#ffffff"); p.line(0, 13, 5, 13, "#ffffff"); break;
+    case 51: // big bark: open muzzle and sound arcs
+      p.ball(8, 13, 6, 6, "#c8925a", "#f0c890", "#8a5a32"); p.rect(10, 13, 5, 3, "#16121f"); p.set(13, 12, "#ffffff");
+      p.line(17, 6, 20, 12, "#ffe08a"); p.line(20, 12, 17, 18, "#ffe08a"); p.line(20, 4, 23, 12, "#ffe08a"); p.line(23, 12, 20, 20, "#ffe08a"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);

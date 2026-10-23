@@ -252,6 +252,45 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         break;
       }
+      // ---- dog
+      case "fetch": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 230);
+        if (!target) { s.cd = 0.1; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.2;
+        const balls = (evo ? 2 : 1) + st.multi;
+        for (let i = 0; i < balls; i++) {
+          const e = i === 0 ? target : run.randomNear(px, py, 230) ?? target, t = toward(run, e);
+          shot(run, "ball", px, py, t.x, t.y, 340, dmg, null, { r: 5, life: 1.2, bounce: 2 + Math.min(6, s.level) + (evo ? 1 : 0), evo });
+        }
+        run.sound?.play("throw");
+        break;
+      }
+      case "bark": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 120);
+        if (!target) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const t = toward(run, target), ang = Math.atan2(t.y, t.x), range = (95 + s.level * 8) * st.area, arc = evo ? Math.PI * 2 : 1.7;
+        run.face = t.x >= 0 ? 1 : -1;
+        run.castT = 0.3;
+        run.eachEnemyNear(run.px, run.py - 12, range + 20, (e) => {
+          const dx = e.x - run.px, dy = e.y - (run.py - 12), d = Math.hypot(dx, dy);
+          if (d > range + e.r) return;
+          let diff = Math.atan2(dy, dx) - ang;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) > arc / 2 + 0.1) return;
+          run.dealDamage(e, dmg, null, { knock: 380, kx: dx / (d || 1), ky: dy / (d || 1), stun: 0.6 + s.level * 0.1 });
+        });
+        for (let k = 0; k < 3; k++) run.later(k * 0.07, () => run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#ffe08a", size: range * (0.5 + k * 0.25), kind: "slash", angle: ang, arc: Math.min(arc, 5.6) }));
+        run.particles.push({ x: run.px + Math.cos(ang) * 20, y: run.py - 30, vx: 0, vy: -30, life: 0.7, max: 0.7, color: "#ffe08a", size: 1, kind: "text", text: evo ? "AWOOOO!" : "WOOF!", big: true });
+        if (evo) for (let i = 0; i < 2; i++) run.allies.push({ id: run.nextId++, kind: "chihuahua", x: run.px + (i ? 14 : -14), y: run.py + 4, r: 5, life: 6, max: 6, cd: 0.3, dmg: dmg * 0.8, boom: false, target: null, retarget: 0, face: 1, t: 0, pet: true });
+        run.shake = Math.min(1, run.shake + 0.3);
+        run.sound?.play("boom");
+        break;
+      }
       // ---- human
       case "knives": {
         if (s.cd > 0) break;
@@ -803,6 +842,17 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "fetch": {
+      // Alpha: three balls that explode on every bounce (the extra hounds come from Run.keepPets).
+      if (s.cd > 0) return true;
+      const target = run.nearest(px, py, 240);
+      if (!target) { s.cd = 0.1; return true; }
+      s.cd = 0.9 * st.haste;
+      for (let i = 0; i < 3; i++) { const e = i === 0 ? target : run.randomNear(px, py, 240) ?? target, t = toward(run, e); shot(run, "ball", px, py, t.x, t.y, 360, dmg, null, { r: 6, life: 1.2, bounce: 9, evo: true }); }
+      run.castT = 0.2;
+      run.sound?.play("throw");
       return true;
     }
     case "knives": {

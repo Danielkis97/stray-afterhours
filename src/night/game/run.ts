@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.17.0";
+export const CONTENT_VERSION = "ns-0.18.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -890,6 +890,7 @@ export class Run {
     this.rebuildHash();
     updateSkills(this, dt);
     if (this.ultT > 0) { this.ultT -= dt; updateUltimate(this, dt); }
+    if (this.classId === "dog") this.keepPets();
     if (this.allies.length) this.updateAllies(dt);
     for (const e of this.enemies) if (!e.dead) updateEnemy(this, e, dt);
     this.separate(dt);
@@ -984,6 +985,11 @@ export class Run {
         s.vy += ((dy / d) * 110 - s.vy) * Math.min(1, dt * 1.6);
         if (Math.random() < 0.5) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#9aa0b0", size: 2, kind: "smoke" });
       }
+      if (s.kind === "ball" && s.returning) {
+        const dx = this.px - s.x, dy = this.py - 12 - s.y, d = Math.hypot(dx, dy) || 1;
+        s.vx = (dx / d) * 320; s.vy = (dy / d) * 320;
+        if (d < 12) s.life = 0;
+      }
       if (s.kind === "frisbee") {
         if (!s.returning && s.t > 0.55 && !s.evo) { s.returning = true; s.hit.clear(); }
         if (s.returning) {
@@ -1006,7 +1012,7 @@ export class Run {
         if (s.kind !== "coin" && this.col.blocked(s.x, s.y + 8)) s.life = 0;
         continue;
       }
-      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
+      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "ball" && s.kind !== "dog" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
         if (s.kind === "rocket") this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false);
         if (s.kind === "duck") { this.duckPop(s); continue; }
         this.smash(s.x, s.y + 8, 6);
@@ -1027,6 +1033,19 @@ export class Run {
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
     if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); this.fireworkBurst(s.x, s.y, s.evo ? 40 : 22); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
+    if (s.kind === "dog") { this.dealDamage(e, s.damage, null, { knock: 260, kx, ky: ky - 0.5, stun: 0.6, shieldPierce: 0.6 }); return; }
+    if (s.kind === "ball") {
+      if (s.returning) return;
+      this.dealDamage(e, s.damage, null, { knock: 80, kx, ky, shieldPierce: 0.3 });
+      if (s.evo) this.explode(s.x, s.y + 6, 22 * this.stats.area, s.damage * 0.6, null, false);
+      this.burst(s.x, s.y, "#d8f040", 4, 80, "spark");
+      // Ricochet to the next enemy, or head home.
+      s.bounce = (s.bounce ?? 0) - 1;
+      const next = s.bounce > 0 ? this.nearest(e.x, e.y, 140, s.hit, false) : null;
+      if (next) { const dx = next.x - s.x, dy = next.y - next.r - s.y, dd = Math.hypot(dx, dy) || 1; s.vx = (dx / dd) * 340; s.vy = (dy / dd) * 340; s.life = Math.max(s.life, 1); }
+      else { s.returning = true; s.life = 3; }
+      return;
+    }
     if (s.kind === "soul") {
       s.life = 0;
       e.soul = this.time;
@@ -1178,18 +1197,33 @@ export class Run {
     this.burst(x, y - 6, "#c8ff9a", 8, 70, "spark");
     if (this.classId === "zombie") this.heal(1);
   }
+  // Good Boy: keep the right number of permanent hounds at your side.
+  private keepPets() {
+    const sig = this.skill("fetch");
+    const want = this.classId === "dog" ? (sig && sig.level >= 7 ? 3 : 1) : 0;
+    let have = 0;
+    for (const a of this.allies) if (a.pet && a.life > 1000) have++;
+    for (; have < want; have++) this.allies.push({ id: this.nextId++, kind: "hound", x: this.px - 16 + have * 8, y: this.py + 6, r: 8, life: 1e9, max: 1e9, cd: 0.5, dmg: 0, boom: false, target: null, retarget: 0, face: 1, t: 0, pet: true });
+  }
   private updateAllies(dt: number) {
     for (const a of this.allies) {
       a.life -= dt; a.cd -= dt; a.t += dt; a.retarget -= dt;
-      if (!a.target || a.target.dead || a.retarget <= 0) { a.target = this.nearest(a.x, a.y, 220, undefined, false); a.retarget = 0.4; }
+      if (!a.target || a.target.dead || a.retarget <= 0) { a.target = this.nearest(a.pet ? this.px : a.x, a.pet ? this.py : a.y, a.pet ? 170 : 220, undefined, false); a.retarget = 0.4; }
       const t = a.target;
       const tx = t ? t.x : this.px, ty = t ? t.y : this.py;
       const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
       if (t && d <= a.r + t.r + 3) {
-        if (a.cd <= 0) { a.cd = 0.5; this.dealDamage(t, a.dmg, "toxic", { noCrit: true, knock: 40, kx: dx / d, ky: dy / d }); }
+        if (a.cd <= 0) {
+          a.cd = a.pet ? 0.4 : 0.5;
+          const lvl = Math.min(6, this.skill("fetch")?.level ?? 1);
+          const dmg = a.pet && a.life > 1000 ? 7 * (1 + lvl * 0.35) * (1 + this.wave * 0.06) * (lvl >= 6 ? 1.4 : 1) : a.dmg;
+          this.dealDamage(t, dmg, a.pet ? null : "toxic", { noCrit: !a.pet, knock: a.pet ? 90 : 40, kx: dx / d, ky: dy / d, shieldPierce: a.pet ? 0.4 : 0 });
+        }
       } else if (t || d > 70) {
         const pos = { x: a.x, y: a.y };
-        this.col.move(pos, (dx / d) * 120 * dt, (dy / d) * 120 * dt, a.r * 0.6);
+        // Pets sprint back if they drift far from you.
+        const sp = a.pet ? (Math.hypot(a.x - this.px, a.y - this.py) > 220 ? 260 : 150) : 120;
+        this.col.move(pos, (dx / d) * sp * dt, (dy / d) * sp * dt, a.r * 0.6);
         a.x = pos.x; a.y = pos.y;
       }
       if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;

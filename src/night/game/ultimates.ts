@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  dog: { name: "Who Let The Dogs Out", color: "#ffd25c", duration: 2.4, blurb: "A pack of hounds tears across the street in both directions." },
   human: { name: "Lights Out", color: "#8a2ad8", duration: 2.6, blurb: "The street goes dark. Shadow clones execute every marked or wounded enemy in sight." },
   dragon: { name: "Inferno Dive", color: "#ff8a3a", duration: 1.6, blurb: "Take to the sky, then crash down in a firestorm that leaves the street burning." },
   zombie: { name: "Night of the Dead", color: "#8cf05a", duration: 3, blurb: "Two dozen of tonight's dead claw out of the street and fight for you." },
@@ -80,6 +81,13 @@ export function startUltimate(run: Run) {
     }
     case "human":
       run.iframes = def.duration + 0.3;
+      break;
+    case "dog":
+      // Lanes of hounds charge from both screen edges.
+      for (let i = 0; i < 16; i++) {
+        const dir = i % 2 ? 1 : -1, lane = Math.floor(i / 2), y = py - 190 + lane * 48 + run.rng.range(-8, 8);
+        run.later(lane * 0.07, () => run.shots.push({ kind: "dog", x: run.px - dir * 380, y, vx: dir * 380, vy: 0, r: 12, damage: run.ultBase * 0.8, el: null, life: 2.2, pierce: 999, hit: new Set(), hostile: false, t: 0 }));
+      }
       break;
     case "dragon":
       run.iframes = def.duration + 0.4;

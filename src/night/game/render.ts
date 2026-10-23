@@ -241,6 +241,14 @@ export class RunView {
     // Projectiles and orbiters above the world.
     for (const s of run.shots) {
       if (!r.onScreen(s.x, s.y, 40)) continue;
+      if (s.kind === "dog") {
+        const f = foeSprite("hound", false), img = f.frames[Math.floor(s.t * 12) % f.frames.length];
+        c.save(); c.translate(X(s.x), Y(s.y + 8)); if (s.vx < 0) c.scale(-1, 1);
+        c.globalAlpha = 0.85; c.drawImage(img, -f.ax, -f.ay, f.w, f.h);
+        c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.3; c.drawImage(f.flash, -f.ax, -f.ay, f.w, f.h);
+        c.restore(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+        continue;
+      }
       if (s.kind === "duck" || s.kind === "bigduck") {
         const img = duck(Math.floor(s.t * 10), s.kind === "bigduck");
         c.fillStyle = "#0008";
@@ -635,6 +643,14 @@ export class RunView {
     const fade = Math.min(1, a.life / 1.2, a.t * 4);
     c.save(); c.translate(x, y); if (a.face < 0) c.scale(-1, 1);
     const fr = Math.floor(a.t * 8) % s.frames.length;
+    if (a.pet) {
+      // Good Boy hounds: solid, with a gold collar so they read as friendly.
+      c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);
+      c.fillStyle = "#ffd25c"; c.fillRect(2, -s.ay + 6, 4, 2);
+      c.restore(); c.globalAlpha = 1;
+      c.fillStyle = "#ffd25c"; c.fillRect(x - 1, y - s.ay - 6, 3, 3);
+      return;
+    }
     c.globalAlpha = 0.7 * fade; c.drawImage(ghostFrame(a.kind, fr, s.frames[fr]), -s.ax, -s.ay, s.w, s.h);
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25 * fade; c.drawImage(r.glow("#8cf05a", 14), -14, -s.ay / 2 - 14);
     c.restore();

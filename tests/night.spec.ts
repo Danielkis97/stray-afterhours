@@ -64,7 +64,7 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
-for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie", "dragon", "human"]) {
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie", "dragon", "human", "dog"]) {
   test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 6);
@@ -177,6 +177,18 @@ test("alley shade marks, clones and smoke replay exactly", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("good boy keeps a hound, fetches and barks, and replays exactly", async ({ page }) => {
+  const errors = await startRun(page, "dog");
+  await drive(page, 3);
+  const pets = await page.evaluate(() => (window.__night.run as unknown as { allies: { pet?: boolean }[] }).allies.filter((a) => a.pet).length);
+  expect(pets).toBe(1);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); r.devSetSkill("fetch", 6); r.devSetSkill("bark", 6); });
+  await drive(page, 15);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {
@@ -190,6 +202,7 @@ test("species-exclusive skills are only offered to their species", async ({ page
   expect(offered).not.toContain("gravehands");
   expect(offered).not.toContain("wingbeat");
   expect(offered).not.toContain("smokebomb");
+  expect(offered).not.toContain("bark");
 });
 
 test("fusion weapons replay exactly", async ({ page }) => {
@@ -223,7 +236,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   expect(errors).toEqual([]);
 });
 
-for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"], ["zombie", "lantern"], ["dragon", "breath"], ["human", "knives"]]) {
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"], ["zombie", "lantern"], ["dragon", "breath"], ["human", "knives"], ["dog", "fetch"]]) {
   test(`ascended ${sig} replays exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 4);

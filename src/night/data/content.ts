@@ -11,7 +11,7 @@ export type SkillId =
   | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
   | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
   | "burningman" | "thunderdome" | "blizzard" | "biohazard"
-  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb";
+  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -117,6 +117,13 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   smokebomb: { id: "smokebomb", name: "Smoke Bomb", element: null, cooldown: 0, damage: 4, icon: 49, only: ["human"],
     describe: (n) => `Your dash leaves smoke that blinds and slows enemies inside, and your next ${(1 + n * 0.25).toFixed(1)}s of hits are guaranteed crits.`,
     evo: { name: "Vanish", text: "You also vanish for a moment after every dash: nothing can touch you." } },
+  // Dog (Good Boy).
+  fetch: { id: "fetch", name: "Fetch!", element: null, cooldown: 1.1, damage: 12, icon: 50, signature: "dog",
+    describe: (n) => `Throw a tennis ball that ricochets between ${2 + n} enemies for ${lv(n, 12, 4)} damage each, then comes back. Your hound bites harder with every level.`,
+    evo: { name: "Fetch Frenzy", text: "Two balls at once, and every bounce pops in a small burst." } },
+  bark: { id: "bark", name: "Big Bark", element: null, cooldown: 3, damage: 8, icon: 51, only: ["dog"],
+    describe: (n) => `A bark that blasts enemies in front of you away and freezes them in fear for ${(0.6 + n * 0.1).toFixed(1)}s, for ${lv(n, 8, 3)} damage.`,
+    evo: { name: "Howl", text: "A full-circle howl that also calls two pups to fight for a while." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "You burn: a searing aura, a lava trail behind you and a fire nova every few seconds.",
@@ -140,6 +147,7 @@ export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
   bunny: { name: "Mother Duck", text: "Four giant ducks sweep out in a turning cross, freezing everything in their path." },
   robot: { name: "Melon Mech", text: "A three-way seed stream that never stops, plus melon bombs raining from above." },
   alien: { name: "Collapse", text: "Three wells open around you at once and end in a supernova." },
+  dog: { name: "Alpha", text: "Three hounds run with you, and every ball bounce explodes." },
   human: { name: "Eclipse", text: "A shadow twin throws every volley back the other way, and the clone strikes every time." },
   dragon: { name: "Elder Wyrm", text: "Three prismatic breath cones at once, half again as long." },
   zombie: { name: "Lich King", text: "Souls split on impact, the ghost limit doubles and your ghosts never fade." },
@@ -167,8 +175,8 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 
 // ---------------------------------------------------------------- classes
 // One playable character per collection species, each with its own kit.
-export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "alien" | "bull" | "zombie" | "dragon" | "human";
-export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "alien", "bull", "zombie", "dragon", "human"];
+export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "alien" | "bull" | "zombie" | "dragon" | "human" | "dog";
+export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "human", "dog", "bull", "zombie", "dragon", "alien"];
 export type ClassDef = { id: ClassId; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
 export const CLASSES: Record<ClassId, ClassDef> = {
   cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
@@ -177,6 +185,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you, fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
   frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
   robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  dog: { id: "dog", title: "Good Boy", style: "Companion · Pack", start: "fetch", hp: 105, speed: 1.08, perk: "Best friend: a loyal hound fights beside you all night", drawback: "-10% damage", mods: { damage: -0.1 } },
   human: { id: "human", title: "Alley Shade", style: "Assassin · Marks", start: "knives", hp: 80, speed: 1.12, perk: "Backstab: +15% crit chance, crits deal x2.5", drawback: "-20 max health", mods: { crit: 0.15 } },
   dragon: { id: "dragon", title: "Wyrm", style: "Breath · Elementalist", start: "breath", hp: 115, speed: 1, perk: "Hoard: +25% caps from pickups, +10% luck", drawback: "Short breath range early on", mods: { luck: 0.1 } },
   zombie: { id: "zombie", title: "Grave Shift", style: "Necromancer · Ghost Army", start: "lantern", hp: 110, speed: 0.9, perk: "Soul Harvest: every ghost that rises heals you 1", drawback: "-10% speed", mods: {} },
