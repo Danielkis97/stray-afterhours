@@ -384,3 +384,39 @@ test("death loses unsecured run loot", async ({ page }) => {
   await expect(page.locator("#overlay")).toContainText("UNSECURED LOOT LOST", { timeout: 5_000 });
   expect(await stashCount(page)).toBe(before);
 });
+
+test("undercity town: merchant, contract board and statues work", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  // Give the profile caps and a finished contract, then reload so the app reads them.
+  await page.evaluate(() => {
+    const key = "stray-night-profile-v3", p = JSON.parse(localStorage.getItem(key)!);
+    p.caps = 5000; p.town = { day: new Date().toISOString().slice(0, 10), bought: [], done: [0], claimed: [] };
+    localStorage.setItem(key, JSON.stringify(p));
+  });
+  await page.reload();
+  await expect(page.locator("#hub-map")).toBeVisible({ timeout: 15_000 });
+  type H = { x: number; y: number; selected: string; stations: { id: string; x: number; y: number; species?: string }[] };
+  const go = (id: string, sp?: string) => page.evaluate(([id, sp]) => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === id && (!sp || q.species === sp))!; h.x = s.x; h.y = s.y + 12; }, [id, sp] as const);
+  const stash = () => page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!) as { stash: unknown[]; caps: number });
+  // Merchant: buy the first offer.
+  const before = await stash();
+  await go("merchant"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  await page.click('[data-buy="0"]');
+  const after = await stash();
+  expect(after.stash.length).toBe(before.stash.length + 1);
+  expect(after.caps).toBeLessThan(before.caps);
+  await page.click("#shop-close");
+  // Contract board: claim the finished contract.
+  await go("board"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  await page.click('[data-claim="0"]');
+  expect((await stash()).caps).toBeGreaterThan(after.caps);
+  await page.click("#contracts-close");
+  // Statue: walk up to the dragon and pick it.
+  await go("statue", "dragon"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  expect(await page.evaluate(() => (window.__night as unknown as { hub: H }).hub.selected)).toBe("dragon");
+  expect(errors).toEqual([]);
+});

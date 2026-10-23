@@ -338,3 +338,18 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; background: #1a1c28; }
 #class-info .kit { display: grid; gap: 2px; margin: 6px 0; font-size: 11px; color: var(--muted); }
 #class-info .kit b { color: var(--gold); font-weight: 600; margin-right: 4px; }
+
+/* Undercity world */
+.hub-map { position: absolute; right: 14px; bottom: 14px; padding: 6px; display: grid; gap: 4px; pointer-events: none; }
+.hub-map canvas { width: 180px; height: 132px; image-rendering: pixelated; display: block; }
+.hub-map b { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--gold); text-align: center; }
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
+.shop .offer { display: grid; gap: 6px; }
+.shop .offer.sold { opacity: .45; }
+.contracts { display: grid; gap: 8px; margin: 12px 0; }
+.contract { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid #3a3e5c; background: #12131f; }
+.contract b { color: var(--gold); }
+.contract.done { border-color: var(--gold); }
+.contract.claimed { opacity: .5; }
+@media (max-width: 640px) { .hub-map { display: none; } }
+.shop .btn:disabled, .contract .btn:disabled { filter: grayscale(1); opacity: .45; cursor: not-allowed; }

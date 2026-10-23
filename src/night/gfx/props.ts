@@ -226,6 +226,89 @@ function paint(kind: PropKind, v: number): Sprite {
       p.rect(2, 2, 32, 2, "#3a3448");
       return sprite(p, 18, 28);
     }
+    case "neon": {
+      // A neon sign on a pole: a cat, a cup or an arrow.
+      const p = new Pix(30, 46);
+      const col = ["#ff4fd8", "#5af0ff", "#ffd25c", "#7ee08a"][v % 4];
+      p.ellipse(15, 44, 6, 2, "#00000055"); p.rect(14, 20, 2, 24, "#3a3f4c");
+      p.rect(2, 2, 26, 18, "#16121f"); p.rect(3, 3, 24, 16, "#221c30");
+      if (v % 3 === 0) { p.poly([[8, 16], [8, 7], [11, 10], [19, 10], [22, 7], [22, 16]], col); p.rect(11, 12, 2, 1, "#16121f"); p.rect(17, 12, 2, 1, "#16121f"); }
+      else if (v % 3 === 1) { p.rect(9, 8, 10, 8, col); p.rect(19, 10, 3, 3, col); p.rect(10, 9, 8, 6, "#221c30"); p.line(12, 5, 13, 7, col); p.line(15, 5, 16, 7, col); }
+      else { p.poly([[6, 9], [16, 9], [16, 5], [24, 11], [16, 17], [16, 13], [6, 13]], col); }
+      return sprite(p, 15, 44);
+    }
+    case "billboard": {
+      const p = new Pix(40, 44);
+      p.ellipse(20, 42, 14, 2, "#00000055"); p.rect(8, 22, 2, 20, "#3a3f4c"); p.rect(30, 22, 2, 20, "#3a3f4c");
+      p.rect(1, 2, 38, 22, "#16121f"); p.rect(2, 3, 36, 20, ["#2a3a6a", "#5a2a4a", "#2a5a4a", "#4a3a2a"][v % 4]);
+      p.rect(5, 6, 14, 3, "#ffd25c"); p.rect(5, 11, 22, 2, "#e8e4dc"); p.rect(5, 15, 18, 2, "#e8e4dc"); p.disc(31, 13, 5, "#ff6a5a"); p.disc(31, 13, 3, "#ffd0c0");
+      return sprite(p, 20, 42);
+    }
+    case "bollard": {
+      const p = new Pix(8, 14);
+      p.ellipse(4, 12, 3, 1, "#00000055"); p.rect(2, 3, 4, 10, "#3a3f4c"); p.rect(1, 1, 6, 3, "#5a6070"); p.hline(2, 6, 4, "#e8c040");
+      return sprite(p, 4, 12);
+    }
+    case "lantern_string": {
+      // Two posts with a sagging string of paper lanterns.
+      const p = new Pix(52, 40);
+      p.rect(1, 6, 2, 34, "#3a2e2a"); p.rect(49, 6, 2, 34, "#3a2e2a");
+      for (let i = 0; i <= 24; i++) { const x = 2 + i * 2, y = 7 + Math.round(Math.sin((i / 24) * Math.PI) * 6); p.set(x, y, "#2a2030"); }
+      const cols = ["#ff6a3a", "#ffd25c", "#ff4fd8", "#ff9a4a", "#ffd25c"];
+      for (let k = 0; k < 5; k++) { const x = 8 + k * 9, y = 9 + Math.round(Math.sin(((x - 2) / 48) * Math.PI) * 6); p.vline(x, y, 2, "#2a2030"); p.ellipse(x, y + 4, 2, 3, cols[(k + v) % 5]); p.set(x, y + 3, "#fff0c0"); }
+      return sprite(p, 26, 39);
+    }
+    case "statue": {
+      // Stone plinth; the species figure is drawn on top by the hub.
+      const p = new Pix(30, 22);
+      p.ellipse(15, 20, 14, 2, "#00000066");
+      p.rect(3, 10, 24, 10, "#6a6e80"); p.rect(3, 10, 24, 2, "#9aa0b4"); p.rect(5, 6, 20, 5, "#7a7e92"); p.hline(5, 6, 20, "#b0b6c8");
+      p.rect(9, 13, 12, 4, "#c8a04a"); p.hline(9, 13, 12, "#ffd27a");
+      return sprite(p, 15, 20);
+    }
+    case "gate": {
+      // A sealed arch to a mode that is not open yet: chains and a padlock.
+      const p = new Pix(60, 62);
+      const glow = v === 1 ? "#ff6a5a" : "#8a4aff";
+      p.ellipse(30, 59, 26, 3, "#00000066");
+      p.rect(4, 12, 10, 47, "#3a3448"); p.rect(46, 12, 10, 47, "#3a3448"); p.rect(4, 6, 52, 10, "#4a4258"); p.hline(4, 6, 52, "#6a6280");
+      p.rect(14, 16, 32, 43, "#0e0c16"); p.rect(16, 18, 28, 39, v === 1 ? "#2a0e14" : "#140a2a");
+      for (let i = 0; i < 6; i++) { p.line(14, 20 + i * 6, 46, 26 + i * 6, "#8a8aa0"); p.line(46, 20 + i * 6, 14, 26 + i * 6, "#6a6a80"); }
+      p.rect(26, 34, 8, 8, "#c8a04a"); p.rect(28, 30, 4, 5, "#00000000"); p.line(27, 34, 27, 30, "#c8a04a"); p.line(32, 34, 32, 30, "#c8a04a"); p.hline(27, 30, 6, "#c8a04a"); p.set(30, 37, "#16121f");
+      p.hline(8, 9, 44, glow); p.set(9, 13, glow); p.set(50, 13, glow);
+      return sprite(p, 30, 59);
+    }
+    case "fountain": {
+      const p = new Pix(52, 34);
+      p.ellipse(26, 30, 25, 4, "#00000066");
+      p.ellipse(26, 24, 24, 8, "#5a6070"); p.ellipse(26, 23, 21, 6, "#3a7ad8"); p.ellipse(26, 22, 17, 4, "#6ab4ff");
+      p.rect(23, 6, 6, 17, "#7a7e92"); p.rect(19, 4, 14, 3, "#9aa0b4");
+      p.line(26, 3, 18, 14, "#bff0ff"); p.line(26, 3, 34, 14, "#bff0ff"); p.vline(26, 0, 4, "#e8faff");
+      p.set(16, 20, "#ffffff"); p.set(35, 22, "#ffffff"); p.set(24, 25, "#ffffff");
+      return sprite(p, 26, 30);
+    }
+    case "merchant": {
+      // A covered gear stall with a hanging sign and stacked goods.
+      const p = new Pix(44, 40);
+      p.ellipse(22, 37, 20, 3, "#00000066");
+      p.rect(3, 14, 2, 22, "#3a2e2a"); p.rect(39, 14, 2, 22, "#3a2e2a");
+      for (let i = 0; i < 8; i++) p.rect(1 + i * 5, 8, 5, 8, i % 2 ? "#e8c04a" : "#6a4ab0");
+      p.hline(1, 8, 42, "#ffe08a");
+      p.rect(4, 24, 36, 12, "#7a5a3a"); p.hline(4, 24, 36, "#a07a52");
+      p.rect(8, 18, 8, 6, "#5a6070"); p.rect(18, 19, 7, 5, "#c84a4a"); p.rect(27, 17, 9, 7, "#3a8a6a"); p.set(31, 19, "#ffd25c");
+      p.rect(14, 0, 16, 7, "#2a2030"); p.hline(16, 3, 12, "#ffd25c");
+      return sprite(p, 22, 37);
+    }
+    case "fishing": {
+      // End of the pier: a post, a rod over the water and a bucket.
+      const p = new Pix(36, 40);
+      p.ellipse(16, 37, 14, 2, "#00000055");
+      p.rect(2, 28, 28, 8, "#7a5a3a"); for (let i = 0; i < 6; i++) p.vline(4 + i * 5, 28, 8, "#5a4028");
+      p.rect(4, 14, 3, 15, "#5a4028");
+      p.line(6, 18, 33, 2, "#c8a070"); p.line(33, 2, 34, 22, "#e8e4dc"); p.disc(34, 23, 1, "#e84a5a");
+      p.rect(18, 22, 7, 7, "#6a7290"); p.hline(18, 22, 7, "#9aa0b4"); p.set(21, 24, "#5ac0ff");
+      return sprite(p, 16, 37);
+    }
     default: {
       const p = new Pix(8, 8);
       p.rect(0, 0, 8, 8, "#ff00ff");

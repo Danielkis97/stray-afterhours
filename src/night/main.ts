@@ -15,6 +15,8 @@ import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
 import { RunView } from "./game/render";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
+import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
+import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
 import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
@@ -84,6 +86,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small>THE UNDERCITY · LOCAL</small></span></div>
   <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
+  <div class="hub-map frame"><canvas id="hub-map" width="180" height="132"></canvas><b id="hub-quarter"></b></div>
   <div class="hub-help"><kbd>WASD</kbd> walk · <kbd>E</kbd> use station</div>
 </section>
 <div class="overlay hidden" id="overlay"></div>`;
@@ -205,6 +208,8 @@ function endRun() {
   profile = loadProfile();
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
+  const done = recordContracts(profile, { wave: run.wave + 1, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
+  if (done.length) setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300);
   if (secured) {
     for (const it of run.found) { it.state = "stash"; profile.stash.push(it); }
     for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
@@ -237,6 +242,7 @@ function enterHub(arrive = false) {
   if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); return; }
   if (!hub) hub = new Hub(ch.appearance);
   hub.look = ch.appearance;
+  syncHub();
   renderer.setMap(hub.map);
   if (arrive) { hub.arriveAtPortal(); toast("BACK IN THE UNDERCITY"); }
   showcase = null;
@@ -255,11 +261,65 @@ function enterPrep() {
   renderPicks();
   renderClass();
 }
-function useStation(id: string) {
-  if (id === "portal" || id === "board") enterPrep();
-  else if (id === "locker") openStash();
-  else if (id === "mirror") openCharacter(false);
-  else toast("THE WORKSHOP OPENS SOON");
+function useStation(s: Station) {
+  if (s.id === "portal") enterPrep();
+  else if (s.id === "locker") openStash();
+  else if (s.id === "mirror") openCharacter(false);
+  else if (s.id === "merchant") openShop();
+  else if (s.id === "board") openContracts();
+  else if (s.id === "statue") pickStatue(s.species as ClassId);
+  else toast(`${s.label.toUpperCase()} OPENS SOON`);
+}
+// Statues in the Hall of Strays pick the character you play.
+function pickStatue(sp: ClassId) {
+  if (!isUnlocked(profile, sp, nftSpecies())) { const u = UNLOCKS[sp]; toast(`LOCKED · ${u ? u.goal.toUpperCase() : "OWN THIS STRAY AS AN NFT"}`); return; }
+  classId = sp;
+  syncHub();
+  renderPicks(); renderClass();
+  toast(`YOU ARE NOW ${CLASSES[sp].title.toUpperCase()}`, true);
+}
+function syncHub() {
+  if (!hub) return;
+  hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c, nftSpecies())));
+  hub.selected = classId;
+}
+function openShop() {
+  profile = loadProfile();
+  const offers = shopStock(profile);
+  overlay(`<div style="max-width:820px"><div class="eyebrow">LANTERN MARKET · TODAY'S STOCK · NEW GEAR EVERY DAY</div><h2>The Merchant</h2>
+    <div class="shop">${offers.map((o, i) => `<div class="offer ${o.sold ? "sold" : ""}">${itemHtml(o.item)}<button class="btn ${o.sold ? "" : "primary"}" data-buy="${i}" ${o.sold || profile.caps < o.price ? "disabled" : ""}>${o.sold ? "Sold" : `Buy · ${o.price} caps`}</button></div>`).join("")}</div>
+    <p class="fine">You have ${profile.caps} caps. Bought gear goes straight into your bank locker. Local playtest economy; nothing here is worth real money.</p>
+    <div class="modal-actions"><button class="btn" id="shop-close">Leave</button></div></div>`, "stash");
+  document.querySelectorAll<HTMLButtonElement>("[data-buy]").forEach((b) => (b.onclick = () => { if (buyOffer(profile, Number(b.dataset.buy))) { saveProfile(profile); toast("BOUGHT · IN YOUR LOCKER"); renderLockerBadge(); openShop(); } }));
+  $("shop-close").onclick = closeOverlay;
+}
+function openContracts() {
+  profile = loadProfile();
+  const list = contractState(profile);
+  overlay(`<div style="max-width:640px"><div class="eyebrow">WORKSHOP ROW · DAILY CONTRACTS · RESET AT MIDNIGHT UTC</div><h2>Contract Board</h2>
+    <div class="contracts">${list.map((c, i) => `<div class="contract ${c.claimed ? "claimed" : c.done ? "done" : ""}"><span>${esc(c.text)}</span><b>${c.reward} caps</b><button class="btn ${c.done && !c.claimed ? "primary" : ""}" data-claim="${i}" ${c.done && !c.claimed ? "" : "disabled"}>${c.claimed ? "Claimed" : c.done ? "Claim" : "Open"}</button></div>`).join("")}</div>
+    <p class="fine">Contracts complete at the end of a run, whether you extract or not (except the extraction contract).</p>
+    <div class="modal-actions"><button class="btn" id="contracts-close">Leave</button></div></div>`, "stash");
+  document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
+  $("contracts-close").onclick = closeOverlay;
+}
+// Undercity minimap: the quarters, the stations and you.
+let hubMapT = 0;
+function drawHubMap(now: number) {
+  if (!hub || now - hubMapT < 120) return;
+  hubMapT = now;
+  const c = $<HTMLCanvasElement>("hub-map").getContext("2d")!;
+  const k = 180 / (HUB_W * TILE), ox = HUB_X0 * TILE, oy = HUB_Y0 * TILE;
+  c.clearRect(0, 0, 180, 132);
+  c.fillStyle = "#0b0c16"; c.fillRect(0, 0, 180, 132);
+  for (const q of QUARTERS) { c.fillStyle = q.color + "33"; c.fillRect(q.x * TILE * k, q.y * TILE * k, q.w * TILE * k, q.h * TILE * k); }
+  c.fillStyle = "#3a7ad855"; c.fillRect(0, 65 * TILE * k, 180, 6 * TILE * k);
+  for (const s of hub.stations) { c.fillStyle = s.id === "portal" ? "#c39bff" : s.id === "statue" ? "#ffd25c" : s.soon ? "#5a5a70" : "#e8e4dc"; c.fillRect(Math.round((s.x - ox) * k) - 1, Math.round((s.y - oy) * k) - 1, s.id === "statue" ? 2 : 3, s.id === "statue" ? 2 : 3); }
+  for (const n of hub.npcs) { c.fillStyle = "#8a8aa0"; c.fillRect(Math.round((n.x - ox) * k), Math.round((n.y - oy) * k), 1, 1); }
+  c.fillStyle = "#5af0a0"; c.fillRect(Math.round((hub.x - ox) * k) - 2, Math.round((hub.y - oy) * k) - 2, 4, 4);
+  const tx = (hub.x - ox) / TILE, ty = (hub.y - oy) / TILE;
+  const q = QUARTERS.find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
+  $("hub-quarter").textContent = q ? q.name : "UNDERCITY STREETS";
 }
 
 function onEvent(kind: string, text: string, data?: unknown) {
@@ -642,7 +702,7 @@ addEventListener("keydown", (e) => {
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
   if (k === "e" && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
-  if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near.id);
+  if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near);
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 
@@ -679,9 +739,13 @@ function frame(now: number) {
   } else if (hub && (scene === "hub" || scene === "prep")) {
     if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
     hub.draw(renderer, dt);
+    drawHubMap(now);
     const pr = $("hub-prompt");
     pr.classList.toggle("hidden", !hub.near || scene !== "hub");
-    if (hub.near) pr.innerHTML = `<kbd>E</kbd> ${hub.near.prompt}`;
+    if (hub.near) {
+      const s = hub.near, sp = s.species as ClassId;
+      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd>E</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd>E</kbd> ${s.prompt}`;
+    }
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {
     showcase.t += dt;
@@ -705,5 +769,5 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   if (!activeCharacter(profile)) openCharacter(true);
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, startRun, ENEMIES, input, replayCheck };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, ENEMIES, input, replayCheck };
 })();

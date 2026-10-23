@@ -4,6 +4,7 @@ import type { Item } from "./types";
 import { ITEM_DEF_VERSION, defIdFor, guessDefId } from "../data/items";
 import type { Species } from "../../model";
 import type { Appearance } from "../gfx/avatar";
+import type { TownState } from "./town";
 
 // A player-made avatar. Appearance only; the combat class is chosen per run.
 export type Character = { id: string; name: string; appearance: Appearance; created: number };
@@ -78,6 +79,7 @@ export type Profile = {
   characters: Character[];
   activeCharacter: string | null;
   unseen: number; // items secured since the locker was last opened
+  town?: TownState; // today's merchant purchases and contracts
 };
 
 // ---------------------------------------------------------------- unlocks

@@ -111,7 +111,7 @@ export type Item = {
   id: string;
   defId: string;
   defVersion: number;
-  origin: { mode: "nightshift"; seed: number; wave: number } | null;
+  origin: { mode: "nightshift"; seed: number; wave: number } | { mode: "shop"; day: string } | null;
   state: ItemState;
   slot: Slot;
   name: string;
