@@ -88,6 +88,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   frog: { goal: "Defeat Big Cheese, the Rat King", cost: 900, done: (p) => p.bosses.includes("ratking") },
   bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
   robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
+  dragon: { goal: "Reach wave 20", cost: 3000, done: (p) => p.bestWave >= 20 },
   zombie: { goal: "Defeat Chairman Fatcat", cost: 2200, done: (p) => p.bosses.includes("fatcat") },
   bull: { goal: "Defeat 3000 enemies in total", cost: 1800, done: (p) => p.kills >= 3000 },
   alien: { goal: "Reach wave 15", cost: 2000, done: (p) => p.bestWave >= 15 },

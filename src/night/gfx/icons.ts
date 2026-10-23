@@ -98,6 +98,10 @@ export function icon(index: number): string {
       p.vline(12, 1, 4, "#3a3a44"); p.rect(6, 5, 13, 15, "#3a3a44"); p.rect(8, 7, 9, 11, "#8cf05a"); p.ball(12, 13, 3, 4, "#c8ff9a", "#ffffff", "#5ad83a"); p.hline(6, 19, 13, "#5a5a66"); break;
     case 45: // grave hands
       p.rect(2, 19, 20, 4, "#4a3a2a"); for (const x of [5, 12, 18]) { p.rect(x - 2, 9, 4, 11, "#8ab07a"); p.vline(x - 2, 5, 4, "#8ab07a"); p.vline(x, 4, 5, "#8ab07a"); p.vline(x + 1, 6, 3, "#8ab07a"); } break;
+    case 46: // dragon breath: a cone in four element colours
+      p.poly([[2, 12], [22, 2], [22, 22]], "#ff7a3a"); p.poly([[2, 12], [22, 7], [22, 17]], "#7ad8ff"); p.poly([[2, 12], [22, 10], [22, 14]], "#fff0a0"); p.disc(3, 12, 3, "#4ab0a0"); break;
+    case 47: // wing gust: a bat wing and wind lines
+      p.poly([[3, 20], [12, 4], [14, 12], [18, 6], [21, 20]], "#2a7a70"); p.line(12, 4, 12, 20, "#8ae0d0"); p.line(1, 22, 9, 22, "#d8f0ff"); p.line(14, 23, 23, 23, "#d8f0ff"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);

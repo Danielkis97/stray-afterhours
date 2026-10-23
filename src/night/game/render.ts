@@ -84,7 +84,7 @@ export class RunView {
       }
       if (z.kind === "fire" || z.kind === "lava") {
         // Fire sits on a soft scorched glow instead of a hard disc. Skipped trail segments draw nothing.
-        if (z.r < 16 && Math.floor(z.x * 7 + z.y * 13) % 2) continue;
+        if (z.lv !== undefined && z.r < 16 && Math.floor(z.x * 7 + z.y * 13) % 2) continue;
         c.globalAlpha = (z.r < 16 ? 0.3 : 0.5) * fade;
         c.drawImage(r.glow(col, 32), X(z.x - z.r * 1.1), Y(z.y - z.r * 0.8), z.r * 2.2, z.r * 1.6);
         c.globalAlpha = 1;
@@ -107,7 +107,7 @@ export class RunView {
         // zone and more flames; strong zones get one tall blaze in the middle. Small trail
         // segments overlap heavily, so only every other one draws a flame.
         const kind = z.evo ? "hell" : "fire", lv = z.lv ?? 1;
-        if (z.r < 16 && seedBase % 2) continue;
+        if (z.lv !== undefined && z.r < 16 && seedBase % 2) continue;
         const n = Math.max(1, Math.min(12, Math.round((z.r * z.r) / 90)));
         const spots: { x: number; y: number; d: number; i: number }[] = [];
         for (let i = 0; i < n; i++) {
@@ -292,6 +292,21 @@ export class RunView {
           c.globalAlpha = 1;
         }
         c.drawImage(ufoSprite(Math.floor(this.t * 6)), X(ux), Y(uy));
+      }
+      if ((sk.id === "breath") && run.time - (sk.data[1] ?? -9) < 0.16) {
+        // The breath cone itself: a bright fan in the element colour with a white-hot core.
+        const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
+        const col = sk.evo || sk.level >= 7 ? `hsl(${(this.t * 400) % 360} 100% 65%)` : ELEMENT_COLOR[["fire", "frost", "volt", "toxic"][Math.floor(run.time / 2.5) % 4] as "fire"];
+        const ox = X(run.px + Math.cos(sk.data[0]) * 8), oy = Y(run.py - 16 + Math.sin(sk.data[0]) * 4 - run.lift * 80), R = sk.data[2], arc = sk.data[3];
+        c.globalCompositeOperation = "lighter";
+        for (const off of cones) {
+          const a = sk.data[0] + off, flick = 0.9 + Math.random() * 0.2;
+          c.globalAlpha = 0.35; c.fillStyle = col;
+          c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, R * flick, a - arc / 2, a + arc / 2); c.closePath(); c.fill();
+          c.globalAlpha = 0.45; c.fillStyle = "#ffffff";
+          c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, R * 0.55 * flick, a - arc / 5, a + arc / 5); c.closePath(); c.fill();
+        }
+        c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
       }
       if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
@@ -649,9 +664,9 @@ export class RunView {
     const frames = atlas.frames[anim];
     const fps = anim === "run" ? 12 : anim === "cast" ? 14 : 5;
     const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[Math.floor(run.animT * fps) % frames.length];
-    const x = Math.round(run.px - r.ox), y = Math.round(run.py - r.oy);
+    const x = Math.round(run.px - r.ox), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     c.fillStyle = "#0b0c1688";
-    ellipse(c, x, y, 8, 3);
+    ellipse(c, x, y0, 8 * (1 - run.lift * 0.5), 3 * (1 - run.lift * 0.5));
     if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
     c.save();
     c.translate(x, y - FOOT_Y);

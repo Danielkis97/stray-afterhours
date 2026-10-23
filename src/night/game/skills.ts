@@ -1,4 +1,4 @@
-import { SKILLS, ELEMENT_COLOR, type SkillId } from "../data/content";
+import { SKILLS, ELEMENT_COLOR, type Element, type SkillId } from "../data/content";
 import type { Run } from "./run";
 import type { Enemy, OwnedSkill, Shot } from "./types";
 
@@ -22,6 +22,33 @@ const toward = (run: Run, e: Enemy) => {
   const dx = e.x - run.px, dy = e.y - e.r - (run.py - 14), d = Math.hypot(dx, dy) || 1;
   return { x: dx / d, y: dy / d };
 };
+
+// Dragon breath: a cone that damages every tick with the current element (or all of them).
+const BREATH: Element[] = ["fire", "frost", "volt", "toxic"];
+function breathCone(run: Run, ang: number, range: number, arc: number, dmg: number, prism: boolean) {
+  const el = BREATH[Math.floor(run.time / 2.5) % 4];
+  const ox = run.px + Math.cos(ang) * 8, oy = run.py - 16 + Math.sin(ang) * 4;
+  run.eachEnemyNear(ox, oy, range + 30, (e) => {
+    const dx = e.x - ox, dy = e.y - e.r - oy, d = Math.hypot(dx, dy);
+    if (d > range + e.r) return;
+    let diff = Math.atan2(dy, dx) - ang;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > arc / 2 + 0.1) return;
+    const hit: Element = prism ? (e.shield ? e.shield.el : "fire") : el;
+    run.dealDamage(e, dmg, hit, {
+      noCrit: false, quiet: false, knock: 12, kx: dx / (d || 1), ky: dy / (d || 1),
+      burn: prism || hit === "fire" ? dmg * 0.3 : 0, slow: prism || hit === "frost" ? 0.35 : 0, slowT: 0.8,
+      stun: prism || hit === "volt" ? 0.06 : 0, poison: prism || hit === "toxic" ? dmg * 0.3 : 0,
+    });
+  });
+  // Crisp embers blown down the cone (the cone shape itself is drawn by the renderer).
+  if (run.particles.length < 820) for (let k = 0; k < 5; k++) {
+    const a = ang + (Math.random() - 0.5) * arc, sp = range * (2.4 + Math.random());
+    const col = prism ? ELEMENT_COLOR[BREATH[Math.floor(Math.random() * 4)]] : ELEMENT_COLOR[el];
+    run.particles.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.22, max: 0.22, color: k % 2 ? "#ffffff" : col, size: 1 + (k % 2), kind: "ember" });
+  }
+}
 
 // Brawler punch: a short cone with impact stars instead of a blade crescent.
 function punch(run: Run, ang: number, range: number, arc: number, dmg: number, knock: number, big: boolean) {
@@ -207,6 +234,31 @@ export function updateSkills(run: Run, dt: number) {
           shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
         }
         run.sound?.play("shot");
+        break;
+      }
+      // ---- dragon
+      case "breath": {
+        const range = (64 + s.level * 8) * st.area * (evo ? 1.15 : 1);
+        const target = run.nearest(px, py, range + 16);
+        if (!target || s.cd > 0) break;
+        s.cd = def.cooldown * st.haste;
+        const t = toward(run, target), ang = Math.atan2(t.y, t.x);
+        run.face = t.x >= 0 ? 1 : -1;
+        run.castT = 0.15;
+        const arc = (evo ? 1.1 : 0.75) + s.level * 0.04;
+        breathCone(run, ang, range, arc, dmg, evo);
+        s.data[0] = ang; s.data[1] = run.time; s.data[2] = range; s.data[3] = arc;
+        break;
+      }
+      case "wingbeat": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 110)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const R = (100 + s.level * 12) * st.area;
+        run.ring(run.px, run.py - 4, R, 440, dmg, null, "#d8f0ff", { knock: 360, width: 7, big: evo });
+        for (const sh of run.shots) if (sh.hostile && Math.hypot(sh.x - run.px, sh.y - run.py) < R) { sh.life = 0; run.burst(sh.x, sh.y, "#d8f0ff", 3, 60, "spark"); }
+        if (evo) for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + s.t; const w = shot(run, "wave", run.px, run.py - 14, Math.cos(a), Math.sin(a), 200, dmg * 1.2, null, { pierce: 999, r: 12, life: 1.1 }); w.evo = true; }
+        run.sound?.play("throw");
         break;
       }
       // ---- zombie
@@ -711,6 +763,19 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "breath": {
+      // Elder Wyrm: three prismatic cones.
+      const range = 140 * st.area;
+      const target = run.nearest(px, py, range + 16);
+      if (!target || s.cd > 0) return true;
+      s.cd = 0.12 * st.haste;
+      const t = toward(run, target), ang = Math.atan2(t.y, t.x);
+      run.face = t.x >= 0 ? 1 : -1;
+      run.castT = 0.15;
+      for (const off of [-0.75, 0, 0.75]) breathCone(run, ang + off, range, 1.0, dmg, true);
+      s.data[0] = ang; s.data[1] = run.time; s.data[2] = range; s.data[3] = 1.0;
       return true;
     }
     case "lantern": {

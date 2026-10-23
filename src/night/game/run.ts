@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.15.0";
+export const CONTENT_VERSION = "ns-0.16.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -143,6 +143,8 @@ export class Run {
   // Grave Shift ghosts and the kinds of recent kills they can be raised as.
   allies: Ally[] = [];
   recentKills: EnemyKind[] = [];
+  // Wyrm: height above the street during Inferno Dive, 0..1 (drawn only).
+  lift = 0;
   // Brawler rage 0..1: builds from hits taken and low health, boosts damage and lifesteal.
   rage = 0;
   combo = 0;
@@ -214,7 +216,7 @@ export class Run {
       haste: Math.max(0.35, 1 - p("haste") * 0.08 - this.gearStat("haste") - this.bless.haste) * a("overclock", 0.75),
       area: (1 + p("reach") * 0.1 + this.gearStat("area") + (m.area ?? 0) + this.bless.area) * a("minibombs", 0.9),
       pickup: 34 * (1 + p("magnet") * 0.3 + this.gearStat("pickup") + (m.pickup ?? 0)) * a("magnetar", 2.5),
-      luck: p("luck") * 0.1 + this.gearStat("luck") + this.bless.luck,
+      luck: p("luck") * 0.1 + this.gearStat("luck") + this.bless.luck + (m.luck ?? 0),
       armor: p("armor") + this.gearStat("armor") + (m.armor ?? 0) + this.bless.armor,
       regen: this.cls.mods.noRegen || this.has("vampire") ? 0 : p("regen") * 0.4 + this.gearStat("regen"),
       crit: 0.05 + this.gearStat("crit") + (m.crit ?? 0) + p("luck") * 0.02 + a("lucky", 0.15, 0),
@@ -1285,7 +1287,7 @@ export class Run {
     switch (p.kind) {
       case "xp": this.gainXp(p.v); this.sound?.play("gem"); break;
       case "heal": this.heal(this.has("vampire") ? p.v / 2 : p.v); this.burst(this.px, this.py - 14, "#7ee08a", 8, 50); this.sound?.play("gem"); break;
-      case "caps": this.caps += p.v; this.sound?.play("coin"); break;
+      case "caps": this.caps += this.classId === "dragon" ? Math.round(p.v * 1.25 + 0.25) : p.v; this.sound?.play("coin"); break;
       case "key": this.keys++; this.sound?.play("key"); this.onEvent("toast", "SHRINE KEY FOUND"); break;
       case "magnet": for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; this.sound?.play("level"); break;
       case "bomb":

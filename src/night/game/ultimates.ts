@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  dragon: { name: "Inferno Dive", color: "#ff8a3a", duration: 1.6, blurb: "Take to the sky, then crash down in a firestorm that leaves the street burning." },
   zombie: { name: "Night of the Dead", color: "#8cf05a", duration: 3, blurb: "Two dozen of tonight's dead claw out of the street and fight for you." },
   bull: { name: "Frenzy", color: "#ff3a3a", duration: 6, blurb: "Six seconds unstoppable: full rage, faster feet, and every punch is a shockwave." },
   alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
@@ -76,6 +77,10 @@ export function startUltimate(run: Run) {
       quake(0, 260, 0.9); quake(0.45, 300, 0.9); quake(0.9, 340, 0.9); quake(1.5, 420, 1.6);
       break;
     }
+    case "dragon":
+      run.iframes = def.duration + 0.4;
+      run.lift = 0;
+      break;
     case "zombie":
       // Raise the night's dead in a ring around you; they burst when they fade.
       for (let i = 0; i < 24; i++) {
@@ -128,6 +133,20 @@ export function updateUltimate(run: Run, dt: number) {
   if (run.particles.length < 800) {
     const a = run.time * 9;
     run.particles.push({ x: run.px + Math.cos(a) * 16, y: run.py - 12 + Math.sin(a) * 8, vx: 0, vy: -20, life: 0.4, max: 0.4, color: def.color, size: 1, kind: "glow" });
+  }
+  if (run.classId === "dragon") {
+    // Climb for 0.7 s, dive for 0.35 s, then the impact.
+    const el = def.duration - run.ultT;
+    run.lift = el < 0.7 ? el / 0.7 : Math.max(0, 1 - (el - 0.7) / 0.35);
+    if (el >= 1.05 && run.ultAcc > -50) {
+      run.ultAcc = -99;
+      blast(run, run.px, run.py, 170, 3, "fire", { burn: run.ultBase * 0.4, stun: 0.6 });
+      run.ring(run.px, run.py - 4, 260, 420, run.ultBase, "fire", "#ff8a3a", { knock: 300, width: 14, big: true });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; run.zones.push({ kind: "lava", x: run.px + Math.cos(a) * 90, y: run.py + Math.sin(a) * 65, r: 34, dps: run.ultBase * 0.3, el: "fire", t: 0, life: 4, tick: 0, hostile: false, evo: true, lv: 6 }); }
+      run.ultFlash = 0.8; run.shake = 1; run.hitStop = Math.max(run.hitStop, 0.25);
+      run.sound?.play("boom");
+    }
+    return;
   }
   if (run.ultAcc > 0) return;
   switch (run.classId) {
