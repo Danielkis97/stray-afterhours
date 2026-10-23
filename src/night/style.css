@@ -353,3 +353,9 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .contract.claimed { opacity: .5; }
 @media (max-width: 640px) { .hub-map { display: none; } }
 .shop .btn:disabled, .contract .btn:disabled { filter: grayscale(1); opacity: .45; cursor: not-allowed; }
+.hub-map { pointer-events: auto !important; cursor: pointer; }
+.npc-head { display: flex; gap: 12px; align-items: center; margin: 6px 0 4px; padding: 8px 10px; border: 1px solid #3a3e5c; background: #12131f; }
+.npc-head img { width: 54px; height: 60px; }
+.npc-head b { display: block; color: var(--gold); font-size: 15px; }
+.npc-head small { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--muted); }
+.npc-head q { display: block; margin-top: 4px; font-style: italic; color: #e8e4dc; }

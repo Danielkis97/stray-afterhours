@@ -9,16 +9,18 @@ export class FlowField {
   private queue = new Int32Array(MAP_W * MAP_H);
   ox = 0;
   oy = 0;
-  constructor(map: CityMap) {
+  // Enemies search a window around the player; the Undercity uses a larger one for fast travel.
+  constructor(map: CityMap, private radius = RADIUS) {
     for (let i = 0; i < map.tiles.length; i++) this.walk[i] = isSolidTile(map.tiles[i]) ? 0 : 1;
     this.dist.fill(65535);
   }
   update(px: number, py: number) {
     const sx = Math.floor(px / TILE), sy = Math.floor(py / TILE);
-    const x0 = Math.max(0, sx - RADIUS), x1 = Math.min(MAP_W - 1, sx + RADIUS), y0 = Math.max(0, sy - RADIUS), y1 = Math.min(MAP_H - 1, sy + RADIUS);
+    const R = this.radius;
+    const x0 = Math.max(0, sx - R), x1 = Math.min(MAP_W - 1, sx + R), y0 = Math.max(0, sy - R), y1 = Math.min(MAP_H - 1, sy + R);
     // Only clear the window we are about to refill.
-    for (let y = Math.max(0, this.oy - RADIUS - 1); y <= Math.min(MAP_H - 1, this.oy + RADIUS + 1); y++)
-      this.dist.fill(65535, y * MAP_W + Math.max(0, this.ox - RADIUS - 1), y * MAP_W + Math.min(MAP_W, this.ox + RADIUS + 2));
+    for (let y = Math.max(0, this.oy - R - 1); y <= Math.min(MAP_H - 1, this.oy + R + 1); y++)
+      this.dist.fill(65535, y * MAP_W + Math.max(0, this.ox - R - 1), y * MAP_W + Math.min(MAP_W, this.ox + R + 2));
     this.ox = sx;
     this.oy = sy;
     if (sx < 0 || sy < 0 || sx >= MAP_W || sy >= MAP_H) return;

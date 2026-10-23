@@ -420,3 +420,22 @@ test("undercity town: merchant, contract board and statues work", async ({ page 
   expect(await page.evaluate(() => (window.__night as unknown as { hub: H }).hub.selected)).toBe("dragon");
   expect(errors).toEqual([]);
 });
+
+test("undercity fast travel walks toward a spot picked on the minimap", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/night.html?all");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  await expect(page.locator("#hub-map")).toBeVisible();
+  type H = { x: number; y: number; travel: unknown; stations: { id: string; x: number; y: number }[] };
+  const dist = () => page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return Math.hypot(s.x - h.x, s.y - h.y); });
+  const start = await dist();
+  // Click the merchant on the minimap (canvas maps 180 px to the 120-tile town).
+  const box = (await page.locator("#hub-map").boundingBox())!;
+  const pos = await page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return { x: ((s.x - 68 * 16) * 180) / (120 * 16), y: ((s.y + 12 - 84 * 16) * 180) / (120 * 16) }; });
+  await page.mouse.click(box.x + (pos.x * box.width) / 180, box.y + (pos.y * box.height) / 132);
+  await page.waitForTimeout(4000);
+  expect(await dist()).toBeLessThan(start * 0.5);
+  expect(errors).toEqual([]);
+});

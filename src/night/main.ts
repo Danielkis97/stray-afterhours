@@ -16,6 +16,7 @@ import { RunView } from "./game/render";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
 import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
+import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
@@ -286,7 +287,7 @@ function syncHub() {
 function openShop() {
   profile = loadProfile();
   const offers = shopStock(profile);
-  overlay(`<div style="max-width:820px"><div class="eyebrow">LANTERN MARKET · TODAY'S STOCK · NEW GEAR EVERY DAY</div><h2>The Merchant</h2>
+  overlay(`<div style="max-width:820px"><div class="eyebrow">LANTERN MARKET · TODAY'S STOCK · NEW GEAR EVERY DAY</div><h2>The Merchant</h2>${npcHeader("merchant")}
     <div class="shop">${offers.map((o, i) => `<div class="offer ${o.sold ? "sold" : ""}">${itemHtml(o.item)}<button class="btn ${o.sold ? "" : "primary"}" data-buy="${i}" ${o.sold || profile.caps < o.price ? "disabled" : ""}>${o.sold ? "Sold" : `Buy · ${o.price} caps`}</button></div>`).join("")}</div>
     <p class="fine">You have ${profile.caps} caps. Bought gear goes straight into your bank locker. Local playtest economy; nothing here is worth real money.</p>
     <div class="modal-actions"><button class="btn" id="shop-close">Leave</button></div></div>`, "stash");
@@ -296,14 +297,25 @@ function openShop() {
 function openContracts() {
   profile = loadProfile();
   const list = contractState(profile);
-  overlay(`<div style="max-width:640px"><div class="eyebrow">WORKSHOP ROW · DAILY CONTRACTS · RESET AT MIDNIGHT UTC</div><h2>Contract Board</h2>
+  overlay(`<div style="max-width:640px"><div class="eyebrow">WORKSHOP ROW · DAILY CONTRACTS · RESET AT MIDNIGHT UTC</div><h2>Contract Board</h2>${npcHeader("fixer")}
     <div class="contracts">${list.map((c, i) => `<div class="contract ${c.claimed ? "claimed" : c.done ? "done" : ""}"><span>${esc(c.text)}</span><b>${c.reward} caps</b><button class="btn ${c.done && !c.claimed ? "primary" : ""}" data-claim="${i}" ${c.done && !c.claimed ? "" : "disabled"}>${c.claimed ? "Claimed" : c.done ? "Claim" : "Open"}</button></div>`).join("")}</div>
     <p class="fine">Contracts complete at the end of a run, whether you extract or not (except the extraction contract).</p>
     <div class="modal-actions"><button class="btn" id="contracts-close">Leave</button></div></div>`, "stash");
   document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
   $("contracts-close").onclick = closeOverlay;
 }
-// Undercity minimap: the quarters, the stations and you.
+// A named NPC's portrait and a line, shown at the top of their service window.
+function npcHeader(id: NpcId) {
+  const n = NAMED_NPCS[id];
+  return `<div class="npc-head"><img class="px" src="${portrait(n.species as ClassId)}" alt=""/><div><b>${esc(n.name)}</b><small>${esc(n.title.toUpperCase())}</small><q>${esc(n.lines[Math.floor(Math.random() * n.lines.length)])}</q></div></div>`;
+}
+// Undercity minimap: the quarters, the stations and you. Click to walk there.
+$("hub-map").onclick = (e) => {
+  if (!hub || scene !== "hub" || overlayMode) return;
+  const k = 180 / (HUB_W * TILE), cv = e.currentTarget as HTMLCanvasElement, rect = cv.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left) / rect.width) * 180, my = ((e.clientY - rect.top) / rect.height) * 132;
+  hub.travelTo(HUB_X0 * TILE + mx / k, HUB_Y0 * TILE + my / k);
+};
 let hubMapT = 0;
 function drawHubMap(now: number) {
   if (!hub || now - hubMapT < 120) return;
@@ -316,9 +328,10 @@ function drawHubMap(now: number) {
   c.fillStyle = "#3a7ad855"; c.fillRect(0, 65 * TILE * k, 180, 6 * TILE * k);
   for (const s of hub.stations) { c.fillStyle = s.id === "portal" ? "#c39bff" : s.id === "statue" ? "#ffd25c" : s.soon ? "#5a5a70" : "#e8e4dc"; c.fillRect(Math.round((s.x - ox) * k) - 1, Math.round((s.y - oy) * k) - 1, s.id === "statue" ? 2 : 3, s.id === "statue" ? 2 : 3); }
   for (const n of hub.npcs) { c.fillStyle = "#8a8aa0"; c.fillRect(Math.round((n.x - ox) * k), Math.round((n.y - oy) * k), 1, 1); }
+  for (const n of hub.named) { c.fillStyle = "#ffd25c"; c.fillRect(Math.round((n.x - ox) * k) - 1, Math.round((n.y - oy) * k) - 1, 2, 2); }
+  if (hub.travel) { c.strokeStyle = "#5af0a0"; c.strokeRect(Math.round((hub.travel.x - ox) * k) - 3.5, Math.round((hub.travel.y - oy) * k) - 3.5, 7, 7); }
   c.fillStyle = "#5af0a0"; c.fillRect(Math.round((hub.x - ox) * k) - 2, Math.round((hub.y - oy) * k) - 2, 4, 4);
-  const tx = (hub.x - ox) / TILE, ty = (hub.y - oy) / TILE;
-  const q = QUARTERS.find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
+  const q = hub.quarter();
   $("hub-quarter").textContent = q ? q.name : "UNDERCITY STREETS";
 }
 

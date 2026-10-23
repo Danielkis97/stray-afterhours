@@ -1,6 +1,6 @@
-﻿// Screenshots each Undercity quarter plus the merchant and contract board: work/town-*.png
+// Screenshots each Undercity quarter plus the merchant and contract board: work/town-*.png
 const { chromium } = require("@playwright/test");
-const SPOTS = [["plaza", 60, 42], ["hall", 60, 17], ["market", 18, 44], ["workshop", 98, 44], ["canal", 60, 76]];
+const SPOTS = [["plaza", 60, 42], ["hall", 60, 19], ["market", 17, 41], ["workshop", 90, 41], ["canal", 56, 80]];
 (async () => {
   const b = await chromium.launch({ channel: "chrome" });
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
