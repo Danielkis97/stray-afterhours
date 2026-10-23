@@ -83,6 +83,14 @@ export function icon(index: number): string {
     case 29: p.ball(8, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); p.ball(16, 12, 5, 5, "#ffd25c", "#fff0a0", "#c89a2a"); break; // multi
     case 30: p.rect(9, 3, 6, 18, "#e0d8c0"); p.ball(12, 4, 3, 3, "#ff8a3a", "#fff0a0", "#d8401a"); p.hline(9, 12, 6, "#c0b8a0"); break; // duration
     case 31: p.ellipse(12, 14, 9, 7, "#8a6a4a"); p.rect(8, 5, 8, 4, "#6a4a2a"); p.disc(12, 14, 3, "#f0c040"); break; // greed
+    case 32: p.ellipse(12, 12, 10, 5, "#c8303a"); p.ellipse(12, 12, 8, 3, "#e84a5a"); for (const x of [4, 9, 15, 20]) p.poly([[x - 2, 10], [x, 3], [x + 2, 10]], "#d8dce8"); break; // spiked collar
+    case 33: p.disc(8, 14, 6, "#ff6a2a"); p.disc(8, 14, 3, "#fff0a0"); p.line(13, 11, 20, 5, "#ffd25c", 2); p.disc(20, 5, 2, "#ff6a2a"); break; // overkill
+    case 34: p.poly([[3, 12], [12, 4], [12, 9], [21, 9], [21, 15], [12, 15], [12, 20]], "#7ae0ff"); p.line(1, 18, 6, 18, "#ffffff"); break; // momentum
+    case 35: p.disc(12, 12, 8, "#7ad8ff"); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; p.line(12 - Math.cos(a) * 9, 12 - Math.sin(a) * 9, 12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9, "#ffffff"); } break; // frostbite
+    case 36: p.rect(4, 6, 16, 14, "#e8dcc0"); p.rect(4, 6, 16, 3, "#c8303a"); p.disc(12, 14, 3, "#5a4038"); p.hline(7, 18, 10, "#5a4038"); break; // bounty poster
+    case 37: p.poly([[12, 2], [20, 6], [18, 16], [12, 22], [6, 16], [4, 6]], "#8a2a2a"); p.poly([[12, 5], [17, 8], [12, 18]], "#e84a5a"); p.line(10, 8, 14, 15, "#16121f"); break; // last stand
+    case 38: p.line(3, 21, 18, 6, "#ffffff", 2); p.poly([[16, 3], [22, 2], [21, 8]], "#ffd25c"); p.disc(6, 18, 2, "#ffd25c"); break; // first strike
+    case 39: p.disc(12, 12, 9, "#ffd25c"); p.disc(12, 12, 6, "#16121f"); p.disc(12, 12, 3, "#e84a5a"); p.hline(1, 12, 6, "#ffffff"); p.hline(17, 12, 6, "#ffffff"); break; // sharp eye
     case 40: // singularity: black hole with an accretion ring
       p.ellipse(12, 12, 11, 5, "#8a4aff"); p.ellipse(12, 12, 9, 3, "#c8a0ff"); p.disc(12, 12, 6, "#0a0614"); p.disc(12, 12, 4, "#1a0a2e"); p.hline(2, 12, 4, "#e8d8ff"); p.set(11, 9, "#5af0ff"); break;
     case 41: // abduction beam: saucer and a tractor cone

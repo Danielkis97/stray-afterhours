@@ -336,3 +336,5 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 }
 .hud-skills .slot b.asc { color: #ffd25c; text-shadow: 0 0 6px #ffd25c; }
 img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; background: #1a1c28; }
+#class-info .kit { display: grid; gap: 2px; margin: 6px 0; font-size: 11px; color: var(--muted); }
+#class-info .kit b { color: var(--gold); font-weight: 600; margin-right: 4px; }

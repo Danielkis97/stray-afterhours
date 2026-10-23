@@ -27,11 +27,11 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.19.0";
+export const CONTENT_VERSION = "ns-0.20.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
-// 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
-// them), 7 arcana pick.
+// 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
+// a server would reject them), 7 arcana pick.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -140,6 +140,7 @@ export class Run {
   feedKills = 0;
   magnetT = 10;
   private arcanaGuard = false;
+  private overkillGuard = false;
   // Grave Shift ghosts and the kinds of recent kills they can be raised as.
   allies: Ally[] = [];
   recentKills: EnemyKind[] = [];
@@ -361,12 +362,16 @@ export class Run {
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
-    if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit))) { dmg *= this.has("lucky") || this.classId === "human" ? 2.5 : 2; crit = true; }
+    if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit))) { dmg *= (this.has("lucky") || this.classId === "human" ? 2.5 : 2) + this.passive("sharpeye") * 0.15; crit = true; }
     else if (this.has("lucky")) dmg *= 0.9;
     if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.5;
     if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.6 : 0.85;
     if (this.rage > 0) dmg *= 1 + this.rage * 0.6;
     if (e.mark !== undefined && this.time - e.mark < 4) dmg *= 1.25;
+    // Passive damage rules.
+    if (this.moving) dmg *= 1 + this.passive("momentum") * 0.06;
+    if (this.hp < this.stats.maxHp * 0.3) dmg *= 1 + this.passive("laststand") * 0.15;
+    if (e.hp >= e.max) dmg *= 1 + this.passive("firststrike") * 0.25;
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
@@ -404,10 +409,20 @@ export class Run {
     if (opts.burn) { e.burn = Math.max(e.burn, opts.burn); e.burnT = 3 * this.stats.duration; }
     if (opts.poison) { e.poison = Math.max(e.poison, opts.poison); e.poisonT = 3 * this.stats.duration * this.stats.poison; }
     if (opts.freeze && !e.def.boss && !e.def.structure) e.freeze = Math.max(e.freeze, opts.freeze);
+    if (this.passive("frostbite") && !e.def.boss && !e.def.structure && this.rng.chance(this.passive("frostbite") * 0.03)) e.freeze = Math.max(e.freeze, 0.6);
     if (el === "frost" && !e.def.boss && !e.def.structure) { const cs = this.skill("cementshoes"); if (cs && this.rng.chance(0.15 + cs.level * 0.05)) e.freeze = Math.max(e.freeze, 0.9); }
     if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
     this.sound?.play("hit");
-    if (e.hp <= 0) this.kill(e);
+    if (e.hp <= 0) {
+      const excess = -e.hp;
+      this.kill(e);
+      // Overkill: spill the extra damage into the nearest enemy (never chains).
+      const ok = this.passive("overkill");
+      if (ok && excess > 1 && !this.overkillGuard) {
+        const n = this.nearest(e.x, e.y, 80, new Set([e.id]), false);
+        if (n) { this.overkillGuard = true; this.dealDamage(n, (excess * ok * 0.25) / this.stats.damage, el, { noCrit: true }); this.overkillGuard = false; this.beams.push({ pts: [{ x: e.x, y: e.y - e.r }, { x: n.x, y: n.y - n.r }], life: 0.12, max: 0.12, color: "#ffb04a", width: 1 }); }
+      }
+    }
     if (!this.arcanaGuard && this.arcana.length) this.arcanaOnHit(e, dmg, crit, el);
     return dmg;
   }
@@ -495,10 +510,10 @@ export class Run {
     for (let i = 0; i < gems; i++) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), Math.max(1, Math.round((e.def.xp * (e.elite ? 2 : 1)) / (e.def.boss ? 3 : 1))));
     const luck = this.stats.luck;
     if (this.rng.chance(0.012 + luck * 0.01)) this.drop("heal", e.x, e.y, 20);
-    if (this.rng.chance(0.03 + luck * 0.02)) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
+    if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
     if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
-    if (e.elite && this.rng.chance(0.35 + luck * 0.2)) this.drop("chest", e.x, e.y, 0);
+    if (e.elite && this.rng.chance(0.35 + luck * 0.2 + this.passive("bounty") * 0.1)) this.drop("chest", e.x, e.y, 0);
     if (e.kind === "goldrat") { this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
     // Cement Shoes: frozen enemies shatter into ice shards.
     const cement = this.skill("cementshoes");
@@ -546,6 +561,12 @@ export class Run {
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
+  devSetPassive(id: PassiveId, level: number) {
+    const ids = Object.keys(PASSIVES) as PassiveId[];
+    this.log.events.push([this.tick, 10, ids.indexOf(id) * 10 + level]);
+    this.passives.set(id, level);
+    this.recompute();
+  }
   devSetSkill(id: SkillId, level: number) {
     const ids = Object.keys(SKILLS) as SkillId[];
     this.log.events.push([this.tick, 9, ids.indexOf(id) * 10 + level]);
@@ -592,6 +613,12 @@ export class Run {
     this.hurtT = 0.25;
     this.shake = Math.min(1, this.shake + 0.35);
     if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14);
+    // Spiked Collar: the nearest attacker takes damage back.
+    const th = this.passive("thorns");
+    if (th) {
+      const e = this.nearest(src?.x ?? this.px, src?.y ?? this.py, 60, undefined, false);
+      if (e) { this.dealDamage(e, th * 15 * (1 + this.wave * 0.1), null, { noCrit: true, knock: 220, kx: Math.sign(e.x - this.px) || 1, ky: 0 }); this.particles.push({ x: this.px, y: this.py - 10, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#e84a5a", size: 30, kind: "ring" }); }
+    }
     this.sound?.play("hurt");
     this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.8, max: 0.8, color: "#ff5a5a", size: 1, kind: "text", text: `-${d}`, big: true });
     if (src) this.burst(this.px, this.py - 12, "#ff7a7a", 6, 60);
@@ -1398,6 +1425,7 @@ export class Run {
         else if (type === 6) r.devGrantUlt();
         else if (type === 7) r.chooseArcana(value);
         else if (type === 8) r.devSkipWave(value);
+        else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }
       if (t === ticks) break;

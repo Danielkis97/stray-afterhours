@@ -201,6 +201,39 @@ for (const [cls, skill] of [["cat", "fanhammer"], ["bear", "iaido"], ["bunny", "
   });
 }
 
+test("spiked collar hits back", async ({ page }) => {
+  const errors = await startRun(page, "cat");
+  await drive(page, 2);
+  const thorns = await page.evaluate(() => {
+    type R = { phase: string; devSetPassive: (id: string, l: number) => void; addEnemy: (k: string, x: number, y: number) => { hp: number; spawn: number }; px: number; py: number; iframes: number; hp: number; rebuildHash: () => void; hurtPlayer: (d: number, s?: object) => void };
+    const r = window.__night.run as unknown as R;
+    r.phase = "play";
+    r.devSetPassive("thorns", 3);
+    const e = r.addEnemy("bruiser", r.px + 10, r.py);
+    e.spawn = 0;
+    const before = e.hp;
+    r.iframes = 0; r.hp = 999; r.hurtPlayer(1, { x: r.px + 10, y: r.py });
+    return { before, after: e.hp };
+  });
+  expect(thorns.after).toBeLessThan(thorns.before);
+  expect(errors).toEqual([]);
+});
+
+test("new passives replay exactly", async ({ page }) => {
+  const errors = await startRun(page, "cat");
+  await drive(page, 3);
+  await page.evaluate(() => {
+    const r = window.__night.run as unknown as { phase: string; devSetPassive: (id: string, l: number) => void; devSkipWave: (i: number) => void };
+    r.phase = "play";
+    r.devSkipWave(4);
+    for (const id of ["thorns", "overkill", "momentum", "frostbite", "bounty", "laststand", "firststrike", "sharpeye"]) r.devSetPassive(id, 3);
+  });
+  await drive(page, 14);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {

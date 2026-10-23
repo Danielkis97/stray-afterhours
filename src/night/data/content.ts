@@ -175,7 +175,8 @@ export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
 export const FUSIONS = (Object.keys(SKILLS) as SkillId[]).filter((id) => SKILLS[id].fusion);
 
 // ---------------------------------------------------------------- passives
-export type PassiveId = "power" | "haste" | "reach" | "nine" | "sneakers" | "magnet" | "luck" | "armor" | "regen" | "multi" | "duration" | "greed";
+export type PassiveId = "power" | "haste" | "reach" | "nine" | "sneakers" | "magnet" | "luck" | "armor" | "regen" | "multi" | "duration" | "greed"
+  | "thorns" | "overkill" | "momentum" | "frostbite" | "bounty" | "laststand" | "firststrike" | "sharpeye";
 export type PassiveDef = { id: PassiveId; name: string; max: number; icon: number; describe: (n: number) => string };
 export const PASSIVES: Record<PassiveId, PassiveDef> = {
   power: { id: "power", name: "Heavy Hitter", max: 5, icon: 20, describe: () => "+10% damage." },
@@ -190,6 +191,14 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   multi: { id: "multi", name: "Double Take", max: 3, icon: 29, describe: () => "+1 projectile for every skill that fires them." },
   duration: { id: "duration", name: "Slow Burn", max: 5, icon: 30, describe: () => "Effects last 12% longer." },
   greed: { id: "greed", name: "Pockets", max: 5, icon: 31, describe: () => "+12% XP and caps." },
+  thorns: { id: "thorns", name: "Spiked Collar", max: 5, icon: 32, describe: (n) => `Whatever hits you takes ${n * 15} damage back (grows with the wave).` },
+  overkill: { id: "overkill", name: "Overkill", max: 5, icon: 33, describe: (n) => `${n * 25}% of the extra damage on a kill jumps to the nearest enemy.` },
+  momentum: { id: "momentum", name: "Momentum", max: 5, icon: 34, describe: (n) => `+${n * 6}% damage while you keep moving.` },
+  frostbite: { id: "frostbite", name: "Frostbite", max: 5, icon: 35, describe: (n) => `Every hit has a ${n * 3}% chance to freeze a regular enemy.` },
+  bounty: { id: "bounty", name: "Bounty Hunter", max: 5, icon: 36, describe: (n) => `Elites drop chests ${n * 10}% more often; caps drop ${n * 30}% more often.` },
+  laststand: { id: "laststand", name: "Last Stand", max: 5, icon: 37, describe: (n) => `Below 30% health you deal +${n * 15}% damage.` },
+  firststrike: { id: "firststrike", name: "First Strike", max: 5, icon: 38, describe: (n) => `+${n * 25}% damage against enemies that are still unhurt.` },
+  sharpeye: { id: "sharpeye", name: "Sharp Eye", max: 5, icon: 39, describe: (n) => `Critical hits deal +${n * 15}% more damage.` },
 };
 
 // ---------------------------------------------------------------- classes
