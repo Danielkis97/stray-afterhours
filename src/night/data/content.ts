@@ -11,7 +11,7 @@ export type SkillId =
   | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
   | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
   | "burningman" | "thunderdome" | "blizzard" | "biohazard"
-  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark";
+  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark" | "fanhammer" | "iaido" | "cementshoes" | "hellmouth" | "feedback" | "pielauncher";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -124,6 +124,25 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   bark: { id: "bark", name: "Big Bark", element: null, cooldown: 3, damage: 8, icon: 51, only: ["dog"],
     describe: (n) => `A bark that blasts enemies in front of you away and freezes them in fear for ${(0.6 + n * 0.1).toFixed(1)}s, for ${lv(n, 8, 3)} damage.`,
     evo: { name: "Howl", text: "A full-circle howl that also calls two pups to fight for a while." } },
+  // Exclusive finds for the original six.
+  fanhammer: { id: "fanhammer", name: "Fan the Hammer", element: "volt", cooldown: 3.5, damage: 10, icon: 52, only: ["cat"],
+    describe: (n) => `Empty the revolver: ${6 + n} rapid volt shots at the nearest enemies for ${lv(n, 10, 3)} damage each.`,
+    evo: { name: "Dead Eye", text: "Every shot ricochets on to three more targets." } },
+  iaido: { id: "iaido", name: "Iaido", element: null, cooldown: 4.5, damage: 40, icon: 53, only: ["bear"], shieldPierce: 1,
+    describe: (n) => `A breath of stillness, then one cut across the whole street for ${lv(n, 40, 12)} damage to everything on the line.`,
+    evo: { name: "Twin Iaido", text: "Two cuts in an X, and both ignore shields completely." } },
+  cementshoes: { id: "cementshoes", name: "Cement Shoes", element: "frost", cooldown: 0, damage: 8, icon: 54, only: ["bunny"],
+    describe: (n) => `Frost hits have a ${15 + n * 5}% chance to freeze. Frozen enemies shatter into ${3 + n} ice shards for ${lv(n, 8, 3)} damage when they die.`,
+    evo: { name: "Sleep With The Fishes", text: "Shatters also freeze everything next to them." } },
+  hellmouth: { id: "hellmouth", name: "Hellmouth", element: "fire", cooldown: 4.5, damage: 14, icon: 55, only: ["devil"],
+    describe: (n) => `Open a pit of hellfire under a crowd; four pillars of flame erupt from it for ${lv(n, 14, 4)} damage.`,
+    evo: { name: "Seventh Circle", text: "Three pits at once." } },
+  feedback: { id: "feedback", name: "Feedback Loop", element: "toxic", cooldown: 6, damage: 10, icon: 56, only: ["frog"],
+    describe: (n) => `Drop a speaker that pulses four toxic bass waves for ${lv(n, 10, 3)} damage and knockback.`,
+    evo: { name: "Wall of Sound", text: "Two speakers, six pulses each." } },
+  pielauncher: { id: "pielauncher", name: "Pie Launcher", element: null, cooldown: 2.6, damage: 16, icon: 57, only: ["robot"],
+    describe: (n) => `Lob ${1 + Math.floor(n / 2)} cream pie${n >= 2 ? "s" : ""} for ${lv(n, 16, 5)} damage that blind enemies and leave a slippery puddle.`,
+    evo: { name: "Food Fight", text: "Two more pies per volley, and puddles stick enemies in place." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "You burn: a searing aura, a lava trail behind you and a fire nova every few seconds.",

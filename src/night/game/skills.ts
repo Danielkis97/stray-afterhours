@@ -252,6 +252,95 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         break;
       }
+      // ---- exclusive finds for the original six
+      case "fanhammer": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 240)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = 6 + s.level + st.multi;
+        for (let i = 0; i < n; i++) run.later(i * 0.05, () => {
+          const e = run.randomNear(run.px, run.py, 240);
+          if (!e) return;
+          const t = toward(run, e);
+          run.face = t.x >= 0 ? 1 : -1;
+          shot(run, "bolt", run.px + run.face * 8, run.py - 14, t.x + (run.rng.next() - 0.5) * 0.08, t.y, 420, dmg, "volt", { pierce: 1, r: 5, bounce: s.level, evo, ricochet: evo ? 3 : 0 });
+          run.sound?.play("shot");
+        });
+        run.castT = 0.4;
+        break;
+      }
+      case "iaido": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 260);
+        if (!target) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.35;
+        const t = toward(run, target), ang = Math.atan2(t.y, t.x);
+        run.face = t.x >= 0 ? 1 : -1;
+        // Stillness first: a thin warning line, then the cut.
+        run.telegraphs.push({ x: run.px, y: run.py - 12, r: 4, t: 0, max: 0.3, color: "#e8eef6", line: { dx: Math.cos(ang), dy: Math.sin(ang), len: 420, w: 4 } });
+        run.later(0.3, () => {
+          for (const a of evo ? [ang - 0.5, ang + 0.5] : [ang]) {
+            const x0 = run.px - Math.cos(a) * 60, y0 = run.py - 12 - Math.sin(a) * 60, len = 480, ux = Math.cos(a), uy = Math.sin(a);
+            run.eachEnemyNear(x0 + ux * len / 2, y0 + uy * len / 2, len / 2 + 20, (e) => {
+              const along = (e.x - x0) * ux + (e.y - e.r - y0) * uy;
+              if (along < 0 || along > len) return;
+              if (Math.abs((e.x - x0) * -uy + (e.y - e.r - y0) * ux) > 12 + e.r) return;
+              run.dealDamage(e, dmg, null, { shieldPierce: 1, knock: 140, kx: -uy, ky: ux });
+              run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#e8eef6", size: e.r + 6, kind: "cut", angle: a });
+            });
+            run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "#9ae8ff", width: 4 });
+          }
+          run.shake = Math.min(1, run.shake + 0.5);
+          run.hitStop = Math.max(run.hitStop, 0.06);
+          run.sound?.play("throw");
+        });
+        break;
+      }
+      case "hellmouth": {
+        if (s.cd > 0) break;
+        const first = run.randomNear(px, py, 220);
+        if (!first) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const pits = evo ? 3 : 1;
+        for (let i = 0; i < pits; i++) {
+          const e = i === 0 ? first : run.randomNear(px, py, 220) ?? first;
+          const x = e.x, y = e.y, r = (30 + s.level * 4) * st.area;
+          run.zones.push({ kind: "lava", x, y, r, dps: dmg * 0.5, el: "fire", t: 0, life: 3 * st.duration, tick: 0, hostile: false, evo: true, lv: s.level });
+          for (let k = 0; k < 4; k++) run.later(0.25 + k * 0.45, () => run.explode(x + run.rng.range(-r, r) * 0.5, y + run.rng.range(-r, r) * 0.35, r * 0.75, dmg * 1.5, "fire", false));
+        }
+        run.castT = 0.3;
+        break;
+      }
+      case "feedback": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 200)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const spots = evo ? [[run.px, run.py], [run.px + run.rng.range(-90, 90), run.py + run.rng.range(-60, 60)]] : [[run.px, run.py]];
+        // Speakers: [x, y, born] triples, drawn by the renderer while they play.
+        s.data.length = 0;
+        for (const [x, y] of spots) {
+          s.data.push(x, y, run.time);
+          for (let k = 0; k < (evo ? 6 : 4); k++) run.later(k * 0.5, () => {
+            run.ring(x, y - 4, (90 + s.level * 12) * st.area, 260, dmg, "toxic", "#8cf05a", { knock: 160, width: 6, poison: true, smash: true });
+            run.sound?.play("zap");
+          });
+        }
+        break;
+      }
+      case "pielauncher": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 220)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = 1 + Math.floor(s.level / 2) + (evo ? 2 : 0) + st.multi;
+        for (let i = 0; i < n; i++) {
+          const e = run.randomNear(px, py, 220);
+          const tx = e ? e.x : px + run.rng.range(-90, 90), ty = e ? e.y : run.py + run.rng.range(-60, 60);
+          run.shots.push({ kind: "pie", x: px, y: py, vx: 0, vy: 0, r: 5, damage: dmg, el: null, life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: px, sy: py, tx, ty, flight: 0.5 + i * 0.06, evo });
+        }
+        run.sound?.play("throw");
+        break;
+      }
       // ---- dog
       case "fetch": {
         if (s.cd > 0) break;

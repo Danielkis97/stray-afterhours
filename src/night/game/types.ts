@@ -41,7 +41,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -57,10 +57,11 @@ export type Shot = {
   bounce?: number;
   returning?: boolean;
   evo?: boolean;
+  ricochet?: number; // hops left to the next nearest enemy after a hit
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream";
   x: number; y: number; r: number;
   dps: number;
   el: El;

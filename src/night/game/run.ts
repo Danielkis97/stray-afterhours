@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.18.0";
+export const CONTENT_VERSION = "ns-0.19.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -404,6 +404,7 @@ export class Run {
     if (opts.burn) { e.burn = Math.max(e.burn, opts.burn); e.burnT = 3 * this.stats.duration; }
     if (opts.poison) { e.poison = Math.max(e.poison, opts.poison); e.poisonT = 3 * this.stats.duration * this.stats.poison; }
     if (opts.freeze && !e.def.boss && !e.def.structure) e.freeze = Math.max(e.freeze, opts.freeze);
+    if (el === "frost" && !e.def.boss && !e.def.structure) { const cs = this.skill("cementshoes"); if (cs && this.rng.chance(0.15 + cs.level * 0.05)) e.freeze = Math.max(e.freeze, 0.9); }
     if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
     this.sound?.play("hit");
     if (e.hp <= 0) this.kill(e);
@@ -499,6 +500,14 @@ export class Run {
     if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
     if (e.elite && this.rng.chance(0.35 + luck * 0.2)) this.drop("chest", e.x, e.y, 0);
     if (e.kind === "goldrat") { this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
+    // Cement Shoes: frozen enemies shatter into ice shards.
+    const cement = this.skill("cementshoes");
+    if (cement && e.freeze > 0) {
+      const n = 3 + cement.level, dmg = SKILLS.cementshoes.damage * (1 + (cement.level - 1) * 0.32);
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; this.shots.push({ kind: "shard", x: e.x, y: e.y - e.r, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 4, damage: dmg, el: "frost", life: 0.6, pierce: 1, hit: new Set([e.id]), hostile: false, t: 0 }); }
+      this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#bff0ff", size: 18, kind: "boom", el: "frost" });
+      if (cement.evo) this.eachEnemyNear(e.x, e.y, 50, (o) => { if (!o.def.boss && !o.def.structure && Math.hypot(o.x - e.x, o.y - e.y) < 46) o.freeze = Math.max(o.freeze, 1.2); });
+    }
     if (e.def.boss) {
       this.bossKills++;
       this.bossKinds.add(e.kind);
@@ -1091,6 +1100,10 @@ export class Run {
       return;
     }
     if (s.kind === "frisbee") return;
+    if (s.ricochet) {
+      const n = this.nearest(e.x, e.y, 150, s.hit, false);
+      if (n) { s.ricochet--; const dx = n.x - s.x, dy = n.y - n.r - s.y, l = Math.hypot(dx, dy) || 1, sp = Math.hypot(s.vx, s.vy); s.vx = (dx / l) * sp; s.vy = (dy / l) * sp; s.life = Math.max(s.life, 0.6); return; }
+    }
     if (s.pierce-- <= 0) s.life = 0;
   }
   // Multi-coloured firework sparks; purely cosmetic.
@@ -1145,6 +1158,13 @@ export class Run {
       this.zones.push({ kind: "acid", x, y, r: 22 * this.stats.area, dps: s.damage * 0.18, el: "toxic", t: 0, life: 3 * this.stats.duration, tick: 0, hostile: false });
     } else if (s.kind === "bomblet") {
       this.explode(x, y, 16 * this.stats.area, s.damage, "fire", false);
+    } else if (s.kind === "pie") {
+      // Cream pie: a blinding splat and a slippery puddle.
+      this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#fff6f0", size: 20, kind: "ring" });
+      this.burst(x, y - 4, "#fff6f0", 12, 110, "spark");
+      this.eachEnemyNear(x, y, 34, (e) => { if (Math.hypot(e.x - x, e.y - y) < 26 + e.r) this.dealDamage(e, s.damage, null, { stun: 0.7, knock: 60, kx: (e.x - x) / 30, ky: (e.y - y) / 30 }); });
+      this.zones.push({ kind: "cream", x, y, r: 26 * this.stats.area, dps: s.damage * 0.15, el: null, t: 0, life: 3 * this.stats.duration, tick: 0, hostile: false, evo: s.evo });
+      this.sound?.play("hit");
     } else if (s.kind === "grav") {
       const w = this.spawnWell(x, y, s.r, s.damage, 1.5, s.evo ? 190 : 140, (s.bounce ?? 0) >= 7);
       if (s.evo) { const mate = this.spawnWell(x + 46, y + 10, s.r, s.damage, 1.5, 190); w.mate = mate; }
@@ -1169,7 +1189,7 @@ export class Run {
         if (Math.hypot(e.x - z.x, (e.y - z.y) * 1.4) > z.r + e.r * 0.5) return;
         this.dealDamage(e, z.dps, z.el, {
           noCrit: true, quiet: e.def.boss ? false : z.kind !== "fire",
-          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "smoke" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : 0,
+          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "smoke" || z.kind === "cream" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : z.kind === "cream" && z.evo ? 0.35 : 0,
         });
         if (z.kind === "hands" && z.evo) e.soul = this.time;
       });

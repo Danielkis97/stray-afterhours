@@ -51,6 +51,14 @@ export class RunView {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
       const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "cream") {
+        // Slippery pie cream: a pale puddle with a few cherries.
+        c.globalAlpha = 0.75 * fade; c.fillStyle = "#f6ece4"; ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.55);
+        c.globalAlpha = 0.6 * fade; c.fillStyle = "#ffd0e0"; ellipse(c, X(z.x - z.r * 0.2), Y(z.y), z.r * 0.5, z.r * 0.25);
+        c.globalAlpha = fade; c.fillStyle = "#e84a5a"; c.fillRect(X(z.x + z.r * 0.3), Y(z.y - 2), 2, 2); c.fillRect(X(z.x - z.r * 0.4), Y(z.y + 1), 2, 2);
+        c.globalAlpha = 1;
+        continue;
+      }
       if (z.kind === "smoke") {
         // Rolling grey smoke puffs.
         const n = Math.max(4, Math.min(10, Math.round(z.r / 6)));
@@ -326,6 +334,16 @@ export class RunView {
           c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, R * 0.55 * flick, a - arc / 5, a + arc / 5); c.closePath(); c.fill();
         }
         c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+      }
+      if (sk.id === "feedback") for (let i = 0; i + 2 < sk.data.length; i += 3) {
+        const age = run.time - sk.data[i + 2];
+        if (age > (sk.evo ? 3 : 2.1)) continue;
+        // A speaker cabinet that thumps with each pulse.
+        const sx = X(sk.data[i]), sy = Y(sk.data[i + 1]), thump = (age % 0.5) < 0.1 ? 1 : 0;
+        c.fillStyle = "#16121f"; c.fillRect(sx - 7 - thump, sy - 20 - thump, 14 + thump * 2, 20 + thump);
+        c.fillStyle = "#2a2a34"; c.fillRect(sx - 6, sy - 19, 12, 18);
+        c.fillStyle = "#5a5a66"; c.fillRect(sx - 4, sy - 11, 8, 8); c.fillRect(sx - 2, sy - 17, 4, 4);
+        c.fillStyle = "#8cf05a"; c.fillRect(sx - 2, sy - 9, 4, 4);
       }
       if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }

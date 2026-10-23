@@ -189,6 +189,18 @@ test("good boy keeps a hound, fetches and barks, and replays exactly", async ({ 
   expect(errors).toEqual([]);
 });
 
+for (const [cls, skill] of [["cat", "fanhammer"], ["bear", "iaido"], ["bunny", "cementshoes"], ["devil", "hellmouth"], ["frog", "feedback"], ["robot", "pielauncher"]]) {
+  test(`exclusive ${skill} replays exactly`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    await drive(page, 3);
+    await page.evaluate((id) => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); r.devSetSkill(id, 6); }, skill);
+    await drive(page, 13);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {
@@ -203,6 +215,7 @@ test("species-exclusive skills are only offered to their species", async ({ page
   expect(offered).not.toContain("wingbeat");
   expect(offered).not.toContain("smokebomb");
   expect(offered).not.toContain("bark");
+  for (const id of ["iaido", "cementshoes", "hellmouth", "feedback", "pielauncher"]) expect(offered).not.toContain(id);
 });
 
 test("fusion weapons replay exactly", async ({ page }) => {

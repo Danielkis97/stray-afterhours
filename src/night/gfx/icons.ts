@@ -113,6 +113,20 @@ export function icon(index: number): string {
     case 51: // big bark: open muzzle and sound arcs
       p.ball(8, 13, 6, 6, "#c8925a", "#f0c890", "#8a5a32"); p.rect(10, 13, 5, 3, "#16121f"); p.set(13, 12, "#ffffff");
       p.line(17, 6, 20, 12, "#ffe08a"); p.line(20, 12, 17, 18, "#ffe08a"); p.line(20, 4, 23, 12, "#ffe08a"); p.line(23, 12, 20, 20, "#ffe08a"); break;
+    case 52: // fan the hammer: revolver with a spray of bolts
+      p.rect(3, 12, 11, 4, "#3a3a44"); p.hline(3, 12, 11, "#8a8a9a"); p.rect(4, 15, 4, 6, "#6a4a2a"); p.disc(8, 14, 2, "#5a5a66");
+      for (const [x, y] of [[17, 6], [20, 11], [17, 16]]) { p.line(x - 3, y, x + 3, y, "#c39bff"); p.set(x + 3, y, "#ffffff"); } break;
+    case 53: // iaido: one long cut line over a hilt
+      p.line(1, 20, 23, 3, "#ffffff", 2); p.line(2, 21, 22, 6, "#9ae8ff"); p.rect(3, 15, 5, 3, "#2a2a34"); p.rect(7, 14, 2, 5, "#d8b050"); break;
+    case 54: // cement shoes: a shoe frozen in an ice block
+      p.rect(3, 6, 18, 15, "#bff0ff"); p.rect(4, 7, 16, 13, "#7ad8ff"); p.rect(6, 13, 12, 5, "#3a3a44"); p.rect(14, 10, 4, 4, "#3a3a44"); p.line(5, 8, 9, 8, "#ffffff"); break;
+    case 55: // hellmouth: a fiery pit with flames
+      p.ellipse(12, 18, 10, 4, "#1a0a0a"); p.ellipse(12, 18, 8, 3, "#ff4fd8"); p.poly([[6, 18], [8, 6], [11, 14], [13, 3], [15, 14], [18, 8], [19, 18]], "#ff6a2a"); p.poly([[9, 18], [11, 10], [13, 18]], "#ffd25c"); break;
+    case 56: // feedback loop: a speaker with green waves
+      p.rect(5, 5, 11, 16, "#2a2a34"); p.disc(10, 15, 4, "#5a5a66"); p.disc(10, 15, 2, "#8cf05a"); p.disc(10, 8, 2, "#5a5a66");
+      p.line(18, 8, 20, 13, "#8cf05a"); p.line(20, 13, 18, 18, "#8cf05a"); p.line(21, 6, 23, 13, "#8cf05a"); p.line(23, 13, 21, 20, "#8cf05a"); break;
+    case 57: // pie launcher: a cream pie
+      p.ellipse(12, 16, 10, 4, "#c88a4a"); p.ellipse(12, 13, 9, 4, "#fff6f0"); p.disc(12, 10, 2, "#e84a5a"); p.set(7, 13, "#ffd0e0"); p.set(16, 14, "#ffd0e0"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);
