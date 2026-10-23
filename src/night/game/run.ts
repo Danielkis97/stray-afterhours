@@ -7,7 +7,7 @@ import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
-import type { Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
+import type { Ally, Beam, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower } from "./loot";
 import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.14.0";
+export const CONTENT_VERSION = "ns-0.15.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -140,6 +140,9 @@ export class Run {
   feedKills = 0;
   magnetT = 10;
   private arcanaGuard = false;
+  // Grave Shift ghosts and the kinds of recent kills they can be raised as.
+  allies: Ally[] = [];
+  recentKills: EnemyKind[] = [];
   // Brawler rage 0..1: builds from hits taken and low health, boosts damage and lifesteal.
   rage = 0;
   combo = 0;
@@ -458,6 +461,11 @@ export class Run {
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
+    if (!e.def.boss && !e.def.structure) { this.recentKills.push(e.kind); if (this.recentKills.length > 40) this.recentKills.shift(); }
+    if (e.soul !== undefined && this.time - e.soul < 2.5 && !e.def.boss && !e.def.structure) {
+      const sig = this.skill("lantern");
+      if (sig && this.rng.chance(0.35 + sig.level * 0.07)) this.raiseGhost(e.kind, e.x, e.y);
+    }
     this.combo++;
     this.comboT = 2.5;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
@@ -876,6 +884,7 @@ export class Run {
     this.rebuildHash();
     updateSkills(this, dt);
     if (this.ultT > 0) { this.ultT -= dt; updateUltimate(this, dt); }
+    if (this.allies.length) this.updateAllies(dt);
     for (const e of this.enemies) if (!e.dead) updateEnemy(this, e, dt);
     this.separate(dt);
     updateObjectives(this, dt);
@@ -944,6 +953,16 @@ export class Run {
         } else { s.vx *= 0.92; s.vy *= 0.92; }
         if (Math.random() < 0.8) this.particles.push({ x: s.x + (Math.random() - 0.5) * 4, y: s.y + (Math.random() - 0.5) * 4, vx: -s.vx * 0.1, vy: -s.vy * 0.1 - 10, life: 0.4, max: 0.4, color: Math.random() < 0.5 ? "#ff6a2a" : "#ffd25c", size: s.evo ? 2 : 1, kind: "ember" });
       }
+      if (s.kind === "soul") {
+        // Souls drift out, then home in on a target.
+        if (!s.target || s.target.dead) s.target = this.nearest(s.x, s.y, 260, undefined, false);
+        if (s.t > 0.2 && s.target) {
+          const dx = s.target.x - s.x, dy = s.target.y - s.target.r - s.y, d = Math.hypot(dx, dy) || 1, sp = 170 + s.t * 90;
+          s.vx += ((dx / d) * sp - s.vx) * Math.min(1, dt * 5);
+          s.vy += ((dy / d) * sp - s.vy) * Math.min(1, dt * 5);
+        } else { s.vx *= 0.94; s.vy *= 0.94; }
+        if (s.t > 0.3 && Math.random() < 0.3) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: -8, life: 0.35, max: 0.35, color: "#5ad83a", size: 1, kind: "glow" });
+      }
       if (s.kind === "duck") {
         // Ducks waddle on the ground toward their target.
         if (!s.target || s.target.dead) s.target = this.randomNear(s.x, s.y, 200);
@@ -981,7 +1000,7 @@ export class Run {
         if (s.kind !== "coin" && this.col.blocked(s.x, s.y + 8)) s.life = 0;
         continue;
       }
-      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
+      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
         if (s.kind === "rocket") this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false);
         if (s.kind === "duck") { this.duckPop(s); continue; }
         this.smash(s.x, s.y + 8, 6);
@@ -1001,6 +1020,18 @@ export class Run {
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
     if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); this.fireworkBurst(s.x, s.y, s.evo ? 40 : 22); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
+    if (s.kind === "soul") {
+      s.life = 0;
+      e.soul = this.time;
+      this.dealDamage(e, s.damage, "toxic", { poison: s.damage * 0.2, knock: 40, kx, ky });
+      this.burst(s.x, s.y, "#8cf05a", 5, 60, "spark");
+      // Lich King souls split into two on their first hit.
+      if (!s.returning && (s.bounce ?? 0) >= 7) for (let i = 0; i < 2; i++) {
+        const a = Math.atan2(ky, kx) + (i ? 0.9 : -0.9);
+        this.shots.push({ kind: "soul", x: s.x, y: s.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, r: 5, damage: s.damage * 0.6, el: "toxic", life: 2, pierce: 0, hit: new Set([e.id]), hostile: false, t: 0.2, returning: true });
+      }
+      return;
+    }
     if (s.kind === "orb") {
       s.life = 0;
       const r = (s.evo ? 30 : 22) * this.stats.area * (1 + (s.bounce ?? 0) * 0.08);
@@ -1112,14 +1143,54 @@ export class Run {
         if (Math.hypot(e.x - z.x, (e.y - z.y) * 1.4) > z.r + e.r * 0.5) return;
         this.dealDamage(e, z.dps, z.el, {
           noCrit: true, quiet: e.def.boss ? false : z.kind !== "fire",
-          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : 0,
+          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : 0, stun: z.kind === "hands" ? 0.45 : 0,
         });
+        if (z.kind === "hands" && z.evo) e.soul = this.time;
       });
       if (z.kind === "fire" && z.evo) this.smash(z.x, z.y, z.r);
     }
     this.zones = this.zones.filter((z) => z.t < z.life);
     if (this.zones.length > 260) this.zones.splice(0, this.zones.length - 260);
   }
+  // ------------------------------------------------------------ ghosts (Grave Shift)
+  ghostCap() {
+    const s = this.skill("lantern");
+    if (!s) return 0;
+    return (4 + Math.min(6, s.level) + (s.evo ? 4 : 0)) * (s.level >= 7 ? 2 : 1);
+  }
+  raiseGhost(kind: EnemyKind, x: number, y: number, life = 7, dmg?: number, boom?: boolean) {
+    const s = this.skill("lantern");
+    const ult = this.classId === "zombie" && this.ultT > 0 ? 30 : 0;
+    if (this.allies.length >= this.ghostCap() + ult) return;
+    const lvl = Math.min(6, s?.level ?? 1);
+    this.allies.push({
+      id: this.nextId++, kind, x, y, r: ENEMIES[kind].radius, life: s && s.level >= 7 ? 9999 : life, max: life, cd: 0.3,
+      dmg: dmg ?? 7 * (1 + lvl * 0.3) * (1 + this.wave * 0.06), boom: boom ?? !!s?.evo, target: null, retarget: 0, face: 1, t: 0,
+    });
+    this.particles.push({ x, y: y - 6, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#8cf05a", size: 26, kind: "ring" });
+    this.burst(x, y - 6, "#c8ff9a", 8, 70, "spark");
+    if (this.classId === "zombie") this.heal(1);
+  }
+  private updateAllies(dt: number) {
+    for (const a of this.allies) {
+      a.life -= dt; a.cd -= dt; a.t += dt; a.retarget -= dt;
+      if (!a.target || a.target.dead || a.retarget <= 0) { a.target = this.nearest(a.x, a.y, 220, undefined, false); a.retarget = 0.4; }
+      const t = a.target;
+      const tx = t ? t.x : this.px, ty = t ? t.y : this.py;
+      const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
+      if (t && d <= a.r + t.r + 3) {
+        if (a.cd <= 0) { a.cd = 0.5; this.dealDamage(t, a.dmg, "toxic", { noCrit: true, knock: 40, kx: dx / d, ky: dy / d }); }
+      } else if (t || d > 70) {
+        const pos = { x: a.x, y: a.y };
+        this.col.move(pos, (dx / d) * 120 * dt, (dy / d) * 120 * dt, a.r * 0.6);
+        a.x = pos.x; a.y = pos.y;
+      }
+      if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;
+      if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, "toxic", false);
+    }
+    this.allies = this.allies.filter((a) => a.life > 0);
+  }
+
   // Gravity wells (Graviton): pull enemies to the centre, then collapse harder the more they hold.
   spawnWell(x: number, y: number, r: number, dmg: number, life: number, pull: number, nova = false): Zone {
     const z: Zone = { kind: "well", x, y, r, dps: dmg, el: "volt", t: 0, life, tick: 0, hostile: false, pull, caught: 0, nova };

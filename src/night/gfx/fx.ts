@@ -47,6 +47,7 @@ export function shotSprite(kind: string): HTMLCanvasElement {
     case "bottle": return make("bottle", 6, 10, (p) => { p.rect(1, 3, 4, 7, "#4a8a5a"); p.rect(2, 0, 2, 3, "#4a8a5a"); p.set(2, 0, "#ffb04a"); p.set(3, 0, "#fff0a0"); });
     case "bomb": return make("sbomb", 9, 9, (p) => { p.ball(4, 5, 4, 4, "#3a4a3a", "#6a8a5a", "#1a2a1a"); p.set(4, 0, "#8cf05a"); });
     case "bomblet": return make("bomblet", 5, 5, (p) => { p.disc(2, 2, 2, "#ff8a3a"); p.set(2, 2, "#fff0a0"); });
+    case "soul": return make("soul", 12, 8, (p) => { p.ellipse(8, 4, 3, 3, "#8cf05a"); p.poly([[0, 4], [6, 1], [6, 7]], "#3a8a3a"); p.disc(8, 4, 1, "#e0ffc0"); p.set(9, 3, "#16121f"); });
     case "grav": return make("grav", 12, 12, (p) => { p.disc(6, 6, 5, "#8a4aff"); p.disc(6, 6, 3, "#0a0614"); p.set(4, 3, "#e8d8ff"); p.set(9, 8, "#5af0ff"); });
     case "snow": return make("snow", 10, 10, (p) => { p.ball(5, 5, 4, 4, "#d8f4ff", "#ffffff", "#8ac8e8"); });
     case "net": return make("net", 14, 14, (p) => { for (let i = 0; i < 14; i += 3) { p.line(i, 0, 13 - i, 13, "#c8b070"); } p.ellipse(7, 7, 6, 6, "#00000000"); });
@@ -102,5 +103,12 @@ export function ufoSprite(frame: number) {
   return make(`ufo${frame % 3}`, 26, 14, (p) => {
     p.ellipse(13, 9, 12, 4, "#8a92a6"); p.ellipse(13, 8, 11, 3, "#c8d0e0"); p.ellipse(13, 5, 6, 4, "#5af0a0"); p.ellipse(12, 4, 3, 2, "#c8ffe8");
     for (let i = 0; i < 5; i++) p.set(4 + i * 4, 10, (i + frame) % 3 === 0 ? "#ffd25c" : "#5a6274");
+  });
+}
+export function handSprite(frame: number) {
+  return make(`hand${frame % 2}`, 8, 14, (p) => {
+    const f = frame % 2;
+    p.rect(2, 6, 4, 8, "#8ab07a"); p.vline(1, 2 + f, 5, "#8ab07a"); p.vline(3, 1, 5, "#8ab07a"); p.vline(5, 2 - f + 1, 4, "#8ab07a"); p.vline(6, 5, 3, "#8ab07a");
+    p.hline(2, 9, 4, "#5a7a4a"); p.set(3, 1, "#c8d8b0");
   });
 }

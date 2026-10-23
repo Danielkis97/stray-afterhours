@@ -36,10 +36,11 @@ export type Enemy = {
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
   numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
+  soul?: number; // time a Grave Shift soul last touched it; dying soon after raises a ghost
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -58,7 +59,7 @@ export type Shot = {
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands";
   x: number; y: number; r: number;
   dps: number;
   el: El;
@@ -142,3 +143,5 @@ export type Choice =
 export type ExpeditionTicket = { characterId: string; classId: string; loadout: string[]; mode: "standard" | "nightmare" | "weekly" | "endless"; seed: number; contentVersion: string };
 
 export type Breakable = Prop & { broken?: boolean };
+// A raised ghost fighting for the player (Grave Shift). Uses the look of the enemy it was.
+export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number };

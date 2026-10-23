@@ -209,6 +209,33 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         break;
       }
+      // ---- zombie
+      case "lantern": {
+        if (s.cd > 0) break;
+        const first = run.nearest(px, py, 230);
+        if (!first) { s.cd = 0.15; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.25;
+        const count = 1 + Math.floor(s.level / 2) + st.multi;
+        for (let i = 0; i < count; i++) {
+          const a = -Math.PI / 2 + (i - (count - 1) / 2) * 0.6;
+          shot(run, "soul", px, py, Math.cos(a), Math.sin(a), 80, dmg, "toxic", { target: i === 0 ? first : run.randomNear(px, py, 230) ?? first, life: 3, r: 5, evo });
+        }
+        run.sound?.play("zap");
+        break;
+      }
+      case "gravehands": {
+        if (s.cd > 0) break;
+        s.cd = def.cooldown * st.haste;
+        const n = 1 + Math.floor(s.level / 2) + (evo ? 2 : 0);
+        for (let i = 0; i < n; i++) {
+          const e = run.randomNear(px, py, 220);
+          if (!e) continue;
+          run.zones.push({ kind: "hands", x: e.x, y: e.y, r: (26 + s.level * 3) * st.area * (evo ? 1.4 : 1), dps: dmg, el: "toxic", t: 0, life: 1.6 * st.duration, tick: 0, hostile: false, evo });
+          run.burst(e.x, e.y, "#6a5a4a", 8, 60, "shard");
+        }
+        break;
+      }
       // ---- bull
       case "fists": {
         if (s.cd > 0) break;
@@ -684,6 +711,16 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "lantern": {
+      // Lich King: a ring of splitting souls.
+      if (s.cd > 0) return true;
+      s.cd = 0.7 * st.haste;
+      s.data[0] = (s.data[0] ?? 0) + 1;
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + s.data[0] * 0.3; shot(run, "soul", px, py, Math.cos(a), Math.sin(a), 110, dmg, "toxic", { life: 3, r: 6, evo: true, bounce: 7 }); }
+      run.castT = 0.25;
+      run.sound?.play("zap");
       return true;
     }
     case "fists": {

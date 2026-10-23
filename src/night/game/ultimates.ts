@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  zombie: { name: "Night of the Dead", color: "#8cf05a", duration: 3, blurb: "Two dozen of tonight's dead claw out of the street and fight for you." },
   bull: { name: "Frenzy", color: "#ff3a3a", duration: 6, blurb: "Six seconds unstoppable: full rage, faster feet, and every punch is a shockwave." },
   alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
 };
@@ -75,6 +76,14 @@ export function startUltimate(run: Run) {
       quake(0, 260, 0.9); quake(0.45, 300, 0.9); quake(0.9, 340, 0.9); quake(1.5, 420, 1.6);
       break;
     }
+    case "zombie":
+      // Raise the night's dead in a ring around you; they burst when they fade.
+      for (let i = 0; i < 24; i++) {
+        const kind = run.recentKills.length ? run.recentKills[run.rng.int(run.recentKills.length)] : "rat";
+        const a = (i / 24) * Math.PI * 2, d = 50 + run.rng.range(0, 110);
+        run.raiseGhost(kind, px + Math.cos(a) * d, py + Math.sin(a) * d * 0.75, 9, run.ultBase * 0.35, true);
+      }
+      break;
     case "bull":
       run.rage = 1;
       run.iframes = def.duration + 0.2;

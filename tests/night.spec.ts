@@ -64,7 +64,7 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
-for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull"]) {
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie"]) {
   test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 6);
@@ -141,6 +141,19 @@ test("brawler rage builds from hits and horn charge replays exactly", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("grave shift raises ghosts that fight and replays exactly", async ({ page }) => {
+  const errors = await startRun(page, "zombie");
+  await drive(page, 3);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); r.devSetSkill("lantern", 6); r.devSetSkill("gravehands", 6); });
+  await drive(page, 18);
+  const st = await page.evaluate(() => { const r = window.__night.run as unknown as { allies: unknown[]; recentKills: unknown[] }; return { allies: r.allies.length, recent: r.recentKills.length }; });
+  expect(st.recent).toBeGreaterThan(0);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+  console.log("ghosts alive at end", st.allies);
+});
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {
@@ -151,6 +164,7 @@ test("species-exclusive skills are only offered to their species", async ({ page
   });
   expect(offered).not.toContain("abduction");
   expect(offered).not.toContain("horncharge");
+  expect(offered).not.toContain("gravehands");
 });
 
 test("fusion weapons replay exactly", async ({ page }) => {
@@ -184,7 +198,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   expect(errors).toEqual([]);
 });
 
-for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"]]) {
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"], ["zombie", "lantern"]]) {
   test(`ascended ${sig} replays exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 4);

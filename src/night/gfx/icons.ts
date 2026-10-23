@@ -94,6 +94,10 @@ export function icon(index: number): string {
     case 43: // horn charge: horns over a dust burst
       p.ellipse(12, 19, 10, 3, "#a89070"); p.poly([[4, 14], [1, 4], [8, 10]], "#f0ece0"); p.poly([[20, 14], [23, 4], [16, 10]], "#f0ece0");
       p.ball(12, 13, 6, 5, "#5a4038", "#7e5e52", "#3a2822"); p.disc(12, 16, 2, "#e8c04a"); break;
+    case 44: // soul lantern
+      p.vline(12, 1, 4, "#3a3a44"); p.rect(6, 5, 13, 15, "#3a3a44"); p.rect(8, 7, 9, 11, "#8cf05a"); p.ball(12, 13, 3, 4, "#c8ff9a", "#ffffff", "#5ad83a"); p.hline(6, 19, 13, "#5a5a66"); break;
+    case 45: // grave hands
+      p.rect(2, 19, 20, 4, "#4a3a2a"); for (const x of [5, 12, 18]) { p.rect(x - 2, 9, 4, 11, "#8ab07a"); p.vline(x - 2, 5, 4, "#8ab07a"); p.vline(x, 4, 5, "#8ab07a"); p.vline(x + 1, 6, 3, "#8ab07a"); } break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);

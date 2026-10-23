@@ -4,7 +4,7 @@ import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, type SpeciesId } from "../gfx/species";
 import { foeSprite } from "../gfx/enemies";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite } from "../gfx/fx";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
@@ -13,7 +13,7 @@ import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
-import type { Enemy } from "./types";
+import type { Ally, Enemy } from "./types";
 
 const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
 type Drawable = { y: number; draw: () => void };
@@ -51,6 +51,21 @@ export class RunView {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
       const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "hands") {
+        // Grave hands claw up out of a dark patch of earth.
+        const cx = X(z.x), cy = Y(z.y), rise = Math.min(1, z.t * 5), seed = Math.floor(z.x * 7 + z.y * 13);
+        c.globalAlpha = 0.7 * fade; c.fillStyle = "#1e1a14"; ellipse(c, cx, cy, z.r, z.r * 0.6);
+        c.globalAlpha = 0.5 * fade; c.fillStyle = z.evo ? "#3a6a2a" : "#3a3020"; ellipse(c, cx, cy, z.r * 0.7, z.r * 0.4);
+        c.globalAlpha = fade;
+        const n = Math.min(9, 3 + Math.floor(z.r / 10));
+        for (let i = 0; i < n; i++) {
+          const a = (seed + i * 2.4) % (Math.PI * 2), d = ((seed * (i + 2)) % 13) / 13 * z.r * 0.7;
+          const img = handSprite(Math.floor(this.t * 6 + i)), hh = Math.round(img.height * rise);
+          c.drawImage(img, 0, 0, img.width, hh, cx + Math.round(Math.cos(a) * d) - 4, cy + Math.round(Math.sin(a) * d * 0.6) - hh, img.width, hh);
+        }
+        c.globalAlpha = 1;
+        continue;
+      }
       if (z.kind === "well") {
         // Gravity well: a dark core, spiral arms that tighten as it nears collapse, a dashed rim.
         const k = z.t / z.life, rr = z.r * (1 - k * 0.5), cx = X(z.x), cy = Y(z.y);
@@ -203,6 +218,7 @@ export class RunView {
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
+    for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
       // Rage flames lick up around the brawler's feet.
       const a = this.t * 3 + (i / 5) * Math.PI * 2, fx = run.px + Math.cos(a) * 11, fy = run.py + Math.sin(a) * 4, img = flame(Math.floor(this.t * 12 + i * 2), "fire");
@@ -306,6 +322,7 @@ export class RunView {
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
     for (const z of run.zones) if (z.kind === "well" && lights.length < 240) lights.push({ x: z.x, y: z.y, r: z.r * 1.2, color: "#8a4aff", a: 0.8 });
+    for (let i = 0; i < Math.min(12, run.allies.length); i++) lights.push({ x: run.allies[i].x, y: run.allies[i].y - 8, r: 34, color: "#8cf05a", a: 0.6 });
     if (run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage });
     if (run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7 });
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
@@ -583,6 +600,20 @@ export class RunView {
     }
   }
 
+  // Grave Shift ghosts: the enemy they used to be, see-through and glowing green, fading at the end.
+  private drawGhost(a: Ally) {
+    const { r } = this;
+    const c = r.ctx, s = foeSprite(a.kind, false);
+    const x = Math.round(a.x - r.ox), y = Math.round(a.y - r.oy - 2 - Math.abs(Math.sin(a.t * 4)) * 2);
+    const fade = Math.min(1, a.life / 1.2, a.t * 4);
+    c.save(); c.translate(x, y); if (a.face < 0) c.scale(-1, 1);
+    const fr = Math.floor(a.t * 8) % s.frames.length;
+    c.globalAlpha = 0.7 * fade; c.drawImage(ghostFrame(a.kind, fr, s.frames[fr]), -s.ax, -s.ay, s.w, s.h);
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25 * fade; c.drawImage(r.glow("#8cf05a", 14), -14, -s.ay / 2 - 14);
+    c.restore();
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  }
+
   private pointers() {
     const { run, r } = this;
     const c = r.ctx;
@@ -713,4 +744,21 @@ function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, 
   c.beginPath();
   c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
   c.fill();
+}
+// Green-tinted copies of enemy frames for Grave Shift ghosts, built once per kind and frame.
+const ghostCache = new Map<string, HTMLCanvasElement>();
+function ghostFrame(kind: string, frame: number, src: HTMLCanvasElement) {
+  const key = `${kind}:${frame}`;
+  let g = ghostCache.get(key);
+  if (g) return g;
+  g = document.createElement("canvas");
+  g.width = src.width; g.height = src.height;
+  const x = g.getContext("2d")!;
+  x.drawImage(src, 0, 0);
+  x.globalCompositeOperation = "source-atop";
+  x.globalAlpha = 0.55;
+  x.fillStyle = "#5ad83a";
+  x.fillRect(0, 0, g.width, g.height);
+  ghostCache.set(key, g);
+  return g;
 }
