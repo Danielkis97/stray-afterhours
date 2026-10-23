@@ -299,16 +299,6 @@ function paint(kind: PropKind, v: number): Sprite {
       p.rect(14, 0, 16, 7, "#2a2030"); p.hline(16, 3, 12, "#ffd25c");
       return sprite(p, 22, 37);
     }
-    case "fishing": {
-      // End of the pier: a post, a rod over the water and a bucket.
-      const p = new Pix(36, 40);
-      p.ellipse(16, 37, 14, 2, "#00000055");
-      p.rect(2, 28, 28, 8, "#7a5a3a"); for (let i = 0; i < 6; i++) p.vline(4 + i * 5, 28, 8, "#5a4028");
-      p.rect(4, 14, 3, 15, "#5a4028");
-      p.line(6, 18, 33, 2, "#c8a070"); p.line(33, 2, 34, 22, "#e8e4dc"); p.disc(34, 23, 1, "#e84a5a");
-      p.rect(18, 22, 7, 7, "#6a7290"); p.hline(18, 22, 7, "#9aa0b4"); p.set(21, 24, "#5ac0ff");
-      return sprite(p, 16, 37);
-    }
     default: {
       const p = new Pix(8, 8);
       p.rect(0, 0, 8, 8, "#ff00ff");

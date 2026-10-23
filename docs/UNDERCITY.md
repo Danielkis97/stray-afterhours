@@ -8,7 +8,7 @@ The Undercity is the persistent town players walk through between expeditions. I
   - **Night Plaza**: the Night Shift portal and a fountain.
   - **Lantern Market**: the merchant (five date-seeded items a day) and the bank (your locker).
   - **Workshop Row**: contract board (three daily contracts), barber mirror (avatar editor), workshop (soon).
-  - **The Canal**: fishing pier (soon) and sealed gates to future modes: The Depths and the Rooftop Arena.
+  - **The Canal**: sealed gates to future modes.
 - 26 wandering townsfolk, tagged as NPCs. They are scenery, never presented as players.
 - A quarter minimap with stations.
 - All town services are local and untrusted until M8 (server-side economy).
@@ -22,7 +22,7 @@ The Undercity is the persistent town players walk through between expeditions. I
 
 ## Slice 3 and later
 - Workshop crafting (M6 materials and upgrades).
-- Fishing as an idle side mode on the pier.
+- Side activities must be our own ideas. Owner decision (2026-10-23): no fishing, nothing that copies another game's modes.
 - The Depths: a second expedition mode behind its gate.
 - Rooftop Arena: PvP or score duels.
 - Shared presence: other real players in the same Undercity instance (M8 realtime server).

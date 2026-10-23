@@ -8,8 +8,8 @@ import { SPECIES_IDS, type SpeciesId } from "../gfx/species";
 //   Night Plaza (centre)     the Night Shift portal and a fountain
 //   Lantern Market (west)    the merchant and the bank (your locker)
 //   Workshop Row (east)      workshop, barber (avatar mirror), contract board
-//   The Canal (south)        fishing pier and the gates to future modes
-export type StationId = "portal" | "locker" | "mirror" | "board" | "workshop" | "merchant" | "fishing" | "depths" | "arena" | "statue";
+//   The Canal (south)        the gates to future modes
+export type StationId = "portal" | "locker" | "mirror" | "board" | "workshop" | "merchant" | "depths" | "arena" | "statue";
 export type Station = { id: StationId; x: number; y: number; label: string; prompt: string; species?: SpeciesId; soon?: boolean };
 export type Quarter = { name: string; x: number; y: number; w: number; h: number; color: string };
 
@@ -67,7 +67,6 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
     { id: "board", x: px(90), y: py(38), label: "Contracts", prompt: "Read the contract board" },
     { id: "workshop", x: px(104), y: py(38), label: "Workshop", prompt: "Upgrade, salvage and craft gear" },
     { id: "mirror", x: px(106), y: py(52), label: "Barber", prompt: "Change your look" },
-    { id: "fishing", x: px(30), y: py(76), label: "Fishing Pier", prompt: "Fishing (coming soon)", soon: true },
     { id: "depths", x: px(61), y: py(84), label: "The Depths", prompt: "The Depths (coming soon)", soon: true },
     { id: "arena", x: px(97), y: py(84), label: "Rooftop Arena", prompt: "Rooftop Arena (coming soon)", soon: true },
   ];
