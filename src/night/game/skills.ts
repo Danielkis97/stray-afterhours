@@ -50,6 +50,22 @@ function breathCone(run: Run, ang: number, range: number, arc: number, dmg: numb
   }
 }
 
+// Alley Shade: a shadow clone dashes through every marked enemy nearby.
+function shadowStrike(run: Run, dmg: number, max: number) {
+  const marked = run.enemies.filter((e) => !e.dead && e.mark !== undefined && run.time - e.mark < 4 && (e.x - run.px) ** 2 + (e.y - run.py) ** 2 < 260 * 260).sort((a, b) => ((a.x - run.px) ** 2 + (a.y - run.py) ** 2) - ((b.x - run.px) ** 2 + (b.y - run.py) ** 2) || a.id - b.id).slice(0, max);
+  if (!marked.length) return;
+  const pts = [{ x: run.px, y: run.py - 14 }];
+  for (const e of marked) {
+    pts.push({ x: e.x, y: e.y - e.r });
+    run.dealDamage(e, dmg, null, { shieldPierce: 0.8, knock: 60, kx: 0, ky: -1 });
+    run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.22, max: 0.22, color: "#8a2ad8", size: 26, kind: "slash", angle: Math.atan2(e.y - pts[pts.length - 2].y, e.x - pts[pts.length - 2].x), arc: 2.2 });
+    run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#e8d8ff", size: e.r + 5, kind: "cut", angle: Math.random() * 6.28 });
+  }
+  run.beams.push({ pts, life: 0.22, max: 0.22, color: "#5a1a9a", width: 3 });
+  for (let i = 1; i < pts.length; i++) run.particles.push({ x: pts[i].x, y: pts[i].y, vx: 0, vy: -20, life: 0.4, max: 0.4, color: "#8a2ad8", size: 1, kind: "glow" });
+  run.sound?.play("throw");
+}
+
 // Brawler punch: a short cone with impact stars instead of a blade crescent.
 function punch(run: Run, ang: number, range: number, arc: number, dmg: number, knock: number, big: boolean) {
   const x = run.px + Math.cos(ang) * 12, y = run.py - 12 + Math.sin(ang) * 8;
@@ -234,6 +250,30 @@ export function updateSkills(run: Run, dt: number) {
           shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
         }
         run.sound?.play("shot");
+        break;
+      }
+      // ---- human
+      case "knives": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 240);
+        if (!target) { s.cd = 0.1; break; }
+        s.cd = def.cooldown * st.haste;
+        const t = toward(run, target), base = Math.atan2(t.y, t.x), n = 2 + Math.floor(s.level / 2) + st.multi + (evo ? 2 : 0);
+        run.face = t.x >= 0 ? 1 : -1;
+        run.castT = 0.2;
+        for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.12; shot(run, "knife", px, py, Math.cos(a), Math.sin(a), 420, dmg, null, { pierce: 2 + Math.floor(s.level / 2), r: 4, life: 0.9, bounce: s.level }); }
+        run.sound?.play("throw");
+        s.data[0] = (s.data[0] ?? 0) + 1;
+        if (evo || s.data[0] % 3 === 0) run.later(0.18, () => shadowStrike(run, dmg * 3, 4 + s.level));
+        break;
+      }
+      case "smokebomb": {
+        if (run.dashT <= 0) { s.data[0] = 0; break; }
+        if (s.data[0]) break;
+        s.data[0] = 1;
+        run.zones.push({ kind: "smoke", x: run.px, y: run.py, r: (34 + s.level * 5) * st.area, dps: dmg, el: null, t: 0, life: (2 + s.level * 0.3) * st.duration, tick: 0, hostile: false });
+        run.critT = 1 + s.level * 0.25;
+        if (evo) run.iframes = Math.max(run.iframes, 1);
         break;
       }
       // ---- dragon
@@ -763,6 +803,20 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
       run.sound?.play("boss");
+      return true;
+    }
+    case "knives": {
+      // Eclipse: the volley goes both ways and the clone strikes every time.
+      if (s.cd > 0) return true;
+      const target = run.nearest(px, py, 260);
+      if (!target) { s.cd = 0.1; return true; }
+      s.cd = 0.55 * st.haste;
+      const t = toward(run, target), base = Math.atan2(t.y, t.x);
+      run.face = t.x >= 0 ? 1 : -1;
+      run.castT = 0.2;
+      for (const side of [0, Math.PI]) for (let i = 0; i < 7; i++) { const a = base + side + (i - 3) * 0.12; shot(run, "knife", px, py, Math.cos(a), Math.sin(a), 440, dmg, null, { pierce: 5, r: 4, life: 0.9, bounce: 7 }); }
+      run.later(0.15, () => shadowStrike(run, dmg * 3.5, 12));
+      run.sound?.play("throw");
       return true;
     }
     case "breath": {

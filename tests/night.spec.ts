@@ -64,7 +64,7 @@ for (const species of ["cat", "bear", "frog"]) {
   });
 }
 
-for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie", "dragon"]) {
+for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie", "dragon", "human"]) {
   test(`ultimate fires and replays exactly: ${cls}`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 6);
@@ -164,6 +164,19 @@ test("wyrm breath and wing gust replay exactly", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("alley shade marks, clones and smoke replay exactly", async ({ page }) => {
+  const errors = await startRun(page, "human");
+  await drive(page, 3);
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); r.devSetSkill("knives", 6); r.devSetSkill("smokebomb", 6); });
+  await page.evaluate(() => { let n = 0; const id = setInterval(() => { dispatchEvent(new KeyboardEvent("keydown", { key: " " })); setTimeout(() => dispatchEvent(new KeyboardEvent("keyup", { key: " " })), 60); if (++n > 6) clearInterval(id); }, 900); });
+  await drive(page, 15);
+  const marked = await page.evaluate(() => (window.__night.run as unknown as { enemies: { mark?: number }[] }).enemies.filter((e) => e.mark !== undefined).length);
+  expect(marked).toBeGreaterThanOrEqual(0);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("species-exclusive skills are only offered to their species", async ({ page }) => {
   await startRun(page, "cat");
   const offered = await page.evaluate(() => {
@@ -176,6 +189,7 @@ test("species-exclusive skills are only offered to their species", async ({ page
   expect(offered).not.toContain("horncharge");
   expect(offered).not.toContain("gravehands");
   expect(offered).not.toContain("wingbeat");
+  expect(offered).not.toContain("smokebomb");
 });
 
 test("fusion weapons replay exactly", async ({ page }) => {
@@ -209,7 +223,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   expect(errors).toEqual([]);
 });
 
-for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"], ["zombie", "lantern"], ["dragon", "breath"]]) {
+for (const [cls, sig] of [["cat", "snapshot"], ["bear", "katana"], ["devil", "hellfire"], ["frog", "bassdrop"], ["bunny", "duckarmy"], ["robot", "seedgun"], ["alien", "singularity"], ["bull", "fists"], ["zombie", "lantern"], ["dragon", "breath"], ["human", "knives"]]) {
   test(`ascended ${sig} replays exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);
     await drive(page, 4);

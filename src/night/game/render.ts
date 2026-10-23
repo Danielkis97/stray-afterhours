@@ -51,6 +51,17 @@ export class RunView {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
       const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "smoke") {
+        // Rolling grey smoke puffs.
+        const n = Math.max(4, Math.min(10, Math.round(z.r / 6)));
+        for (let i = 0; i < n; i++) {
+          const a = this.t * 0.8 + i * 2.4, d = z.r * (0.25 + (i % 3) * 0.25);
+          c.globalAlpha = 0.6 * fade;
+          c.drawImage(puff(i % 2 ? "#5a5a6a" : "#8a8a9a", i + Math.floor(this.t * 2)), X(z.x + Math.cos(a) * d - 7), Y(z.y + Math.sin(a) * d * 0.6 - 10), 14 * (1 + (i % 2)), 12 * (1 + (i % 2)));
+        }
+        c.globalAlpha = 1;
+        continue;
+      }
       if (z.kind === "hands") {
         // Grave hands claw up out of a dark patch of earth.
         const cx = X(z.x), cy = Y(z.y), rise = Math.min(1, z.t * 5), seed = Math.floor(z.x * 7 + z.y * 13);
@@ -352,7 +363,8 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "spotlight") lights.push({ x: e.x + e.dx, y: e.y + e.dy, r: 46, color: e.tell ? "#ff8a7a" : "#fff6c8", a: 0.9 });
     for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
-    r.lighting(AMBIENT[run.district] ?? "#5a6290", lights);
+    // Lights Out darkens the world itself, so the clones' strikes still glow on top.
+    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : AMBIENT[run.district] ?? "#5a6290", lights);
 
     // Explosions are drawn after lighting so they always read at full brightness.
     for (const p of run.particles) {

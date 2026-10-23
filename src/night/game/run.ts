@@ -27,7 +27,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.16.0";
+export const CONTENT_VERSION = "ns-0.17.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip and 9 dev skill set (tests and bench only; a server would reject
@@ -143,6 +143,8 @@ export class Run {
   // Grave Shift ghosts and the kinds of recent kills they can be raised as.
   allies: Ally[] = [];
   recentKills: EnemyKind[] = [];
+  // Alley Shade: seconds of guaranteed crits left (Smoke Bomb).
+  critT = 0;
   // Wyrm: height above the street during Inferno Dive, 0..1 (drawn only).
   lift = 0;
   // Brawler rage 0..1: builds from hits taken and low health, boosts damage and lifesteal.
@@ -359,11 +361,12 @@ export class Run {
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
-    if (!opts.noCrit && this.rng.chance(this.stats.crit)) { dmg *= this.has("lucky") ? 2.5 : 2; crit = true; }
+    if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit))) { dmg *= this.has("lucky") || this.classId === "human" ? 2.5 : 2; crit = true; }
     else if (this.has("lucky")) dmg *= 0.9;
     if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.5;
     if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.6 : 0.85;
     if (this.rage > 0) dmg *= 1 + this.rage * 0.6;
+    if (e.mark !== undefined && this.time - e.mark < 4) dmg *= 1.25;
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
@@ -832,6 +835,7 @@ export class Run {
     }
     this.spawnTick(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
       const floor = (this.skill("fists")?.level ?? 0) >= 7 || this.ultT > 0 ? 1 : this.hp < this.stats.maxHp * 0.35 ? 0.5 : 0;
       this.rage = Math.max(floor, this.rage - dt * 0.05);
@@ -991,7 +995,7 @@ export class Run {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       // High-level player projectiles leave a glowing trail.
-      if (!s.hostile && ((s.bounce ?? 0) >= 5 || s.evo) && Math.random() < 0.6) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, max: 0.25, color: s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", size: 1, kind: "glow" });
+      if (!s.hostile && s.t > 0.06 && ((s.bounce ?? 0) >= 5 || s.evo) && Math.random() < 0.6) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.25, max: 0.25, color: s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", size: 1, kind: "glow" });
       if (s.hostile) {
         if (Math.hypot(s.x - this.px, s.y - (this.py - 10)) < s.r + 7) {
           if (s.kind === "net") { if (this.dashT <= 0) { this.root = 1.2; this.onEvent("toast", "NETTED!"); } }
@@ -1019,6 +1023,7 @@ export class Run {
     this.shots = this.shots.filter((s) => s.life > 0);
   }
   private onShotHit(s: Shot, e: Enemy) {
+    if (s.kind === "knife") e.mark = this.time;
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
     if (s.kind === "rocket") { this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false); this.fireworkBurst(s.x, s.y, s.evo ? 40 : 22); s.life = 0; if (s.evo) this.bomblets(s.x, s.y, s.damage * 0.4); return; }
@@ -1141,11 +1146,11 @@ export class Run {
       }
       if (z.kind === "fire" && this.skill("hottrail")?.evo && Math.hypot(this.px - z.x, this.py - z.y) < z.r) this.heal(0.4);
       this.eachEnemyNear(z.x, z.y, z.r + 16, (e) => {
-        if (e.def.flying && z.kind !== "cloud") return;
+        if (e.def.flying && z.kind !== "cloud" && z.kind !== "smoke") return;
         if (Math.hypot(e.x - z.x, (e.y - z.y) * 1.4) > z.r + e.r * 0.5) return;
         this.dealDamage(e, z.dps, z.el, {
           noCrit: true, quiet: e.def.boss ? false : z.kind !== "fire",
-          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : 0, stun: z.kind === "hands" ? 0.45 : 0,
+          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "smoke" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : 0,
         });
         if (z.kind === "hands" && z.evo) e.soul = this.time;
       });

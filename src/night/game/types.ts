@@ -37,10 +37,11 @@ export type Enemy = {
   loot: number; // XP stolen by bandits
   numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
   soul?: number; // time a Grave Shift soul last touched it; dying soon after raises a ghost
+  mark?: number; // time an Alley Shade knife marked it; marked enemies take more damage
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -59,7 +60,7 @@ export type Shot = {
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke";
   x: number; y: number; r: number;
   dps: number;
   el: El;

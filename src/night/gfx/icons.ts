@@ -102,6 +102,12 @@ export function icon(index: number): string {
       p.poly([[2, 12], [22, 2], [22, 22]], "#ff7a3a"); p.poly([[2, 12], [22, 7], [22, 17]], "#7ad8ff"); p.poly([[2, 12], [22, 10], [22, 14]], "#fff0a0"); p.disc(3, 12, 3, "#4ab0a0"); break;
     case 47: // wing gust: a bat wing and wind lines
       p.poly([[3, 20], [12, 4], [14, 12], [18, 6], [21, 20]], "#2a7a70"); p.line(12, 4, 12, 20, "#8ae0d0"); p.line(1, 22, 9, 22, "#d8f0ff"); p.line(14, 23, 23, 23, "#d8f0ff"); break;
+    case 48: // shadow knives
+      for (const [x, y] of [[4, 18], [9, 20], [14, 18]]) { p.line(x, y, x + 7, y - 14, "#d8dce8", 2); p.set(x + 7, y - 14, "#ffffff"); p.rect(x - 1, y, 3, 3, "#4a3a2a"); }
+      p.disc(19, 6, 3, "#8a2ad8"); p.set(19, 6, "#e8d8ff"); break;
+    case 49: // smoke bomb
+      p.ball(9, 15, 6, 6, "#3a3a4a", "#6a6a7a", "#1a1a24"); p.line(12, 9, 15, 5, "#c8a070"); p.set(16, 4, "#ffd25c");
+      p.disc(17, 15, 5, "#6a6a7a"); p.disc(20, 11, 3, "#8a8a9a"); p.disc(14, 19, 3, "#5a5a6a"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   return done(p, key);

@@ -47,6 +47,7 @@ export function shotSprite(kind: string): HTMLCanvasElement {
     case "bottle": return make("bottle", 6, 10, (p) => { p.rect(1, 3, 4, 7, "#4a8a5a"); p.rect(2, 0, 2, 3, "#4a8a5a"); p.set(2, 0, "#ffb04a"); p.set(3, 0, "#fff0a0"); });
     case "bomb": return make("sbomb", 9, 9, (p) => { p.ball(4, 5, 4, 4, "#3a4a3a", "#6a8a5a", "#1a2a1a"); p.set(4, 0, "#8cf05a"); });
     case "bomblet": return make("bomblet", 5, 5, (p) => { p.disc(2, 2, 2, "#ff8a3a"); p.set(2, 2, "#fff0a0"); });
+    case "knife": return make("knife", 10, 4, (p) => { p.hline(0, 2, 3, "#4a3a2a"); p.rect(3, 1, 6, 2, "#d8dce8"); p.hline(3, 1, 6, "#ffffff"); p.set(9, 2, "#ffffff"); p.set(2, 1, "#8a2ad8"); p.set(2, 3, "#8a2ad8"); });
     case "soul": return make("soul", 12, 8, (p) => { p.ellipse(8, 4, 3, 3, "#8cf05a"); p.poly([[0, 4], [6, 1], [6, 7]], "#3a8a3a"); p.disc(8, 4, 1, "#e0ffc0"); p.set(9, 3, "#16121f"); });
     case "grav": return make("grav", 12, 12, (p) => { p.disc(6, 6, 5, "#8a4aff"); p.disc(6, 6, 3, "#0a0614"); p.set(4, 3, "#e8d8ff"); p.set(9, 8, "#5af0ff"); });
     case "snow": return make("snow", 10, 10, (p) => { p.ball(5, 5, 4, 4, "#d8f4ff", "#ffffff", "#8ac8e8"); });

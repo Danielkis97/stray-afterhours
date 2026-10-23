@@ -12,6 +12,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   frog: { name: "Mic Drop", color: "#a8ff6a", duration: 2.2, blurb: "Four colossal bass quakes stun and poison the whole block." },
   bunny: { name: "Duck Nuke", color: "#7ad8ff", duration: 2.0, blurb: "A giant duck falls on the biggest crowd and freezes the street." },
   robot: { name: "Juggernaut", color: "#ffd25c", duration: 5, blurb: "Overdrive: a three-arm seed spiral and a rocket salvo for five seconds." },
+  human: { name: "Lights Out", color: "#8a2ad8", duration: 2.6, blurb: "The street goes dark. Shadow clones execute every marked or wounded enemy in sight." },
   dragon: { name: "Inferno Dive", color: "#ff8a3a", duration: 1.6, blurb: "Take to the sky, then crash down in a firestorm that leaves the street burning." },
   zombie: { name: "Night of the Dead", color: "#8cf05a", duration: 3, blurb: "Two dozen of tonight's dead claw out of the street and fight for you." },
   bull: { name: "Frenzy", color: "#ff3a3a", duration: 6, blurb: "Six seconds unstoppable: full rage, faster feet, and every punch is a shockwave." },
@@ -77,6 +78,9 @@ export function startUltimate(run: Run) {
       quake(0, 260, 0.9); quake(0.45, 300, 0.9); quake(0.9, 340, 0.9); quake(1.5, 420, 1.6);
       break;
     }
+    case "human":
+      run.iframes = def.duration + 0.3;
+      break;
     case "dragon":
       run.iframes = def.duration + 0.4;
       run.lift = 0;
@@ -211,6 +215,20 @@ export function updateUltimate(run: Run, dt: number) {
         blast(run, tx, ty, r, 1.1, "fire", { burn: run.ultBase * 0.15 });
         if (run.rng.chance(0.35)) run.zones.push({ kind: "fire", x: tx, y: ty, r: r * 0.7, dps: run.ultBase * 0.2, el: "fire", t: 0, life: 2.2, tick: 0, hostile: false, evo: true });
       } });
+      break;
+    }
+    case "human": {
+      run.ultAcc = 0.1;
+      const foes = foesInView(run);
+      // Prefer marked or wounded targets; they die outright unless they are bosses.
+      const weak = foes.filter((e) => !e.def.structure && ((e.mark !== undefined && run.time - e.mark < 6) || e.hp < e.max * 0.5));
+      const e = pick(run, weak.length ? weak : foes);
+      if (!e) break;
+      if (!e.def.boss && !e.def.structure && weak.includes(e)) { e.hp = 0; run.kill(e); }
+      else hit(run, e, 2.5, null, { shieldPierce: 1 });
+      run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#8a2ad8", size: 34, kind: "slash", angle: run.rng.range(0, 6.28), arc: 2.4 });
+      run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#e8d8ff", size: e.r + 6, kind: "cut", angle: run.rng.range(0, 6.28) });
+      run.sound?.play("throw");
       break;
     }
     case "robot": {
