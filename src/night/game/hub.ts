@@ -58,7 +58,7 @@ export class Hub {
     }
     for (const n of Object.values(NAMED_NPCS)) {
       const st = n.station === "statue" ? { x: (HUB_X0 + 60) * TILE, y: (HUB_Y0 + 17) * TILE } : this.stations.find((s) => s.id === n.station)!;
-      const side = n.station === "depths" ? -44 : n.station === "statue" ? 0 : -24;
+      const side = n.station === "depths" ? -66 : n.station === "statue" ? 0 : -24;
       this.named.push({ npc: n, x: st.x + side, y: st.y + (n.station === "statue" ? 0 : 4), flip: side < 0 ? false : true, t: Math.random() * 10 });
     }
     for (let i = 0; i < 140; i++) this.rain.push({ x: Math.random() * 640, y: Math.random() * 360, v: 220 + Math.random() * 120 });
@@ -173,6 +173,23 @@ export class Hub {
       const s = propSprite(p as Prop);
       list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
     }
+    // Sealed gates: a moving energy veil in the opening, chains and padlock on top.
+    for (const st of this.stations) {
+      if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
+      const red = st.id === "arena", chains = propSprite({ kind: "gate", x: 0, y: 0, r: 0, variant: red ? 11 : 10 } as Prop);
+      list.push({ y: st.y + 0.5, draw: () => {
+        const ox = X(st.x - 26), oy = Y(st.y - 80);
+        for (let i = 0; i < 52; i += 2) {
+          const wave = Math.sin(this.t * 3 + i * 0.35) * 0.5 + 0.5, h = 72;
+          c.fillStyle = red ? (wave > 0.6 ? "#ff5a3a" : "#7a1a1a") : (wave > 0.6 ? "#8a4aff" : "#2a1a5a");
+          c.globalAlpha = 0.35 + wave * 0.45;
+          const top = Math.round((Math.sin(this.t * 2 + i * 0.6) * 0.5 + 0.5) * 18);
+          c.fillRect(ox + i, oy + top, 2, h - top);
+        }
+        c.globalAlpha = 1;
+        c.drawImage(chains.img, X(st.x - chains.ax), Y(st.y - 82));
+      } });
+    }
     // Statues: the species figure on its plinth; locked ones are dark silhouettes.
     for (const st of this.stations) {
       if (st.id !== "statue" || !r.onScreen(st.x, st.y, 60)) continue;
@@ -221,7 +238,7 @@ export class Hub {
       if (this.named.some((n) => n.npc.station === s.id)) continue;
       const text = (s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.species! : s.label).toUpperCase() + (s.soon ? " - SOON" : "");
       const w = text.length * 4;
-      const y = Y(s.y) - (s.id === "portal" ? 66 : s.id === "depths" || s.id === "arena" ? 70 : s.id === "statue" ? 54 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
+      const y = Y(s.y) - (s.id === "portal" ? 66 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "statue" ? 54 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
       ctxText(c, text, X(s.x) - w / 2, y, near ? "#ffd25c" : s.soon ? "#8a8aa0" : "#c8c0d8");
     }
@@ -229,6 +246,7 @@ export class Hub {
     const portal = this.stations.find((s) => s.id === "portal")!;
     lights.push({ x: portal.x, y: portal.y - 22, r: 90 + Math.sin(this.t * 3) * 10, color: "#c39bff", a: 1 });
     lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: 0.5 });
+    for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? "#ff6a3a" : "#a07aff", a: 1 });
     r.lighting(clockAmbient(), lights);
     // Swirl inside the portal, drawn after lighting so it glows.
     c.globalCompositeOperation = "lighter";
@@ -244,6 +262,31 @@ export class Hub {
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
     this.ambient(r, dt);
+    // Sealed gates glow: shimmer over the veil, embers rising, cracks in the ground.
+    c.globalCompositeOperation = "lighter";
+    for (const st of this.stations) {
+      if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
+      const col = st.id === "arena" ? "#ff6a3a" : "#a07aff", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
+      c.globalAlpha = 0.5 * pulse; c.drawImage(r.glow(col, 48), X(st.x) - 64, Y(st.y - 48) - 64, 128, 128);
+      // A pillar of light from the keystone into the sky.
+      const top = Y(st.y - 112);
+      for (let k = 0; k < 6; k++) { c.globalAlpha = (0.12 + 0.05 * k) * pulse; c.fillStyle = k > 3 ? "#ffffff" : col; c.fillRect(X(st.x) - 6 + k, top - 220, 12 - k * 2, 220); }
+      // Runes orbiting the arch.
+      for (let i = 0; i < 8; i++) {
+        const a = this.t * 0.6 + (i / 8) * Math.PI * 2, rx = X(st.x + Math.cos(a) * 62), ry = Y(st.y - 70 + Math.sin(a) * 40);
+        c.globalAlpha = 0.55 + 0.4 * Math.sin(this.t * 3 + i); c.fillStyle = col;
+        c.fillRect(rx - 1, ry - 3, 3, 1); c.fillRect(rx, ry - 3, 1, 6); c.fillRect(rx - 2, ry + 1, 2, 1); c.fillRect(rx + 1, ry - 1, 2, 1);
+      }
+      for (let i = 0; i < 18; i++) {
+        const ph = (this.t * 0.35 + i * 0.137) % 1, ex = st.x - 40 + ((i * 29) % 80) + Math.sin(this.t + i) * 4;
+        c.globalAlpha = (1 - ph) * 0.9; c.fillStyle = i % 3 ? col : "#ffffff";
+        c.fillRect(X(ex), Y(st.y - 6 - ph * 120), 1 + (i % 2), 1 + (i % 2));
+      }
+      c.globalAlpha = 0.6 * pulse; c.strokeStyle = col; c.lineWidth = 1;
+      for (let k = -1; k <= 1; k += 2) { c.beginPath(); c.moveTo(X(st.x + k * 10), Y(st.y + 2)); c.lineTo(X(st.x + k * 30), Y(st.y + 10)); c.lineTo(X(st.x + k * 44), Y(st.y + 9)); c.stroke(); }
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
     // Names and speech, drawn last so they stay readable.
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 60)) continue;

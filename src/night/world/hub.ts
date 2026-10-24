@@ -57,7 +57,7 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
   for (const [x, sign] of [[2, "BANK"], [12, "MARKET"], [22, "NOODLES"], [32, ""]] as [number, string][]) add(x, 20, 10, 8, 4, District.Market, sign || undefined);
   for (const [x, sign] of [[80, ""], [90, "WORKSHOP"], [100, "BARBER"], [110, "ARCADE"]] as [number, string][]) add(x, 20, 10, 8, 4, District.TrainYard, sign || undefined);
   for (let y = 28; y < 62; y += 8) { add(-4, y, 4, 8, 2, District.Market); add(116, y, 4, 8, 2, District.TrainYard); }
-  for (let x = -4; x < 124; x += 12) add(x, 88, 12, 8, 4, District.Spillway, x === 56 ? "THE DEPTHS" : x === 92 ? "ROOFTOPS" : undefined);
+  for (let x = -4; x < 124; x += 12) add(x, 88, 12, 8, 4, District.Spillway, undefined);
 
   const px = (tx: number) => (X0 + tx) * TILE + TILE / 2, py = (ty: number) => (Y0 + ty) * TILE + TILE;
   const stations: Station[] = [
@@ -67,15 +67,15 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
     { id: "board", x: px(90), y: py(38), label: "Contracts", prompt: "Read the contract board" },
     { id: "workshop", x: px(104), y: py(38), label: "Workshop", prompt: "Upgrade, salvage and craft gear" },
     { id: "mirror", x: px(106), y: py(52), label: "Barber", prompt: "Change your look" },
-    { id: "depths", x: px(61), y: py(84), label: "The Depths", prompt: "The Depths (coming soon)", soon: true },
-    { id: "arena", x: px(97), y: py(84), label: "Rooftop Arena", prompt: "Rooftop Arena (coming soon)", soon: true },
+    { id: "depths", x: px(61), y: py(84), label: "Sealed Gate", prompt: "Sealed. Something stirs on the other side.", soon: true },
+    { id: "arena", x: px(97), y: py(84), label: "Sealed Gate", prompt: "Sealed. The chains are still warm.", soon: true },
   ];
   // Twelve statues in two rows along the hall.
   SPECIES_IDS.forEach((sp, i) => stations.push({ id: "statue", species: sp, x: px(31 + (i % 6) * 11), y: py(i < 6 ? 12 : 20), label: sp, prompt: "Play as this Stray" }));
 
   const props: Prop[] = stations.map((st) => ({
     kind: (st.id === "depths" || st.id === "arena" ? "gate" : st.id) as Prop["kind"], x: st.x, y: st.y, r: 0,
-    w: st.id === "portal" ? 40 : st.id === "statue" ? 22 : st.id === "depths" || st.id === "arena" ? 48 : 24, h: st.id === "portal" ? 12 : 10,
+    w: st.id === "portal" ? 40 : st.id === "statue" ? 22 : st.id === "depths" || st.id === "arena" ? 96 : 24, h: st.id === "portal" ? 12 : 10,
     variant: st.id === "arena" ? 1 : st.id === "statue" ? SPECIES_IDS.indexOf(st.species!) : 0,
     light: { color: st.id === "portal" ? "#c39bff" : st.id === "statue" ? "#ffe8a0" : st.id === "mirror" ? "#9ae8ff" : st.soon ? "#6a7290" : "#ffd27a", radius: st.id === "portal" ? 120 : st.id === "statue" ? 44 : 64, y: -20 },
   }));

@@ -20,8 +20,8 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "The mirror only changes how you look out here. Down in the Night Shift you fight as yourself.",
   ] },
   gatekeeper: { id: "gatekeeper", name: "Old Rivets", title: "Gatekeeper", species: "bull", station: "depths", lines: [
-    "The Depths stay sealed until the tunnels are safe. Soon.",
-    "Rooftop Arena opens when there are enough of you to fight each other.",
+    "These gates were sealed before I was born. Something behind them is waking up.",
+    "When the chains glow, stand back. That's all I'm allowed to say.",
     "I've held this gate since before the Chairman got fat.",
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [

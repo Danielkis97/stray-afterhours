@@ -267,16 +267,50 @@ function paint(kind: PropKind, v: number): Sprite {
       return sprite(p, 15, 20);
     }
     case "gate": {
-      // A sealed arch to a mode that is not open yet: chains and a padlock.
-      const p = new Pix(60, 62);
-      const glow = v === 1 ? "#ff6a5a" : "#8a4aff";
-      p.ellipse(30, 59, 26, 3, "#00000066");
-      p.rect(4, 12, 10, 47, "#3a3448"); p.rect(46, 12, 10, 47, "#3a3448"); p.rect(4, 6, 52, 10, "#4a4258"); p.hline(4, 6, 52, "#6a6280");
-      p.rect(14, 16, 32, 43, "#0e0c16"); p.rect(16, 18, 28, 39, v === 1 ? "#2a0e14" : "#140a2a");
-      for (let i = 0; i < 6; i++) { p.line(14, 20 + i * 6, 46, 26 + i * 6, "#8a8aa0"); p.line(46, 20 + i * 6, 14, 26 + i * 6, "#6a6a80"); }
-      p.rect(26, 34, 8, 8, "#c8a04a"); p.rect(28, 30, 4, 5, "#00000000"); p.line(27, 34, 27, 30, "#c8a04a"); p.line(32, 34, 32, 30, "#c8a04a"); p.hline(27, 30, 6, "#c8a04a"); p.set(30, 37, "#16121f");
-      p.hline(8, 9, 44, glow); p.set(9, 13, glow); p.set(50, 13, glow);
-      return sprite(p, 30, 59);
+      // A monumental sealed gate: stairs, two cracked pillars with guardian heads, an arch with a
+      // glowing paw keystone and banners. The opening is left dark; the hub animates an energy
+      // veil inside it and draws the chains (variant + 10) on top.
+      if (v >= 10) {
+        const p = new Pix(52, 80);
+        for (let i = 0; i < 5; i++) { p.line(0, 6 + i * 15, 51, 14 + i * 15, "#5a5a70", 2); p.line(51, 6 + i * 15, 0, 14 + i * 15, "#7a7a92", 2); }
+        for (let i = 0; i < 26; i++) p.set(i * 2, 10 + Math.round(i * 0.3), "#b8b8cc");
+        // Padlock with a paw.
+        p.rect(18, 34, 16, 14, "#a07a2a"); p.rect(19, 35, 14, 12, "#e0b040"); p.hline(19, 35, 14, "#ffe08a");
+        p.rect(21, 26, 2, 9, "#a07a2a"); p.rect(29, 26, 2, 9, "#a07a2a"); p.rect(21, 25, 10, 2, "#a07a2a");
+        p.disc(26, 42, 2, "#3a2a10"); p.set(23, 38, "#3a2a10"); p.set(25, 37, "#3a2a10"); p.set(27, 37, "#3a2a10"); p.set(29, 38, "#3a2a10");
+        return sprite(p, 26, 0);
+      }
+      const glow = v === 1 ? "#ff5a3a" : "#8a4aff", glowL = v === 1 ? "#ffc08a" : "#d8b8ff";
+      const p = new Pix(112, 128);
+      p.ellipse(56, 124, 54, 4, "#00000077");
+      // Stairs.
+      for (let s = 0; s < 3; s++) { p.rect(14 - s * 4, 116 + s * 3 - 6, 84 + s * 8, 4, ["#4a4458", "#3e3a4c", "#343040"][s]); p.hline(14 - s * 4, 110 + s * 3, 84 + s * 8, "#6a6280"); }
+      // Pillars with carved bands and glowing cracks.
+      for (const x of [10, 82]) {
+        p.rect(x, 30, 20, 82, "#3a3448"); p.rect(x + 2, 30, 4, 82, "#4e4660"); p.rect(x + 16, 30, 4, 82, "#2a2636");
+        for (let y = 40; y < 108; y += 16) p.hline(x, y, 20, "#2a2636");
+        p.line(x + 8, 50, x + 12, 62, glow); p.line(x + 12, 62, x + 9, 74, glow); p.set(x + 10, 56, glowL); p.line(x + 6, 88, x + 11, 98, glow);
+        p.rect(x - 3, 24, 26, 8, "#4a4258"); p.hline(x - 3, 24, 26, "#7a7290"); p.rect(x - 2, 108, 24, 6, "#4a4258");
+      }
+      // Guardian heads on the pillars: a cat on the left, a dog on the right.
+      p.ball(20, 16, 8, 7, "#5a5470", "#7a7290", "#2e2a3c"); p.poly([[13, 12], [14, 3], [19, 9]], "#5a5470"); p.poly([[21, 9], [26, 3], [27, 12]], "#5a5470");
+      p.rect(16, 14, 2, 2, glow); p.rect(22, 14, 2, 2, glow);
+      p.ball(92, 16, 8, 7, "#5a5470", "#7a7290", "#2e2a3c"); p.ellipse(84, 17, 3, 6, "#46405a"); p.ellipse(100, 17, 3, 6, "#46405a"); p.ellipse(92, 20, 4, 3, "#6a6480");
+      p.rect(88, 14, 2, 2, glow); p.rect(94, 14, 2, 2, glow);
+      // Arch over the opening, keystone with a glowing paw.
+      for (let i = 0; i <= 16; i++) {
+        const a = Math.PI + (i / 16) * Math.PI, x = Math.round(56 + Math.cos(a) * 30), y = Math.round(44 + Math.sin(a) * 22);
+        p.rect(x - 4, y - 4, 9, 9, i % 2 ? "#4a4258" : "#423c52"); p.set(x - 4, y - 4, "#6a6280");
+      }
+      p.rect(30, 44, 52, 72, "#0a0812");
+      p.rect(48, 14, 16, 14, "#5a5470"); p.hline(48, 14, 16, "#8a82a0");
+      p.disc(56, 22, 3, glow); p.set(56, 22, glowL); p.disc(52, 18, 1, glow); p.disc(55, 16, 1, glow); p.disc(58, 16, 1, glow); p.disc(61, 18, 1, glow);
+      // Hanging banners.
+      for (const x of [34, 70]) {
+        p.rect(x, 44, 8, 26, v === 1 ? "#7a1a1a" : "#3a1a6a"); p.poly([[x, 70], [x + 8, 70], [x + 4, 75]], v === 1 ? "#7a1a1a" : "#3a1a6a");
+        p.vline(x + 4, 50, 14, glow); p.hline(x + 1, 56, 6, glow); p.hline(x, 44, 8, "#c8a04a");
+      }
+      return sprite(p, 56, 124);
     }
     case "fountain": {
       const p = new Pix(52, 34);
