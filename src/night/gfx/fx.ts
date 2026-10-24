@@ -119,3 +119,13 @@ export function handSprite(frame: number) {
     p.hline(2, 9, 4, "#5a7a4a"); p.set(3, 1, "#c8d8b0");
   });
 }
+
+// A little canal gondola with a paper lantern.
+export function boatSprite() {
+  return make("boat", 40, 20, (p) => {
+    p.poly([[0, 12], [39, 12], [34, 18], [5, 18]], "#5a3a2a"); p.hline(0, 12, 40, "#8a5a3a"); p.hline(5, 17, 30, "#3a2418");
+    p.rect(18, 2, 2, 10, "#3a2418"); p.hline(18, 2, 8, "#3a2418"); p.vline(25, 2, 2, "#3a2418");
+    p.ellipse(25, 6, 2, 3, "#ff9a4a"); p.set(25, 5, "#fff0c0");
+    p.rect(8, 8, 6, 4, "#3a6a8a"); p.rect(28, 9, 5, 3, "#8a3a5a");
+  });
+}

@@ -55,3 +55,50 @@ export const BARKS = [
   "Ma Bodega's got new kicks.",
   "Who keeps feeding the pigeons?",
 ];
+
+// Townsfolk roles: every wandering Stray has a name, a job and things worth hearing.
+export type TownRole = { role: string; stay?: boolean; music?: boolean; speed?: number; lines: string[] };
+export const TOWN_ROLES: TownRole[] = [
+  { role: "Scout", lines: [
+    "The Rat King calls a swarm when he's hurt. Clear the rats, then hit him.",
+    "The Dogcatcher throws nets. Dash the moment you see the shadow.",
+    "Chairman Fatcat charges in a straight line. Step aside and punish.",
+    "Gnasher dives under the street. Watch for the bubbles.",
+  ] },
+  { role: "Veteran", lines: [
+    "The van comes after every fifth wave. Miss it and you keep fighting.",
+    "Shields only break fast to their own element. Check the colour.",
+    "Elites drop wire, bosses drop cores. Kiln pays off both.",
+    "An Arcana card always has a price. Read it before you pick.",
+  ] },
+  { role: "Busker", stay: true, music: true, lines: [
+    "This one's for everyone who didn't make the van.",
+    "Tips welcome. Caps, not compliments.",
+    "Mic Drop taught me everything. Well, the loud parts.",
+  ] },
+  { role: "Night Watch", speed: 30, lines: [
+    "Gates stay shut. Orders from above. Well, below.",
+    "Quiet tonight. Too quiet. Stay sharp.",
+    "If you see the Golden Rat out there, don't let it get away.",
+  ] },
+  { role: "Noodle Cook", stay: true, lines: [
+    "Noodles! Best in the Undercity. Only noodles in the Undercity.",
+    "Extra spicy for anyone who survived wave twenty.",
+  ] },
+  { role: "Runner Kid", speed: 70, lines: [
+    "Race you to the fountain!",
+    "One day I'm gonna have a statue in the Hall.",
+    "Is it true the Wyrm can breathe four elements?",
+  ] },
+  { role: "Gossip", lines: [
+    "Heard Ma Bodega gets her stock from the Spillway. Don't ask.",
+    "Static the Fixer used to be a vending machine. True story.",
+    "Somebody saw lights behind the sealed gates last night.",
+  ] },
+  { role: "Collector", lines: [
+    "Every Stray in the Hall was a nobody once.",
+    "A +5 legendary? I'd trade my tail for one.",
+    "Salvage is for quitters. Upgrade everything.",
+  ] },
+];
+export const TOWN_NAMES = ["Dizzy", "Pockets", "Mumbles", "Spike", "Lulu", "Tank", "Pixel", "Gravy", "Sable", "Jinx", "Clover", "Rook", "Moth", "Kettle", "Bingo", "Vex", "Nacho", "Ziggy", "Pebble", "Wren", "Biscuit", "Fuse", "Juno", "Rascal", "Tofu", "Marlowe", "Ash", "Pip"];

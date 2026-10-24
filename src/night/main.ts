@@ -289,6 +289,7 @@ function syncHub() {
   if (!hub) return;
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c, nftSpecies())));
   hub.selected = classId;
+  hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
 }
 function openShop() {
   profile = loadProfile();
@@ -757,6 +758,7 @@ addEventListener("keydown", (e) => {
   if (k === "e" && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near);
+  else if (k === "e" && scene === "hub" && !overlayMode && hub?.nearNpc) hub.talk();
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 
@@ -795,7 +797,8 @@ function frame(now: number) {
     hub.draw(renderer, dt);
     drawHubMap(now);
     const pr = $("hub-prompt");
-    pr.classList.toggle("hidden", !hub.near || scene !== "hub");
+    pr.classList.toggle("hidden", !(hub.near || hub.nearNpc) || scene !== "hub");
+    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd>E</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
     if (hub.near) {
       const s = hub.near, sp = s.species as ClassId;
       pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd>E</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd>E</kbd> ${s.prompt}`;

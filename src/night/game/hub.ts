@@ -4,17 +4,20 @@ import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
 import { avatarAtlas, AV_FOOT, AV_W, type Appearance, type View } from "../gfx/avatar";
-import { speciesAtlas, SPECIES_IDS, SP_W, SP_FOOT, type SpeciesId } from "../gfx/species";
+import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { CLASSES, type ClassId } from "../data/content";
 import { ctxText } from "../gfx/font";
 import { FlowField } from "../world/flow";
 import { puff } from "../gfx/vfx";
-import { NAMED_NPCS, BARKS, type NamedNpc } from "../data/npcs";
+import { boatSprite } from "../gfx/fx";
+import { NAMED_NPCS, BARKS, TOWN_ROLES, TOWN_NAMES, type NamedNpc, type TownRole } from "../data/npcs";
+import { randomAppearance } from "../gfx/avatar";
+import { Rng } from "../core/rng";
 import { QUARTERS, HUB_X0, HUB_Y0 } from "../world/hub";
 import { TILE } from "../world/map";
 
 // Townsfolk: NPC Strays that wander between walk points. They are scenery, never fake players.
-type Npc = { sp: SpeciesId; x: number; y: number; tx: number; ty: number; wait: number; t: number; flip: boolean; moving: boolean; barkCd: number; say: { text: string; life: number } | null };
+type Npc = { look: Appearance; name: string; role: TownRole; line: number; x: number; y: number; tx: number; ty: number; wait: number; t: number; flip: boolean; moving: boolean; barkCd: number; say: { text: string; life: number } | null };
 // Named characters stand at their station and talk when you come close.
 type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number };
 type Drop = { x: number; y: number; v: number };
@@ -43,6 +46,10 @@ export class Hub {
   arrival = 0;
   // Set by the app: which species can be played, and which one is selected.
   unlocked = new Set<string>();
+  // Shown on the plaza records screen; set by the app.
+  records = { wave: 0, score: 0, kills: 0, runs: 0 };
+  private fireworks: { x: number; y: number; vy: number; t: number; boom: number; hue: number }[] = [];
+  private fwT = 6;
   selected: string = "cat";
   constructor(public look: Appearance) {
     const h = generateHub();
@@ -54,10 +61,16 @@ export class Hub {
     this.y = this.map.spawn.y;
     for (let i = 0; i < 26; i++) {
       const p = this.walk[(i * 5) % this.walk.length];
-      this.npcs.push({ sp: SPECIES_IDS[(i * 7) % SPECIES_IDS.length], x: p.x + (i % 3) * 10, y: p.y, tx: p.x, ty: p.y, wait: Math.random() * 3, t: Math.random() * 10, flip: false, moving: false, barkCd: Math.random() * 6, say: null });
+      // Every townsfolk gets its own look from the avatar system, a name and a job.
+      const rng = new Rng(9001 + i * 131);
+      this.npcs.push({ look: randomAppearance(() => rng.next()), name: TOWN_NAMES[i % TOWN_NAMES.length], role: TOWN_ROLES[i % TOWN_ROLES.length], line: 0, x: p.x + (i % 3) * 10, y: p.y, tx: p.x, ty: p.y, wait: Math.random() * 3, t: Math.random() * 10, flip: false, moving: false, barkCd: Math.random() * 6, say: null });
     }
+    // Stationary jobs get fixed spots: the busker by the fountain, the cook at a stall.
+    const T = (tx: number, ty: number) => ({ x: (HUB_X0 + tx) * TILE + 8, y: (HUB_Y0 + ty) * TILE + 16 });
+    const spots: Record<string, { x: number; y: number }[]> = { Busker: [T(66, 47), T(24, 33)], "Noodle Cook": [T(28, 38), T(12, 48)] };
+    for (const n of this.npcs) { const list = spots[n.role.role]; const s = list?.shift(); if (s) { n.x = s.x; n.y = s.y; } }
     for (const n of Object.values(NAMED_NPCS)) {
-      const st = n.station === "statue" ? { x: (HUB_X0 + 60) * TILE, y: (HUB_Y0 + 17) * TILE } : this.stations.find((s) => s.id === n.station)!;
+      const st = n.station === "statue" ? { x: (HUB_X0 + 51) * TILE, y: (HUB_Y0 + 17) * TILE } : this.stations.find((s) => s.id === n.station)!;
       const side = n.station === "depths" ? -66 : n.station === "statue" ? 0 : -24;
       this.named.push({ npc: n, x: st.x + side, y: st.y + (n.station === "statue" ? 0 : 4), flip: side < 0 ? false : true, t: Math.random() * 10 });
     }
@@ -99,19 +112,88 @@ export class Hub {
     this.near = null;
     let best = 40;
     for (const s of this.stations) { const d = Math.hypot(s.x - this.x, s.y + 6 - this.y); if (d < best) { best = d; this.near = s; } }
+    // Townsfolk you can talk to when no station is closer.
+    this.nearNpc = null;
+    if (!this.near) { let nb = 28; for (const n of this.npcs) { const d = Math.hypot(n.x - this.x, n.y - this.y); if (d < nb) { nb = d; this.nearNpc = n; } } }
     for (const n of this.npcs) {
       this.stepNpc(n, dt);
       // Townsfolk bark when you walk past.
       n.barkCd -= dt;
       if (n.say) { n.say.life -= dt; if (n.say.life <= 0) n.say = null; }
-      if (n.barkCd <= 0 && Math.hypot(n.x - this.x, n.y - this.y) < 40) { n.say = { text: BARKS[Math.floor(Math.random() * BARKS.length)], life: 2.6 }; n.barkCd = 14 + Math.random() * 10; }
+      if (n.barkCd <= 0 && Math.hypot(n.x - this.x, n.y - this.y) < 40) { n.say = { text: Math.random() < 0.5 ? n.role.lines[Math.floor(Math.random() * n.role.lines.length)] : BARKS[Math.floor(Math.random() * BARKS.length)], life: 3 }; n.barkCd = 16 + Math.random() * 10; }
     }
     for (const n of this.named) n.t += dt;
+  }
+  nearNpc: Npc | null = null;
+  // Talk to the nearest townsfolk: they work through their lines in order.
+  talk() {
+    const n = this.nearNpc;
+    if (!n) return;
+    n.say = { text: n.role.lines[n.line % n.role.lines.length], life: 4.5 };
+    n.line++;
+    n.wait = Math.max(n.wait, 4);
+    n.flip = this.x < n.x;
+    n.barkCd = 20;
   }
   // Which quarter you are standing in, for the minimap label.
   quarter() {
     const tx = this.x / TILE - HUB_X0, ty = this.y / TILE - HUB_Y0;
     return QUARTERS.find((q) => tx >= q.x && tx < q.x + q.w && ty >= q.y && ty < q.y + q.h) ?? null;
+  }
+  // Big moments: the selected Stray as a hologram over the Hall, the plaza records screen and fireworks.
+  private setPieces(r: Renderer, dt: number) {
+    const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
+    const hx = (HUB_X0 + 60) * TILE, hy = (HUB_Y0 + 17) * TILE;
+    if (r.onScreen(hx, hy, 160)) {
+      const sp = this.selected as SpeciesId, img = speciesAtlas(sp).frames.idle[Math.floor(this.t * 3) % 4];
+      c.globalCompositeOperation = "lighter";
+      // Projector beam from the floor.
+      c.globalAlpha = 0.18; c.fillStyle = "#5af0ff";
+      c.beginPath(); c.moveTo(X(hx) - 6, Y(hy + 40)); c.lineTo(X(hx) - 54, Y(hy - 20)); c.lineTo(X(hx) + 54, Y(hy - 20)); c.lineTo(X(hx) + 6, Y(hy + 40)); c.closePath(); c.fill();
+      const flick = Math.random() < 0.04 ? 0.25 : 0.7;
+      c.globalAlpha = flick; c.drawImage(img, X(hx) - SP_W * 1.5, Y(hy) - SP_H * 3 + 20, SP_W * 3, SP_H * 3);
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = 0.35; c.fillStyle = "#05060c";
+      for (let y = 0; y < SP_H * 3; y += 3) c.fillRect(X(hx) - SP_W * 1.5, Y(hy) - SP_H * 3 + 20 + y + Math.floor(this.t * 20) % 3, SP_W * 3, 1);
+      c.globalAlpha = 1;
+      const name = (CLASSES[sp as ClassId]?.title ?? sp).toUpperCase();
+      ctxText(c, name, X(hx) - name.length * 4 + 1, Y(hy) + 27, "#16121f", 2); ctxText(c, name, X(hx) - name.length * 4, Y(hy) + 26, "#5af0ff", 2);
+    }
+    // Records screen on the plaza's west side.
+    const sx = (HUB_X0 + 49) * TILE, sy = (HUB_Y0 + 38) * TILE;
+    if (r.onScreen(sx, sy, 120)) {
+      const w = 96, h = 44, x0 = X(sx) - w / 2, y0 = Y(sy) - h;
+      c.fillStyle = "#16121f"; c.fillRect(x0 - 3, y0 - 3, w + 6, h + 6); c.fillStyle = "#0a1020"; c.fillRect(x0, y0, w, h);
+      c.fillStyle = "#3a3e5c"; c.fillRect(X(sx) - 2, Y(sy) + 3, 4, 14);
+      const blink = Math.floor(this.t * 2) % 2 ? "#ffd25c" : "#ff9a4a";
+      ctxText(c, "NIGHT SHIFT RECORDS", x0 + 10, y0 + 4, blink);
+      ctxText(c, `BEST WAVE  ${this.records.wave}`, x0 + 6, y0 + 14, "#5af0ff");
+      ctxText(c, `BEST SCORE ${this.records.score}`, x0 + 6, y0 + 22, "#5af0ff");
+      ctxText(c, `KILLS      ${this.records.kills}`, x0 + 6, y0 + 30, "#5af0ff");
+      ctxText(c, `RUNS       ${this.records.runs}`, x0 + 6, y0 + 38, "#c8c0d8");
+    }
+    // Fireworks over the plaza every so often.
+    this.fwT -= dt;
+    if (this.fwT <= 0) {
+      this.fwT = 14 + Math.random() * 10;
+      for (let i = 0; i < 4; i++) this.fireworks.push({ x: (HUB_X0 + 46 + i * 9) * TILE, y: (HUB_Y0 + 60) * TILE, vy: -260 - Math.random() * 60, t: -i * 0.35, boom: 0, hue: Math.random() * 360 });
+    }
+    c.globalCompositeOperation = "lighter";
+    for (const f of this.fireworks) {
+      f.t += dt;
+      if (f.t < 0) continue;
+      if (!f.boom) { f.y += f.vy * dt; f.vy += 160 * dt; if (f.vy > -40) f.boom = 0.001; c.globalAlpha = 1; c.fillStyle = "#fff0c0"; c.fillRect(X(f.x), Y(f.y), 2, 3); continue; }
+      f.boom += dt;
+      const k = f.boom / 1.4;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2, d = 6 + k * 70, px2 = f.x + Math.cos(a) * d, py2 = f.y + Math.sin(a) * d + k * k * 30;
+        c.globalAlpha = Math.max(0, 1 - k); c.fillStyle = `hsl(${(f.hue + (i % 3) * 40) % 360} 100% 65%)`;
+        c.fillRect(X(px2), Y(py2), 2, 2);
+      }
+    }
+    this.fireworks = this.fireworks.filter((f) => f.boom < 1.4);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
   }
   // Rain everywhere, heavier over the canal; steam from street vents; ripples on the water.
   private ambient(r: Renderer, dt: number) {
@@ -148,6 +230,7 @@ export class Hub {
   }
   private stepNpc(n: Npc, dt: number) {
     n.t += dt;
+    if (n.role.stay) { n.moving = false; return; }
     if (n.wait > 0) { n.wait -= dt; n.moving = false; return; }
     const dx = n.tx - n.x, dy = n.ty - n.y, d = Math.hypot(dx, dy);
     if (d < 4) {
@@ -158,7 +241,8 @@ export class Hub {
     n.moving = true;
     n.flip = dx < 0;
     const pos = { x: n.x, y: n.y };
-    this.col.move(pos, (dx / d) * 38 * dt, (dy / d) * 38 * dt, 5);
+    const sp = n.role.speed ?? 38;
+    this.col.move(pos, (dx / d) * sp * dt, (dy / d) * sp * dt, 5);
     // Stuck against something: pick a new destination.
     if (Math.abs(pos.x - n.x) + Math.abs(pos.y - n.y) < 0.05) n.tx = n.x, n.ty = n.y;
     n.x = pos.x; n.y = pos.y;
@@ -202,13 +286,16 @@ export class Hub {
     }
     for (const n of this.npcs) {
       if (!r.onScreen(n.x, n.y, 40)) continue;
-      const a = speciesAtlas(n.sp).frames, frames = n.moving ? a.run : a.idle;
+      const a = avatarAtlas(n.look)[n.moving ? "side" : "front"], frames = n.moving ? a.run : a.idle;
       const img = frames[Math.floor(n.t * (n.moving ? 9 : 4)) % frames.length];
       list.push({ y: n.y, draw: () => {
         c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(n.x), Y(n.y), 7, 3, 0, 0, Math.PI * 2); c.fill();
-        c.save(); c.translate(X(n.x), Y(n.y) - SP_FOOT); if (n.flip) c.scale(-1, 1); c.globalAlpha = 0.92; c.drawImage(img, -SP_W / 2, 0); c.restore(); c.globalAlpha = 1;
-        // A small grey tag marks townsfolk as NPCs.
-        c.fillStyle = "#8a8aa0"; c.fillRect(X(n.x) - 1, Y(n.y) - 40, 3, 3);
+        c.save(); c.translate(X(n.x), Y(n.y) - AV_FOOT); if (n.flip && n.moving) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
+        // A small grey tag marks townsfolk as NPCs; up close it shows their name and job.
+        if (this.nearNpc === n) { const tag = `${n.name.toUpperCase()} - ${n.role.role.toUpperCase()}`; ctxText(c, tag, X(n.x) - tag.length * 2 + 1, Y(n.y) - 45, "#16121f"); ctxText(c, tag, X(n.x) - tag.length * 2, Y(n.y) - 46, "#c8c0d8"); }
+        else { c.fillStyle = "#8a8aa0"; c.fillRect(X(n.x) - 1, Y(n.y) - 42, 3, 3); }
+        // The busker plays: notes drift up.
+        if (n.role.music) for (let k = 0; k < 3; k++) { const ph = (this.t * 0.6 + k / 3) % 1; c.globalAlpha = 1 - ph; ctxText(c, k % 2 ? "#" : "*", X(n.x) + 6 + Math.round(Math.sin(this.t * 3 + k) * 4), Y(n.y) - 40 - Math.round(ph * 24), ["#ffd25c", "#5af0ff", "#ff4fd8"][k]); c.globalAlpha = 1; }
       } });
     }
     for (const n of this.named) {
@@ -219,6 +306,9 @@ export class Hub {
         c.save(); c.translate(X(n.x), Y(n.y) - SP_FOOT); if (n.flip) c.scale(-1, 1); c.drawImage(img, -SP_W / 2, 0); c.restore();
       } });
     }
+    // A lantern boat drifts along the canal.
+    const boatX = (HUB_X0 - 4) * TILE + ((this.t * 22) % ((128) * TILE)), boatY = (HUB_Y0 + 68) * TILE;
+    if (r.onScreen(boatX, boatY, 60)) { const b = boatSprite(); list.push({ y: boatY - 40, draw: () => c.drawImage(b, X(boatX - 20), Y(boatY - 14 + Math.round(Math.sin(this.t * 2) * 1))) }); }
     const atlas = avatarAtlas(this.look)[this.view];
     const frames = this.moving ? atlas.run : atlas.idle;
     const img = frames[Math.floor(this.t * (this.moving ? 10 : 4)) % frames.length];
@@ -246,6 +336,7 @@ export class Hub {
     const portal = this.stations.find((s) => s.id === "portal")!;
     lights.push({ x: portal.x, y: portal.y - 22, r: 90 + Math.sin(this.t * 3) * 10, color: "#c39bff", a: 1 });
     lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: 0.5 });
+    if (r.onScreen(boatX, boatY, 80)) lights.push({ x: boatX + 5, y: boatY - 10, r: 60, color: "#ff9a4a", a: 0.9 });
     for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? "#ff6a3a" : "#a07aff", a: 1 });
     r.lighting(clockAmbient(), lights);
     // Swirl inside the portal, drawn after lighting so it glows.
@@ -262,6 +353,7 @@ export class Hub {
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
     this.ambient(r, dt);
+    this.setPieces(r, dt);
     // Sealed gates glow: shimmer over the veil, embers rising, cracks in the ground.
     c.globalCompositeOperation = "lighter";
     for (const st of this.stations) {
