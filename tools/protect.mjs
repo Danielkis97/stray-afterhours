@@ -8,6 +8,8 @@ import { webcrypto as crypto } from "node:crypto";
 
 const [dist, out, password, basePath = "./"] = process.argv.slice(2);
 if (!dist || !out || !password) throw Error("usage: protect.mjs <distDir> <outDir> <password>");
+// Git Bash rewrites "/x/" into a Windows path; refuse it instead of shipping a broken page.
+if (!/^(\.\/|\/)[^:]*$/.test(basePath)) throw Error(`basePath must be a URL path like /SECRETPATH/, got ${basePath} (in Git Bash set MSYS_NO_PATHCONV=1)`);
 const assets = readdirSync(join(dist, "assets"));
 const js = assets.find((f) => f.endsWith(".js"));
 const css = assets.find((f) => f.endsWith(".css"));
@@ -54,7 +56,7 @@ async function open(pw){
 }
 const f=document.getElementById("f"),msg=document.getElementById("msg");
 f.onsubmit=async(e)=>{e.preventDefault();msg.textContent="";f.querySelector("button").disabled=true;
-  try{await open(document.getElementById("pw").value)}catch{msg.textContent="Wrong password.";f.querySelector("button").disabled=false}};
+  try{await open(document.getElementById("pw").value.trim())}catch{msg.textContent="Wrong password.";f.querySelector("button").disabled=false}};
 let saved=null;try{saved=sessionStorage.getItem("pk")}catch{}
 if(saved)open(saved).catch(()=>{try{sessionStorage.removeItem("pk")}catch{}});
 </script></body></html>
