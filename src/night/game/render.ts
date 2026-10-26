@@ -36,6 +36,21 @@ function pixBall(base: string, light: string, shade: string, rad: number) {
   balls.set(key, b);
   return b;
 }
+// A flame tongue pointing along +x: a round shaded head with a tapered tail behind it, outlined in the darker
+// shade, so the breath is made of licking flames rather than round puffs.
+function tongue(base: string, light: string, shade: string, rad: number) {
+  const key = `t${base}${light}${shade}${rad}`;
+  let b = balls.get(key);
+  if (b) return b;
+  const w = rad * 4 + 2, h = rad * 2 + 2, cx = w - rad - 1, cy = h / 2, p = new Pix(w, h);
+  p.poly([[1, cy], [cx, cy - rad], [cx, cy + rad]], shade);
+  p.poly([[rad + 1, cy], [cx, cy - rad * 0.6], [cx, cy + rad * 0.6]], base);
+  p.ball(cx, cy, rad, rad * 0.9, base, light, shade);
+  if (rad >= 3) p.ball(cx + rad * 0.2, cy - rad * 0.15, rad * 0.45, rad * 0.4, light, "#ffffff", light);
+  b = p.canvas();
+  balls.set(key, b);
+  return b;
+}
 const blobs = new Map<string, HTMLCanvasElement>();
 function softBlob(color: string) {
   let b = blobs.get(color);
@@ -107,8 +122,10 @@ export class RunView {
         } else if (pass === 1) {
           if (stage > 4) continue;
           c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
-          const img = pixBall(f.pal[Math.min(4, stage + 1)], f.pal[Math.max(0, stage)], f.pal[Math.min(5, stage + 2)], Math.max(1, Math.round(size)));
-          c.drawImage(img, Math.round(X(f.x) - img.width / 2), Math.round(Y(f.y) - img.height / 2));
+          const rad = Math.max(1, Math.round(size)), img = tongue(f.pal[Math.min(4, stage + 1)], f.pal[Math.max(0, stage)], f.pal[Math.min(5, stage + 2)], rad);
+          // Point along the flight, with a little lick: the tail sways as the flame rises.
+          c.save(); c.translate(Math.round(X(f.x)), Math.round(Y(f.y))); c.rotate(Math.atan2(f.vy, f.vx) + Math.sin(f.t * 30 + f.x) * 0.25);
+          c.drawImage(img, -img.width + rad + 1, -img.height / 2); c.restore();
         } else {
           if (stage > 2) continue;
           c.globalAlpha = 0.35 * (1 - k / 0.5);
@@ -479,6 +496,8 @@ export class RunView {
     for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
     for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
     for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
+    // The breath lights up the street around it.
+    for (let i = 0; i < this.flames.length; i += 24) { const f = this.flames[i]; lights.push({ x: f.x, y: f.y, r: 40 + f.R * 0.3, color: f.pal[2], a: 0.7 }); }
     for (const b of run.beams) if (lights.length < 320) for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color, a: 0.7 });
     for (const e of run.enemies) if (e.kind === "spotlight") lights.push({ x: e.x + e.dx, y: e.y + e.dy, r: 46, color: e.tell ? "#ff8a7a" : "#fff6c8", a: 0.9 });
     for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });

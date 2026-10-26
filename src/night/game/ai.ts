@@ -572,8 +572,9 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     b.z = 0; b.air = undefined;
     e.x = b.tx; e.y = b.ty!;
     run.explode(e.x, e.y, 46, hit(0.22), null, true);
-    run.ring(e.x, e.y, 240, 230, hit(0.12), null, "#ffd25c", { hostile: true, width: 7 });
-    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 240, 200, hit(0.15), null, "#ff5a4a", { hostile: true, width: 7 }));
+    // Owner 26.10.: a good dash has to get out: smaller and slower than a dash, so dashing away outruns it.
+    run.ring(e.x, e.y, 150, 175, hit(0.12), null, "#ffd25c", { hostile: true, width: 5 });
+    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 150, 165, hit(0.15), null, "#ff5a4a", { hostile: true, width: 5 }));
     if (!p2 && b.v === 2) for (const a of [0, Math.PI]) { const r0 = Math.atan2(run.py - e.y, run.px - e.x) + Math.PI / 2 + a; run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(r0) * 240, vy: Math.sin(r0) * 240, r: 13, damage: hit(0.2), el: null, life: 1.6, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: "curve", turn: a ? 1.2 : -1.2 }); }
     run.shake = 1;
     b.pattern--;

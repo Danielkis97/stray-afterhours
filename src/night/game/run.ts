@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.25.1";
+export const CONTENT_VERSION = "ns-0.25.2";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -1544,7 +1544,7 @@ export class Run {
       if (g.hostile) {
         // Boss shockwaves hit the player once as the front passes; a dash goes through (hurtPlayer ignores dashing).
         const d = Math.hypot(this.px - g.x, (this.py - g.y) * 1.3);
-        if (!g.hit.has(-1) && d < g.r + 6 && d > g.r - g.width * 2 - 6) { g.hit.add(-1); this.hurtPlayer(g.damage, g); }
+        if (!g.hit.has(-1) && d < g.r + 4 && d > g.r - g.width - 4) { g.hit.add(-1); this.hurtPlayer(g.damage, g); }
         continue;
       }
       this.eachEnemyNear(g.x, g.y, g.r + 20, (e) => {
