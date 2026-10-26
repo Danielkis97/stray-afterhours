@@ -115,7 +115,9 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
-export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
+// Owner 26.10.: every Stray playable while testing. Set to false to bring the unlock chain back.
+const TEST_ALL_STRAYS = true;
+export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => TEST_ALL_STRAYS || DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
 // Grants every milestone the profile has reached; returns the newly unlocked species.
 export function checkUnlocks(p: Profile): Species[] {
   const fresh: Species[] = [];
