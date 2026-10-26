@@ -10,12 +10,43 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
+import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Ally, Enemy } from "./types";
 
+// Colour stages for the breath, from the mouth outward: white-hot, bright, element, deep, dark, smoke.
+const BREATH_PAL = [
+  ["#ffffff", "#fff2a0", "#ffc23a", "#ff7a1a", "#d8301a", "#4a2a2a"],
+  ["#ffffff", "#e8fbff", "#9ae8ff", "#4ab0f0", "#2a5ab0", "#3a4a6a"],
+  ["#ffffff", "#f0e0ff", "#c39bff", "#8a4aff", "#5a1ab0", "#2a1a4a"],
+  ["#ffffff", "#f0ffb0", "#b8ff6a", "#5ad83a", "#2a8a2a", "#2a3a2a"],
+];
+// Crisp shaded pixel puffs (lit top-left, darker rim) so the fire reads as painted pixel art, not a blur.
+const balls = new Map<string, HTMLCanvasElement>();
+function pixBall(base: string, light: string, shade: string, rad: number) {
+  const key = `${base}${light}${shade}${rad}`;
+  let b = balls.get(key);
+  if (b) return b;
+  const n = rad * 2 + 2, p = new Pix(n, n);
+  p.ball(n / 2, n / 2, rad, rad * 0.9, base, light, shade);
+  b = p.canvas();
+  balls.set(key, b);
+  return b;
+}
+const blobs = new Map<string, HTMLCanvasElement>();
+function softBlob(color: string) {
+  let b = blobs.get(color);
+  if (b) return b;
+  b = document.createElement("canvas"); b.width = b.height = 32;
+  const g = b.getContext("2d")!, gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, color); gr.addColorStop(0.45, color + "cc"); gr.addColorStop(1, color + "00");
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  blobs.set(color, b);
+  return b;
+}
 const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
 type Drawable = { y: number; draw: () => void };
 type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
@@ -26,6 +57,9 @@ export class RunView {
   private t = 0;
   private fire = new FireRing();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0;
+  // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
+  // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
+  private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
@@ -36,6 +70,56 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
+  }
+
+  private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number) {
+    const { run, r } = this, c = r.ctx, ox0 = r.ox, oy0 = r.oy, X = (x: number) => x - ox0, Y = (y: number) => y - oy0;
+    if (run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
+      const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
+      const prism = sk.evo || sk.level >= 7, el = Math.floor(run.time / 2.5) % 4;
+      const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
+      const ox = run.px + Math.cos(ang) * 8, oy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80;
+      // Every level breathes denser and fatter fire.
+      const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
+      for (const off of cones) for (let i = 0; i < n; i++) {
+        const a = ang + off + (Math.random() - 0.5) * arc * 0.9, sp = R * (2.4 + Math.random() * 0.8);
+        this.flames.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, t: Math.random() * 0.03, max: (R / sp) * (1.15 + Math.random() * 0.3), R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.65 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
+      }
+      // White-hot mouth flash.
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = 0.8; c.drawImage(softBlob("#ffffff"), X(ox) - 7, Y(oy) - 7, 14, 14);
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    }
+    if (!this.flames.length) return;
+    const drag = Math.pow(0.9, dt * 60);
+    // Three layers: smoke under everything, crisp shaded pixel flames, then a white-hot core and a soft bloom
+    // added on top so dense fire burns white like in Tollan.
+    for (const pass of [0, 1, 2]) {
+      c.globalCompositeOperation = pass === 2 ? "lighter" : "source-over";
+      for (const f of this.flames) {
+        const k = f.t / f.max, stage = Math.min(5, Math.floor(k * 6));
+        const size = (1.5 + Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 6.5 * f.big) * (0.8 + Math.random() * 0.4);
+        if (pass === 0) {
+          if (stage < 4) continue;
+          c.globalAlpha = 0.45 * (1 - k);
+          const img = pixBall(f.pal[5], f.pal[4], "#1a1418", Math.max(2, Math.round(size * 1.1)));
+          c.drawImage(img, Math.round(X(f.x) - img.width / 2), Math.round(Y(f.y) - img.height / 2));
+        } else if (pass === 1) {
+          if (stage > 4) continue;
+          c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+          const img = pixBall(f.pal[Math.min(4, stage + 1)], f.pal[Math.max(0, stage)], f.pal[Math.min(5, stage + 2)], Math.max(1, Math.round(size)));
+          c.drawImage(img, Math.round(X(f.x) - img.width / 2), Math.round(Y(f.y) - img.height / 2));
+        } else {
+          if (stage > 2) continue;
+          c.globalAlpha = 0.35 * (1 - k / 0.5);
+          c.drawImage(softBlob(f.pal[stage + 1]), X(f.x) - size * 1.6, Y(f.y) - size * 1.6, size * 3.2, size * 3.2);
+          if (stage === 0) { c.globalAlpha = 0.9; c.drawImage(pixBall("#ffffff", "#ffffff", f.pal[1], Math.max(1, Math.round(size * 0.6))), Math.round(X(f.x) - size * 0.6), Math.round(Y(f.y) - size * 0.6)); }
+        }
+      }
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    for (const f of this.flames) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= drag; f.vy = f.vy * drag - 30 * dt; }
+    this.flames = this.flames.filter((f) => f.t < f.max);
   }
 
   draw(dt: number) {
@@ -340,21 +424,7 @@ export class RunView {
         }
         c.drawImage(ufoSprite(Math.floor(this.t * 6)), X(ux), Y(uy));
       }
-      if ((sk.id === "breath") && run.time - (sk.data[1] ?? -9) < 0.16) {
-        // The breath cone itself: a bright fan in the element colour with a white-hot core.
-        const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
-        const col = sk.evo || sk.level >= 7 ? `hsl(${(this.t * 400) % 360} 100% 65%)` : ELEMENT_COLOR[["fire", "frost", "volt", "toxic"][Math.floor(run.time / 2.5) % 4] as "fire"];
-        const ox = X(run.px + Math.cos(sk.data[0]) * 8), oy = Y(run.py - 16 + Math.sin(sk.data[0]) * 4 - run.lift * 80), R = sk.data[2], arc = sk.data[3];
-        c.globalCompositeOperation = "lighter";
-        for (const off of cones) {
-          const a = sk.data[0] + off, flick = 0.9 + Math.random() * 0.2;
-          c.globalAlpha = 0.35; c.fillStyle = col;
-          c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, R * flick, a - arc / 2, a + arc / 2); c.closePath(); c.fill();
-          c.globalAlpha = 0.45; c.fillStyle = "#ffffff";
-          c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, R * 0.55 * flick, a - arc / 5, a + arc / 5); c.closePath(); c.fill();
-        }
-        c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
-      }
+      if (sk.id === "breath") this.drawBreath(sk, dt);
       if (sk.id === "feedback") for (let i = 0; i + 2 < sk.data.length; i += 3) {
         const age = run.time - sk.data[i + 2];
         if (age > (sk.evo ? 3 : 2.1)) continue;
