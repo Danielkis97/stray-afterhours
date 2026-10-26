@@ -289,20 +289,84 @@ const SPECS: Record<EnemyKind, Spec> = {
     } else { p.rect(3, 8, 16, 3, "#6a7080"); p.hline(3, 8, 16, "#9aa0b0"); }
     p.rect(5, 24, 2, 2, "#2a2a34"); p.rect(15, 24, 2, 2, "#2a2a34");
   } },
-  gatorking: { w: 92, h: 48, frames: 4, paint: (p, f, t) => {
-    const s = f % 2 ? 2 : -2;
-    p.poly([[0, 32], [22, 24], [22, 38]], "#3e6a42"); p.line(0, 32, 22, 30, "#5a8a5a");
-    p.rect(26 + s, 38, 8, 9, "#2e5232"); p.rect(56 - s, 38, 8, 9, "#2e5232");
-    p.ball(44, 30, 26, 12, "#4a7a4e", "#6a9a6a", "#2e5232");
-    for (let x = 24; x < 66; x += 5) p.poly([[x, 19], [x + 2, 14], [x + 4, 19]], "#8aba7a");
-    p.ellipse(46, 36, 20, 4, "#c8d8a0");
-    p.ball(74, 26, 12, 9, "#4a7a4e", "#6a9a6a", "#2e5232"); p.rect(78, 24, 14, 9, "#4a7a4e"); p.hline(80, 28, 12, "#1a2a1a");
-    for (let x = 80; x < 92; x += 3) { p.set(x, 29, "#f0ecd8"); p.set(x + 1, 27, "#f0ecd8"); }
-    eye(p, 72, 19, t, "#f0e05a"); eye(p, 77, 19, t, "#f0e05a");
-    // Rusty crown of pipes and a chain.
-    p.poly([[66, 16], [68, 6], [71, 12], [74, 4], [77, 12], [80, 6], [82, 16]], "#b87a3a"); p.hline(66, 15, 17, "#8a5a2a"); p.set(74, 9, "#6ad8a0");
-    for (let x = 36; x < 60; x += 3) p.set(x, 24 + ((x / 3) % 2), "#c8c8d0");
-    if (t) for (let i = 0; i < 6; i++) p.set(20 + i * 10, 8 + (i % 2) * 4, "#6ad8a0");
+  // Wave 10. The Dogcatcher: a broad animal-control officer in a green uniform with mirrored shades, a cap with a
+  // badge, a net cannon on the shoulder and a catch-pole. Phase two: cap gone, face red with rage, the siren on.
+  dogcatcher: { w: 100, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
+    const UNI = ["#1a2a22", "#243a2e", "#2e4a3a", "#3e5e4a", "#5a7a62", "#8aa88e"];
+    const SKIN = rage ? ["#5a1a14", "#7a2a1e", "#a83a2a", "#c85a44", "#e07a60", "#f0a088"] : ["#6a3a24", "#8a5232", "#b07048", "#c88a60", "#e0aa80", "#f4caa0"];
+    for (const x of [38 + s, 62 - s]) { vol(p, x, 84, 9, 10, ["#141826", "#1e2436", "#2a3248", "#3a4460", "#4e5a7a", "#6a7898"]); p.rect(x - 8, 92, 17, 6, "#0e0e14"); p.hline(x - 8, 92, 17, "#3a3a4a"); }
+    vol(p, 50, 60 + bob, 26, 24, UNI);
+    p.rect(26, 66 + bob, 48, 5, "#2a1a10"); p.rect(46, 65 + bob, 8, 7, "#c8a040"); // belt and buckle
+    p.poly([[40, 42 + bob], [50, 56 + bob], [60, 42 + bob]], "#e8e0c8"); p.vline(50, 50 + bob, 14, "#16121f");
+    p.disc(38, 50 + bob, 4, "#f0c040"); p.disc(38, 50 + bob, 2, "#c8303a"); // badge
+    for (let i = 0; i < 4; i++) p.set(58 + i * 2, 48 + bob, "#e8e0c8"); // name tape
+    // Catch-pole in the right hand, net cannon over the left shoulder.
+    vol(p, 82, 62 + bob, 8, 14, UNI); p.disc(84, 76 + bob, 5, SKIN[3]);
+    p.line(84, 96, 96, 20 + bob, "#8a8a9a", 2); p.line(96, 20 + bob, 92, 14 + bob, "#8a8a9a"); p.disc(93, 13 + bob, 4, "#c8c8d8"); p.disc(93, 13 + bob, 2, "#16121f");
+    vol(p, 18, 62 + bob, 8, 14, UNI); p.disc(16, 76 + bob, 5, SKIN[3]);
+    p.rect(4, 34 + bob, 30, 10, "#4a5262"); p.rect(4, 35 + bob, 30, 3, "#6a7486"); p.rect(0, 32 + bob, 6, 14, "#2a3040");
+    p.disc(3, 39 + bob, 4, t ? "#fff0a0" : "#c8b070"); for (let i = 0; i < 3; i++) p.line(0, 36 + bob + i * 3, -4, 34 + bob + i * 4, "#d8d0b0");
+    // Head: square jaw, moustache, mirrored shades.
+    vol(p, 50, 26 + bob, 15, 15, SKIN);
+    p.rect(38, 22 + bob, 24, 6, "#16121f"); p.rect(39, 23 + bob, 10, 3, rage ? "#ff3a3a" : "#5af0ff"); p.rect(51, 23 + bob, 10, 3, rage ? "#ff3a3a" : "#5af0ff"); p.set(41, 23 + bob, "#ffffff"); p.set(53, 23 + bob, "#ffffff");
+    p.rect(42, 32 + bob, 16, 3, "#3a2414"); p.hline(44, 36 + bob, 12, rage ? "#16121f" : "#7a3a2a");
+    if (!rage) { vol(p, 50, 12 + bob, 17, 7, UNI); p.rect(32, 14 + bob, 36, 3, "#1a2a22"); p.rect(46, 8 + bob, 8, 6, "#f0c040"); p.set(50, 10 + bob, "#c8303a"); }
+    else { for (let i = 0; i < 5; i++) p.line(38 + i * 6, 12 + bob, 36 + i * 6, 6 + bob, "#3a2414"); p.rect(28, 40 + bob, 6, 6, f % 2 ? "#ff3a3a" : "#3a8aff"); p.disc(31, 39 + bob, 2, "#ffffff"); }
+    if (t || rage) for (let i = 0; i < 6; i++) p.set(14 + i * 14, 4 + (i % 2) * 4, rage ? (i % 2 ? "#ff3a3a" : "#3a8aff") : "#fff0a0");
+  } },
+  // Wave 15. Chairman Fatcat: a vast ginger tom in a pinstripe suit, top hat, gold chain and cigar, money bags at
+  // his hips. Phase two: the jacket thrown off, sleeves rolled, a tommy gun, the cigar glowing red.
+  fatcat: { w: 104, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 1 : -1, bob = f % 2;
+    const FUR = ["#7a3a10", "#a0521a", "#c87028", "#e08a38", "#f0a85a", "#ffd090"];
+    const SUIT = ["#121118", "#1a1922", "#24232e", "#302f3c", "#44425a", "#6a6880"];
+    for (const x of [38 + s, 66 - s]) { p.rect(x - 7, 84, 14, 12, SUIT[1]); p.rect(x - 9, 94, 18, 5, "#0a0a10"); }
+    vol(p, 52, 62 + bob, 32, 26, rage ? ["#c8c0b0", "#d8d0c0", "#e8e0d0", "#f4f0e4", "#fcfaf4", "#ffffff"] : SUIT);
+    if (!rage) for (let x = 24; x < 82; x += 5) p.vline(x, 40 + bob, 44, "#3a3848"); // pinstripes
+    p.poly([[44, 38 + bob], [60, 38 + bob], [57, 70 + bob], [47, 70 + bob]], "#f2efe8"); p.poly([[50, 40 + bob], [54, 40 + bob], [56, 66 + bob], [52, 70 + bob], [48, 66 + bob]], "#c8303a");
+    for (let i = 0; i < 12; i++) p.disc(36 + i * 2.8, 56 + bob + Math.round(Math.sin(i / 11 * Math.PI) * 9), 1.4, "#f0c040");
+    // Arms, money bags, the tommy gun in phase two.
+    vol(p, 20, 62 + bob, 10, 15, rage ? FUR : SUIT); vol(p, 84, 62 + bob, 10, 15, rage ? FUR : SUIT);
+    for (const x of [8, 96]) { vol(p, x, 82, 9, 9, ["#5a4420", "#7a5e30", "#a08048", "#c8a868", "#e8d098", "#fff0c8"]); p.rect(x - 2, 72, 4, 3, "#5a4420"); p.rect(x - 1, 79, 3, 6, "#2a8a3a"); }
+    if (rage) { p.rect(70, 70 + bob, 30, 6, "#2a2a30"); p.rect(74, 76 + bob, 6, 8, "#5a3a20"); p.disc(84, 77 + bob, 5, "#3a3a44"); p.rect(98, 71 + bob, 6, 3, "#16121f"); if (t) p.disc(104, 72 + bob, 3, "#fff0a0"); }
+    // Head: wide cheeks, a smug grin, one torn ear.
+    vol(p, 52, 26 + bob, 22, 18, FUR);
+    p.poly([[32, 16 + bob], [30, 0 + bob], [42, 10 + bob]], FUR[3]); p.poly([[62, 10 + bob], [74, 0 + bob], [72, 16 + bob]], FUR[3]); p.set(72, 3 + bob, "#16121f");
+    vol(p, 52, 34 + bob, 10, 6, ["#c8b8a0", "#d8c8b0", "#e8dcc8", "#f4ecdc", "#fff8f0", "#ffffff"]);
+    for (const ex of [44, 60]) { p.ellipse(ex, 24 + bob, 4, 2, "#16121f"); p.ellipse(ex, 24 + bob, 3, 1, t || rage ? "#ff3a3a" : "#e8c040"); }
+    p.set(52, 31 + bob, "#e87a8a"); p.hline(47, 36 + bob, 11, "#16121f"); p.set(57, 35 + bob, "#f0c040"); // gold tooth
+    for (const dy of [0, 3]) { p.line(40, 33 + bob + dy, 28, 31 + bob + dy * 2, "#f4ecdc"); p.line(64, 33 + bob + dy, 76, 31 + bob + dy * 2, "#f4ecdc"); }
+    p.hline(60, 37 + bob, 12, "#7a4a2a"); p.disc(72, 37 + bob, 1, rage ? "#ff3a1a" : "#ff9a4a");
+    if (rage || t) for (let i = 0; i < 3; i++) p.disc(74 + i * 2, 33 + bob - i * 4, 1 + (i % 2), "#8a8a96");
+    p.rect(34, 8 + bob, 36, 4, "#14131c"); p.rect(39, -8 + bob, 26, 17, "#1e1d26"); p.hline(39, 5 + bob, 26, "#c8303a");
+    if (t) for (let i = 0; i < 8; i++) p.set(10 + i * 12, 92 - (i % 3) * 2, "#ffe060");
+  } },
+  // Wave 20. Gnasher, the Sewer King: a vast gator in a crown of rusty pipes, a chain of bottle caps, algae
+  // trailing off the scales. Phase two: the crown snapped, the eyes burning green, the jaws open and dripping.
+  gatorking: { w: 128, h: 72, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 2 : -2;
+    const SC = ["#1a2e1e", "#24402a", "#30563a", "#3e6e4a", "#5a8a5e", "#8ab88a"];
+    // Tail, sweeping.
+    for (let i = 0; i < 22; i++) { const a = i / 22, x = 34 - a * 32, y = 46 + Math.sin(a * 4 + f) * 4 - a * 4; vol(p, x, y, 8 - a * 5, 6 - a * 3.5, SC, 3); }
+    for (const [x, y] of [[40 + s, 60], [62 - s, 62], [84 + s, 62], [100 - s, 60]]) { vol(p, x, y, 6, 6, SC); for (let k = -1; k <= 1; k++) p.set(x + k * 2, y + 6, "#e8e0c8"); }
+    vol(p, 66, 46, 32, 16, SC, 3);
+    p.ellipse(66, 56, 24, 4, "#c8d8a0");
+    for (let x = 38; x < 96; x += 6) { p.poly([[x, 33], [x + 3, 26], [x + 6, 33]], SC[5]); p.set(x + 3, 29, SC[2]); }
+    for (let i = 0; i < 8; i++) p.set(40 + i * 7, 52 + (i % 2), "#5ab83a"); // algae
+    // Bottle-cap chain.
+    for (let i = 0; i < 9; i++) p.disc(48 + i * 5, 40 + Math.round(Math.sin(i / 8 * Math.PI) * 6), 2, i % 2 ? "#c8c8d0" : "#c8303a");
+    // Head and jaws.
+    vol(p, 102, 40, 14, 11, SC);
+    const open = rage ? 6 : t ? 3 : 0;
+    vol(p, 118, 38 - open / 2, 12, 5, SC); vol(p, 118, 46 + open / 2, 12, 4, SC);
+    if (open) { p.rect(106, 41 - open / 2, 22, open + 1, "#5a1a20"); for (let x = 108; x < 128; x += 3) { p.set(x, 41 - open / 2, "#f0ecd8"); p.set(x + 1, 41 + open / 2, "#f0ecd8"); } if (rage) for (let i = 0; i < 3; i++) p.vline(112 + i * 5, 44 + open / 2, 3 + (f + i) % 3, "#6ad83a"); }
+    else { p.hline(106, 42, 22, "#16121f"); for (let x = 108; x < 128; x += 3) p.set(x, 43, "#f0ecd8"); }
+    for (const ex of [98, 106]) { p.disc(ex, 30, 3, SC[2]); p.disc(ex, 30, 2, t || rage ? "#8cff5a" : "#f0e05a"); p.vline(ex, 29, 3, "#16121f"); }
+    // Crown of pipes.
+    if (!rage) { p.poly([[92, 26], [94, 12], [98, 20], [102, 8], [106, 20], [110, 12], [112, 26]], "#b87a3a"); p.hline(92, 25, 21, "#8a5a2a"); p.disc(102, 18, 2, "#6ad8a0"); }
+    else { p.poly([[92, 26], [94, 14], [98, 22], [101, 16], [103, 26]], "#8a5a2a"); p.poly([[112, 30], [118, 22], [120, 30]], "#b87a3a"); }
+    if (t || rage) for (let i = 0; i < 6; i++) p.set(24 + i * 16, 8 + (i % 2) * 5, "#6ad8a0");
   } },
   // Big Cheese, the Rat King: a hulking rat in a royal robe with an ermine-trimmed cape, a crown, a cheese-wedge
   // breastplate and a sceptre topped with a wheel of cheese. Six-tone fur shading, a scarred bandaged tail.
@@ -531,38 +595,6 @@ const SPECS: Record<EnemyKind, Spec> = {
     p.rect(44, 0 + bob, 28, 4, "#14131c"); p.rect(48, -10 + bob, 20, 11, "#1e1d26"); p.hline(48, -2 + bob, 20, rage ? "#ff3a1a" : "#f0c040");
     p.hline(62, 38 + bob, 12, "#7a4a2a"); p.set(74, 38 + bob, "#ff9a4a");
     if (t || rage) for (let i = 0; i < 8; i++) p.set(12 + i * 13, 8 + (i % 2) * 5, rage ? "#ff3a1a" : "#ffd25c");
-  } },
-  dogcatcher: { w: 60, h: 70, frames: 4, paint: (p, f, t) => {
-    const s = f % 2 ? 2 : -2;
-    p.rect(20 + s, 52, 8, 16, "#2a3446"); p.rect(32 - s, 52, 8, 16, "#2a3446"); p.rect(18 + s, 64, 11, 4, "#141418"); p.rect(31 - s, 64, 11, 4, "#141418");
-    p.ball(30, 40, 16, 16, "#4a6a5a", "#6a8a76", "#324a3e");
-    p.rect(14, 38, 32, 3, "#e8d060"); p.rect(24, 30, 12, 8, "#d8c890"); p.rect(26, 32, 8, 2, "#3a3a3a");
-    p.ball(30, 18, 10, 10, "#e0b090", "#f4d0b0", "#b08060");
-    p.ellipse(30, 10, 12, 5, "#3a5a4a"); p.rect(30, 10, 14, 3, "#2a4a3a"); p.hline(18, 8, 24, "#5a7a6a");
-    p.rect(22, 16, 7, 3, "#1a1a1a"); p.rect(31, 16, 7, 3, "#1a1a1a"); eye(p, 25, 17, t, "#5af0ff"); eye(p, 34, 17, t, "#5af0ff");
-    p.hline(26, 24, 8, "#8a5040"); p.rect(22, 25, 16, 3, "#5a3a2a");
-    // Net launcher.
-    p.rect(42, 34, 16, 7, "#5a6070"); p.rect(54, 32, 5, 11, "#3a3e4a"); p.disc(57, 37, 3, t ? "#fff0a0" : "#c8b070");
-    p.ball(10, 40, 6, 6, "#4a6a5a", "#6a8a76", "#324a3e");
-  } },
-  fatcat: { w: 80, h: 78, frames: 4, paint: (p, f, t) => {
-    const s = f % 2 ? 1 : -1;
-    p.rect(26 + s, 64, 10, 12, "#1e1d26"); p.rect(44 - s, 64, 10, 12, "#1e1d26");
-    p.ball(40, 48, 28, 22, "#26252f", "#403e50", "#15141c");
-    p.poly([[34, 28], [46, 28], [44, 58], [36, 58]], "#f2efe8"); p.rect(38, 30, 4, 22, "#c8303a");
-    p.ball(40, 24, 18, 15, "#e8a840", "#ffd080", "#a8701c");
-    p.poly([[24, 14], [22, 0], [32, 9]], "#e8a840"); p.poly([[48, 9], [58, 0], [56, 14]], "#e8a840");
-    p.ball(44, 30, 8, 5, "#fff0d8", "#ffffff", "#e0c8a0");
-    p.rect(30, 20, 7, 4, "#1a1a1a"); p.rect(44, 20, 7, 4, "#1a1a1a"); p.hline(37, 21, 7, "#e8c040");
-    eye(p, 33, 21, t, "#e8c040"); eye(p, 47, 21, t, "#e8c040");
-    p.set(44, 28, "#e87a8a"); p.hline(41, 32, 7, INK);
-    // Top hat and cigar.
-    p.rect(28, 2, 24, 4, "#14131c"); p.rect(32, -8, 16, 11, "#1e1d26"); p.hline(32, 0, 16, "#c8303a");
-    p.hline(48, 32, 9, "#7a4a2a"); p.set(57, 32, "#ff9a4a");
-    // Money bags at the hips.
-    p.ball(10, 54, 8, 8, "#c8b070", "#e8d8a0", "#8a7448"); p.rect(8, 44, 4, 3, "#8a7448"); p.rect(6, 52, 3, 5, "#3a8a3a");
-    p.ball(70, 54, 8, 8, "#c8b070", "#e8d8a0", "#8a7448"); p.rect(68, 44, 4, 3, "#8a7448"); p.rect(68, 52, 3, 5, "#3a8a3a");
-    if (t) for (let i = 0; i < 8; i++) p.set(10 + i * 9, 72 - (i % 3) * 2, "#ffe060");
   } },
   lookout: { w: 34, h: 60, frames: 2, paint: (p, f, t) => {
     p.line(6, 58, 12, 22, "#5a4a3a", 2); p.line(28, 58, 22, 22, "#5a4a3a", 2); p.line(8, 48, 26, 36, "#4a3a2e"); p.line(26, 48, 8, 36, "#4a3a2e");
