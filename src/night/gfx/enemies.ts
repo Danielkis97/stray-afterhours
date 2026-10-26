@@ -5,7 +5,7 @@ const INK = "#16121f";
 export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement; tell: HTMLCanvasElement; w: number; h: number; ax: number; ay: number };
 const cache = new Map<string, FoeSprite>();
 
-type Paint = (p: Pix, f: number, tell: boolean) => void;
+type Paint = (p: Pix, f: number, tell: boolean, v?: number) => void; // v: variant, e.g. a boss's second phase
 type Spec = { w: number; h: number; frames: number; paint: Paint };
 
 const eye = (p: Pix, x: number, y: number, tell: boolean, c = "#ff5a4a") => { p.set(x, y, tell ? "#fff0a0" : c); };
@@ -295,20 +295,75 @@ const SPECS: Record<EnemyKind, Spec> = {
     for (let x = 36; x < 60; x += 3) p.set(x, 24 + ((x / 3) % 2), "#c8c8d0");
     if (t) for (let i = 0; i < 6; i++) p.set(20 + i * 10, 8 + (i % 2) * 4, "#6ad8a0");
   } },
-  ratking: { w: 72, h: 60, frames: 4, paint: (p, f, t) => {
-    const s = f % 2 ? 2 : -2;
-    p.line(10, 44, 2, 34, "#c48a96", 3); p.line(2, 34, 5, 24, "#c48a96", 3);
-    p.rect(20 + s, 50, 8, 8, "#5a4c66"); p.rect(44 - s, 50, 8, 8, "#5a4c66");
-    p.ball(34, 38, 24, 16, "#6f6380", "#958aa8", "#4c4258");
-    p.ball(36, 28, 12, 8, "#c8b07a", "#e8d4a0", "#8a7448"); // belly cheese plate
-    p.ball(48, 22, 13, 11, "#7d708e", "#a296b4", "#564a64");
-    p.disc(40, 10, 5, "#8a6a82"); p.disc(56, 10, 5, "#8a6a82"); p.disc(40, 10, 3, "#d89aa8"); p.disc(56, 10, 3, "#d89aa8");
-    // Crown.
-    p.poly([[40, 8], [42, 0], [45, 5], [48, -1], [51, 5], [54, 0], [56, 8]], "#f0c040"); p.hline(40, 7, 17, "#c08a20"); p.set(48, 3, "#ff4a6a");
-    eye(p, 50, 19, t); eye(p, 55, 19, t); p.ellipse(60, 25, 4, 3, "#e8a0b0"); p.hline(52, 29, 8, INK); p.rect(54, 30, 2, 3, "#f0ecd8"); p.rect(57, 30, 2, 3, "#f0ecd8");
-    // Royal cape.
-    p.poly([[14, 26], [30, 18], [28, 50], [10, 48]], "#8a2a4a"); p.line(14, 26, 30, 18, "#f0e0c0", 2);
-    if (t) for (let i = 0; i < 6; i++) p.set(20 + i * 6, 6 + (i % 2) * 3, "#fff0a0");
+  // Big Cheese, the Rat King: a hulking rat in a royal robe with an ermine-trimmed cape, a crown, a cheese-wedge
+  // breastplate and a sceptre topped with a wheel of cheese. Six-tone fur shading, a scarred bandaged tail.
+  // Phase two (v = 1): crown cracked and askew, cape torn, eyes blazing, steam from the nostrils, teeth bared.
+  ratking: { w: 112, h: 96, frames: 4, paint: (p, f, t, v = 0) => {
+    const s = f % 2 ? 2 : -2, bob = f % 2, rage = v > 0;
+    const FUR = ["#3a3048", "#4c4258", "#625676", "#7a6e90", "#958aa8", "#b4aac4"];
+    const fur = (cx: number, cy: number, rx: number, ry: number) => {
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = dx * dx + dy * dy;
+        if (d > 1) continue;
+        const lit = -dx * 0.6 - dy * 0.75 - d * 0.35 + ((x * 7 + y * 3) % 5 === 0 ? 0.12 : 0);
+        p.set(x, y, FUR[Math.max(0, Math.min(5, Math.round(2.4 + lit * 2.6)))]);
+      }
+    };
+    // Tail: long, segmented, with a bandage.
+    for (let i = 0; i < 26; i++) { const a = i / 26, x = 26 - a * 22 + Math.sin(a * 5 + f) * 3, y = 74 - a * 34 - Math.sin(a * 3) * 6; p.disc(x, y, 3 - a * 1.5, i % 4 ? "#d4909e" : "#b47080"); }
+    p.rect(13, 54, 6, 4, "#e8e0d0"); p.hline(13, 55, 6, "#b8b0a0");
+    // Cape behind the body: deep red with an ermine hem; torn in phase two.
+    const capeT = rage ? 6 : 0;
+    p.poly([[30, 34], [60, 26], [62, 84], [24 + capeT, 86], [18, 70]], "#6a1a32");
+    p.poly([[34, 36], [58, 30], [58, 80], [30, 82], [24, 70]], "#8a2a4a");
+    for (let x = 22; x < 62; x += 2) { const y = 84 + ((x / 2) % 2); if (rage && (x % 10 < 4)) continue; p.set(x, y, "#f4f0e8"); p.set(x, y + 1, "#f4f0e8"); if (x % 8 === 0) p.set(x, y + 1, "#16121f"); }
+    // Hind legs and feet.
+    fur(42 + s, 84, 9, 8); fur(70 - s, 84, 9, 8);
+    p.ellipse(42 + s, 92, 8, 3, "#d4909e"); p.ellipse(70 - s, 92, 8, 3, "#d4909e");
+    for (const x of [36, 40, 44, 64, 68, 72]) p.set(x + (x < 50 ? s : -s), 94, "#f0ecd8");
+    // Body: a heavy pear of fur.
+    fur(56, 66 + bob, 26, 22);
+    // Robe front: purple with gold trim, open over the belly.
+    p.poly([[38, 50 + bob], [74, 50 + bob], [80, 82 + bob], [32, 82 + bob]], "#4a2a6a");
+    p.poly([[42, 52 + bob], [70, 52 + bob], [74, 80 + bob], [38, 80 + bob]], "#5e3a86");
+    p.line(38, 50 + bob, 32, 82 + bob, "#f0c040", 2); p.line(74, 50 + bob, 80, 82 + bob, "#f0c040", 2);
+    // Cheese breastplate: three wedges with holes.
+    for (const [x, y] of [[48, 56], [58, 58], [53, 68]]) {
+      p.poly([[x, y + bob], [x + 12, y + 3 + bob], [x + 2, y + 11 + bob]], "#e8b830"); p.poly([[x + 1, y + 1 + bob], [x + 10, y + 3 + bob], [x + 2, y + 6 + bob]], "#ffd85a");
+      p.disc(x + 4, y + 5 + bob, 1, "#c8901a"); p.set(x + 7, y + 3 + bob, "#c8901a");
+    }
+    p.rect(44, 78 + bob, 26, 3, "#3a2410"); p.rect(54, 77 + bob, 6, 5, "#f0c040"); p.set(56, 79 + bob, "#ff4a6a");
+    // Arms: the left holds the sceptre, the right a clenched fist with rings.
+    fur(34, 62 + bob, 7, 10); fur(80, 60 + bob, 7, 10);
+    p.disc(30, 70 + bob, 4, "#d4909e"); p.disc(84, 69 + bob, 4, "#d4909e"); p.set(83, 67 + bob, "#f0c040"); p.set(86, 68 + bob, "#5af0ff");
+    const lift = t ? -10 : 0;
+    p.line(28, 78 + bob, 26, 40 + bob + lift, "#6a4a2a", 3); p.line(29, 78 + bob, 27, 40 + bob + lift, "#9a7448", 1);
+    p.disc(26, 34 + bob + lift, 8, "#e8b830"); p.disc(25, 33 + bob + lift, 6, "#ffd85a"); p.disc(23, 32 + bob + lift, 1, "#c8901a"); p.disc(28, 36 + bob + lift, 1, "#c8901a"); p.hline(18, 34 + bob + lift, 16, "#c8901a");
+    if (t || rage) for (let i = 0; i < 5; i++) p.set(26 + Math.round(Math.cos(i * 1.26 + f) * 11), 34 + bob + lift + Math.round(Math.sin(i * 1.26 + f) * 11), rage ? "#ff7a3a" : "#fff0a0");
+    // Head: big, low, forward, with a long snout.
+    fur(66, 34 + bob, 17, 15);
+    fur(84, 40 + bob, 12, 8);
+    p.ellipse(94, 41 + bob, 4, 3, "#e89aac"); p.set(95, 40 + bob, "#ffffff");
+    if (rage) { p.set(98, 37 + bob - (f % 2), "#c8c0d0"); p.set(99, 35 + bob - (f % 2), "#a8a0b8"); p.set(97, 34 + bob, "#c8c0d0"); }
+    // Whiskers.
+    for (const dy of [-2, 1, 4]) p.line(90, 42 + bob + dy, 104, 39 + bob + dy * 2, "#d8d0e0");
+    // Teeth: two buck teeth, bared fangs in phase two.
+    p.rect(86, 46 + bob, 3, 5, "#f4f0e0"); p.rect(90, 46 + bob, 3, 5, "#f4f0e0"); p.vline(89, 46 + bob, 5, "#b8b0a0");
+    if (rage) { p.hline(80, 46 + bob, 14, "#16121f"); p.set(82, 47 + bob, "#f4f0e0"); p.set(94, 47 + bob, "#f4f0e0"); }
+    // Ears: big, pink inside, one notched.
+    p.disc(56, 18 + bob, 9, "#7a6e90"); p.disc(56, 18 + bob, 6, "#e89aac"); p.disc(76, 16 + bob, 9, "#7a6e90"); p.disc(76, 16 + bob, 6, "#e89aac");
+    p.set(50, 13 + bob, "#16121f"); p.set(51, 12 + bob, "#16121f");
+    // Eyes: small, beady, red; blazing and wide in phase two or on the windup.
+    const eyeC = t || rage ? "#fff0a0" : "#ff3a3a";
+    for (const ex of [74, 82]) { p.disc(ex, 31 + bob, rage ? 3 : 2, "#16121f"); p.disc(ex, 31 + bob, rage ? 2 : 1, eyeC); p.set(ex + 1, 30 + bob, "#ffffff"); }
+    p.line(70, 27 + bob, 77, 28 + bob, "#3a3048", 2); p.line(80, 28 + bob, 86, 26 + bob, "#3a3048", 2);
+    // Crown: tall, gold, gems; cracked and tilted in phase two.
+    const tilt = rage ? 3 : 0;
+    p.poly([[56, 18 + bob + tilt], [58, 2 + bob + tilt], [62, 10 + bob + tilt], [66, 0 + bob], [70, 10 + bob], [74, -1 + bob], [77, 14 + bob]], "#f0c040");
+    p.poly([[58, 16 + bob + tilt], [59, 6 + bob + tilt], [62, 12 + bob + tilt], [66, 4 + bob], [69, 12 + bob], [73, 4 + bob], [75, 14 + bob]], "#ffe07a");
+    p.hline(56, 16 + bob + tilt, 21, "#c08a20"); p.disc(66, 12 + bob, 2, "#ff3a6a"); p.set(60, 12 + bob + tilt, "#5af0ff"); p.set(72, 11 + bob, "#5af0ff");
+    if (rage) { p.line(64, 2 + bob, 68, 14 + bob, "#7a4a10"); p.line(68, 14 + bob, 66, 16 + bob, "#7a4a10"); }
+    if (t) for (let i = 0; i < 8; i++) p.set(40 + i * 8, 4 + (i % 2) * 4, "#fff0a0");
   } },
   dogcatcher: { w: 60, h: 70, frames: 4, paint: (p, f, t) => {
     const s = f % 2 ? 2 : -2;
@@ -372,8 +427,8 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
 };
 
-export function foeSprite(kind: EnemyKind, elite = false): FoeSprite {
-  const key = `${kind}:${elite}`;
+export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
+  const key = `${kind}:${elite}:${v}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const spec = SPECS[kind];
@@ -382,7 +437,7 @@ export function foeSprite(kind: EnemyKind, elite = false): FoeSprite {
     const p = new Pix(spec.w + pad * 2, spec.h + pad * 2 + 8);
     p.ox = pad;
     p.oy = pad + 8;
-    spec.paint(p, f, tell);
+    spec.paint(p, f, tell, v);
     p.ox = p.oy = 0;
     if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2);
     else p.rim("#fff3d6", "#0d0f1c", 0.15, 0.25);

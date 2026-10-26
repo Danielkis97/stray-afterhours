@@ -769,7 +769,7 @@ export class RunView {
   private drawEnemy(e: Enemy) {
     const { r } = this;
     const c = r.ctx;
-    const s = foeSprite(e.kind, e.elite);
+    const s = foeSprite(e.kind, e.elite, e.boss?.phase ?? 0);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
     const lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0);
     if (e.spawn > 0) {
