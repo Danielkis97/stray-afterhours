@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.21.0";
+export const CONTENT_VERSION = "ns-0.22.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -629,7 +629,8 @@ export class Run {
     const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
     for (let i = 0; i < gems; i++) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), Math.max(1, Math.round((e.def.xp * (e.elite ? 2 : 1)) / (e.def.boss ? 3 : 1))));
     const luck = this.stats.luck;
-    if (this.rng.chance(0.005 + luck * 0.004)) this.drop("heal", e.x, e.y, 20);
+    // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
+    if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
     if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
     if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
@@ -749,8 +750,8 @@ export class Run {
   }
   heal(n: number) {
     if (this.hp <= 0) return;
-    // Owner 26.10.: healing is plentiful, so it works at half strength while a boss lives.
-    this.hp = Math.min(this.stats.maxHp, this.hp + n * (this.boss ? 0.5 : 1));
+    // Healing works at three quarters strength while a boss lives.
+    this.hp = Math.min(this.stats.maxHp, this.hp + n * (this.boss ? 0.75 : 1));
   }
   // `pure` damage (the arena fire) ignores dash, armor and wave scaling.
   hurtPlayer(dmg: number, src?: { x: number; y: number }, pure = false) {
@@ -932,7 +933,7 @@ export class Run {
           this.sound?.play("hit");
           this.score += 15;
           const roll = this.rng.next();
-          if (roll < 0.04 + this.stats.luck * 0.02) this.drop("heal", b.x, b.y, 25);
+          if (roll < 0.08 + this.stats.luck * 0.02) this.drop("heal", b.x, b.y, 30);
           else if (roll < 0.3) this.drop("caps", b.x, b.y, this.rng.between(1, 4));
           else if (roll < 0.33) this.drop("magnet", b.x, b.y, 0);
           else if (roll < 0.35) this.drop("bomb", b.x, b.y, 0);
