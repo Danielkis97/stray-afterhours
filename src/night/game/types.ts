@@ -90,6 +90,7 @@ export type Pickup = {
   v: number;
   age: number;
   pulled: boolean;
+  pullT?: number;
   rarity?: Rarity;
 };
 

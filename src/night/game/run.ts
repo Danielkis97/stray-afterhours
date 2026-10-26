@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.22.0";
+export const CONTENT_VERSION = "ns-0.22.1";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -1536,10 +1536,13 @@ export class Run {
         const reach = p.kind === "chest" || p.kind === "jackpot" || p.kind === "relic" ? 14 : p.kind === "mat" ? range * 1.3 : p.kind === "key" ? range * 1.5 : range;
         if (d < reach && p.age > 0.25) p.pulled = true;
       } else {
+        // Speed ramps from the moment of the pull (not the gem's age, which shot old gems past the player so they
+        // circled around them), is capped, and a step that would overshoot collects instead.
         const dx = this.px - p.x, dy = this.py - 8 - p.y, d = Math.hypot(dx, dy) || 1;
-        const sp = 140 + p.age * 160;
-        p.x += (dx / d) * sp * dt; p.y += (dy / d) * sp * dt;
-        if (d < 8) { p.age = -999; this.collect(p); }
+        p.pullT = (p.pullT ?? 0) + dt;
+        const step = Math.min(700, 160 + p.pullT * 500) * dt;
+        if (d < 8 || step >= d) { p.age = -999; this.collect(p); continue; }
+        p.x += (dx / d) * step; p.y += (dy / d) * step;
       }
     }
     this.pickups = this.pickups.filter((p) => p.age >= 0);
