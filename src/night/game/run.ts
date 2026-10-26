@@ -57,7 +57,7 @@ const BOSS_MINIONS: Partial<Record<EnemyKind, EnemyKind[]>> = {
   fatcat: ["officer", "bruiser", "sniper", "bandit"],
   gatorking: ["gator", "rat", "roach"],
 };
-export const ARENA_R = 220; // boss fire ring radius in world px: wider than the screen is tall, so you see it at the edges
+export const ARENA_R = 220; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
@@ -282,16 +282,12 @@ export class Run {
     }
   }
   spawnBoss(kind: EnemyKind, tier = 0) {
-    // The boss drags the player to the most open ground nearby (a plaza, or the spawn square) so the fire ring
-    // never closes inside a narrow alley, then the ring closes and the boss enters about 140 px away.
+    // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
+    // where walls are close, so it never cuts through buildings. Anyone outside the new ring is pulled in.
     const spot = this.arenaSpot();
-    if (Math.hypot(spot.x - this.px, spot.y - this.py) > 40) {
-      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#ff7a2a", size: 60, kind: "flash" });
-      this.px = spot.x; this.py = spot.y;
-      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#ffd25c", size: 120, kind: "ring" });
-      this.shake = 1;
-    }
-    this.arena = { x: this.px, y: this.py, r: ARENA_R, t: 0 };
+    this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
+    const pd = Math.hypot(this.px - spot.x, this.py - spot.y);
+    if (pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
     let p = this.spawnPoint(30);
     for (let i = 0; i < 16; i++) {
       const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
@@ -356,15 +352,23 @@ export class Run {
     const b = this.boss;
     if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
   }
-  // The candidate (plaza centre or spawn square) with the fewest walls inside the ring, nearer ones first on a tie.
+  // Centre and radius for the fire ring: candidates on a grid around the player; for each the largest radius
+  // (240 down to 140) whose rim stays clear of walls and whose inside is mostly open. Bigger wins, then nearer.
   private arenaSpot() {
-    const cands = [{ x: this.px, y: this.py }, { ...this.map.spawn }, ...this.map.plazas.map((q) => ({ x: (q.x + q.w / 2) * TILE, y: (q.y + q.h / 2) * TILE }))];
-    let best = cands[0], bestScore = Infinity;
-    for (const q of cands) {
-      let blocked = 0;
-      for (const k of [0.35, 0.65, 0.9]) for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; if (this.col.circleBlocked(q.x + Math.cos(a) * ARENA_R * k, q.y + Math.sin(a) * ARENA_R * k, 6)) blocked++; }
-      const score = blocked * 1000 + Math.hypot(q.x - this.px, q.y - this.py) * 0.05;
-      if (score < bestScore) { bestScore = score; best = q; }
+    let best = { x: this.px, y: this.py, r: 140 }, bestScore = -Infinity;
+    for (let gy = -2; gy <= 2; gy++) for (let gx = -2; gx <= 2; gx++) {
+      const x = this.px + gx * 40, y = this.py + gy * 40;
+      if (this.col.circleBlocked(x, y, 10)) continue;
+      for (let r = ARENA_R + 20; r >= 140; r -= 20) {
+        let rim = 0, inside = 0;
+        for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; if (this.col.circleBlocked(x + Math.cos(a) * (r - 10), y + Math.sin(a) * (r - 10), 4)) rim++; }
+        for (const k of [0.3, 0.6]) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; if (this.col.circleBlocked(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, 4)) inside++; }
+        if (rim <= 3 && inside <= 4) {
+          const score = r * 10 - Math.hypot(gx, gy) * 30;
+          if (score > bestScore) { bestScore = score; best = { x, y, r }; }
+          break;
+        }
+      }
     }
     return best;
   }
@@ -381,7 +385,7 @@ export class Run {
       if (d > this.arenaRadius() - 16) { const ux = nx / d, uy = ny / d, dot = s.vx * ux + s.vy * uy; s.vx -= 2 * dot * ux; s.vy -= 2 * dot * uy; s.ricochet = 1; s.life = Math.max(s.life, 1.4); }
     }
   }
-  arenaRadius() { const a = this.arena; return a ? ARENA_R + Math.max(0, 1 - a.t) * 140 : 0; }
+  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
@@ -397,7 +401,7 @@ export class Run {
       const p = ENEMIES[kind].pack;
       const pack = p ? this.rng.between(p[0], p[1] + Math.floor(this.wave / 4)) : 1;
       let at = this.spawnPoint();
-      if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * ARENA_R * 0.85, y: this.arena!.y + Math.sin(a) * ARENA_R * 0.85 }; }
+      if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * this.arena!.r * 0.85, y: this.arena!.y + Math.sin(a) * this.arena!.r * 0.85 }; }
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
       for (let i = 0; i < pack; i++) {
         const elite = this.rng.chance(def.elite);

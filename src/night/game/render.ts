@@ -204,21 +204,25 @@ export class RunView {
       c.globalAlpha = 1;
     }
 
-    // Boss arena: a scorched band and a ring of pixel flame tongues, flickering, that closes in when the fight starts.
+    // Boss arena: scorched ground with a glowing ember line, a back row of tall flames and a front row of short
+    // ones (offset so they overlap), embers and smoke curling up. The glow is added after lighting, further down.
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
-      c.globalAlpha = 0.55; c.strokeStyle = "#2a0e08"; c.lineWidth = 14;
+      c.globalAlpha = 0.7; c.strokeStyle = "#1a0806"; c.lineWidth = 22;
       c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.9; c.strokeStyle = (Math.floor(this.t * 10) % 2) ? "#ff6a1a" : "#ff8a2a"; c.lineWidth = 2;
+      c.beginPath(); c.arc(cx, cy, rr + 2, 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 1;
-      const n = Math.round((Math.PI * 2 * rr) / 9);
-      for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2, jit = ((i * 37) % 7) - 3;
-        const fx = Math.round(cx + Math.cos(ang) * (rr + jit * 0.6)), fy = Math.round(cy + Math.sin(ang) * (rr + jit * 0.6));
-        if (fx < -20 || fy < -10 || fx > r.w + 20 || fy > r.h + 34) continue;
-        const big = i % 3 === 0, img = flameSprite(i * 3 + Math.floor(this.t * 12), big);
-        c.drawImage(img, fx - (img.width >> 1), fy - img.height + 3);
-        // Embers rising off the ring.
-        if ((i + Math.floor(this.t * 6)) % 9 === 0) { const k = (this.t * 1.7 + i * 0.37) % 1; c.fillStyle = k < 0.5 ? "#ffd25c" : "#ff7a2a"; c.fillRect(fx + Math.round(Math.sin(k * 6 + i) * 3), fy - 24 - Math.round(k * 22), 1, 1); }
+      for (const row of [0, 1]) {
+        const rad = rr + (row ? -5 : 6), n = Math.round((Math.PI * 2 * rad) / (row ? 11 : 15));
+        for (let i = 0; i < n; i++) {
+          const ang = (i / n) * Math.PI * 2 + row * 0.07, fx = Math.round(cx + Math.cos(ang) * rad), fy = Math.round(cy + Math.sin(ang) * rad);
+          if (fx < -30 || fy < -10 || fx > r.w + 30 || fy > r.h + 46) continue;
+          const img = flameSprite(i * 3 + row * 5 + Math.floor(this.t * 12), row === 0);
+          c.drawImage(img, fx - (img.width >> 1), fy - img.height + 4);
+          if (row === 1 && (i + Math.floor(this.t * 6)) % 7 === 0) { const k = (this.t * 1.7 + i * 0.37) % 1; c.fillStyle = k < 0.5 ? "#ffd25c" : "#ff7a2a"; c.fillRect(fx + Math.round(Math.sin(k * 6 + i) * 4), fy - 30 - Math.round(k * 26), 1, 1); }
+          if (row === 0 && i % 9 === 0) { const k = (this.t * 0.5 + i * 0.13) % 1; c.globalAlpha = 0.35 * (1 - k); c.fillStyle = "#2a2028"; c.fillRect(fx - 3 + Math.round(Math.sin(k * 5 + i) * 3), fy - 44 - Math.round(k * 30), 6, 5); c.globalAlpha = 1; }
+        }
       }
     }
 
@@ -414,6 +418,18 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : AMBIENT[run.district] ?? "#5a6290", lights);
 
+    // Arena fire glows: additive heat along the ring after lighting.
+    if (run.arena) {
+      const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2, gx = cx + Math.cos(ang) * rr, gy = cy + Math.sin(ang) * rr;
+        if (gx < -40 || gy < -40 || gx > r.w + 40 || gy > r.h + 40) continue;
+        c.globalAlpha = 0.28 + Math.sin(this.t * 7 + i * 1.3) * 0.08;
+        c.drawImage(r.glow("#ff6a1a", 32), gx - 22, gy - 34, 44, 44);
+      }
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    }
     // Explosions are drawn after lighting so they always read at full brightness.
     for (const p of run.particles) {
       if (p.kind !== "boom" || !r.onScreen(p.x, p.y, p.size + 20)) continue;

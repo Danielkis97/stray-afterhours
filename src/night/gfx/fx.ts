@@ -136,27 +136,28 @@ export function boatSprite() {
   });
 }
 
-// Arena flame: a teardrop tongue that sways and licks upward over 8 frames, in four heat bands
-// (deep red rim, orange, yellow, white-hot base) with a dark outline. `big` is a taller variant.
+// Arena flame: a main tongue with two smaller side tongues, each swaying on its own phase over 8 frames,
+// in six heat bands from deep crimson to a white-hot core, dark outline. `big` is the taller back-row variant.
 export function flameSprite(frame: number, big = false) {
   const f = frame % 8;
-  return make(`flame${big ? "B" : "S"}${f}`, big ? 18 : 14, big ? 30 : 22, (p) => {
-    const W = big ? 18 : 14, H = big ? 30 : 22, cx = W / 2 - 0.5, base = H - 2;
-    const lick = Math.sin((f / 8) * Math.PI * 2), tall = H - 4 - Math.round((Math.cos((f / 8) * Math.PI * 2) * 0.5 + 0.5) * 4);
-    const band = (k: number, col: string) => {
-      for (let y = 0; y < tall; y++) {
-        const v = y / tall; // 0 at the base, 1 at the tip
-        const half = (W / 2 - 1.5) * Math.pow(1 - v, 0.75) * (v < 0.15 ? 0.7 + v * 2 : 1) * k;
-        const sway = lick * v * v * (big ? 4 : 3) + Math.sin(v * 7 + f) * v * 1.2;
-        const x0 = Math.round(cx + sway - half), x1 = Math.round(cx + sway + half);
-        for (let x = x0; x <= x1; x++) p.set(x, base - y, col);
+  return make(`flame${big ? "B" : "S"}${f}`, big ? 26 : 18, big ? 42 : 28, (p) => {
+    const W = big ? 26 : 18, H = big ? 42 : 28, base = H - 2, ph = (f / 8) * Math.PI * 2;
+    const BANDS: [number, string][] = [[1, "#7a0e12"], [0.86, "#c8261a"], [0.7, "#ff5a1a"], [0.52, "#ff9a2a"], [0.34, "#ffd25c"], [0.16, "#fff6d0"]];
+    const tongue = (cx: number, width: number, tall: number, phase: number) => {
+      for (const [k, col] of BANDS) {
+        for (let y = 0; y < tall * (k > 0.5 ? 1 : 0.55 + k); y++) {
+          const v = y / tall;
+          const half = width * Math.pow(1 - v, 0.8) * (v < 0.12 ? 0.75 + v * 2 : 1) * k;
+          const sway = Math.sin(phase) * v * v * width * 0.9 + Math.sin(v * 9 + phase * 2) * v * 1.4;
+          for (let x = Math.round(cx + sway - half); x <= Math.round(cx + sway + half); x++) p.set(x, base - y, col);
+        }
       }
     };
-    band(1, "#b4200e");
-    band(0.78, "#ff5a1a");
-    band(0.5, "#ffb03a");
-    band(0.24, "#fff2a0");
-    // A detached wisp above the tip on some frames.
-    if (f % 3 === 0) { const wx = Math.round(cx + lick * 3); p.set(wx, base - tall - 2, "#ff5a1a"); p.set(wx, base - tall - 3, "#ffb03a"); }
+    const tall = (H - 6) * (0.82 + 0.18 * (Math.cos(ph) * 0.5 + 0.5));
+    tongue(W * 0.3, W * 0.17, tall * 0.55, ph + 2.1);
+    tongue(W * 0.72, W * 0.15, tall * 0.48, ph + 4.2);
+    tongue(W / 2 - 0.5, W * 0.27, tall, ph);
+    // Sparks breaking off the tip.
+    if (f % 2 === 0) { const sx = Math.round(W / 2 + Math.sin(ph) * 4); p.set(sx, Math.round(base - tall - 3), "#ffd25c"); p.set(sx + 2, Math.round(base - tall - 6), "#ff9a2a"); }
   });
 }
