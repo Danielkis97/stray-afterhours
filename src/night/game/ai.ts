@@ -448,8 +448,8 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
 // ---------------------------------------------------------------- Big Cheese, the Rat King (wave 5)
 // Two phases, three attacks each, and every attack has variants picked at random, so no two fights play alike.
 // He adapts: from range he rolls more wheels, up close he flops and bursts more, and he never repeats one attack
-// three times running. Windups vary in length and some attacks are held a beat longer (more often in phase 2,
-// always if you just dashed), so dodging on reflex gets you hit, as in Elden Ring.
+// three times running. Windups vary in length and some attacks are held a beat longer, so timing matters.
+// Owner 26.10.: skill based: every attack can be read and dodged (no punishing a dash on its own, no instant windups).
 // Hits are a share of the player's max health (never a one-shot from full) and grow 25 % in phase 2.
 //   Cheese Wheel: straight, double, boomerang, curving or bouncing off the fire ring; phase 2 fans or spirals them.
 //   Sewer Burst: bursts that chase you, a ring closing in, or a cross; phase 2 adds a cascade with one gap.
@@ -482,7 +482,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
       b.last = [e.state, ...last].slice(0, 2);
       b.held = false;
       e.tell = true;
-      e.t = (p2 ? 0.6 : 0.85) * run.rng.range(0.75, 1.45);
+      e.t = (p2 ? 0.75 : 0.95) * run.rng.range(0.85, 1.3);
       e.dx = (run.px - e.x) / (dist || 1); e.dy = (run.py - e.y) / (dist || 1);
       b.v = run.rng.int(p2 ? 4 : 3);
       if (e.state === 1) {
@@ -497,9 +497,9 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     }
     return;
   }
-  // Delayed release: hold the swing a moment longer, always right after a dash, so a reflex dodge whiffs.
-  const feint = p2 ? 0.45 : 0.25;
-  if (e.t <= 0 && !b.held && e.state !== 3 && (run.time - run.lastDash < 0.5 || run.rng.chance(feint))) { b.held = true; e.t = run.rng.range(0.25, 0.7); return; }
+  // Delayed release now and then: hold the swing a moment longer, so mashing dash early whiffs; reading it works.
+  const feint = p2 ? 0.25 : 0.15;
+  if (e.t <= 0 && !b.held && e.state !== 3 && run.rng.chance(feint)) { b.held = true; e.t = run.rng.range(0.25, 0.5); return; }
 
   if (e.state === 1) {
     if (e.t > 0) return;
@@ -576,7 +576,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     if (!p2 && b.v === 2) for (const a of [0, Math.PI]) { const r0 = Math.atan2(run.py - e.y, run.px - e.x) + Math.PI / 2 + a; run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(r0) * 240, vy: Math.sin(r0) * 240, r: 13, damage: hit(0.2), el: null, life: 1.6, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: "curve", turn: a ? 1.2 : -1.2 }); }
     run.shake = 1;
     b.pattern--;
-    if (b.pattern > 0) { e.t = run.rng.range(0.15, 0.5); return; }
+    if (b.pattern > 0) { e.t = run.rng.range(0.4, 0.65); return; }
     e.state = 0; e.cd = (p2 ? 1.8 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
   }
 }

@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.22.1";
+export const CONTENT_VERSION = "ns-0.23.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -59,7 +59,7 @@ const BOSS_MINIONS: Partial<Record<EnemyKind, EnemyKind[]>> = {
   fatcat: ["officer", "bruiser", "sniper", "bandit"],
   gatorking: ["gator", "rat", "roach"],
 };
-export const ARENA_R = 220; // largest boss fire ring radius in world px; smaller where walls are near
+export const ARENA_R = 300; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
@@ -89,7 +89,7 @@ export class Run {
   dashT = 0; dashCd = 0; dashX = 0; dashY = 0;
   dashBuf = 0; // a press shortly before the cooldown ends still dashes when it does
   chestsWave = 0;
-  lastDash = -99; // bosses read this to punish early dodges
+  lastDash = -99; // time of the last dash
   dashHit = new Set<number>(); // enemies a dash already struck
   get dash() { return dashFor(this.classId); } // random chests dropped this wave; each one makes the next less likely
   castT = 0;
@@ -372,17 +372,17 @@ export class Run {
     if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
   }
   // Centre and radius for the fire ring: candidates on a grid around the player; for each the largest radius
-  // (240 down to 140) whose rim stays clear of walls and whose inside is mostly open. Bigger wins, then nearer.
+  // (300 down to 180, owner 26.10.: "bigger") whose rim stays clear of walls and whose inside is mostly open. Bigger wins, then nearer.
   private arenaSpot() {
     let best = { x: this.px, y: this.py, r: 140 }, bestScore = -Infinity;
     for (let gy = -2; gy <= 2; gy++) for (let gx = -2; gx <= 2; gx++) {
       const x = this.px + gx * 40, y = this.py + gy * 40;
       if (this.col.circleBlocked(x, y, 10)) continue;
-      for (let r = ARENA_R + 20; r >= 140; r -= 20) {
+      for (let r = ARENA_R; r >= 180; r -= 20) {
         let rim = 0, inside = 0;
         for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; if (this.col.circleBlocked(x + Math.cos(a) * (r - 10), y + Math.sin(a) * (r - 10), 4)) rim++; }
         for (const k of [0.3, 0.6]) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; if (this.col.circleBlocked(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, 4)) inside++; }
-        if (rim <= 3 && inside <= 4) {
+        if (rim <= 5 && inside <= 6) {
           const score = r * 10 - Math.hypot(gx, gy) * 30;
           if (score > bestScore) { bestScore = score; best = { x, y, r }; }
           break;

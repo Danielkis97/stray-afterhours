@@ -281,7 +281,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ghostcat: { kind: "ghostcat", name: "Ghost Cat", hp: 80, speed: 56, damage: 14, radius: 8, xp: 8, phasing: true, mass: 1.5, from: 17, weight: 0.6, blurb: "Walks through walls. Hard to see." },
   mimic: { kind: "mimic", name: "Bin Mimic", hp: 150, speed: 80, damage: 20, radius: 9, xp: 12, mass: 4, from: 18, weight: 0.3, blurb: "That trash can has teeth." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
-  ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 2600, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
+  ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 1950, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
   dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, Night Shift", hp: 6200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
   fatcat: { kind: "fatcat", name: "Chairman Fatcat", title: "Owner of the Night", hp: 16000, speed: 30, damage: 32, radius: 26, xp: 400, boss: true, mass: 60 },
   gatorking: { kind: "gatorking", name: "Gnasher", title: "The Sewer King", hp: 30000, speed: 40, damage: 36, radius: 26, xp: 600, boss: true, mass: 60 },
