@@ -61,6 +61,8 @@ export type Shot = {
   returning?: boolean;
   evo?: boolean;
   ricochet?: number; // hops left to the next nearest enemy after a hit
+  boom?: { r: number; el: El }; // explodes on the first hit, on a wall or at the end of its flight
+  flare?: string; // glow and trail colour
 };
 
 export type Zone = {

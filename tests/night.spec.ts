@@ -509,3 +509,23 @@ test("materials drop in runs and extraction banks them", async ({ page }) => {
   const bank = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!).materials);
   expect(bank.core).toBeGreaterThanOrEqual(1);
 });
+
+// Owner 26.10.: three more own skills for each of the other ten Strays; every one runs, evolved, and replays exactly.
+const OWN: [string, string[]][] = [
+  ["bunny", ["tommygun", "theoffer", "icerink"]], ["devil", ["brimstone", "pitchfork", "ringoffire"]],
+  ["frog", ["stagedive", "encore", "moshpit"]], ["robot", ["balloons", "honk", "lasernose"]],
+  ["alien", ["orbital", "warp", "comet"]], ["bull", ["groundpound", "uppercut", "warcry"]],
+  ["zombie", ["bonespears", "plague", "corpseblast"]], ["dragon", ["fireball", "tailswipe", "roar"]],
+  ["human", ["garrote", "shuriken", "mirror"]], ["dog", ["bonetoss", "zoomies", "packhowl"]],
+];
+for (const [cls, ids] of OWN) {
+  test(`${cls}: own skills ${ids.join(", ")} run evolved and replay exactly`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    await drive(page, 3);
+    await page.evaluate((ids) => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; for (const id of ids) r.devSetSkill(id, 6); }, ids);
+    await drive(page, 10);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

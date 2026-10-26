@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.23.1";
+export const CONTENT_VERSION = "ns-0.24.1";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -52,12 +52,13 @@ const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
 export const VIEW_HX = 360;
 export const VIEW_HY = 225;
-// Each boss brings its own retinue into the arena.
-const BOSS_MINIONS: Partial<Record<EnemyKind, EnemyKind[]>> = {
-  ratking: ["rat", "plaguerat", "shaman"],
-  dogcatcher: ["hound", "chihuahua", "catcher", "bulldog"],
-  fatcat: ["officer", "bruiser", "sniper", "bandit"],
-  gatorking: ["gator", "rat", "roach"],
+// Each boss brings its own retinue into the arena. Owner 26.10.: the fight is about the boss, so only a few
+// minions, tuned per boss: flow scales the trickle, burst is the size of each call at 75/50/25 % health.
+const BOSS_MINIONS: Partial<Record<EnemyKind, { kinds: EnemyKind[]; flow: number; burst: number }>> = {
+  ratking: { kinds: ["rat", "rat", "plaguerat"], flow: 0.2, burst: 4 },
+  dogcatcher: { kinds: ["hound", "chihuahua"], flow: 0.25, burst: 5 },
+  fatcat: { kinds: ["officer", "bandit"], flow: 0.25, burst: 4 },
+  gatorking: { kinds: ["gator", "roach"], flow: 0.25, burst: 5 },
 };
 export const ARENA_R = 300; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
@@ -345,12 +346,13 @@ export class Run {
   // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
   // At 75, 50 and 25 % boss health a wave of its retinue bursts out of the flames all around the ring.
   private retinueWaves(lost: number) {
-    const b = this.boss, a = this.arena, list = b ? BOSS_MINIONS[b.kind] : undefined;
-    if (!b || !a || !list || !b.boss) return;
+    const b = this.boss, a = this.arena, crew = b ? BOSS_MINIONS[b.kind] : undefined;
+    if (!b || !a || !crew || !b.boss) return;
+    const list = crew.kinds;
     const step = Math.floor(lost * 4); // 1 at 75 %, 2 at 50 %, 3 at 25 %
     if (step <= (b.boss.waves ?? 0) || step > 3) return;
     b.boss.waves = step;
-    const n = 14 + step * 6;
+    const n = crew.burst + step;
     for (let i = 0; i < n; i++) {
       const ang = (i / n) * Math.PI * 2 + this.rng.range(-0.1, 0.1);
       this.addEnemy(this.rng.pick(list), a.x + Math.cos(ang) * a.r * 0.9, a.y + Math.sin(ang) * a.r * 0.9);
@@ -410,16 +412,17 @@ export class Run {
   private spawnTick(dt: number) {
     const def = this.waveDef;
     const alive = this.enemies.length;
-    // During a boss fight its retinue grows with the damage it has taken: from about half the normal flow at
-    // full health to nearly double near death (owner 26.10.: keep the player busy from every side).
+    // During a boss fight only a trickle of its retinue, growing a little with the damage it has taken
+    // (owner 26.10.: the focus is the boss; skill shots aim themselves, so crowds would soak them all).
     const lost = this.boss ? 1 - this.boss.hp / this.boss.max : 0;
-    const cap = def.cap * (this.boss ? 0.7 + lost * 0.7 : 1);
+    const crew = this.boss ? BOSS_MINIONS[this.boss.kind] : undefined;
+    const cap = this.boss ? Math.min(def.cap, 6 + Math.round(lost * 8)) : def.cap;
     this.retinueWaves(lost);
-    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 + lost * 1.4 : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
+    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? (crew?.flow ?? 0.25) * (1 + lost) : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
       // During a boss fight only its own retinue comes, out of the flames at the ring's edge.
-      const minions = this.boss && this.arena ? BOSS_MINIONS[this.boss.kind] : undefined;
+      const minions = this.boss && this.arena ? BOSS_MINIONS[this.boss.kind]?.kinds : undefined;
       const kind = minions ? this.rng.pick(minions) : this.rng.weighted(def.pool);
       const p = ENEMIES[kind].pack;
       const pack = p ? this.rng.between(p[0], p[1] + Math.floor(this.wave / 4)) : 1;
@@ -962,8 +965,16 @@ export class Run {
   explodeFx(x: number, y: number, r: number, el: El, hostile = false) {
     this.sound?.play("boom");
     this.shake = Math.min(1, this.shake + 0.25);
-    this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "ring" });
-    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: el ? ELEMENT_COLOR[el] : "#ffd8a0", size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
+    const col = el ? ELEMENT_COLOR[el] : "#ffd8a0";
+    // Owner 26.10.: Tollan-style, bigger and punchier: a white core, a coloured flash and a second, wider shockwave.
+    if (this.particles.length < 900) {
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.1, max: 0.1, color: "#ffffff", size: r * 0.8, kind: "flash" });
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: col, size: r * 1.4, kind: "flash" });
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, color: col, size: r * 1.7, kind: "ring" });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.random() * 0.6, sp = 100 + r * 3 * Math.random(); this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, life: 0.35, max: 0.35, color: i % 2 ? "#ffffff" : col, size: 1 + (i % 2), kind: "spark" }); }
+    }
+    this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: col, size: r, kind: "ring" });
+    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: col, size: r * 1.15, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
     for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
     this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
   }
@@ -992,6 +1003,13 @@ export class Run {
       }
   }
   nearest(x: number, y: number, range: number, skip?: Set<number>, includeStructures = true): Enemy | null {
+    // Boss fights: aimed skills fired from the player go for the boss unless something is right in their face.
+    const b = this.boss;
+    if (b && !b.dead && !skip && Math.abs(x - this.px) < 30 && Math.abs(y - this.py) < 30 && (b.x - x) ** 2 + (b.y - y) ** 2 < range * range) {
+      let close = false;
+      for (const e of this.enemies) if (e !== b && !e.dead && e.spawn <= 0 && !e.def.structure && (e.x - x) ** 2 + (e.y - y) ** 2 < 36 * 36) { close = true; break; }
+      if (!close) return b;
+    }
     let best: Enemy | null = null, bd = range * range, bestS: Enemy | null = null, bds = range * range;
     for (const e of this.enemies) {
       if (e.dead || e.spawn > 0 || skip?.has(e.id)) continue;
@@ -1137,6 +1155,10 @@ export class Run {
     for (const s of this.shots) {
       s.t += dt;
       s.life -= dt;
+      if (s.boom) {
+        if (s.life <= 0) { this.shotBoom(s); continue; }
+        if (s.flare && this.particles.length < 850) this.particles.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, vx: (Math.random() - 0.5) * 20, vy: -15, life: 0.3, max: 0.3, color: Math.random() < 0.4 ? "#ffffff" : s.flare, size: 2, kind: "ember" });
+      }
       if (s.flight !== undefined) {
         // Lobbed: travel along an arc to (tx, ty), resolve on landing.
         const k = Math.min(1, s.t / s.flight);
@@ -1217,6 +1239,7 @@ export class Run {
         continue;
       }
       if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "ball" && s.kind !== "dog" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
+        if (s.boom) { this.shotBoom(s); continue; }
         if (s.kind === "rocket") this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false);
         if (s.kind === "duck") { this.duckPop(s); continue; }
         this.smash(s.x, s.y + 8, 6);
@@ -1232,7 +1255,14 @@ export class Run {
     }
     this.shots = this.shots.filter((s) => s.life > 0);
   }
+  // Skill shots that burst: on the first hit (unless they pierce), on a wall, or at the end of their flight.
+  private shotBoom(s: Shot) {
+    const b = s.boom!;
+    s.boom = undefined; s.life = 0;
+    this.explode(s.x, s.y + 6, b.r, s.damage, b.el, false);
+  }
   private onShotHit(s: Shot, e: Enemy) {
+    if (s.boom && !s.pierce) { this.shotBoom(s); return; }
     if (s.kind === "knife") e.mark = this.time;
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;

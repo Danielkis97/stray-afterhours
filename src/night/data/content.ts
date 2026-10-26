@@ -12,7 +12,11 @@ export type SkillId =
   | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
   | "burningman" | "thunderdome" | "blizzard" | "biohazard"
   | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark" | "fanhammer" | "iaido" | "cementshoes" | "hellmouth" | "feedback" | "pielauncher"
-  | "coinflip" | "bounty" | "quickdraw" | "sakura" | "windstep" | "crescent";
+  | "coinflip" | "bounty" | "quickdraw" | "sakura" | "windstep" | "crescent"
+  | "tommygun" | "theoffer" | "icerink" | "brimstone" | "pitchfork" | "ringoffire" | "stagedive" | "encore" | "moshpit"
+  | "balloons" | "honk" | "lasernose" | "orbital" | "warp" | "comet" | "groundpound" | "uppercut" | "warcry"
+  | "bonespears" | "plague" | "corpseblast" | "fireball" | "tailswipe" | "roar" | "garrote" | "shuriken" | "mirror"
+  | "bonetoss" | "zoomies" | "packhowl";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -152,6 +156,107 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   crescent: { id: "crescent", name: "Moon Crescent", element: "frost", cooldown: 3, damage: 18, icon: 4, only: ["bear"],
     describe: (n) => `Throw a crescent of frost that cuts through everything for ${lv(n, 18, 6)} damage and slows.`,
     evo: { name: "Full Moon", text: "Two crescents, front and back, and they freeze." } },
+  // Owner 26.10.: three more own skills for each of the other ten Strays, all with levels and an evolution.
+  // The Don: mob business.
+  tommygun: { id: "tommygun", name: "Tommy Gun", element: null, cooldown: 4, damage: 7, icon: 52, only: ["bunny"],
+    describe: (n) => `Sweep a drum magazine across the crowd: ${8 + n * 2} bullets for ${lv(n, 7, 2)} damage each.`,
+    evo: { name: "Chicago Typewriter", text: "Two guns, sweeping both ways at once." } },
+  theoffer: { id: "theoffer", name: "The Offer", element: "frost", cooldown: 5, damage: 40, icon: 54, only: ["bunny"], shieldPierce: 0.5,
+    describe: (n) => `Freeze the toughest enemy nearby in a block of ice; it shatters a moment later for ${lv(n, 40, 13)} damage around it.`,
+    evo: { name: "Can't Refuse", text: "Three blocks at once, and each shatter freezes its neighbours." } },
+  icerink: { id: "icerink", name: "Ice Rink", element: "frost", cooldown: 7, damage: 6, icon: 5, only: ["bunny"],
+    describe: (n) => `Flood the street around you with ice for ${(3 + n * 0.3).toFixed(1)}s: ${lv(n, 6, 2)} frost damage per tick, enemies slip and slow.`,
+    evo: { name: "Frozen Lake", text: "Half again as wide, twice as long, and it opens with a freezing burst." } },
+  // Smoker: hellfire.
+  brimstone: { id: "brimstone", name: "Brimstone Rain", element: "fire", cooldown: 5, damage: 22, icon: 55, only: ["devil"],
+    describe: (n) => `Call ${3 + Math.floor(n / 2)} burning stones down on the crowd for ${lv(n, 22, 7)} damage each.`,
+    evo: { name: "Apocalypse", text: "Twice the stones, and each leaves a pool of lava." } },
+  pitchfork: { id: "pitchfork", name: "Pitchfork", element: "fire", cooldown: 2.4, damage: 18, icon: 1, only: ["devil"],
+    describe: (n) => `Hurl three burning prongs that pierce everything for ${lv(n, 18, 6)} damage.`,
+    evo: { name: "Trident of Hell", text: "Five prongs, and each one bursts in flame at the end." } },
+  ringoffire: { id: "ringoffire", name: "Ring of Fire", element: "fire", cooldown: 6, damage: 16, icon: 3, only: ["devil"],
+    describe: (n) => `A wall of fire rolls out from you for ${lv(n, 16, 5)} damage and throws enemies back.`,
+    evo: { name: "Inferno", text: "A second wall follows, and the ground stays on fire." } },
+  // Mic Drop: the show.
+  stagedive: { id: "stagedive", name: "Stage Dive", element: "toxic", cooldown: 6, damage: 34, icon: 56, only: ["frog"],
+    describe: (n) => `Leap into the nearest crowd and land with a toxic slam for ${lv(n, 34, 11)} damage.`,
+    evo: { name: "Crowd Surf", text: "Three aftershocks roll out from the landing." } },
+  encore: { id: "encore", name: "Encore", element: "toxic", cooldown: 5, damage: 10, icon: 56, only: ["frog"],
+    describe: (n) => `Three bass waves in a row for ${lv(n, 10, 3)} damage each; they stun for a beat.`,
+    evo: { name: "Standing Ovation", text: "Five waves, wider, and they poison." } },
+  moshpit: { id: "moshpit", name: "Mosh Pit", element: "toxic", cooldown: 7, damage: 9, icon: 11, only: ["frog"],
+    describe: (n) => `Start a toxic mosh pit in the thick of the crowd: ${lv(n, 9, 3)} damage per tick for ${(3 + n * 0.3).toFixed(1)}s.`,
+    evo: { name: "Wall of Death", text: "Two pits, bigger." } },
+  // Clown Bot: the circus.
+  balloons: { id: "balloons", name: "Balloon Bombs", element: "fire", cooldown: 4, damage: 26, icon: 2, only: ["robot"],
+    describe: (n) => `Float ${2 + Math.floor(n / 2)} balloons over the crowd that pop in confetti blasts for ${lv(n, 26, 8)} damage.`,
+    evo: { name: "Party's Over", text: "Three more balloons per volley." } },
+  honk: { id: "honk", name: "Big Honk", element: null, cooldown: 3.5, damage: 12, icon: 51, only: ["robot"],
+    describe: (n) => `A horn blast flings enemies in front of you away and stuns them for ${(0.5 + n * 0.08).toFixed(1)}s, ${lv(n, 12, 4)} damage.`,
+    evo: { name: "Air Horn", text: "The honk goes all the way around." } },
+  lasernose: { id: "lasernose", name: "Laser Nose", element: "volt", cooldown: 4, damage: 30, icon: 9, only: ["robot"], shieldPierce: 0.4,
+    describe: (n) => `A red nose fires a laser through every enemy in a line for ${lv(n, 30, 10)} damage.`,
+    evo: { name: "Light Show", text: "Three lasers in a fan." } },
+  // Graviton: from orbit.
+  orbital: { id: "orbital", name: "Orbital Strike", element: "volt", cooldown: 4.5, damage: 28, icon: 41, only: ["alien"],
+    describe: (n) => `Mark ${2 + Math.floor(n / 2)} enemies; a beam from the mothership hits each for ${lv(n, 28, 9)} damage.`,
+    evo: { name: "Full Barrage", text: "Twice the beams, and they stun." } },
+  warp: { id: "warp", name: "Warp Pulse", element: "volt", cooldown: 5, damage: 14, icon: 40, only: ["alien"],
+    describe: (n) => `Pull enemies in, then blast them away with a gravity pulse for ${lv(n, 14, 5)} damage. You are untouchable for a moment.`,
+    evo: { name: "Fold Space", text: "The pulse fires twice and stuns." } },
+  comet: { id: "comet", name: "Comet", element: "volt", cooldown: 8, damage: 70, icon: 2, only: ["alien"], shieldPierce: 0.6,
+    describe: (n) => `After a second's warning, a comet crashes into the biggest enemy nearby for ${lv(n, 70, 22)} damage in a wide blast.`,
+    evo: { name: "Meteor Shower", text: "Three comets." } },
+  // Brawler: fists and fury.
+  groundpound: { id: "groundpound", name: "Ground Pound", element: null, cooldown: 5, damage: 30, icon: 43, only: ["bull"], shieldPierce: 0.6,
+    describe: (n) => `Smash the street for ${lv(n, 30, 10)} damage around you and stun everything nearby.`,
+    evo: { name: "Earthquake", text: "Two aftershocks, each one wider." } },
+  uppercut: { id: "uppercut", name: "Uppercut", element: null, cooldown: 3, damage: 45, icon: 42, only: ["bull"], shieldPierce: 0.6,
+    describe: (n) => `Launch the nearest enemy into the air for ${lv(n, 45, 15)} damage.`,
+    evo: { name: "Combo Breaker", text: "Chains on to two more enemies." } },
+  warcry: { id: "warcry", name: "War Cry", element: "fire", cooldown: 8, damage: 10, icon: 3, only: ["bull"],
+    describe: (n) => `Roar: rage jumps by ${30 + n * 4}% and nearby enemies are blown back for ${lv(n, 10, 3)} damage.`,
+    evo: { name: "Berserk", text: "Rage fills completely." } },
+  // Grave Shift: bone and rot.
+  bonespears: { id: "bonespears", name: "Bone Spears", element: "toxic", cooldown: 3.5, damage: 20, icon: 45, only: ["zombie"],
+    describe: (n) => `A line of ${5 + n} bone spears erupts toward the nearest enemy, ${lv(n, 20, 6)} damage each.`,
+    evo: { name: "Ossuary", text: "Three lines in a fan." } },
+  plague: { id: "plague", name: "Plague Cloud", element: "toxic", cooldown: 6, damage: 8, icon: 11, only: ["zombie"],
+    describe: (n) => `A plague cloud settles on the crowd: ${lv(n, 8, 3)} poison damage per tick for ${(4 + n * 0.3).toFixed(1)}s.`,
+    evo: { name: "Black Death", text: "Two clouds, bigger." } },
+  corpseblast: { id: "corpseblast", name: "Corpse Blast", element: "toxic", cooldown: 4, damage: 30, icon: 44, only: ["zombie"],
+    describe: (n) => `Up to ${2 + n} badly hurt enemies nearby burst, finishing them and hitting the crowd around for ${lv(n, 30, 9)} damage.`,
+    evo: { name: "Chain Rot", text: "Wider bursts, and it reaches enemies at half health." } },
+  // Wyrm: the old dragon.
+  fireball: { id: "fireball", name: "Fireball", element: "fire", cooldown: 2.8, damage: 32, icon: 46, only: ["dragon"],
+    describe: (n) => `Spit a fireball that explodes on impact for ${lv(n, 32, 10)} damage.`,
+    evo: { name: "Great Fireball", text: "Three fireballs, and the blasts are larger." } },
+  tailswipe: { id: "tailswipe", name: "Tail Swipe", element: null, cooldown: 3, damage: 24, icon: 47, only: ["dragon"], shieldPierce: 0.5,
+    describe: (n) => `Spin and sweep everything around you away for ${lv(n, 24, 8)} damage.`,
+    evo: { name: "Cyclone Tail", text: "Two full spins." } },
+  roar: { id: "roar", name: "Dragon Roar", element: "fire", cooldown: 7, damage: 18, icon: 46, only: ["dragon"],
+    describe: (n) => `A roar that stuns every enemy on screen for ${(0.6 + n * 0.1).toFixed(1)}s and scorches those close for ${lv(n, 18, 6)} damage.`,
+    evo: { name: "Ancient Roar", text: "The roar also sets everything near you burning." } },
+  // Alley Shade: the quiet kill.
+  garrote: { id: "garrote", name: "Garrote", element: null, cooldown: 4, damage: 50, icon: 48, only: ["human"], shieldPierce: 1,
+    describe: (n) => `Step behind the nearest enemy and strike for ${lv(n, 50, 16)} damage; anyone under 25% health dies outright.`,
+    evo: { name: "Silent Night", text: "Strikes three enemies in a row." } },
+  shuriken: { id: "shuriken", name: "Shuriken Storm", element: null, cooldown: 3.5, damage: 11, icon: 48, only: ["human"],
+    describe: (n) => `Throw a ring of ${8 + n} piercing stars for ${lv(n, 11, 3)} damage each.`,
+    evo: { name: "Thousand Stars", text: "A second ring follows, turned half a step." } },
+  mirror: { id: "mirror", name: "Shadow Mirror", element: null, cooldown: 6, damage: 22, icon: 49, only: ["human"], shieldPierce: 0.8,
+    describe: (n) => `Mark ${3 + n} enemies nearby; your shadow cuts through all of them for ${lv(n, 22, 7)} damage.`,
+    evo: { name: "Hall of Mirrors", text: "The shadow cuts twice." } },
+  // Good Boy: play time.
+  bonetoss: { id: "bonetoss", name: "Bone Toss", element: null, cooldown: 2.5, damage: 16, icon: 50, only: ["dog"],
+    describe: (n) => `Toss ${1 + Math.floor(n / 2)} big bone${n >= 2 ? "s" : ""} that burst on impact for ${lv(n, 16, 5)} damage.`,
+    evo: { name: "Bone Yard", text: "Three more bones per toss." } },
+  zoomies: { id: "zoomies", name: "Zoomies", element: null, cooldown: 6, damage: 26, icon: 21, only: ["dog"], shieldPierce: 0.5,
+    describe: (n) => `Zoom through the nearest pack, bowling everything over for ${lv(n, 26, 8)} damage.`,
+    evo: { name: "Turbo Zoomies", text: "Zooms back the same way." } },
+  packhowl: { id: "packhowl", name: "Pack Howl", element: "frost", cooldown: 7, damage: 14, icon: 51, only: ["dog"],
+    describe: (n) => `A howl that freezes enemies around you for ${(0.6 + n * 0.1).toFixed(1)}s and hits for ${lv(n, 14, 4)} damage.`,
+    evo: { name: "Full Moon Howl", text: "Twice the range." } },
   cementshoes: { id: "cementshoes", name: "Cement Shoes", element: "frost", cooldown: 0, damage: 8, icon: 54, only: ["bunny"],
     describe: (n) => `Frost hits have a ${15 + n * 5}% chance to freeze. Frozen enemies shatter into ${3 + n} ice shards for ${lv(n, 8, 3)} damage when they die.`,
     evo: { name: "Sleep With The Fishes", text: "Shatters also freeze everything next to them." } },

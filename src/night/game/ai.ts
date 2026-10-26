@@ -454,7 +454,7 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
 //   Cheese Wheel: straight, double, boomerang, curving or bouncing off the fire ring; phase 2 fans or spirals them.
 //   Sewer Burst: bursts that chase you, a ring closing in, or a cross; phase 2 adds a cascade with one gap.
 //   Belly Flop: one leap, a feint hop, or a flop that throws wheels on landing; phase 2 chains three.
-// At 50 %: a roar, 1.8 s invulnerable, a shockwave and a ring of rats.
+// At 50 %: a roar, 1.8 s invulnerable, a shockwave and four rats.
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
   const b = e.boss!, p2 = b.phase > 0;
   const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.25 : 1);
@@ -466,7 +466,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
     run.shake = 1; run.sound?.play("boss");
     run.ring(e.x, e.y, 260, 220, hit(0.15), null, "#ff5a4a", { hostile: true, width: 8 });
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
     return;
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
@@ -696,8 +696,8 @@ function bossGatorKing(run: Run, e: Enemy, dt: number, dist: number, speed: numb
     }
   } else if (e.state === 3) {
     if (e.t <= 0) {
-      for (let i = 0; i < (rage ? 4 : 2); i++) run.addEnemy("gator", e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40));
-      for (let i = 0; i < 6; i++) run.addEnemy("plaguerat", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
+      for (let i = 0; i < (rage ? 2 : 1); i++) run.addEnemy("gator", e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40));
+      for (let i = 0; i < 2; i++) run.addEnemy("plaguerat", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
       e.state = 0; e.cd = 3; e.tell = false;
     }
   } else {

@@ -284,6 +284,15 @@ export class RunView {
         c.restore();
         continue;
       }
+      if (s.flare) {
+        // Glowing skill shots (fireballs, bones, prongs): an additive halo under the sprite.
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.35; c.fillStyle = s.flare;
+        c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 2.2, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = 0.6; c.fillStyle = "#ffffff";
+        c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 0.8, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+      }
       const img = shotSprite(s.kind);
       if (s.flight !== undefined) {
         const k = Math.min(1, s.t / s.flight), arc = Math.sin(k * Math.PI) * (s.hostile ? 50 : 36);
