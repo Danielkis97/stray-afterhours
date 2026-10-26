@@ -1,5 +1,6 @@
 import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, Stat } from "../data/content";
 import type { Prop } from "../world/map";
+import type { Run } from "./run";
 import type { MatId } from "../data/materials";
 
 export type El = Element | null;
@@ -42,7 +43,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "kit";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -59,6 +60,14 @@ export type Shot = {
   returning?: boolean;
   evo?: boolean;
   ricochet?: number; // hops left to the next nearest enemy after a hit
+  // Species-kit projectiles: a pixel sprite, a spin, a hit effect and their own behaviour.
+  spr?: string;
+  spin?: number;
+  hfx?: string;
+  ghost?: boolean; // passes through walls
+  tick?: (run: Run, s: Shot, dt: number) => void;
+  hitFn?: (run: Run, s: Shot, e: Enemy) => void;
+  n?: number; // free counter for kit behaviour
 };
 
 export type Zone = {
@@ -96,7 +105,10 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut";
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "anim";
+  anim?: string; // pixel effect key (gfx/pfx), played over the particle's life
+  rot?: number;
+  scale?: number;
   angle?: number;
   arc?: number;
   el?: string;
@@ -105,7 +117,7 @@ export type Particle = {
   big?: boolean;
 };
 
-export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean };
+export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean; px?: boolean };
 
 // An owned item instance. `id` is the instance uid (server-issued later); `defId` points to the shared definition.
 export type ItemState = "stash" | "equipped" | "runbag";
