@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.27.2";
+export const CONTENT_VERSION = "ns-0.27.3";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -63,8 +63,8 @@ const BOSS_MINIONS: Partial<Record<EnemyKind, { kinds: EnemyKind[]; flow: number
   silverback: { kinds: ["officer", "k9"], flow: 0.2, burst: 4 },
   mothmother: { kinds: ["moth"], flow: 0.3, burst: 6 },
 };
-// Seconds an uncollected pickup lies on the street (owner 26.10.: XP 30 s, fish and items 25 s).
-export const pickupLife = (kind: Pickup["kind"]) => (kind === "xp" ? 30 : 25);
+// Seconds an uncollected pickup lies on the street (owner 26.10.: XP stays, everything else 30 s).
+export const pickupLife = (kind: Pickup["kind"]) => (kind === "xp" ? Infinity : 30);
 export const ARENA_R = 300; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
