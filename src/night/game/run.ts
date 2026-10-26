@@ -14,6 +14,7 @@ import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
 import { dashFor } from "./dashes";
+import { kitHasPassive, kitHasSkill } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
 
@@ -816,8 +817,10 @@ export class Run {
       if (sa && sb && sa.level >= 5 && sb.level >= 5) pool.push([{ type: "skill", id, level: 6, evo: true, fuse: true }, 8]);
     }
     if (this.skills.length < MAX_SKILLS)
-      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && (!SKILLS[id].only || SKILLS[id].only!.includes(this.classId))) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
+      // Element skills come from the character's kit (data/kits.ts); exclusive finds from their `only` list.
+      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && (SKILLS[id].only ? SKILLS[id].only!.includes(this.classId) : kitHasSkill(this.classId, id))) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
+      if (!kitHasPassive(this.classId, id)) continue;
       const n = this.passive(id);
       if (n >= PASSIVES[id].max) continue;
       if (!n && this.passives.size >= MAX_PASSIVES) continue;

@@ -8,6 +8,7 @@ import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
 import { dashFor } from "./game/dashes";
+import { KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
 import { Hub } from "./game/hub";
 import { Input } from "./core/input";
@@ -132,7 +133,7 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="kit"><span><b>Ultimate</b> ${esc(ULTIMATES[classId].name)}</span><span><b>Finds</b> ${(Object.values(SKILLS).filter((d) => d.only?.includes(classId)).map((d) => esc(d.name)).join(", ")) || "–"}</span><span><b>Ascends</b> ${esc(ASCENSIONS[classId].name)}</span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="kit"><span><b>Ultimate</b> ${esc(ULTIMATES[classId].name)}</span><span><b>Finds</b> ${(Object.values(SKILLS).filter((d) => d.only?.includes(classId)).map((d) => esc(d.name)).join(", ")) || "–"}</span><span><b>Ascends</b> ${esc(ASCENSIONS[classId].name)}</span></div><div class="kit"><span><b>Skills</b> ${KITS[classId].skills.map((id) => esc(SKILLS[id].name)).join(", ")}</span><span><b>Fusion</b> ${esc(SKILLS[KITS[classId].fusion].name)}</span><span><b>Own passives</b> ${KITS[classId].passives.map((id) => esc(PASSIVES[id].name)).join(", ")}</span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
   renderGear();
   renderDaily();
 }
