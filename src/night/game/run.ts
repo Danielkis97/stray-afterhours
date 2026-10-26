@@ -983,7 +983,7 @@ export class Run {
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.random() * 0.6, sp = 100 + r * 3 * Math.random(); this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, life: 0.35, max: 0.35, color: i % 2 ? "#ffffff" : col, size: 1 + (i % 2), kind: "spark" }); }
     }
     this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: col, size: r, kind: "ring" });
-    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: col, size: r * 1.15, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
+    this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: col, size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
     for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
     this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
   }

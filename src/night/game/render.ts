@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
+import { boomFrames, BOOM_FRAMES, duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
@@ -24,6 +24,7 @@ const BREATH_PAL = [
   ["#ffffff", "#e8fbff", "#9ae8ff", "#4ab0f0", "#2a5ab0", "#3a4a6a", "#14285a"],
   ["#ffffff", "#f0e0ff", "#c39bff", "#8a4aff", "#5a1ab0", "#2a1a4a", "#2a0e4a"],
   ["#ffffff", "#f0ffb0", "#b8ff6a", "#5ad83a", "#2a8a2a", "#2a3a2a", "#0e3a12"],
+  ["#ffffff", "#ffe0f8", "#ff8ae8", "#ff4fd8", "#b02ae0", "#3a1a4a", "#3a0a4a"], // hellfire (evolved Smoker)
 ];
 // Crisp shaded pixel puffs (lit top-left, darker rim) so the fire reads as painted pixel art, not a blur.
 const balls = new Map<string, HTMLCanvasElement>();
@@ -91,6 +92,86 @@ export class RunView {
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
   }
 
+  // ---------------------------------------------------------------- painted effects (owner's Tollan reference, 26.10.)
+  // A comet: a dark-edged fire head with a white-hot core and a tail of licking flame tongues behind it.
+  private comet(x: number, y: number, vx: number, vy: number, rad: number, t: number, pal = 0) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, P = BREATH_PAL[pal] ?? BREATH_PAL[0];
+    const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp, ang = Math.atan2(vy, vx);
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25;
+    c.drawImage(softBlob(P[2]), x - ox - rad * 4, y - oy - rad * 4, rad * 8, rad * 8);
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    for (let i = 4; i >= 1; i--) {
+      const k = i / 5, rr = Math.max(1, Math.round(rad * (1 - k * 0.6))), wob = Math.sin(t * 28 + i * 1.7) * rad * 0.35;
+      const tx = x - ux * rad * i * 1.3 - uy * wob, ty = y - uy * rad * i * 1.3 + ux * wob;
+      const img = tongue(P[Math.min(4, 1 + i)], P[i], P[Math.min(5, 2 + i)], rr, P[6]);
+      c.save(); c.translate(Math.round(tx - ox), Math.round(ty - oy)); c.rotate(ang + wob * 0.05); c.drawImage(img, -img.width + rr + 2, -img.height / 2); c.restore();
+    }
+    const head = pixBall(P[1], P[0], P[3], Math.max(2, Math.round(rad)));
+    c.drawImage(head, Math.round(x - ox - head.width / 2), Math.round(y - oy - head.height / 2));
+  }
+  // A ring of fire: flame tongues standing around the wave front, licking along it as it spins.
+  private fireRing(x: number, y: number, rad: number, a: number, big: boolean) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, P = BREATH_PAL[0];
+    const n = Math.max(10, Math.min(56, Math.round(rad * 0.45))), spin = this.t * 2.2;
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = a * 0.35;
+    c.strokeStyle = "#ff7a1a"; c.lineWidth = big ? 10 : 6;
+    c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.stroke();
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6);
+    const stage = a > 0.35 ? 0 : 1;
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * Math.PI * 2 + spin, fx = x + Math.cos(th) * rad, fy = y + Math.sin(th) * rad * 0.72;
+      const rr = Math.max(3, Math.round((big ? 8 : 6) * (0.7 + ((i * 37) % 10) / 20) * (0.7 + a * 0.5)));
+      const img = tongue(P[stage + 2], P[stage + 1], P[stage + 3], rr, P[6]);
+      // Standing flames that lean with the spin, so the wall of fire whirls as it rolls out.
+      c.save(); c.translate(Math.round(fx - ox), Math.round(fy - oy)); c.rotate(-Math.PI / 2 + Math.cos(th) * 0.5 + Math.sin(this.t * 14 + i) * 0.2);
+      c.drawImage(img, -img.width + rr + 2, -img.height / 2); c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  // A sphere of ice splinters and wind streaks turning around a centre; denser with every level.
+  private iceSphere(x: number, y: number, rad: number, level: number) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, n = 18 + level * 6, rot = this.t * 1.6;
+    c.lineCap = "round";
+    for (let i = 0; i < n; i++) {
+      const lat = ((i * 0.618) % 1) * Math.PI - Math.PI / 2, lon = i * 2.39996 + rot;
+      const cx = Math.cos(lat), px = x + Math.cos(lon) * cx * rad, py = y + Math.sin(lat) * rad * 0.75, depth = Math.sin(lon) * cx;
+      const len = 3 + (i % 4) * 1.5 + level * 0.3, tx = -Math.sin(lon), ty = Math.cos(lon) * 0.25;
+      c.globalAlpha = 0.45 + (depth + 1) * 0.27;
+      c.strokeStyle = "#14285a"; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(px - ox - tx * len, py - oy - ty * len); c.lineTo(px - ox + tx * len, py - oy + ty * len); c.stroke();
+      c.strokeStyle = depth > 0 ? "#ffffff" : "#9ae8ff"; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(px - ox - tx * len, py - oy - ty * len); c.lineTo(px - ox + tx * len, py - oy + ty * len); c.stroke();
+    }
+    // Two white wind swooshes crossing the sphere.
+    c.globalAlpha = 0.7; c.strokeStyle = "#ffffff"; c.lineWidth = 2;
+    for (let k = 0; k < 2; k++) { const a0 = rot * 1.4 + k * Math.PI; c.beginPath(); c.ellipse(x - ox, y - oy, rad * 1.05, rad * 0.35, k ? 0.5 : -0.4, a0, a0 + 1.6); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  // A glossy puddle: dark rim, deep and bright water, white glints and a ripple; it wobbles a little.
+  private puddle(x: number, y: number, rad: number, fade: number, t: number) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, X = x - ox, Y = y - oy;
+    const lobe = (k: number, col: string) => { c.fillStyle = col; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.7, w = 1 + Math.sin(this.t * 2 + i * 1.3) * 0.04; c.beginPath(); c.ellipse(X + Math.cos(a) * rad * 0.28 * k, Y + Math.sin(a) * rad * 0.18 * k, rad * 0.72 * k * w, rad * 0.5 * k * w, 0, 0, Math.PI * 2); c.fill(); } };
+    c.globalAlpha = fade * 0.75; lobe(1.06, "#14285a"); lobe(1, "#2a5ab0"); lobe(0.78, "#3a8ad8");
+    c.globalAlpha = fade * 0.8; c.fillStyle = "#6ac8ff"; c.beginPath(); c.ellipse(X - rad * 0.15, Y - rad * 0.1, rad * 0.4, rad * 0.22, 0, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = fade; c.strokeStyle = "#ffffff"; c.lineWidth = 2; c.lineCap = "round";
+    c.beginPath(); c.ellipse(X - rad * 0.2, Y - rad * 0.12, rad * 0.45, rad * 0.25, 0, Math.PI * 1.1, Math.PI * 1.55); c.stroke();
+    c.lineWidth = 1; c.beginPath(); c.ellipse(X + rad * 0.25, Y + rad * 0.1, rad * 0.25, rad * 0.14, 0, Math.PI * 0.1, Math.PI * 0.5); c.stroke();
+    const rip = (t * 0.8) % 1; c.globalAlpha = fade * (1 - rip) * 0.6; c.beginPath(); c.ellipse(X, Y, rad * 0.8 * rip, rad * 0.55 * rip, 0, 0, Math.PI * 2); c.stroke();
+    c.globalAlpha = 1;
+  }
+  // A laser: wide soft halo, a flickering coloured body, a white-hot core and glowing ends.
+  private laser(p0: { x: number; y: number }, p1: { x: number; y: number }, w: number, color: string, a: number) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, fl = 0.85 + Math.sin(this.t * 60) * 0.15;
+    const line = () => { c.beginPath(); c.moveTo(p0.x - ox, p0.y - oy); c.lineTo(p1.x - ox, p1.y - oy); c.stroke(); };
+    c.lineCap = "round";
+    c.globalAlpha = a * 0.22; c.strokeStyle = color; c.lineWidth = w * 4.5 * fl; line();
+    c.globalAlpha = a * 0.5; c.lineWidth = w * 2.2 * fl; line();
+    c.globalAlpha = a; c.lineWidth = w * 1.1; line();
+    c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(1, w * 0.45 * fl); line();
+    for (const p of [p0, p1]) { c.globalAlpha = a * 0.8; c.drawImage(softBlob(color), p.x - ox - w * 3, p.y - oy - w * 3, w * 6, w * 6); c.drawImage(softBlob("#ffffff"), p.x - ox - w, p.y - oy - w, w * 2, w * 2); }
+    c.globalAlpha = 1;
+  }
+
   private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number) {
     const { run, r } = this, c = r.ctx, ox0 = r.ox, oy0 = r.oy, X = (x: number) => x - ox0, Y = (y: number) => y - oy0;
     if (run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
@@ -119,9 +200,9 @@ export class RunView {
         const k = f.t / f.max, stage = Math.min(5, Math.floor(Math.pow(k, 1.5) * 6));
         const size = (1.5 + Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 4.2 * f.big) * (0.8 + Math.random() * 0.4);
         if (pass === 0) {
-          if (stage < 4) continue;
-          c.globalAlpha = 0.45 * (1 - k);
-          const img = pixBall(f.pal[5], f.pal[4], "#1a1418", Math.max(2, Math.round(size * 1.1)));
+          if (stage < 5) continue;
+          c.globalAlpha = 0.25 * (1 - k);
+          const img = pixBall(f.pal[5], f.pal[4], f.pal[5], Math.max(2, Math.round(size * 0.8)));
           c.drawImage(img, Math.round(X(f.x) - img.width / 2), Math.round(Y(f.y) - img.height / 2));
         } else if (pass === 1) {
           if (stage > 4) continue;
@@ -263,6 +344,7 @@ export class RunView {
           c.drawImage(img, X(z.x + Math.cos(a) * d - 7), Y(z.y + Math.sin(a) * d * 0.6 - 9 - (z.t * 6) % 4));
         }
       } else if (z.kind === "frost") {
+        this.puddle(z.x, z.y, z.r, fade, z.t);
         c.globalAlpha = fade;
         for (let i = 0; i < 4; i++) { const img = snowflake(); c.drawImage(img, X(z.x + Math.cos(this.t * 2 + i * 1.6) * z.r * 0.6 - 3), Y(z.y + Math.sin(this.t * 2 + i * 1.6) * z.r * 0.4 - 3)); }
       }
@@ -379,15 +461,16 @@ export class RunView {
         c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -img.width / 2, -img.height / 2); c.restore();
         continue;
       }
-      if (s.kind === "orb" || s.kind === "seed" || s.kind === "wave") {
-        const img = s.kind === "orb" ? orb(Math.floor(s.t * 12), !!s.evo) : s.kind === "seed" ? seed() : bladeWave();
+      if (s.kind === "orb") { this.comet(s.x, s.y, s.vx, s.vy, 3.5 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1.5 : 0), s.t, s.evo ? 4 : 0); continue; }
+      if (s.kind === "seed" || s.kind === "wave") {
+        const img = s.kind === "seed" ? seed() : bladeWave();
         c.save(); c.translate(X(s.x), Y(s.y));
-        if (s.kind !== "orb") c.rotate(Math.atan2(s.vy, s.vx));
-        const k = s.kind === "orb" ? 0.8 + (s.bounce ?? 1) * 0.1 : 1;
-        c.drawImage(img, (-img.width / 2) * k, (-img.height / 2) * k, img.width * k, img.height * k);
+        c.rotate(Math.atan2(s.vy, s.vx));
+        c.drawImage(img, -img.width / 2, -img.height / 2);
         c.restore();
         continue;
       }
+      if (s.flare && s.el === "fire" && s.kind === "bolt") { this.comet(s.x, s.y, s.vx, s.vy, s.r, s.t); continue; }
       if (s.flare) {
         // Glowing skill shots (fireballs, bones, prongs): an additive halo under the sprite.
         c.globalCompositeOperation = "lighter";
@@ -455,7 +538,7 @@ export class RunView {
         c.fillStyle = "#5a5a66"; c.fillRect(sx - 4, sy - 11, 8, 8); c.fillRect(sx - 2, sy - 17, 4, 4);
         c.fillStyle = "#8cf05a"; c.fillRect(sx - 2, sy - 9, 4, 4);
       }
-      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
+      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
@@ -467,6 +550,7 @@ export class RunView {
         c.strokeStyle = "#e8faff";
         c.lineWidth = 1;
         c.beginPath(); c.ellipse(X(run.px), Y(run.py - 2), rad, rad * 0.7, 0, 0, Math.PI * 2); c.stroke();
+        this.iceSphere(run.px, run.py - 14, rad, sk.level + (sk.evo ? 3 : 0));
         // Orbiting snowflakes, more per level.
         c.globalAlpha = 0.9;
         const n = 3 + sk.level * 2 + (sk.evo ? 6 : 0);
@@ -535,6 +619,7 @@ export class RunView {
     c.globalCompositeOperation = "lighter";
     for (const g of run.rings) {
       const a = Math.max(0, 1 - g.r / g.max);
+      if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "lighter"; continue; }
       c.globalAlpha = Math.min(1, a * 1.4);
       c.strokeStyle = g.color;
       c.lineWidth = g.width * (0.5 + a);
@@ -616,6 +701,7 @@ export class RunView {
         pts.push(b.pts[b.pts.length - 1]);
       } else pts.push(...b.pts);
       const color = b.rainbow ? `hsl(${(this.t * 360 + b.width * 40) % 360} 100% 65%)` : b.color;
+      if (!b.jag && b.width >= 4 && pts.length === 2) { this.laser(pts[0], pts[1], b.width, color, a); continue; }
       c.lineCap = "round";
       c.lineJoin = "round";
       c.globalAlpha = a * 0.35;

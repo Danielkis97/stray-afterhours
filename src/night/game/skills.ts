@@ -125,9 +125,10 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
       P({ kind: "flash", color: "#fff6d0", size: r * 0.9, life: 0.1, max: 0.1 });
       P({ kind: "flash", size: r * 1.5, life: 0.22, max: 0.22 });
       P({ kind: "ring", size: r * 1.8, life: 0.4, max: 0.4 });
-      P({ kind: "boom", y: y - 2, size: r * 1.1, life: 0.45, max: 0.45, el: "fire" });
+      // No painted smoke cloud here: fire hits burst bright and clean, then leave embers.
+      P({ kind: "flash", color: "#ffc23a", size: r * 1.1, life: 0.3, max: 0.3 });
+      radial(10 * k, 120 + r * 2, { kind: "ember", size: 2, life: 0.45, max: 0.45, color: "#ffd25c" });
       for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, kind: "ember", size: 2, life: 0.8, max: 0.8, color: Math.random() < 0.5 ? "#ffd25c" : color });
-      for (let i = 0; i < 3 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vy: -20 - Math.random() * 20, kind: "smoke", color: "#4a3a3a", size: 4 + Math.random() * 3, life: 1, max: 1 });
       break;
     case "ice":
       P({ kind: "flash", color: "#ffffff", size: r * 0.8, life: 0.12, max: 0.12 });
