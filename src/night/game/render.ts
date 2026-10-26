@@ -17,12 +17,13 @@ import type { Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Ally, Enemy } from "./types";
 
-// Colour stages for the breath, from the mouth outward: white-hot, bright, element, deep, dark, smoke.
+// Colour stages for the breath, from the mouth outward: white-hot, bright, element, deep, dark, smoke; then the ink
+// for the outline (Tollan-style painted flames: opaque, dark-edged, with a bright core).
 const BREATH_PAL = [
-  ["#ffffff", "#fff2a0", "#ffc23a", "#ff7a1a", "#d8301a", "#4a2a2a"],
-  ["#ffffff", "#e8fbff", "#9ae8ff", "#4ab0f0", "#2a5ab0", "#3a4a6a"],
-  ["#ffffff", "#f0e0ff", "#c39bff", "#8a4aff", "#5a1ab0", "#2a1a4a"],
-  ["#ffffff", "#f0ffb0", "#b8ff6a", "#5ad83a", "#2a8a2a", "#2a3a2a"],
+  ["#ffffff", "#fff2a0", "#ffc23a", "#ff7a1a", "#d8301a", "#4a2a2a", "#5a140a"],
+  ["#ffffff", "#e8fbff", "#9ae8ff", "#4ab0f0", "#2a5ab0", "#3a4a6a", "#14285a"],
+  ["#ffffff", "#f0e0ff", "#c39bff", "#8a4aff", "#5a1ab0", "#2a1a4a", "#2a0e4a"],
+  ["#ffffff", "#f0ffb0", "#b8ff6a", "#5ad83a", "#2a8a2a", "#2a3a2a", "#0e3a12"],
 ];
 // Crisp shaded pixel puffs (lit top-left, darker rim) so the fire reads as painted pixel art, not a blur.
 const balls = new Map<string, HTMLCanvasElement>();
@@ -38,15 +39,18 @@ function pixBall(base: string, light: string, shade: string, rad: number) {
 }
 // A flame tongue pointing along +x: a round shaded head with a tapered tail behind it, outlined in the darker
 // shade, so the breath is made of licking flames rather than round puffs.
-function tongue(base: string, light: string, shade: string, rad: number) {
-  const key = `t${base}${light}${shade}${rad}`;
+function tongue(base: string, light: string, shade: string, rad: number, ink: string) {
+  const key = `t${base}${light}${shade}${rad}${ink}`;
   let b = balls.get(key);
   if (b) return b;
-  const w = rad * 4 + 2, h = rad * 2 + 2, cx = w - rad - 1, cy = h / 2, p = new Pix(w, h);
-  p.poly([[1, cy], [cx, cy - rad], [cx, cy + rad]], shade);
-  p.poly([[rad + 1, cy], [cx, cy - rad * 0.6], [cx, cy + rad * 0.6]], base);
-  p.ball(cx, cy, rad, rad * 0.9, base, light, shade);
+  const w = rad * 5 + 3, h = rad * 2 + 3, cx = w - rad - 2, cy = h / 2, p = new Pix(w, h);
+  p.poly([[1, cy], [cx, cy - rad * 0.7], [cx, cy + rad * 0.7]], shade);
+  p.poly([[rad + 2, cy], [cx, cy - rad * 0.4], [cx, cy + rad * 0.4]], base);
+  p.ball(cx, cy, rad, rad * 0.7, base, light, shade);
   if (rad >= 3) p.ball(cx + rad * 0.2, cy - rad * 0.15, rad * 0.45, rad * 0.4, light, "#ffffff", light);
+  // A dark lick inside the tail and a dark outline give the painted look.
+  if (rad >= 3) p.line(rad + 2, cy + 1, cx - rad * 0.5, cy + rad * 0.35, shade);
+  p.outline(ink);
   b = p.canvas();
   balls.set(key, b);
   return b;
@@ -98,11 +102,11 @@ export class RunView {
       const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
       for (const off of cones) for (let i = 0; i < n; i++) {
         const a = ang + off + (Math.random() - 0.5) * arc * 0.9, sp = R * (2.4 + Math.random() * 0.8);
-        this.flames.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, t: Math.random() * 0.03, max: (R / sp) * (1.15 + Math.random() * 0.3), R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.65 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
+        this.flames.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, t: Math.random() * 0.03, max: (R / sp) * (1.15 + Math.random() * 0.3), R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.85 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
       }
       // White-hot mouth flash.
       c.globalCompositeOperation = "lighter";
-      c.globalAlpha = 0.8; c.drawImage(softBlob("#ffffff"), X(ox) - 7, Y(oy) - 7, 14, 14);
+      c.globalAlpha = 0.5; c.drawImage(softBlob("#fff2a0"), X(ox) - 5, Y(oy) - 5, 10, 10);
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     }
     if (!this.flames.length) return;
@@ -112,8 +116,8 @@ export class RunView {
     for (const pass of [0, 1, 2]) {
       c.globalCompositeOperation = pass === 2 ? "lighter" : "source-over";
       for (const f of this.flames) {
-        const k = f.t / f.max, stage = Math.min(5, Math.floor(k * 6));
-        const size = (1.5 + Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 6.5 * f.big) * (0.8 + Math.random() * 0.4);
+        const k = f.t / f.max, stage = Math.min(5, Math.floor(Math.pow(k, 1.5) * 6));
+        const size = (1.5 + Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 4.2 * f.big) * (0.8 + Math.random() * 0.4);
         if (pass === 0) {
           if (stage < 4) continue;
           c.globalAlpha = 0.45 * (1 - k);
@@ -122,15 +126,14 @@ export class RunView {
         } else if (pass === 1) {
           if (stage > 4) continue;
           c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
-          const rad = Math.max(1, Math.round(size)), img = tongue(f.pal[Math.min(4, stage + 1)], f.pal[Math.max(0, stage)], f.pal[Math.min(5, stage + 2)], rad);
+          const rad = Math.max(1, Math.round(size)), img = tongue(f.pal[Math.min(4, stage + 2)], f.pal[stage + 1], f.pal[Math.min(5, stage + 3)], rad, f.pal[6]);
           // Point along the flight, with a little lick: the tail sways as the flame rises.
           c.save(); c.translate(Math.round(X(f.x)), Math.round(Y(f.y))); c.rotate(Math.atan2(f.vy, f.vx) + Math.sin(f.t * 30 + f.x) * 0.25);
           c.drawImage(img, -img.width + rad + 1, -img.height / 2); c.restore();
         } else {
-          if (stage > 2) continue;
-          c.globalAlpha = 0.35 * (1 - k / 0.5);
-          c.drawImage(softBlob(f.pal[stage + 1]), X(f.x) - size * 1.6, Y(f.y) - size * 1.6, size * 3.2, size * 3.2);
-          if (stage === 0) { c.globalAlpha = 0.9; c.drawImage(pixBall("#ffffff", "#ffffff", f.pal[1], Math.max(1, Math.round(size * 0.6))), Math.round(X(f.x) - size * 0.6), Math.round(Y(f.y) - size * 0.6)); }
+          if (stage > 1 || (f.x * 7 + f.y) % 4 > 1) continue;
+          c.globalAlpha = 0.12;
+          c.drawImage(softBlob(f.pal[2]), X(f.x) - size * 2, Y(f.y) - size * 2, size * 4, size * 4);
         }
       }
     }
