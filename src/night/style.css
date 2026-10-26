@@ -59,7 +59,22 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .bar.hp { width: 180px; height: 14px; border: 2px solid #0a0b14; border-radius: 3px; box-shadow: 0 0 0 1px #5a5f86; background: repeating-linear-gradient(90deg, #2a1420 0 17px, #1a0c14 17px 18px); }
 .bar.hp i { background: linear-gradient(180deg, #b8ffb0 0%, #5ae06a 35%, #2a9a4a 100%); box-shadow: inset 0 1px 0 #ffffff88; }
 .bar.hp::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 17px, #0a0b1488 17px 18px); pointer-events: none; }
-.bar.hp.low i { background: linear-gradient(180deg, #ffb0a0 0%, #ff4a4a 40%, #9a1a2a 100%); animation: lowhp .6s ease-in-out infinite alternate; }
+.bar.hp.low i:not(.chip) { background: linear-gradient(180deg, #ffb0a0 0%, #ff4a4a 40%, #9a1a2a 100%); animation: lowhp .6s ease-in-out infinite alternate; }
+/* Punchier HUD (owner 26.10.): a bigger health bar with a heart, a red chip that trails each hit, a hit flash. */
+.bar.hp { width: 210px; height: 16px; padding-left: 0; }
+.bar.hp i.chip { background: linear-gradient(180deg, #ffd0c0 0%, #ff5a4a 50%, #a01a22 100%); box-shadow: none; transition: transform .45s ease .35s; }
+.bar.hp .heart { position: absolute; left: -2px; top: 50%; transform: translateY(-52%); font-size: 15px; color: #ff4a6a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000; z-index: 2; pointer-events: none; }
+.bar.hp.low .heart { animation: beat .5s ease-in-out infinite; }
+.bar.hp.hit { animation: hpHit .3s ease-out; }
+@keyframes hpHit { 0% { box-shadow: 0 0 0 1px #ff4a4a, 0 0 14px #ff4a4a; transform: translateX(-2px); } 30% { transform: translateX(2px); } 60% { transform: translateX(-1px); } 100% { box-shadow: 0 0 0 1px #5a5f86; transform: none; } }
+@keyframes beat { 0%, 100% { transform: translateY(-52%) scale(1); } 50% { transform: translateY(-52%) scale(1.3); } }
+.hud-xp .lv-badge { position: absolute; left: -6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 16px; font-weight: 400; color: #fff; background: radial-gradient(circle at 40% 35%, #b89aff, #4a2a9a 70%); border: 2px solid #0a0b14; box-shadow: 0 0 0 2px var(--gold), 0 0 12px #8a6ae8aa; text-shadow: 0 1px 0 #000; z-index: 2; }
+.hud-xp.lvlup { animation: lvlup .7s ease-out; }
+.hud-xp.lvlup .lv-badge { animation: lvBadge .7s ease-out; }
+@keyframes lvlup { 0% { box-shadow: 0 0 0 2px #fff, 0 0 30px #b89aff; } 100% { box-shadow: none; } }
+@keyframes lvBadge { 0% { transform: translateY(-50%) scale(1.6); } 100% { transform: translateY(-50%) scale(1); } }
+.hud-skills .slot { width: 48px; height: 48px; }
+.hud-skills .slot img { width: 40px; height: 40px; }
 @keyframes lowhp { from { filter: brightness(1); } to { filter: brightness(1.6); } }
 .hud-wave { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; padding: 7px 26px 9px; min-width: 230px; }
 .hud-wave .title { font-family: var(--display); font-size: 26px; letter-spacing: .06em; color: #fff4d8; text-shadow: 0 2px 0 #000, 0 0 12px #f0c06066; }

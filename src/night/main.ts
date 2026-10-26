@@ -27,7 +27,7 @@ import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/obje
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
-import { MAP_W, TILE } from "./world/map";
+import { MAP_H, MAP_W, TILE } from "./world/map";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -72,7 +72,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-score frame">
     <div class="digits" id="score"></div>
     <div class="hud-row"><span class="cap">● <b id="caps">0</b> caps</span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b> kills</span><span title="Materials found this run">⚙ <b id="mats">0</b></span></div>
-    <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i id="hp"></i></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
+    <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i><span class="heart">♥</span></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
@@ -82,7 +82,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="ult-card hidden" id="ult-card"><small id="ult-who"></small><b id="ult-name"></b></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
-  <div class="hud-xp frame"><i class="fill" id="xp"></i><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
+  <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
   <div class="toasts" id="toasts"></div>
   <div class="loot-feed" id="loot"></div>
@@ -449,6 +449,7 @@ function renderSkills() {
     (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
 }
 let lastHud = 0;
+let hudHp = 0, hudLv = 0;
 function updateHud(now: number) {
   if (!run || now - lastHud < 80) return;
   lastHud = now;
@@ -460,7 +461,15 @@ function updateHud(now: number) {
   $("kills").textContent = String(run.kills);
   $("mats").textContent = String(MAT_IDS.reduce((n, m) => n + run!.mats[m], 0));
   $("hp-text").textContent = String(Math.ceil(run.hp));
-  $("hp").style.transform = `scaleX(${Math.max(0, run.hp / run.stats.maxHp)})`;
+  const hpK = Math.max(0, run.hp / run.stats.maxHp);
+  $("hp").style.transform = `scaleX(${hpK})`;
+  // The red chip lags behind the bar (a delayed CSS transition), so every hit shows how much it took.
+  $("hp-chip").style.transform = `scaleX(${hpK})`;
+  if (run.hp < hudHp - 0.5) { const bar = $("hp-bar"); bar.classList.remove("hit"); void bar.offsetWidth; bar.classList.add("hit"); }
+  hudHp = run.hp;
+  if (run.level > hudLv && hudLv > 0) { const xp = $("hud-xp"); xp.classList.remove("lvlup"); void xp.offsetWidth; xp.classList.add("lvlup"); }
+  hudLv = run.level;
+  $("xp-lv").textContent = String(run.level);
   $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
   $("lvl").textContent = String(run.level);
   $("wave").textContent = `WAVE ${run.wave + 1}`;
@@ -494,39 +503,44 @@ function updateHud(now: number) {
 function drawMinimap() {
   if (!run || !minimapBase) return;
   const c = $<HTMLCanvasElement>("minimap").getContext("2d")!;
-  const k = 160 / (MAP_W * TILE);
+  // A radar around the player, zoomed in so streets read; the fog is a dark hatch, not a grid of question marks.
+  const ZOOM = 2.4, worldW = MAP_W * TILE, view = worldW / ZOOM, s = 160 / view;
+  const vx = Math.max(0, Math.min(worldW - view, run.px - view / 2)), vy = Math.max(0, Math.min(MAP_H * TILE - view, run.py - view / 2));
+  const mx = (x: number) => (x - vx) * s, my = (y: number) => (y - vy) * s;
   c.imageSmoothingEnabled = false;
-  c.drawImage(minimapBase, 0, 0, 160, 160);
-  c.fillStyle = "#05060c55";
-  c.fillRect(0, 0, 160, 160);
-  const dot = (x: number, y: number, color: string, s = 3) => { c.fillStyle = "#000"; c.fillRect(Math.round(x * k) - (s >> 1) - 1, Math.round(y * k) - (s >> 1) - 1, s + 2, s + 2); c.fillStyle = color; c.fillRect(Math.round(x * k) - (s >> 1), Math.round(y * k) - (s >> 1), s, s); };
-  // Unexplored sections stay dark with a question mark.
-  const sec = 160 / SECTIONS;
+  c.fillStyle = "#05060c"; c.fillRect(0, 0, 160, 160);
+  c.drawImage(minimapBase, vx / TILE, vy / TILE, view / TILE, view / TILE, 0, 0, 160, 160);
+  c.fillStyle = "#05060c40"; c.fillRect(0, 0, 160, 160);
+  const secW = worldW / SECTIONS;
   for (let i = 0; i < SECTIONS * SECTIONS; i++) {
     if (run.revealed[i]) continue;
-    const x = (i % SECTIONS) * sec, y = Math.floor(i / SECTIONS) * sec;
-    c.fillStyle = "#0b0c16";
-    c.fillRect(x, y, sec, sec);
-    c.strokeStyle = "#1e2134";
-    c.strokeRect(x + 0.5, y + 0.5, sec - 1, sec - 1);
-    c.fillStyle = "#3a3e5c";
-    c.font = "bold 11px monospace";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText("?", x + sec / 2, y + sec / 2 + 1);
+    const x = mx((i % SECTIONS) * secW), y = my(Math.floor(i / SECTIONS) * secW), w = secW * s;
+    if (x > 160 || y > 160 || x + w < 0 || y + w < 0) continue;
+    c.fillStyle = "#0a0b16"; c.fillRect(x, y, w + 1, w + 1);
+    c.strokeStyle = "#191c2e"; c.lineWidth = 1; c.beginPath();
+    for (let d = -w; d < w; d += 6) { c.moveTo(x + Math.max(0, d), y + Math.max(0, -d)); c.lineTo(x + Math.min(w, d + w), y + Math.min(w, w - d)); }
+    c.stroke();
   }
+  const t = performance.now() / 1000;
+  const dot = (x: number, y: number, color: string, r = 2.5) => { const X = mx(x), Y = my(y); if (X < -4 || Y < -4 || X > 164 || Y > 164) return; c.fillStyle = "#000"; c.beginPath(); c.arc(X, Y, r + 1, 0, Math.PI * 2); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill(); };
+  const pulse = (x: number, y: number, color: string) => { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.arc(mx(x), my(y), 3 + k * 10, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; };
+  if (run.arena) { c.strokeStyle = "#ff7a1a"; c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;
     if (!run.isRevealed(o.x, o.y)) continue;
-    dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 5 : 3);
+    dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 3.5 : 2.5);
   }
   for (const p of run.pickups) if ((p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") && run.isRevealed(p.x, p.y)) dot(p.x, p.y, "#7ad8ff", 2);
-  for (const p of run.pickups) if (p.kind === "relic") dot(p.x, p.y, "#ffd25c", 4);
-  if (run.exfil) dot(run.exfil.x, run.exfil.y, "#5af0a0", 6);
-  for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 5);
-  c.strokeStyle = "#ffffff55";
-  c.strokeRect(Math.round((renderer.ox) * k) + 0.5, Math.round(renderer.oy * k) + 0.5, Math.round(renderer.w * k), Math.round(renderer.h * k));
-  dot(run.px, run.py, "#ffffff", 3);
+  for (const p of run.pickups) if (p.kind === "relic") { dot(p.x, p.y, "#ffd25c", 3); pulse(p.x, p.y, "#ffd25c"); }
+  if (run.exfil) { dot(run.exfil.x, run.exfil.y, "#5af0a0", 4); pulse(run.exfil.x, run.exfil.y, "#5af0a0"); }
+  for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") { dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 4); if (e.def.boss) pulse(e.x, e.y, "#ff3a3a"); }
+  // The player: a white arrow in the facing direction with a soft pulse.
+  const PX = mx(run.px), PY = my(run.py), a = Math.atan2(run.moving ? run.aimY : 0, run.moving ? run.aimX : run.face);
+  pulse(run.px, run.py, "#ffffff");
+  c.save(); c.translate(PX, PY); c.rotate(a);
+  c.fillStyle = "#000"; c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, -5); c.lineTo(-2, 0); c.lineTo(-5, 5); c.closePath(); c.fill();
+  c.fillStyle = "#ffffff"; c.beginPath(); c.moveTo(5.5, 0); c.lineTo(-3.5, -3.5); c.lineTo(-1, 0); c.lineTo(-3.5, 3.5); c.closePath(); c.fill();
+  c.restore();
 }
 
 // ---------------------------------------------------------------- overlays
