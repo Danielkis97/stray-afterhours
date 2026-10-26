@@ -183,9 +183,10 @@ export class Sound {
   tickMusic() {
     if (!this.enabled || !this.music || !this.ctx || this.ctx.state !== "running") { this.stopMusic(); return; }
     const c = this.ctx;
-    // Night: the recorded song once it has loaded. Boss: the synth boss track.
-    this.playFile(this.bossMode ? null : "night");
-    if (!this.bossMode && this.filePlaying) return;
+    // Owner 26.10.: only the owner's song, night and boss alike; nothing plays until it has loaded.
+    // (The synthesised tracks below stay in the code but are no longer used.)
+    this.playFile("night");
+    return;
     if (this.nextBeat < c.currentTime) this.nextBeat = c.currentTime + 0.05;
     while (this.nextBeat < c.currentTime + 0.25) {
       const delay = this.nextBeat - c.currentTime, s = this.beat % 16, bar = Math.floor(this.beat / 16) % 4;

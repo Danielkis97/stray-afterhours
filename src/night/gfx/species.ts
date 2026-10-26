@@ -40,14 +40,7 @@ type Pose = { bob: number; lean: number; footF: number; footB: number; liftF: nu
 function pose(anim: SpAnim, f: number, sp: SpeciesId = "cat"): Pose {
   const base: Pose = { bob: 0, lean: 0, footF: 0, footB: 0, liftF: 0, liftB: 0, handF: 0, handFy: 0, handB: 0, blink: false, cast: 0, squash: 0, f };
   const st = STYLE[sp];
-  if (anim === "attack") {
-    const A: Record<Style, Partial<Pose>[]> = {
-      shoot: [{ handF: 3, handFy: -2 }, { handF: 4, handFy: -2, cast: 1, lean: -1 }, { handF: 2, handFy: -3, cast: 2, lean: -1, bob: 1 }, { handF: 4, handFy: -2, cast: 1, lean: -1 }, { handF: 2, handFy: -1 }, { handF: 1, handFy: 0 }],
-      slash: [{ lean: -1, handF: -4, handFy: -6, footF: 1 }, { lean: -2, handF: -5, handFy: -8, squash: 1, footF: 2 }, { lean: 2, handF: 6, handFy: 0, cast: 1, footF: 3, footB: -2 }, { lean: 2, handF: 5, handFy: 3, cast: 2, footF: 3, footB: -2 }, { lean: 1, handF: 3, handFy: 2 }, { handF: 1, handFy: 1 }],
-      cast: [{ squash: 1, bob: 1, handF: -2, handFy: 2 }, { handF: 0, handFy: -5 }, { lean: 1, handF: 6, handFy: -3, cast: 1 }, { lean: 1, handF: 6, handFy: -3, cast: 2 }, { handF: 4, handFy: -1, cast: 1 }, { handF: 1 }],
-    };
-    return { ...base, ...A[st][f % 6] };
-  }
+  if (anim === "attack") return { ...base, ...ATTACK[sp][f % 6] };
   if (anim === "dash") return { ...base, lean: 2, footF: 4, footB: -4, liftB: 2 - (f % 2), liftF: f % 2, handF: -3, handFy: 1, handB: -3, bob: f === 1 ? 1 : 0 };
   if (anim === "ult") return { ...base, ...[{ squash: 1, bob: 2, handF: -1, handFy: 2 }, { bob: 1, handFy: -2 }, { handF: 0, handFy: -9, cast: 1, liftF: 1, liftB: 1 }, { handF: 1, handFy: -10, cast: 2, liftF: 1, liftB: 1 }, { handF: 0, handFy: -10, cast: 1, liftF: 1, liftB: 1 }, { handF: 2, handFy: -7, cast: 2 }][f % 6] };
   if (anim === "hurt") return { ...base, lean: f === 1 ? -2 : -1, bob: 1, handF: -2, handFy: -2, handB: 2, squash: f === 2 ? 0 : 1, blink: f === 1 };
@@ -209,6 +202,85 @@ function torso(p: Pix, sp: SpeciesId, k: Look, x: number, ty: number, hipY: numb
   }
 }
 
+// Every Stray attacks its own way with its own weapon (owner 26.10.: "each one is its own class"). Six frames
+// each; the matching effect is painted by attackFx.
+const ATTACK: Record<SpeciesId, Partial<Pose>[]> = {
+  // Alley Cat, revolver: fans the hammer with the off hand, three quick shots, a kick of recoil each.
+  cat: [{ handF: 4, handFy: -2 }, { handF: 4, handFy: -2, handB: 6, cast: 1, lean: -1 }, { handF: 3, handFy: -3, handB: 5 }, { handF: 4, handFy: -2, handB: 6, cast: 2, lean: -1 }, { handF: 3, handFy: -3, handB: 5, cast: 1 }, { handF: 2, handFy: -1 }],
+  // Clown Bot, gatling arm: braces, the barrels spin up, a long burst that shoves it back.
+  robot: [{ squash: 1, handF: 2 }, { squash: 1, handF: 3, cast: 0 }, { lean: -1, handF: 3, cast: 1 }, { lean: -2, handF: 2, cast: 2, bob: 1 }, { lean: -2, handF: 2, cast: 1 }, { lean: -1, handF: 2 }],
+  // Graviton, gravity orb: lifts the orb overhead, it swells, then it is hurled forward.
+  alien: [{ handF: 0, handFy: -3 }, { handF: -1, handFy: -9, liftF: 1 }, { handF: 0, handFy: -11, liftF: 1, liftB: 1, cast: 1 }, { lean: 2, handF: 7, handFy: -4, cast: 2 }, { lean: 1, handF: 5, handFy: -2 }, { handF: 2 }],
+  // Ronin, katana: crouched iaido stance, then one flat cut straight across, blade held out after.
+  bear: [{ squash: 1, bob: 2, handF: -3, handFy: 2, footF: 2 }, { squash: 1, bob: 2, handF: -4, handFy: 1, footF: 3 }, { lean: 2, handF: 8, handFy: -1, cast: 1, footF: 4, footB: -3 }, { lean: 2, handF: 8, handFy: -1, cast: 2, footF: 4, footB: -3 }, { lean: 1, handF: 6, handFy: 0 }, { handF: 2, handFy: 1 }],
+  // Good Boy, spiked bat: a full overhead home-run swing from behind the shoulder down to the ground.
+  dog: [{ lean: -2, handF: -6, handFy: -9 }, { lean: -2, handF: -5, handFy: -11, liftF: 1 }, { lean: 1, handF: 2, handFy: -8, cast: 1 }, { lean: 2, handF: 7, handFy: 2, cast: 2, squash: 1 }, { lean: 2, handF: 6, handFy: 4, squash: 1 }, { handF: 2, handFy: 1 }],
+  // Brawler, fists: a jab with the front fist, a cross with the back fist, an uppercut to finish.
+  bull: [{ lean: 1, handF: 7, handFy: -2, cast: 1 }, { handF: 2, handB: 2 }, { lean: 2, handF: 1, handB: 10, cast: 2, footF: 2 }, { handF: 2, handB: 3 }, { lean: 1, handF: 5, handFy: -8, cast: 1, liftF: 1 }, { handF: 1 }],
+  // Smoker, hellfire: a flame kindles in the cupped hand, grows into a fireball, thrown side-arm.
+  devil: [{ handF: 1, handFy: 1, squash: 1 }, { handF: 2, handFy: -1, cast: 1 }, { handF: -2, handFy: -2, cast: 2, lean: -1 }, { lean: 2, handF: 7, handFy: -3, cast: 1 }, { lean: 1, handF: 6, handFy: -2 }, { handF: 2 }],
+  // Mic Drop, microphone: mic up to the mouth, a breath, then the bass drop booms out in rings.
+  frog: [{ handF: -1, handFy: -6 }, { handF: -2, handFy: -8, squash: 1 }, { handF: -2, handFy: -8, cast: 1, lean: 1 }, { handF: -2, handFy: -8, cast: 2, lean: 1, bob: 1 }, { handF: -1, handFy: -7, cast: 1 }, { handF: 1, handFy: -2 }],
+  // Grave Shift, soul lantern: raises the lantern, it flares green and souls spill out.
+  zombie: [{ handF: 1, handFy: -2 }, { handF: 1, handFy: -7 }, { handF: 2, handFy: -10, cast: 1 }, { handF: 2, handFy: -10, cast: 2, bob: 1 }, { handF: 2, handFy: -8, cast: 1 }, { handF: 1, handFy: -2 }],
+  // The Don, rubber ducks: an underhand lob, the duck sails out of the hand.
+  bunny: [{ handF: -3, handFy: 3, squash: 1 }, { handF: -2, handFy: 4, squash: 1 }, { lean: 1, handF: 4, handFy: -4, cast: 1 }, { lean: 1, handF: 6, handFy: -7, cast: 2 }, { handF: 4, handFy: -4 }, { handF: 1 }],
+  // Wyrm, breath: rears back, chest swells, then breathes fire forward with both claws braced.
+  dragon: [{ lean: -2, bob: -1, handFy: -2 }, { lean: -2, squash: 1, handF: -1, handB: -1 }, { lean: 2, handF: 3, handB: 3, cast: 1 }, { lean: 2, handF: 3, handB: 3, cast: 2 }, { lean: 2, handF: 3, handB: 3, cast: 1 }, { lean: 1, handF: 1 }],
+  // Alley Shade, shadow knives: arms cross over the chest, then snap open to fling knives both ways.
+  human: [{ handF: -4, handFy: -3, handB: 4 }, { handF: -5, handFy: -4, handB: 5, squash: 1 }, { lean: 1, handF: 8, handFy: -4, handB: -4, cast: 1 }, { lean: 1, handF: 8, handFy: -2, handB: -5, cast: 2 }, { handF: 5, handFy: -1, handB: -2 }, { handF: 1 }],
+};
+
+// The effect each Stray's attack throws, painted into its frames.
+function attackFx(p: Pix, sp: SpeciesId, f: number, hx: number, hy: number, cx: number, cy: number) {
+  const [c0, c1, c2] = AURA[sp];
+  const star = (x: number, y: number, r: number) => { p.disc(x, y, r, c2); p.disc(x, y, Math.max(0, r - 1), c1); p.set(x, y, c0); for (const [dx, dy] of [[r + 1, 0], [-r - 1, 0], [0, r + 1], [0, -r - 1]]) p.set(x + dx, y + dy, c1); };
+  switch (sp) {
+    case "cat": if (f === 1 || f === 3 || f === 4) { star(hx + 10, hy - 2, f === 4 ? 1 : 2); p.set(hx + 3, hy - 4, "#ffd25c"); } break;
+    case "robot":
+      if (f >= 2 && f <= 4) { star(hx + 12, hy - 1 + (f % 2) * 2, 2); p.set(hx + 15, hy - 3 + f, c1); }
+      if (f === 3 || f === 4) { p.rect(hx + 2, hy - 6 - f, 2, 1, "#ffd25c"); p.rect(hx + 5, hy - 4 - f, 2, 1, "#c89a20"); } // shell casings
+      break;
+    case "alien":
+      if (f === 2) { p.disc(hx + 2, hy - 6, 4, "#3a1a6a"); p.disc(hx + 2, hy - 6, 3, c2); p.disc(hx + 2, hy - 6, 1, c0); }
+      if (f === 3) for (let a = 0; a < Math.PI * 2; a += 0.4) p.set(hx + 4 + Math.cos(a) * 6, hy - 4 + Math.sin(a) * 6, c1);
+      break;
+    case "bear":
+      if (f === 2 || f === 3) for (let x = -8; x <= 16; x++) { if (f === 3 && x < 2) continue; p.set(cx + x, cy - 1, c0); p.set(cx + x, cy, c1); if (x % 3) p.set(cx + x, cy + 1, c2); }
+      break;
+    case "dog":
+      if (f === 2 || f === 3) for (let a = -2.2; a <= (f === 2 ? -0.6 : 0.9); a += 0.06) for (let t = 0; t < 3; t++) { const r = 14 - t; p.set(cx + Math.cos(a) * r + 1, cy - 2 + Math.sin(a) * r, t ? c1 : c0); }
+      if (f === 4) for (const dx of [-3, 0, 3]) p.set(hx + 6 + dx, hy + 6, "#c8b090");
+      break;
+    case "bull":
+      if (f === 0) star(hx + 5, hy - 1, 2);
+      if (f === 2) star(cx + 12, cy + 4, 3);
+      if (f === 4) star(hx + 3, hy - 6, 2);
+      break;
+    case "devil":
+      if (f >= 1 && f <= 2) { p.disc(hx + 1, hy - 4, f + 1, "#ff6a2a"); p.disc(hx + 1, hy - 5, f, "#ffd25c"); p.set(hx + 1, hy - 8 - f, "#ffb04a"); }
+      if (f === 3) { p.disc(hx + 8, hy - 4, 3, "#e8501e"); p.disc(hx + 8, hy - 4, 2, "#ffb03a"); p.set(hx + 8, hy - 4, "#fff6c8"); p.line(hx + 1, hy - 4, hx + 5, hy - 4, "#ff9a2a"); }
+      break;
+    case "frog":
+      if (f >= 2 && f <= 4) for (let k = 0; k < f - 1; k++) { const r = 5 + k * 4; for (let a = -0.9; a <= 0.9; a += 0.15) p.set(cx + 8 + Math.cos(a) * r, cy - 9 + Math.sin(a) * r, k % 2 ? c1 : c2); }
+      break;
+    case "zombie":
+      if (f >= 2 && f <= 4) for (let i = 0; i < f; i++) { const a = f * 0.9 + i * 2.1; p.disc(hx + 1 + Math.cos(a) * (4 + i * 2), hy - 6 + Math.sin(a) * 3 - i * 2, 1, c1); p.set(hx + 1 + Math.cos(a) * (4 + i * 2), hy - 7 + Math.sin(a) * 3 - i * 2, c0); }
+      break;
+    case "bunny":
+      if (f === 3) { p.disc(hx + 4, hy - 9, 3, "#f8d030"); p.disc(hx + 5, hy - 12, 2, "#f8d030"); p.set(hx + 7, hy - 12, "#f08a20"); p.set(hx + 5, hy - 13, "#16121f"); }
+      if (f === 4) { p.disc(hx + 9, hy - 12, 2, "#f8d030"); p.set(hx + 10, hy - 14, "#f8d030"); }
+      break;
+    case "dragon":
+      // Fire cone from the mouth (head front is around cx + 8, cy - 12).
+      if (f >= 2 && f <= 4) for (let x = 0; x < 10 + f * 2; x++) { const h = Math.floor(x / 3); for (let y = -h; y <= h; y++) p.set(cx + 10 + x, cy - 11 + y, x < 3 ? "#fff6c8" : Math.abs(y) < h / 2 ? "#ffb03a" : "#e8501e"); }
+      break;
+    case "human":
+      if (f === 2 || f === 3) { const d = (f - 1) * 5; p.line(hx + 2, hy - 2, hx + 2 + d, hy - 5, c1); p.set(hx + 3 + d, hy - 5, c0); p.line(cx - 6, cy, cx - 6 - d, cy - 3, c1); p.set(cx - 7 - d, cy - 3, c0); }
+      break;
+  }
+}
+
 // Element colour per Stray for its effects: core, mid, edge.
 const AURA: Record<SpeciesId, [Color, Color, Color]> = {
   cat: ["#ffffff", "#e0c8ff", "#9a6aff"], bear: ["#ffffff", "#d8eaff", "#8ab8ff"], bunny: ["#ffffff", "#bff0ff", "#4aa8f0"], devil: ["#fff6c8", "#ffb03a", "#e8501e"],
@@ -218,20 +290,8 @@ const AURA: Record<SpeciesId, [Color, Color, Color]> = {
 // Effects baked into the frames so they read even at 36 px: a white crescent on a blade swing, an energy ball
 // growing in a caster's hand, an aura around the body on the ultimate, sparkles on victory and flourishes.
 function flourish(p: Pix, sp: SpeciesId, anim: SpAnim, f: number, hx: number, hy: number, cx: number, cy: number) {
-  const [c0, c1, c2] = AURA[sp], st = STYLE[sp];
-  if (anim === "attack" && st === "slash" && (f === 2 || f === 3)) {
-    // Crescent from overhead to low front; the second frame is the trailing half.
-    for (let a = -1.4; a <= 0.9; a += 0.05) {
-      if (f === 3 && a < -0.3) continue;
-      for (let t = 0; t < 3; t++) { const r = 13 - t; p.set(cx + Math.cos(a) * r + 2, cy + Math.sin(a) * r, t === 0 ? c0 : t === 1 ? c1 : c2); }
-    }
-  }
-  if (anim === "attack" && st === "cast" && f >= 1 && f <= 4) {
-    const r = [0, 1, 3, 2, 1][f];
-    p.disc(hx + 2, hy - 3, r + 1, c2); p.disc(hx + 2, hy - 3, r, c1); p.set(hx + 2, hy - 3, c0);
-    if (f === 2) for (const [dx, dy] of [[5, -3], [4, -6], [4, 0]]) p.set(hx + 2 + dx, hy - 3 + dy, c1);
-  }
-  if (anim === "attack" && st === "shoot" && (f === 1 || f === 3)) { p.disc(hx + 10, hy - 2, 2, c1); p.set(hx + 10, hy - 2, c0); p.set(hx + 13, hy - 2, c2); }
+  const [c0, c1, c2] = AURA[sp];
+  if (anim === "attack") attackFx(p, sp, f, hx, hy, cx, cy);
   if (anim === "ult" && f >= 2) {
     // Aura ring around the body, pulsing between frames, and a spark above the raised hand.
     const r = f % 2 ? 15 : 14;
