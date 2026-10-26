@@ -6,7 +6,7 @@ import { speciesAtlas, SP_FPS, SP_ONCE, type SpAnim, type SpeciesId } from "../g
 import { foeSprite } from "../gfx/enemies";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
-import { EXFIL_CHANNEL, EXFIL_RADIUS, PICKUP_LIFE } from "./run";
+import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -455,7 +455,7 @@ export class RunView {
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
       // Blinks faster and faster in its last 3 seconds before it vanishes.
-      const left = PICKUP_LIFE - p.age;
+      const left = pickupLife(p.kind) - p.age;
       if (!p.pulled && left < 3 && p.kind !== "key" && p.kind !== "relic" && Math.floor(p.age * (left < 1 ? 16 : 8)) % 2) continue;
       const bob = Math.round(Math.sin(p.age * 5 + p.x) * 1.5);
       const s = p.kind === "xp" ? gem(p.v) : pickupSprite(p.kind === "mat" ? `mat:${p.mat ?? "scrap"}` : p.kind);

@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.27.0";
+export const CONTENT_VERSION = "ns-0.27.2";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -54,19 +54,17 @@ export const VIEW_HX = 360;
 export const VIEW_HY = 225;
 // Each boss brings its own retinue into the arena. Owner 26.10.: the fight is about the boss, so only a few
 // minions, tuned per boss: flow scales the trickle, burst is the size of each call at 75/50/25 % health.
+// Bosses without an entry are duels: nothing else in the ring (owner 26.10.: "also bosses without minions").
 const BOSS_MINIONS: Partial<Record<EnemyKind, { kinds: EnemyKind[]; flow: number; burst: number }>> = {
   ratking: { kinds: ["rat", "rat", "plaguerat"], flow: 0.2, burst: 4 },
   dogcatcher: { kinds: ["hound", "chihuahua"], flow: 0.25, burst: 5 },
   fatcat: { kinds: ["officer", "bandit"], flow: 0.25, burst: 4 },
-  gatorking: { kinds: ["gator", "roach"], flow: 0.25, burst: 5 },
   pigeonqueen: { kinds: ["pigeon", "seagull"], flow: 0.25, burst: 5 },
   silverback: { kinds: ["officer", "k9"], flow: 0.2, burst: 4 },
-  madamenine: { kinds: ["wisp", "ghostcat"], flow: 0.2, burst: 4 },
-  scrapjaw: { kinds: ["drone", "rat"], flow: 0.2, burst: 4 },
   mothmother: { kinds: ["moth"], flow: 0.3, burst: 6 },
-  landlord: { kinds: ["officer", "bruiser", "bandit"], flow: 0.2, burst: 4 },
 };
-export const PICKUP_LIFE = 15; // seconds an uncollected pickup lies on the street
+// Seconds an uncollected pickup lies on the street (owner 26.10.: XP 30 s, fish and items 25 s).
+export const pickupLife = (kind: Pickup["kind"]) => (kind === "xp" ? 30 : 25);
 export const ARENA_R = 300; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
@@ -304,6 +302,10 @@ export class Run {
       const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
       if (!this.col.circleBlocked(x, y, 12)) { p = { x, y }; break; }
     }
+    if (!BOSS_MINIONS[kind]) {
+      // A duel: everything else in and around the ring scatters.
+      for (const o of this.enemies) if (!o.dead && !o.def.structure && Math.hypot(o.x - spot.x, o.y - spot.y) < spot.r + 80) { o.dead = true; this.burst(o.x, o.y - 6, "#8a7a68", 6, 60, "smoke"); }
+    }
     const e = this.addEnemy(kind, p.x, p.y);
     e.boss = { phase: 0, pattern: 0 };
     e.tier = tier;
@@ -425,6 +427,7 @@ export class Run {
     const crew = this.boss ? BOSS_MINIONS[this.boss.kind] : undefined;
     const cap = this.boss ? Math.min(def.cap, 6 + Math.round(lost * 8)) : def.cap;
     this.retinueWaves(lost);
+    if (this.boss && !crew) return; // a duel: nothing else comes
     this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? (crew?.flow ?? 0.25) * (1 + lost) : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
@@ -1577,8 +1580,8 @@ export class Run {
     const range = this.stats.pickup;
     for (const p of this.pickups) {
       p.age += dt;
-      // Owner 26.10.: anything left lying for 15 s is gone (it blinks for the last 3 s). Keys and relics stay.
-      if (!p.pulled && p.age > PICKUP_LIFE && p.kind !== "key" && p.kind !== "relic") { p.age = -999; continue; }
+      // Anything left lying too long is gone (it blinks for the last 3 s). Keys and relics stay.
+      if (!p.pulled && p.age > pickupLife(p.kind) && p.kind !== "key" && p.kind !== "relic") { p.age = -999; continue; }
       if (!p.pulled) {
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.vx *= 0.9; p.vy = p.vy * 0.9 + 0;

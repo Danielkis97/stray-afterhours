@@ -62,7 +62,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
     } },
     { name: "Flood", at: "any", windup: 0.7, p2: true, go: (c) => { cross(c, c.e.x, c.e.y, pick(c, [4, 6]), 7, 32, 24, 0.14, c.col, c.run.rng.range(0, 1)); return 1.1; } },
     { name: "Death Roll", at: "mid", windup: 0.8, p2: true, tele: markCharge(280, 44), go: (c) => { charge(c, 0.28, 280, 500); return 0.6; } },
-  ], shift: (c) => { summon(c, ["gator"], 1); summon(c, ["plaguerat"], 2); wave(c, 0.1, "#6ad8a0"); } },
+  ], shift: (c) => wave(c, 0.1, "#6ad8a0") }, // a duel
 
   // Wave 25. Duchess Coo: feather storms that curve, a dive from the sky, a rain of droppings; tornadoes later.
   pigeonqueen: { color: "#c8b0ff", phase2: "DUCHESS COO RUFFLES HER FEATHERS", moves: [
@@ -113,7 +113,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
       return 1.1;
     } },
     { name: "Curse", at: "mid", windup: 0.7, p2: true, go: (c) => { cross(c, c.run.px, c.run.py, pick(c, [4, 8]), 5, 26, 18, 0.15, "#5af0ff", c.run.rng.range(0, 1)); return 0.9; } },
-  ], shift: (c) => summon(c, ["wisp"], 3) },
+  ], shift: (c) => cage(c, 60, 8, 18, 1, 0.14, "#5af0ff") }, // a duel
 
   // Wave 40. Scrapjaw: missile barrage, buzzsaws that come back, a piston stomp; a laser sweep and rocket stomps.
   scrapjaw: { color: "#ff8a3a", phase2: "SCRAPJAW OVERHEATS", moves: [
@@ -126,7 +126,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
       return 1.2;
     } },
     { name: "Rocket Stomp", at: "mid", windup: 0.6, p2: true, go: (c) => { leap(c, 0.24, 2); return 0.5; } },
-  ], shift: (c) => summon(c, ["drone"], 2) },
+  ], shift: (c) => rain(c, 8, 110, 22, 0.12, "#ff8a3a") }, // a duel
 
   // Wave 45. Mother Moth: dust rings, lamp lances that cross where you stand, a wing gust; moonfall and a swarm.
   mothmother: { color: "#ffe08a", phase2: "MOTHER MOTH'S WINGS OPEN THEIR EYES", moves: [
@@ -153,5 +153,5 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
     { name: "Demolition", at: "any", windup: 0.8, p2: true, go: (c) => { cross(c, c.e.x, c.e.y, 6, 8, 30, 24, 0.16, c.col, c.run.rng.range(0, 1)); return 1.2; } },
     { name: "Foreclosure", at: "mid", windup: 0.7, p2: true, go: (c) => { cage(c, 72, 10, 22, 1.1, 0.16, c.col); c.run.later(0.5, () => { if (!c.e.dead) cage(c, 44, 7, 18, 0.9, 0.14, "#ffd25c"); }); return 1; } },
     { name: "Hostile Takeover", at: "far", windup: 0.7, p2: true, tele: markCharge(320, 46), go: (c) => { charge(c, 0.3, 320, 480); return 0.6; } },
-  ], shift: (c) => { summon(c, ["officer", "bruiser"], 2); wave(c, 0.12, "#ff4a6a"); } },
+  ], shift: (c) => { wave(c, 0.12, "#ff4a6a"); cross(c, c.e.x, c.e.y, 4, 6, 30, 22, 0.14, "#ff4a6a"); } }, // the final duel
 };
