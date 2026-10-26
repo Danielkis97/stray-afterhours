@@ -11,7 +11,8 @@ export type SkillId =
   | "livewire" | "neonbeam" | "drones" | "spraycan" | "sewerbomb" | "frisbee"
   | "katana" | "hellfire" | "bassdrop" | "duckarmy" | "seedgun"
   | "burningman" | "thunderdome" | "blizzard" | "biohazard"
-  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark" | "fanhammer" | "iaido" | "cementshoes" | "hellmouth" | "feedback" | "pielauncher";
+  | "singularity" | "abduction" | "fists" | "horncharge" | "lantern" | "gravehands" | "breath" | "wingbeat" | "knives" | "smokebomb" | "fetch" | "bark" | "fanhammer" | "iaido" | "cementshoes" | "hellmouth" | "feedback" | "pielauncher"
+  | "coinflip" | "bounty" | "quickdraw" | "sakura" | "windstep" | "crescent";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -131,6 +132,26 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   iaido: { id: "iaido", name: "Iaido", element: null, cooldown: 4.5, damage: 40, icon: 53, only: ["bear"], shieldPierce: 1,
     describe: (n) => `A breath of stillness, then one cut across the whole street for ${lv(n, 40, 12)} damage to everything on the line.`,
     evo: { name: "Twin Iaido", text: "Two cuts in an X, and both ignore shields completely." } },
+  // Owner 26.10.: many more skills of each character's own. Alley Cat: the gunslinger's tricks.
+  coinflip: { id: "coinflip", name: "Ricochet Coin", element: "volt", cooldown: 2.6, damage: 14, icon: 31, only: ["cat"],
+    describe: (n) => `Flick a coin and shoot it: the bullet ricochets through ${2 + n} enemies for ${lv(n, 14, 4)} damage each.`,
+    evo: { name: "Coin Storm", text: "Three coins at once, each with its own ricochet chain." } },
+  bounty: { id: "bounty", name: "Wanted Poster", element: null, cooldown: 6, damage: 30, icon: 26, only: ["cat"], shieldPierce: 0.5,
+    describe: (n) => `Mark the toughest enemy nearby. A second later the bounty shot hits it for ${lv(n, 30, 12)} damage; a kill pays ${1 + n} caps.`,
+    evo: { name: "Dead or Alive", text: "Three wanted posters at once." } },
+  quickdraw: { id: "quickdraw", name: "Quickdraw", element: "volt", cooldown: 7, damage: 26, icon: 52, only: ["cat"],
+    describe: (n) => `Time stutters, then one bullet tears through every enemy in a line for ${lv(n, 26, 9)} damage.`,
+    evo: { name: "High Noon", text: "Six piercing bullets in a fan." } },
+  // Ronin: blade arts.
+  sakura: { id: "sakura", name: "Blossom Dance", element: null, cooldown: 5, damage: 8, icon: 53, only: ["bear"],
+    describe: (n) => `Spin for ${(1 + n * 0.1).toFixed(1)}s in a storm of petals: ${lv(n, 8, 3)} damage every tick to everything within reach.`,
+    evo: { name: "Sakura Storm", text: "The storm is half again as wide and lasts twice as long." } },
+  windstep: { id: "windstep", name: "Wind Step", element: null, cooldown: 6, damage: 30, icon: 21, only: ["bear"], shieldPierce: 0.5,
+    describe: (n) => `Step through the nearest pack in a gust, cutting everything on the path for ${lv(n, 30, 11)} damage.`,
+    evo: { name: "Gale Path", text: "The wind cuts the same path a second time." } },
+  crescent: { id: "crescent", name: "Moon Crescent", element: "frost", cooldown: 3, damage: 18, icon: 4, only: ["bear"],
+    describe: (n) => `Throw a crescent of frost that cuts through everything for ${lv(n, 18, 6)} damage and slows.`,
+    evo: { name: "Full Moon", text: "Two crescents, front and back, and they freeze." } },
   cementshoes: { id: "cementshoes", name: "Cement Shoes", element: "frost", cooldown: 0, damage: 8, icon: 54, only: ["bunny"],
     describe: (n) => `Frost hits have a ${15 + n * 5}% chance to freeze. Frozen enemies shatter into ${3 + n} ice shards for ${lv(n, 8, 3)} damage when they die.`,
     evo: { name: "Sleep With The Fishes", text: "Shatters also freeze everything next to them." } },

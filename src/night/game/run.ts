@@ -1264,7 +1264,8 @@ export class Run {
     }
     if (s.kind === "duck") { this.duckPop(s); return; }
     if (s.kind === "bigduck") { this.dealDamage(e, s.damage, "frost", { knock: 180, kx, ky, freeze: 1.6, slow: 0.5, slowT: 2 }); return; }
-    if (s.kind === "wave") { this.dealDamage(e, s.damage, null, { knock: 90, kx, ky, shieldPierce: 0.5 }); return; }
+    // Blade waves: the katana's are neutral; Moon Crescent's are frost, slowing (and freezing when evolved).
+    if (s.kind === "wave") { this.dealDamage(e, s.damage, s.el, { knock: 90, kx, ky, shieldPierce: 0.5, slow: s.el === "frost" ? 0.4 : 0, slowT: 1, freeze: s.el === "frost" && s.evo ? 0.6 : 0 }); return; }
     if (s.kind === "seed") { this.dealDamage(e, s.damage, null, { knock: 14, kx, ky }); if (s.pierce-- <= 0) s.life = 0; return; }
     this.dealDamage(e, s.damage, s.el, {
       knock: s.kind === "bolt" ? 40 : 60, kx, ky, stun: s.kind === "bolt" && s.evo ? 0.35 : 0,

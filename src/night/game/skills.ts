@@ -253,6 +253,103 @@ export function updateSkills(run: Run, dt: number) {
         break;
       }
       // ---- exclusive finds for the original six
+      // ---- Alley Cat
+      case "coinflip": {
+        if (s.cd > 0) break;
+        const first = run.nearest(px, py, 240);
+        if (!first) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.3;
+        const base = Math.atan2(toward(run, first).y, toward(run, first).x);
+        for (const off of evo ? [-0.35, 0, 0.35] : [0]) {
+          const a = base + off;
+          shot(run, "coin", px, py - 6, Math.cos(a), Math.sin(a), 300, dmg, "volt", { r: 5, ricochet: 2 + s.level + st.multi, evo, life: 2 });
+        }
+        run.sound?.play("coin");
+        break;
+      }
+      case "bounty": {
+        if (s.cd > 0) break;
+        const near = run.enemies.filter((e) => !e.dead && e.spawn <= 0 && !e.def.structure && (e.x - px) ** 2 + (e.y - py) ** 2 < 260 * 260).sort((a, b) => b.hp - a.hp || a.id - b.id).slice(0, evo ? 3 : 1);
+        if (!near.length) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.3;
+        for (const e of near) {
+          e.mark = run.time;
+          run.telegraphs.push({ x: e.x, y: e.y, r: e.r + 10, t: 0, max: 1, color: "#ffd25c" });
+          run.later(1, () => {
+            if (e.dead) return;
+            run.dealDamage(e, dmg, "volt", { shieldPierce: 0.5 });
+            run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#fff6c0", size: 30, kind: "flash" });
+            if (e.dead) run.drop("caps", e.x, e.y, 1 + s.level);
+          });
+        }
+        break;
+      }
+      case "quickdraw": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 300);
+        if (!target) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.45;
+        run.hitStop = Math.max(run.hitStop, 0.12);
+        const t = toward(run, target), base = Math.atan2(t.y, t.x);
+        run.face = t.x >= 0 ? 1 : -1;
+        for (const off of evo ? [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5] : [0]) shot(run, "bolt", px + run.face * 8, py, Math.cos(base + off), Math.sin(base + off), 620, dmg, "volt", { pierce: 99, r: 7, evo: true, life: 0.9 });
+        run.sound?.play("zap");
+        break;
+      }
+      // ---- Ronin
+      case "sakura": {
+        // data[0]: time left spinning, data[1]: tick timer.
+        if (s.data[0] > 0) {
+          s.data[0] -= dt; s.data[1] -= dt;
+          const rad = (evo ? 82 : 56) * st.area;
+          if (s.data[1] <= 0) {
+            s.data[1] = 0.15;
+            run.eachEnemyNear(run.px, run.py, rad, (e) => { if (Math.hypot(e.x - run.px, e.y - run.py) < rad + e.r) run.dealDamage(e, dmg, null, { knock: 30, kx: Math.sign(e.x - run.px) || 1, ky: 0 }); });
+            run.castT = Math.max(run.castT, 0.16);
+          }
+          if (run.particles.length < 800) for (let k = 0; k < 3; k++) { const a = run.time * 9 + k * 2.1, r = rad * (0.4 + Math.random() * 0.6); run.particles.push({ x: run.px + Math.cos(a) * r, y: run.py - 8 + Math.sin(a) * r * 0.7, vx: -Math.sin(a) * 60, vy: Math.cos(a) * 40, life: 0.4, max: 0.4, color: k % 2 ? "#ffd0e0" : "#ff8ab0", size: 2, kind: "spark" }); }
+          break;
+        }
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 90)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = (1 + s.level * 0.1) * (evo ? 2 : 1); s.data[1] = 0;
+        break;
+      }
+      case "windstep": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 150);
+        if (!target) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const t = toward(run, target), x0 = run.px, y0 = run.py;
+        run.dashX = t.x; run.dashY = t.y; run.dashT = 0.18; run.iframes = Math.max(run.iframes, 0.25);
+        const cut = () => {
+          const len = 170, ux = t.x, uy = t.y;
+          run.eachEnemyNear(x0 + ux * len / 2, y0 + uy * len / 2, len / 2 + 24, (e) => {
+            const along = (e.x - x0) * ux + (e.y - y0) * uy, side = Math.abs((e.x - x0) * uy - (e.y - y0) * ux);
+            if (along > -10 && along < len && side < 22 + e.r) run.dealDamage(e, dmg, null, { shieldPierce: 0.5, knock: 60, kx: ux, ky: uy });
+          });
+          run.particles.push({ x: x0 + ux * 85, y: y0 - 12 + uy * 85, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#e8f4ff", size: 80, kind: "slash", angle: Math.atan2(uy, ux), arc: 0.25 });
+        };
+        cut();
+        if (evo) run.later(0.5, cut);
+        run.sound?.play("dash");
+        break;
+      }
+      case "crescent": {
+        if (s.cd > 0) break;
+        const target = run.nearest(px, py, 260);
+        if (!target) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        run.castT = 0.3;
+        const t = toward(run, target);
+        for (const k of evo ? [1, -1] : [1]) shot(run, "wave", px, py, t.x * k, t.y * k, 300, dmg, "frost", { pierce: 99, r: 12 * st.area, life: 1.1, evo });
+        run.sound?.play("throw");
+        break;
+      }
       case "fanhammer": {
         if (s.cd > 0) break;
         if (!run.nearest(px, py, 240)) { s.cd = 0.2; break; }
