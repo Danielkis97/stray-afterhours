@@ -328,7 +328,10 @@ export class Run {
     const hpScale = (def.boss ? 1 + w * 0.1 : def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
     const elite = !!opts.elite;
     const tier = opts.tier ?? 0;
-    const max = def.hp * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
+    // Owner 26.10.: even wave-1 rats died to a single hit of a starting skill. Regular enemies have three times
+    // their listed health, so fodder takes two or three hits from the start.
+    const tough = def.boss || def.structure ? 1 : 3;
+    const max = def.hp * tough * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
     const e: Enemy = {
       id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1) * (tier ? 0.75 : 1), elite,
       shield: opts.shield ? { el: opts.shield, hp: max * 0.6, max: max * 0.6 } : null,

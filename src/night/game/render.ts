@@ -425,7 +425,8 @@ export class RunView {
       if (p.kind !== "boom" || !r.onScreen(p.x, p.y, p.size + 20)) continue;
       const frames = boomFrames(p.el ?? "none", p.size);
       const f = Math.min(BOOM_FRAMES - 1, Math.floor((1 - p.life / p.max) * BOOM_FRAMES));
-      const img = frames[f], k = (p.size * 2 + 8) / img.width;
+      // Drawn 1.3x the hit radius: Tollan's effects dwarf the characters.
+      const img = frames[f], k = ((p.size * 2 + 12) / img.width) * 1.3;
       c.drawImage(img, X(p.x - (img.width * k) / 2), Y(p.y - (img.height * k) / 2), img.width * k, img.height * k);
     }
     // Emissive layer after lighting: beams, particles, glows.

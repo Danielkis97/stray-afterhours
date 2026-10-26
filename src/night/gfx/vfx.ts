@@ -1,54 +1,76 @@
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
 
-// Hand-tuned palettes per element: core, hot, mid, edge, smoke.
+// Hand-tuned palettes per element, hottest to coldest: core, pale, hot, mid, edge, deep, smoke, smoke-dark.
 const PAL: Record<string, string[]> = {
-  fire: ["#ffffff", "#fff2a0", "#ffb03a", "#e8501e", "#4a3438"],
-  frost: ["#ffffff", "#e0f8ff", "#8ad8ff", "#3a8ad8", "#3a4a68"],
-  volt: ["#ffffff", "#f0e4ff", "#c39bff", "#7a4ad8", "#3a3060"],
-  toxic: ["#ffffff", "#e8ffb0", "#8cf05a", "#2e9a3a", "#2e4a34"],
-  none: ["#ffffff", "#fff6e0", "#e8d8b8", "#a89a8a", "#4a4658"],
+  fire: ["#ffffff", "#fff6c8", "#ffd25c", "#ff9a2a", "#ff5a1a", "#b8260e", "#5a3a40", "#2e2230"],
+  frost: ["#ffffff", "#f0fcff", "#bff0ff", "#8ad8ff", "#4aa8f0", "#2a5ab8", "#3a4a68", "#22283e"],
+  volt: ["#ffffff", "#faf0ff", "#e0c8ff", "#c39bff", "#9a6aff", "#5a32b8", "#3a3060", "#201a36"],
+  toxic: ["#ffffff", "#f4ffd0", "#d0ff8a", "#8cf05a", "#4ac83a", "#22803a", "#2e4a34", "#1a2a20"],
+  none: ["#ffffff", "#fffaf0", "#fff0c8", "#f0d8a8", "#d0b080", "#8a6a4a", "#4a4658", "#26222e"],
 };
-export const BOOM_FRAMES = 8;
+export const BOOM_FRAMES = 12;
 const cache = new Map<string, HTMLCanvasElement[]>();
+const INK_DARK = "#140e18";
 
-// Procedural 8-frame explosion: flash, fireball, breakup into smoke and debris.
+// Painterly 12-frame explosion in the spirit of Tollan: a white flash and a thin shockwave ring, then a
+// cauliflower fireball of overlapping billows lit from the upper left, which cools into smoke puffs that rise
+// and break apart while debris streaks outward. Dark outline throughout so it reads over any floor.
 export function boomFrames(el: string, radius: number): HTMLCanvasElement[] {
   const r = radius <= 14 ? 12 : radius <= 22 ? 20 : radius <= 34 ? 30 : radius <= 50 ? 44 : 62;
   const key = `${el}:${r}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const pal = PAL[el] ?? PAL.none;
-  const size = r * 2 + 8, c = size / 2;
+  const size = r * 2 + 12, c = size / 2;
   const frames: HTMLCanvasElement[] = [];
+  // Billow layout is fixed per size so the cloud keeps its shape while it grows and cools.
+  const lobes = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2 + hash2(i, r, 1) * 0.6;
+    return { a, d: 0.35 + hash2(i, r, 2) * 0.3, s: 0.42 + hash2(i, r, 3) * 0.22 };
+  });
   for (let f = 0; f < BOOM_FRAMES; f++) {
     const p = new Pix(size, size);
     const k = f / (BOOM_FRAMES - 1);
-    const rad = r * (0.35 + 0.65 * Math.sqrt(k));
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.hypot(dx, dy);
-        const n = hash2(x >> 1, y >> 1, f * 7 + r) * 0.35 + hash2(x >> 2, y >> 2, f + 99) * 0.25;
-        const edge = rad * (0.8 + n);
-        if (d > edge) continue;
-        const t = d / edge;
-        // Holes open up in the later frames as the fireball breaks into smoke.
-        if (k > 0.45 && hash2(x >> 1, y >> 1, f * 13 + 5) < (k - 0.45) * 1.4 * t) continue;
-        let col: string;
-        if (k < 0.15) col = t < 0.7 ? pal[0] : pal[1];
-        else if (k < 0.45) col = t < 0.25 ? pal[0] : t < 0.5 ? pal[1] : t < 0.8 ? pal[2] : pal[3];
-        else if (k < 0.75) col = t < 0.3 ? pal[2] : t < 0.7 ? pal[3] : pal[4];
-        else col = t < 0.5 ? pal[3] : pal[4];
-        p.set(x, y, col);
+    if (k < 0.1) {
+      // Flash: white core and a four-point star.
+      p.disc(c, c, r * 0.45, pal[1]); p.disc(c, c, r * 0.3, pal[0]);
+      p.line(c - r * 0.95, c, c + r * 0.95, c, pal[0], 2); p.line(c, c - r * 0.8, c, c + r * 0.8, pal[0], 2);
+    } else {
+      const grow = Math.min(1, 0.45 + k * 1.4), rise = Math.max(0, k - 0.45) * r * 0.55, cool = Math.max(0, (k - 0.35) / 0.65);
+      for (const L of lobes) {
+        const lx = c + Math.cos(L.a) * r * L.d * grow, ly = c + Math.sin(L.a) * r * L.d * grow * 0.85 - rise * (0.6 + L.d);
+        const lr = r * L.s * grow * (1 - cool * 0.35);
+        for (let y = Math.floor(ly - lr); y <= ly + lr; y++)
+          for (let x = Math.floor(lx - lr); x <= lx + lr; x++) {
+            const dx = x + 0.5 - lx, dy = y + 0.5 - ly, d = Math.hypot(dx, dy) / lr;
+            if (d > 1) continue;
+            // Smoke breaks up late: dithered holes eat in from the edges.
+            if (cool > 0.4 && hash2(x, y, f * 5 + 3) < (cool - 0.4) * 1.6 * (0.4 + d)) continue;
+            // Light from the upper left, heat at the centre of the whole cloud.
+            const lit = (-dx - dy) / (lr * 1.4), heat = 1 - Math.hypot(x - c, y - c + rise) / (r * 1.1);
+            const v = heat * 0.75 + lit * 0.35 - cool * 1.1 + (hash2(x >> 1, y >> 1, f) - 0.5) * 0.12;
+            const idx = v > 0.62 ? 0 : v > 0.5 ? 1 : v > 0.38 ? 2 : v > 0.24 ? 3 : v > 0.08 ? 4 : v > -0.12 ? 5 : v > -0.45 ? 6 : 7;
+            p.set(x, y, pal[idx]);
+          }
       }
-    // Debris specks flying outward.
-    for (let i = 0; i < 10; i++) {
-      const a = hash2(i, r, 3) * Math.PI * 2, dist = rad * (0.9 + k * 0.7) * (0.7 + hash2(i, r, 9) * 0.5);
-      p.set(c + Math.cos(a) * dist, c + Math.sin(a) * dist * 0.85, k < 0.6 ? pal[1] : pal[3]);
+      // Shockwave ring in the first third.
+      if (k < 0.4) {
+        const rr = r * (0.6 + k * 2.2);
+        for (let i = 0; i < 160; i++) { const a = (i / 160) * Math.PI * 2; if (hash2(i, f, 7) < 0.2) continue; p.set(c + Math.cos(a) * rr, c + Math.sin(a) * rr * 0.75, k < 0.25 ? pal[1] : pal[3]); }
+      }
     }
-    if (el === "frost" && k > 0.2) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; p.line(c, c, c + Math.cos(a) * rad * 1.1, c + Math.sin(a) * rad, pal[1]); }
-    if (el === "volt" && k < 0.6) for (let i = 0; i < 5; i++) { const a = hash2(i, f, 4) * Math.PI * 2; let x0 = c, y0 = c; for (let s = 0; s < 4; s++) { const x1 = x0 + Math.cos(a + (hash2(s, i, f) - 0.5)) * rad * 0.35, y1 = y0 + Math.sin(a + (hash2(i, s, f) - 0.5)) * rad * 0.35; p.line(x0, y0, x1, y1, pal[0]); x0 = x1; y0 = y1; } }
-    if (el === "toxic" && k > 0.3) for (let i = 0; i < 6; i++) p.disc(c + (hash2(i, f, 1) - 0.5) * rad * 1.6, c + (hash2(f, i, 2) - 0.5) * rad * 1.2, 1 + (i % 2), pal[2]);
+    // Debris streaks with short trails.
+    for (let i = 0; i < 12; i++) {
+      const a = hash2(i, r, 3) * Math.PI * 2, dist = r * (0.4 + k * 1.1) * (0.6 + hash2(i, r, 9) * 0.6);
+      const x1 = c + Math.cos(a) * dist, y1 = c + Math.sin(a) * dist * 0.85 + k * k * r * 0.4;
+      const x0 = c + Math.cos(a) * dist * 0.8, y0 = c + Math.sin(a) * dist * 0.85 * 0.8 + k * k * r * 0.3;
+      if (k > 0.05 && k < 0.85) p.line(x0, y0, x1, y1, k < 0.45 ? pal[2] : pal[5]);
+    }
+    if (el === "frost" && k > 0.15 && k < 0.8) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; p.line(c, c, c + Math.cos(a) * r * 1.05, c + Math.sin(a) * r * 0.9, pal[1]); p.set(c + Math.cos(a) * r * 1.05, c + Math.sin(a) * r * 0.9, pal[0]); }
+    if (el === "volt" && k < 0.65) for (let i = 0; i < 6; i++) { const a = hash2(i, f, 4) * Math.PI * 2; let x0 = c, y0 = c; for (let st = 0; st < 5; st++) { const x1 = x0 + Math.cos(a + (hash2(st, i, f) - 0.5)) * r * 0.3, y1 = y0 + Math.sin(a + (hash2(i, st, f) - 0.5)) * r * 0.3; p.line(x0, y0, x1, y1, st < 2 ? pal[0] : pal[2]); x0 = x1; y0 = y1; } }
+    if (el === "toxic" && k > 0.25) for (let i = 0; i < 8; i++) { p.disc(c + (hash2(i, f, 1) - 0.5) * r * 1.8, c + (hash2(f, i, 2) - 0.5) * r * 1.3 - k * r * 0.3, 1 + (i % 3), i % 2 ? pal[3] : pal[2]); }
+    p.outline(INK_DARK);
     frames.push(p.canvas());
   }
   cache.set(key, frames);
