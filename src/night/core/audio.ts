@@ -150,9 +150,42 @@ export class Sound {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     n.connect(f); f.connect(g); g.connect(this.musicBus()); n.start(t, Math.random() * 0.5); n.stop(t + dur);
   }
+  // Recorded tracks (owner 26.10.: "use this as the song"). The night track loops through the music bus; while a
+  // boss lives the synthesised boss track takes over. Files sit in public/music, loaded relative to the page so
+  // they resolve under the playtest's private path too.
+  private files = new Map<string, AudioBuffer | "loading">();
+  private filePlaying: { name: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private fileTrack(name: string) {
+    const hit = this.files.get(name);
+    if (hit || !this.ctx) return hit === "loading" ? null : hit ?? null;
+    this.files.set(name, "loading");
+    fetch(new URL(`music/${name}.mp3`, document.baseURI)).then((r) => r.arrayBuffer()).then((b) => this.ctx!.decodeAudioData(b))
+      .then((buf) => this.files.set(name, buf)).catch(() => this.files.delete(name));
+    return null;
+  }
+  private playFile(name: string | null) {
+    const c = this.ctx!;
+    if (this.filePlaying && this.filePlaying.name !== name) {
+      const { src, gain } = this.filePlaying;
+      gain.gain.setTargetAtTime(0, c.currentTime, 0.3); src.stop(c.currentTime + 1.5);
+      this.filePlaying = null;
+    }
+    if (!name || this.filePlaying) return;
+    const buf = this.fileTrack(name);
+    if (!buf) return;
+    const src = c.createBufferSource(), gain = c.createGain();
+    src.buffer = buf; src.loop = true;
+    gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(0.75, c.currentTime + 1.2);
+    src.connect(gain); gain.connect(this.master!); src.start();
+    this.filePlaying = { name, src, gain };
+  }
+  stopMusic() { if (this.ctx && this.filePlaying) this.playFile(null); }
   tickMusic() {
-    if (!this.enabled || !this.music || !this.ctx || this.ctx.state !== "running") return;
+    if (!this.enabled || !this.music || !this.ctx || this.ctx.state !== "running") { this.stopMusic(); return; }
     const c = this.ctx;
+    // Night: the recorded song once it has loaded. Boss: the synth boss track.
+    this.playFile(this.bossMode ? null : "night");
+    if (!this.bossMode && this.filePlaying) return;
     if (this.nextBeat < c.currentTime) this.nextBeat = c.currentTime + 0.05;
     while (this.nextBeat < c.currentTime + 0.25) {
       const delay = this.nextBeat - c.currentTime, s = this.beat % 16, bar = Math.floor(this.beat / 16) % 4;

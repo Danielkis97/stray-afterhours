@@ -807,6 +807,7 @@ function frame(now: number) {
     if (run.boss) sound.bossTheme = run.boss.kind;
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
+    sound.stopMusic(); // the run's song ends when you leave the night
     if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
     hub.draw(renderer, dt);
     drawHubMap(now);
