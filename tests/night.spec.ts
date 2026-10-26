@@ -77,13 +77,18 @@ for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "b
   });
 }
 
-test("arcana pick at wave 10 changes rules and replays exactly", async ({ page }) => {
+test("beating a boss offers an arcana that changes rules and replays exactly", async ({ page }) => {
   const errors = await startRun(page, "bear");
   await drive(page, 4);
-  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(9); });
-  await expect(page.locator(".arcana-pick")).toBeVisible();
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); });
+  await page.evaluate(() => (window.__night.run as unknown as { devKillBoss: () => void }).devKillBoss());
+  await expect(page.locator(".arcana-pick")).toBeVisible({ timeout: 8000 });
   const choices = await page.evaluate(() => (window.__night.run as unknown as { arcanaChoices: string[] }).arcanaChoices);
   expect(choices.length).toBe(3);
+  await page.keyboard.press("r");
+  const rerolled = await page.evaluate(() => (window.__night.run as unknown as { arcanaChoices: string[] }).arcanaChoices);
+  expect(rerolled).not.toEqual(choices);
+  choices.splice(0, 3, ...rerolled);
   await page.keyboard.press("1");
   await expect(page.locator(".arcana-pick")).toBeHidden();
   expect(await page.evaluate(() => (window.__night.run as unknown as { arcana: string[] }).arcana)).toEqual([choices[0]]);

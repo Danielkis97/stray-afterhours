@@ -1,4 +1,4 @@
-// Arcana: run-changing rule cards offered at the start of every boss wave (5, 10, 15, ...).
+// Arcana: run-changing rule cards, the reward for beating a boss (every fifth wave).
 // Owner 26.10.: more often and harder choices, so gains and prices are both steep.
 // Every card is a trade-off: a new rule plus a price. Effects live in run.ts hooks.
 export type ArcanaId =

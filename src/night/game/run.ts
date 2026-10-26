@@ -34,7 +34,7 @@ export const CONTENT_VERSION = "ns-0.21.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
-// a server would reject them), 7 arcana pick.
+// a server would reject them), 7 arcana pick, 11 dev boss kill, 12 arcana reroll.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -143,6 +143,7 @@ export class Run {
   goldT = 0;
   choices: Choice[] = [];
   rerolls = 2;
+  arcanaReroll = 0;
   pendingLevels = 0;
   shake = 0;
   hitStop = 0;
@@ -276,8 +277,6 @@ export class Run {
     this.goldT = this.rng.chance(0.4 + this.stats.luck * 0.3) ? this.rng.range(12, 50) : -1;
     // Swarm events from wave 4 on, roughly every other wave.
     this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
-    // Start of every boss wave (5, 10, 15, ...): an Arcana pick.
-    if (i > 0 && (i + 1) % ARCANA_EVERY === 0 && this.arcana.length < ARCANA_IDS.length) this.openArcana();
     // Start of waves 6, 11, 16, ...: offer extraction.
     if (i > 0 && i % 5 === 0) {
       const p = this.spawnPoint(-150);
@@ -551,10 +550,21 @@ export class Run {
     this.arcanaGuard = false;
   }
   openArcana() {
+    this.arcanaReroll = 1;
     this.arcanaChoices = this.rng.shuffle(ARCANA_IDS.filter((a) => !this.has(a))).slice(0, 3);
     this.phase = "arcana";
     this.sound?.play("level");
     this.onEvent("arcana", "");
+  }
+  // Owner 26.10.: one free reroll per arcana pick when all three cards are bad.
+  rerollArcana() {
+    if (this.arcanaReroll <= 0 || this.phase !== "arcana") return false;
+    this.log.events.push([this.tick, 12, 0]);
+    this.arcanaReroll--;
+    const pool = ARCANA_IDS.filter((a) => !this.has(a));
+    const fresh = pool.filter((a) => !this.arcanaChoices.includes(a));
+    this.arcanaChoices = this.rng.shuffle(fresh.length >= 3 ? fresh : pool).slice(0, 3);
+    return true;
   }
   chooseArcana(i: number) {
     const id = this.arcanaChoices[i];
@@ -656,6 +666,8 @@ export class Run {
       this.shake = 1;
       this.hitStop = 0.25;
       if (e === this.boss) { this.boss = null; this.arena = null; }
+      // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
+      if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(1.2, () => { if (this.phase === "play") this.openArcana(); });
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
     }
@@ -682,6 +694,7 @@ export class Run {
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
+  devKillBoss() { this.log.events.push([this.tick, 11, 0]); if (this.boss) { this.boss.hp = 0; this.kill(this.boss); } }
   devSetPassive(id: PassiveId, level: number) {
     const ids = Object.keys(PASSIVES) as PassiveId[];
     this.log.events.push([this.tick, 10, ids.indexOf(id) * 10 + level]);
@@ -1594,6 +1607,8 @@ export class Run {
         else if (type === 6) r.devGrantUlt();
         else if (type === 7) r.chooseArcana(value);
         else if (type === 8) r.devSkipWave(value);
+        else if (type === 11) r.devKillBoss();
+        else if (type === 12) r.rerollArcana();
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }

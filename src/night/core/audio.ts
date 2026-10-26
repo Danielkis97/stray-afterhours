@@ -151,15 +151,15 @@ export class Sound {
     n.connect(f); f.connect(g); g.connect(this.musicBus()); n.start(t, Math.random() * 0.5); n.stop(t + dur);
   }
   // Recorded tracks (owner 26.10.: "use this as the song"). The night track loops through the music bus; while a
-  // boss lives the synthesised boss track takes over. Files sit in public/music, loaded relative to the page so
-  // they resolve under the playtest's private path too.
+  // boss lives the synthesised boss track takes over. Files sit in public/music, loaded from the build's base path
+  // (a page-relative URL broke when the playtest was opened without a trailing slash).
   private files = new Map<string, AudioBuffer | "loading">();
   private filePlaying: { name: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private fileTrack(name: string) {
     const hit = this.files.get(name);
     if (hit || !this.ctx) return hit === "loading" ? null : hit ?? null;
     this.files.set(name, "loading");
-    fetch(new URL(`music/${name}.mp3`, document.baseURI)).then((r) => r.arrayBuffer()).then((b) => this.ctx!.decodeAudioData(b))
+    fetch(`${import.meta.env.BASE_URL}music/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx!.decodeAudioData(b))
       .then((buf) => this.files.set(name, buf)).catch(() => this.files.delete(name));
     return null;
   }

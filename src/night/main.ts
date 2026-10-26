@@ -592,7 +592,8 @@ function openArcana() {
       <span class="key">${i + 1}</span>
     </button>`;
   }).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left) <kbd>R</kbd></button></div></div>`, "arcana");
+  $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
 }
 function pickArcana(i: number) {
@@ -759,7 +760,7 @@ function moveStick(e: PointerEvent) {
 
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
-  if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); return; }
+  if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }

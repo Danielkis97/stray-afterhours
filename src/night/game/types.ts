@@ -33,7 +33,7 @@ export type Enemy = {
   life: number; // seconds alive
   objective?: Objective;
   // inv: seconds of invulnerability (phase change); z: jump height in px; queue: this phase's attack order.
-  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number; waves?: number };
+  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number; waves?: number; air?: number; tx?: number; ty?: number };
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits

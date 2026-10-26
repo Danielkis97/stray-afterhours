@@ -550,13 +550,28 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
   // 3: Belly Flop. Phase 1 variant 1 crouches long (the feint), variant 2 throws two wheels on landing.
   if (e.state === 3) {
     if (e.t > 0) return;
+    // Owner 26.10.: the jump has to be dodgeable. He follows the player only for the first half of the air time,
+    // then the landing spot locks and is marked on the ground; dashing out of the mark avoids the hit.
+    if (b.air === undefined) { b.air = (p2 ? 0.95 : 1.1) * run.rng.range(0.9, 1.1); b.tx = undefined; }
+    const air = -e.t, lockAt = b.air * 0.4;
     b.z = Math.min(140, (b.z ?? 0) + dt * 600);
-    e.x += (run.px - e.x) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
-    e.y += (run.py - e.y) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
-    if (e.t > -run.rng.range(0.75, 1.05)) return;
-    b.z = 0;
-    run.explode(e.x, e.y, 46, hit(0.28), null, true);
-    run.ring(e.x, e.y, 240, 230, hit(0.15), null, "#ffd25c", { hostile: true, width: 7 });
+    if (air < lockAt) {
+      e.x += (run.px - e.x) * Math.min(1, dt * (p2 ? 2.6 : 2));
+      e.y += (run.py - e.y) * Math.min(1, dt * (p2 ? 2.6 : 2));
+      return;
+    }
+    if (b.tx === undefined) {
+      b.tx = run.px; b.ty = run.py;
+      run.telegraphs.push({ x: b.tx, y: b.ty!, r: 46, t: 0, max: b.air - air, color: "#ff5a4a", onDone: () => {} });
+    }
+    const left = Math.max(dt, b.air - air);
+    e.x += (b.tx - e.x) * Math.min(1, dt / left);
+    e.y += (b.ty! - e.y) * Math.min(1, dt / left);
+    if (air < b.air) return;
+    b.z = 0; b.air = undefined;
+    e.x = b.tx; e.y = b.ty!;
+    run.explode(e.x, e.y, 46, hit(0.22), null, true);
+    run.ring(e.x, e.y, 240, 230, hit(0.12), null, "#ffd25c", { hostile: true, width: 7 });
     if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 240, 200, hit(0.15), null, "#ff5a4a", { hostile: true, width: 7 }));
     if (!p2 && b.v === 2) for (const a of [0, Math.PI]) { const r0 = Math.atan2(run.py - e.y, run.px - e.x) + Math.PI / 2 + a; run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(r0) * 240, vy: Math.sin(r0) * 240, r: 13, damage: hit(0.2), el: null, life: 1.6, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: "curve", turn: a ? 1.2 : -1.2 }); }
     run.shake = 1;
