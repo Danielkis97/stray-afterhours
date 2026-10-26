@@ -298,7 +298,6 @@ export class Run {
     e.tier = tier;
     // Owner 26.10.: bosses have to last; three times the old health on top of the wave growth.
     e.max = e.hp = e.hp * 3 * (1 + tier * 1.6);
-    this.onEvent("toast", "THE FIRE CLOSES IN. NO WAY OUT.");
     this.boss = e;
     this.sound?.play("boss");
     this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);

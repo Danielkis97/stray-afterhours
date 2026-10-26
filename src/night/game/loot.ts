@@ -97,7 +97,7 @@ export function recordRun(p: Profile, s: Species, wave: number, score: number, b
 // ---------------------------------------------------------------- unlocks
 export const STARTERS: Species[] = ["cat", "bear"];
 // A chain (owner 26.10.): each Stray is earned by playing an earlier one. Cat and Bear start, Graviton is last.
-// Bosses by wave: 5 Big Cheese, 10 The Dogcatcher, 15 Chairman Fatcat, 20 Sewer King Gnasher.
+// Bosses by wave: 5 Big Cheese, 10 The Dogcatcher, 15 Chairman Fatcat, 20 Gnasher.
 export type Unlock = { goal: string; done: (p: Profile) => boolean; progress: (p: Profile) => string };
 const reach = (s: Species, wave: number) => (p: Profile) => classRecord(p, s).bestWave >= wave;
 const beat = (s: Species, boss: string) => (p: Profile) => classRecord(p, s).bosses.includes(boss);
@@ -111,7 +111,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   robot: { goal: "As Brawler and as Good Boy, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Brawler wave ${classRecord(p, "bull").bestWave}, Good Boy wave ${classRecord(p, "dog").bestWave}` },
   zombie: { goal: "As Clown Bot, defeat Chairman Fatcat (wave 15)", done: beat("robot", "fatcat"), progress: best("robot") },
   human: { goal: "As Grave Shift, reach wave 22", done: reach("zombie", 22), progress: best("zombie") },
-  dragon: { goal: "As Alley Shade, defeat Sewer King Gnasher (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
+  dragon: { goal: "As Alley Shade, defeat Gnasher, the Sewer King (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
   alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");

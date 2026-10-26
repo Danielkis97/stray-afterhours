@@ -4,7 +4,8 @@ import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, type SpeciesId } from "../gfx/species";
 import { foeSprite } from "../gfx/enemies";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite, flameSprite } from "../gfx/fx";
+import { FireRing } from "../gfx/firering";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
@@ -23,6 +24,7 @@ export class RunView {
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private t = 0;
+  private fire = new FireRing();
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
@@ -204,26 +206,12 @@ export class RunView {
       c.globalAlpha = 1;
     }
 
-    // Boss arena: scorched ground with a glowing ember line, a back row of tall flames and a front row of short
-    // ones (offset so they overlap), embers and smoke curling up. The glow is added after lighting, further down.
+    // Boss arena: scorched ground under a simulated pixel fire wall (gfx/firering.ts).
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
-      c.globalAlpha = 0.7; c.strokeStyle = "#1a0806"; c.lineWidth = 22;
+      c.globalAlpha = 0.6; c.strokeStyle = "#1a0806"; c.lineWidth = 16;
       c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
-      c.globalAlpha = 0.9; c.strokeStyle = (Math.floor(this.t * 10) % 2) ? "#ff6a1a" : "#ff8a2a"; c.lineWidth = 2;
-      c.beginPath(); c.arc(cx, cy, rr + 2, 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 1;
-      for (const row of [0, 1]) {
-        const rad = rr + (row ? -5 : 6), n = Math.round((Math.PI * 2 * rad) / (row ? 11 : 15));
-        for (let i = 0; i < n; i++) {
-          const ang = (i / n) * Math.PI * 2 + row * 0.07, fx = Math.round(cx + Math.cos(ang) * rad), fy = Math.round(cy + Math.sin(ang) * rad);
-          if (fx < -30 || fy < -10 || fx > r.w + 30 || fy > r.h + 46) continue;
-          const img = flameSprite(i * 3 + row * 5 + Math.floor(this.t * 12), row === 0);
-          c.drawImage(img, fx - (img.width >> 1), fy - img.height + 4);
-          if (row === 1 && (i + Math.floor(this.t * 6)) % 7 === 0) { const k = (this.t * 1.7 + i * 0.37) % 1; c.fillStyle = k < 0.5 ? "#ffd25c" : "#ff7a2a"; c.fillRect(fx + Math.round(Math.sin(k * 6 + i) * 4), fy - 30 - Math.round(k * 26), 1, 1); }
-          if (row === 0 && i % 9 === 0) { const k = (this.t * 0.5 + i * 0.13) % 1; c.globalAlpha = 0.35 * (1 - k); c.fillStyle = "#2a2028"; c.fillRect(fx - 3 + Math.round(Math.sin(k * 5 + i) * 3), fy - 44 - Math.round(k * 30), 6, 5); c.globalAlpha = 1; }
-        }
-      }
     }
 
     // Y-sorted world.
@@ -418,9 +406,11 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : AMBIENT[run.district] ?? "#5a6290", lights);
 
-    // Arena fire glows: additive heat along the ring after lighting.
+    // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
+      this.fire.update(dt);
+      this.fire.draw(c, cx, cy, rr, r.w, r.h);
       c.globalCompositeOperation = "lighter";
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2, gx = cx + Math.cos(ang) * rr, gy = cy + Math.sin(ang) * rr;

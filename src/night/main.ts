@@ -73,13 +73,13 @@ document.getElementById("app")!.innerHTML = `
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i id="hp"></i></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
-  <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><div class="bar"><i id="boss-hp"></i></div></div>
+  <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="ult-card hidden" id="ult-card"><small id="ult-who"></small><b id="ult-name"></b></div>
-  <div class="boss-card hidden" id="boss-card"><small>BOSS</small><b id="boss-card-name"></b><span id="boss-card-blurb"></span></div>
+  <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame"><i class="fill" id="xp"></i><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
   <div class="toasts" id="toasts"></div>
@@ -406,8 +406,10 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
 function bossCard(name: string) {
   const el = $("boss-card");
   const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
+  $("boss-card-wave").textContent = run ? `BOSS · WAVE ${run.wave + 1}` : "BOSS";
   $("boss-card-name").textContent = name.toUpperCase();
-  $("boss-card-blurb").textContent = def?.blurb ?? "";
+  $("boss-card-title").textContent = def?.title ?? "";
+  $("boss-card-blurb").textContent = "The fire closes in. There is no way out.";
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(bossTimer);
   bossTimer = window.setTimeout(() => el.classList.add("hidden"), 2800);
@@ -474,7 +476,7 @@ function updateHud(now: number) {
   $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
   const boss = run.boss && !run.boss.dead ? run.boss : null;
   $("boss").classList.toggle("hidden", !boss);
-  if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-title").textContent = boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   const obj = run.objectives;
   const count = (k: string) => { const all = obj.filter((o) => o.kind === k), found = all.filter((o) => run!.isRevealed(o.x, o.y)).length; return `${all.filter((o) => o.done).length}/${all.length}${found < all.length ? ` · ${all.length - found}?` : ""}`; };
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;

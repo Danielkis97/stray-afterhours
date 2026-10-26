@@ -14,7 +14,7 @@ Each collection species is one playable character with its own sprite (`src/nigh
 | Dog | Good Boy | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | The Don: wave 15 |
 | Bull | Brawler | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | Mic Drop: beat The Dogcatcher |
 | Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Clown Bot: beat Chairman Fatcat |
-| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Alley Shade: beat Sewer King Gnasher |
+| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Alley Shade: beat Gnasher |
 | Alien | Graviton | Gravity control | Singularity (Twin Wells) | Abduction Beam (Mothership) | Event Horizon | Collapse | Wyrm: wave 40, or 1,000,000 score |
 
 Unlocks form a chain: each Stray is earned with an earlier one (`UNLOCKS` in `src/night/game/loot.ts`, records per Stray in `profile.perClass`). Owning a species as an NFT unlocks it immediately (cosmetic bonus only, never required).

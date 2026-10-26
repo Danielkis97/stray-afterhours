@@ -445,7 +445,7 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
   run.telegraphs.push({ x, y, r, t: 0, max: delay, color, onDone: () => run.explode(x, y, r, dmg, null, true) });
 }
 
-// ---------------------------------------------------------------- Big Cheese, Rat King (wave 5)
+// ---------------------------------------------------------------- Big Cheese, the Rat King (wave 5)
 // Two phases, three attacks each, and every attack has variants picked at random, so no two fights play alike.
 // He adapts: from range he rolls more wheels, up close he flops and bursts more, and he never repeats one attack
 // three times running. Windups vary in length and some attacks are held a beat longer (more often in phase 2,
