@@ -82,6 +82,7 @@ function punch(run: Run, ang: number, range: number, arc: number, dmg: number, k
     if (Math.abs(diff) > arc / 2 + 0.2) return;
     run.dealDamage(e, dmg, null, { knock, kx: dx / (d || 1), ky: dy / (d || 1) - (big ? 0.4 : 0), stun: big ? 0.4 : 0, shieldPierce: 0.6 });
     run.burst(e.x, e.y - e.r, big ? "#ffd25c" : "#ffffff", big ? 6 : 3, big ? 140 : 80, "spark");
+    if (run.particles.length < 880) run.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: big ? 0.28 : 0.16, max: big ? 0.28 : 0.16, color: run.rage > 0.5 ? "#ff5a3a" : "#ffd25c", size: (big ? 20 : 11) + run.rage * 8, kind: "star", angle: Math.random() * 6.28 });
   });
   run.shake = Math.min(1, run.shake + (big ? 0.25 : 0.06));
   if (big) run.hitStop = Math.max(run.hitStop, 0.03);
@@ -122,8 +123,8 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
   const k = heavy ? 1.6 : 1;
   switch (fx) {
     case "fire":
-      P({ kind: "flash", color: "#fff6d0", size: r * 0.9, life: 0.1, max: 0.1 });
-      P({ kind: "flash", size: r * 1.5, life: 0.22, max: 0.22 });
+      P({ kind: "flash", color: "#fff6d0", size: r * 0.6, life: 0.08, max: 0.08 });
+      P({ kind: "flash", size: r * 1.2, life: 0.2, max: 0.2 });
       P({ kind: "ring", size: r * 1.8, life: 0.4, max: 0.4 });
       // No painted smoke cloud here: fire hits burst bright and clean, then leave embers.
       P({ kind: "flash", color: "#ffc23a", size: r * 1.1, life: 0.3, max: 0.3 });
@@ -140,13 +141,14 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
       break;
     case "volt":
     case "cosmic": {
-      P({ kind: "flash", color: "#ffffff", size: r * 1.1, life: 0.12, max: 0.12 });
-      P({ kind: "flash", size: r * 1.6, life: 0.2, max: 0.2 });
-      P({ kind: "ring", color: "#ffffff", size: r * 1.2, life: 0.2, max: 0.2 });
-      P({ kind: "ring", size: r * 2, life: 0.45, max: 0.45 });
+      // Kept small and short: stacked white flashes washed whole crowds out to a blank glare.
+      P({ kind: "flash", color: "#ffffff", size: r * 0.55, life: 0.08, max: 0.08 });
+      P({ kind: "flash", size: r * 1.1, life: 0.16, max: 0.16 });
+      P({ kind: "ring", color: "#ffffff", size: r * 1.1, life: 0.18, max: 0.18 });
+      P({ kind: "ring", size: r * 1.7, life: 0.4, max: 0.4 });
       P({ kind: "boom", y: y - 2, size: r, life: 0.4, max: 0.4, el: "volt" });
       // Lightning forks out of the impact.
-      for (let i = 0; i < (heavy ? 6 : 3); i++) { const a = Math.random() * Math.PI * 2, l = r * (1.2 + Math.random()); run.beams.push({ pts: [{ x, y }, { x: x + Math.cos(a) * l, y: y + Math.sin(a) * l * 0.7 }], life: 0.18, max: 0.18, color: i % 2 ? "#ffffff" : color, width: 1, jag: 6 }); }
+      if (run.beams.length < 60) for (let i = 0; i < (heavy ? 5 : 3); i++) { const a = (i / (heavy ? 5 : 3)) * Math.PI * 2 + Math.random() * 0.8, l = r * (1.1 + Math.random() * 0.8); run.beams.push({ pts: [{ x, y }, { x: x + Math.cos(a) * l, y: y + Math.sin(a) * l * 0.7 }], life: 0.22, max: 0.22, color, width: 1, jag: 5 }); }
       radial(10 * k, 160 + r * 3, { kind: "spark", size: 1, life: 0.3, max: 0.3, color: "#ffffff" });
       if (fx === "cosmic") for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 2, y: y + (Math.random() - 0.5) * r, vy: -30 - Math.random() * 30, kind: "glow", color: i % 2 ? "#ffffff" : "#c39bff", size: 1, life: 0.9, max: 0.9 });
       break;
@@ -545,10 +547,11 @@ export function updateSkills(run: Run, dt: number) {
         if (s.cd > 0) break;
         if (!run.nearest(px, py, 120)) { s.cd = 0.3; break; }
         s.cd = def.cooldown * st.haste;
-        const r = (64 + s.level * 5) * st.area * (evo ? 1.5 : 1);
-        run.zones.push({ kind: "frost", x: run.px, y: run.py, r, dps: dmg, el: "frost", t: 0, life: (3 + s.level * 0.3) * st.duration * (evo ? 2 : 1), tick: 0, hostile: false });
+        // Playtest 26.10.: it covered half the screen and froze everything for ages; now a patch around you.
+        const r = (40 + s.level * 3) * st.area * (evo ? 1.3 : 1);
+        run.zones.push({ kind: "frost", x: run.px, y: run.py, r, dps: dmg, el: "frost", t: 0, life: (2.5 + s.level * 0.2) * st.duration * (evo ? 1.5 : 1), tick: 0, hostile: false });
         impact(run, run.px, run.py, r * 0.5, "ice", evo);
-        if (evo) blast(run, run.px, run.py, r, dmg * 2, "frost", { freeze: 1.2 });
+        if (evo) blast(run, run.px, run.py, r, dmg * 1.5, "frost", { freeze: 0.8 });
         break;
       }
       // ---- Smoker

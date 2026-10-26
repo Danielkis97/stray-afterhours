@@ -6,7 +6,7 @@ import { speciesAtlas, SP_FPS, SP_ONCE, type SpAnim, type SpeciesId } from "../g
 import { foeSprite } from "../gfx/enemies";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
-import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
+import { EXFIL_CHANNEL, EXFIL_RADIUS, PICKUP_LIFE } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -112,15 +112,18 @@ export class RunView {
   // A ring of fire: flame tongues standing around the wave front, licking along it as it spins.
   private fireRing(x: number, y: number, rad: number, a: number, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, P = BREATH_PAL[0];
-    const n = Math.max(10, Math.min(56, Math.round(rad * 0.45))), spin = this.t * 2.2;
-    c.globalCompositeOperation = "lighter"; c.globalAlpha = a * 0.35;
-    c.strokeStyle = "#ff7a1a"; c.lineWidth = big ? 10 : 6;
+    const n = Math.max(14, Math.min(90, Math.round(rad * 0.8))), spin = this.t * 2.2;
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = a * 0.18; c.fillStyle = "#ff7a1a"; c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = a * 0.5; c.strokeStyle = "#ff7a1a"; c.lineWidth = big ? 12 : 8;
+    c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.stroke();
+    c.globalAlpha = a * 0.8; c.strokeStyle = "#ffe08a"; c.lineWidth = 2;
     c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.stroke();
     c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6);
     const stage = a > 0.35 ? 0 : 1;
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + spin, fx = x + Math.cos(th) * rad, fy = y + Math.sin(th) * rad * 0.72;
-      const rr = Math.max(3, Math.round((big ? 8 : 6) * (0.7 + ((i * 37) % 10) / 20) * (0.7 + a * 0.5)));
+      const rr = Math.max(3, Math.round((big ? 9 : 7) * (0.6 + ((i * 37) % 10) / 15) * (0.7 + a * 0.5)));
       const img = tongue(P[stage + 2], P[stage + 1], P[stage + 3], rr, P[6]);
       // Standing flames that lean with the spin, so the wall of fire whirls as it rolls out.
       c.save(); c.translate(Math.round(fx - ox), Math.round(fy - oy)); c.rotate(-Math.PI / 2 + Math.cos(th) * 0.5 + Math.sin(this.t * 14 + i) * 0.2);
@@ -147,12 +150,42 @@ export class RunView {
     for (let k = 0; k < 2; k++) { const a0 = rot * 1.4 + k * Math.PI; c.beginPath(); c.ellipse(x - ox, y - oy, rad * 1.05, rad * 0.35, k ? 0.5 : -0.4, a0, a0 + 1.6); c.stroke(); }
     c.globalAlpha = 1;
   }
+  // A bass wave: thick front, two fading echoes behind it, and music notes riding the front.
+  private bassRing(x: number, y: number, rad: number, a: number, w: number, color: string, big: boolean) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy;
+    const ring = (rr: number, lw: number, al: number, col: string) => { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.ellipse(x - ox, y - oy, rr, rr * 0.72, 0, 0, Math.PI * 2); c.stroke(); };
+    ring(rad, w * (0.6 + a), Math.min(1, a * 1.5), color);
+    ring(rad, Math.max(1, w * 0.25), a, "#ffffff");
+    ring(rad * 0.84, w * 0.5, a * 0.5, color);
+    ring(rad * 0.68, w * 0.3, a * 0.3, color);
+    c.globalCompositeOperation = "source-over";
+    const n = big ? 10 : 6;
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * Math.PI * 2 + this.t * 0.8, nx = Math.round(x - ox + Math.cos(th) * rad), ny = Math.round(y - oy + Math.sin(th) * rad * 0.72 - 4 - Math.sin(this.t * 10 + i) * 2);
+      c.globalAlpha = Math.min(1, a * 2);
+      c.fillStyle = "#1a2a12"; c.fillRect(nx - 3, ny - 1, 5, 4); c.fillRect(nx + 1, ny - 8, 2, 8);
+      c.fillStyle = i % 2 ? "#e8ff9a" : color; c.fillRect(nx - 2, ny, 3, 2); c.fillRect(nx + 1, ny - 7, 1, 7); c.fillRect(nx + 2, ny - 7, 2, 2);
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
+  }
+  // A snow globe: a crisp shaded glass ball with snow inside and a white glint.
+  private globe(x: number, y: number, rad: number) {
+    const c = this.r.ctx, img = pixBall("#9ae8ff", "#e8faff", "#2a5ab0", rad);
+    c.globalAlpha = 1; c.drawImage(img, Math.round(x - this.r.ox - img.width / 2), Math.round(y - this.r.oy - img.height / 2));
+    const glint = pixBall("#ffffff", "#ffffff", "#bfe8ff", Math.max(1, Math.round(rad * 0.3)));
+    c.drawImage(glint, Math.round(x - this.r.ox - rad * 0.45 - glint.width / 2), Math.round(y - this.r.oy - rad * 0.45 - glint.height / 2));
+    c.fillStyle = "#ffffff";
+    for (let i = 0; i < 3; i++) { const a = this.t * 2 + i * 2.1; c.fillRect(Math.round(x - this.r.ox + Math.cos(a) * rad * 0.5), Math.round(y - this.r.oy + Math.sin(a * 1.3) * rad * 0.4), 1, 1); }
+  }
   // A glossy puddle: dark rim, deep and bright water, white glints and a ripple; it wobbles a little.
   private puddle(x: number, y: number, rad: number, fade: number, t: number) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, X = x - ox, Y = y - oy;
     const lobe = (k: number, col: string) => { c.fillStyle = col; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.7, w = 1 + Math.sin(this.t * 2 + i * 1.3) * 0.04; c.beginPath(); c.ellipse(X + Math.cos(a) * rad * 0.28 * k, Y + Math.sin(a) * rad * 0.18 * k, rad * 0.72 * k * w, rad * 0.5 * k * w, 0, 0, Math.PI * 2); c.fill(); } };
-    c.globalAlpha = fade * 0.75; lobe(1.06, "#14285a"); lobe(1, "#2a5ab0"); lobe(0.78, "#3a8ad8");
-    c.globalAlpha = fade * 0.8; c.fillStyle = "#6ac8ff"; c.beginPath(); c.ellipse(X - rad * 0.15, Y - rad * 0.1, rad * 0.4, rad * 0.22, 0, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = fade * 0.55; lobe(1.04, "#2a5ab0"); lobe(1, "#7ac8f0"); lobe(0.78, "#bfe8ff");
+    // Cracks across the ice.
+    c.globalAlpha = fade * 0.7; c.strokeStyle = "#ffffff"; c.lineWidth = 1;
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, l = rad * (0.35 + (i % 3) * 0.15); c.beginPath(); c.moveTo(X + Math.cos(a) * rad * 0.1, Y + Math.sin(a) * rad * 0.07); c.lineTo(X + Math.cos(a + 0.2) * l * 0.6, Y + Math.sin(a + 0.2) * l * 0.42); c.lineTo(X + Math.cos(a) * l, Y + Math.sin(a) * l * 0.7); c.stroke(); }
+    c.globalAlpha = fade * 0.8; c.fillStyle = "#e8faff"; c.beginPath(); c.ellipse(X - rad * 0.15, Y - rad * 0.1, rad * 0.4, rad * 0.22, 0, 0, Math.PI * 2); c.fill();
     c.globalAlpha = fade; c.strokeStyle = "#ffffff"; c.lineWidth = 2; c.lineCap = "round";
     c.beginPath(); c.ellipse(X - rad * 0.2, Y - rad * 0.12, rad * 0.45, rad * 0.25, 0, Math.PI * 1.1, Math.PI * 1.55); c.stroke();
     c.lineWidth = 1; c.beginPath(); c.ellipse(X + rad * 0.25, Y + rad * 0.1, rad * 0.25, rad * 0.14, 0, Math.PI * 0.1, Math.PI * 0.5); c.stroke();
@@ -164,8 +197,8 @@ export class RunView {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, fl = 0.85 + Math.sin(this.t * 60) * 0.15;
     const line = () => { c.beginPath(); c.moveTo(p0.x - ox, p0.y - oy); c.lineTo(p1.x - ox, p1.y - oy); c.stroke(); };
     c.lineCap = "round";
-    c.globalAlpha = a * 0.22; c.strokeStyle = color; c.lineWidth = w * 4.5 * fl; line();
-    c.globalAlpha = a * 0.5; c.lineWidth = w * 2.2 * fl; line();
+    c.globalAlpha = a * 0.12; c.strokeStyle = color; c.lineWidth = w * 3.5 * fl; line();
+    c.globalAlpha = a * 0.4; c.lineWidth = w * 1.8 * fl; line();
     c.globalAlpha = a; c.lineWidth = w * 1.1; line();
     c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(1, w * 0.45 * fl); line();
     for (const p of [p0, p1]) { c.globalAlpha = a * 0.8; c.drawImage(softBlob(color), p.x - ox - w * 3, p.y - oy - w * 3, w * 6, w * 6); c.drawImage(softBlob("#ffffff"), p.x - ox - w, p.y - oy - w, w * 2, w * 2); }
@@ -297,6 +330,7 @@ export class RunView {
         c.globalAlpha = 1;
         continue;
       }
+      if (z.kind === "frost") continue; // the ice sheet is painted in the next pass
       c.globalAlpha = 0.28 * fade;
       c.fillStyle = col;
       ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.7);
@@ -420,6 +454,9 @@ export class RunView {
       }
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
+      // Blinks faster and faster in its last 3 seconds before it vanishes.
+      const left = PICKUP_LIFE - p.age;
+      if (!p.pulled && left < 3 && p.kind !== "key" && p.kind !== "relic" && Math.floor(p.age * (left < 1 ? 16 : 8)) % 2) continue;
       const bob = Math.round(Math.sin(p.age * 5 + p.x) * 1.5);
       const s = p.kind === "xp" ? gem(p.v) : pickupSprite(p.kind === "mat" ? `mat:${p.mat ?? "scrap"}` : p.kind);
       list.push({ y: p.y - 6, draw: () => { c.fillStyle = "#0008"; c.fillRect(X(p.x - 3), Y(p.y + 2), 6, 1); c.drawImage(s, X(p.x - s.width / 2), Y(p.y - s.height + bob)); } });
@@ -461,6 +498,8 @@ export class RunView {
         c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -img.width / 2, -img.height / 2); c.restore();
         continue;
       }
+      if (s.kind === "bolt" && s.el === "volt" && !s.hostile) { this.comet(s.x, s.y, s.vx, s.vy, Math.min(6, 2 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1 : 0)), s.t, 2); continue; }
+      if (s.kind === "soul") { this.comet(s.x, s.y, s.vx || 0.01, s.vy, 3 + (s.evo ? 1.5 : 0), s.t, 3); continue; }
       if (s.kind === "orb") { this.comet(s.x, s.y, s.vx, s.vy, 3.5 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1.5 : 0), s.t, s.evo ? 4 : 0); continue; }
       if (s.kind === "seed" || s.kind === "wave") {
         const img = s.kind === "seed" ? seed() : bladeWave();
@@ -478,6 +517,13 @@ export class RunView {
         c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 2.2, 0, Math.PI * 2); c.fill();
         c.globalAlpha = 0.6; c.fillStyle = "#ffffff";
         c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 0.8, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+      }
+      if (s.kind === "knife" && !s.hostile) {
+        c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+        c.globalAlpha = 0.45; c.strokeStyle = "#8a2ad8"; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(X(s.x - s.vx * 0.06), Y(s.y - s.vy * 0.06)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        c.globalAlpha = 0.8; c.strokeStyle = "#e8d8ff"; c.lineWidth = 1; c.stroke();
         c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       }
       const img = shotSprite(s.kind);
@@ -502,7 +548,7 @@ export class RunView {
       c.restore();
     }
     for (const sk of run.skills) {
-      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) { const img = shotSprite("snow"), k = 1 + sk.level * 0.14 + (sk.evo ? 0.4 : 0); c.drawImage(img, X(sk.data[i] - 5 * k), Y(sk.data[i + 1] - 5 * k), 10 * k, 10 * k); }
+      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) this.globe(sk.data[i], sk.data[i + 1], Math.round(4 + sk.level * 0.6 + (sk.evo ? 2 : 0)));
       if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
       if (sk.level >= 7 && this.showPlayer) {
         // Ascended: a slow golden halo under the player.
@@ -538,7 +584,7 @@ export class RunView {
         c.fillStyle = "#5a5a66"; c.fillRect(sx - 4, sy - 11, 8, 8); c.fillRect(sx - 2, sy - 17, 4, 4);
         c.fillStyle = "#8cf05a"; c.fillRect(sx - 2, sy - 9, 4, 4);
       }
-      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); const img = shotSprite("snow"); c.drawImage(img, X(sk.data[i] - 11), Y(sk.data[i + 1] - 11), 22, 22); }
+      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); this.globe(sk.data[i], sk.data[i + 1], 10); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
       if (sk.id === "coldshoulder" && sk.data[0]) {
@@ -619,6 +665,7 @@ export class RunView {
     c.globalCompositeOperation = "lighter";
     for (const g of run.rings) {
       const a = Math.max(0, 1 - g.r / g.max);
+      if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
       if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "lighter"; continue; }
       c.globalAlpha = Math.min(1, a * 1.4);
       c.strokeStyle = g.color;
@@ -668,7 +715,8 @@ export class RunView {
       c.fillStyle = p.color;
       for (let g = 2; g >= 1; g--) { c.globalAlpha = life * 0.22 * g; crescent(a0 - 0.22 * g, a0 + sweep - 0.22 * g); }
       c.globalAlpha = Math.min(1, life * 2.2);
-      crescent(a0, a0 + sweep);
+      c.strokeStyle = "#1a1830"; c.lineWidth = 2; c.lineJoin = "round";
+      crescent(a0, a0 + sweep); c.stroke();
       c.strokeStyle = "#ffffff";
       c.lineWidth = Math.max(1.5, p.size * 0.05);
       c.lineCap = "round";
@@ -688,6 +736,17 @@ export class RunView {
       c.strokeStyle = "#ffffff"; c.lineWidth = 1;
       c.stroke();
     }
+    c.globalCompositeOperation = "source-over";
+    for (const p of run.particles) {
+      if (p.kind !== "star" || !r.onScreen(p.x, p.y, 40)) continue;
+      const life = p.life / p.max, k = 1 - life, R = p.size * (0.7 + Math.min(1, k * 5) * 0.5);
+      const star = (rad: number, inner: number) => { c.beginPath(); for (let i = 0; i < 16; i++) { const a = p.angle! + (i / 16) * Math.PI * 2, d = i % 2 ? rad * inner : rad * (i % 4 ? 0.8 : 1); c.lineTo(X(p.x) + Math.cos(a) * d, Y(p.y) + Math.sin(a) * d * 0.85); } c.closePath(); };
+      c.globalAlpha = Math.min(1, life * 2.5);
+      c.fillStyle = "#1a1418"; star(R + 2, 0.5); c.fill();
+      c.fillStyle = p.color; star(R, 0.48); c.fill();
+      c.fillStyle = "#ffffff"; star(R * 0.5, 0.5); c.fill();
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
       // Jagged beams are re-zigzagged every frame so lightning crackles.
@@ -719,7 +778,7 @@ export class RunView {
     for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut" || p.kind === "star") continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring") {

@@ -1,6 +1,8 @@
 import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
 import type { Run } from "./run";
 import type { Enemy, Shot } from "./types";
+import { runBoss } from "./bosses";
+import { BOSSES } from "./bossdefs";
 
 const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin" | "feather" | "dart" | "sniper", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
   run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
@@ -416,10 +418,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       contact();
       break;
     }
-    case "gatorking": bossGatorKing(run, e, dt, dist, speed); break;
     case "ratking": bossRatKing(run, e, dt, dist, speed); break;
-    case "dogcatcher": bossDogcatcher(run, e, dt, dist, speed); break;
-    case "fatcat": bossFatcat(run, e, dt, dist, speed); break;
     case "lookout": {
       e.tell = e.cd < 0.4 && dist < 210;
       if (e.cd <= 0 && dist < 210) {
@@ -437,6 +436,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       break;
     }
     default:
+      if (e.def.boss && BOSSES[e.kind]) runBoss(run, e, dt, dist, speed, BOSSES[e.kind]!);
       break;
   }
 }
@@ -494,7 +494,8 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
           run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: full ? 460 : 110, w: 30 } });
         }
       }
-      if (e.state === 3) { b.pattern = p2 ? (b.v === 3 ? 2 : 3) : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
+      // Playtest 26.10.: three leaps in a row could not be dodged; phase two chains two, with a real pause between.
+      if (e.state === 3) { b.pattern = p2 ? 2 : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
     }
     return;
   }
@@ -554,7 +555,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     // Owner 26.10.: the jump has to be dodgeable. He follows the player only for the first half of the air time,
     // then the landing spot locks and is marked on the ground; dashing out of the mark avoids the hit.
     if (b.air === undefined) { b.air = (p2 ? 0.95 : 1.1) * run.rng.range(0.9, 1.1); b.tx = undefined; }
-    const air = -e.t, lockAt = b.air * 0.4;
+    const air = -e.t, lockAt = b.air * 0.35;
     b.z = Math.min(140, (b.z ?? 0) + dt * 600);
     if (air < lockAt) {
       e.x += (run.px - e.x) * Math.min(1, dt * (p2 ? 2.6 : 2));
@@ -573,145 +574,13 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     e.x = b.tx; e.y = b.ty!;
     run.explode(e.x, e.y, 46, hit(0.22), null, true);
     // Owner 26.10.: a good dash has to get out: smaller and slower than a dash, so dashing away outruns it.
-    run.ring(e.x, e.y, 150, 175, hit(0.12), null, "#ffd25c", { hostile: true, width: 5 });
-    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 150, 165, hit(0.15), null, "#ff5a4a", { hostile: true, width: 5 }));
+    // Only the last landing of a chain sends the shockwave.
+    if (b.pattern === 1) run.ring(e.x, e.y, 150, 175, hit(0.12), null, p2 ? "#ff5a4a" : "#ffd25c", { hostile: true, width: 5 });
     if (!p2 && b.v === 2) for (const a of [0, Math.PI]) { const r0 = Math.atan2(run.py - e.y, run.px - e.x) + Math.PI / 2 + a; run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(r0) * 240, vy: Math.sin(r0) * 240, r: 13, damage: hit(0.2), el: null, life: 1.6, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: "curve", turn: a ? 1.2 : -1.2 }); }
     run.shake = 1;
     b.pattern--;
-    if (b.pattern > 0) { e.t = run.rng.range(0.4, 0.65); return; }
+    if (b.pattern > 0) { e.t = run.rng.range(0.75, 1); return; }
     e.state = 0; e.cd = (p2 ? 1.4 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
-  }
-}
-
-function bossDogcatcher(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
-  const b = e.boss!;
-  e.t -= dt;
-  if (e.state === 0) {
-    if (dist > 100) moveToward(run, e, run.px, run.py, speed, dt); else moveToward(run, e, run.px, run.py, speed * 0.3, dt);
-    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
-    if (e.cd <= 0) {
-      b.pattern = (b.pattern + 1) % 3;
-      e.state = 1 + b.pattern; e.t = 0.7; e.tell = true;
-    }
-  } else if (e.state === 1) {
-    // Net volley.
-    if (e.t <= 0) {
-      const base = Math.atan2(run.py - 10 - (e.y - 30), run.px - e.x);
-      for (let i = -2; i <= 2; i++) enemyShot(run, "net", e.x, e.y - 30, Math.cos(base + i * 0.22), Math.sin(base + i * 0.22), 150, 0, 7);
-      e.state = 0; e.cd = 2.4; e.tell = false;
-    }
-  } else if (e.state === 2) {
-    // Cage: a ring of slams around the player.
-    if (e.t <= 0) {
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; slam(run, run.px + Math.cos(a) * 60, run.py + Math.sin(a) * 45, 22, e.def.damage, 1.1, "#ffd25c"); }
-      slam(run, run.px, run.py, 26, e.def.damage, 1.6, "#ff5a4a");
-      e.state = 0; e.cd = 3; e.tell = false;
-    }
-  } else {
-    if (e.t <= 0) {
-      for (let i = 0; i < 4; i++) run.addEnemy(i % 2 ? "drone" : "hound", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
-      e.state = 0; e.cd = 3.2; e.tell = false;
-    }
-  }
-}
-
-function bossFatcat(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
-  const b = e.boss!;
-  e.t -= dt;
-  const phase2 = e.hp < e.max * 0.5;
-  if (phase2 && b.phase === 0) { b.phase = 1; run.onEvent("toast", "CHAIRMAN FATCAT GOES ALL IN"); }
-  if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed * (phase2 ? 1.3 : 1), dt);
-    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
-    if (e.cd <= 0) { b.pattern = (b.pattern + 1) % 4; e.state = 1 + b.pattern; e.t = 0.6; e.tell = true; e.dx = 0; }
-  } else if (e.state === 1) {
-    // Coin spiral.
-    if (e.t <= 0) {
-      e.dx += dt;
-      if (Math.floor(e.dx * 14) !== Math.floor((e.dx - dt) * 14)) {
-        const arms = phase2 ? 5 : 3;
-        for (let i = 0; i < arms; i++) { const a = e.dx * 3 + (i / arms) * Math.PI * 2; enemyShot(run, "coin", e.x, e.y - 40, Math.cos(a), Math.sin(a), 95, e.def.damage * 0.5, 5); }
-      }
-      if (e.dx > 2.2) { e.state = 0; e.cd = 2; e.tell = false; }
-    }
-  } else if (e.state === 2) {
-    // Money rain slams.
-    if (e.t <= 0) {
-      for (let i = 0; i < (phase2 ? 12 : 8); i++) slam(run, run.px + run.rng.range(-110, 110), run.py + run.rng.range(-80, 80), 26, e.def.damage, 0.8 + run.rng.range(0, 0.7), "#ffd25c");
-      e.state = 0; e.cd = 2.4; e.tell = false;
-    }
-  } else if (e.state === 3) {
-    // Goons.
-    if (e.t <= 0) {
-      for (let i = 0; i < 4; i++) run.addEnemy(run.rng.pick(["bruiser", "catcher", "hound", "slinger"]), e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40), { shield: run.rng.pick(run.affinity) });
-      e.state = 0; e.cd = 3; e.tell = false;
-    }
-  } else {
-    // Golden laser sweep: line telegraph then a beam.
-    if (e.dx === 0) {
-      e.dx = 0.0001;
-      e.dy = Math.atan2(run.py - e.y, run.px - e.x);
-      run.telegraphs.push({ x: e.x, y: e.y - 30, r: 8, t: 0, max: 0.9, color: "#ffd25c", line: { dx: Math.cos(e.dy), dy: Math.sin(e.dy), len: 320, w: 20 } });
-    }
-    if (e.t <= -0.3) {
-      const ux = Math.cos(e.dy), uy = Math.sin(e.dy);
-      run.beams.push({ pts: [{ x: e.x, y: e.y - 30 }, { x: e.x + ux * 320, y: e.y - 30 + uy * 320 }], life: 0.35, max: 0.35, color: "#ffd25c", width: 10 });
-      const rx = run.px - e.x, ry = run.py - 10 - (e.y - 30), along = rx * ux + ry * uy;
-      if (along > 0 && along < 320 && Math.abs(rx * uy - ry * ux) < 14) run.hurtPlayer(e.def.damage * 1.4, e);
-      run.shake = 0.7;
-      e.state = 0; e.cd = 2.2; e.tell = false;
-    }
-  }
-}
-
-function bossGatorKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
-  const b = e.boss!;
-  e.t -= dt;
-  const rage = e.hp < e.max * 0.5;
-  if (rage && b.phase === 0) { b.phase = 1; run.onEvent("toast", "THE SEWER KING IS FLOODING THE STREETS"); }
-  if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed, dt);
-    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
-    if (e.cd <= 0) { b.pattern = (b.pattern + 1) % 4; e.state = 1 + b.pattern; e.t = 0.6; e.tell = true; e.dx = 0; }
-  } else if (e.state === 1) {
-    // Submerge and erupt under the player three times.
-    if (e.t <= 0) {
-      e.dx += 1;
-      e.x = run.px + run.rng.range(-20, 20); e.y = run.py + run.rng.range(-14, 14);
-      slam(run, e.x, e.y, 46, e.def.damage, 0.9, "#6ad8a0");
-      e.t = 1.1;
-      if (e.dx >= (rage ? 4 : 3)) { e.state = 0; e.cd = 2.2; e.tell = false; }
-    }
-  } else if (e.state === 2) {
-    // Tail sweeps in a fan.
-    if (e.t <= 0) {
-      const base = Math.atan2(run.py - e.y, run.px - e.x);
-      for (let i = -2; i <= 2; i++) {
-        const a = base + i * 0.45, len = 240;
-        run.telegraphs.push({ x: e.x, y: e.y, r: 8, t: 0, max: 0.9, color: "#6ad8a0", line: { dx: Math.cos(a), dy: Math.sin(a), len, w: 24 }, onDone: () => {
-          const ux = Math.cos(a), uy = Math.sin(a), rx = run.px - e.x, ry = run.py - e.y, along = rx * ux + ry * uy;
-          if (along > 0 && along < len && Math.abs(rx * uy - ry * ux) < 14) run.hurtPlayer(e.def.damage, e);
-          run.beams.push({ pts: [{ x: e.x, y: e.y }, { x: e.x + ux * len, y: e.y + uy * len }], life: 0.25, max: 0.25, color: "#6ad8a0", width: 8 });
-        } });
-      }
-      e.state = 0; e.cd = 2.6; e.tell = false;
-    }
-  } else if (e.state === 3) {
-    if (e.t <= 0) {
-      for (let i = 0; i < (rage ? 2 : 1); i++) run.addEnemy("gator", e.x + run.rng.range(-50, 50), e.y + run.rng.range(-40, 40));
-      for (let i = 0; i < 2; i++) run.addEnemy("plaguerat", e.x + run.rng.range(-40, 40), e.y + run.rng.range(-30, 30));
-      e.state = 0; e.cd = 3; e.tell = false;
-    }
-  } else {
-    // Sewer wave: expanding rings of spit.
-    if (e.t <= 0) {
-      e.dx += dt;
-      if (Math.floor(e.dx * 3) !== Math.floor((e.dx - dt) * 3)) {
-        const n = rage ? 22 : 16, off = e.dx;
-        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off; enemyShot(run, "spit", e.x, e.y - 20, Math.cos(a), Math.sin(a), 90, e.def.damage * 0.5, 5); }
-      }
-      if (e.dx > 1.4) { e.state = 0; e.cd = 2.4; e.tell = false; }
-    }
   }
 }
 

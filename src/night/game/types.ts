@@ -34,7 +34,8 @@ export type Enemy = {
   life: number; // seconds alive
   objective?: Objective;
   // inv: seconds of invulnerability (phase change); z: jump height in px; queue: this phase's attack order.
-  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number; waves?: number; air?: number; tx?: number; ty?: number };
+  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number; waves?: number; air?: number; tx?: number; ty?: number;
+    mk?: number; ma?: number; mt?: number; mspd?: number; mdmg?: number; mhit?: boolean };
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
@@ -102,7 +103,7 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut";
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "star";
   angle?: number;
   arc?: number;
   el?: string;

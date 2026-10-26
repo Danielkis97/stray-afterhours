@@ -164,9 +164,9 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   theoffer: { id: "theoffer", name: "The Offer", element: "frost", cooldown: 5, damage: 40, icon: 54, only: ["bunny"], shieldPierce: 0.5,
     describe: (n) => `Freeze the toughest enemy nearby in a block of ice; it shatters a moment later for ${lv(n, 40, 13)} damage around it.`,
     evo: { name: "Can't Refuse", text: "Three blocks at once, and each shatter freezes its neighbours." } },
-  icerink: { id: "icerink", name: "Ice Rink", element: "frost", cooldown: 7, damage: 6, icon: 5, only: ["bunny"],
-    describe: (n) => `Flood the street around you with ice for ${(3 + n * 0.3).toFixed(1)}s: ${lv(n, 6, 2)} frost damage per tick, enemies slip and slow.`,
-    evo: { name: "Frozen Lake", text: "Half again as wide, twice as long, and it opens with a freezing burst." } },
+  icerink: { id: "icerink", name: "Ice Rink", element: "frost", cooldown: 8, damage: 6, icon: 5, only: ["bunny"],
+    describe: (n) => `Freeze the street around you for ${(2.5 + n * 0.2).toFixed(1)}s: ${lv(n, 6, 2)} frost damage per tick, enemies slip and slow.`,
+    evo: { name: "Frozen Lake", text: "A wider, longer patch that opens with a short freezing burst." } },
   // Smoker: hellfire.
   brimstone: { id: "brimstone", name: "Brimstone Rain", element: "fire", cooldown: 5, damage: 22, icon: 55, only: ["devil"],
     describe: (n) => `Call ${3 + Math.floor(n / 2)} burning stones down on the crowd for ${lv(n, 22, 7)} damage each.`,
@@ -351,7 +351,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
   | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat"
-  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "lookout" | "mortar" | "radio" | "stash";
+  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "lookout" | "mortar" | "radio" | "stash";
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
   flying?: boolean; boss?: boolean; structure?: boolean; phasing?: boolean;
@@ -387,15 +387,22 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   mimic: { kind: "mimic", name: "Bin Mimic", hp: 150, speed: 80, damage: 20, radius: 9, xp: 12, mass: 4, from: 18, weight: 0.3, blurb: "That trash can has teeth." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
   ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 1000, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
-  dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, Night Shift", hp: 6200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
-  fatcat: { kind: "fatcat", name: "Chairman Fatcat", title: "Owner of the Night", hp: 16000, speed: 30, damage: 32, radius: 26, xp: 400, boss: true, mass: 60 },
-  gatorking: { kind: "gatorking", name: "Gnasher", title: "The Sewer King", hp: 30000, speed: 40, damage: 36, radius: 26, xp: 600, boss: true, mass: 60 },
+  dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, Night Shift", hp: 2200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
+  fatcat: { kind: "fatcat", name: "Chairman Fatcat", title: "Owner of the Night", hp: 4500, speed: 30, damage: 32, radius: 26, xp: 400, boss: true, mass: 60 },
+  gatorking: { kind: "gatorking", name: "Gnasher", title: "The Sewer King", hp: 8000, speed: 40, damage: 36, radius: 26, xp: 600, boss: true, mass: 60 },
+  // Owner 26.10.: a boss every five waves up to wave 50, each its own.
+  pigeonqueen: { kind: "pigeonqueen", name: "Duchess Coo", title: "Queen of the Rooftops", hp: 11000, speed: 50, damage: 36, radius: 26, xp: 700, boss: true, flying: true, mass: 50 },
+  silverback: { kind: "silverback", name: "Sergeant Silverback", title: "Riot Squad", hp: 14000, speed: 40, damage: 40, radius: 30, xp: 800, boss: true, mass: 80 },
+  madamenine: { kind: "madamenine", name: "Madame Nine", title: "The Ghost Cat", hp: 17000, speed: 46, damage: 40, radius: 24, xp: 900, boss: true, mass: 50 },
+  scrapjaw: { kind: "scrapjaw", name: "Scrapjaw", title: "Junkyard Titan", hp: 20000, speed: 32, damage: 44, radius: 32, xp: 1000, boss: true, mass: 100 },
+  mothmother: { kind: "mothmother", name: "Mother Moth", title: "The Lamp Eater", hp: 23000, speed: 44, damage: 44, radius: 28, xp: 1100, boss: true, flying: true, mass: 60 },
+  landlord: { kind: "landlord", name: "The Landlord", title: "Owner of the City", hp: 27000, speed: 36, damage: 50, radius: 30, xp: 1500, boss: true, mass: 120 },
   lookout: { kind: "lookout", name: "Lookout Tower", hp: 420, speed: 0, damage: 10, radius: 12, xp: 15, structure: true, mass: 999 },
   mortar: { kind: "mortar", name: "Mortar Rig", hp: 520, speed: 0, damage: 20, radius: 12, xp: 15, structure: true, mass: 999 },
   radio: { kind: "radio", name: "Pirate Radio", hp: 900, speed: 0, damage: 0, radius: 12, xp: 30, structure: true, mass: 999 },
   stash: { kind: "stash", name: "Gang Stash", hp: 700, speed: 0, damage: 0, radius: 14, xp: 25, structure: true, mass: 999 },
 };
-export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gatorking"];
+export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord"];
 
 // ---------------------------------------------------------------- waves
 // Endless: every wave unlocks new enemies, raises density and every fifth wave brings a boss.

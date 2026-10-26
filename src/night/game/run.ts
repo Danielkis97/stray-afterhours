@@ -30,11 +30,11 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.25.2";
+export const CONTENT_VERSION = "ns-0.27.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
-// a server would reject them), 7 arcana pick, 11 dev boss kill, 12 arcana reroll.
+// a server would reject them), 7 arcana pick, 11 dev boss kill, 12 arcana reroll, 13 dev boss to phase two.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
@@ -59,7 +59,14 @@ const BOSS_MINIONS: Partial<Record<EnemyKind, { kinds: EnemyKind[]; flow: number
   dogcatcher: { kinds: ["hound", "chihuahua"], flow: 0.25, burst: 5 },
   fatcat: { kinds: ["officer", "bandit"], flow: 0.25, burst: 4 },
   gatorking: { kinds: ["gator", "roach"], flow: 0.25, burst: 5 },
+  pigeonqueen: { kinds: ["pigeon", "seagull"], flow: 0.25, burst: 5 },
+  silverback: { kinds: ["officer", "k9"], flow: 0.2, burst: 4 },
+  madamenine: { kinds: ["wisp", "ghostcat"], flow: 0.2, burst: 4 },
+  scrapjaw: { kinds: ["drone", "rat"], flow: 0.2, burst: 4 },
+  mothmother: { kinds: ["moth"], flow: 0.3, burst: 6 },
+  landlord: { kinds: ["officer", "bruiser", "bandit"], flow: 0.2, burst: 4 },
 };
+export const PICKUP_LIFE = 15; // seconds an uncollected pickup lies on the street
 export const ARENA_R = 300; // largest boss fire ring radius in world px; smaller where walls are near
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
@@ -487,7 +494,7 @@ export class Run {
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
-    if (e.kind === "ratking" && (e.boss?.phase ?? 0) > 0) dmg *= 0.75; // a harder second phase
+    if (e.def.boss && (e.boss?.phase ?? 0) > 0) dmg *= 0.75; // a harder second phase
     if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
     if (e.shield) {
       const match = el === e.shield.el;
@@ -700,6 +707,7 @@ export class Run {
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
   devKillBoss() { this.log.events.push([this.tick, 11, 0]); if (this.boss) { this.boss.hp = 0; this.kill(this.boss); } }
+  devBossPhase() { this.log.events.push([this.tick, 13, 0]); if (this.boss) this.boss.hp = this.boss.max * 0.45; }
   devSetPassive(id: PassiveId, level: number) {
     const ids = Object.keys(PASSIVES) as PassiveId[];
     this.log.events.push([this.tick, 10, ids.indexOf(id) * 10 + level]);
@@ -977,8 +985,8 @@ export class Run {
     const col = el ? ELEMENT_COLOR[el] : "#ffd8a0";
     // Owner 26.10.: Tollan-style, bigger and punchier: a white core, a coloured flash and a second, wider shockwave.
     if (this.particles.length < 900) {
-      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.1, max: 0.1, color: "#ffffff", size: r * 0.8, kind: "flash" });
-      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: col, size: r * 1.4, kind: "flash" });
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#ffffff", size: r * 0.5, kind: "flash" });
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: col, size: r * 1.1, kind: "flash" });
       this.particles.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, color: col, size: r * 1.7, kind: "ring" });
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.random() * 0.6, sp = 100 + r * 3 * Math.random(); this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, life: 0.35, max: 0.35, color: i % 2 ? "#ffffff" : col, size: 1 + (i % 2), kind: "spark" }); }
     }
@@ -1183,7 +1191,7 @@ export class Run {
         s.vy += ((dy / d) * sp - s.vy) * Math.min(1, dt * 5);
         if (Math.random() < 0.7) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#ffb04a", size: 2, kind: "ember" });
       }
-      if (s.kind === "wheel") this.wheelPath(s, dt);
+      if (s.wmode) this.wheelPath(s, dt);
       if (s.kind === "orb") {
         // Hellfire orbs drift up, then dive at their target with a wobble.
         if (!s.target || s.target.dead) s.target = this.nearest(s.x, s.y, 260, undefined, true);
@@ -1569,6 +1577,8 @@ export class Run {
     const range = this.stats.pickup;
     for (const p of this.pickups) {
       p.age += dt;
+      // Owner 26.10.: anything left lying for 15 s is gone (it blinks for the last 3 s). Keys and relics stay.
+      if (!p.pulled && p.age > PICKUP_LIFE && p.kind !== "key" && p.kind !== "relic") { p.age = -999; continue; }
       if (!p.pulled) {
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.vx *= 0.9; p.vy = p.vy * 0.9 + 0;
@@ -1653,6 +1663,7 @@ export class Run {
         else if (type === 8) r.devSkipWave(value);
         else if (type === 11) r.devKillBoss();
         else if (type === 12) r.rerollArcana();
+        else if (type === 13) r.devBossPhase();
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }

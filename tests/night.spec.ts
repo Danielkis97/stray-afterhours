@@ -529,3 +529,19 @@ for (const [cls, ids] of OWN) {
     expect(errors).toEqual([]);
   });
 }
+
+// Owner 26.10.: a boss every five waves to wave 50. Each one fights through both phases and replays exactly.
+for (const [wave, kind] of [[9, "dogcatcher"], [14, "fatcat"], [19, "gatorking"], [24, "pigeonqueen"], [29, "silverback"], [34, "madamenine"], [39, "scrapjaw"], [44, "mothmother"], [49, "landlord"]] as const) {
+  test(`boss of wave ${wave + 1} (${kind}) fights both phases and replays exactly`, async ({ page }) => {
+    const errors = await startRun(page, "bull");
+    await drive(page, 2);
+    const spawned = await page.evaluate((w) => { const r = window.__night.run as unknown as { phase: string; devSkipWave: (i: number) => void; boss: { kind: string } | null }; r.phase = "play"; r.devSkipWave(w); return r.boss?.kind; }, wave);
+    expect(spawned).toBe(kind);
+    await drive(page, 6);
+    await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devBossPhase: () => void }; if (r.phase !== "play") r.phase = "play"; r.devBossPhase(); });
+    await drive(page, 7);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

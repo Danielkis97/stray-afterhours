@@ -8,6 +8,15 @@ const cache = new Map<string, FoeSprite>();
 type Paint = (p: Pix, f: number, tell: boolean, v?: number) => void; // v: variant, e.g. a boss's second phase
 type Spec = { w: number; h: number; frames: number; paint: Paint };
 
+// Six-tone shaded volume, lit from the upper left, with a little texture: the bosses' painted look.
+const vol = (p: Pix, cx: number, cy: number, rx: number, ry: number, pal: string[], tex = 5) => {
+  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = dx * dx + dy * dy;
+    if (d > 1) continue;
+    const lit = -dx * 0.6 - dy * 0.75 - d * 0.35 + ((x * 7 + y * 3) % tex === 0 ? 0.12 : 0);
+    p.set(x, y, pal[Math.max(0, Math.min(pal.length - 1, Math.round(2.4 + lit * 2.6)))]);
+  }
+};
 const eye = (p: Pix, x: number, y: number, tell: boolean, c = "#ff5a4a") => { p.set(x, y, tell ? "#fff0a0" : c); };
 
 const SPECS: Record<EnemyKind, Spec> = {
@@ -364,6 +373,164 @@ const SPECS: Record<EnemyKind, Spec> = {
     p.hline(56, 16 + bob + tilt, 21, "#c08a20"); p.disc(66, 12 + bob, 2, "#ff3a6a"); p.set(60, 12 + bob + tilt, "#5af0ff"); p.set(72, 11 + bob, "#5af0ff");
     if (rage) { p.line(64, 2 + bob, 68, 14 + bob, "#7a4a10"); p.line(68, 14 + bob, 66, 16 + bob, "#7a4a10"); }
     if (t) for (let i = 0; i < 8; i++) p.set(40 + i * 8, 4 + (i % 2) * 4, "#fff0a0");
+  } },
+  // Wave 25. Duchess Coo, Queen of the Rooftops: a huge pigeon in a feather boa with a tiara and pearls.
+  // Phase two: feathers ruffled out, eyes blazing, the tiara crooked.
+  pigeonqueen: { w: 104, h: 92, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, flap = f % 2 ? -6 : 4, bob = f % 2;
+    const G = ["#2a2838", "#3e3c52", "#55536e", "#706e8c", "#8e8caa", "#b0aec8"];
+    const IR = ["#1a3a3a", "#1e5a52", "#2a8a6a", "#4ab88a", "#8ae8b0", "#c8ffe0"];
+    // Wings, spread wide; ragged in phase two.
+    for (const side of [-1, 1]) {
+      const bx = 52 + side * 18;
+      for (let i = 0; i < 6; i++) { const x = bx + side * (10 + i * 6), y = 40 + flap + i * 3; p.poly([[bx, 44 + bob], [x, y - 12 + (rage && i % 2 ? 4 : 0)], [x + side * 4, y + 6]], G[1 + (i % 3)]); p.line(bx, 46 + bob, x + side * 2, y - 4, G[5]); }
+    }
+    vol(p, 52, 62 + bob, 22, 24, G);
+    vol(p, 52, 46 + bob, 16, 12, IR); // the iridescent throat
+    p.ellipse(52, 74 + bob, 12, 8, "#b8b6cc");
+    // Feather boa and pearls.
+    for (let x = 34; x < 72; x += 3) p.disc(x, 52 + bob + Math.round(Math.sin(x) * 1.5), 3, (x / 3) % 2 ? "#ff7ab8" : "#ffa8d0");
+    for (let x = 40; x < 66; x += 3) p.disc(x, 58 + bob + Math.round(Math.abs(x - 53) / 5), 1, "#f8f4ec");
+    // Head with beak and cere.
+    vol(p, 52, 26 + bob, 13, 12, G);
+    p.poly([[60, 28 + bob], [72, 31 + bob], [60, 34 + bob]], "#e8a040"); p.line(60, 31 + bob, 70, 31 + bob, "#a86a20");
+    p.ellipse(60, 26 + bob, 3, 2, "#f0ecf4");
+    p.disc(55, 22 + bob, rage ? 4 : 3, "#ff8a1a"); p.disc(55, 22 + bob, rage ? 2 : 1, t || rage ? "#fff0a0" : "#16121f"); p.set(56, 21 + bob, "#ffffff");
+    // Feet.
+    for (const x of [44, 60]) { p.rect(x - 1, 84, 3, 6, "#e86a7a"); p.line(x, 90, x - 4, 92, "#e86a7a"); p.line(x, 90, x + 4, 92, "#e86a7a"); }
+    // Tiara.
+    const tilt = rage ? 3 : 0;
+    p.poly([[44, 15 + bob + tilt], [47, 6 + bob + tilt], [50, 12 + bob], [53, 3 + bob], [56, 12 + bob], [59, 7 + bob], [61, 15 + bob]], "#f0c040");
+    p.disc(53, 9 + bob, 2, "#5af0ff"); p.set(47, 12 + bob + tilt, "#ff3a6a"); p.set(59, 12 + bob, "#ff3a6a");
+    if (t || rage) for (let i = 0; i < 8; i++) p.set(20 + i * 9, 10 + (i % 3) * 3, rage ? "#ff7ab8" : "#fff0a0");
+  } },
+  // Wave 30. Sergeant Silverback, Riot Squad: a gorilla in riot gear with a shield and a stun baton.
+  // Phase two: the visor smashed, the shield cracked, the baton crackling.
+  silverback: { w: 108, h: 98, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
+    const FUR = ["#141418", "#1e1e26", "#2c2c38", "#3e3e4c", "#56566a", "#9a9aae"];
+    const ARM = ["#141c30", "#1c2a48", "#2a3e66", "#3a5486", "#5a76aa", "#8aa4d0"];
+    vol(p, 40 + s, 88, 11, 9, ARM); vol(p, 68 - s, 88, 11, 9, ARM);
+    p.rect(30 + s, 92, 20, 5, "#0e0e14"); p.rect(58 - s, 92, 20, 5, "#0e0e14");
+    vol(p, 54, 62 + bob, 30, 26, FUR);
+    vol(p, 54, 58 + bob, 22, 18, ARM); // vest
+    p.rect(40, 54 + bob, 28, 5, "#ffd25c"); p.rect(42, 55 + bob, 24, 3, "#16121f");
+    p.rect(44, 55 + bob, 2, 3, "#ffd25c"); p.rect(50, 55 + bob, 9, 3, "#ffd25c");
+    // Huge arms; the left carries the shield, the right the baton.
+    vol(p, 22, 66 + bob, 11, 18, FUR); vol(p, 88, 64 + bob, 11, 18, FUR);
+    p.rect(2, 44 + bob, 26, 46, "#8ac8f0"); p.rect(4, 46 + bob, 22, 42, "#b8e4ff"); p.rect(4, 46 + bob, 22, 4, "#e8f8ff"); p.hline(4, 66 + bob, 22, "#6a9ac0");
+    p.rect(8, 58 + bob, 14, 5, "#16121f"); p.rect(9, 59 + bob, 12, 3, "#ffffff");
+    if (rage) { p.line(6, 50 + bob, 18, 70 + bob, "#3a5a7a"); p.line(18, 70 + bob, 12, 84 + bob, "#3a5a7a"); }
+    p.line(92, 76 + bob, 104, 40 + bob, "#2a2a34", 4); p.line(93, 74 + bob, 104, 42 + bob, "#4a4a5a", 1);
+    if (t || rage) for (let i = 0; i < 6; i++) p.set(102 + (i % 3) - 1, 38 + bob + i * 2, i % 2 ? "#5af0ff" : "#ffffff");
+    // Head: brow ridge, helmet, visor.
+    vol(p, 54, 28 + bob, 17, 15, FUR);
+    p.ellipse(54, 36 + bob, 10, 6, "#56566a"); p.hline(49, 38 + bob, 10, "#141418");
+    p.disc(50, 34 + bob, 1, "#141418"); p.disc(58, 34 + bob, 1, "#141418");
+    vol(p, 54, 18 + bob, 19, 11, ARM);
+    p.rect(38, 22 + bob, 32, 7, rage ? "#16121f" : "#2a4a6a"); p.rect(39, 23 + bob, 30, 2, "#8ac8f0");
+    for (const ex of [47, 61]) { p.disc(ex, 26 + bob, 2, t || rage ? "#ff3a3a" : "#ffd25c"); }
+    if (rage) { p.line(44, 22 + bob, 52, 28 + bob, "#e8f8ff"); p.line(60, 22 + bob, 56, 28 + bob, "#e8f8ff"); }
+    p.rect(52, 6 + bob, 4, 4, "#ff3a3a"); p.set(53, 5 + bob, f % 2 ? "#3a8aff" : "#ff3a3a");
+  } },
+  // Wave 35. Madame Nine, the Ghost Cat: a translucent spectral cat with nine flickering tails and a veil.
+  // Phase two: the veil gone, the face a skull of light, the tails burning blue.
+  madamenine: { w: 100, h: 96, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, bob = f % 2, wisp = f * 1.6;
+    const SP = rage ? ["#0e1838", "#1a2a6a", "#2a4aa8", "#4a7ae0", "#8ab8ff", "#e0f0ff"] : ["#2a2448", "#3e3870", "#5a52a0", "#7a74c8", "#a8a4e8", "#e0dcff"];
+    for (let k = 0; k < 9; k++) {
+      const a = -2.6 + k * 0.33;
+      for (let i = 0; i < 14; i++) { const r = 18 + i * 2.6, x = 30 + Math.cos(a) * r + Math.sin(i * 0.6 + wisp + k) * 2, y = 66 + Math.sin(a) * r * 0.9; p.disc(x, y, 2.6 - i * 0.15, i > 11 ? (rage ? "#5af0ff" : SP[5]) : SP[2 + (i % 3)]); }
+    }
+    vol(p, 56, 64 + bob, 22, 24, SP);
+    for (let y = 80; y < 94; y += 2) p.hline(40 + ((y / 2 + f) % 3), y, 32 - ((y - 80) / 2) * 3, SP[(y / 2) % 2 ? 2 : 3]); // a fading ghostly hem
+    vol(p, 56, 34 + bob, 18, 16, SP);
+    p.poly([[40, 26 + bob], [42, 8 + bob], [50, 20 + bob]], SP[3]); p.poly([[62, 20 + bob], [70, 8 + bob], [72, 26 + bob]], SP[3]);
+    p.poly([[43, 23 + bob], [44, 13 + bob], [48, 20 + bob]], "#ff9ad8"); p.poly([[64, 20 + bob], [68, 13 + bob], [69, 23 + bob]], "#ff9ad8");
+    if (!rage) { p.poly([[38, 30 + bob], [74, 30 + bob], [72, 48 + bob], [40, 48 + bob]], "#1a1438"); for (let x = 40; x < 72; x += 4) p.set(x, 47 + bob, "#e0dcff"); }
+    else { p.ellipse(56, 40 + bob, 9, 7, "#e0f0ff"); p.hline(50, 44 + bob, 12, "#0e1838"); for (let x = 51; x < 62; x += 2) p.set(x, 45 + bob, "#0e1838"); }
+    for (const ex of [49, 63]) { p.disc(ex, 34 + bob, 3, "#0e0a1c"); p.disc(ex, 34 + bob, 2, t || rage ? "#5af0ff" : "#c8ff6a"); p.set(ex, 33 + bob, "#ffffff"); }
+    for (const dy of [0, 3]) { p.line(36, 40 + bob + dy, 26, 38 + bob + dy * 2, SP[5]); p.line(76, 40 + bob + dy, 86, 38 + bob + dy * 2, SP[5]); }
+    // A bell collar and spirit flames.
+    p.hline(44, 50 + bob, 24, "#c8303a"); p.disc(56, 53 + bob, 3, "#f0c040"); p.set(56, 54 + bob, "#7a5a10");
+    for (let i = 0; i < 6; i++) p.disc(18 + i * 14, 8 + ((i + f) % 3) * 3, 1, rage ? "#5af0ff" : "#c8ff6a");
+  } },
+  // Wave 40. Scrapjaw, the Junkyard Titan: a hulking robot of car parts with a crusher jaw and a buzzsaw arm.
+  // Phase two: overheating, the plating blown open, the core exposed and glowing.
+  scrapjaw: { w: 112, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
+    const RUST = ["#2a1a14", "#4a2a1a", "#6a3e22", "#8a5a30", "#b07a48", "#d8a878"];
+    const STEEL = ["#1e2028", "#2e3240", "#444a5a", "#5e6678", "#8a92a6", "#c8d0e0"];
+    for (const x of [36 + s, 76 - s]) { p.rect(x - 9, 78, 18, 14, STEEL[2]); p.rect(x - 11, 90, 22, 8, STEEL[1]); p.hline(x - 11, 90, 22, STEEL[4]); }
+    vol(p, 56, 58 + bob, 34, 26, RUST, 4);
+    for (let x = 30; x < 84; x += 8) p.vline(x, 40 + bob, 34, RUST[1]);
+    for (let x = 26; x < 88; x += 6) p.set(x, 46 + bob, STEEL[5]);
+    // Core: covered by a grille, exposed and burning in phase two.
+    if (rage) { p.disc(56, 60 + bob, 10, "#ff5a1a"); p.disc(56, 60 + bob, 7, "#ffb03a"); p.disc(56, 60 + bob, 3, "#fff0a0"); for (let i = 0; i < 5; i++) p.line(46 + i * 5, 50 + bob, 44 + i * 6, 46 + bob, STEEL[4]); }
+    else { p.rect(46, 52 + bob, 20, 16, STEEL[1]); for (let y = 54; y < 68; y += 3) p.hline(47, y + bob, 18, STEEL[3]); p.disc(56, 60 + bob, 2, t ? "#fff0a0" : "#ff5a1a"); }
+    // Buzzsaw arm and claw arm.
+    vol(p, 14, 58 + bob, 10, 14, STEEL);
+    const saw = f * 0.8;
+    p.disc(10, 78 + bob, 12, STEEL[3]); p.disc(10, 78 + bob, 9, STEEL[4]); p.disc(10, 78 + bob, 3, STEEL[1]);
+    for (let i = 0; i < 10; i++) { const a = saw + (i / 10) * Math.PI * 2; p.set(10 + Math.round(Math.cos(a) * 13), 78 + bob + Math.round(Math.sin(a) * 13), STEEL[5]); }
+    vol(p, 98, 58 + bob, 10, 14, STEEL);
+    p.poly([[94, 70 + bob], [106, 70 + bob], [110, 84 + bob], [100, 80 + bob], [96, 86 + bob]], STEEL[2]);
+    // Head: a car grille jaw with headlight eyes and an exhaust pipe.
+    vol(p, 56, 22 + bob, 22, 14, STEEL);
+    p.rect(38, 28 + bob, 36, 10, STEEL[1]); for (let x = 40; x < 74; x += 4) p.vline(x, 29 + bob, 8, STEEL[4]);
+    for (let x = 40; x < 74; x += 5) p.poly([[x, 38 + bob], [x + 2, 43 + bob], [x + 4, 38 + bob]], "#e8e0d0");
+    for (const ex of [46, 66]) { p.disc(ex, 19 + bob, 4, STEEL[0]); p.disc(ex, 19 + bob, 3, t || rage ? "#ff3a3a" : "#ffe08a"); p.set(ex - 1, 18 + bob, "#ffffff"); }
+    p.rect(74, 4 + bob, 6, 14, STEEL[2]); p.hline(74, 4 + bob, 6, STEEL[5]);
+    if (t || rage) for (let i = 0; i < 4; i++) p.disc(77 + (i % 2) * 2, 1 - i * 2 + bob, 2, rage ? "#ff7a3a" : "#6a6a7a");
+  } },
+  // Wave 45. Mother Moth, the Lamp Eater: a giant moth with eye-spotted wings, a fur ruff and a lamp-glow belly.
+  // Phase two: the wing eyes open and glow, dust pours off the wings.
+  mothmother: { w: 120, h: 92, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, flap = [0, -5, -8, -4][f], bob = f % 2;
+    const W = ["#2a2018", "#4a3a26", "#6a5434", "#8a7048", "#b09468", "#d8c098"];
+    for (const side of [-1, 1]) {
+      const cx = 60 + side * 30;
+      vol(p, cx, 34 + flap, 26, 20 + flap / 2, W, 3);
+      vol(p, 60 + side * 22, 60 - flap / 2, 18, 14, W, 3);
+      p.disc(cx + side * 4, 34 + flap, 8, rage ? "#ffd25c" : "#3a2a18"); p.disc(cx + side * 4, 34 + flap, 5, rage ? "#ff5a1a" : "#c8a060"); p.disc(cx + side * 4, 34 + flap, 2, rage ? "#fff0a0" : "#16121f");
+      for (let i = 0; i < 4; i++) p.line(60 + side * 6, 40, cx + side * (8 + i * 5), 18 + flap + i * 8, W[1]);
+    }
+    vol(p, 60, 52 + bob, 10, 26, ["#3a2a1a", "#5a4428", "#8a6a3a", "#c8a060", "#f0d8a0", "#fff0c8"]);
+    for (let y = 58; y < 76; y += 4) p.hline(52, y + bob, 17, "#3a2a1a");
+    p.disc(60, 66 + bob, 5, t || rage ? "#fff0a0" : "#ffd25c"); // the lamp glow in its belly
+    for (let x = 48; x < 73; x += 2) p.disc(x, 30 + bob, 3, "#f0e8d8"); // fur ruff
+    vol(p, 60, 22 + bob, 10, 9, W);
+    for (const ex of [55, 65]) { p.disc(ex, 21 + bob, 4, "#16121f"); p.disc(ex, 21 + bob, 2, t || rage ? "#ff7a3a" : "#ffd25c"); p.set(ex - 1, 20 + bob, "#ffffff"); }
+    p.line(56, 14 + bob, 46, 2 + bob, W[1]); p.line(64, 14 + bob, 74, 2 + bob, W[1]);
+    for (let i = 0; i < 4; i++) { p.set(46 - i, 2 + bob + i, W[4]); p.set(74 + i, 2 + bob + i, W[4]); }
+    if (t || rage) for (let i = 0; i < 12; i++) p.set(8 + i * 9, 80 + (i % 3) * 3 - bob, rage ? "#ffd25c" : "#d8c098");
+  } },
+  // Wave 50. The Landlord, Owner of the City: a vast pig in a white suit on a throne of rent books,
+  // a gold chain, a cane and a ring of keys. Phase two: the jacket off, the cane a red-hot wrecking rod.
+  landlord: { w: 116, h: 104, frames: 4, paint: (p, f, t, v = 0) => {
+    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
+    const PIG = ["#6a2a3a", "#8a3a4a", "#b05a6a", "#d07a88", "#e8a0aa", "#ffd0d4"];
+    const SUIT = rage ? ["#3a1018", "#5a1a24", "#7a2430", "#9a3040", "#c04a5a", "#e87080"] : ["#8a8478", "#a8a294", "#c8c2b2", "#e0dccc", "#f0ecdc", "#ffffff"];
+    // The rent books he stands on.
+    for (let i = 0; i < 4; i++) { p.rect(24 + i * 3, 90 - i * 0, 68 - i * 6, 6, ["#5a2a1a", "#2a3a6a", "#3a5a2a", "#6a2a4a"][i]); p.hline(24 + i * 3, 90, 68 - i * 6, "#f0e8d0"); }
+    for (const x of [44 + s, 72 - s]) { vol(p, x, 82, 9, 8, SUIT); p.rect(x - 7, 86, 14, 4, "#16121f"); }
+    vol(p, 58, 60 + bob, 34, 28, SUIT);
+    vol(p, 58, 64 + bob, 20, 18, PIG); // the belly
+    p.poly([[46, 36 + bob], [70, 36 + bob], [64, 54 + bob], [52, 54 + bob]], "#f8f4ec"); p.poly([[56, 38 + bob], [60, 38 + bob], [62, 54 + bob], [58, 58 + bob], [54, 54 + bob]], rage ? "#16121f" : "#c8303a");
+    for (let i = 0; i < 11; i++) p.disc(44 + i * 2.8, 46 + bob + Math.round(Math.sin(i / 10 * Math.PI) * 8), 1.5, "#f0c040");
+    // Arms: cane in the right, keys in the left.
+    vol(p, 22, 62 + bob, 10, 16, SUIT); vol(p, 94, 62 + bob, 10, 16, SUIT);
+    p.disc(18, 76 + bob, 5, PIG[3]); p.disc(98, 76 + bob, 5, PIG[3]);
+    p.line(100, 96, 106, 34 + bob, rage ? "#ff3a1a" : "#2a1a14", 3); p.disc(106, 32 + bob, 4, rage ? "#ffb03a" : "#f0c040");
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + f * 0.4; p.line(16, 82 + bob, 16 + Math.round(Math.cos(a) * 6), 88 + bob + Math.round(Math.sin(a) * 3), "#d8c070"); }
+    // Head: big jowls, snout, tiny eyes, a top hat.
+    vol(p, 58, 26 + bob, 22, 18, PIG);
+    vol(p, 58, 32 + bob, 9, 7, PIG); p.disc(55, 32 + bob, 2, PIG[0]); p.disc(61, 32 + bob, 2, PIG[0]);
+    for (const ex of [48, 68]) { p.disc(ex, 22 + bob, 2, "#16121f"); p.set(ex, 22 + bob, t || rage ? "#ff3a3a" : "#f0e8d8"); }
+    p.poly([[36, 18 + bob], [42, 4 + bob], [48, 16 + bob]], PIG[2]); p.poly([[68, 16 + bob], [74, 4 + bob], [80, 18 + bob]], PIG[2]);
+    p.rect(44, 0 + bob, 28, 4, "#14131c"); p.rect(48, -10 + bob, 20, 11, "#1e1d26"); p.hline(48, -2 + bob, 20, rage ? "#ff3a1a" : "#f0c040");
+    p.hline(62, 38 + bob, 12, "#7a4a2a"); p.set(74, 38 + bob, "#ff9a4a");
+    if (t || rage) for (let i = 0; i < 8; i++) p.set(12 + i * 13, 8 + (i % 2) * 5, rage ? "#ff3a1a" : "#ffd25c");
   } },
   dogcatcher: { w: 60, h: 70, frames: 4, paint: (p, f, t) => {
     const s = f % 2 ? 2 : -2;
