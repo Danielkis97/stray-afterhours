@@ -7,8 +7,17 @@ export const SPECIES_IDS: SpeciesId[] = ["cat", "bear", "bunny", "devil", "frog"
 export const SP_W = 36;
 export const SP_H = 40;
 export const SP_FOOT = 37;
-export type SpAnim = "idle" | "run" | "cast" | "hurt";
-export const SP_FRAMES: Record<SpAnim, number> = { idle: 4, run: 6, cast: 3, hurt: 1 };
+// Ten animations per Stray (owner 26.10.: far more animation). attack has a style per weapon group (shooters aim,
+// fire and recoil; blades wind up, swing and follow through; casters gather, raise and thrust), dash leans into a
+// sprint, ult crouches and rises with arms up, die falls over and fades (built in the atlas), idle2 is a flourish
+// played now and then while standing, victory a bounce with arms raised.
+export type SpAnim = "idle" | "run" | "cast" | "hurt" | "attack" | "dash" | "ult" | "die" | "idle2" | "victory";
+export const SP_FRAMES: Record<SpAnim, number> = { idle: 4, run: 6, cast: 3, hurt: 3, attack: 6, dash: 3, ult: 6, die: 7, idle2: 6, victory: 4 };
+// One-shot animations play once and hold their last frame; the rest loop.
+export const SP_ONCE: Partial<Record<SpAnim, boolean>> = { attack: true, ult: true, die: true, hurt: true, idle2: true };
+export const SP_FPS: Record<SpAnim, number> = { idle: 5, run: 12, cast: 14, hurt: 14, attack: 16, dash: 14, ult: 10, die: 9, idle2: 8, victory: 8 };
+type Style = "shoot" | "slash" | "cast";
+const STYLE: Record<SpeciesId, Style> = { cat: "shoot", robot: "shoot", alien: "shoot", bear: "slash", dog: "slash", bull: "slash", devil: "cast", frog: "cast", zombie: "cast", bunny: "cast", dragon: "cast", human: "cast" };
 const INK = "#16121f";
 
 type Look = { skin: Color; skinS: Color; skinL: Color; top: Color; topS: Color; topL: Color; pants: Color; shoe: Color; sole: Color; wide?: number };
@@ -28,8 +37,30 @@ const LOOK: Record<SpeciesId, Look> = {
 };
 
 type Pose = { bob: number; lean: number; footF: number; footB: number; liftF: number; liftB: number; handF: number; handFy: number; handB: number; blink: boolean; cast: number; squash: number; f: number };
-function pose(anim: SpAnim, f: number): Pose {
+function pose(anim: SpAnim, f: number, sp: SpeciesId = "cat"): Pose {
   const base: Pose = { bob: 0, lean: 0, footF: 0, footB: 0, liftF: 0, liftB: 0, handF: 0, handFy: 0, handB: 0, blink: false, cast: 0, squash: 0, f };
+  const st = STYLE[sp];
+  if (anim === "attack") {
+    const A: Record<Style, Partial<Pose>[]> = {
+      shoot: [{ handF: 3, handFy: -2 }, { handF: 4, handFy: -2, cast: 1, lean: -1 }, { handF: 2, handFy: -3, cast: 2, lean: -1, bob: 1 }, { handF: 4, handFy: -2, cast: 1, lean: -1 }, { handF: 2, handFy: -1 }, { handF: 1, handFy: 0 }],
+      slash: [{ lean: -1, handF: -4, handFy: -6, footF: 1 }, { lean: -2, handF: -5, handFy: -8, squash: 1, footF: 2 }, { lean: 2, handF: 6, handFy: 0, cast: 1, footF: 3, footB: -2 }, { lean: 2, handF: 5, handFy: 3, cast: 2, footF: 3, footB: -2 }, { lean: 1, handF: 3, handFy: 2 }, { handF: 1, handFy: 1 }],
+      cast: [{ squash: 1, bob: 1, handF: -2, handFy: 2 }, { handF: 0, handFy: -5 }, { lean: 1, handF: 6, handFy: -3, cast: 1 }, { lean: 1, handF: 6, handFy: -3, cast: 2 }, { handF: 4, handFy: -1, cast: 1 }, { handF: 1 }],
+    };
+    return { ...base, ...A[st][f % 6] };
+  }
+  if (anim === "dash") return { ...base, lean: 2, footF: 4, footB: -4, liftB: 2 - (f % 2), liftF: f % 2, handF: -3, handFy: 1, handB: -3, bob: f === 1 ? 1 : 0 };
+  if (anim === "ult") return { ...base, ...[{ squash: 1, bob: 2, handF: -1, handFy: 2 }, { bob: 1, handFy: -2 }, { handF: 0, handFy: -9, cast: 1, liftF: 1, liftB: 1 }, { handF: 1, handFy: -10, cast: 2, liftF: 1, liftB: 1 }, { handF: 0, handFy: -10, cast: 1, liftF: 1, liftB: 1 }, { handF: 2, handFy: -7, cast: 2 }][f % 6] };
+  if (anim === "hurt") return { ...base, lean: f === 1 ? -2 : -1, bob: 1, handF: -2, handFy: -2, handB: 2, squash: f === 2 ? 0 : 1, blink: f === 1 };
+  if (anim === "die") return { ...base, lean: -2, bob: 2, handF: -3, handFy: 1, handB: 3, squash: 1, blink: true };
+  if (anim === "idle2") {
+    const I: Record<Style, Partial<Pose>[]> = {
+      shoot: [{ handFy: -3 }, { handFy: -7, cast: 0 }, { handFy: -9, bob: 1 }, { handFy: -6 }, { handFy: -2, blink: true }, { handFy: 0 }],
+      slash: [{ handF: -2, handFy: -4 }, { handF: -1, handFy: -9 }, { handF: 3, handFy: -6, lean: 1 }, { handF: 4, handFy: -2, lean: 1 }, { handF: 2, handFy: 0, blink: true }, {}],
+      cast: [{ handF: 2, handFy: -2 }, { handF: 3, handFy: -4, cast: 1 }, { handF: 2, handFy: -5, cast: 2 }, { handF: 3, handFy: -4, cast: 1 }, { handF: 1, handFy: -1, blink: true }, {}],
+    };
+    return { ...base, ...I[st][f % 6] };
+  }
+  if (anim === "victory") return { ...base, bob: f % 2 ? 0 : -1, liftF: f % 2 ? 0 : 1, liftB: f % 2 ? 0 : 1, handF: 0, handFy: -10 + (f % 2), handB: -2, cast: f % 2 ? 2 : 0 };
   if (anim === "idle") return { ...base, bob: f >= 2 ? 1 : 0, handFy: f >= 2 ? 1 : 0, blink: f === 3 };
   if (anim === "run") {
     const cyc = [
@@ -47,7 +78,7 @@ const hand = (sp: SpeciesId, k: Look) => (sp === "bull" ? "#d8303a" : sp === "ro
 
 export function paintSpecies(sp: SpeciesId, anim: SpAnim, f: number): Pix {
   const p = new Pix(SP_W, SP_H);
-  const k = LOOK[sp], ps = pose(anim, f), b = ps.bob, L = ps.lean, w = k.wide ?? 0;
+  const k = LOOK[sp], ps = pose(anim, f, sp), b = ps.bob, L = ps.lean, w = k.wide ?? 0;
   const hipY = 31 + b;
   // Behind the body: tails, wings, capes.
   behind(p, sp, k, b, ps);
@@ -70,6 +101,7 @@ export function paintSpecies(sp: SpeciesId, anim: SpAnim, f: number): Pix {
   p.hline(legF - 2, SP_FOOT - ps.liftF, 5, k.sole);
   const hx = 22 + L + w + ps.handF, hy = 28 + b + ps.handFy;
   held(p, sp, hx, hy, ps.cast, f);
+  if (anim === "attack" || anim === "ult" || anim === "victory" || anim === "idle2") flourish(p, sp, anim, f, hx, hy, 18 + L, 24 + b);
   limb(p, 22 + L + w, shY, hx, hy, k.top);
   p.line(22 + L + w, shY, hx, hy, k.topL);
   const hc = hand(sp, k), big = sp === "bull" ? 1 : 0;
@@ -175,6 +207,39 @@ function torso(p: Pix, sp: SpeciesId, k: Look, x: number, ty: number, hipY: numb
       p.vline(cx, ty, hipY - ty, k.topS); p.disc(cx - 3, ty + 3, 1, "#5af0a0"); p.hline(x, hipY - 3, 13, k.topL);
       break;
   }
+}
+
+// Element colour per Stray for its effects: core, mid, edge.
+const AURA: Record<SpeciesId, [Color, Color, Color]> = {
+  cat: ["#ffffff", "#e0c8ff", "#9a6aff"], bear: ["#ffffff", "#d8eaff", "#8ab8ff"], bunny: ["#ffffff", "#bff0ff", "#4aa8f0"], devil: ["#fff6c8", "#ffb03a", "#e8501e"],
+  frog: ["#f4ffd0", "#8cf05a", "#2e9a3a"], robot: ["#fff6c8", "#ffd25c", "#e8842a"], human: ["#f0e0ff", "#b05aff", "#6a2ab8"], dog: ["#ffffff", "#f0d8a8", "#c8945a"],
+  bull: ["#fff6c8", "#ff7a5a", "#c8261a"], zombie: ["#e0ffc0", "#8cf05a", "#3a8a3a"], dragon: ["#fff6c8", "#ffb04a", "#4ab0a0"], alien: ["#e0fff6", "#5af0ff", "#8a4aff"],
+};
+// Effects baked into the frames so they read even at 36 px: a white crescent on a blade swing, an energy ball
+// growing in a caster's hand, an aura around the body on the ultimate, sparkles on victory and flourishes.
+function flourish(p: Pix, sp: SpeciesId, anim: SpAnim, f: number, hx: number, hy: number, cx: number, cy: number) {
+  const [c0, c1, c2] = AURA[sp], st = STYLE[sp];
+  if (anim === "attack" && st === "slash" && (f === 2 || f === 3)) {
+    // Crescent from overhead to low front; the second frame is the trailing half.
+    for (let a = -1.4; a <= 0.9; a += 0.05) {
+      if (f === 3 && a < -0.3) continue;
+      for (let t = 0; t < 3; t++) { const r = 13 - t; p.set(cx + Math.cos(a) * r + 2, cy + Math.sin(a) * r, t === 0 ? c0 : t === 1 ? c1 : c2); }
+    }
+  }
+  if (anim === "attack" && st === "cast" && f >= 1 && f <= 4) {
+    const r = [0, 1, 3, 2, 1][f];
+    p.disc(hx + 2, hy - 3, r + 1, c2); p.disc(hx + 2, hy - 3, r, c1); p.set(hx + 2, hy - 3, c0);
+    if (f === 2) for (const [dx, dy] of [[5, -3], [4, -6], [4, 0]]) p.set(hx + 2 + dx, hy - 3 + dy, c1);
+  }
+  if (anim === "attack" && st === "shoot" && (f === 1 || f === 3)) { p.disc(hx + 10, hy - 2, 2, c1); p.set(hx + 10, hy - 2, c0); p.set(hx + 13, hy - 2, c2); }
+  if (anim === "ult" && f >= 2) {
+    // Aura ring around the body, pulsing between frames, and a spark above the raised hand.
+    const r = f % 2 ? 15 : 14;
+    for (let a = 0; a < Math.PI * 2; a += 0.12) if (((a * 10) | 0) % 3 !== (f % 3)) p.set(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 1.1, (a * 10 | 0) % 2 ? c1 : c2);
+    p.disc(hx + 1, hy - 3, 2, c1); p.set(hx + 1, hy - 3, c0);
+  }
+  if (anim === "victory") for (let i = 0; i < 3; i++) { const x = cx - 10 + ((i * 11 + f * 7) % 22), y = 4 + ((i * 5 + f * 3) % 8); p.set(x, y, c0); p.set(x - 1, y, c1); p.set(x + 1, y, c1); p.set(x, y - 1, c1); p.set(x, y + 1, c1); }
+  if (anim === "idle2" && (f === 2 || f === 3)) p.set(hx + 1, hy - 8 - f, c0);
 }
 
 function held(p: Pix, sp: SpeciesId, hx: number, hy: number, cast: number, f: number) {
@@ -346,13 +411,31 @@ function head(p: Pix, sp: SpeciesId, k: Look, hx: number, hy: number, ps: Pose) 
   }
 }
 
+// Death: the slumped pose tips over backwards around the feet, lies flat, then fades out. The frame is wider
+// than the others (SP_W + 40) so the body never gets cut off; draw it centred on its own width.
+export const SP_DIE_W = SP_W + 40;
+function dieFrame(sp: SpeciesId, f: number): HTMLCanvasElement {
+  const src = paintSpecies(sp, "die", f).canvas();
+  const c = document.createElement("canvas");
+  c.width = SP_DIE_W; c.height = SP_H;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  const ang = [0.15, 0.45, 0.85, 1.25, 1.5, 1.57, 1.57][f], alpha = [1, 1, 1, 1, 1, 0.6, 0.25][f];
+  g.globalAlpha = alpha;
+  // Lying flat the body is about 24 px thick around the pivot, so the pivot rises as it tips over.
+  g.translate(SP_DIE_W - 18, SP_FOOT - 12 * Math.sin(ang));
+  g.rotate(-ang);
+  g.drawImage(src, -SP_W / 2, -SP_FOOT);
+  return c;
+}
+
 export type SpeciesAtlas = { frames: Record<SpAnim, HTMLCanvasElement[]>; flash: HTMLCanvasElement };
 const atlas = new Map<SpeciesId, SpeciesAtlas>();
 export function speciesAtlas(sp: SpeciesId): SpeciesAtlas {
   let a = atlas.get(sp);
   if (a) return a;
   const frames = {} as Record<SpAnim, HTMLCanvasElement[]>;
-  for (const anim of Object.keys(SP_FRAMES) as SpAnim[]) frames[anim] = Array.from({ length: SP_FRAMES[anim] }, (_, f) => paintSpecies(sp, anim, f).canvas());
+  for (const anim of Object.keys(SP_FRAMES) as SpAnim[]) frames[anim] = Array.from({ length: SP_FRAMES[anim] }, (_, f) => anim === "die" ? dieFrame(sp, f) : paintSpecies(sp, anim, f).canvas());
   const fl = paintSpecies(sp, "hurt", 0);
   fl.silhouette("#fff6e8");
   a = { frames, flash: fl.canvas() };

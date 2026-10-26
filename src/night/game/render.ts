@@ -2,7 +2,7 @@ import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
 import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
-import { speciesAtlas, type SpeciesId } from "../gfx/species";
+import { speciesAtlas, SP_FPS, SP_ONCE, type SpAnim, type SpeciesId } from "../gfx/species";
 import { foeSprite } from "../gfx/enemies";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
@@ -25,6 +25,7 @@ export class RunView {
   private staticLights: LightSrc[] = [];
   private t = 0;
   private fire = new FireRing();
+  private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0;
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
@@ -245,7 +246,7 @@ export class RunView {
       const v = run.exfil, img = vanSprite(Math.floor(this.t * 4));
       list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img, X(v.x - 22), Y(v.y - EXFIL_RADIUS * 0.55 - 31)) });
     }
-    if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer() });
+    if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
@@ -728,17 +729,27 @@ export class RunView {
     }
   }
 
-  private drawPlayer() {
+  private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
     // In Night Shift you play the species character itself; the avatar belongs to the world outside.
     const atlas = speciesAtlas(run.classId as SpeciesId);
-    let anim: Anim = run.moving || run.dashT > 0 ? "run" : "idle";
-    if (run.castT > 0 && !run.moving) anim = "cast";
-    if (run.hurtT > 0.1) anim = "hurt";
-    const frames = atlas.frames[anim];
-    const fps = anim === "run" ? 12 : anim === "cast" ? 14 : 5;
-    const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[Math.floor(run.animT * fps) % frames.length];
+    // Pick the animation, then play it from its own start: one-shots run once and hold, the rest loop.
+    let anim: SpAnim = "idle";
+    if (run.phase === "dead") anim = "die";
+    else if (run.phase === "victory" || run.phase === "extracted") anim = "victory";
+    else if (run.dashT > 0) anim = "dash";
+    else if (run.ultT > 0 && run.castT > 0.3) anim = "ult";
+    else if (run.hurtT > 0.1) anim = "hurt";
+    else if (run.castT > 0 && !run.moving) anim = "attack";
+    else if (run.moving) anim = "run";
+    this.stillT = anim === "idle" ? this.stillT + dt : 0;
+    if (anim === "idle" && this.stillT > 5) { anim = "idle2"; if (this.stillT > 5.75) this.stillT = 0; }
+    // A fresh cast restarts the attack swing.
+    if (anim !== this.pAnim || (anim === "attack" && run.castT > this.lastCast + 0.05)) { this.pAnim = anim; this.pStart = this.t; }
+    this.lastCast = run.castT;
+    const frames = atlas.frames[anim], k = Math.floor((this.t - this.pStart) * SP_FPS[anim]);
+    const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
     const x = Math.round(run.px - r.ox), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     c.fillStyle = "#0b0c1688";
     ellipse(c, x, y0, 8 * (1 - run.lift * 0.5), 3 * (1 - run.lift * 0.5));
@@ -750,7 +761,7 @@ export class RunView {
     const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     if (dir < 0) { c.scale(-1, 1); }
     if (run.dashT > 0) c.globalAlpha = 0.75;
-    c.drawImage(img, -FRAME_W / 2, 0);
+    c.drawImage(img, -img.width / 2, 0); // the death frames are wider than the rest
     c.restore();
     c.globalAlpha = 1;
   }
