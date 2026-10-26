@@ -44,6 +44,12 @@ export function pickupSprite(kind: string): HTMLCanvasElement {
 
 export function shotSprite(kind: string): HTMLCanvasElement {
   switch (kind) {
+    // Big Cheese's rolling wheel: a thick yellow disc with holes and a red wax rim.
+    case "wheel": return make("wheel", 26, 26, (p) => {
+      p.disc(13, 13, 12, "#c83a2a"); p.disc(13, 13, 10, "#ffd25c"); p.disc(12, 12, 7, "#ffe68a");
+      for (const [x, y, r] of [[9, 9, 2], [16, 11, 1], [11, 16, 2], [17, 17, 1], [14, 6, 1]]) p.disc(x, y, r, "#e0a83a");
+      p.hline(6, 4, 6, "#fff4c0");
+    });
     case "bolt": return make("bolt", 10, 6, (p) => { p.ellipse(5, 3, 4, 2, "#fff6c0"); p.ellipse(6, 3, 2, 1, "#ffffff"); }, false);
     case "shard": return make("shard", 10, 6, (p) => { p.poly([[0, 3], [6, 0], [10, 3], [6, 6]], "#9ae8ff"); p.hline(2, 3, 7, "#ffffff"); }, false);
     case "rocket": return make("rocket", 10, 6, (p) => { p.rect(1, 1, 6, 4, "#f0e0c0"); p.poly([[7, 0], [10, 3], [7, 6]], "#e84a4a"); p.rect(0, 2, 2, 2, "#ffb04a"); });

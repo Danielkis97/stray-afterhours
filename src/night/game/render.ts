@@ -305,7 +305,7 @@ export class RunView {
       }
       c.save();
       c.translate(X(s.x), Y(s.y));
-      if (s.kind === "frisbee" || s.kind === "coin") c.rotate(s.t * 14);
+      if (s.kind === "frisbee" || s.kind === "coin" || s.kind === "wheel") c.rotate(s.t * 14);
       else c.rotate(Math.atan2(s.vy, s.vx));
       // Player projectiles grow with skill level.
       const grow = !s.hostile && s.bounce ? 1 + Math.min(6, s.bounce) * 0.12 : 1;
@@ -753,7 +753,7 @@ export class RunView {
     const c = r.ctx;
     const s = foeSprite(e.kind, e.elite);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
-    const lift = e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0;
+    const lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0);
     if (e.spawn > 0) {
       c.globalAlpha = 0.6;
       c.fillStyle = "#16121f";
@@ -785,6 +785,8 @@ export class RunView {
     const frame = moving ? Math.floor(e.anim) % s.frames.length : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
     let img = e.tell ? s.tell : s.frames[frame];
     const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
+    // Phase two: a pulsing red aura behind the boss.
+    if (e.boss && e.boss.phase > 0) { c.globalAlpha = 0.45 + Math.sin(this.t * 8) * 0.15; c.drawImage(r.glow("#ff3a2a", 32), x - s.w * 0.7, y - lift - s.ay - 6, s.w * 1.4, s.ay + 12); c.globalAlpha = 1; }
     c.save();
     c.translate(x, y - lift - bounce);
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);

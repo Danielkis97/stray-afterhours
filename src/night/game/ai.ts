@@ -445,35 +445,89 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
   run.telegraphs.push({ x, y, r, t: 0, max: delay, color, onDone: () => run.explode(x, y, r, dmg, null, true) });
 }
 
+// ---------------------------------------------------------------- Big Cheese, Rat King (wave 5)
+// Two phases. Phase 1 (100-50 %): Cheese Wheel (a rolling wheel down a marked lane), Sewer Burst (manholes erupt
+// under you one after another, so you have to keep moving) and Belly Flop (he leaps, his shadow hunts you, he
+// lands with a shockwave you dash through). At 50 % he roars, can't be hurt for 1.8 s and calls a ring of rats.
+// Phase 2 is faster and hits harder: a fan of three wheels, a cascade of bursts sweeping the arena with one gap,
+// and three flops in a row, the last with a double shockwave.
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
-  const b = e.boss!;
-  const enraged = e.hp < e.max * 0.5;
-  if (enraged && b.phase === 0) { b.phase = 1; run.onEvent("toast", "BIG CHEESE IS FURIOUS"); }
+  const b = e.boss!, p2 = b.phase > 0, dmg = e.def.damage;
   e.t -= dt;
+  if (b.inv) b.inv = Math.max(0, b.inv - dt);
+  if (b.phase === 0 && e.hp < e.max * 0.5) {
+    b.phase = 1; b.inv = 1.8; b.queue = []; b.z = 0;
+    e.state = 9; e.t = 1.8; e.tell = true;
+    run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
+    run.shake = 1; run.sound?.play("boss");
+    run.ring(e.x, e.y, 260, 220, dmg, null, "#ff5a4a", { hostile: true, width: 8 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
+    return;
+  }
+  if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
   if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed * (enraged ? 1.4 : 1), dt);
-    if (dist < e.r + 8) run.hurtPlayer(e.def.damage, e);
+    moveToward(run, e, run.px, run.py, speed * (p2 ? 1.35 : 1), dt);
+    if (dist < e.r + 8) run.hurtPlayer(dmg * (p2 ? 1.3 : 1), e);
     if (e.cd <= 0) {
-      b.pattern = (b.pattern + 1) % 3;
-      e.state = 1 + b.pattern;
-      e.t = 0.8;
+      if (!b.queue?.length) b.queue = run.rng.shuffle([1, 2, 3]);
+      e.state = b.queue.shift()!;
       e.tell = true;
-      if (e.state === 1) for (let i = 0; i < (enraged ? 5 : 3); i++) slam(run, run.px + run.rng.range(-50, 50), run.py + run.rng.range(-40, 40), 30, e.def.damage, 0.9 + i * 0.15);
-      if (e.state === 2) { e.dx = (run.px - e.x) / (dist || 1); e.dy = (run.py - e.y) / (dist || 1); run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: 0.8, color: "#ff5a4a", line: { dx: e.dx, dy: e.dy, len: 220, w: 34 } }); }
+      e.t = p2 ? 0.7 : 0.95;
+      e.dx = (run.px - e.x) / (dist || 1); e.dy = (run.py - e.y) / (dist || 1);
+      if (e.state === 1) for (const off of p2 ? [-0.35, 0, 0.35] : [0]) {
+        const a = Math.atan2(e.dy, e.dx) + off;
+        run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: 460, w: 30 } });
+      }
+      if (e.state === 3) { b.pattern = p2 ? 3 : 1; e.t = 0.35; }
     }
-  } else if (e.state === 1) {
-    if (e.t <= 0) { e.state = 0; e.cd = 2.6; e.tell = false; }
-  } else if (e.state === 2) {
+    return;
+  }
+  // 1: Cheese Wheel(s).
+  if (e.state === 1) {
     if (e.t <= 0) {
-      run.col.move(e, e.dx * speed * 5 * dt, e.dy * speed * 5 * dt, e.r * 0.5);
-      if (dist < e.r + 10) run.hurtPlayer(e.def.damage * 1.3, e);
-      if (e.t < -0.5) { e.state = 0; e.cd = 2.2; e.tell = false; run.shake = 0.6; }
+      for (const off of p2 ? [-0.35, 0, 0.35] : [0]) {
+        const a = Math.atan2(e.dy, e.dx) + off;
+        run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(a) * 270, vy: Math.sin(a) * 270, r: 13, damage: dmg * 1.4, el: null, life: 1.8, pierce: 0, hit: new Set(), hostile: true, t: 0 });
+      }
+      run.sound?.play("throw");
+      e.state = 0; e.cd = p2 ? 1.6 : 2.4; e.tell = false;
     }
-  } else {
+    return;
+  }
+  // 2: Sewer Burst (phase 1: six bursts that follow you) / Cascade (phase 2: rows sweeping the arena with one gap).
+  if (e.state === 2) {
     if (e.t <= 0) {
-      for (let i = 0; i < (enraged ? 10 : 6); i++) { const a = (i / 6) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30); }
-      e.state = 0; e.cd = 3; e.tell = false;
+      if (!p2) {
+        for (let i = 0; i < 6; i++) run.later(i * 0.32, () => slam(run, run.px, run.py, 30, dmg * 1.2, 0.75, "#8ad83a"));
+      } else {
+        const a = run.arena ?? { x: e.x, y: e.y }, ang = run.rng.range(0, Math.PI), ux = Math.cos(ang), uy = Math.sin(ang), gap = run.rng.int(7);
+        for (let row = 0; row < 6; row++) run.later(row * 0.4, () => {
+          for (let k = 0; k < 9; k++) {
+            if (k === gap || k === gap + 1) continue;
+            const along = (row - 2.5) * 70, across = (k - 4) * 48;
+            slam(run, a.x + ux * along - uy * across, a.y + uy * along + ux * across, 26, dmg * 1.2, 0.8, "#8ad83a");
+          }
+        });
+      }
+      e.state = 0; e.cd = p2 ? 3 : 3.2; e.tell = false;
     }
+    return;
+  }
+  // 3: Belly Flop. Up he goes, the shadow chases you, down he comes with a shockwave. Phase 2 flops three times.
+  if (e.state === 3) {
+    if (e.t > 0) return; // crouch
+    b.z = Math.min(140, (b.z ?? 0) + dt * 600);
+    e.x += (run.px - e.x) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
+    e.y += (run.py - e.y) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
+    if (e.t > -0.9) return; // airborne, homing
+    b.z = 0;
+    run.explode(e.x, e.y, 46, dmg * 1.6, null, true);
+    run.ring(e.x, e.y, 240, 230, dmg, null, "#ffd25c", { hostile: true, width: 7 });
+    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 240, 200, dmg, null, "#ff5a4a", { hostile: true, width: 7 }));
+    run.shake = 1;
+    b.pattern--;
+    if (b.pattern > 0) { e.t = 0.25; return; }
+    e.state = 0; e.cd = p2 ? 1.8 : 2.6; e.tell = false;
   }
 }
 

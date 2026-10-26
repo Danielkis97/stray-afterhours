@@ -32,7 +32,8 @@ export type Enemy = {
   spawn: number; // spawn-in timer
   life: number; // seconds alive
   objective?: Objective;
-  boss?: { phase: number; pattern: number };
+  // inv: seconds of invulnerability (phase change); z: jump height in px; queue: this phase's attack order.
+  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[] };
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
@@ -42,7 +43,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "wheel";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -77,7 +78,7 @@ export type Zone = {
   nova?: boolean; // ascended wells end in a supernova
 };
 
-export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
+export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
 
 export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void };
 

@@ -424,6 +424,7 @@ export class Run {
   // ------------------------------------------------------------ damage
   dealDamage(e: Enemy, base: number, el: El, opts: { shieldPierce?: number; stun?: number; knock?: number; kx?: number; ky?: number; slow?: number; slowT?: number; burn?: number; poison?: number; freeze?: number; noCrit?: boolean; quiet?: boolean } = {}) {
     if (e.dead || e.spawn > 0) return 0;
+    if ((e.boss?.inv ?? 0) > 0 || (e.boss?.z ?? 0) > 12) return 0;
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
@@ -1428,6 +1429,12 @@ export class Run {
   private updateRings(dt: number) {
     for (const g of this.rings) {
       g.r += g.speed * dt;
+      if (g.hostile) {
+        // Boss shockwaves hit the player once as the front passes; a dash goes through (hurtPlayer ignores dashing).
+        const d = Math.hypot(this.px - g.x, (this.py - g.y) * 1.3);
+        if (!g.hit.has(-1) && d < g.r + 6 && d > g.r - g.width * 2 - 6) { g.hit.add(-1); this.hurtPlayer(g.damage, g); }
+        continue;
+      }
       this.eachEnemyNear(g.x, g.y, g.r + 20, (e) => {
         if (g.hit.has(e.id)) return;
         const d = Math.hypot(e.x - g.x, (e.y - g.y) * 1.3);
