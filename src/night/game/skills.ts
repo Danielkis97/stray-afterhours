@@ -498,7 +498,9 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         run.castT = 0.3;
         run.sound?.play("throw");
-        const count = 1 + Math.floor((s.level - 1) / 2) + st.multi;
+        // At most 4 wells at once (6 evolved): stacked multi-shot used to bury the screen in black holes.
+        const live = run.shots.filter((q) => q.kind === "grav" && !q.hostile).length;
+        const count = Math.min(1 + Math.floor((s.level - 1) / 2) + st.multi, Math.max(0, (evo ? 6 : 4) - live));
         for (let i = 0; i < count; i++) {
           const e = i === 0 ? first : run.randomNear(px, py, 240) ?? first;
           run.shots.push({ kind: "grav", x: px, y: py, vx: 0, vy: 0, r: (38 + s.level * 4) * st.area * (evo ? 1.2 : 1), damage: dmg, el: "volt", life: 1.5, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: px, sy: py, tx: e.x, ty: e.y, flight: 0.4 + i * 0.06, evo });

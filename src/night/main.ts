@@ -22,7 +22,7 @@ import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvage
 import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, buyUnlock, UNLOCKS, type Profile } from "./game/loot";
+import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
 import { MAP_W, TILE } from "./world/map";
@@ -131,9 +131,7 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="kit"><span><b>Ultimate</b> ${esc(ULTIMATES[classId].name)}</span><span><b>Finds</b> ${(Object.values(SKILLS).filter((d) => d.only?.includes(classId)).map((d) => esc(d.name)).join(", ")) || "–"}</span><span><b>Ascends</b> ${esc(ASCENSIONS[classId].name)}</span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)}${/wave/.test(u.goal) ? ` (best: wave ${profile.bestWave})` : /enemies/.test(u.goal) ? ` (${profile.kills.toLocaleString()} so far)` : /runs/.test(u.goal) ? ` (${profile.runs} so far)` : ""}</span><span>or own this Stray as an NFT</span><button class="btn" id="buy-unlock" ${profile.caps >= u.cost ? "" : "disabled"}>Unlock for ${u.cost} caps (${profile.caps})</button></div>` : ""}`;
-  const buy = document.getElementById("buy-unlock");
-  if (buy) buy.onclick = () => { if (buyUnlock(profile, classId)) { saveProfile(profile); toast(`${c.title.toUpperCase()} UNLOCKED`, true); renderPicks(); renderClass(); } };
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="kit"><span><b>Ultimate</b> ${esc(ULTIMATES[classId].name)}</span><span><b>Finds</b> ${(Object.values(SKILLS).filter((d) => d.only?.includes(classId)).map((d) => esc(d.name)).join(", ")) || "–"}</span><span><b>Ascends</b> ${esc(ASCENSIONS[classId].name)}</span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
   renderGear();
   renderDaily();
 }
@@ -230,6 +228,7 @@ function endRun() {
   profile.bestWave = Math.max(profile.bestWave, run.wave + 1);
   profile.kills += run.kills;
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
+  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds);
   freshUnlocks = checkUnlocks(profile);
   saveProfile(profile);
   return { secured, pay, carried };

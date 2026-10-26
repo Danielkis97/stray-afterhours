@@ -242,7 +242,9 @@ export class Run {
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
-  needed(level = this.level) { return Math.floor(4 + level * 3.2 + Math.pow(level, 1.7) * 0.6); }
+  // Playtest 26.10.: level 40 came far too early and the screen drowned in effects. About twice the XP per level,
+  // rising faster late: level 10 needs 114 (was 66), level 30 needs 628 (was 295), level 40 about 1,000 (was 450).
+  needed(level = this.level) { return Math.floor(6 + level * 4.5 + Math.pow(level, 1.85) * 0.9); }
 
   // ------------------------------------------------------------ waves
   startWave(i: number) {

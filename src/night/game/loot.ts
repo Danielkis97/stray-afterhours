@@ -82,24 +82,37 @@ export type Profile = {
   unseen: number; // items secured since the locker was last opened
   town?: TownState; // today's merchant purchases and contracts
   materials?: Mats; // crafting materials in the bank
+  perClass?: Partial<Record<Species, ClassRecord>>; // records per playable Stray, for the unlock chain
 };
+export type ClassRecord = { bestWave: number; best: number; bosses: string[] };
+export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
+export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>) {
+  const r = { ...classRecord(p, s) };
+  r.bestWave = Math.max(r.bestWave, wave);
+  r.best = Math.max(r.best, score);
+  r.bosses = [...new Set([...r.bosses, ...bosses])];
+  p.perClass = { ...p.perClass, [s]: r };
+}
 
 // ---------------------------------------------------------------- unlocks
 export const STARTERS: Species[] = ["cat", "bear"];
-export type Unlock = { goal: string; cost: number; done: (p: Profile) => boolean };
-// Playtest 26.10.: one good run unlocked 10 of 12. Most goals now also need several runs or a lifetime total,
-// so the roster opens over days, not in one evening.
+// A chain (owner 26.10.): each Stray is earned by playing an earlier one. Cat and Bear start, Graviton is last.
+// Bosses by wave: 5 Big Cheese, 10 The Dogcatcher, 15 Chairman Fatcat, 20 Sewer King Gnasher.
+export type Unlock = { goal: string; done: (p: Profile) => boolean; progress: (p: Profile) => string };
+const reach = (s: Species, wave: number) => (p: Profile) => classRecord(p, s).bestWave >= wave;
+const beat = (s: Species, boss: string) => (p: Profile) => classRecord(p, s).bosses.includes(boss);
+const best = (s: Species) => (p: Profile) => `best with it: wave ${classRecord(p, s).bestWave}`;
 export const UNLOCKS: Partial<Record<Species, Unlock>> = {
-  devil: { goal: "Reach wave 10", cost: 1500, done: (p) => p.bestWave >= 10 },
-  frog: { goal: "Defeat Big Cheese and play 5 runs", cost: 2000, done: (p) => p.bosses.includes("ratking") && p.runs >= 5 },
-  bunny: { goal: "Reach wave 14 and play 8 runs", cost: 2600, done: (p) => p.bestWave >= 14 && p.runs >= 8 },
-  bull: { goal: "Defeat 10,000 enemies in total", cost: 3000, done: (p) => p.kills >= 10000 },
-  robot: { goal: "Defeat The Dogcatcher and play 12 runs", cost: 3400, done: (p) => p.bosses.includes("dogcatcher") && p.runs >= 12 },
-  dog: { goal: "Play 30 runs", cost: 3000, done: (p) => p.runs >= 30 },
-  zombie: { goal: "Defeat Chairman Fatcat and play 18 runs", cost: 4200, done: (p) => p.bosses.includes("fatcat") && p.runs >= 18 },
-  alien: { goal: "Reach wave 18 and defeat 25,000 enemies", cost: 4800, done: (p) => p.bestWave >= 18 && p.kills >= 25000 },
-  human: { goal: "Score 400,000 in one run", cost: 5200, done: (p) => p.best >= 400000 },
-  dragon: { goal: "Reach wave 25 and defeat all four bosses", cost: 6000, done: (p) => p.bestWave >= 25 && p.bosses.length >= 4 },
+  devil: { goal: "As Alley Cat, reach wave 8", done: reach("cat", 8), progress: best("cat") },
+  frog: { goal: "As Ronin, defeat Big Cheese (wave 5)", done: beat("bear", "ratking"), progress: best("bear") },
+  bunny: { goal: "As Smoker, reach wave 12", done: reach("devil", 12), progress: best("devil") },
+  bull: { goal: "As Mic Drop, defeat The Dogcatcher (wave 10)", done: beat("frog", "dogcatcher"), progress: best("frog") },
+  dog: { goal: "As The Don, reach wave 15", done: reach("bunny", 15), progress: best("bunny") },
+  robot: { goal: "As Brawler and as Good Boy, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Brawler wave ${classRecord(p, "bull").bestWave}, Good Boy wave ${classRecord(p, "dog").bestWave}` },
+  zombie: { goal: "As Clown Bot, defeat Chairman Fatcat (wave 15)", done: beat("robot", "fatcat"), progress: best("robot") },
+  human: { goal: "As Grave Shift, reach wave 22", done: reach("zombie", 22), progress: best("zombie") },
+  dragon: { goal: "As Alley Shade, defeat Sewer King Gnasher (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
+  alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
 export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
@@ -108,13 +121,6 @@ export function checkUnlocks(p: Profile): Species[] {
   const fresh: Species[] = [];
   for (const [s, u] of Object.entries(UNLOCKS) as [Species, Unlock][]) if (!p.unlocked.includes(s) && u.done(p)) { p.unlocked.push(s); fresh.push(s); }
   return fresh;
-}
-export function buyUnlock(p: Profile, s: Species) {
-  const u = UNLOCKS[s];
-  if (!u || p.unlocked.includes(s) || p.caps < u.cost) return false;
-  p.caps -= u.cost;
-  p.unlocked.push(s);
-  return true;
 }
 const KEY = "stray-night-profile-v3";
 const LEGACY_KEYS = ["stray-night-profile-v2"];

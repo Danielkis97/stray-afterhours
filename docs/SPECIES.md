@@ -6,18 +6,18 @@ Each collection species is one playable character with its own sprite (`src/nigh
 |---|---|---|---|---|---|---|---|
 | Cat | Alley Cat | Ranged gunslinger | Snapshot (Paparazzi) | Fan the Hammer (Dead Eye) | Flash Mob | Red Carpet | Starter |
 | Bear | Ronin | Melee blademaster | Katana (Thousand Cuts) | Iaido (Twin Iaido) | Ronin Storm | Moonlight Blade | Starter |
-| Bunny | The Don | Duck summoner | Duck Army (Duck Tsunami) | Cement Shoes (Sleep With The Fishes) | Duck Nuke | Mother Duck | Wave 14 + 8 runs |
-| Devil | Smoker | Fire mage | Hellfire (Brimstone) | Hellmouth (Seventh Circle) | Hellgate | Armageddon | Wave 10 |
-| Frog | Mic Drop | Sound aura | Bass Drop (Mic Drop) | Feedback Loop (Wall of Sound) | Mic Drop | World Tour | Rat King + 5 runs |
-| Robot | Clown Bot | Engineer | Seed Gun (Melon Turrets) | Pie Launcher (Food Fight) | Juggernaut | Melon Mech | Dogcatcher + 12 runs |
-| Human | Alley Shade | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Score 400,000 |
-| Dog | Good Boy | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | 30 runs |
-| Bull | Brawler | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | 10,000 kills |
-| Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Chairman Fatcat + 18 runs |
-| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Wave 25 + all four bosses |
-| Alien | Graviton | Gravity control | Singularity (Twin Wells) | Abduction Beam (Mothership) | Event Horizon | Collapse | Wave 18 + 25,000 kills |
+| Bunny | The Don | Duck summoner | Duck Army (Duck Tsunami) | Cement Shoes (Sleep With The Fishes) | Duck Nuke | Mother Duck | Smoker: wave 12 |
+| Devil | Smoker | Fire mage | Hellfire (Brimstone) | Hellmouth (Seventh Circle) | Hellgate | Armageddon | Alley Cat: wave 8 |
+| Frog | Mic Drop | Sound aura | Bass Drop (Mic Drop) | Feedback Loop (Wall of Sound) | Mic Drop | World Tour | Ronin: beat Big Cheese |
+| Robot | Clown Bot | Engineer | Seed Gun (Melon Turrets) | Pie Launcher (Food Fight) | Juggernaut | Melon Mech | Brawler and Good Boy: wave 18 |
+| Human | Alley Shade | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Grave Shift: wave 22 |
+| Dog | Good Boy | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | The Don: wave 15 |
+| Bull | Brawler | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | Mic Drop: beat The Dogcatcher |
+| Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Clown Bot: beat Chairman Fatcat |
+| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Alley Shade: beat Sewer King Gnasher |
+| Alien | Graviton | Gravity control | Singularity (Twin Wells) | Abduction Beam (Mothership) | Event Horizon | Collapse | Wyrm: wave 40, or 1,000,000 score |
 
-Owning a species as an NFT unlocks it immediately (cosmetic bonus only, never required).
+Unlocks form a chain: each Stray is earned with an earlier one (`UNLOCKS` in `src/night/game/loot.ts`, records per Stray in `profile.perClass`). Owning a species as an NFT unlocks it immediately (cosmetic bonus only, never required).
 
 ## Core mechanics per species
 - **Brawler rage**: hits taken and low health build rage (up to +60% damage and lifesteal).
