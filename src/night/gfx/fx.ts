@@ -129,3 +129,28 @@ export function boatSprite() {
     p.rect(8, 8, 6, 4, "#3a6a8a"); p.rect(28, 9, 5, 3, "#8a3a5a");
   });
 }
+
+// Arena flame: a teardrop tongue that sways and licks upward over 8 frames, in four heat bands
+// (deep red rim, orange, yellow, white-hot base) with a dark outline. `big` is a taller variant.
+export function flameSprite(frame: number, big = false) {
+  const f = frame % 8;
+  return make(`flame${big ? "B" : "S"}${f}`, big ? 18 : 14, big ? 30 : 22, (p) => {
+    const W = big ? 18 : 14, H = big ? 30 : 22, cx = W / 2 - 0.5, base = H - 2;
+    const lick = Math.sin((f / 8) * Math.PI * 2), tall = H - 4 - Math.round((Math.cos((f / 8) * Math.PI * 2) * 0.5 + 0.5) * 4);
+    const band = (k: number, col: string) => {
+      for (let y = 0; y < tall; y++) {
+        const v = y / tall; // 0 at the base, 1 at the tip
+        const half = (W / 2 - 1.5) * Math.pow(1 - v, 0.75) * (v < 0.15 ? 0.7 + v * 2 : 1) * k;
+        const sway = lick * v * v * (big ? 4 : 3) + Math.sin(v * 7 + f) * v * 1.2;
+        const x0 = Math.round(cx + sway - half), x1 = Math.round(cx + sway + half);
+        for (let x = x0; x <= x1; x++) p.set(x, base - y, col);
+      }
+    };
+    band(1, "#b4200e");
+    band(0.78, "#ff5a1a");
+    band(0.5, "#ffb03a");
+    band(0.24, "#fff2a0");
+    // A detached wisp above the tip on some frames.
+    if (f % 3 === 0) { const wx = Math.round(cx + lick * 3); p.set(wx, base - tall - 2, "#ff5a1a"); p.set(wx, base - tall - 3, "#ffb03a"); }
+  });
+}

@@ -794,6 +794,7 @@ function frame(now: number) {
     if (run.phase === "dead") run.afterlife(dt);
     view.draw(dt);
     updateHud(now);
+    sound.bossMode = !!run.boss && run.phase !== "dead";
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
     if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }

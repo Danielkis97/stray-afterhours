@@ -4,7 +4,7 @@ import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, type SpeciesId } from "../gfx/species";
 import { foeSprite } from "../gfx/enemies";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite, flameSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { boomFrames, BOOM_FRAMES, duck, orb, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
@@ -210,16 +210,15 @@ export class RunView {
       c.globalAlpha = 0.55; c.strokeStyle = "#2a0e08"; c.lineWidth = 14;
       c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 1;
-      const n = Math.round((Math.PI * 2 * rr) / 7);
+      const n = Math.round((Math.PI * 2 * rr) / 9);
       for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2, fx = Math.round(cx + Math.cos(ang) * rr), fy = Math.round(cy + Math.sin(ang) * rr);
-        if (fx < -12 || fy < -24 || fx > r.w + 12 || fy > r.h + 12) continue;
-        const h = 9 + Math.round((Math.sin(this.t * 11 + i * 1.7) * 0.5 + 0.5) * 9 + ((i * 37) % 5));
-        c.fillStyle = "#9a1a0a"; c.fillRect(fx - 3, fy - h, 7, h);
-        c.fillStyle = "#ff5a1a"; c.fillRect(fx - 2, fy - h + 2, 5, h - 2);
-        c.fillStyle = "#ffb03a"; c.fillRect(fx - 1, fy - Math.round(h * 0.7), 3, Math.round(h * 0.7));
-        c.fillStyle = "#fff2a0"; c.fillRect(fx, fy - Math.round(h * 0.4), 1, Math.round(h * 0.35));
-        if ((i + Math.floor(this.t * 9)) % 7 === 0) { c.fillStyle = "#ffd25c"; c.fillRect(fx + ((i * 13) % 5) - 2, fy - h - 3 - Math.floor((this.t * 20 + i) % 6), 1, 1); }
+        const ang = (i / n) * Math.PI * 2, jit = ((i * 37) % 7) - 3;
+        const fx = Math.round(cx + Math.cos(ang) * (rr + jit * 0.6)), fy = Math.round(cy + Math.sin(ang) * (rr + jit * 0.6));
+        if (fx < -20 || fy < -10 || fx > r.w + 20 || fy > r.h + 34) continue;
+        const big = i % 3 === 0, img = flameSprite(i * 3 + Math.floor(this.t * 12), big);
+        c.drawImage(img, fx - (img.width >> 1), fy - img.height + 3);
+        // Embers rising off the ring.
+        if ((i + Math.floor(this.t * 6)) % 9 === 0) { const k = (this.t * 1.7 + i * 0.37) % 1; c.fillStyle = k < 0.5 ? "#ffd25c" : "#ff7a2a"; c.fillRect(fx + Math.round(Math.sin(k * 6 + i) * 3), fy - 24 - Math.round(k * 22), 1, 1); }
       }
     }
 

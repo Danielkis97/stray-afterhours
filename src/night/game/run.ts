@@ -49,6 +49,13 @@ const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
 export const VIEW_HX = 360;
 export const VIEW_HY = 225;
+// Each boss brings its own retinue into the arena.
+const BOSS_MINIONS: Partial<Record<EnemyKind, EnemyKind[]>> = {
+  ratking: ["rat", "plaguerat", "shaman"],
+  dogcatcher: ["hound", "chihuahua", "catcher", "bulldog"],
+  fatcat: ["officer", "bruiser", "sniper", "bandit"],
+  gatorking: ["gator", "rat", "roach"],
+};
 export const ARENA_R = 220; // boss fire ring radius in world px: wider than the screen is tall, so you see it at the edges
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
@@ -273,7 +280,15 @@ export class Run {
     }
   }
   spawnBoss(kind: EnemyKind, tier = 0) {
-    // The fire ring closes around the player; the boss enters inside it, about 140 px away.
+    // The boss drags the player to the most open ground nearby (a plaza, or the spawn square) so the fire ring
+    // never closes inside a narrow alley, then the ring closes and the boss enters about 140 px away.
+    const spot = this.arenaSpot();
+    if (Math.hypot(spot.x - this.px, spot.y - this.py) > 40) {
+      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#ff7a2a", size: 60, kind: "flash" });
+      this.px = spot.x; this.py = spot.y;
+      this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#ffd25c", size: 120, kind: "ring" });
+      this.shake = 1;
+    }
     this.arena = { x: this.px, y: this.py, r: ARENA_R, t: 0 };
     let p = this.spawnPoint(30);
     for (let i = 0; i < 16; i++) {
@@ -325,7 +340,7 @@ export class Run {
   }
   // Playtest 26.10.: enemies died in one hit and late runs were far too easy. One smooth curve from wave 2:
   // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
-  // Keeps the player (and the boss) inside the fire ring. Touching the flames burns and throws you back in.
+  // Keeps the player (and the boss) inside the fire ring. Touching the flames costs 20 % of max health.
   holdInArena(dt: number) {
     const a = this.arena!;
     a.t += dt;
@@ -333,10 +348,23 @@ export class Run {
     const dx = this.px - a.x, dy = this.py - a.y, d = Math.hypot(dx, dy) || 1;
     if (d > rr - 10) {
       this.px = a.x + (dx / d) * (rr - 10); this.py = a.y + (dy / d) * (rr - 10);
-      if (this.iframes <= 0 && this.dashT <= 0) { this.hurtPlayer(12, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }); this.onEvent("toast", "THE FLAMES BURN!"); }
+      // Owner 26.10.: the flames take 20 % of max health, through dash and armor.
+      if (this.iframes <= 0) { this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); }
     }
     const b = this.boss;
     if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
+  }
+  // The candidate (plaza centre or spawn square) with the fewest walls inside the ring, nearer ones first on a tie.
+  private arenaSpot() {
+    const cands = [{ x: this.px, y: this.py }, { ...this.map.spawn }, ...this.map.plazas.map((q) => ({ x: (q.x + q.w / 2) * TILE, y: (q.y + q.h / 2) * TILE }))];
+    let best = cands[0], bestScore = Infinity;
+    for (const q of cands) {
+      let blocked = 0;
+      for (const k of [0.35, 0.65, 0.9]) for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; if (this.col.circleBlocked(q.x + Math.cos(a) * ARENA_R * k, q.y + Math.sin(a) * ARENA_R * k, 6)) blocked++; }
+      const score = blocked * 1000 + Math.hypot(q.x - this.px, q.y - this.py) * 0.05;
+      if (score < bestScore) { bestScore = score; best = q; }
+    }
+    return best;
   }
   arenaRadius() { const a = this.arena; return a ? ARENA_R + Math.max(0, 1 - a.t) * 140 : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
@@ -348,10 +376,13 @@ export class Run {
     this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.3 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
-      const kind = this.rng.weighted(def.pool);
+      // During a boss fight only its own retinue comes, out of the flames at the ring's edge.
+      const minions = this.boss && this.arena ? BOSS_MINIONS[this.boss.kind] : undefined;
+      const kind = minions ? this.rng.pick(minions) : this.rng.weighted(def.pool);
       const p = ENEMIES[kind].pack;
       const pack = p ? this.rng.between(p[0], p[1] + Math.floor(this.wave / 4)) : 1;
-      const at = this.spawnPoint();
+      let at = this.spawnPoint();
+      if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * ARENA_R * 0.85, y: this.arena!.y + Math.sin(a) * ARENA_R * 0.85 }; }
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
       for (let i = 0; i < pack; i++) {
         const elite = this.rng.chance(def.elite);
@@ -663,11 +694,12 @@ export class Run {
     if (this.hp <= 0) return;
     this.hp = Math.min(this.stats.maxHp, this.hp + n);
   }
-  hurtPlayer(dmg: number, src?: { x: number; y: number }) {
-    if (this.iframes > 0 || this.dashT > 0 || this.phase !== "play") return;
+  // `pure` damage (the arena fire) ignores dash, armor and wave scaling.
+  hurtPlayer(dmg: number, src?: { x: number; y: number }, pure = false) {
+    if (this.iframes > 0 || (this.dashT > 0 && !pure) || this.phase !== "play") return;
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.2 : 1);
-    const d = Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
+    const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.hp -= d;
     this.iframes = 0.55;
     this.hurtT = 0.25;
