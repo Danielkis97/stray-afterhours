@@ -45,12 +45,14 @@ function tileArt(kind: number, variant: number, district: number): HTMLCanvasEle
     }
     case T.Plaza: {
       const base = district === District.Neon ? "#4b4458" : "#6a5b55";
-      p.rect(0, 0, 16, 16, darken(base, 0.3));
-      for (let y = 0; y < 16; y += 4)
-        for (let x = (y / 4) % 2 ? -2 : 0; x < 16; x += 4) {
-          const c = mix(base, r.chance(0.5) ? "#7d6a60" : "#5a4e4d", r.next() * 0.5);
-          p.rect(x, y, 3, 3, c); p.set(x, y, lighten(c, 0.15));
-        }
+      // Large square flagstones on a grid. The old staggered 3 px bricks read as roof shingles from above.
+      p.rect(0, 0, 16, 16, darken(base, 0.35));
+      for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) {
+        const c = mix(base, r.chance(0.5) ? "#7d6a60" : "#5a4e4d", r.next() * 0.35);
+        p.rect(x, y, 7, 7, c);
+        p.hline(x, y, 7, lighten(c, 0.1)); p.vline(x, y, 7, lighten(c, 0.06));
+        if (r.chance(0.3)) p.set(x + 2 + r.int(4), y + 2 + r.int(4), darken(c, 0.15));
+      }
       break;
     }
     case T.Alley:

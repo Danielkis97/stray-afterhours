@@ -716,7 +716,10 @@ export class RunView {
     if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
     c.save();
     c.translate(x, y - FOOT_Y);
-    if (run.face < 0) { c.scale(-1, 1); }
+    // Skills turn run.face toward their target; while running or dashing the body faces the way it moves,
+    // otherwise a shot behind the player flips the run cycle into a moonwalk.
+    const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
+    if (dir < 0) { c.scale(-1, 1); }
     if (run.dashT > 0) c.globalAlpha = 0.75;
     c.drawImage(img, -FRAME_W / 2, 0);
     c.restore();

@@ -777,15 +777,19 @@ function replayCheck() {
 
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, dashQueued = false;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (run && view) {
     acc += dt;
+    // On screens above 60 Hz many frames run no simulation step; a dash press is held until the next step
+    // instead of being cleared with the frame. Shift dashes too (some keyboards drop Space with two arrows held).
+    if (input.take(" ") || input.take("shift")) dashQueued = true;
     while (acc >= STEP) {
       const m = input.move();
-      run.step(STEP, m.x, m.y, input.take(" "));
+      run.step(STEP, m.x, m.y, dashQueued);
+      dashQueued = false;
       acc -= STEP;
     }
     if (run.phase === "dead") run.afterlife(dt);

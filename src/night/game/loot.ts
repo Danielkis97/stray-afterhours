@@ -87,17 +87,19 @@ export type Profile = {
 // ---------------------------------------------------------------- unlocks
 export const STARTERS: Species[] = ["cat", "bear"];
 export type Unlock = { goal: string; cost: number; done: (p: Profile) => boolean };
+// Playtest 26.10.: one good run unlocked 10 of 12. Most goals now also need several runs or a lifetime total,
+// so the roster opens over days, not in one evening.
 export const UNLOCKS: Partial<Record<Species, Unlock>> = {
-  devil: { goal: "Reach wave 8", cost: 600, done: (p) => p.bestWave >= 8 },
-  frog: { goal: "Defeat Big Cheese, the Rat King", cost: 900, done: (p) => p.bosses.includes("ratking") },
-  bunny: { goal: "Reach wave 12", cost: 1200, done: (p) => p.bestWave >= 12 },
-  robot: { goal: "Defeat The Dogcatcher", cost: 1600, done: (p) => p.bosses.includes("dogcatcher") },
-  dog: { goal: "Play 25 runs", cost: 1400, done: (p) => p.runs >= 25 },
-  human: { goal: "Score 150,000 in one run", cost: 2600, done: (p) => p.best >= 150000 },
-  dragon: { goal: "Reach wave 20", cost: 3000, done: (p) => p.bestWave >= 20 },
-  zombie: { goal: "Defeat Chairman Fatcat", cost: 2200, done: (p) => p.bosses.includes("fatcat") },
-  bull: { goal: "Defeat 3000 enemies in total", cost: 1800, done: (p) => p.kills >= 3000 },
-  alien: { goal: "Reach wave 15", cost: 2000, done: (p) => p.bestWave >= 15 },
+  devil: { goal: "Reach wave 10", cost: 1500, done: (p) => p.bestWave >= 10 },
+  frog: { goal: "Defeat Big Cheese and play 5 runs", cost: 2000, done: (p) => p.bosses.includes("ratking") && p.runs >= 5 },
+  bunny: { goal: "Reach wave 14 and play 8 runs", cost: 2600, done: (p) => p.bestWave >= 14 && p.runs >= 8 },
+  bull: { goal: "Defeat 10,000 enemies in total", cost: 3000, done: (p) => p.kills >= 10000 },
+  robot: { goal: "Defeat The Dogcatcher and play 12 runs", cost: 3400, done: (p) => p.bosses.includes("dogcatcher") && p.runs >= 12 },
+  dog: { goal: "Play 30 runs", cost: 3000, done: (p) => p.runs >= 30 },
+  zombie: { goal: "Defeat Chairman Fatcat and play 18 runs", cost: 4200, done: (p) => p.bosses.includes("fatcat") && p.runs >= 18 },
+  alien: { goal: "Reach wave 18 and defeat 25,000 enemies", cost: 4800, done: (p) => p.bestWave >= 18 && p.kills >= 25000 },
+  human: { goal: "Score 400,000 in one run", cost: 5200, done: (p) => p.best >= 400000 },
+  dragon: { goal: "Reach wave 25 and defeat all four bosses", cost: 6000, done: (p) => p.bestWave >= 25 && p.bosses.length >= 4 },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
 export const isUnlocked = (p: Profile, s: Species, nftOwned: Species[] = []) => DEV_ALL || p.unlocked.includes(s) || nftOwned.includes(s);
@@ -159,7 +161,9 @@ export function saveProfile(p: Profile) {
   store.write(KEY, JSON.stringify(p));
 }
 const today = () => new Date().toISOString().slice(0, 10);
-const UNLIMITED = !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest" || import.meta.env?.MODE === "bench";
+// Owner 26.10.: no daily limit while the game is in testing. Set to false to bring the 3 runs per day back.
+const TEST_PHASE = true;
+const UNLIMITED = TEST_PHASE || !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest" || import.meta.env?.MODE === "bench";
 export function runsLeft(p: Profile) {
   if (UNLIMITED) return 99;
   return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));

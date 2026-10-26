@@ -308,7 +308,24 @@ export class Hub {
     }
     // A lantern boat drifts along the canal.
     const boatX = (HUB_X0 - 4) * TILE + ((this.t * 22) % ((128) * TILE)), boatY = (HUB_Y0 + 68) * TILE;
-    if (r.onScreen(boatX, boatY, 60)) { const b = boatSprite(); list.push({ y: boatY - 40, draw: () => c.drawImage(b, X(boatX - 20), Y(boatY - 14 + Math.round(Math.sin(this.t * 2) * 1))) }); }
+    if (r.onScreen(boatX, boatY, 60)) {
+      const b = boatSprite();
+      list.push({ y: boatY - 40, draw: () => {
+        // The boat passes under the three bridges (hub columns 18, 57, 96, six tiles wide): clip those spans away.
+        c.save();
+        c.beginPath();
+        let from = X(boatX - 40);
+        for (const bx of [18, 57, 96]) {
+          const s = X((HUB_X0 + bx) * TILE), e = X((HUB_X0 + bx + 6) * TILE);
+          if (s > from) c.rect(from, 0, s - from, c.canvas.height);
+          from = Math.max(from, e);
+        }
+        c.rect(from, 0, Math.max(0, X(boatX + 40) - from), c.canvas.height);
+        c.clip();
+        c.drawImage(b, X(boatX - 20), Y(boatY - 14 + Math.round(Math.sin(this.t * 2) * 1)));
+        c.restore();
+      } });
+    }
     const atlas = avatarAtlas(this.look)[this.view];
     const frames = this.moving ? atlas.run : atlas.idle;
     const img = frames[Math.floor(this.t * (this.moving ? 10 : 4)) % frames.length];

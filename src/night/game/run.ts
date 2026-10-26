@@ -76,6 +76,8 @@ export class Run {
   iframes = 0;
   hurtT = 0;
   dashT = 0; dashCd = 0; dashX = 0; dashY = 0;
+  dashBuf = 0; // a press shortly before the cooldown ends still dashes when it does
+  chestsWave = 0; // random chests dropped this wave; each one makes the next less likely
   castT = 0;
   root = 0;
   animT = 0;
@@ -246,6 +248,7 @@ export class Run {
   startWave(i: number) {
     this.wave = i;
     this.waveT = 0;
+    this.chestsWave = 0;
     this.waveDef = waveDef(i);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
@@ -296,7 +299,7 @@ export class Run {
     const hpScale = (def.boss || def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
     const elite = !!opts.elite;
     const tier = opts.tier ?? 0;
-    const max = def.hp * hpScale * (elite ? 6 : 1) * (tier ? 0.5 : 1);
+    const max = def.hp * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
     const e: Enemy = {
       id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1) * (tier ? 0.75 : 1), elite,
       shield: opts.shield ? { el: opts.shield, hp: max * 0.6, max: max * 0.6 } : null,
@@ -307,7 +310,8 @@ export class Run {
     this.enemies.push(e);
     return e;
   }
-  waveScale(w = this.wave) { return 1 + w * 0.15 + Math.max(0, w - 7) * 0.12 + Math.pow(Math.max(0, w - 15), 1.35) * 0.14; }
+  // Playtest 26.10.: late runs were far too easy, so health climbs faster from wave 7 and much faster past 15.
+  waveScale(w = this.wave) { return 1 + w * 0.17 + Math.max(0, w - 7) * 0.18 + Math.pow(Math.max(0, w - 15), 1.45) * 0.2; }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
     const def = this.waveDef;
@@ -512,11 +516,11 @@ export class Run {
     const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
     for (let i = 0; i < gems; i++) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), Math.max(1, Math.round((e.def.xp * (e.elite ? 2 : 1)) / (e.def.boss ? 3 : 1))));
     const luck = this.stats.luck;
-    if (this.rng.chance(0.012 + luck * 0.01)) this.drop("heal", e.x, e.y, 20);
+    if (this.rng.chance(0.005 + luck * 0.004)) this.drop("heal", e.x, e.y, 20);
     if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
     if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
-    if (e.elite && this.rng.chance(0.35 + luck * 0.2 + this.passive("bounty") * 0.1)) this.drop("chest", e.x, e.y, 0);
+    if (e.elite) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
     // Crafting materials.
     if (!e.def.boss && !e.def.structure) {
       if (e.elite) {
@@ -610,6 +614,14 @@ export class Run {
     this.drop("mat", x, y, n);
     this.pickups[this.pickups.length - 1].mat = mat;
   }
+  // Elite and crate chests: every chest this wave halves the odds of the next, and with four chests already
+  // on the floor the drop becomes caps. Late waves spawn hundreds of elites; without this the floor fills with chests.
+  randomChest(x: number, y: number, chance: number) {
+    if (!this.rng.chance(chance / (1 + this.chestsWave))) return;
+    if (this.pickups.filter((p) => p.kind === "chest").length >= 4) { this.drop("caps", x, y, this.rng.between(3, 6)); return; }
+    this.chestsWave++;
+    this.drop("chest", x, y, 0);
+  }
   drop(kind: Pickup["kind"], x: number, y: number, v: number) {
     // Merge gems when the floor gets crowded.
     if (kind === "xp" && this.pickups.length > 420) {
@@ -625,7 +637,9 @@ export class Run {
   }
   hurtPlayer(dmg: number, src?: { x: number; y: number }) {
     if (this.iframes > 0 || this.dashT > 0 || this.phase !== "play") return;
-    const d = Math.max(1, Math.round(dmg * this.heat * (1 + this.radioBuff.damage) * (0.9 + this.wave * 0.02) * (this.has("overclock") ? 1.2 : 1) - this.stats.armor));
+    // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
+    const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.2 : 1);
+    const d = Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.hp -= d;
     this.iframes = 0.55;
     this.hurtT = 0.25;
@@ -793,11 +807,11 @@ export class Run {
           this.sound?.play("hit");
           this.score += 15;
           const roll = this.rng.next();
-          if (roll < 0.08 + this.stats.luck * 0.05) this.drop("heal", b.x, b.y, 25);
+          if (roll < 0.04 + this.stats.luck * 0.02) this.drop("heal", b.x, b.y, 25);
           else if (roll < 0.3) this.drop("caps", b.x, b.y, this.rng.between(1, 4));
           else if (roll < 0.33) this.drop("magnet", b.x, b.y, 0);
           else if (roll < 0.35) this.drop("bomb", b.x, b.y, 0);
-          else if (roll < 0.37 + this.stats.luck * 0.02) this.drop("chest", b.x, b.y, 0);
+          else if (roll < 0.37) this.randomChest(b.x, b.y, 1);
           else for (let k = 0; k < 3; k++) this.drop("xp", b.x, b.y, 2);
           if (this.rng.chance(0.3)) this.dropMat("scrap", b.x + 6, b.y, this.rng.between(1, 2));
           if (b.kind === "barrel") {
@@ -916,7 +930,9 @@ export class Run {
     const l = Math.hypot(mx, my);
     this.moving = l > 0.1;
     if (this.moving) { this.aimX = mx / l; this.aimY = my / l; if (Math.abs(mx) > 0.15) this.face = mx > 0 ? 1 : -1; }
-    if (dash && this.dashCd <= 0 && this.root <= 0) {
+    this.dashBuf = dash ? 0.25 : this.dashBuf - dt;
+    if (this.dashBuf > 0 && this.dashCd <= 0 && this.root <= 0) {
+      this.dashBuf = 0;
       this.dashT = 0.2;
       this.dashCd = this.stats.dashCd;
       this.dashX = this.moving ? this.aimX : this.face;
@@ -1394,7 +1410,8 @@ export class Run {
       case "heal": this.heal(this.has("vampire") ? p.v / 2 : p.v); this.burst(this.px, this.py - 14, "#7ee08a", 8, 50); this.sound?.play("gem"); break;
       case "caps": this.caps += this.classId === "dragon" ? Math.round(p.v * 1.25 + 0.25) : p.v; this.sound?.play("coin"); break;
       case "key": this.keys++; this.sound?.play("key"); this.onEvent("toast", "SHRINE KEY FOUND"); break;
-      case "magnet": for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; this.sound?.play("level"); break;
+      // The magnet pulls everything worth collecting except health, which stays where it fell for later.
+      case "magnet": for (const q of this.pickups) if (q.kind === "xp" || q.kind === "chest" || q.kind === "jackpot" || q.kind === "caps" || q.kind === "mat") q.pulled = true; this.sound?.play("level"); break;
       case "bomb":
         this.sound?.play("boom");
         this.shake = 1;

@@ -202,6 +202,17 @@ export function generateCity(seed: number): CityMap {
     for (let x = canalX; x < canalX + 7; x++) set(x, y, isRoad ? T.Bridge : T.Water);
     if (!isRoad) { set(canalX - 1, y, T.Quay); set(canalX + 7, y, T.Quay); }
   }
+  // Lots were laid out before the canal. Cut buildings back to the quays, or the roof art stays on top of
+  // walkable quay and water (playtest 26.10.: "you can walk on some roofs"). Slivers become alley.
+  for (let i = buildings.length - 1; i >= 0; i--) {
+    const b = buildings[i], end = b.x + b.w;
+    if (end <= canalX - 1 || b.x > canalX + 7) continue;
+    if (b.x >= canalX - 1) { b.x = canalX + 8; b.w = end - b.x; } else b.w = canalX - 1 - b.x;
+    if (b.w < 4) {
+      for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + Math.max(0, b.w); x++) if (at(x, y) === T.Building) set(x, y, T.Alley);
+      buildings.splice(i, 1);
+    }
+  }
 
   // Last Train Yard: a gravel field with tracks, wagons and containers.
   const yard = { x: 66 + 3, y: 200 + 3, w: playable.x1 - 69, h: 244 - 3 - 203 };

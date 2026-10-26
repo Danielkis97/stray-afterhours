@@ -54,9 +54,11 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
   const add = (x: number, y: number, w: number, h: number, wall: number, d: District, sign?: string) => buildings.push({ x: X0 + x, y: Y0 + y, w, h, wall, style: rng.int(6), district: d, seed: rng.int(1e9), sign });
   const hallSigns = ["HALL OF STRAYS", "", "STATUES", "", "HALL OF STRAYS", "", "LEGENDS", ""];
   for (let i = 0, x = 22; x < 98; x += 10, i++) add(x, -2, 10, 8, 4, District.Neon, hallSigns[i % hallSigns.length] || undefined);
-  for (const [x, sign] of [[2, "BANK"], [12, "MARKET"], [22, "NOODLES"], [32, ""]] as [number, string][]) add(x, 20, 10, 8, 4, District.Market, sign || undefined);
-  for (const [x, sign] of [[80, ""], [90, "WORKSHOP"], [100, "BARBER"], [110, "ARCADE"]] as [number, string][]) add(x, 20, 10, 8, 4, District.TrainYard, sign || undefined);
-  for (let y = 28; y < 62; y += 8) { add(-4, y, 4, 8, 2, District.Market); add(116, y, 4, 8, 2, District.TrainYard); }
+  // The Hall plaza covers columns 26-93 down to row 23, so these rows stop short of it; earlier they reached into
+  // the plaza and their roofs could be walked on.
+  for (const [x, sign] of [[0, "BANK"], [6, "MARKET"], [12, "NOODLES"], [18, ""]] as [number, string][]) add(x, 20, 6, 8, 4, District.Market, sign || undefined);
+  for (const [x, sign] of [[94, "WORKSHOP"], [100, "BARBER"], [106, "ARCADE"], [112, ""]] as [number, string][]) add(x, 20, 6, 8, 4, District.TrainYard, sign || undefined);
+  for (let y = 28; y < 60; y += 8) { add(-4, y, 4, 8, 2, District.Market); add(116, y, 4, 8, 2, District.TrainYard); }
   for (let x = -4; x < 124; x += 12) add(x, 88, 12, 8, 4, District.Spillway, undefined);
 
   const px = (tx: number) => (X0 + tx) * TILE + TILE / 2, py = (ty: number) => (Y0 + ty) * TILE + TILE;
