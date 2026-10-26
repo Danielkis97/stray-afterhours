@@ -310,8 +310,9 @@ export class Run {
     this.enemies.push(e);
     return e;
   }
-  // Playtest 26.10.: late runs were far too easy, so health climbs faster from wave 7 and much faster past 15.
-  waveScale(w = this.wave) { return 1 + w * 0.17 + Math.max(0, w - 7) * 0.18 + Math.pow(Math.max(0, w - 15), 1.45) * 0.2; }
+  // Playtest 26.10.: enemies died in one hit and late runs were far too easy. One smooth curve from wave 2:
+  // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
+  waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
     const def = this.waveDef;
