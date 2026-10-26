@@ -1,6 +1,6 @@
 import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
 import type { Run } from "./run";
-import type { Enemy } from "./types";
+import type { Enemy, Shot } from "./types";
 
 const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin" | "feather" | "dart" | "sniper", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
   run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
@@ -446,88 +446,123 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
 }
 
 // ---------------------------------------------------------------- Big Cheese, Rat King (wave 5)
-// Two phases. Phase 1 (100-50 %): Cheese Wheel (a rolling wheel down a marked lane), Sewer Burst (manholes erupt
-// under you one after another, so you have to keep moving) and Belly Flop (he leaps, his shadow hunts you, he
-// lands with a shockwave you dash through). At 50 % he roars, can't be hurt for 1.8 s and calls a ring of rats.
-// Phase 2 is faster and hits harder: a fan of three wheels, a cascade of bursts sweeping the arena with one gap,
-// and three flops in a row, the last with a double shockwave.
+// Two phases, three attacks each, and every attack has variants picked at random, so no two fights play alike.
+// He adapts: from range he rolls more wheels, up close he flops and bursts more, and he never repeats one attack
+// three times running. Windups vary in length and some attacks are held a beat longer (more often in phase 2,
+// always if you just dashed), so dodging on reflex gets you hit, as in Elden Ring.
+// Hits are a share of the player's max health (never a one-shot from full) and grow 25 % in phase 2.
+//   Cheese Wheel: straight, double, boomerang, curving or bouncing off the fire ring; phase 2 fans or spirals them.
+//   Sewer Burst: bursts that chase you, a ring closing in, or a cross; phase 2 adds a cascade with one gap.
+//   Belly Flop: one leap, a feint hop, or a flop that throws wheels on landing; phase 2 chains three.
+// At 50 %: a roar, 1.8 s invulnerable, a shockwave and a ring of rats.
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
-  const b = e.boss!, p2 = b.phase > 0, dmg = e.def.damage;
+  const b = e.boss!, p2 = b.phase > 0;
+  const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.25 : 1);
   e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
   if (b.phase === 0 && e.hp < e.max * 0.5) {
-    b.phase = 1; b.inv = 1.8; b.queue = []; b.z = 0;
+    b.phase = 1; b.inv = 1.8; b.z = 0; b.held = false;
     e.state = 9; e.t = 1.8; e.tell = true;
     run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
     run.shake = 1; run.sound?.play("boss");
-    run.ring(e.x, e.y, 260, 220, dmg, null, "#ff5a4a", { hostile: true, width: 8 });
+    run.ring(e.x, e.y, 260, 220, hit(0.15), null, "#ff5a4a", { hostile: true, width: 8 });
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
     return;
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
   if (e.state === 0) {
     moveToward(run, e, run.px, run.py, speed * (p2 ? 1.35 : 1), dt);
-    if (dist < e.r + 8) run.hurtPlayer(dmg * (p2 ? 1.3 : 1), e);
+    if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
     if (e.cd <= 0) {
-      if (!b.queue?.length) b.queue = run.rng.shuffle([1, 2, 3]);
-      e.state = b.queue.shift()!;
+      // Weighted by distance; a third repeat in a row is ruled out.
+      const w = dist > 170 ? [3, 1.5, 1] : dist < 100 ? [0.7, 2, 3] : [1.2, 1.5, 1.4];
+      const last = b.last ?? [];
+      if (last.length >= 2 && last[0] === last[1]) w[last[0] - 1] = 0;
+      e.state = 1 + run.rng.weighted(w.map((x, i) => [i, x] as const));
+      b.last = [e.state, ...last].slice(0, 2);
+      b.held = false;
       e.tell = true;
-      e.t = p2 ? 0.7 : 0.95;
+      e.t = (p2 ? 0.6 : 0.85) * run.rng.range(0.75, 1.45);
       e.dx = (run.px - e.x) / (dist || 1); e.dy = (run.py - e.y) / (dist || 1);
-      if (e.state === 1) for (const off of p2 ? [-0.35, 0, 0.35] : [0]) {
-        const a = Math.atan2(e.dy, e.dx) + off;
-        run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: 460, w: 30 } });
+      b.v = run.rng.int(p2 ? 4 : 3);
+      if (e.state === 1) {
+        // Only straight lanes are marked in full; curves and boomerangs show where they start, not where they go.
+        const full = b.v === 0 || b.v === 1 || (!p2 && b.v === 2 && run.rng.chance(0.5));
+        for (const off of p2 ? [-0.35, 0, 0.35] : b.v === 1 ? [-0.12, 0.12] : [0]) {
+          const a = Math.atan2(e.dy, e.dx) + off;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: full ? 460 : 110, w: 30 } });
+        }
       }
-      if (e.state === 3) { b.pattern = p2 ? 3 : 1; e.t = 0.35; }
+      if (e.state === 3) { b.pattern = p2 ? (b.v === 3 ? 2 : 3) : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
     }
     return;
   }
-  // 1: Cheese Wheel(s).
+  // Delayed release: hold the swing a moment longer, always right after a dash, so a reflex dodge whiffs.
+  const feint = p2 ? 0.45 : 0.25;
+  if (e.t <= 0 && !b.held && e.state !== 3 && (run.time - run.lastDash < 0.5 || run.rng.chance(feint))) { b.held = true; e.t = run.rng.range(0.25, 0.7); return; }
+
   if (e.state === 1) {
-    if (e.t <= 0) {
-      for (const off of p2 ? [-0.35, 0, 0.35] : [0]) {
-        const a = Math.atan2(e.dy, e.dx) + off;
-        run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(a) * 270, vy: Math.sin(a) * 270, r: 13, damage: dmg * 1.4, el: null, life: 1.8, pierce: 0, hit: new Set(), hostile: true, t: 0 });
-      }
-      run.sound?.play("throw");
-      e.state = 0; e.cd = p2 ? 1.6 : 2.4; e.tell = false;
-    }
+    if (e.t > 0) return;
+    const base = Math.atan2(e.dy, e.dx);
+    const wheel = (a: number, mode: Shot["wmode"], turn = 0, sp = 270) => run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 13, damage: hit(0.2), el: null, life: mode === "boomerang" ? 2.6 : 1.9, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: mode, turn });
+    const modes: Shot["wmode"][] = ["straight", "curve", "boomerang", "bounce"];
+    if (!p2) {
+      if (b.v === 0) wheel(base, run.rng.chance(0.5) ? "straight" : "bounce");
+      else if (b.v === 1) { wheel(base - 0.12, "straight"); wheel(base + 0.12, "straight"); }
+      else wheel(base, run.rng.pick(["boomerang", "curve"] as Shot["wmode"][]), run.rng.chance(0.5) ? 1.6 : -1.6);
+    } else if (b.v === 3) {
+      // Spiral: six wheels curving out the same way.
+      const dir = run.rng.chance(0.5) ? 1 : -1;
+      for (let i = 0; i < 6; i++) wheel(base + (i / 6) * Math.PI * 2, "curve", dir * 1.3, 220);
+    } else for (const off of [-0.35, 0, 0.35]) wheel(base + off, run.rng.pick(modes), run.rng.chance(0.5) ? 1.4 : -1.4);
+    run.sound?.play("throw");
+    e.state = 0; e.cd = (p2 ? 1.4 : 2.2) * run.rng.range(0.8, 1.25); e.tell = false;
     return;
   }
-  // 2: Sewer Burst (phase 1: six bursts that follow you) / Cascade (phase 2: rows sweeping the arena with one gap).
   if (e.state === 2) {
-    if (e.t <= 0) {
-      if (!p2) {
-        for (let i = 0; i < 6; i++) run.later(i * 0.32, () => slam(run, run.px, run.py, 30, dmg * 1.2, 0.75, "#8ad83a"));
-      } else {
-        const a = run.arena ?? { x: e.x, y: e.y }, ang = run.rng.range(0, Math.PI), ux = Math.cos(ang), uy = Math.sin(ang), gap = run.rng.int(7);
-        for (let row = 0; row < 6; row++) run.later(row * 0.4, () => {
-          for (let k = 0; k < 9; k++) {
-            if (k === gap || k === gap + 1) continue;
-            const along = (row - 2.5) * 70, across = (k - 4) * 48;
-            slam(run, a.x + ux * along - uy * across, a.y + uy * along + ux * across, 26, dmg * 1.2, 0.8, "#8ad83a");
-          }
-        });
-      }
-      e.state = 0; e.cd = p2 ? 3 : 3.2; e.tell = false;
+    if (e.t > 0) return;
+    const dmg = hit(0.18), green = "#8ad83a";
+    const v = p2 ? b.v : b.v;
+    if (v === 0) {
+      const n = p2 ? 10 : 6, gap = p2 ? 0.2 : 0.32;
+      for (let i = 0; i < n; i++) run.later(i * gap, () => slam(run, run.px, run.py, 30, dmg, p2 ? 0.6 : 0.75, green));
+    } else if (v === 1) {
+      // A ring closes in on where you stand: outer, inner, centre.
+      const cx = run.px, cy = run.py;
+      [[110, 10], [65, 7], [0, 1]].forEach(([rad, n], k) => run.later(k * 0.45, () => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; slam(run, cx + Math.cos(a) * rad, cy + Math.sin(a) * rad * 0.8, 28, dmg, 0.7, green); } }));
+    } else if (v === 2) {
+      // A cross through you, the arms reaching out one step at a time.
+      const cx = run.px, cy = run.py, rot = run.rng.chance(0.5) ? 0 : Math.PI / 4;
+      for (let k = 0; k < 5; k++) run.later(k * 0.15, () => { for (let i = 0; i < 4; i++) { const a = rot + (i * Math.PI) / 2; slam(run, cx + Math.cos(a) * k * 40, cy + Math.sin(a) * k * 40, 24, dmg, 0.7, green); } });
+    } else {
+      const a = run.arena ?? { x: e.x, y: e.y }, ang = run.rng.range(0, Math.PI), ux = Math.cos(ang), uy = Math.sin(ang), gap = run.rng.int(7);
+      for (let row = 0; row < 6; row++) run.later(row * 0.4, () => {
+        for (let k = 0; k < 9; k++) {
+          if (k === gap || k === gap + 1) continue;
+          const along = (row - 2.5) * 70, across = (k - 4) * 48;
+          slam(run, a.x + ux * along - uy * across, a.y + uy * along + ux * across, 26, dmg, 0.8, green);
+        }
+      });
     }
+    e.state = 0; e.cd = (p2 ? 2.6 : 3.2) * run.rng.range(0.8, 1.2); e.tell = false;
     return;
   }
-  // 3: Belly Flop. Up he goes, the shadow chases you, down he comes with a shockwave. Phase 2 flops three times.
+  // 3: Belly Flop. Phase 1 variant 1 crouches long (the feint), variant 2 throws two wheels on landing.
   if (e.state === 3) {
-    if (e.t > 0) return; // crouch
+    if (e.t > 0) return;
     b.z = Math.min(140, (b.z ?? 0) + dt * 600);
     e.x += (run.px - e.x) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
     e.y += (run.py - e.y) * Math.min(1, dt * (p2 ? 3.2 : 2.4));
-    if (e.t > -0.9) return; // airborne, homing
+    if (e.t > -run.rng.range(0.75, 1.05)) return;
     b.z = 0;
-    run.explode(e.x, e.y, 46, dmg * 1.6, null, true);
-    run.ring(e.x, e.y, 240, 230, dmg, null, "#ffd25c", { hostile: true, width: 7 });
-    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 240, 200, dmg, null, "#ff5a4a", { hostile: true, width: 7 }));
+    run.explode(e.x, e.y, 46, hit(0.28), null, true);
+    run.ring(e.x, e.y, 240, 230, hit(0.15), null, "#ffd25c", { hostile: true, width: 7 });
+    if (p2 && b.pattern === 1) run.later(0.35, () => run.ring(e.x, e.y, 240, 200, hit(0.15), null, "#ff5a4a", { hostile: true, width: 7 }));
+    if (!p2 && b.v === 2) for (const a of [0, Math.PI]) { const r0 = Math.atan2(run.py - e.y, run.px - e.x) + Math.PI / 2 + a; run.shots.push({ kind: "wheel", x: e.x, y: e.y - 8, vx: Math.cos(r0) * 240, vy: Math.sin(r0) * 240, r: 13, damage: hit(0.2), el: null, life: 1.6, pierce: 0, hit: new Set(), hostile: true, t: 0, wmode: "curve", turn: a ? 1.2 : -1.2 }); }
     run.shake = 1;
     b.pattern--;
-    if (b.pattern > 0) { e.t = 0.25; return; }
-    e.state = 0; e.cd = p2 ? 1.8 : 2.6; e.tell = false;
+    if (b.pattern > 0) { e.t = run.rng.range(0.15, 0.5); return; }
+    e.state = 0; e.cd = (p2 ? 1.8 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
   }
 }
 

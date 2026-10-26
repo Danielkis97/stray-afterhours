@@ -564,6 +564,10 @@ function openLevelUp() {
       const d = PASSIVES[c.id];
       return card(i, { accent: "#c8c0ff", tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW PASSIVE" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", text: d.describe(c.level), pipsHtml: pips(c.level, d.max) });
     }
+    if (c.type === "boost") {
+      const B = { damage: ["Sharper", 20, "+4% damage."], hp: ["Thicker Fur", 23, "+6 max health."], speed: ["Quick Paws", 21, "+2.5% movement speed."], area: ["Wider Reach", 7, "+4% area."], haste: ["Second Breath", 25, "Skills recharge 2.5% faster."] }[c.stat] as [string, number, string];
+      return card(i, { accent: "#ffd25c", tier: "steel", icon: icon(B[1]), title: B[0], ribbon: "BOOST", ribbonClass: "", text: B[2] });
+    }
     return card(i, { accent: "#7ee08a", tier: "steel", icon: icon(c.type === "heal" ? 23 : 31), title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", text: c.type === "heal" ? "Recover 50 health." : "+25 caps." });
   }).join("");
   overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");

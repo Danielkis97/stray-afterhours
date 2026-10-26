@@ -2,7 +2,7 @@ import { CHUNK, paintChunk } from "./city";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
-export const TARGET_HEIGHT = 360;
+export const TARGET_HEIGHT = 400;
 
 // Renders the world into a low-resolution buffer and scales it up with
 // nearest-neighbour filtering. Lighting is a multiply pass over that buffer.
@@ -37,7 +37,9 @@ export class Renderer {
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     this.display.width = W;
     this.display.height = H;
-    this.scale = Math.max(1, Math.round(H / TARGET_HEIGHT));
+    // Half-step scales (2, 2.5, 3, 3.5 ...): owner 26.10. wanted the camera a little further out, and whole steps
+    // only allowed 360 or 540 px of view at 1080p. 2.5 shows 432 px; nearest-neighbour keeps the pixels hard.
+    this.scale = Math.max(1, Math.round((H / TARGET_HEIGHT) * 2) / 2);
     if (W / this.scale < 300) this.scale = Math.max(1, Math.floor(W / 300));
     this.w = Math.ceil(W / this.scale);
     this.h = Math.ceil(H / this.scale);

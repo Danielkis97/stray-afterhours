@@ -33,7 +33,7 @@ export type Enemy = {
   life: number; // seconds alive
   objective?: Objective;
   // inv: seconds of invulnerability (phase change); z: jump height in px; queue: this phase's attack order.
-  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[] };
+  boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number };
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
@@ -55,6 +55,7 @@ export type Shot = {
   t: number;
   // lobbed projectiles travel to a target point
   sx?: number; sy?: number; tx?: number; ty?: number; flight?: number;
+  wmode?: "straight" | "curve" | "boomerang" | "bounce"; turn?: number; // boss wheel paths
   target?: Enemy | null;
   bounce?: number;
   returning?: boolean;
@@ -144,7 +145,10 @@ export type Choice =
   | { type: "skill"; id: SkillId; level: number; evo: boolean; fuse?: boolean }
   | { type: "passive"; id: PassiveId; level: number }
   | { type: "heal" }
-  | { type: "caps" };
+  | { type: "caps" }
+  | { type: "boost"; stat: BoostStat };
+// Basic upgrades every Stray shares; they fill level-ups once skills and passives run out.
+export type BoostStat = "damage" | "hp" | "speed" | "area" | "haste";
 
 // Contract between the hub and a run (used from M3; defined now so the data shape is stable).
 export type ExpeditionTicket = { characterId: string; classId: string; loadout: string[]; mode: "standard" | "nightmare" | "weekly" | "endless"; seed: number; contentVersion: string };
