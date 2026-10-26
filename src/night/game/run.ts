@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.24.1";
+export const CONTENT_VERSION = "ns-0.24.2";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
