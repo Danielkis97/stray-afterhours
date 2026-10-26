@@ -1,6 +1,7 @@
 import { SKILLS, ELEMENT_COLOR, type Element, type SkillId } from "../data/content";
 import type { Run } from "./run";
-import type { Enemy, OwnedSkill, Shot } from "./types";
+import type { Enemy, OwnedSkill, Particle, Shot } from "./types";
+import type { Cue } from "../core/audio";
 
 const hitMemo = new WeakMap<OwnedSkill, Map<number, number>>();
 const memo = (s: OwnedSkill) => hitMemo.get(s) ?? hitMemo.set(s, new Map()).get(s)!;
@@ -105,23 +106,99 @@ function slash(run: Run, x: number, y: number, ang: number, arc: number, range: 
   });
 }
 
-// ---------------------------------------------------------------- Tollan-style hit effects (owner 26.10.: "bigger, punchier")
-// A layered impact: white core, coloured flash, two shockwave rings, a painterly blast, radial sparks and rising embers.
-// Visual only (Math.random is fine here; the simulation never reads particles).
-export function impact(run: Run, x: number, y: number, r: number, color: string, el: Element | null = null, heavy = false) {
-  if (run.particles.length > 900) return;
-  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, color: "#ffffff", size: r * 0.9, kind: "flash" });
-  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.24, max: 0.24, color, size: r * 1.6, kind: "flash" });
-  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.24, max: 0.24, color: "#ffffff", size: r * 1.2, kind: "ring" });
-  run.particles.push({ x, y, vx: 0, vy: 0, life: 0.45, max: 0.45, color, size: r * 1.9, kind: "ring" });
-  run.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.45, max: 0.45, color, size: r * 1.1, kind: "boom", el: el ?? "none" });
-  const n = heavy ? 20 : 11;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, sp = 90 + r * (2.5 + Math.random() * 3);
-    run.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, life: 0.3 + Math.random() * 0.25, max: 0.55, color: i % 3 ? color : "#ffffff", size: 1 + (i % 2), kind: "spark" });
+// ---------------------------------------------------------------- Tollan-style hit effects (owner 26.10.: "bigger, punchier",
+// and each one has to fit its skill): ice splinters and mists, poison bubbles, lightning forks, blunt hits throw dust
+// and rubble, blades leave crossing cuts, balloons rain confetti, bones crack into splinters, sound rolls out in rings.
+// Visual and audio only (Math.random is fine here; the simulation never reads particles).
+export type Fx = "fire" | "ice" | "volt" | "toxic" | "blunt" | "blade" | "shadow" | "confetti" | "bone" | "sound" | "laser" | "cosmic";
+const FX_COLOR: Record<Fx, string> = { fire: "#ff6a2a", ice: "#9ae8ff", volt: "#c39bff", toxic: "#8cf05a", blunt: "#ffd8a0", blade: "#e8f4ff", shadow: "#8a2ad8", confetti: "#ffd25c", bone: "#efe6d0", sound: "#c8ff8a", laser: "#ff3a4a", cosmic: "#5af0ff" };
+const FX_SOUND: Partial<Record<Fx, Cue>> = { fire: "fire", ice: "ice", volt: "zap", toxic: "bubble", blunt: "slam", blade: "blade", shadow: "blade", confetti: "pop", bone: "crack", laser: "laser", cosmic: "beam" };
+const CONFETTI = ["#ff5a7a", "#ffd25c", "#5ad8ff", "#8cf05a", "#c39bff"];
+export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy = false, color = FX_COLOR[fx]) {
+  const P = (q: Partial<Particle> & { kind: Particle["kind"] }) => { if (run.particles.length < 900) run.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color, size: 1, ...q } as Particle); };
+  const radial = (n: number, sp: number, q: Partial<Particle> & { kind: Particle["kind"] }, lift = 0) => {
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, v = sp * (0.6 + Math.random() * 0.8); P({ vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - lift, ...q }); }
+  };
+  const k = heavy ? 1.6 : 1;
+  switch (fx) {
+    case "fire":
+      P({ kind: "flash", color: "#fff6d0", size: r * 0.9, life: 0.1, max: 0.1 });
+      P({ kind: "flash", size: r * 1.5, life: 0.22, max: 0.22 });
+      P({ kind: "ring", size: r * 1.8, life: 0.4, max: 0.4 });
+      P({ kind: "boom", y: y - 2, size: r * 1.1, life: 0.45, max: 0.45, el: "fire" });
+      for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, kind: "ember", size: 2, life: 0.8, max: 0.8, color: Math.random() < 0.5 ? "#ffd25c" : color });
+      for (let i = 0; i < 3 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vy: -20 - Math.random() * 20, kind: "smoke", color: "#4a3a3a", size: 4 + Math.random() * 3, life: 1, max: 1 });
+      break;
+    case "ice":
+      P({ kind: "flash", color: "#ffffff", size: r * 0.8, life: 0.12, max: 0.12 });
+      P({ kind: "ring", size: r * 1.5, life: 0.35, max: 0.35 });
+      P({ kind: "boom", y: y - 2, size: r, life: 0.4, max: 0.4, el: "frost" });
+      radial(12 * k, 120 + r * 2, { kind: "shard", size: 3, life: 0.7, max: 0.7, color: "#e8faff", grav: 380 }, 80);
+      for (let i = 0; i < 5 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vy: -8, kind: "puff", color: "#dff6ff", size: 6 + Math.random() * 6, life: 0.9, max: 0.9 });
+      for (let i = 0; i < 6; i++) P({ x: x + (Math.random() - 0.5) * r * 1.6, y: y + (Math.random() - 0.5) * r, vy: -12, kind: "glow", color: "#ffffff", size: 1, life: 0.6, max: 0.6 });
+      break;
+    case "volt":
+    case "cosmic": {
+      P({ kind: "flash", color: "#ffffff", size: r * 1.1, life: 0.12, max: 0.12 });
+      P({ kind: "flash", size: r * 1.6, life: 0.2, max: 0.2 });
+      P({ kind: "ring", color: "#ffffff", size: r * 1.2, life: 0.2, max: 0.2 });
+      P({ kind: "ring", size: r * 2, life: 0.45, max: 0.45 });
+      P({ kind: "boom", y: y - 2, size: r, life: 0.4, max: 0.4, el: "volt" });
+      // Lightning forks out of the impact.
+      for (let i = 0; i < (heavy ? 6 : 3); i++) { const a = Math.random() * Math.PI * 2, l = r * (1.2 + Math.random()); run.beams.push({ pts: [{ x, y }, { x: x + Math.cos(a) * l, y: y + Math.sin(a) * l * 0.7 }], life: 0.18, max: 0.18, color: i % 2 ? "#ffffff" : color, width: 1, jag: 6 }); }
+      radial(10 * k, 160 + r * 3, { kind: "spark", size: 1, life: 0.3, max: 0.3, color: "#ffffff" });
+      if (fx === "cosmic") for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 2, y: y + (Math.random() - 0.5) * r, vy: -30 - Math.random() * 30, kind: "glow", color: i % 2 ? "#ffffff" : "#c39bff", size: 1, life: 0.9, max: 0.9 });
+      break;
+    }
+    case "toxic":
+      P({ kind: "flash", size: r * 1.2, life: 0.18, max: 0.18 });
+      P({ kind: "boom", y: y - 2, size: r, life: 0.5, max: 0.5, el: "toxic" });
+      P({ kind: "ring", size: r * 1.5, life: 0.5, max: 0.5 });
+      for (let i = 0; i < 10 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -15 - Math.random() * 30, kind: "glow", color: i % 3 ? color : "#e8ff9a", size: 1 + (i % 2), life: 0.9 + Math.random() * 0.5, max: 1.4 });
+      for (let i = 0; i < 4 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vy: -6, kind: "puff", color: "#4a8a2a", size: 6 + Math.random() * 5, life: 1.1, max: 1.1 });
+      break;
+    case "blunt":
+      P({ kind: "flash", color: "#ffffff", size: r * 0.7, life: 0.08, max: 0.08 });
+      P({ kind: "ring", color: "#ffffff", size: r * 1.4, life: 0.3, max: 0.3 });
+      P({ kind: "ring", size: r * 1.9, life: 0.5, max: 0.5 });
+      radial(8 * k, 60 + r, { kind: "smoke", color: "#8a7a68", size: 5, life: 0.7, max: 0.7 });
+      radial(8 * k, 90 + r * 2, { kind: "shard", color: "#6a5a4a", size: 2, life: 0.8, max: 0.8, grav: 420 }, 120);
+      radial(6, 200, { kind: "spark", color: "#ffd25c", size: 1, life: 0.2, max: 0.2 });
+      break;
+    case "blade":
+    case "shadow":
+      P({ kind: "cut", color: fx === "shadow" ? "#e8d8ff" : "#ffffff", size: r + 10, life: 0.25, max: 0.25, angle: Math.random() * 6.28 });
+      P({ kind: "cut", color, size: r + 6, life: 0.22, max: 0.22, angle: Math.random() * 6.28 });
+      P({ kind: "flash", color: "#ffffff", size: r * 0.6, life: 0.06, max: 0.06 });
+      radial(6 * k, 180, { kind: "spark", color: "#ffffff", size: 1, life: 0.2, max: 0.2 });
+      if (fx === "shadow") for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vy: -20, kind: "smoke", color: "#3a1a5a", size: 4 + Math.random() * 3, life: 0.7, max: 0.7 });
+      break;
+    case "confetti":
+      P({ kind: "flash", color: "#ffffff", size: r * 0.9, life: 0.1, max: 0.1 });
+      P({ kind: "ring", color: "#ffffff", size: r * 1.3, life: 0.25, max: 0.25 });
+      P({ kind: "boom", y: y - 2, size: r * 0.9, life: 0.4, max: 0.4, el: "fire" });
+      for (let i = 0; i < 22 * k; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 160; P({ vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, kind: "shard", color: CONFETTI[i % 5], size: 2, life: 1.1, max: 1.1, grav: 240 }); }
+      break;
+    case "bone":
+      P({ kind: "flash", color: "#ffffff", size: r * 0.6, life: 0.08, max: 0.08 });
+      P({ kind: "ring", color, size: r * 1.3, life: 0.3, max: 0.3 });
+      radial(9 * k, 110 + r * 2, { kind: "shard", color: "#efe6d0", size: 2, life: 0.8, max: 0.8, grav: 420 }, 110);
+      radial(4 * k, 40, { kind: "smoke", color: "#6a6058", size: 4, life: 0.6, max: 0.6 });
+      break;
+    case "sound":
+      for (let i = 0; i < (heavy ? 4 : 3); i++) P({ kind: "ring", color: i ? color : "#ffffff", size: r * (1 + i * 0.6), life: 0.3 + i * 0.12, max: 0.3 + i * 0.12 });
+      P({ kind: "flash", color, size: r * 0.8, life: 0.12, max: 0.12 });
+      break;
+    case "laser":
+      P({ kind: "flash", color: "#ffffff", size: r * 1.2, life: 0.1, max: 0.1 });
+      P({ kind: "flash", size: r * 2, life: 0.2, max: 0.2 });
+      radial(8 * k, 220, { kind: "spark", size: 1, life: 0.25, max: 0.25, color: "#ffb0b0" });
+      P({ kind: "glow", color, size: 3, life: 0.5, max: 0.5 });
+      break;
   }
-  for (let i = 0; i < (heavy ? 8 : 4); i++) run.particles.push({ x: x + (Math.random() - 0.5) * r, y, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 50, life: 0.7, max: 0.7, color, size: 2, kind: "ember" });
-  run.shake = Math.min(1, run.shake + (heavy ? 0.3 : 0.12));
+  const cue = FX_SOUND[fx];
+  if (cue) run.sound?.play(cue);
+  run.shake = Math.min(1, run.shake + (heavy ? 0.3 : 0.1));
   if (heavy) run.hitStop = Math.max(run.hitStop, 0.04);
 }
 // Area hit with knockback away from the centre.
@@ -422,7 +499,7 @@ export function updateSkills(run: Run, dt: number) {
           s.data[1] -= dt;
           while (s.data[0] > 0 && s.data[1] <= 0) {
             s.data[1] += 0.05;
-            const total = 8 + s.level * 2, k = 1 - s.data[0] / total, sweep = (k - 0.5) * 1.3 * s.data[3];
+            const k = 1 - s.data[0] / s.data[4], sweep = (k - 0.5) * 1.3 * s.data[3];
             for (const side of evo ? [1, -1] : [1]) {
               const a = s.data[2] + sweep * side + (run.rng.next() - 0.5) * 0.06;
               shot(run, "bullet", px + Math.cos(a) * 8, py, Math.cos(a), Math.sin(a), 440, dmg, null, { r: 4, life: 0.8, pierce: 1 });
@@ -431,7 +508,7 @@ export function updateSkills(run: Run, dt: number) {
             s.data[0]--;
             run.castT = 0.1;
           }
-          if (run.time % 0.1 < dt) run.sound?.play("shot");
+          run.sound?.play("gun");
           break;
         }
         if (s.cd > 0) break;
@@ -440,7 +517,7 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         const t = toward(run, target);
         run.face = t.x >= 0 ? 1 : -1;
-        s.data[0] = 8 + s.level * 2 + st.multi * 2; s.data[1] = 0; s.data[2] = Math.atan2(t.y, t.x); s.data[3] = run.rng.chance(0.5) ? 1 : -1;
+        s.data[0] = s.data[4] = 8 + s.level * 2 + st.multi * 2; s.data[1] = 0; s.data[2] = Math.atan2(t.y, t.x); s.data[3] = run.rng.chance(0.5) ? 1 : -1;
         break;
       }
       case "theoffer": {
@@ -450,13 +527,13 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         run.castT = 0.3;
         for (const e of picks) {
-          e.freeze = Math.max(e.freeze, 1.3);
+          if (!e.def.boss && !e.def.structure) e.freeze = Math.max(e.freeze, 1.3);
           run.telegraphs.push({ x: e.x, y: e.y, r: e.r + 30 * st.area, t: 0, max: 1, color: "#9ae8ff" });
           run.burst(e.x, e.y - e.r, "#e8faff", 8, 60, "shard");
           run.later(1, () => {
             const r = 46 * st.area;
             blast(run, e.x, e.y, r, dmg, "frost", { shieldPierce: 0.5, freeze: evo ? 1.2 : 0 });
-            impact(run, e.x, e.y - e.r, r, "#9ae8ff", "frost", true);
+            impact(run, e.x, e.y - e.r, r, "ice", true);
             for (let k = 0; k < 10 && run.particles.length < 880; k++) { const a = (k / 10) * Math.PI * 2; run.particles.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 160, vy: Math.sin(a) * 120 - 40, life: 0.6, max: 0.6, color: "#e8faff", size: 3, kind: "shard", grav: 300 }); }
             run.sound?.play("boom");
           });
@@ -469,9 +546,8 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         const r = (64 + s.level * 5) * st.area * (evo ? 1.5 : 1);
         run.zones.push({ kind: "frost", x: run.px, y: run.py, r, dps: dmg, el: "frost", t: 0, life: (3 + s.level * 0.3) * st.duration * (evo ? 2 : 1), tick: 0, hostile: false });
-        impact(run, run.px, run.py, r * 0.6, "#9ae8ff", "frost", evo);
+        impact(run, run.px, run.py, r * 0.5, "ice", evo);
         if (evo) blast(run, run.px, run.py, r, dmg * 2, "frost", { freeze: 1.2 });
-        run.sound?.play("shield");
         break;
       }
       // ---- Smoker
@@ -486,7 +562,7 @@ export function updateSkills(run: Run, dt: number) {
           const r = 36 * st.area;
           run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: 0.55 + i * 0.09, color: "#ff6a2a", drop: "meteor", onDone: () => {
             blast(run, tx, ty, r, dmg, "fire");
-            impact(run, tx, ty, r, "#ff6a2a", "fire", i % 2 === 0);
+            impact(run, tx, ty, r, "fire", i % 2 === 0);
             run.sound?.play("boom");
             if (evo) run.zones.push({ kind: "lava", x: tx, y: ty, r: r * 0.7, dps: dmg * 0.3, el: "fire", t: 0, life: 2.5 * st.duration, tick: 0, hostile: false, evo: true });
           } });
@@ -501,8 +577,8 @@ export function updateSkills(run: Run, dt: number) {
         run.castT = 0.3;
         const t = toward(run, target), base = Math.atan2(t.y, t.x);
         run.face = t.x >= 0 ? 1 : -1;
-        for (const off of evo ? [-0.3, -0.15, 0, 0.15, 0.3] : [-0.15, 0, 0.15]) shot(run, "knife", px, py, Math.cos(base + off), Math.sin(base + off), 380, dmg, "fire", { pierce: 99, r: 6, life: 0.8, boom: evo ? { r: 26 * st.area, el: "fire" } : undefined, flare: "#ff6a2a" });
-        impact(run, px + t.x * 14, py + t.y * 10, 10, "#ff6a2a", "fire");
+        for (const off of evo ? [-0.3, -0.15, 0, 0.15, 0.3] : [-0.15, 0, 0.15]) shot(run, "knife", px, py, Math.cos(base + off), Math.sin(base + off), 380, dmg, "fire", { pierce: 99, r: 6, life: 0.8, boom: evo ? { r: 26 * st.area, el: "fire", fx: "fire" } : undefined, flare: "#ff6a2a" });
+        impact(run, px + t.x * 14, py + t.y * 10, 8, "fire");
         run.sound?.play("throw");
         break;
       }
@@ -512,7 +588,7 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         const wave = () => {
           run.ring(run.px, run.py, 130 * st.area, 300, dmg, "fire", "#ff6a2a", { width: 12, knock: 160, big: true });
-          impact(run, run.px, run.py - 6, 26, "#ff6a2a", "fire", true);
+          impact(run, run.px, run.py - 6, 26, "fire", true);
           run.sound?.play("boom");
         };
         wave();
@@ -526,12 +602,12 @@ export function updateSkills(run: Run, dt: number) {
         if (!target) { s.cd = 0.3; break; }
         s.cd = def.cooldown * st.haste;
         const t = toward(run, target);
-        lunge(run, t.x, t.y, 0.22);
+        lunge(run, t.x, t.y, 0.32);
         run.castT = 0.4;
-        run.later(0.24, () => {
+        run.later(0.34, () => {
           const r = 62 * st.area;
           blast(run, run.px, run.py, r, dmg, "toxic", { stun: 0.4 }, 180);
-          impact(run, run.px, run.py, r, "#8cf05a", "toxic", true);
+          impact(run, run.px, run.py, r * 0.7, "blunt", true); impact(run, run.px, run.py, r, "toxic", true);
           run.sound?.play("boom");
           if (evo) for (let k = 1; k <= 3; k++) run.later(k * 0.25, () => run.ring(run.px, run.py, (70 + k * 30) * st.area, 260, dmg * 0.5, "toxic", "#8cf05a", { width: 8, poison: true }));
         });
@@ -544,9 +620,8 @@ export function updateSkills(run: Run, dt: number) {
         const n = evo ? 5 : 3;
         for (let k = 0; k < n; k++) run.later(k * 0.28, () => {
           run.ring(run.px, run.py, (110 + (evo ? 40 : 0)) * st.area, 240, dmg, "toxic", k % 2 ? "#c8ff8a" : "#8cf05a", { width: 8, stun: 0.25, poison: evo, knock: 60 });
-          run.particles.push({ x: run.px, y: run.py - 12, vx: 0, vy: 0, life: 0.15, max: 0.15, color: "#ffffff", size: 24, kind: "flash" });
-          run.shake = Math.min(1, run.shake + 0.12);
-          run.sound?.play("boom");
+          impact(run, run.px, run.py - 12, 30, "sound", k === n - 1, k % 2 ? "#c8ff8a" : "#8cf05a");
+          run.sound?.play("bass");
         });
         break;
       }
@@ -559,7 +634,7 @@ export function updateSkills(run: Run, dt: number) {
         for (const e of spots) {
           const r = (52 + s.level * 4) * st.area * (evo ? 1.3 : 1);
           run.zones.push({ kind: "cloud", x: e.x, y: e.y, r, dps: dmg, el: "toxic", t: 0, life: (3 + s.level * 0.3) * st.duration, tick: 0, hostile: false });
-          impact(run, e.x, e.y, r * 0.6, "#8cf05a", "toxic");
+          impact(run, e.x, e.y, r * 0.6, "toxic");
         }
         break;
       }
@@ -575,8 +650,7 @@ export function updateSkills(run: Run, dt: number) {
           const tx = e ? e.x : px + run.rng.range(-150, 150), ty = e ? e.y : run.py + run.rng.range(-90, 90), r = 40 * st.area;
           run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: 0.8 + i * 0.12, color: confetti[i % 5], onDone: () => {
             blast(run, tx, ty, r, dmg, "fire");
-            impact(run, tx, ty - 8, r, confetti[i % 5], "fire", true);
-            for (let k = 0; k < 14 && run.particles.length < 880; k++) { const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 140; run.particles.push({ x: tx, y: ty - 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 0.9, max: 0.9, color: confetti[k % 5], size: 2, kind: "shard", grav: 260 }); }
+            impact(run, tx, ty - 8, r, "confetti", true);
             run.sound?.play("boom");
           } });
         }
@@ -591,10 +665,9 @@ export function updateSkills(run: Run, dt: number) {
         run.face = t.x >= 0 ? 1 : -1;
         run.castT = 0.3;
         cone(run, ang, 100 * st.area, evo ? Math.PI * 2 : 1.4, dmg, null, { knock: 260, stun: 0.5 + s.level * 0.08, shieldPierce: 0.5 });
-        run.particles.push({ x: px + t.x * 14, y: py + t.y * 10, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffd25c", size: 34, kind: "flash" });
-        for (let k = 0; k < 3; k++) run.particles.push({ x: px, y: py, vx: 0, vy: 0, life: 0.3 + k * 0.08, max: 0.3 + k * 0.08, color: k ? "#ffd25c" : "#ffffff", size: (60 + k * 25) * st.area, kind: "ring" });
-        run.shake = Math.min(1, run.shake + 0.3);
-        run.sound?.play("boss");
+        impact(run, px + t.x * 14, py + t.y * 10, 50 * st.area, "sound", true, "#ffd25c");
+        run.particles.push({ x: px + t.x * 20, y: py - 18, vx: t.x * 30, vy: -30, life: 0.7, max: 0.7, color: "#ffd25c", size: 1, kind: "text", text: "HONK!", big: true });
+        run.sound?.play("honk");
         break;
       }
       case "lasernose": {
@@ -610,9 +683,9 @@ export function updateSkills(run: Run, dt: number) {
           lineHit(run, x0, y0, ux, uy, len, 10, dmg, "volt", { shieldPierce: 0.4, stun: 0.1 });
           run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "#ff3a4a", width: 6 });
           run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "#ffffff", width: 2 });
-          impact(run, x0, y0, 10, "#ff3a4a", "volt");
+          impact(run, x0, y0, 8, "laser");
+          impact(run, x0 + ux * len * 0.6, y0 + uy * len * 0.6, 6, "laser");
         }
-        run.sound?.play("zap");
         break;
       }
       // ---- Graviton
@@ -630,8 +703,7 @@ export function updateSkills(run: Run, dt: number) {
             blast(run, x, y, r, dmg, "volt", { stun: evo ? 0.5 : 0.1 });
             run.beams.push({ pts: [{ x, y: y - 260 }, { x, y }], life: 0.3, max: 0.3, color: "#5af0ff", width: 12 });
             run.beams.push({ pts: [{ x, y: y - 260 }, { x, y }], life: 0.3, max: 0.3, color: "#ffffff", width: 4 });
-            impact(run, x, y, r, "#5af0ff", "volt", true);
-            run.sound?.play("zap");
+            impact(run, x, y, r, "cosmic", true);
           } });
         }
         break;
@@ -644,10 +716,10 @@ export function updateSkills(run: Run, dt: number) {
         const pulse = () => {
           const r = 120 * st.area;
           // Pull in, then blast out.
-          run.eachEnemyNear(run.px, run.py, r + 20, (e) => { const dx = run.px - e.x, dy = run.py - e.y, d = Math.hypot(dx, dy) || 1; if (d < r) run.dealDamage(e, 0.001, null, { knock: 160, kx: dx / d, ky: dy / d, quiet: true, noCrit: true }); });
+          run.eachEnemyNear(run.px, run.py, r + 20, (e) => { const dx = run.px - e.x, dy = run.py - e.y, d = Math.hypot(dx, dy) || 1; if (d < r && !e.def.boss && !e.def.structure) { const k = (160 * st.knock) / Math.sqrt(e.def.mass); e.vx += (dx / d) * k; e.vy += (dy / d) * k; } });
           run.later(0.25, () => {
             run.ring(run.px, run.py, r, 320, dmg, "volt", "#c39bff", { width: 10, knock: 220, stun: evo ? 0.6 : 0, big: true });
-            impact(run, run.px, run.py - 8, 30, "#c39bff", "volt", true);
+            impact(run, run.px, run.py - 8, 30, "cosmic", true, "#c39bff");
             run.sound?.play("boom");
           });
           for (let k = 0; k < 12 && run.particles.length < 880; k++) { const a = (k / 12) * Math.PI * 2; run.particles.push({ x: run.px + Math.cos(a) * r, y: run.py + Math.sin(a) * r * 0.7, vx: -Math.cos(a) * r * 3.5, vy: -Math.sin(a) * r * 2.5, life: 0.25, max: 0.25, color: "#c39bff", size: 2, kind: "spark" }); }
@@ -665,7 +737,7 @@ export function updateSkills(run: Run, dt: number) {
           const tx = e.x, ty = e.y, r = 64 * st.area;
           run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: 1 + i * 0.2, color: "#c39bff", drop: "meteor", onDone: () => {
             blast(run, tx, ty, r, dmg, "volt", { shieldPierce: 0.6, stun: 0.4 }, 200);
-            impact(run, tx, ty, r, "#c39bff", "volt", true);
+            impact(run, tx, ty, r * 0.8, "blunt", true); impact(run, tx, ty, r, "cosmic", true, "#c39bff");
             run.ring(tx, ty, r * 1.6, 300, dmg * 0.3, "volt", "#ffffff", { width: 6 });
             run.shake = 1;
             run.sound?.play("boom");
@@ -682,7 +754,7 @@ export function updateSkills(run: Run, dt: number) {
         const pound = (k: number) => {
           const r = (70 + k * 30) * st.area;
           blast(run, run.px, run.py, r, dmg * (k ? 0.6 : 1), null, { stun: 0.6, shieldPierce: 0.6 }, 140);
-          impact(run, run.px, run.py, r * 0.8, "#ffb04a", null, true);
+          impact(run, run.px, run.py, r * 0.8, "blunt", true);
           for (let i = 0; i < 10 && run.particles.length < 880; i++) { const a = Math.random() * Math.PI * 2; run.particles.push({ x: run.px + Math.cos(a) * r * 0.5, y: run.py + Math.sin(a) * r * 0.3, vx: Math.cos(a) * 40, vy: -120 - Math.random() * 80, life: 0.7, max: 0.7, color: "#8a7a68", size: 3, kind: "shard", grav: 400 }); }
           run.sound?.play("boom");
         };
@@ -704,7 +776,7 @@ export function updateSkills(run: Run, dt: number) {
           const tgt = e;
           run.later(k * 0.12, () => {
             run.dealDamage(tgt, dmg, null, { knock: 320, kx: Math.sign(tgt.x - run.px) * 0.4, ky: -1, stun: 0.8, shieldPierce: 0.6 });
-            impact(run, tgt.x, tgt.y - tgt.r, 22, "#ffd25c", null, true);
+            impact(run, tgt.x, tgt.y - tgt.r, 22, "blunt", true);
             run.particles.push({ x: tgt.x, y: tgt.y - tgt.r, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#ffffff", size: 30, kind: "slash", angle: -Math.PI / 2, arc: 0.6 });
           });
           e = run.nearest(e.x, e.y, 90, hit, false);
@@ -718,9 +790,9 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         run.rage = evo ? 1 : Math.min(1, run.rage + 0.3 + s.level * 0.04);
         run.ring(run.px, run.py, 110 * st.area, 280, dmg, "fire", "#ff3a3a", { width: 10, knock: 240, big: true });
-        impact(run, run.px, run.py - 14, 30, "#ff3a3a", "fire", true);
-        run.onEvent("toast", "RAAAH!");
-        run.sound?.play("boss");
+        impact(run, run.px, run.py - 14, 40, "sound", true, "#ff3a3a"); impact(run, run.px, run.py - 14, 22, "fire");
+        run.particles.push({ x: run.px, y: run.py - 40, vx: 0, vy: -30, life: 0.8, max: 0.8, color: "#ff3a3a", size: 1, kind: "text", text: "RAAAH!", big: true });
+        run.sound?.play("roar");
         break;
       }
       // ---- Grave Shift
@@ -736,7 +808,7 @@ export function updateSkills(run: Run, dt: number) {
             const x = x0 + ux * (24 + i * 24), y = y0 + uy * (24 + i * 24);
             blast(run, x, y, 18 * st.area, dmg, "toxic", { ky: -1 }, 80);
             run.particles.push({ x, y: y - 10, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#efe6d0", size: 22, kind: "slash", angle: -Math.PI / 2, arc: 0.4 });
-            impact(run, x, y, 12, "#8cf05a", "toxic", i === n - 1);
+            impact(run, x, y, 12, "bone", i === n - 1);
           });
         }
         run.sound?.play("throw");
@@ -750,7 +822,7 @@ export function updateSkills(run: Run, dt: number) {
         for (const e of evo ? [first, crowd(run, px, py, 240) ?? first] : [first]) {
           const r = (56 + s.level * 4) * st.area * (evo ? 1.3 : 1);
           run.zones.push({ kind: "cloud", x: e.x, y: e.y, r, dps: dmg, el: "toxic", t: 0, life: (4 + s.level * 0.3) * st.duration, tick: 0, hostile: false });
-          impact(run, e.x, e.y, r * 0.5, "#6ad83a", "toxic");
+          impact(run, e.x, e.y, r * 0.5, "toxic", false, "#6ad83a");
         }
         break;
       }
@@ -764,7 +836,7 @@ export function updateSkills(run: Run, dt: number) {
           const x = e.x, y = e.y, r = (evo ? 56 : 40) * st.area;
           if (!e.dead) run.dealDamage(e, e.hp + 1, null, { shieldPierce: 1, quiet: true, noCrit: true });
           blast(run, x, y, r, dmg, "toxic");
-          impact(run, x, y - 6, r, "#8cf05a", "toxic", true);
+          impact(run, x, y - 6, r, "toxic", true); impact(run, x, y - 6, r * 0.6, "bone");
           run.sound?.play("boom");
         }));
         break;
@@ -778,8 +850,8 @@ export function updateSkills(run: Run, dt: number) {
         run.castT = 0.35;
         const t = toward(run, target), base = Math.atan2(t.y, t.x);
         run.face = t.x >= 0 ? 1 : -1;
-        for (const off of evo ? [-0.25, 0, 0.25] : [0]) shot(run, "bolt", px + run.face * 10, py - 4, Math.cos(base + off), Math.sin(base + off), 300, dmg, "fire", { r: 9, life: 1.2, boom: { r: (evo ? 52 : 40) * st.area, el: "fire" }, flare: "#ff6a2a" });
-        impact(run, px + run.face * 12, py - 4, 10, "#ff6a2a", "fire");
+        for (const off of evo ? [-0.25, 0, 0.25] : [0]) shot(run, "bolt", px + run.face * 10, py - 4, Math.cos(base + off), Math.sin(base + off), 300, dmg, "fire", { r: 9, life: 1.2, boom: { r: (evo ? 52 : 40) * st.area, el: "fire", fx: "fire" }, flare: "#ff6a2a" });
+        impact(run, px + run.face * 12, py - 4, 8, "fire");
         run.sound?.play("boom");
         break;
       }
@@ -792,8 +864,8 @@ export function updateSkills(run: Run, dt: number) {
           const r = 80 * st.area;
           blast(run, run.px, run.py - 8, r, dmg, null, { shieldPierce: 0.5 }, 240);
           run.particles.push({ x: run.px, y: run.py - 12, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#ffd8a0", size: r, kind: "slash", angle: k * Math.PI, arc: Math.PI * 1.9 });
-          impact(run, run.px, run.py - 8, 20, "#ffd8a0", null);
-          run.sound?.play("throw");
+          impact(run, run.px, run.py - 8, 20, "blunt");
+          run.sound?.play("whoosh");
         };
         spin(0);
         if (evo) run.later(0.25, () => spin(1));
@@ -808,9 +880,9 @@ export function updateSkills(run: Run, dt: number) {
         for (const e of run.enemies) if (!e.dead && !e.def.boss && run.inView(e.x, e.y)) e.stun = Math.max(e.stun ?? 0, stun);
         blast(run, run.px, run.py, 90 * st.area, dmg, "fire", { burn: evo ? dmg : dmg * 0.2 }, 160);
         for (let k = 0; k < 3; k++) run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.35 + k * 0.12, max: 0.35 + k * 0.12, color: k ? "#ff6a2a" : "#ffffff", size: 90 + k * 50, kind: "ring" });
-        impact(run, run.px, run.py - 14, 34, "#ff6a2a", "fire", true);
+        impact(run, run.px, run.py - 14, 60, "sound", true, "#ff6a2a"); impact(run, run.px, run.py - 14, 34, "fire", true);
         run.shake = 1;
-        run.sound?.play("boss");
+        run.sound?.play("roar");
         break;
       }
       // ---- Alley Shade
@@ -829,13 +901,12 @@ export function updateSkills(run: Run, dt: number) {
             const exec = !tgt.def.boss && tgt.hp < tgt.max * 0.25;
             run.dealDamage(tgt, exec ? tgt.hp + 1 : dmg, null, { shieldPierce: 1 });
             run.particles.push({ x: tgt.x, y: tgt.y - tgt.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#e8d8ff", size: tgt.r + 14, kind: "cut", angle: Math.random() * 6.28 });
-            impact(run, tgt.x, tgt.y - tgt.r, 18, "#8a2ad8", null, exec);
+            impact(run, tgt.x, tgt.y - tgt.r, 18, "shadow", exec);
             if (exec) run.particles.push({ x: tgt.x, y: tgt.y - tgt.r * 2 - 8, vx: 0, vy: -20, life: 0.8, max: 0.8, color: "#ff5a7a", size: 1, kind: "text", text: "EXECUTED" });
           });
           e = run.nearest(e.x, e.y, 120, hit, false);
         }
         run.iframes = Math.max(run.iframes, 0.2);
-        run.sound?.play("throw");
         break;
       }
       case "shuriken": {
@@ -845,7 +916,7 @@ export function updateSkills(run: Run, dt: number) {
         const n = 8 + s.level + st.multi;
         const ringOf = (turn: number) => { for (let i = 0; i < n; i++) { const a = ((i + turn) / n) * Math.PI * 2; shot(run, "knife", px, py, Math.cos(a), Math.sin(a), 300, dmg, null, { pierce: 3, r: 5, life: 0.9 }); } run.sound?.play("throw"); };
         ringOf(0);
-        impact(run, px, py, 14, "#e8d8ff", null);
+        impact(run, px, py, 14, "blade");
         if (evo) run.later(0.2, () => ringOf(0.5));
         break;
       }
@@ -856,7 +927,7 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste;
         for (const e of picks) e.mark = run.time;
         shadowStrike(run, dmg, picks.length);
-        for (const e of picks) impact(run, e.x, e.y - e.r, 14, "#8a2ad8", null);
+        for (const e of picks) impact(run, e.x, e.y - e.r, 14, "shadow");
         if (evo) run.later(0.35, () => { for (const e of picks) if (!e.dead) e.mark = run.time; shadowStrike(run, dmg, picks.length); });
         break;
       }
@@ -870,7 +941,7 @@ export function updateSkills(run: Run, dt: number) {
           const e = run.randomNear(px, py, 220);
           if (!e) break;
           const t = toward(run, e);
-          shot(run, "frisbee", px, py, t.x, t.y, 260, dmg, null, { r: 7, life: 1.1, boom: { r: 34 * st.area, el: null }, flare: "#efe6d0" });
+          shot(run, "frisbee", px, py, t.x, t.y, 260, dmg, null, { r: 7, life: 1.1, evo: true, boom: { r: 34 * st.area, el: null, fx: "bone" }, flare: "#efe6d0" });
         }
         run.sound?.play("throw");
         break;
@@ -885,11 +956,11 @@ export function updateSkills(run: Run, dt: number) {
         const run1 = (ux: number, uy: number, ox: number, oy: number) => {
           lineHit(run, ox, oy - 8, ux, uy, 190, 20, dmg, null, { shieldPierce: 0.5, knock: 200, kx: -uy, ky: ux, stun: 0.3 });
           for (let k = 0; k < 8 && run.particles.length < 880; k++) run.particles.push({ x: ox + ux * k * 24, y: oy - 6 + uy * k * 24, vx: 0, vy: -10, life: 0.4, max: 0.4, color: k % 2 ? "#ffd25c" : "#ffffff", size: 2, kind: "glow" });
-          impact(run, ox + ux * 190, oy + uy * 190 - 8, 18, "#ffd25c", null);
+          impact(run, ox + ux * 190, oy + uy * 190 - 8, 18, "blunt");
         };
         run1(t.x, t.y, x0, y0);
-        if (evo) run.later(0.4, () => { lunge(run, -t.x, -t.y, 0.3); run1(-t.x, -t.y, run.px, run.py); });
-        run.sound?.play("dash");
+        if (evo) run.later(0.4, () => { lunge(run, -t.x, -t.y, 0.3); run1(-t.x, -t.y, run.px, run.py); run.sound?.play("whoosh"); });
+        run.sound?.play("whoosh");
         break;
       }
       case "packhowl": {
@@ -899,8 +970,8 @@ export function updateSkills(run: Run, dt: number) {
         const r = 110 * st.area * (evo ? 2 : 1);
         blast(run, run.px, run.py, r, dmg, "frost", { freeze: 0.6 + s.level * 0.1 }, 60);
         for (let k = 0; k < 3; k++) run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.35 + k * 0.1, max: 0.35 + k * 0.1, color: k ? "#9ae8ff" : "#ffffff", size: r * (0.6 + k * 0.2), kind: "ring" });
-        impact(run, run.px, run.py - 14, 28, "#9ae8ff", "frost", true);
-        run.sound?.play("shield");
+        impact(run, run.px, run.py - 14, r * 0.5, "sound", true, "#9ae8ff"); impact(run, run.px, run.py - 14, 28, "ice", true);
+        run.sound?.play("howl");
         break;
       }
       case "fanhammer": {

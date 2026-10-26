@@ -33,7 +33,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   e.tick -= dt;
   if (e.tick <= 0) {
     e.tick = 0.5;
-    if (e.burnT > 0) { run.dealDamage(e, e.burn, "fire", { noCrit: true, quiet: true }); if (run.stats.burnHeal) run.heal(0.15); }
+    if (e.burnT > 0) { run.dealDamage(e, e.burn, "fire", { noCrit: true, quiet: true }); if (run.stats.burnHeal) run.burnHeal(0.15); }
     if (e.poisonT > 0) run.dealDamage(e, e.poison, "toxic", { noCrit: true, quiet: true });
     if (e.dead) return;
   }
@@ -450,14 +450,15 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
 // He adapts: from range he rolls more wheels, up close he flops and bursts more, and he never repeats one attack
 // three times running. Windups vary in length and some attacks are held a beat longer, so timing matters.
 // Owner 26.10.: skill based: every attack can be read and dodged (no punishing a dash on its own, no instant windups).
-// Hits are a share of the player's max health (never a one-shot from full) and grow 25 % in phase 2.
+// Hits are a share of the player's max health (never a one-shot from full). Phase 2 (owner 26.10.: "harder"):
+// hits 45 % harder, shorter breaks between attacks, faster on foot, and he takes 25 % less damage.
 //   Cheese Wheel: straight, double, boomerang, curving or bouncing off the fire ring; phase 2 fans or spirals them.
 //   Sewer Burst: bursts that chase you, a ring closing in, or a cross; phase 2 adds a cascade with one gap.
 //   Belly Flop: one leap, a feint hop, or a flop that throws wheels on landing; phase 2 chains three.
 // At 50 %: a roar, 1.8 s invulnerable, a shockwave and four rats.
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
   const b = e.boss!, p2 = b.phase > 0;
-  const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.25 : 1);
+  const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.45 : 1);
   e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
   if (b.phase === 0 && e.hp < e.max * 0.5) {
@@ -471,7 +472,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
   if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed * (p2 ? 1.35 : 1), dt);
+    moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
     if (e.cd <= 0) {
       // Weighted by distance; a third repeat in a row is ruled out.
@@ -516,7 +517,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
       for (let i = 0; i < 6; i++) wheel(base + (i / 6) * Math.PI * 2, "curve", dir * 1.3, 220);
     } else for (const off of [-0.35, 0, 0.35]) wheel(base + off, run.rng.pick(modes), run.rng.chance(0.5) ? 1.4 : -1.4);
     run.sound?.play("throw");
-    e.state = 0; e.cd = (p2 ? 1.4 : 2.2) * run.rng.range(0.8, 1.25); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 1.1 : 2.2) * run.rng.range(0.8, 1.25); e.tell = false;
     return;
   }
   if (e.state === 2) {
@@ -544,7 +545,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
         }
       });
     }
-    e.state = 0; e.cd = (p2 ? 2.6 : 3.2) * run.rng.range(0.8, 1.2); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 2 : 3.2) * run.rng.range(0.8, 1.2); e.tell = false;
     return;
   }
   // 3: Belly Flop. Phase 1 variant 1 crouches long (the feint), variant 2 throws two wheels on landing.
@@ -577,7 +578,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     run.shake = 1;
     b.pattern--;
     if (b.pattern > 0) { e.t = run.rng.range(0.4, 0.65); return; }
-    e.state = 0; e.cd = (p2 ? 1.8 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 1.4 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
   }
 }
 

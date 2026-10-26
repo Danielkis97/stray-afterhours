@@ -1,6 +1,8 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
-export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key";
-const GAP: Partial<Record<Cue, number>> = { shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05 };
+export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
+  | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl";
+const GAP: Partial<Record<Cue, number>> = { shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
+  gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5 };
 
 const PREFS = "stray-night-sound";
 function loadPrefs(): { enabled: boolean; music: boolean } {
@@ -95,6 +97,22 @@ export class Sound {
       case "shield": this.tone(900 * r, 1200, 0.05, 0.015, "sine"); break;
       case "break": this.hiss(0.25, 0.12, 3000); this.tone(1400, 200, 0.25, 0.04, "square"); break;
       case "boss": [110, 104, 98, 82].forEach((f, i) => this.tone(f, f * 0.9, 0.5, 0.08, "sawtooth", i * 0.18)); break;
+      // Skill sounds (owner 26.10.: every skill should sound like what it is).
+      case "gun": this.tone(180 * r, 60, 0.06, 0.05, "square"); this.hiss(0.05, 0.06, 3000); break;
+      case "fire": this.hiss(0.35, 0.12, 700); this.tone(90 * r, 40, 0.3, 0.06, "sine"); break;
+      case "ice": [2400, 3200, 2000].forEach((f, i) => this.tone(f * r, f * 0.7, 0.12, 0.012, "triangle", i * 0.03)); this.hiss(0.15, 0.05, 5000); break;
+      case "beam": this.tone(300, 1800, 0.25, 0.03, "sawtooth"); this.tone(1800, 200, 0.3, 0.03, "sine", 0.2); this.hiss(0.3, 0.06, 2500, 0.2); break;
+      case "bubble": [400, 600, 500].forEach((f, i) => this.tone(f * r, f * 1.6, 0.06, 0.02, "sine", i * 0.05)); break;
+      case "slam": this.tone(70 * r, 25, 0.45, 0.14, "sine"); this.hiss(0.35, 0.16, 400); this.tone(140, 40, 0.12, 0.06, "square"); break;
+      case "blade": this.hiss(0.12, 0.06, 6000); this.tone(2600 * r, 3400, 0.1, 0.012, "sine"); break;
+      case "pop": this.tone(900 * r, 200, 0.05, 0.05, "square"); this.hiss(0.08, 0.08, 2500); break;
+      case "crack": this.tone(500 * r, 120, 0.05, 0.04, "square"); this.hiss(0.06, 0.06, 1800); break;
+      case "laser": this.tone(2200 * r, 300, 0.22, 0.03, "sawtooth"); this.tone(1100 * r, 150, 0.22, 0.02, "square"); break;
+      case "honk": this.tone(300, 290, 0.18, 0.07, "sawtooth"); this.tone(240, 235, 0.22, 0.06, "sawtooth", 0.16); break;
+      case "roar": this.tone(140 * r, 60, 0.6, 0.12, "sawtooth"); this.hiss(0.6, 0.12, 500); this.tone(95, 50, 0.6, 0.08, "square"); break;
+      case "whoosh": this.hiss(0.25, 0.1, 1400); this.tone(200, 600, 0.2, 0.01, "sine"); break;
+      case "bass": this.tone(60, 40, 0.4, 0.16, "sine"); this.tone(120 * r, 60, 0.2, 0.05, "square"); break;
+      case "howl": this.tone(400, 900, 0.35, 0.04, "sine"); this.tone(900, 500, 0.45, 0.04, "sine", 0.33); break;
       case "end": [294, 247, 196, 147].forEach((f, i) => this.tone(f, f * 0.85, 0.4, 0.05, "triangle", i * 0.1)); break;
     }
   }

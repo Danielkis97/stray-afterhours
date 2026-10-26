@@ -1,6 +1,7 @@
 import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, Stat } from "../data/content";
 import type { Prop } from "../world/map";
 import type { MatId } from "../data/materials";
+import type { Fx } from "./skills";
 
 export type El = Element | null;
 
@@ -61,7 +62,7 @@ export type Shot = {
   returning?: boolean;
   evo?: boolean;
   ricochet?: number; // hops left to the next nearest enemy after a hit
-  boom?: { r: number; el: El }; // explodes on the first hit, on a wall or at the end of its flight
+  boom?: { r: number; el: El; fx?: Fx }; // explodes on the first hit, on a wall or at the end of its flight
   flare?: string; // glow and trail colour
 };
 

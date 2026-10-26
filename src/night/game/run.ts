@@ -9,7 +9,7 @@ import {
 } from "../data/content";
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower } from "./loot";
-import { updateSkills } from "./skills";
+import { impact, updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.24.2";
+export const CONTENT_VERSION = "ns-0.25.1";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -487,6 +487,7 @@ export class Run {
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
+    if (e.kind === "ratking" && (e.boss?.phase ?? 0) > 0) dmg *= 0.75; // a harder second phase
     if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
     if (e.shield) {
       const match = el === e.shield.el;
@@ -625,7 +626,7 @@ export class Run {
     this.sound?.play("kill");
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
-    if (this.stats.burnHeal && e.burnT > 0) this.heal(1);
+    if (this.stats.burnHeal && e.burnT > 0) this.burnHeal(1);
     const sp = this.skill("spraycan");
     if (sp?.evo && e.poisonT > 0) this.zones.push({ kind: "cloud", x: e.x, y: e.y, r: 18 * this.stats.area, dps: SKILLS.spraycan.damage * (1 + sp.level * 0.4), el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });
     // Drops.
@@ -750,6 +751,14 @@ export class Run {
     }
     const a = this.rng.next() * Math.PI * 2;
     this.pickups.push({ kind, x, y, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 20, v, age: 0, pulled: false });
+  }
+  // Smoker's perk: burning enemies heal, but at most 2 HP per second in total (playtest 26.10.: with dozens of
+  // enemies on fire it healed faster than anything could hurt).
+  private burnWin = -1; private burnGot = 0;
+  burnHeal(n: number) {
+    if (this.time - this.burnWin >= 1) { this.burnWin = this.time; this.burnGot = 0; }
+    const g = Math.min(n, 2 - this.burnGot);
+    if (g > 0) { this.burnGot += g; this.heal(g); }
   }
   heal(n: number) {
     if (this.hp <= 0) return;
@@ -949,8 +958,8 @@ export class Run {
         }
       }
   }
-  explode(x: number, y: number, r: number, dmg: number, el: El, hostile: boolean) {
-    this.explodeFx(x, y, r, el, hostile);
+  explode(x: number, y: number, r: number, dmg: number, el: El, hostile: boolean, fx = true) {
+    if (fx) this.explodeFx(x, y, r, el, hostile);
     if (hostile) {
       if (Math.hypot(this.px - x, this.py - y) < r + 6) this.hurtPlayer(dmg, { x, y });
       return;
@@ -1259,7 +1268,8 @@ export class Run {
   private shotBoom(s: Shot) {
     const b = s.boom!;
     s.boom = undefined; s.life = 0;
-    this.explode(s.x, s.y + 6, b.r, s.damage, b.el, false);
+    this.explode(s.x, s.y + 6, b.r, s.damage, b.el, false, !b.fx);
+    if (b.fx) impact(this, s.x, s.y + 6, b.r, b.fx, true);
   }
   private onShotHit(s: Shot, e: Enemy) {
     if (s.boom && !s.pierce) { this.shotBoom(s); return; }
