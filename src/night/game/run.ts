@@ -13,6 +13,7 @@ import { updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
+import { dashFor } from "./dashes";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
 
@@ -87,7 +88,9 @@ export class Run {
   dashT = 0; dashCd = 0; dashX = 0; dashY = 0;
   dashBuf = 0; // a press shortly before the cooldown ends still dashes when it does
   chestsWave = 0;
-  lastDash = -99; // bosses read this to punish early dodges // random chests dropped this wave; each one makes the next less likely
+  lastDash = -99; // bosses read this to punish early dodges
+  dashHit = new Set<number>(); // enemies a dash already struck
+  get dash() { return dashFor(this.classId); } // random chests dropped this wave; each one makes the next less likely
   castT = 0;
   root = 0;
   animT = 0;
@@ -337,6 +340,20 @@ export class Run {
   }
   // Playtest 26.10.: enemies died in one hit and late runs were far too easy. One smooth curve from wave 2:
   // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
+  // At 75, 50 and 25 % boss health a wave of its retinue bursts out of the flames all around the ring.
+  private retinueWaves(lost: number) {
+    const b = this.boss, a = this.arena, list = b ? BOSS_MINIONS[b.kind] : undefined;
+    if (!b || !a || !list || !b.boss) return;
+    const step = Math.floor(lost * 4); // 1 at 75 %, 2 at 50 %, 3 at 25 %
+    if (step <= (b.boss.waves ?? 0) || step > 3) return;
+    b.boss.waves = step;
+    const n = 14 + step * 6;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + this.rng.range(-0.1, 0.1);
+      this.addEnemy(this.rng.pick(list), a.x + Math.cos(ang) * a.r * 0.9, a.y + Math.sin(ang) * a.r * 0.9);
+    }
+    this.onEvent("toast", `${b.def.name.toUpperCase()} CALLS HIS CREW`);
+  }
   // Keeps the player (and the boss) inside the fire ring. Touching the flames costs 20 % of max health.
   holdInArena(dt: number) {
     const a = this.arena!;
@@ -390,8 +407,12 @@ export class Run {
   private spawnTick(dt: number) {
     const def = this.waveDef;
     const alive = this.enemies.length;
-    const cap = def.cap * (this.boss ? 0.65 : 1);
-    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
+    // During a boss fight its retinue grows with the damage it has taken: from about half the normal flow at
+    // full health to nearly double near death (owner 26.10.: keep the player busy from every side).
+    const lost = this.boss ? 1 - this.boss.hp / this.boss.max : 0;
+    const cap = def.cap * (this.boss ? 0.7 + lost * 0.7 : 1);
+    this.retinueWaves(lost);
+    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? 0.5 + lost * 1.4 : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
       // During a boss fight only its own retinue comes, out of the flames at the ring's edge.
@@ -1018,12 +1039,14 @@ export class Run {
     this.dashBuf = dash ? 0.25 : this.dashBuf - dt;
     if (this.dashBuf > 0 && this.dashCd <= 0 && this.root <= 0) {
       this.dashBuf = 0;
-      this.dashT = 0.2;
+      this.dashT = this.dash.time ?? 0.2;
+      this.dashHit.clear();
       this.dashCd = this.stats.dashCd;
       this.lastDash = this.time;
       this.dashX = this.moving ? this.aimX : this.face;
       this.dashY = this.moving ? this.aimY : 0;
       this.sound?.play("dash");
+      this.dash.start?.(this);
       const ht = this.skill("hottrail");
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
     }
@@ -1031,8 +1054,10 @@ export class Run {
     let vx = mx * speed, vy = my * speed;
     if (this.dashT > 0) {
       this.dashT -= dt;
-      vx = this.dashX * speed * 3.4;
-      vy = this.dashY * speed * 3.4;
+      vx = this.dashX * speed * (this.dash.speed ?? 3.4);
+      vy = this.dashY * speed * (this.dash.speed ?? 3.4);
+      this.dash.tick?.(this, dt);
+      if (this.dashT <= 0) this.dash.end?.(this);
       if (Math.random() < 0.6) this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: 1, kind: "glow" });
       this.smash(this.px, this.py - 4, 10);
     }

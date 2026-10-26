@@ -7,6 +7,7 @@ import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
+import { dashFor } from "./game/dashes";
 import { openCreator } from "./ui/creator";
 import { Hub } from "./game/hub";
 import { Input } from "./core/input";
@@ -200,6 +201,7 @@ function startRun() {
   $("hud").classList.remove("hidden");
   $<HTMLImageElement>("hud-portrait").src = nft?.image ?? portrait(classId);
   closeOverlay();
+  $("btn-dash").querySelector("span")!.textContent = dashFor(classId).name.toUpperCase();
   toast("SURVIVE THE NIGHT", true);
   renderSkills();
 }
