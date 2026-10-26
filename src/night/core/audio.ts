@@ -99,10 +99,10 @@ export class Sound {
     }
   }
   // ---------------------------------------------------------------- music
-  // Two synthesised tracks on a 16th-note grid. Night: 100 BPM in A minor, kick, snare, hats, a pumping bass,
-  // a filtered chord pad and a pentatonic arpeggio that joins as the fight heats up (intensity 0..1).
-  // Boss: 142 BPM in D phrygian, double kicks, a distorted bass, stabs and a siren lead. Set `bossMode` while a
-  // boss lives; the switch waits for the next bar so the beat never stumbles.
+  // Drum & bass, all synthesised (owner 26.10.: "hype, drum and bass"). Night: 172 BPM two-step in A minor, a
+  // breakbeat with ghost snares, a detuned Reese bass through the drive, a soft sine pad and a plucked arpeggio
+  // that come in as the fight heats up (intensity 0..1). Boss: 176 BPM neuro, a wobbling distorted Reese, extra
+  // kicks and crashes. Set `bossMode` while a boss lives; the switch waits for the next bar.
   bossMode = false;
   private track: "night" | "boss" = "night";
   private bus: GainNode | null = null;
@@ -111,7 +111,7 @@ export class Sound {
     if (!this.bus) {
       const c = this.ctx!;
       this.bus = c.createGain();
-      this.bus.gain.value = 0.55;
+      this.bus.gain.value = 1.05; // loud enough to carry the fight (mixed to about -1 dB peaks)
       this.bus.connect(this.master!);
       this.drive = c.createWaveShaper();
       const k = new Float32Array(256);
@@ -163,32 +163,56 @@ export class Sound {
     }
   }
   private nightStep(s: number, bar: number, d: number) {
-    const step = 60 / 100 / 4, hot = this.intensity;
-    // Am - F - C - G, roots in the low octave.
-    const roots = [110, 87.31, 130.81, 98][bar], third = [1.189, 1.26, 1.26, 1.26][bar];
-    if (s === 0 || s === 8 || (s === 10 && bar % 2)) this.kick(d, 0.32);
-    if (s === 4 || s === 12) { this.drum(d, 0.16, 0.12, 1800); this.drum(d, 0.06, 0.06, 6000); }
-    if (s % 2 === 0) this.drum(d, 0.03, 0.025 + hot * 0.02, 9000);
-    if (s % 4 === 2) this.note(roots / 2, step * 1.8, 0.11, d, "sawtooth", 420);
-    if (s === 0) for (const k of [1, third, 1.498]) this.note(roots * 2 * k, step * 15, 0.028, d, "sawtooth", 900, { detune: 9 });
-    if (hot > 0.25) {
-      const scale = [1, 1.189, 1.335, 1.498, 1.782, 2];
-      const pat = [0, 2, 4, 5, 3, 2, 4, 1];
-      if (s % 2 === 0) this.note(roots * 4 * scale[pat[(s / 2 + bar) % pat.length]], step * 1.6, 0.03 + hot * 0.02, d, "square", 2600);
-    }
+    const step = 60 / 172 / 4, hot = this.intensity;
+    // Am - F - C - G, Reese roots an octave below.
+    const root = [55, 43.65, 65.41, 49][bar];
+    // Two-step break: kick 1 and the "and" of 3, snare 2 and 4, ghost snares, rolling hats.
+    if (s === 0 || s === 10) this.kick(d, 0.42);
+    if (s === 4 || s === 12) { this.drum(d, 0.18, 0.2, 1900); this.drum(d, 0.07, 0.1, 6500); }
+    if (s === 7 || s === 15 || (s === 9 && bar % 2)) this.drum(d, 0.05, 0.05, 2200);
+    if (s % 2 === 1 || hot > 0.4) this.drum(d, 0.025, 0.03 + hot * 0.02, 9500);
+    if (s === 14) this.drum(d, 0.12, 0.04, 8000);
+    // Reese: a long note on the one, rhythmic stabs on 6 and 11, filter opening with the heat.
+    if (s === 0) this.note(root, step * 5.5, 0.16, d, "sawtooth", 500 + hot * 900, { detune: 14, drive: true });
+    if (s === 6 || s === 11) this.note(root * (s === 11 ? 1.5 : 1), step * 2.5, 0.13, d, "sawtooth", 700 + hot * 900, { detune: 14, drive: true });
+    // Soft sine pad underneath (no brass: owner 26.10.), a plucked arpeggio once the fight heats up.
+    if (s === 0) for (const k of [4, 4.757, 5.993]) this.note(root * k, step * 15, 0.012, d, "sine", 900);
+    if (hot > 0.3 && s % 2 === 0) { const arp = [8, 9.51, 11.99, 9.51][(s / 2) % 4]; this.note(root * arp, step * 0.9, 0.03, d, "triangle", 4000); }
+    if (hot > 0.6 && (s === 3 || s === 11)) this.note(root * 16, step * 0.6, 0.02, d, "triangle", 5000, { glide: 1.5 });
     return step;
   }
+  // One track per boss (owner 26.10.: "every boss has its own epic fight track"). Same drum & bass engine,
+  // its own tempo, key, groove and lead voice. `bossTheme` picks one; unknown bosses use the last.
+  bossTheme = "gatorking";
   private bossStep(s: number, bar: number, d: number) {
-    const step = 60 / 142 / 4;
-    // Dm - Bb - Gm - A (phrygian pull back to D).
-    const roots = [73.42, 58.27, 98, 110][bar];
-    if (s % 4 === 0 || s === 7 || s === 15) this.kick(d, 0.36);
-    if (s === 4 || s === 12) { this.drum(d, 0.2, 0.16, 1500); this.drum(d, 0.08, 0.08, 7000); }
-    this.drum(d, 0.025, 0.03, 10000);
-    if (s % 2 === 0 || s === 15) this.note(roots, step * 0.9, 0.12, d, "sawtooth", 900, { drive: true });
-    if (s === 0 || s === 6 || s === 10) for (const k of [2, 2.378, 2.997]) this.note(roots * k, step * 1.4, 0.035, d, "square", 2200);
-    // Siren lead: a falling half-step figure every other bar.
-    if (bar % 2 === 1 && s % 4 === 0) this.note(roots * 8 * (s < 8 ? 1.059 : 1), step * 3.6, 0.04, d, "sawtooth", 3200, { glide: 1.06, detune: 6 });
+    const T = BOSS_TRACKS[this.bossTheme] ?? BOSS_TRACKS.gatorking;
+    const step = 60 / T.bpm / 4, root = T.roots[bar];
+    if (T.kicks.includes(s) || (s === 13 && bar % 2)) this.kick(d, 0.46);
+    if (s === 4 || s === 12) { this.drum(d, 0.22, 0.24, 1700); this.drum(d, 0.09, 0.12, 7000); }
+    if (s === 7 || s === 15) this.drum(d, 0.05, 0.07, 2400);
+    this.drum(d, 0.02, 0.035, 10500);
+    if (s === 0 && bar === 0) this.drum(d, 0.9, 0.08, 6000); // crash
+    // Reese bass; the filter pattern gives each boss its growl.
+    if (s % 2 === 0) this.note(root * (s === 8 ? 1.5 : 1), step * 2.2, 0.17, d, "sawtooth", T.wobble[s / 2], { detune: 18, drive: true });
+    // Leads are short and percussive, never brassy (owner 26.10.: "the trumpet is awful").
+    if (T.stabs.includes(s)) this.note(root * 8, step * 0.7, 0.03, d, "triangle", 4500, { glide: 2 }); // pluck hit
+    const lead = T.lead;
+    if (lead === "laser" && bar % 2 === 1 && s % 4 === 2) this.note(root * 32, step * 1.6, 0.03, d, "sine", 6000, { glide: 0.25 });
+    if (lead === "police" && s % 8 === 0) this.note(root * (bar % 2 ? 24 : 20), step * 6, 0.022, d, "triangle", 3000, { glide: bar % 2 ? 0.84 : 1.19 });
+    if (lead === "squeak" && (s === 2 || s === 5 || s === 9 || s === 14)) this.note(root * [32, 38, 36, 43][(s + bar) % 4], step * 0.6, 0.025, d, "triangle", 6000, { glide: 1.25 });
+    if (lead === "pluck" && s % 2 === 1 && bar % 2 === 0) this.note(root * [16, 19.03, 23.97, 19.03][((s - 1) / 2) % 4], step * 0.8, 0.03, d, "triangle", 5000);
     return step;
   }
 }
+
+type BossTrack = { bpm: number; roots: number[]; kicks: number[]; wobble: number[]; stabs: number[]; chord: number[]; stabWave: OscillatorType; lead: "laser" | "police" | "squeak" | "pluck" };
+const BOSS_TRACKS: Record<string, BossTrack> = {
+  // Big Cheese: bouncy C minor, squeaky rat lead, wobble that chatters.
+  ratking: { bpm: 174, roots: [32.7, 25.96, 38.89, 49], kicks: [0, 10, 6], wobble: [400, 2400, 400, 2400, 600, 2800, 400, 3000], stabs: [3, 11], chord: [], stabWave: "triangle", lead: "squeak" },
+  // The Dogcatcher: E minor, police two-tone over a rolling bass.
+  dogcatcher: { bpm: 172, roots: [41.2, 32.7, 49, 46.25], kicks: [0, 10, 3], wobble: [600, 900, 1400, 2000, 600, 900, 1600, 2600], stabs: [0, 8], chord: [], stabWave: "triangle", lead: "police" },
+  // Chairman Fatcat: F minor, a sly plucked line over a swaggering push.
+  fatcat: { bpm: 170, roots: [43.65, 34.65, 51.91, 49], kicks: [0, 10, 14], wobble: [300, 500, 1800, 500, 300, 2200, 500, 2600], stabs: [6], chord: [], stabWave: "triangle", lead: "pluck" },
+  // Gnasher: D phrygian neuro, the heaviest wobble and falling laser zaps.
+  gatorking: { bpm: 176, roots: [36.71, 29.14, 49, 55], kicks: [0, 10, 3], wobble: [300, 1800, 700, 2600, 400, 2200, 900, 3000], stabs: [0, 6], chord: [], stabWave: "triangle", lead: "laser" },
+};
