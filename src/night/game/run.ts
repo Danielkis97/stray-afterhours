@@ -49,6 +49,7 @@ const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).
 export const VIEW_HX = 360;
 export const VIEW_HY = 225;
+export const ARENA_R = 220; // boss fire ring radius in world px: wider than the screen is tall, so you see it at the edges
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
@@ -120,6 +121,8 @@ export class Run {
   spawnAcc = 0;
   affinity: Element[] = [];
   boss: Enemy | null = null;
+  // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
+  arena: { x: number; y: number; r: number; t: number } | null = null;
   waveDef: WaveDef = waveDef(0);
   eventT = -1;
   exfil: Exfil | null = null;
@@ -270,11 +273,19 @@ export class Run {
     }
   }
   spawnBoss(kind: EnemyKind, tier = 0) {
-    const p = this.spawnPoint(30);
+    // The fire ring closes around the player; the boss enters inside it, about 140 px away.
+    this.arena = { x: this.px, y: this.py, r: ARENA_R, t: 0 };
+    let p = this.spawnPoint(30);
+    for (let i = 0; i < 16; i++) {
+      const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
+      if (!this.col.circleBlocked(x, y, 12)) { p = { x, y }; break; }
+    }
     const e = this.addEnemy(kind, p.x, p.y);
     e.boss = { phase: 0, pattern: 0 };
     e.tier = tier;
-    e.max = e.hp = e.hp * (1 + tier * 1.6);
+    // Owner 26.10.: bosses have to last; three times the old health on top of the wave growth.
+    e.max = e.hp = e.hp * 3 * (1 + tier * 1.6);
+    this.onEvent("toast", "THE FIRE CLOSES IN. NO WAY OUT.");
     this.boss = e;
     this.sound?.play("boss");
     this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
@@ -298,7 +309,7 @@ export class Run {
     const def = ENEMIES[kind];
     const w = this.wave;
     const waveScale = this.waveScale();
-    const hpScale = (def.boss || def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
+    const hpScale = (def.boss ? 1 + w * 0.1 : def.structure ? 1 + w * 0.05 : waveScale) * (1 + this.radioBuff.hp) * this.heat;
     const elite = !!opts.elite;
     const tier = opts.tier ?? 0;
     const max = def.hp * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
@@ -314,6 +325,20 @@ export class Run {
   }
   // Playtest 26.10.: enemies died in one hit and late runs were far too easy. One smooth curve from wave 2:
   // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
+  // Keeps the player (and the boss) inside the fire ring. Touching the flames burns and throws you back in.
+  holdInArena(dt: number) {
+    const a = this.arena!;
+    a.t += dt;
+    const rr = this.arenaRadius();
+    const dx = this.px - a.x, dy = this.py - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d > rr - 10) {
+      this.px = a.x + (dx / d) * (rr - 10); this.py = a.y + (dy / d) * (rr - 10);
+      if (this.iframes <= 0 && this.dashT <= 0) { this.hurtPlayer(12, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }); this.onEvent("toast", "THE FLAMES BURN!"); }
+    }
+    const b = this.boss;
+    if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
+  }
+  arenaRadius() { const a = this.arena; return a ? ARENA_R + Math.max(0, 1 - a.t) * 140 : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
@@ -555,7 +580,7 @@ export class Run {
       this.score += 5000 * this.heat;
       this.shake = 1;
       this.hitStop = 0.25;
-      if (e === this.boss) this.boss = null;
+      if (e === this.boss) { this.boss = null; this.arena = null; }
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
     }
@@ -956,6 +981,7 @@ export class Run {
     const pos = { x: this.px, y: this.py };
     this.col.move(pos, vx * dt, vy * dt, 6);
     this.px = pos.x; this.py = pos.y;
+    if (this.arena) this.holdInArena(dt);
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
 
     this.flowT -= dt;

@@ -204,6 +204,25 @@ export class RunView {
       c.globalAlpha = 1;
     }
 
+    // Boss arena: a scorched band and a ring of pixel flame tongues, flickering, that closes in when the fight starts.
+    if (run.arena) {
+      const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
+      c.globalAlpha = 0.55; c.strokeStyle = "#2a0e08"; c.lineWidth = 14;
+      c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 1;
+      const n = Math.round((Math.PI * 2 * rr) / 7);
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2, fx = Math.round(cx + Math.cos(ang) * rr), fy = Math.round(cy + Math.sin(ang) * rr);
+        if (fx < -12 || fy < -24 || fx > r.w + 12 || fy > r.h + 12) continue;
+        const h = 9 + Math.round((Math.sin(this.t * 11 + i * 1.7) * 0.5 + 0.5) * 9 + ((i * 37) % 5));
+        c.fillStyle = "#9a1a0a"; c.fillRect(fx - 3, fy - h, 7, h);
+        c.fillStyle = "#ff5a1a"; c.fillRect(fx - 2, fy - h + 2, 5, h - 2);
+        c.fillStyle = "#ffb03a"; c.fillRect(fx - 1, fy - Math.round(h * 0.7), 3, Math.round(h * 0.7));
+        c.fillStyle = "#fff2a0"; c.fillRect(fx, fy - Math.round(h * 0.4), 1, Math.round(h * 0.35));
+        if ((i + Math.floor(this.t * 9)) % 7 === 0) { c.fillStyle = "#ffd25c"; c.fillRect(fx + ((i * 13) % 5) - 2, fy - h - 3 - Math.floor((this.t * 20 + i) % 6), 1, 1); }
+      }
+    }
+
     // Y-sorted world.
     const list: Drawable[] = [];
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
@@ -373,6 +392,10 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    if (run.arena) {
+      const a = run.arena, rr = run.arenaRadius();
+      for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
+    }
     for (const z of run.zones) if (z.kind === "well" && lights.length < 240) lights.push({ x: z.x, y: z.y, r: z.r * 1.2, color: "#8a4aff", a: 0.8 });
     for (let i = 0; i < Math.min(12, run.allies.length); i++) lights.push({ x: run.allies[i].x, y: run.allies[i].y - 8, r: 34, color: "#8cf05a", a: 0.6 });
     if (run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage });
