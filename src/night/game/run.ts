@@ -988,8 +988,9 @@ export class Run {
     const col = el ? ELEMENT_COLOR[el] : "#ffd8a0";
     // Owner 26.10.: Tollan-style, bigger and punchier: a white core, a coloured flash and a second, wider shockwave.
     if (this.particles.length < 900) {
-      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#ffffff", size: r * 0.5, kind: "flash" });
-      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: col, size: r * 1.1, kind: "flash" });
+      // Small blasts (bouncing balls, bomblets) skip the white core, so a chain of them does not wash out to white.
+      if (r >= 30) this.particles.push({ x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#ffffff", size: r * 0.5, kind: "flash" });
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.16, max: 0.16, color: col, size: r * (r >= 30 ? 1.1 : 0.8), kind: "flash" });
       this.particles.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, color: col, size: r * 1.7, kind: "ring" });
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.random() * 0.6, sp = 100 + r * 3 * Math.random(); this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, life: 0.35, max: 0.35, color: i % 2 ? "#ffffff" : col, size: 1 + (i % 2), kind: "spark" }); }
     }

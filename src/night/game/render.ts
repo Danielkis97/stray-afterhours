@@ -317,6 +317,12 @@ export class RunView {
           c.globalAlpha = (0.5 + 0.12 * i) * fade; c.strokeStyle = i % 2 ? "#c8a0ff" : "#5af0ff";
           c.beginPath(); c.ellipse(cx, cy, rr * (0.45 + i * 0.13), rr * (0.32 + i * 0.09), 0, a, a + 1.6); c.stroke();
         }
+        // Accretion disc: specks of street and starlight spiralling in, faster as they near the core.
+        for (let i = 0; i < 26; i++) {
+          const ph = (i * 0.618 + this.t * (0.6 + (i % 5) * 0.12)) % 1, d = rr * (1.1 - ph * 0.9), a = i * 2.39996 + this.t * (2 + (1 - ph) * 5);
+          c.globalAlpha = fade * (0.4 + ph * 0.6); c.fillStyle = i % 4 === 0 ? "#ffffff" : i % 2 ? "#c8a0ff" : "#5af0ff";
+          c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.72), ph > 0.7 ? 2 : 1, 1);
+        }
         c.globalAlpha = 0.6 * fade; c.strokeStyle = "#8a4aff"; c.lineWidth = 1; c.setLineDash([3, 4]);
         c.beginPath(); c.ellipse(cx, cy, z.r, z.r * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
         c.globalAlpha = 1;
@@ -492,10 +498,33 @@ export class RunView {
         continue;
       }
       if (s.kind === "duck" || s.kind === "bigduck") {
-        const img = duck(Math.floor(s.t * 10), s.kind === "bigduck");
+        // The Don's ducks: bigger with every level, a frost patch underfoot from level 4, an icy wake when evolved.
+        const img = duck(Math.floor(s.t * 10), s.kind === "bigduck"), k = s.kind === "bigduck" ? 1 : 1 + (s.lv ?? 1) * 0.07;
+        if ((s.lv ?? 0) >= 4 || s.evo || s.kind === "bigduck") { c.globalAlpha = 0.5; c.fillStyle = "#9ae8ff"; ellipse(c, X(s.x), Y(s.y + 6 * k), img.width * 0.45 * k, 3 * k); c.globalAlpha = 1; }
+        if (s.evo && Math.floor(s.t * 20) % 3 === 0) { c.fillStyle = "#e8faff"; c.fillRect(X(s.x - s.vx * 0.12), Y(s.y + 5), 2, 1); c.fillRect(X(s.x - s.vx * 0.2) + 2, Y(s.y + 6), 1, 1); }
         c.fillStyle = "#0008";
-        ellipse(c, X(s.x), Y(s.y + (s.kind === "bigduck" ? 14 : 5)), img.width * 0.35, 2);
-        c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -img.width / 2, -img.height / 2); c.restore();
+        ellipse(c, X(s.x), Y(s.y + (s.kind === "bigduck" ? 14 : 5 * k)), img.width * 0.35 * k, 2);
+        c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, (-img.width / 2) * k, (-img.height / 2) * k, img.width * k, img.height * k); c.restore();
+        continue;
+      }
+      if (s.kind === "seed" && !s.hostile) {
+        // Clown Bot seeds: a melon streak, pink flesh and a dark seed head; longer and hotter with every level.
+        const sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, len = 5 + (s.lv ?? 1) * 1.6;
+        c.lineCap = "round";
+        c.strokeStyle = "#2a8a3a"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(s.x - ux * len), Y(s.y - uy * len)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        c.strokeStyle = (s.lv ?? 1) >= 6 ? "#fff0a0" : "#ff7a9a"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(s.x - ux * len * 0.7), Y(s.y - uy * len * 0.7)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        c.fillStyle = "#16121f"; c.fillRect(X(s.x) - 1, Y(s.y) - 1, 3, 2);
+        continue;
+      }
+      if (s.kind === "ball" && !s.hostile) {
+        // Fetch: a fuzzy tennis ball with a green-yellow streak behind it, longer with every level.
+        const sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, len = 6 + (s.lv ?? 1) * 2;
+        c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+        c.globalAlpha = 0.5; c.strokeStyle = "#d8f040"; c.lineWidth = 5; c.beginPath(); c.moveTo(X(s.x - ux * len), Y(s.y - uy * len)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+        const b = pixBall("#d8f040", "#f8ffb0", "#7a9a1a", s.evo ? 5 : 4);
+        c.drawImage(b, Math.round(X(s.x) - b.width / 2), Math.round(Y(s.y) - b.height / 2));
+        c.strokeStyle = "#ffffff"; c.lineWidth = 1; c.beginPath(); c.arc(X(s.x), Y(s.y), s.evo ? 3 : 2, s.t * 12, s.t * 12 + 2.2); c.stroke();
         continue;
       }
       if (s.kind === "bolt" && s.el === "volt" && !s.hostile) { this.comet(s.x, s.y, s.vx, s.vy, Math.min(6, 2 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1 : 0)), s.t, 2); continue; }

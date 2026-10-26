@@ -359,7 +359,7 @@ export function updateSkills(run: Run, dt: number) {
         const count = 1 + Math.floor((s.level + 1) / 2) + st.multi + (run.classId === "bunny" ? 1 : 0);
         for (let i = 0; i < count; i++) {
           const a = (i / count) * Math.PI * 2 + s.t;
-          shot(run, "duck", run.px + Math.cos(a) * 12, run.py - 4 + Math.sin(a) * 8, Math.cos(a), Math.sin(a), 70, dmg, "frost", { life: 4, r: 6, target: run.randomNear(px, py, 200), evo });
+          shot(run, "duck", run.px + Math.cos(a) * 12, run.py - 4 + Math.sin(a) * 8, Math.cos(a), Math.sin(a), 70, dmg, "frost", { life: 4, r: 6, target: run.randomNear(px, py, 200), evo, lv: s.level });
         }
         break;
       }
@@ -392,7 +392,7 @@ export function updateSkills(run: Run, dt: number) {
         const spread = s.level >= 3 ? 1 + Math.floor((s.level - 1) / 2) + st.multi : 1 + st.multi;
         for (let i = 0; i < spread; i++) {
           const a = Math.atan2(t.y, t.x) + (i - (spread - 1) / 2) * 0.12 + (run.rng.next() - 0.5) * 0.08;
-          shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0 });
+          shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0, lv: s.level });
         }
         run.sound?.play("shot");
         break;
@@ -1076,7 +1076,7 @@ export function updateSkills(run: Run, dt: number) {
         const balls = (evo ? 2 : 1) + st.multi;
         for (let i = 0; i < balls; i++) {
           const e = i === 0 ? target : run.randomNear(px, py, 230) ?? target, t = toward(run, e);
-          shot(run, "ball", px, py, t.x, t.y, 340, dmg, null, { r: 5, life: 1.2, bounce: 2 + Math.min(6, s.level) + (evo ? 1 : 0), evo });
+          shot(run, "ball", px, py, t.x, t.y, 340, dmg, null, { r: 5, life: 1.2, bounce: 2 + Math.min(6, s.level) + (evo ? 1 : 0), evo, lv: s.level });
         }
         run.sound?.play("throw");
         break;
