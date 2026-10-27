@@ -790,7 +790,7 @@ function openCharacter(first = false) {
 function openHelp() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
     <div class="cards">
-      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p><kbd>WASD</kbd> or arrows to move, <kbd>SPACE</kbd> to dash through danger. Skills fire on their own.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : "<kbd>WASD</kbd> or arrows to move, <kbd>SPACE</kbd> to dash through danger."} Skills fire on their own.</p></div>
       <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
       <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
       <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
@@ -950,5 +950,5 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   if (!activeCharacter(profile)) openCharacter(true);
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, ENEMIES, input, replayCheck };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter };
 })();

@@ -307,7 +307,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 }
 
 /* ---------------------------------------------------------------- character creator */
-.creator { width: min(1100px, 96vw); }
+.creator { width: min(1100px, 100%); }
 .creator-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
 .creator-preview { padding: 14px; display: grid; gap: 10px; justify-items: center; }
 .creator-preview canvas { width: 216px; height: 240px; image-rendering: pixelated; background: radial-gradient(circle at 50% 70%, #2a2e4a 0, #0b0c16 70%); border: 2px solid var(--line); }
