@@ -115,9 +115,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hud-buttons button .cd { position: absolute; inset: 0; background: #000b; transform-origin: bottom; }
 .interact-hint { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 14px; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .interact-hint { bottom: 230px; max-width: 92vw; text-align: center; } }
-.toasts { position: absolute; left: 50%; top: 168px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none !important; }
-.toast { font-family: var(--display); font-size: 22px; letter-spacing: .05em; color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 12px #000; animation: toast 2.6s ease forwards; }
-.toast.big { font-size: 40px; color: #fff; }
+.toasts { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none !important; }
+.toast { font-family: var(--display); font-size: 18px; letter-spacing: .05em; color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 12px #000; animation: toast 2.6s ease forwards; }
+.toast.big { font-size: 30px; color: #fff; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(10px) scale(.9); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 .loot-feed { position: absolute; right: 14px; top: 300px; display: grid; gap: 6px; width: 230px; pointer-events: none !important; }
 .loot-card { display: flex; gap: 8px; align-items: center; padding: 6px 8px; font-size: 11px; animation: slide 4s ease forwards; border-left: 3px solid var(--rarity); }
@@ -537,3 +537,14 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .levelup .modal-actions { margin-top: 2px; } .levelup .modal-actions .btn { font-size: 15px; padding: 5px 12px; }
   .ult-cut .band { height: 90px; } .ult-cut img { height: 130px; margin-top: -30px; } .ult-cut b { font-size: 44px; }
 }
+
+/* New enemy intel: small cards on the left edge, out of the fight. */
+.intel-feed { position: absolute; left: 14px; top: 250px; display: grid; gap: 6px; width: 220px; pointer-events: none !important; }
+.intel-card { display: flex; gap: 8px; align-items: center; padding: 5px 8px; font-size: 11px; color: var(--muted); animation: slideL 5s ease forwards; border-left: 3px solid #ff7a5a; }
+.intel-card img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.intel-card small { display: block; font-family: var(--mono); font-size: 8px; letter-spacing: .2em; color: #ff9a7a; }
+.intel-card b { display: block; font-family: var(--display); font-size: 15px; font-weight: 400; color: #fff; letter-spacing: .03em; }
+.intel-card span { display: block; font-size: 10px; line-height: 1.3; }
+@keyframes slideL { 0% { opacity: 0; transform: translateX(-30px); } 6% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 640px) { .intel-feed { top: auto; bottom: 230px; left: 10px; width: 180px; } .intel-card span { display: none; } }
+@media (max-height: 500px) and (min-width: 641px) { .intel-feed { top: 100px; left: 8px; width: 180px; } .intel-card span { display: none; } }

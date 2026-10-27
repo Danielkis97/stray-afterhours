@@ -91,6 +91,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="interact-hint frame hidden" id="interact"></div>
   <div class="toasts" id="toasts"></div>
   <div class="loot-feed" id="loot"></div>
+  <div class="intel-feed" id="intel"></div>
   <div class="joystick" id="stick"><span id="knob"></span></div>
 </section>
 <section id="hubhud" class="hidden" aria-label="Undercity">
@@ -217,8 +218,6 @@ function startRun() {
   closeOverlay();
   $("btn-dash").querySelector("span")!.textContent = dashFor(classId).name.toUpperCase();
   toast("SURVIVE THE NIGHT", true);
-  // First nights: one line on how it plays.
-  if (profile.runs < 2) setTimeout(() => toast(TOUCH ? "SKILLS FIRE ON THEIR OWN · STICK TO MOVE · DASH THROUGH DANGER" : "SKILLS FIRE ON THEIR OWN · WASD TO MOVE · SPACE TO DASH"), 1600);
   renderSkills();
 }
 // Ends the expedition. Only an extraction secures the run bag; death or abandoning loses it.
@@ -405,7 +404,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
   if (kind === "nightevent") toast(`TONIGHT: ${text.toUpperCase()} · ${String(data).toUpperCase()}`, true);
-  if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
+  if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
@@ -463,6 +462,17 @@ function toast(text: string, big = false) {
   $("toasts").appendChild(el);
   setTimeout(() => el.remove(), 2600);
   while ($("toasts").children.length > 4) $("toasts").firstElementChild!.remove();
+}
+// New street types arrive as a small card on the left edge (owner 27.10.: big yellow lines over the fight were noise).
+function foeCard(kind: keyof typeof ENEMIES) {
+  const d = ENEMIES[kind];
+  if (!d) return;
+  const el = document.createElement("div");
+  el.className = "intel-card frame";
+  el.innerHTML = `<img src="${foeSprite(kind, false, 0).frames[0].toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
+  $("intel").appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+  while ($("intel").children.length > 3) $("intel").firstElementChild!.remove();
 }
 function lootCard(d: { item: Item; equipped: boolean; jackpot: boolean }) {
   const el = document.createElement("div");
