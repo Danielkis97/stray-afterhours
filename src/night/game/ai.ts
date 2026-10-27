@@ -203,6 +203,53 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       contact();
       break;
     }
+    case "skater": {
+      // Rolls in, marks a lane through the player, then shreds straight down it.
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt);
+        contact();
+        if (e.cd <= 0 && dist < 190 && dist > 50) {
+          e.state = 1; e.t = 0.7; e.tell = true;
+          e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.7, color: "#ff7ab8", line: { dx: e.dx, dy: e.dy, len: 260, w: 18 } });
+        }
+      } else if (e.state === 1) {
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 2; e.t = 0.45; e.tell = false; }
+      } else {
+        e.t -= dt;
+        run.col.move(e, e.dx * speed * 7 * dt, e.dy * speed * 7 * dt, e.r * 0.6);
+        e.face = e.dx > 0 ? 1 : -1;
+        if (Math.random() < 0.5) run.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ff7ab8", size: 1, kind: "glow" });
+        contact();
+        if (e.t <= 0) { e.state = 0; e.cd = 3.2; }
+      }
+      break;
+    }
+    case "bomber": {
+      // Circles over the player and drops a bomb on the spot it marks.
+      const a = e.life * 1.3 + e.id;
+      moveToward(run, e, px + Math.cos(a) * 70, py + Math.sin(a) * 45, speed, dt);
+      e.tell = e.cd < 0.4 && dist < 210;
+      if (e.cd <= 0 && dist < 210) {
+        e.cd = 2.8;
+        const tx = px, ty = py, dmg = e.def.damage * (e.elite ? 2 : 1) * Math.max(1, run.waveScale() * 0.35);
+        run.telegraphs.push({ x: tx, y: ty, r: 26, t: 0, max: 0.9, color: "#ff8a3a", onDone: () => run.explode(tx, ty, 26, dmg, null, true) });
+      }
+      break;
+    }
+    case "tagger": {
+      // Keeps about 120 px away and tags the player with a fan of paint darts that slow on a hit.
+      const ang = Math.atan2(e.y - py, e.x - px);
+      moveToward(run, e, px + Math.cos(ang) * 120, py + Math.sin(ang) * 85, speed, dt);
+      e.tell = e.cd < 0.4 && dist < 220;
+      if (e.cd <= 0 && dist < 220) {
+        e.cd = 3;
+        const base = Math.atan2(py - 10 - (e.y - 16), px - e.x);
+        for (const off of [-0.18, 0, 0.18]) enemyShot(run, "dart", e.x, e.y - 16, Math.cos(base + off), Math.sin(base + off), 150, e.def.damage, 4);
+      }
+      break;
+    }
     case "seagull": {
       if (e.state === 0) {
         const a = e.life * 1.6 + e.id;

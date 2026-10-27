@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.28.0";
+export const CONTENT_VERSION = "ns-0.29.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -340,7 +340,9 @@ export class Run {
     const tier = opts.tier ?? 0;
     // Owner 26.10.: even wave-1 rats died to a single hit of a starting skill. Regular enemies have three times
     // their listed health, so fodder takes two or three hits from the start.
-    const tough = def.boss || def.structure ? 1 : 3;
+    // Regular enemies are never a one-shot, but the first two waves ramp up (balance runs 27.10.: single-target
+    // starters were overrun at x3 from the first second).
+    const tough = def.boss || def.structure ? 1 : [1.5, 1.8, 2.2, 2.6][this.wave] ?? 3;
     const max = def.hp * tough * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
     const e: Enemy = {
       id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1) * (tier ? 0.75 : 1), elite,

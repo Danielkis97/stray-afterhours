@@ -33,8 +33,8 @@ export type SkillDef = {
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
 export const SKILLS: Record<SkillId, SkillDef> = {
-  snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.62, damage: 12, icon: 0, signature: "cat",
-    describe: (n) => `Fire ${1 + Math.floor((n - 1) / 2)} flash bolt${n > 2 ? "s" : ""} at the nearest enemy for ${lv(n, 12, 4)} damage.${n >= 4 ? " Bolts pierce." : ""}`,
+  snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.62, damage: 16, icon: 0, signature: "cat",
+    describe: (n) => `Fire ${1 + Math.floor((n - 1) / 2)} flash bolt${n > 2 ? "s" : ""} at the nearest enemy for ${lv(n, 16, 5)} damage.${n >= 2 ? " Bolts pierce." : ""}`,
     evo: { name: "Paparazzi", text: "Every shot is a five-way flash burst that pierces everything and dazzles enemies." } },
   katana: { id: "katana", name: "Katana", element: null, cooldown: 0.85, damage: 24, icon: 13, signature: "bear", shieldPierce: 0.5,
     describe: (n) => `Slash a wide arc in front of you for ${lv(n, 24, 7)} damage.${n >= 3 ? " Double slash." : ""}${n >= 5 ? " Every third swing is a full spin." : ""} Cuts through half of any shield.`,
@@ -116,15 +116,15 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     describe: (n) => `A wing beat blasts enemies back for ${lv(n, 10, 4)} damage and swats enemy projectiles out of the air.`,
     evo: { name: "Tailwind", text: "Every gust also throws three cutting cyclones." } },
   // Human (Alley Shade).
-  knives: { id: "knives", name: "Shadow Knives", element: null, cooldown: 0.7, damage: 10, icon: 48, signature: "human", shieldPierce: 0.4,
-    describe: (n) => `Throw a fan of ${2 + Math.floor(n / 2)} piercing knives for ${lv(n, 10, 3)} damage. They mark enemies (+25% damage taken); every third volley a shadow clone cuts through every marked enemy.`,
+  knives: { id: "knives", name: "Shadow Knives", element: null, cooldown: 0.7, damage: 12, icon: 48, signature: "human", shieldPierce: 0.4,
+    describe: (n) => `Throw a fan of ${2 + Math.floor(n / 2)} piercing knives for ${lv(n, 12, 3)} damage. They mark enemies (+25% damage taken); every third volley a shadow clone cuts through every marked enemy.`,
     evo: { name: "Thousand Shadows", text: "Every volley sends the clone, and two more knives fly." } },
   smokebomb: { id: "smokebomb", name: "Smoke Bomb", element: null, cooldown: 0, damage: 4, icon: 49, only: ["human"],
     describe: (n) => `Your dash leaves smoke that blinds and slows enemies inside, and your next ${(1 + n * 0.25).toFixed(1)}s of hits are guaranteed crits.`,
     evo: { name: "Vanish", text: "You also vanish for a moment after every dash: nothing can touch you." } },
   // Dog (Good Boy).
-  fetch: { id: "fetch", name: "Fetch!", element: null, cooldown: 1.1, damage: 12, icon: 50, signature: "dog",
-    describe: (n) => `Throw a tennis ball that ricochets between ${2 + n} enemies for ${lv(n, 12, 4)} damage each, then comes back. Your hound bites harder with every level.`,
+  fetch: { id: "fetch", name: "Fetch!", element: null, cooldown: 1.1, damage: 14, icon: 50, signature: "dog",
+    describe: (n) => `Throw a tennis ball that ricochets between ${2 + n} enemies for ${lv(n, 14, 4)} damage each, then comes back. Your hound bites harder with every level.`,
     evo: { name: "Fetch Frenzy", text: "Two balls at once, and every bounce pops in a small burst." } },
   bark: { id: "bark", name: "Big Bark", element: null, cooldown: 3, damage: 8, icon: 51, only: ["dog"],
     describe: (n) => `A bark that blasts enemies in front of you away and freezes them in fear for ${(0.6 + n * 0.1).toFixed(1)}s, for ${lv(n, 8, 3)} damage.`,
@@ -347,12 +347,12 @@ export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "a
 export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "human", "dog", "bull", "zombie", "dragon", "alien"];
 export type ClassDef = { id: ClassId; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
 export const CLASSES: Record<ClassId, ClassDef> = {
-  cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 85, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-15 max health", mods: { crit: 0.1 } },
+  cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 95, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-5 max health", mods: { crit: 0.1 } },
   bear: { id: "bear", title: "Ronin", style: "Melee · Blademaster", start: "katana", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
   bunny: { id: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
   devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you (up to 2 HP/s), fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
   frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
-  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 100, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 110, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
   dog: { id: "dog", title: "Good Boy", style: "Companion · Pack", start: "fetch", hp: 105, speed: 1.08, perk: "Best friend: a loyal hound fights beside you all night", drawback: "-10% damage", mods: { damage: -0.1 } },
   human: { id: "human", title: "Alley Shade", style: "Assassin · Marks", start: "knives", hp: 80, speed: 1.12, perk: "Backstab: +15% crit chance, crits deal x2.5", drawback: "-20 max health", mods: { crit: 0.15 } },
   dragon: { id: "dragon", title: "Wyrm", style: "Breath · Elementalist", start: "breath", hp: 115, speed: 1, perk: "Hoard: +25% caps from pickups, +10% luck", drawback: "Short breath range early on", mods: { luck: 0.1 } },
@@ -364,7 +364,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 // ---------------------------------------------------------------- enemies
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
-  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat"
+  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger"
   | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "lookout" | "mortar" | "radio" | "stash";
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
@@ -382,6 +382,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   seagull: { kind: "seagull", name: "Chip Thief", hp: 18, speed: 64, damage: 9, radius: 6, xp: 2, flying: true, mass: 0.8, from: 4, weight: 1.4, pack: [1, 3], blurb: "Circles, then dives in a straight line." },
   plaguerat: { kind: "plaguerat", name: "Plague Rat", hp: 26, speed: 40, damage: 8, radius: 7, xp: 2, mass: 1.2, from: 5, weight: 1.5, blurb: "Leaves toxic puddles behind." },
   bandit: { kind: "bandit", name: "Trash Bandit", hp: 40, speed: 74, damage: 4, radius: 7, xp: 3, mass: 1.2, from: 5, weight: 0.6, blurb: "Steals your XP. Catch it to get it back with interest." },
+  // Owner 27.10.: more variety between the bosses, each with something to read and dodge.
+  skater: { kind: "skater", name: "Skate Punk", hp: 50, speed: 50, damage: 12, radius: 7, xp: 4, mass: 2, from: 6, weight: 1, blurb: "Marks a lane, then shreds straight down it." },
+  bomber: { kind: "bomber", name: "Bomber Pigeon", hp: 24, speed: 58, damage: 12, radius: 6, xp: 3, flying: true, mass: 0.6, from: 8, weight: 1.1, pack: [1, 2], blurb: "Drops bombs where you stand. Keep moving." },
+  tagger: { kind: "tagger", name: "Graffiti Tagger", hp: 45, speed: 42, damage: 4, radius: 7, xp: 4, mass: 1.5, from: 12, weight: 0.9, blurb: "Keeps its distance and tags you with paint that slows you down." },
   hypeman: { kind: "hypeman", name: "Hype Man", hp: 60, speed: 32, damage: 6, radius: 8, xp: 6, mass: 2, from: 6, weight: 0.6, blurb: "Buffs everyone around the boombox." },
   bruiser: { kind: "bruiser", name: "Bin Bruiser", hp: 140, speed: 30, damage: 18, radius: 11, xp: 10, mass: 6, from: 6, weight: 0.8, blurb: "Enrages at half health." },
   crow: { kind: "crow", name: "Murder Crow", hp: 24, speed: 50, damage: 7, radius: 6, xp: 2, flying: true, mass: 0.8, from: 7, weight: 1.2, pack: [1, 3], blurb: "Keeps distance and throws feathers." },

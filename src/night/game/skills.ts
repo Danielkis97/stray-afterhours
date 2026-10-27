@@ -281,7 +281,7 @@ export function updateSkills(run: Run, dt: number) {
           const e = run.nearest(px, py, 240, skip) ?? target;
           skip.add(e.id);
           const t = toward(run, e);
-          shot(run, "bolt", px + run.face * 8, py, t.x, t.y, 300 + s.level * 15, dmg, "volt", { pierce: s.level >= 4 ? 1 : 0, r: 4 + Math.floor(s.level / 2), bounce: s.level });
+          shot(run, "bolt", px + run.face * 8, py, t.x, t.y, 300 + s.level * 15, dmg, "volt", { pierce: s.level >= 4 ? 2 : s.level >= 2 ? 1 : 0, r: 4 + Math.floor(s.level / 2), bounce: s.level });
         }
         run.particles.push({ x: px + run.face * 9, y: py, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#fffbe0", size: 7, kind: "flash" });
         break;

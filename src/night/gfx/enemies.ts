@@ -133,6 +133,36 @@ const SPECS: Record<EnemyKind, Spec> = {
     p.poly([[9, 3], [8, -3], [12, 2]], "#d8a878"); p.poly([[13, 2], [16, -3], [16, 4]], "#d8a878"); p.set(10, 0, "#f0a0b0"); p.set(15, 0, "#f0a0b0");
     p.disc(13, 5, 1, t ? "#fff0a0" : "#1a1a1a"); p.set(15, 7, "#1a1a1a"); p.rect(6, 7, 5, 1, "#e84a6a");
   } },
+  // A skate punk: pink mohawk, studded jacket, on a deck with glowing wheels.
+  skater: { w: 26, h: 30, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : 0;
+    p.rect(2, 25, 22, 3, "#5a3a2a"); p.hline(2, 25, 22, "#8a5a3a"); p.disc(6, 28, 2, f % 2 ? "#ff7ab8" : "#ffd0e8"); p.disc(20, 28, 2, f % 2 ? "#ffd0e8" : "#ff7ab8");
+    p.rect(9, 19, 3, 6, "#2a3048"); p.rect(15, 19, 3, 6, "#2a3048");
+    p.ball(13, 15, 6, 6, "#2a2a30", "#4a4a56", "#16161c"); for (const x of [9, 13, 17]) p.set(x, 13, "#d8d8e0");
+    p.ball(13, 7, 5, 5, "#e8b090", "#f4d0b0", "#b07850");
+    for (let i = 0; i < 5; i++) p.rect(10 + i * 1.5, 0 + (i % 2) - s, 2, 4, "#ff7ab8");
+    eye(p, 11, 7, t, "#1a1a1a"); eye(p, 15, 7, t, "#1a1a1a"); p.hline(11, 10, 5, "#8a4040");
+  } },
+  // A pigeon with a lit bomb in its feet.
+  bomber: { w: 24, h: 22, frames: 4, paint: (p, f, t) => {
+    const up = f % 2 === 0;
+    p.ball(12, 8, 6, 4, "#6a6e84", "#8a8ea8", "#4a4e62");
+    p.ball(18, 5, 3, 3, "#5a8a7a", "#7aaa9a", "#3a6a5a"); p.poly([[20, 5], [24, 6], [20, 7]], "#e8a040");
+    eye(p, 19, 4, t, "#ff5a3a");
+    if (up) { p.poly([[8, 7], [1, 0], [13, 5]], "#8a8ea8"); p.poly([[13, 6], [21, 0], [16, 7]], "#a0a4bc"); }
+    else { p.poly([[8, 9], [1, 14], [12, 10]], "#8a8ea8"); p.poly([[13, 10], [22, 14], [16, 10]], "#a0a4bc"); }
+    p.disc(12, 17, 4, "#2a2a30"); p.set(10, 15, "#5a5a66"); p.line(14, 13, 16, 11, "#8a6a3a"); p.set(16, 10, f % 2 || t ? "#fff0a0" : "#ff7a1a");
+  } },
+  // A graffiti tagger: hood up, bandana, a spray can in each hand.
+  tagger: { w: 26, h: 30, frames: 4, paint: (p, f, t) => {
+    const s = f % 2 ? 1 : -1;
+    p.rect(9 + s, 23, 3, 6, "#2a2a3a"); p.rect(15 - s, 23, 3, 6, "#2a2a3a"); p.rect(8 + s, 28, 5, 2, "#e8e8f0"); p.rect(14 - s, 28, 5, 2, "#e8e8f0");
+    p.ball(13, 17, 7, 7, "#3a8a6a", "#5aaa8a", "#2a6a4a");
+    p.ball(13, 8, 6, 6, "#3a8a6a", "#5aaa8a", "#2a6a4a"); p.ball(13, 9, 4, 4, "#c89070", "#e0b090", "#9a6a4a");
+    p.rect(9, 10, 9, 3, "#e84a5a"); eye(p, 11, 8, t, "#1a1a1a"); eye(p, 15, 8, t, "#1a1a1a");
+    p.rect(3, 15, 3, 6, "#d8d8e0"); p.set(4, 14, "#e84a5a"); p.rect(20, 15, 3, 6, "#d8d8e0"); p.set(21, 14, "#5af0ff");
+    if (t) for (let i = 0; i < 4; i++) p.set(23 + (i % 2), 12 - i, ["#ff7ab8", "#5af0ff", "#d4f53c", "#ffd25c"][i]);
+  } },
   seagull: { w: 24, h: 16, frames: 4, paint: (p, f, t) => {
     const up = f % 2 === 0;
     p.ball(11, 9, 6, 4, "#f0f0f4", "#ffffff", "#b8bccc");
