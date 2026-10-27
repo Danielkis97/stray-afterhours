@@ -69,6 +69,9 @@ export const ARENA_R = 300; // largest boss fire ring radius in world px; smalle
 export const SECTIONS = 8;
 const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
+// Separation grid: fine cells; a neighbour can only overlap within its own radius, and regular enemies stay under
+// SEP_REACH (bosses are larger but rare, and they still get pushed by what overlaps them).
+const SEP = 16, SW = (MAP_W * TILE) / SEP, SEP_REACH = 14;
 
 export class Run {
   readonly seed: number;
@@ -1242,25 +1245,50 @@ export class Run {
     if (this.sound) this.sound.intensity = Math.min(1, this.enemies.length / 160 + (this.boss ? 0.5 : 0));
   }
 
+  // Crowd separation. Hot path at 400+ enemies (half of a late-wave step on phones): late crowds stack 15-30 deep
+  // per 32 px cell, so it keeps its own 16 px grid, walks it inline (no closure), and pushes each enemy every other
+  // tick with a doubled step (alternating halves by id).
+  private sepHead = new Int32Array(SW * SW);
+  private sepNext = new Int32Array(4096);
   private separate(dt: number) {
-    for (const e of this.enemies) {
+    const list = this.enemies, head = this.sepHead;
+    head.fill(-1);
+    if (this.sepNext.length < list.length) this.sepNext = new Int32Array(list.length * 2);
+    const next = this.sepNext;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
       if (e.dead || e.def.structure) continue;
+      const cx = Math.floor(e.x / SEP), cy = Math.floor(e.y / SEP);
+      if (cx < 0 || cy < 0 || cx >= SW || cy >= SW) continue;
+      next[i] = head[cy * SW + cx];
+      head[cy * SW + cx] = i;
+    }
+    const k = 120 * dt, par = this.tick & 1;
+    for (const e of list) {
+      if (e.dead || e.def.structure || (e.id & 1) !== par) continue;
       let ox = 0, oy = 0;
-      this.eachEnemyNear(e.x, e.y, e.r + 12, (o) => {
-        if (o === e || o.def.structure || !!o.def.flying !== !!e.def.flying) return;
-        const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, min = e.r + o.r;
-        if (d2 > min * min || d2 < 0.0001) return;
-        const d = Math.sqrt(d2), push = ((min - d) / min) * (o.def.mass / (o.def.mass + e.def.mass));
-        ox += (dx / d) * push;
-        oy += (dy / d) * push;
-      });
+      const rr = e.r + SEP_REACH, fly = !!e.def.flying, em = e.def.mass;
+      const x0 = Math.max(0, Math.floor((e.x - rr) / SEP)), x1 = Math.min(SW - 1, Math.floor((e.x + rr) / SEP));
+      const y0 = Math.max(0, Math.floor((e.y - rr) / SEP)), y1 = Math.min(SW - 1, Math.floor((e.y + rr) / SEP));
+      for (let cy = y0; cy <= y1; cy++)
+        for (let cx = x0; cx <= x1; cx++)
+          for (let i = head[cy * SW + cx]; i !== -1; i = next[i]) {
+            const o = list[i];
+            if (o === e || !!o.def.flying !== fly) continue;
+            const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, min = e.r + o.r;
+            if (d2 > min * min || d2 < 0.0001) continue;
+            const d = Math.sqrt(d2), push = ((min - d) / min) * (o.def.mass / (o.def.mass + em));
+            ox += (dx / d) * push;
+            oy += (dy / d) * push;
+          }
       if (ox || oy) {
-        const k = 60 * dt;
         if (e.def.flying || e.def.phasing) { e.x += ox * k; e.y += oy * k; }
         else this.col.move(e, ox * k, oy * k, e.r * 0.6);
       }
     }
   }
+
+
 
   private updateShots(dt: number) {
     let cur = "";

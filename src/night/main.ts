@@ -884,10 +884,16 @@ function replayCheck() {
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0, dashQueued = false;
+// Auto quality: weak phones that stay under ~45 fps for 3 s drop decorative particles and most lights;
+// a steady 60+ for 12 s brings them back. Rendering only, the simulation is untouched.
+let frameEma = 16, slowT = 0, fastT = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (run && view) {
+    frameEma += (dt * 1000 - frameEma) * 0.05;
+    if (frameEma > 22) { slowT += dt; fastT = 0; if (slowT > 3) view.lowFx = true; }
+    else if (frameEma < 15) { fastT += dt; slowT = 0; if (fastT > 12) view.lowFx = false; }
     acc += dt;
     // On screens above 60 Hz many frames run no simulation step; a dash press is held until the next step
     // instead of being cleared with the frame. Shift dashes too (some keyboards drop Space with two arrows held).

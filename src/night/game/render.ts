@@ -72,6 +72,7 @@ type Drawable = { y: number; draw: () => void };
 type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
 
 export class RunView {
+  lowFx = false; // set by the frame loop on slow devices
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private t = 0;
@@ -665,6 +666,7 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
+    if (this.lowFx && lights.length > 70) lights.length = 70;
     r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : AMBIENT[run.district] ?? "#5a6290", lights);
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
@@ -816,10 +818,12 @@ export class RunView {
       c.stroke();
     }
     c.globalAlpha = 1;
-    for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
+    if (!this.lowFx) for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
+    let skip = 0;
     for (const p of run.particles) {
       if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut" || p.kind === "star" || p.kind === "corpse") continue;
+      if (this.lowFx && (p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && (skip++ & 1)) continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring") {
