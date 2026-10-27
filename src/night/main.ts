@@ -76,7 +76,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-score frame">
     <div class="digits" id="score"></div>
     <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
-    <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i><span class="heart">♥</span></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
+    <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="hp-wrap"><span class="heart" id="hp-heart">♥</span><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i></div></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
