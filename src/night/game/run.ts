@@ -1745,6 +1745,8 @@ export class Run {
       else { p.vx *= 0.94; if (!p.grav) p.vy *= 0.94; }
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+    // Hard cap for phones: late waves reached 2000+ particles; the oldest go first (text stays readable).
+    if (this.particles.length > 1300) { let cut = this.particles.length - 1300; this.particles = this.particles.filter((p) => cut <= 0 || p.kind === "text" || (cut--, false)); }
   }
 
   // Cosmetic only: particles keep drifting in slow motion behind the death screen.
