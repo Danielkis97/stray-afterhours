@@ -548,3 +548,65 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 @keyframes slideL { 0% { opacity: 0; transform: translateX(-30px); } 6% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 640px) { .intel-feed { top: auto; bottom: 230px; left: 10px; width: 180px; } .intel-card span { display: none; } }
 @media (max-height: 500px) and (min-width: 641px) { .intel-feed { top: 100px; left: 8px; width: 180px; } .intel-card span { display: none; } }
+
+/* ---------------------------------------------------------------- epic pick cards (gfx/cards)
+   Hearthstone-style: painted 128x176 frame at --s scale over an animated art window; dealt face down, flipped. */
+.levelup .cards { gap: 26px; perspective: 1100px; align-items: flex-start; }
+.ecard { --s: 2; position: relative; width: calc(128px * var(--s)); height: calc(176px * var(--s)); padding: 0; border: 0; background: none; cursor: pointer; flex: none;
+  transform-style: preserve-3d; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px)); transition: transform .14s ease-out; color: var(--text); }
+.ecard:hover, .ecard:focus-visible { --lift: -12px; outline: none; z-index: 2; }
+.ec-inner { position: absolute; inset: 0; transform-style: preserve-3d; animation: ecdeal .8s cubic-bezier(.2, .85, .3, 1.15) both; animation-delay: var(--delay); }
+@keyframes ecdeal { 0% { opacity: 0; transform: translateY(140px) rotateY(180deg) rotateZ(-8deg) scale(.6); } 45% { opacity: 1; transform: translateY(-14px) rotateY(180deg) rotateZ(0) scale(1.02); } 100% { opacity: 1; transform: none; } }
+.ec-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ec-back { transform: rotateY(180deg); }
+.ec-back img, .ec-frame { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.ec-frame { z-index: 2; filter: drop-shadow(0 calc(3px * var(--s)) 0 #05060c) drop-shadow(0 0 12px #000a); }
+/* Art window: accent backdrop, rotating rays, the icon bobbing in the middle. */
+.ec-art { position: absolute; z-index: 1; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(58px * var(--s)); overflow: hidden;
+  border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0;
+  background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--accent) 75%, #fff) 0, var(--accent) 18%, color-mix(in srgb, var(--accent) 45%, #0b0c16) 48%, #0b0c16 100%); }
+.ec-rays { position: absolute; left: 50%; top: 62%; width: 240%; aspect-ratio: 1; translate: -50% -50%; background: repeating-conic-gradient(from 0deg, #ffffff38 0 7deg, transparent 7deg 20deg); animation: ecrays 14s linear infinite; mix-blend-mode: screen; }
+@keyframes ecrays { to { rotate: 360deg; } }
+.ec-art img { position: absolute; left: 50%; top: 55%; height: 72%; aspect-ratio: 1; translate: -50% -50%; image-rendering: pixelated; filter: drop-shadow(0 0 0 #000) drop-shadow(2px 3px 0 #05060c) drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 70%, #fff)); animation: ecbob 2.2s ease-in-out infinite; }
+@keyframes ecbob { 50% { transform: translateY(-5%) scale(1.04); } }
+/* Corner crystal, type tag, name on the ribbon, rules on the plate. */
+.ec-gem { position: absolute; z-index: 3; left: calc(17px * var(--s)); top: calc(23px * var(--s)); translate: -50% -50%; font-family: var(--display); font-size: calc(10px * var(--s)); line-height: 1; color: #fff; text-shadow: 0 2px 0 #05060c, 0 0 6px #000, -1px 0 0 #05060c, 1px 0 0 #05060c; }
+.ec-tag { position: absolute; z-index: 3; left: 50%; top: calc(70px * var(--s)); translate: -50% 0; white-space: nowrap; padding: 1px 7px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .16em; color: #fff; background: #05060ccc; border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); }
+.r-legendary .ec-tag { color: #2a1a04; background: linear-gradient(90deg, #c8902a, #ffe08a, #c8902a); border-color: #fff0b0; }
+.r-epic .ec-tag { border-color: #d8b0ff; color: #f0dcff; }
+.ec-name { position: absolute; z-index: 3; left: calc(10px * var(--s)); right: calc(10px * var(--s)); top: calc(79px * var(--s)); height: calc(15px * var(--s)); display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: calc(8.4px * var(--s)); letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
+.ec-text { position: absolute; z-index: 3; left: calc(19px * var(--s)); width: calc(90px * var(--s)); top: calc(107px * var(--s)); height: calc(50px * var(--s)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5px * var(--s)); text-align: center; overflow: hidden; font-size: calc(5.4px * var(--s)); line-height: 1.32; color: #e4def2; }
+.ec-text p { margin: 0; }
+.ec-text .el { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .1em; color: var(--muted); }
+.ec-text .el b { color: var(--gold); font-weight: 400; } .ec-text .el img { width: calc(6px * var(--s)); height: calc(6px * var(--s)); image-rendering: pixelated; }
+.ec-text .evo-note { font-family: var(--mono); font-size: calc(3.5px * var(--s)); color: var(--gold); opacity: .9; }
+.ec-text .gain { color: #9ff0a8; } .ec-text .cost { color: #ff8a8a; font-size: calc(4.8px * var(--s)); } .ec-text .cost::before { content: "PRICE · "; font-family: var(--mono); font-size: .7em; letter-spacing: .14em; opacity: .8; }
+.ec-text .pips { display: flex; gap: 3px; } .ec-text .pips i { width: calc(6px * var(--s)); height: calc(2.5px * var(--s)); background: #2a2e48; border: 1px solid #0b0c16; }
+.ec-text .pips i.on { background: var(--accent); } .ec-text .pips i.new { background: #fff; animation: blink .5s infinite alternate; } .ec-text .pips i.evo { width: calc(9px * var(--s)); background: var(--gold); }
+/* Light sweeping across the window every few seconds. */
+.ec-shine { position: absolute; z-index: 4; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(58px * var(--s)); pointer-events: none; overflow: hidden;
+  border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0; }
+.ec-shine::before { content: ""; position: absolute; top: -20%; bottom: -20%; width: 35%; left: -60%; background: linear-gradient(100deg, transparent, #ffffff55 45%, #ffffffaa 50%, #ffffff55 55%, transparent); animation: ecshine 3.6s ease-in-out infinite; animation-delay: calc(var(--delay) + .8s); }
+@keyframes ecshine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+/* Epic and legendary: rising sparks, a pulsing aura behind the card. */
+.ec-spark { position: absolute; z-index: 5; left: var(--x); bottom: 6%; width: calc(1.5px * var(--s)); height: calc(1.5px * var(--s)); background: #fff; box-shadow: 0 0 4px var(--accent), 0 0 8px var(--accent); opacity: 0; animation: ecspark 2.2s ease-out infinite; animation-delay: var(--d); pointer-events: none; }
+.r-legendary .ec-spark { background: #fff6c8; box-shadow: 0 0 4px #ffd25c, 0 0 9px #ff9a2a; }
+@keyframes ecspark { 0% { opacity: 0; transform: translateY(0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-150px * var(--s) / 2)) scale(.5); } }
+.ecard::before { content: ""; position: absolute; inset: 6% 2% 0; border-radius: 18px; z-index: -1; pointer-events: none; opacity: 0; }
+.ecard.r-epic::before { background: radial-gradient(closest-side, #b47cf0aa, transparent); filter: blur(10px); opacity: .8; animation: ecaura 1.8s ease-in-out infinite alternate; }
+.ecard.r-legendary::before { inset: -4% -8% -6%; background: radial-gradient(closest-side, #ffd25ccc, #ff7a1a55 60%, transparent); filter: blur(12px); opacity: 1; animation: ecaura 1.2s ease-in-out infinite alternate; }
+.ecard.r-rare::before { background: radial-gradient(closest-side, #4aa8ff66, transparent); filter: blur(10px); opacity: .6; }
+@keyframes ecaura { from { transform: scale(.94); opacity: .55; } to { transform: scale(1.04); opacity: 1; } }
+.ecard:hover .ec-frame { filter: drop-shadow(0 calc(3px * var(--s)) 0 #05060c) drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 80%, #fff)); }
+/* Phones: a swipeable row of full-size cards, snapping to the centre. */
+@media (max-width: 640px) {
+  .levelup { width: 100vw; max-width: 100vw; margin: 0 -16px; text-align: center; }
+  .levelup .cards { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; justify-content: flex-start; gap: 14px; padding: 26px calc(50vw - 128px) 18px; width: 100vw; box-sizing: border-box; scrollbar-width: none; perspective: none; }
+  .levelup .cards::-webkit-scrollbar { display: none; }
+  .ecard { --s: 2; scroll-snap-align: center; }
+  .ecard:hover { --lift: 0px; }
+}
+@media (max-height: 500px) and (min-width: 641px) { .ecard { --s: 1.5; } .levelup .cards { gap: 22px; } }
+.swipe-hint { display: none; font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--muted); margin: -4px 0 6px; }
+@media (max-width: 640px) { .swipe-hint { display: block; } }
