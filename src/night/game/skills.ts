@@ -275,7 +275,7 @@ export function updateSkills(run: Run, dt: number) {
           for (let i = -2; i <= 2; i++) { const a = base + i * 0.2; shot(run, "bolt", px + run.face * 8, py, Math.cos(a), Math.sin(a), 330, dmg, "volt", { pierce: 99, r: 6, evo: true, bounce: 6 }); }
           break;
         }
-        const count = 1 + Math.floor((s.level - 1) / 2) + st.multi;
+        const count = 1 + Math.floor(s.level / 2) + st.multi;
         const skip = new Set<number>();
         for (let i = 0; i < count; i++) {
           const e = run.nearest(px, py, 240, skip) ?? target;

@@ -33,8 +33,8 @@ export type SkillDef = {
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
 export const SKILLS: Record<SkillId, SkillDef> = {
-  snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.62, damage: 16, icon: 0, signature: "cat",
-    describe: (n) => `Fire ${1 + Math.floor((n - 1) / 2)} flash bolt${n > 2 ? "s" : ""} at the nearest enemy for ${lv(n, 16, 5)} damage.${n >= 2 ? " Bolts pierce." : ""}`,
+  snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.5, damage: 16, icon: 0, signature: "cat",
+    describe: (n) => `Fire ${1 + Math.floor(n / 2)} flash bolt${n >= 2 ? "s" : ""} at the nearest enemy for ${lv(n, 16, 5)} damage.${n >= 2 ? " Bolts pierce." : ""}`,
     evo: { name: "Paparazzi", text: "Every shot is a five-way flash burst that pierces everything and dazzles enemies." } },
   katana: { id: "katana", name: "Katana", element: null, cooldown: 0.85, damage: 24, icon: 13, signature: "bear", shieldPierce: 0.5,
     describe: (n) => `Slash a wide arc in front of you for ${lv(n, 24, 7)} damage.${n >= 3 ? " Double slash." : ""}${n >= 5 ? " Every third swing is a full spin." : ""} Cuts through half of any shield.`,
