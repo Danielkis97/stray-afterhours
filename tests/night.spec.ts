@@ -283,7 +283,7 @@ test("a boss drops a relic that ascends the evolved signature", async ({ page })
   });
   expect(res.relic).toBe(true);
   expect(res.level).toBe(7);
-  await expect(page.locator("#ult-card")).toContainText("MOONLIGHT BLADE");
+  await expect(page.locator("#ult-cut")).toContainText("MOONLIGHT BLADE");
   expect(errors).toEqual([]);
 });
 

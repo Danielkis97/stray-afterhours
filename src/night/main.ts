@@ -80,7 +80,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
-  <div class="ult-card hidden" id="ult-card"><small id="ult-who"></small><b id="ult-name"></b></div>
+  <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
@@ -397,14 +397,21 @@ function onEvent(kind: string, text: string, data?: unknown) {
 // ---------------------------------------------------------------- HUD
 // Big slanted name cards for ultimates and boss entrances.
 let cardTimer = 0, bossTimer = 0;
+// Ultimates fire with a fighting-game cut-in (owner 26.10.: "epic, a great feel"): a colour flash, cinema bars,
+// and a slanted band that slams across the screen with the Stray in its ultimate pose and the move's name.
+const ultArt = new Map<string, string>();
 function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color) {
-  const el = $("ult-card");
+  const el = $("ult-cut");
   el.style.setProperty("--ult", color);
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
+  let art = ultArt.get(cls);
+  if (!art) { const f = speciesAtlas(cls as SpeciesId).frames.ult; art = f[Math.min(3, f.length - 1)].toDataURL(); ultArt.set(cls, art); }
+  ($("ult-art") as HTMLImageElement).src = art;
+  $("toasts").classList.add("hush");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(cardTimer);
-  cardTimer = window.setTimeout(() => el.classList.add("hidden"), 1800);
+  cardTimer = window.setTimeout(() => { el.classList.add("hidden"); $("toasts").classList.remove("hush"); }, 1700);
 }
 function bossCard(name: string) {
   const el = $("boss-card");

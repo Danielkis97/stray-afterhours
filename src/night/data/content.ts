@@ -338,7 +338,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   seeingred: { id: "seeingred", name: "Seeing Red", max: 5, icon: 37, only: "bull", describe: (n) => `Rage builds ${n * 20}% faster when you get hit.` },
   undying: { id: "undying", name: "Undying", max: 5, icon: 23, only: "zombie", describe: (n) => `Once per wave, a killing blow leaves you at ${n * 10}% health instead.` },
   hoard: { id: "hoard", name: "Hoard", max: 5, icon: 31, only: "dragon", describe: (n) => `+1% damage for every 40 caps you carry, up to +${n * 5}%.` },
-  eventhorizon: { id: "eventhorizon", name: "Event Horizon", max: 5, icon: 34, only: "alien", describe: (n) => `Enemies within ${40 + n * 6} px of you move ${n * 7}% slower.` },
+  eventhorizon: { id: "eventhorizon", name: "Heavy Orbit", max: 5, icon: 34, only: "alien", describe: (n) => `Enemies within ${40 + n * 6} px of you move ${n * 7}% slower.` },
 };
 
 // ---------------------------------------------------------------- classes

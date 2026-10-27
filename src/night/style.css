@@ -325,6 +325,27 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .combo b { font-family: var(--display); font-size: 34px; line-height: 1; color: var(--gold); }
 .combo span { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: #fff; }
 .combo i { display: block; width: 90px; height: 3px; margin-top: 3px; background: var(--gold); transform-origin: left; }
+/* Ultimate cut-in */
+.ult-cut { position: absolute; inset: 0; pointer-events: none; --ult: #fff; overflow: hidden; z-index: 5; }
+.ult-cut .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; }
+.ult-cut .bar.top { top: 0; } .ult-cut .bar.bot { bottom: 0; }
+.ult-cut .flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fff, var(--ult) 40%, transparent 75%); opacity: 0; mix-blend-mode: screen; }
+.ult-cut .band { position: absolute; left: -10%; right: -10%; top: 30%; height: 150px; transform: skewY(-6deg) translateX(-110%); display: flex; align-items: center; gap: 24px; padding-left: 22%;
+  background: linear-gradient(90deg, #05050a 0%, color-mix(in srgb, var(--ult) 85%, #000) 18%, var(--ult) 50%, color-mix(in srgb, var(--ult) 85%, #000) 82%, #05050a 100%); box-shadow: 0 0 0 4px #05050a, 0 0 40px var(--ult); }
+.ult-cut .band::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 26px, #ffffff22 26px 30px); animation: cutslide .4s linear infinite; }
+.ult-cut img { height: 230px; image-rendering: pixelated; transform: skewY(6deg); margin-top: -70px; filter: drop-shadow(0 0 0 #000) drop-shadow(4px 4px 0 #05050a); position: relative; z-index: 1; }
+.ult-cut .txt { display: grid; transform: skewY(6deg) skewX(-10deg); position: relative; z-index: 1; }
+.ult-cut small { font-family: var(--mono); font-size: 13px; letter-spacing: .4em; color: #05050a; font-weight: 700; }
+.ult-cut b { font-family: var(--display); font-size: 84px; line-height: .95; color: #fff; text-shadow: 4px 4px 0 #05050a, -2px -2px 0 #05050a, 2px -2px 0 #05050a, -2px 2px 0 #05050a; }
+.ult-cut.play .bar { animation: cutbars 1.7s ease forwards; }
+.ult-cut.play .flash { animation: cutflash .5s ease-out forwards; }
+.ult-cut.play .band { animation: cutband 1.7s cubic-bezier(.2, .9, .2, 1) forwards; }
+@keyframes cutbars { 0% { height: 0; } 12%, 80% { height: 9vh; } 100% { height: 0; } }
+@keyframes cutflash { 0% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes cutband { 0% { transform: skewY(-6deg) translateX(-110%); } 14% { transform: skewY(-6deg) translateX(3%); } 22% { transform: skewY(-6deg) translateX(0); } 78% { transform: skewY(-6deg) translateX(4%); opacity: 1; } 100% { transform: skewY(-6deg) translateX(120%); opacity: 0; } }
+@keyframes cutslide { to { background-position: 30px 0; } }
+.toasts.hush { opacity: 0; transition: opacity .1s; }
+@media (max-width: 760px) { .ult-cut .band { height: 96px; padding-left: 8%; } .ult-cut img { height: 140px; margin-top: -40px; } .ult-cut b { font-size: 42px; } }
 .ult-card, .boss-card { position: absolute; left: 0; right: 0; top: 30%; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 3px 0 #000, 0 0 24px #000; }
 .ult-card { --ult: #fff; }
 .ult-card.play, .boss-card.play { animation: namecard 1.8s cubic-bezier(.2, .9, .2, 1) forwards; }

@@ -57,6 +57,9 @@ export function startUltimate(run: Run) {
   run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.6, max: 0.6, color: def.color, size: 90, kind: "flash" });
   run.particles.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: def.color, size: 200, kind: "ring" });
   run.onEvent("ult", def.name.toUpperCase(), run.classId);
+  // A beat of slow motion as the cut-in slams in.
+  run.hitStop = Math.max(run.hitStop, 0.12);
+  run.shake = 1;
   const { px, py } = run;
   switch (run.classId) {
     case "cat": {
