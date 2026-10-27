@@ -607,9 +607,12 @@ export class Run {
     e.numAcc = 0; e.numCrit = false; e.numT = this.time;
   }
   number(x: number, y: number, v: number, color: string, crit: boolean, big = false) {
-    if (!crit && this.textCount > 70) return;
+    // Playtest 26.10.: crowds buried the fight under numbers. Plain hits are capped and short-lived; crits pop.
+    if (!crit && !big && this.textCount > 26) return;
     if (this.particles.length > 700) return;
-    this.particles.push({ x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * 16, vy: -38, life: 0.7, max: 0.7, color, size: 1, kind: "text", text: String(Math.max(1, Math.round(v))), big: crit || big });
+    const n = Math.max(1, Math.round(v)), text = n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : String(n);
+    const life = crit || big ? 0.8 : 0.5;
+    this.particles.push({ x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * 16, vy: crit ? -52 : -38, life, max: life, color, size: 1, kind: "text", text: crit ? text + "!" : text, big: crit || big });
   }
   kill(e: Enemy) {
     if (e.dead) return;
@@ -644,6 +647,8 @@ export class Run {
     this.sound?.play("kill");
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
+    // The body pops, flashes white and squashes flat before it fades (drawn by the renderer).
+    if (!e.def.boss && !e.def.structure && this.particles.length < 880) this.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.38, max: 0.38, color: "#ffffff", size: e.face, kind: "corpse", text: e.kind, big: e.elite });
     if (this.stats.burnHeal && e.burnT > 0) this.burnHeal(1);
     const sp = this.skill("spraycan");
     if (sp?.evo && e.poisonT > 0) this.zones.push({ kind: "cloud", x: e.x, y: e.y, r: 18 * this.stats.area, dps: SKILLS.spraycan.damage * (1 + sp.level * 0.4), el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });

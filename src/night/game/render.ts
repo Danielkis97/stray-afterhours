@@ -766,6 +766,18 @@ export class RunView {
       c.stroke();
     }
     c.globalCompositeOperation = "source-over";
+    // Death pops: the body jumps, flashes white, squashes flat and fades.
+    for (const p of run.particles) {
+      if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60)) continue;
+      const f = foeSprite(p.text as Enemy["kind"], !!p.big), k = 1 - p.life / p.max;
+      const sy = k < 0.25 ? 1 + k * 1.2 : Math.max(0.05, 1.3 - (k - 0.25) * 1.7), sx = k < 0.25 ? 1 - k * 0.4 : 0.9 + (k - 0.25) * 0.8;
+      const lift = k < 0.25 ? -k * 24 : -6 * (1 - k);
+      c.save(); c.translate(X(p.x), Y(p.y + lift)); c.scale((p.size < 0 ? -1 : 1) * sx, sy);
+      c.globalAlpha = Math.min(1, (1 - k) * 2);
+      c.drawImage(k < 0.3 ? f.flash : f.frames[0], -f.ax, -f.ay, f.w, f.h);
+      c.restore();
+    }
+    c.globalAlpha = 1;
     for (const p of run.particles) {
       if (p.kind !== "star" || !r.onScreen(p.x, p.y, 40)) continue;
       const life = p.life / p.max, k = 1 - life, R = p.size * (0.7 + Math.min(1, k * 5) * 0.5);
@@ -807,7 +819,7 @@ export class RunView {
     for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut" || p.kind === "star") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut" || p.kind === "star" || p.kind === "corpse") continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring") {
@@ -865,8 +877,9 @@ export class RunView {
     }
     for (const p of run.particles) {
       if (p.kind !== "text" || !r.onScreen(p.x, p.y, 30)) continue;
-      const a = Math.min(1, (p.life / p.max) * 2.5);
-      const s = p.big ? 2 : 1;
+      const a = Math.min(1, (p.life / p.max) * 2.5), age = p.max - p.life;
+      // Crits pop in at triple size and settle to double.
+      const s = p.big ? (age < 0.07 ? 3 : 2) : 1;
       const w = p.text!.length * 4 * s;
       c.globalAlpha = a;
       ctxText(c, p.text!, X(p.x) - w / 2 + s, Y(p.y) + s, "#16121f", s);
