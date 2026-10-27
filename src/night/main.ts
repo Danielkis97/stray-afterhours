@@ -56,6 +56,7 @@ document.getElementById("app")!.innerHTML = `
       <h1>NIGHT<br><em>SHIFT</em></h1>
       <p>Pick a class, check your gear, head up into the city. Waves never stop, bosses come every fifth wave, and the Golden Rat is out there somewhere.</p>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
+      <button id="start-m" class="btn primary start-m" disabled>Start</button>
       <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
       <div id="daily" class="daily"></div>
     </section>
@@ -160,6 +161,13 @@ function renderDaily() {
   const locked = !isUnlocked(profile, classId, nftSpecies());
   b.disabled = left <= 0 || locked;
   b.textContent = locked ? "Locked Stray" : left ? "Start the night →" : "Back after midnight";
+  syncStartM();
+}
+// Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
+function syncStartM() {
+  const b = $<HTMLButtonElement>("start"), m = $<HTMLButtonElement>("start-m");
+  m.disabled = b.disabled;
+  m.textContent = b.disabled ? b.textContent ?? "" : `Start as ${CLASSES[classId].title} →`;
 }
 document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.onclick = () => {
   heat = Number(b.dataset.heat);
@@ -812,6 +820,7 @@ function openWallet() {
 wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textContent = "Connect wallet"; renderPicks(); renderClass(); };
 
 $("start").onclick = startRun;
+$("start-m").onclick = startRun;
 $("open-stash").onclick = () => openStash();
 $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();

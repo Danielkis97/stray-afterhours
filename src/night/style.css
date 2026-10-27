@@ -497,3 +497,8 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .hud-buttons button { height: 60px; font-size: 11px; }
   .hud-buttons #btn-dash, .hud-buttons #btn-ult { min-width: 82px; }
 }
+.start-m { display: none; }
+@media (max-width: 640px) {
+  .start-m { display: block; position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 30; font-size: 22px; padding: 12px; box-shadow: 0 8px 30px #000c; }
+  #lobby { padding-bottom: 90px; }
+}
