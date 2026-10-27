@@ -35,8 +35,9 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   e.tick -= dt;
   if (e.tick <= 0) {
     e.tick = 0.5;
-    if (e.burnT > 0) { run.dealDamage(e, e.burn, "fire", { noCrit: true, quiet: true }); if (run.stats.burnHeal) run.burnHeal(0.15); }
-    if (e.poisonT > 0) run.dealDamage(e, e.poison, "toxic", { noCrit: true, quiet: true });
+    if (e.burnT > 0) { run.src = "burn"; run.dealDamage(e, e.burn, "fire", { noCrit: true, quiet: true }); if (run.stats.burnHeal) run.burnHeal(0.15); }
+    if (e.poisonT > 0) { run.src = "poison"; run.dealDamage(e, e.poison, "toxic", { noCrit: true, quiet: true }); }
+    run.src = e.kind;
     if (e.dead) return;
   }
   e.burnT -= dt; e.poisonT -= dt; e.slowT -= dt; e.freeze -= dt; e.stun -= dt; e.buff -= dt; e.cd -= dt;

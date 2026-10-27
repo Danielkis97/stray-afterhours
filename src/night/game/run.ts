@@ -126,7 +126,7 @@ export class Run {
   beams: Beam[] = [];
   telegraphs: Telegraph[] = [];
   rings: Ring[] = [];
-  timers: { t: number; fn: () => void }[] = [];
+  timers: { t: number; fn: () => void; src: string }[] = [];
   objectives: Objective[] = [];
   breakables: Prop[] = [];
   private breakBuckets = new Map<number, Prop[]>();
@@ -170,6 +170,22 @@ export class Run {
   magnetT = 10;
   private arcanaGuard = false;
   private overkillGuard = false;
+  // Damage meter and "caught by" for the end screen. Bookkeeping only: nothing in the sim reads it.
+  // `src` names whoever is acting right now; things they spawn inherit it through srcMark/srcTag.
+  src = "";
+  dmgBy: Record<string, number> = {};
+  lastHit = "";
+  private mk = [0, 0, 0, 0, 0];
+  srcMark() { const m = this.mk; m[0] = this.shots.length; m[1] = this.zones.length; m[2] = this.rings.length; m[3] = this.allies.length; m[4] = this.telegraphs.length; }
+  srcTag(src: string) {
+    const m = this.mk;
+    for (let i = m[0]; i < this.shots.length; i++) this.shots[i].src ??= src;
+    for (let i = m[1]; i < this.zones.length; i++) this.zones[i].src ??= src;
+    for (let i = m[2]; i < this.rings.length; i++) this.rings[i].src ??= src;
+    for (let i = m[3]; i < this.allies.length; i++) this.allies[i].src ??= src;
+    for (let i = m[4]; i < this.telegraphs.length; i++) this.telegraphs[i].src ??= src;
+  }
+  private meter(v: number) { const k = this.src || "other"; this.dmgBy[k] = (this.dmgBy[k] ?? 0) + v; }
   // Grave Shift ghosts and the kinds of recent kills they can be raised as.
   allies: Ally[] = [];
   recentKills: EnemyKind[] = [];
@@ -380,7 +396,7 @@ export class Run {
     if (d > rr - 10) {
       this.px = a.x + (dx / d) * (rr - 10); this.py = a.y + (dy / d) * (rr - 10);
       // Owner 26.10.: the flames take 20 % of max health, through dash and armor.
-      if (this.iframes <= 0) { this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); }
+      if (this.iframes <= 0) { this.src = "flames"; this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); this.src = ""; }
     }
     const b = this.boss;
     if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
@@ -514,6 +530,7 @@ export class Run {
       const amt = dmg * (match ? 1.2 : Math.max(0.12, opts.shieldPierce ?? 0));
       e.shield.hp -= amt;
       if (e.flash < -0.12) e.flash = 0.06;
+      this.meter(amt);
       if (!opts.quiet) this.numberFor(e, amt, ELEMENT_COLOR[e.shield.el], match);
       this.sound?.play("shield");
       if (e.shield.hp <= 0) {
@@ -527,6 +544,7 @@ export class Run {
       }
       return amt;
     }
+    this.meter(Math.min(dmg, Math.max(0, e.hp)));
     e.hp -= dmg;
     if (this.rage > 0.05) this.burnHeal(Math.min(0.6, dmg * 0.006 * this.rage)); // lifesteal shares the 2 HP/s cap
     if (e.def.boss && this.ultT <= 0) this.chargeUlt((Math.min(dmg, e.max) / e.max) * 0.5);
@@ -748,7 +766,9 @@ export class Run {
     this.log.events.push([this.tick, 5, 0]);
     this.ult = 0;
     this.rebuildHash();
+    this.srcMark(); this.src = "ult";
     startUltimate(this);
+    this.srcTag("ult"); this.src = "";
     return true;
   }
   burst(x: number, y: number, color: string, n: number, speed: number, kind: Particle["kind"] = "spark") {
@@ -803,6 +823,7 @@ export class Run {
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.35 : 1);
     const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
+    this.lastHit = (src as Enemy | undefined)?.def ? (src as Enemy).kind : (src as { src?: string } | undefined)?.src || this.src || this.lastHit;
     this.hp -= d;
     if (this.hp <= 0 && this.passive("undying") && this.undyingWave !== this.wave) {
       this.undyingWave = this.wave;
@@ -817,7 +838,7 @@ export class Run {
     const th = this.passive("thorns");
     if (th) {
       const e = this.nearest(src?.x ?? this.px, src?.y ?? this.py, 60, undefined, false);
-      if (e) { this.dealDamage(e, th * 15 * (1 + this.wave * 0.1), null, { noCrit: true, knock: 220, kx: Math.sign(e.x - this.px) || 1, ky: 0 }); this.particles.push({ x: this.px, y: this.py - 10, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#e84a5a", size: 30, kind: "ring" }); }
+      if (e) { const ps = this.src; this.src = "thorns"; this.dealDamage(e, th * 15 * (1 + this.wave * 0.1), null, { noCrit: true, knock: 220, kx: Math.sign(e.x - this.px) || 1, ky: 0 }); this.particles.push({ x: this.px, y: this.py - 10, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#e84a5a", size: 30, kind: "ring" }); this.src = ps; }
     }
     this.sound?.play("hurt");
     this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.8, max: 0.8, color: "#ff5a5a", size: 1, kind: "text", text: `-${d}`, big: true });
@@ -1163,17 +1184,19 @@ export class Run {
 
     this.rebuildHash();
     updateSkills(this, dt);
-    if (this.ultT > 0) { this.ultT -= dt; updateUltimate(this, dt); }
+    if (this.ultT > 0) { this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = ""; }
     if (this.classId === "dog") this.keepPets();
     if (this.allies.length) this.updateAllies(dt);
-    for (const e of this.enemies) if (!e.dead) updateEnemy(this, e, dt);
+    for (const e of this.enemies) if (!e.dead) { this.srcMark(); this.src = e.kind; updateEnemy(this, e, dt); this.srcTag(e.kind); }
+    this.src = "";
     this.separate(dt);
     updateObjectives(this, dt);
     this.updateShots(dt);
     this.updateZones(dt);
     this.updateTelegraphs(dt);
     this.updateRings(dt);
-    for (const t of this.timers) { t.t -= dt; if (t.t <= 0) t.fn(); }
+    for (const t of this.timers) { t.t -= dt; if (t.t <= 0) { this.src = t.src; this.srcMark(); t.fn(); this.srcTag(t.src); } }
+    this.src = "";
     this.timers = this.timers.filter((t) => t.t > 0);
     this.updatePickups(dt);
     this.updateParticles(dt);
@@ -1206,6 +1229,7 @@ export class Run {
 
   private updateShots(dt: number) {
     for (const s of this.shots) {
+      this.src = s.src ?? "";
       s.t += dt;
       s.life -= dt;
       if (s.boom) {
@@ -1452,6 +1476,7 @@ export class Run {
   }
   private updateZones(dt: number) {
     for (const z of this.zones) {
+      this.src = z.src ?? "";
       z.t += dt;
       z.tick -= dt;
       if (z.kind === "well") { this.updateWell(z, dt); continue; }
@@ -1460,7 +1485,7 @@ export class Run {
       z.tick = z.hostile ? 0.5 : 0.33;
       if (z.hostile) {
         if (z.kind === "cage") continue;
-        if (Math.hypot(this.px - z.x, (this.py - z.y) * 1.4) < z.r) this.hurtPlayer(z.dps);
+        if (Math.hypot(this.px - z.x, (this.py - z.y) * 1.4) < z.r) this.hurtPlayer(z.dps, z);
         continue;
       }
       if (z.kind === "fire" && this.skill("hottrail")?.evo && Math.hypot(this.px - z.x, this.py - z.y) < z.r) this.heal(0.4);
@@ -1507,6 +1532,7 @@ export class Run {
   }
   private updateAllies(dt: number) {
     for (const a of this.allies) {
+      this.src = a.pet ? "pet" : a.src ?? "";
       a.life -= dt; a.cd -= dt; a.t += dt; a.retarget -= dt;
       if (!a.target || a.target.dead || a.retarget <= 0) { a.target = this.nearest(a.pet ? this.px : a.x, a.pet ? this.py : a.y, a.pet ? 170 : 220, undefined, false); a.retarget = 0.4; }
       const t = a.target;
@@ -1577,13 +1603,14 @@ export class Run {
       if (n >= 8) this.hitStop = Math.max(this.hitStop, 0.05);
     }
   }
-  later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
+  later(t: number, fn: () => void) { this.timers.push({ t, fn, src: this.src }); }
   ring(x: number, y: number, max: number, speed: number, damage: number, el: El, color: string, opts: Partial<Ring> = {}) {
     this.rings.push({ x, y, r: 4, max, speed, damage, el, color, hit: new Set(), knock: 120, width: 6, ...opts });
   }
   // Expanding shockwaves hit each enemy once as the front passes over it.
   private updateRings(dt: number) {
     for (const g of this.rings) {
+      this.src = g.src ?? "";
       g.r += g.speed * dt;
       if (g.hostile) {
         // Boss shockwaves hit the player once as the front passes; a dash goes through (hurtPlayer ignores dashing).
@@ -1605,7 +1632,7 @@ export class Run {
   private updateTelegraphs(dt: number) {
     for (const t of this.telegraphs) {
       t.t += dt;
-      if (t.t >= t.max) t.onDone?.();
+      if (t.t >= t.max && t.onDone) { this.src = t.src ?? ""; this.srcMark(); t.onDone(); this.srcTag(this.src); this.src = ""; }
     }
     this.telegraphs = this.telegraphs.filter((t) => t.t < t.max);
   }
@@ -1645,7 +1672,9 @@ export class Run {
         this.sound?.play("boom");
         this.shake = 1;
         this.particles.push({ x: this.px, y: this.py, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#ffffff", size: 220, kind: "ring" });
+        this.src = "bomb";
         for (const e of this.enemies) if (!e.def.boss && !e.def.structure && Math.hypot(e.x - this.px, e.y - this.py) < 260) this.dealDamage(e, 9999, null, { noCrit: true, quiet: true });
+        this.src = "";
         break;
       case "chest": case "jackpot": this.openChest(p); break;
       case "relic": this.ascend(); break;

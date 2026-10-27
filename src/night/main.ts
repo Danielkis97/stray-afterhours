@@ -687,6 +687,7 @@ function openEnd() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
+    ${died ? caughtBy(r) : ""}${damageMeter(r)}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -695,6 +696,32 @@ function openEnd() {
   $("again").onclick = () => { leaveRun(); startRun(); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
+}
+// End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring" };
+function caughtBy(r: Run) {
+  const k = r.lastHit;
+  if (!k) return "";
+  const def = ENEMIES[k as keyof typeof ENEMIES];
+  const name = def ? (def.boss ? `${def.title ?? def.name}` : def.name) : SRC_NAME[k] ?? k;
+  const art = def ? `<img class="px" src="${foeSprite(def.kind, false, 0).frames[0].toDataURL()}" alt=""/>` : "";
+  return `<div class="caught">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b></div></div>`;
+}
+function damageMeter(r: Run) {
+  const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
+  if (!rows.length) return "";
+  const top = rows[0][1], total = Object.values(r.dmgBy).reduce((a, b) => a + b, 0);
+  const label = (k: string) => {
+    const sk = SKILLS[k as keyof typeof SKILLS];
+    if (sk) return { name: sk.name, img: icon(sk.icon) };
+    if (k === "ult") return { name: ULTIMATES[r.classId].name, img: "" };
+    return { name: SRC_NAME[k] ?? "Arcana & extras", img: "" };
+  };
+  const big = (v: number) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}K` : String(Math.round(v));
+  return `<div class="dmeter"><div class="dm-head"><span>DAMAGE</span><span>${big(total)} TOTAL</span></div>${rows.map(([k, v]) => {
+    const l = label(k);
+    return `<div class="dm-row${k === "ult" ? " ult" : ""}"><span class="dm-ico">${l.img ? `<img src="${l.img}" alt=""/>` : k === "ult" ? "★" : "•"}</span><span class="dm-name">${esc(l.name)}</span><span class="dm-bar"><i style="width:${Math.max(2, (v / top) * 100).toFixed(1)}%"></i></span><b>${big(v)}</b><small>${Math.round((v / total) * 100)}%</small></div>`;
+  }).join("")}</div>`;
 }
 function itemHtml(i: Item) {
   return `<div class="item" style="--rarity:${RARITY_COLOR[i.rarity]}"><img src="${slotIcon(i.slot, RARITY_COLOR[i.rarity])}" alt=""/><div><b>${esc(i.name)}${i.upgrade ? ` <span class="upg">+${i.upgrade}</span>` : ""}</b>${i.rarity.toUpperCase()} · LV ${i.level}${i.element ? ` · ${ELEMENT_NAME[i.element]}` : ""}<div class="stats">${i.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join("<br>")}</div></div></div>`;
@@ -735,7 +762,7 @@ function openHelp() {
       <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
       <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
       <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Bosses</h3><p>Big Cheese at wave 5, The Dogcatcher at wave 10, Chairman Fatcat after wave 15. Red circles and lines are attacks. Move.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Bosses</h3><p>A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.</p></div>
       <div class="card frame" style="min-height:0"><h3>Golden Rat</h3><p>Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.</p></div>
     </div><div class="modal-actions"><button class="btn primary" id="close">Got it</button></div></div>`, "help");
   $("close").onclick = closeOverlay;

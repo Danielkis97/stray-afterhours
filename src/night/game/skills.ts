@@ -253,7 +253,11 @@ function lunge(run: Run, ux: number, uy: number, t: number) {
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
   const px = run.px, py = run.py - 14;
+  let cur = "";
   for (const s of run.skills) {
+    run.srcTag(cur);
+    run.srcMark();
+    cur = run.src = s.id;
     s.cd -= dt;
     s.t += dt;
     const def = SKILLS[s.id];
@@ -1589,6 +1593,8 @@ export function updateSkills(run: Run, dt: number) {
       }
     }
   }
+  run.srcTag(cur);
+  run.src = "";
 }
 
 // Ascended signature forms (level 7): a different, much larger identity, not just bigger numbers.

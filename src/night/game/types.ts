@@ -66,6 +66,7 @@ export type Shot = {
   boom?: { r: number; el: El; fx?: Fx }; // explodes on the first hit, on a wall or at the end of its flight
   flare?: string; // glow and trail colour
   lv?: number; // the firing skill's level, for looks that grow with it
+  src?: string; // who fired it: skill id, "ult" or enemy kind (damage meter, end screen)
 };
 
 export type Zone = {
@@ -82,11 +83,12 @@ export type Zone = {
   caught?: number; // gravity wells: most enemies held at once
   mate?: Zone; // twin wells share a damaging tether
   nova?: boolean; // ascended wells end in a supernova
+  src?: string;
 };
 
-export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean };
+export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean; src?: string };
 
-export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void };
+export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void; src?: string };
 
 export type Pickup = {
   kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic" | "mat";
@@ -161,4 +163,4 @@ export type ExpeditionTicket = { characterId: string; classId: string; loadout: 
 
 export type Breakable = Prop & { broken?: boolean };
 // A raised ghost fighting for the player (Grave Shift). Uses the look of the enemy it was.
-export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean };
+export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean; src?: string };
