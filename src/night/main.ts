@@ -209,6 +209,8 @@ function startRun() {
   closeOverlay();
   $("btn-dash").querySelector("span")!.textContent = dashFor(classId).name.toUpperCase();
   toast("SURVIVE THE NIGHT", true);
+  // First nights: one line on how it plays.
+  if (profile.runs < 2) setTimeout(() => toast(TOUCH ? "SKILLS FIRE ON THEIR OWN · STICK TO MOVE · DASH THROUGH DANGER" : "SKILLS FIRE ON THEIR OWN · WASD TO MOVE · SPACE TO DASH"), 1600);
   renderSkills();
 }
 // Ends the expedition. Only an extraction secures the run bag; death or abandoning loses it.
@@ -242,6 +244,7 @@ function endRun() {
   return { secured, pay, carried };
 }
 function leaveRun() {
+  $("world").classList.remove("dying");
   run = null;
   view = null;
   $("hud").classList.add("hidden");
@@ -396,6 +399,8 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "arcana") openArcana();
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
+  // Death drains the colour out of the night before the report comes up.
+  if (kind === "dead") $("world").classList.add("dying");
   if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
   if (kind === "exfil") toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s`, true);
 }
@@ -523,7 +528,7 @@ function updateHud(now: number) {
   const shrine = nearShrine(run);
   const hint = $("interact");
   hint.classList.toggle("hidden", !shrine);
-  if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd>E</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
+  if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd>${KEY_E}</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
   drawMinimap();
 }
 function drawMinimap() {
@@ -618,7 +623,7 @@ function openLevelUp() {
     }
     return card(i, { accent: "#7ee08a", tier: "steel", icon: icon(c.type === "heal" ? 23 : 31), title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", text: c.type === "heal" ? "Recover 50 health." : "+25 caps." });
   }).join("");
-  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left) <kbd>R</kbd></button></div></div>`, "levelup");
+  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : " <kbd>R</kbd>"}</button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
 }// Arcana: tarot-like rule cards with a gain and a price.
@@ -635,7 +640,7 @@ function openArcana() {
       <span class="key">${i + 1}</span>
     </button>`;
   }).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left) <kbd>R</kbd></button></div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div><div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : " <kbd>R</kbd>"}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
 }
@@ -836,6 +841,7 @@ function bindStick(stick: HTMLElement, knob: HTMLElement) {
 bindStick($("stick"), $("knob"));
 bindStick($("hub-stick"), $("hub-knob"));
 // Tapping the station prompt does what E does.
+$("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = () => { if (scene !== "hub" || overlayMode || !hub) return; if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk(); };
 
 addEventListener("keydown", (e) => {

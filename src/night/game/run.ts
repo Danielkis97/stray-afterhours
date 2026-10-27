@@ -185,7 +185,7 @@ export class Run {
     for (let i = m[3]; i < this.allies.length; i++) this.allies[i].src ??= src;
     for (let i = m[4]; i < this.telegraphs.length; i++) this.telegraphs[i].src ??= src;
   }
-  private meter(v: number) { const k = this.src || "other"; this.dmgBy[k] = (this.dmgBy[k] ?? 0) + v; }
+  private meter(v: number) { const k = this.src && !(this.src in ENEMIES) ? this.src : "other"; this.dmgBy[k] = (this.dmgBy[k] ?? 0) + v; }
   // Grave Shift ghosts and the kinds of recent kills they can be raised as.
   allies: Ally[] = [];
   recentKills: EnemyKind[] = [];
@@ -1552,6 +1552,7 @@ export class Run {
     this.allies.push({
       id: this.nextId++, kind, x, y, r: ENEMIES[kind].radius, life: s && s.level >= 7 ? 9999 : life, max: life, cd: 0.3,
       dmg: dmg ?? 7 * (1 + lvl * 0.3) * (1 + this.wave * 0.06), boom: boom ?? !!s?.evo, target: null, retarget: 0, face: 1, t: 0,
+      src: this.src === "ult" ? "ult" : "lantern",
     });
     this.particles.push({ x, y: y - 6, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#8cf05a", size: 26, kind: "ring" });
     this.burst(x, y - 6, "#c8ff9a", 8, 70, "spark");
