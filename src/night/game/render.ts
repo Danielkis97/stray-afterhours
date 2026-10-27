@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx } from "../gfx/fxbook";
+import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
@@ -115,12 +115,10 @@ export class RunView {
   private fireRing(x: number, y: number, rad: number, a: number, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, P = BREATH_PAL[0];
     const n = Math.max(14, Math.min(90, Math.round(rad * 0.8))), spin = this.t * 2.2;
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha = a * 0.18; c.fillStyle = "#ff7a1a"; c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = a * 0.5; c.strokeStyle = "#ff7a1a"; c.lineWidth = big ? 12 : 8;
-    c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.stroke();
-    c.globalAlpha = a * 0.8; c.strokeStyle = "#ffe08a"; c.lineWidth = 2;
-    c.beginPath(); c.ellipse(x - ox, y - oy, rad, rad * 0.72, 0, 0, Math.PI * 2); c.stroke();
+    // Burning band under the tongues: a baked pixel ring (gfx/fxbook), no anti-aliased strokes.
+    const band = pixelRing("#ff7a1a", rad + (big ? 6 : 4), big ? 10 : 7);
+    c.globalAlpha = Math.min(1, a * 1.2);
+    c.drawImage(band, Math.round(x - ox - band.width / 2), Math.round(y - oy - band.height / 2));
     c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6);
     const stage = a > 0.35 ? 0 : 1;
     for (let i = 0; i < n; i++) {
@@ -141,25 +139,25 @@ export class RunView {
       const lat = ((i * 0.618) % 1) * Math.PI - Math.PI / 2, lon = i * 2.39996 + rot;
       const cx = Math.cos(lat), px = x + Math.cos(lon) * cx * rad, py = y + Math.sin(lat) * rad * 0.75, depth = Math.sin(lon) * cx;
       const len = 3 + (i % 4) * 1.5 + level * 0.3, tx = -Math.sin(lon), ty = Math.cos(lon) * 0.25;
-      c.globalAlpha = 0.45 + (depth + 1) * 0.27;
-      c.strokeStyle = "#14285a"; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(px - ox - tx * len, py - oy - ty * len); c.lineTo(px - ox + tx * len, py - oy + ty * len); c.stroke();
-      c.strokeStyle = depth > 0 ? "#ffffff" : "#9ae8ff"; c.lineWidth = 1.4;
-      c.beginPath(); c.moveTo(px - ox - tx * len, py - oy - ty * len); c.lineTo(px - ox + tx * len, py - oy + ty * len); c.stroke();
+      // Hard pixel splinters: an ink underlay one pixel wider, then the bright shard on top.
+      c.globalAlpha = 0.55 + (depth + 1) * 0.22;
+      const steps = Math.ceil(len * 2);
+      for (let s = -steps; s <= steps; s++) { const qx = Math.round(px - ox + (tx * len * s) / steps), qy = Math.round(py - oy + (ty * len * s) / steps); c.fillStyle = "#14285a"; c.fillRect(qx - 1, qy - 1, 3, 3); }
+      for (let s = -steps; s <= steps; s++) { const qx = Math.round(px - ox + (tx * len * s) / steps), qy = Math.round(py - oy + (ty * len * s) / steps); c.fillStyle = depth > 0 ? (Math.abs(s) < steps / 2 ? "#ffffff" : "#bff0ff") : "#9ae8ff"; c.fillRect(qx, qy, 1, 1); }
     }
-    // Two white wind swooshes crossing the sphere.
-    c.globalAlpha = 0.7; c.strokeStyle = "#ffffff"; c.lineWidth = 2;
-    for (let k = 0; k < 2; k++) { const a0 = rot * 1.4 + k * Math.PI; c.beginPath(); c.ellipse(x - ox, y - oy, rad * 1.05, rad * 0.35, k ? 0.5 : -0.4, a0, a0 + 1.6); c.stroke(); }
+    // Two white wind swooshes crossing the sphere, as stepped pixel arcs.
+    c.globalAlpha = 0.8; c.fillStyle = "#ffffff";
+    for (let k = 0; k < 2; k++) { const a0 = rot * 1.4 + k * Math.PI, tilt = k ? 0.5 : -0.4; for (let s = 0; s <= 24; s++) { const t = a0 + (s / 24) * 1.6, ex = Math.cos(t) * rad * 1.05, ey = Math.sin(t) * rad * 0.35; c.fillRect(Math.round(x - ox + ex * Math.cos(tilt) - ey * Math.sin(tilt)), Math.round(y - oy + ex * Math.sin(tilt) + ey * Math.cos(tilt)), s > 4 && s < 20 ? 2 : 1, 1); } }
     c.globalAlpha = 1;
   }
   // A bass wave: thick front, two fading echoes behind it, and music notes riding the front.
   private bassRing(x: number, y: number, rad: number, a: number, w: number, color: string, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy;
-    const ring = (rr: number, lw: number, al: number, col: string) => { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.ellipse(x - ox, y - oy, rr, rr * 0.72, 0, 0, Math.PI * 2); c.stroke(); };
-    ring(rad, w * (0.6 + a), Math.min(1, a * 1.5), color);
-    ring(rad, Math.max(1, w * 0.25), a, "#ffffff");
-    ring(rad * 0.84, w * 0.5, a * 0.5, color);
-    ring(rad * 0.68, w * 0.3, a * 0.3, color);
+    // Front and two echoes as baked pixel rings (gfx/fxbook).
+    const ring = (rr: number, lw: number, al: number) => { const img = pixelRing(color, rr, lw); c.globalAlpha = al; c.drawImage(img, Math.round(x - ox - img.width / 2), Math.round(y - oy - img.height / 2)); };
+    ring(rad, w * (0.6 + a), Math.min(1, a * 1.5));
+    ring(rad * 0.84, w * 0.5, a * 0.5);
+    ring(rad * 0.68, w * 0.3, a * 0.3);
     c.globalCompositeOperation = "source-over";
     const n = big ? 10 : 6;
     for (let i = 0; i < n; i++) {
@@ -181,17 +179,16 @@ export class RunView {
   }
   // A glossy puddle: dark rim, deep and bright water, white glints and a ripple; it wobbles a little.
   private puddle(x: number, y: number, rad: number, fade: number, t: number) {
-    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, X = x - ox, Y = y - oy;
-    const lobe = (k: number, col: string) => { c.fillStyle = col; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.7, w = 1 + Math.sin(this.t * 2 + i * 1.3) * 0.04; c.beginPath(); c.ellipse(X + Math.cos(a) * rad * 0.28 * k, Y + Math.sin(a) * rad * 0.18 * k, rad * 0.72 * k * w, rad * 0.5 * k * w, 0, 0, Math.PI * 2); c.fill(); } };
-    c.globalAlpha = fade * 0.55; lobe(1.04, "#2a5ab0"); lobe(1, "#7ac8f0"); lobe(0.78, "#bfe8ff");
-    // Cracks across the ice.
-    c.globalAlpha = fade * 0.7; c.strokeStyle = "#ffffff"; c.lineWidth = 1;
-    for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, l = rad * (0.35 + (i % 3) * 0.15); c.beginPath(); c.moveTo(X + Math.cos(a) * rad * 0.1, Y + Math.sin(a) * rad * 0.07); c.lineTo(X + Math.cos(a + 0.2) * l * 0.6, Y + Math.sin(a + 0.2) * l * 0.42); c.lineTo(X + Math.cos(a) * l, Y + Math.sin(a) * l * 0.7); c.stroke(); }
-    c.globalAlpha = fade * 0.8; c.fillStyle = "#e8faff"; c.beginPath(); c.ellipse(X - rad * 0.15, Y - rad * 0.1, rad * 0.4, rad * 0.22, 0, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = fade; c.strokeStyle = "#ffffff"; c.lineWidth = 2; c.lineCap = "round";
-    c.beginPath(); c.ellipse(X - rad * 0.2, Y - rad * 0.12, rad * 0.45, rad * 0.25, 0, Math.PI * 1.1, Math.PI * 1.55); c.stroke();
-    c.lineWidth = 1; c.beginPath(); c.ellipse(X + rad * 0.25, Y + rad * 0.1, rad * 0.25, rad * 0.14, 0, Math.PI * 0.1, Math.PI * 0.5); c.stroke();
-    const rip = (t * 0.8) % 1; c.globalAlpha = fade * (1 - rip) * 0.6; c.beginPath(); c.ellipse(X, Y, rad * 0.8 * rip, rad * 0.55 * rip, 0, 0, Math.PI * 2); c.stroke();
+    const c = this.r.ctx, X = x - this.r.ox, Y = y - this.r.oy;
+    // A baked pixel ice sheet (gfx/fxbook) with cracks and gloss, a glint that travels across it, and a ripple ring.
+    const img = iceSheet(rad);
+    c.globalAlpha = Math.min(1, fade * 1.1);
+    c.drawImage(img, Math.round(X - img.width / 2), Math.round(Y - img.height / 2));
+    const g = (t * 0.6) % 1, gx = Math.round(X - rad * 0.6 + g * rad * 1.2), gy = Math.round(Y - rad * 0.25 + g * rad * 0.2);
+    c.globalAlpha = fade * Math.sin(g * Math.PI); c.fillStyle = "#ffffff"; c.fillRect(gx, gy, 2, 1); c.fillRect(gx + 1, gy - 1, 1, 3);
+    const rip = (t * 0.8) % 1, ring = pixelRing("#e8faff", Math.max(4, rad * 0.8 * rip), 1);
+    c.globalAlpha = fade * (1 - rip) * 0.7;
+    c.drawImage(ring, Math.round(X - ring.width / 2), Math.round(Y - ring.height / 2));
     c.globalAlpha = 1;
   }
   // A laser: wide soft halo, a flickering coloured body, a white-hot core and glowing ends.
@@ -623,10 +620,8 @@ export class RunView {
         c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
         c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
         ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);
-        c.globalAlpha = 0.6;
-        c.strokeStyle = "#e8faff";
-        c.lineWidth = 1;
-        c.beginPath(); c.ellipse(X(run.px), Y(run.py - 2), rad, rad * 0.7, 0, 0, Math.PI * 2); c.stroke();
+        c.globalAlpha = 0.75;
+        { const rim = pixelRing("#bff0ff", rad, 2, 0.7); c.drawImage(rim, X(run.px) - Math.round(rim.width / 2), Y(run.py - 2) - Math.round(rim.height / 2)); }
         this.iceSphere(run.px, run.py - 14, rad, sk.level + (sk.evo ? 3 : 0));
         // Orbiting snowflakes, more per level.
         c.globalAlpha = 0.9;

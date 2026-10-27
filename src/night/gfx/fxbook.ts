@@ -455,3 +455,67 @@ export function twinkle(col: string) {
     p.set(c - 0.5, c - 0.5, f < 3 ? P[0] : P[2]);
   }, false);
 }
+
+// ---------------------------------------------------------------- pixel ring (static)
+// One flat pixel ellipse ring for waves that grow continuously (bass waves, the fire ring skill): an outer band in
+// the colour, a one-pixel white edge on the leading side and a darker inner rim. Baked per 3 px of radius.
+const ringCache = new Map<string, HTMLCanvasElement>();
+export function pixelRing(col: string, rad: number, width: number, squash = 0.72) {
+  const R = Math.max(4, Math.round(rad / 3) * 3), W = Math.max(1, Math.min(14, Math.round(width)));
+  const key = `${col}:${R}:${W}:${squash}`;
+  const hit = ringCache.get(key);
+  if (hit) return hit;
+  const P = ramp(col), size = R * 2 + 4, c = size / 2, p = new Pix(size, Math.ceil(R * 2 * squash) + 4), cy = p.h / 2;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < size; x++) {
+    const dx = x + 0.5 - c, dy = (y + 0.5 - cy) / squash, d = Math.hypot(dx, dy);
+    const depth = R - d;
+    if (depth < 0 || depth > W) continue;
+    // Thinner on the far (top) side, as a ring seen at an angle.
+    const far = dy < 0 ? 1 - Math.min(1, -dy / R) * 0.35 : 1;
+    if (depth > W * far) continue;
+    p.set(x, y, depth < 1 ? (dy > 0 ? P[0] : P[1]) : depth < W * 0.5 ? P[2] : depth < W * 0.8 ? P[3] : P[4]);
+  }
+  const cv = p.canvas();
+  ringCache.set(key, cv);
+  return cv;
+}
+
+// ---------------------------------------------------------------- ice sheet
+// The frozen puddle of Ice Rink and friends: a lobed sheet in three blues with a dark rim, white cracks radiating
+// from the centre, a broad glossy highlight on the upper left and a few glints. Baked per 4 px of radius.
+const sheetCache = new Map<string, HTMLCanvasElement>();
+export function iceSheet(rad: number) {
+  const R = Math.max(6, Math.round(rad / 4) * 4);
+  const hit = sheetCache.get(`${R}`);
+  if (hit) return hit;
+  const P = RAMP.frost, w = R * 2 + 4, h = Math.ceil(R * 1.5) + 4, p = new Pix(w, h), cx = w / 2, cy = h / 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (x + 0.5 - cx) / R, dy = (y + 0.5 - cy) / (R * 0.7), d = Math.hypot(dx, dy);
+    const edge = 1 - (noise(Math.atan2(dy, dx) * 2.2 + 5, 1, R) - 0.5) * 0.22;
+    if (d > edge) continue;
+    // Deep blue rim, then mid and pale ice toward the centre; light falls from the upper left.
+    const v = (d / edge) * 2.4 + (dx + dy) * 0.5 + 0.6;
+    p.set(x, y, P[band(Math.max(1, Math.min(4.4, v + 0.4)), x, y, 5)]);
+  }
+  // Glossy highlight band.
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (x + 0.5 - cx) / R + 0.25, dy = (y + 0.5 - cy) / (R * 0.7) + 0.3, d = Math.hypot(dx * 1.1, dy * 1.8);
+    if (d > 0.42 && d < 0.55 && dx < 0.15 && p.get(x, y)) p.set(x, y, P[0]);
+  }
+  // Cracks: jagged white lines from near the centre.
+  for (let i = 0; i < 7; i++) {
+    let a = (i / 7) * Math.PI * 2 + hash2(i, R, 1) * 0.6, x0 = cx + Math.cos(a) * R * 0.08, y0 = cy + Math.sin(a) * R * 0.06;
+    const steps = 3 + (i % 2);
+    for (let s = 0; s < steps; s++) {
+      a += (hash2(i, s, R) - 0.5) * 0.9;
+      const l = R * (0.18 + hash2(s, i, 3) * 0.12), x1 = x0 + Math.cos(a) * l, y1 = y0 + Math.sin(a) * l * 0.7;
+      p.line(x0, y0, x1, y1, s < 2 ? P[0] : P[1]);
+      x0 = x1; y0 = y1;
+    }
+  }
+  for (let i = 0; i < 4; i++) { const gx = cx + (hash2(i, R, 8) - 0.6) * R, gy = cy + (hash2(i, R, 9) - 0.6) * R * 0.6; if (p.get(Math.round(gx), Math.round(gy))) { p.set(gx, gy, P[0]); p.set(gx + 1, gy, P[0]); p.set(gx, gy - 1, P[0]); } }
+  p.outline("#1a2a5a", false);
+  const cv = p.canvas();
+  sheetCache.set(`${R}`, cv);
+  return cv;
+}
