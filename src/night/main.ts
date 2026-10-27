@@ -594,11 +594,14 @@ function openLevelUp() {
       if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", icon: icon(d.icon), title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot` }); }
       if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", icon: icon(d.icon), title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${run!.evos + 1} of 2`, pipsHtml: pips(5, 5, true) });
       const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
-      return card(i, { accent, tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW SKILL" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level) });
+      // The character's own finds say so: nobody else can roll them.
+      const own = !!d.only?.includes(run!.classId), mine = `${CLASSES[run!.classId].title.toUpperCase()} ONLY`;
+      return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level) });
     }
     if (c.type === "passive") {
       const d = PASSIVES[c.id];
-      return card(i, { accent: "#c8c0ff", tier: c.level === 1 ? "steel" : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? "NEW PASSIVE" : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? "new" : "", text: d.describe(c.level), pipsHtml: pips(c.level, d.max) });
+      const own = d.only === run!.classId;
+      return card(i, { accent: own ? "#ffd25c" : "#c8c0ff", tier: c.level === 1 ? (own ? "gold" : "steel") : "element", icon: icon(d.icon), title: d.name, ribbon: c.level === 1 ? (own ? `${CLASSES[run!.classId].title.toUpperCase()} ONLY` : "NEW PASSIVE") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", text: d.describe(c.level), pipsHtml: pips(c.level, d.max) });
     }
     if (c.type === "boost") {
       const B = { damage: ["Sharper", 20, "+4% damage."], hp: ["Thicker Fur", 23, "+6 max health."], speed: ["Quick Paws", 21, "+2.5% movement speed."], area: ["Wider Reach", 7, "+4% area."], haste: ["Second Breath", 25, "Skills recharge 2.5% faster."] }[c.stat] as [string, number, string];
