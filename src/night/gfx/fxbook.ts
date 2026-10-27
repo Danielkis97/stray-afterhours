@@ -519,3 +519,29 @@ export function iceSheet(rad: number) {
   sheetCache.set(`${R}`, cv);
   return cv;
 }
+
+// ---------------------------------------------------------------- scorch decal
+// The mark a blast leaves on the street: a splat of scorched ground (or burnt goo, or cracked dust) with radial
+// streaks and a few embers still glowing, fading over a few seconds. One image per 4 px of radius and kind.
+const scorchCache = new Map<string, HTMLCanvasElement>();
+export function scorch(r: number, kind: "fire" | "toxic" | "dust" | "frost" = "fire") {
+  const R = Math.max(6, Math.round(r / 4) * 4), key = `${kind}:${R}`;
+  const hit = scorchCache.get(key);
+  if (hit) return hit;
+  const cols = kind === "toxic" ? ["#0e1a0e", "#1e3a1a", "#3a7a2a", "#8cf05a"] : kind === "dust" ? ["#1a1612", "#3a3026", "#5a4a3a", "#c8a87a"] : kind === "frost" ? ["#101a2a", "#1e3a5a", "#4a7ab0", "#d8f6ff"] : ["#120c0c", "#2a1a14", "#4a2a1a", "#ffb04a"];
+  const w = R * 2 + 4, h = Math.ceil(R * 1.4) + 4, p = new Pix(w, h), cx = w / 2, cy = h / 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (x + 0.5 - cx) / R, dy = (y + 0.5 - cy) / (R * 0.7), d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    // Splat edge: noisy, with streaks shooting out along a few angles.
+    const streak = Math.pow(Math.max(0, Math.cos(a * 7 + hash2(R, 1, 3) * 6)), 8) * 0.35;
+    const edge = 0.72 + streak + (noise(a * 3 + 9, 2, R) - 0.5) * 0.3;
+    if (d > edge) continue;
+    // Thinner toward the rim: dithered so the decal frays into the floor.
+    if (d > edge * 0.7 && dith(x, y) < (d - edge * 0.7) / (edge * 0.3)) continue;
+    p.set(x, y, d < 0.3 ? cols[0] : d < edge * 0.75 ? cols[1] : cols[2]);
+  }
+  for (let i = 0; i < Math.round(R / 3); i++) { const ex = cx + (hash2(i, R, 5) - 0.5) * R * 1.2, ey = cy + (hash2(i, R, 6) - 0.5) * R * 0.7; if (p.get(Math.round(ex), Math.round(ey))) p.set(ex, ey, cols[3]); }
+  const cv = p.canvas();
+  scorchCache.set(key, cv);
+  return cv;
+}

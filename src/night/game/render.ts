@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet } from "../gfx/fxbook";
+import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
@@ -266,7 +266,14 @@ export class RunView {
     const c = r.ctx, ox = r.ox, oy = r.oy;
     const X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
 
-    // Ground layer: zones, telegraphs, shadows.
+    // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
+    for (const p of run.particles) {
+      if (p.kind !== "fx" || p.text !== "scorch" || !r.onScreen(p.x, p.y, p.size + 10)) continue;
+      const img = scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
+      c.globalAlpha = Math.min(0.85, (p.life / p.max) * 1.6);
+      c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+    }
+    c.globalAlpha = 1;
     for (const z of run.zones) {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
@@ -681,10 +688,10 @@ export class RunView {
     }
     // Explosions are drawn after lighting so they always read at full brightness.
     // Hand-painted flipbooks (gfx/fxbook): baked at the exact size and drawn 1:1, never scaled, so they stay as crisp
-    // as the sprites. Explosions come out 1.3x the hit radius (Tollan's effects dwarf the characters).
+    // as the sprites. Explosions come out 1.5x the hit radius (owner 27.10.: Tollan's still look a notch more unfair).
     for (const p of run.particles) {
-      if ((p.kind !== "boom" && p.kind !== "fx") || !r.onScreen(p.x, p.y, p.size * 1.4 + 20)) continue;
-      const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.3) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
+      if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
+      const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.5) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }

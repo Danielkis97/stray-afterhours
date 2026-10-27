@@ -123,16 +123,21 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
   const k = heavy ? 1.6 : 1;
   // Hand-painted flipbook (gfx/fxbook) at this spot: book, ramp, radius, lifetime, optional slash direction.
   const F = (book: string, pal: string, rr: number, life: number, q: Partial<Particle> = {}) => P({ kind: "fx", text: book, el: pal, size: rr, life, max: life, ...q });
-  const R = r * (heavy ? 1.25 : 1);
+  // Drawn well past the hit radius (owner 27.10.: "a notch more unfair than Tollan"); heavy hits bigger still.
+  const R = r * (heavy ? 1.6 : 1.3);
+  const decal = (kind: string, rr: number) => P({ kind: "fx", text: "scorch", el: kind, size: rr, life: 2.6, max: 2.6, y: y + 3 });
   switch (fx) {
     case "fire":
       F("blast", "fire", R * 1.1, 0.55);
+      decal("fire", R * 0.9);
+      if (heavy) { F("ring", "#ffd25c", R * 2, 0.45); for (let i = 0; i < 5; i++) { const a = Math.random() * Math.PI * 2, d = R * (0.6 + Math.random() * 0.5); F("blast", "fire", R * 0.35, 0.45, { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7 }); } }
       F("ring", "fire", R * 1.5, 0.35);
       radial(8 * k, 120 + r * 2, { kind: "ember", size: 2, life: 0.45, max: 0.45, color: "#ffd25c" });
       for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, kind: "ember", size: 2, life: 0.8, max: 0.8, color: Math.random() < 0.5 ? "#ffd25c" : color });
       break;
     case "ice":
       F("shatter", "frost", R, 0.6);
+      decal("frost", R * 0.7);
       F("ring", "frost", R * 1.3, 0.35);
       for (let i = 0; i < 2; i++) F("puff", "#d8f6ff", 4 + Math.random() * 3, 0.8, { x: x + (Math.random() - 0.5) * r * 1.6, y: y + r * 0.3, vy: -8 });
       radial(8 * k, 120 + r * 2, { kind: "shard", size: 2, life: 0.6, max: 0.6, color: "#e8faff", grav: 380 }, 80);
@@ -148,12 +153,14 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
     }
     case "toxic":
       F("splash", "toxic", R, 0.8);
+      decal("toxic", R * 0.8);
       for (let i = 0; i < 2; i++) F("puff", "#5aa83a", 4 + Math.random() * 3, 1, { x: x + (Math.random() - 0.5) * r * 1.4, y: y - r * 0.3, vy: -12 });
       for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -15 - Math.random() * 30, kind: "glow", color: i % 3 ? color : "#e8ff9a", size: 1, life: 0.9, max: 0.9 });
       break;
     case "blunt":
       F("spark", "none", R * 0.7, 0.22);
       F("dust", "dust", R, 0.7, { y: y + 4 });
+      decal("dust", R * 0.7);
       F("ring", "dust", R * 1.5, 0.4);
       radial(6 * k, 90 + r * 2, { kind: "shard", color: "#6a5a4a", size: 2, life: 0.8, max: 0.8, grav: 420 }, 120);
       break;

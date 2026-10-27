@@ -1080,6 +1080,12 @@ export class Run {
     }
     this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: col, size: r, kind: "ring" });
     this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: col, size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
+    // A scorch mark stays on the street, and big blasts throw a second ring and burning chunks (owner 27.10.).
+    this.particles.push({ x, y: y + 3, vx: 0, vy: 0, life: 3, max: 3, color: "#2a1a14", size: r * 1.1, kind: "fx", text: "scorch", el: el === "toxic" ? "toxic" : el === "frost" ? "frost" : "fire" });
+    if (r >= 30 && this.particles.length < 800) {
+      this.particles.push({ x, y, vx: 0, vy: 0, life: 0.55, max: 0.55, color: "#ffd25c", size: r * 2.2, kind: "ring" });
+      for (let i = 0; i < 4; i++) { const a = Math.random() * Math.PI * 2, d = r * (0.7 + Math.random() * 0.5); this.particles.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, vx: 0, vy: 0, life: 0.45, max: 0.45, color: col, size: r * 0.3, kind: "fx", text: "blast", el: el === "frost" ? "frost" : el === "toxic" ? "toxic" : el === "volt" ? "volt" : "fire" }); }
+    }
     // Painted smoke puffs (gfx/fxbook) drift up from the blast.
     for (let i = 0; i < (r >= 30 ? 3 : 2); i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y - r * 0.3 + (Math.random() - 0.5) * r * 0.5, vx: (Math.random() - 0.5) * 16, vy: -14 - Math.random() * 14, life: 0.9 + Math.random() * 0.3, max: 1.2, color: "#5a5468", size: 5 + Math.random() * Math.min(10, r * 0.25), kind: "fx", text: "smoke", el: el === "frost" ? "frost" : el === "toxic" ? "toxic" : el === "volt" ? "volt" : "fire" });
     this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
