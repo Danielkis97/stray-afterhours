@@ -214,7 +214,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 }
 @media (max-width: 640px) {
   .hud-score .digits span { font-size: 18px; width: 12px; }
-  .hud-wave { top: 120px; min-width: 0; padding: 4px 10px; } .hud-wave .title { font-size: 17px; }
+  .hud-wave { top: 124px; left: 14px; transform: none; min-width: 0; padding: 3px 10px 5px; } .hud-wave .title { font-size: 16px; }
+  .hud-wave .sub { font-size: 10px; } .hud-wave .district { font-size: 9px; letter-spacing: .14em; } .hud-wave .aff img { width: 16px; height: 16px; }
   .hud-map { top: 12px; } .objectives { display: none; }
   .bar.hp { width: 110px; }
   .card { width: 100%; min-height: 0; }
@@ -354,7 +355,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .ult-cut.boss.play .bar { animation: cutbars 2.6s ease forwards; }
 .ult-cut.boss.play .band { animation: cutbandR 2.6s cubic-bezier(.2, .9, .2, 1) forwards; }
 @keyframes cutbandR { 0% { transform: skewY(6deg) translateX(110%); } 10% { transform: skewY(6deg) translateX(-3%); } 16% { transform: skewY(6deg) translateX(0); } 84% { transform: skewY(6deg) translateX(-4%); opacity: 1; } 100% { transform: skewY(6deg) translateX(-120%); opacity: 0; } }
-@media (max-width: 760px) { .ult-cut .band { height: 96px; padding-left: 8%; } .ult-cut img { height: 140px; margin-top: -40px; } .ult-cut b { font-size: 42px; } }
+@media (max-width: 760px) { .ult-cut .band { height: 96px; padding-left: 8%; gap: 10px; } .ult-cut img { height: 140px; margin-top: -40px; } .ult-cut b { font-size: 40px; } .ult-cut small { font-size: 9px; letter-spacing: .22em; white-space: nowrap; } .ult-cut .txt { max-width: 62vw; } }
 .ult-card, .boss-card { position: absolute; left: 0; right: 0; top: 30%; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 3px 0 #000, 0 0 24px #000; }
 .ult-card { --ult: #fff; }
 .ult-card.play, .boss-card.play { animation: namecard 1.8s cubic-bezier(.2, .9, .2, 1) forwards; }
@@ -385,8 +386,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @media (max-width: 640px) {
   .toast { font-size: 14px; }
   .toast.big { font-size: 20px; }
-  .toasts { top: 200px; width: 92vw; }
-  .combo { top: 230px; left: 12px; }
+  .toasts { top: 214px; width: 92vw; }
+  .combo { top: 168px; left: auto; right: 14px; justify-items: end; }
   .combo b { font-size: 24px; }
   .ult-card b, .boss-card b { font-size: 40px; }
 }
