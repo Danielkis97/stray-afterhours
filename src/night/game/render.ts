@@ -8,6 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
+import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch } from "../gfx/fun";
 import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -72,6 +73,10 @@ const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
 type Drawable = { y: number; draw: () => void };
 type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
 
+function hueHex(h: number) {
+  const f = (n: number) => { const k = (n + h / 30) % 12, v = 0.65 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, "0"); };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
 export class RunView {
   lowFx = false; // set by the frame loop on slow devices
   private buckets = new Map<number, Prop[]>();
@@ -268,16 +273,37 @@ export class RunView {
 
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
     for (const p of run.particles) {
-      if (p.kind !== "fx" || p.text !== "scorch" || !r.onScreen(p.x, p.y, p.size + 10)) continue;
-      const img = scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
+      if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat") || !r.onScreen(p.x, p.y, p.size + 10)) continue;
+      const img = p.text === "splat" ? splat(p.size) : scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
       c.globalAlpha = Math.min(0.85, (p.life / p.max) * 1.6);
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
     c.globalAlpha = 1;
+    // Disco Ball active: a flashing dance floor under the player.
+    const disco = run.skills.find((q) => q.id === "neonbeam" && q.data[0] > 0);
+    if (disco) {
+      const cols = ["#ff5ab8", "#5ad8ff", "#ffe08a", "#8cf05a", "#c39bff"], T = 8, n = disco.evo ? 6 : 4, beat = Math.floor(this.t * 6);
+      for (let gy = -n; gy < n; gy++) for (let gx = -n; gx < n; gx++) {
+        if (Math.hypot(gx + 0.5, (gy + 0.5) * 1.6) > n) continue;
+        c.globalAlpha = 0.35; c.fillStyle = cols[Math.abs(gx * 7 + gy * 3 + beat) % cols.length];
+        c.fillRect(X(run.px + gx * T) + 1, Y(run.py + gy * T * 0.6) + 1, T - 2, Math.round(T * 0.6) - 1);
+      }
+      c.globalAlpha = 1;
+    }
     for (const z of run.zones) {
       if (!r.onScreen(z.x, z.y, z.r)) continue;
       const fade = Math.min(1, (z.life - z.t) * 2, z.t * 6);
+      if (z.bare) continue;
       const col = z.kind === "fire" || z.kind === "lava" ? (z.evo ? "#ff4fd8" : "#ff6a2a") : z.kind === "frost" ? "#7ad8ff" : z.kind === "cage" ? "#ffd25c" : "#6ad83a";
+      if (z.kind === "glitter") {
+        // Glitter on the street (gfx/fun): a sheen of flakes, a few of them catching the light at any moment.
+        const img = glitterPatch(z.r);
+        c.globalAlpha = 0.9 * fade; c.drawImage(img, X(z.x - img.width / 2), Y(z.y - img.height / 2));
+        c.globalAlpha = fade;
+        for (let i = 0; i < 5; i++) { const ph = (this.t * 3 + i * 1.7) % 3; if (ph > 1) continue; const gx = X(z.x + Math.sin(i * 12.9) * z.r * 0.7), gy = Y(z.y + Math.cos(i * 7.3) * z.r * 0.4); c.fillStyle = "#ffffff"; c.fillRect(gx, gy - 1, 1, 3); c.fillRect(gx - 1, gy, 3, 1); }
+        c.globalAlpha = 1;
+        continue;
+      }
       if (z.kind === "cream") {
         // Slippery pie cream: a pale puddle with a few cherries.
         c.globalAlpha = 0.75 * fade; c.fillStyle = "#f6ece4"; ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.55);
@@ -381,6 +407,8 @@ export class RunView {
           c.fillStyle = z.evo ? (i % 2 ? "#ff4fd8" : "#ffd0f4") : i % 2 ? "#ffb03a" : "#fff0a0";
           c.fillRect(X(z.x + Math.sin(seedBase + i * 2.1 + ph * 3) * z.r * 0.6), Y(z.y - 6 - ph * 34), 1, 1 + (i % 2));
         }
+      } else if (z.bare) {
+        // Drawn as a decal elsewhere (pigeon splats).
       } else if (z.kind === "cloud" || z.kind === "acid") {
         const n = Math.max(2, Math.min(8, Math.round(z.r / 5)));
         c.globalAlpha = 0.55 * fade;
@@ -494,7 +522,32 @@ export class RunView {
 
     // Projectiles and orbiters above the world.
     for (const s of run.shots) {
-      if (!r.onScreen(s.x, s.y, 40)) continue;
+      if (!r.onScreen(s.x, s.y, 80)) continue;
+      // Street-junk skills (gfx/fun): pigeons with their shadow on the street, falling splats, glitter grenades,
+      // and grandma's slipper spinning through the crowd (green and stinking when evolved).
+      if (s.kind === "pigeon") {
+        const img = pigeon(Math.floor(s.t * 14));
+        c.fillStyle = "#0005"; c.fillRect(X(s.x) - 5, Y(s.ty ?? s.y + 58) - 1, 10, 2);
+        c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -12, -10); c.restore();
+        continue;
+      }
+      if (s.kind === "poop" || s.kind === "glitter") {
+        const k = Math.min(1, s.t / (s.flight ?? 1)), arc = s.kind === "glitter" ? Math.sin(k * Math.PI) * 36 : 0;
+        const img = s.kind === "poop" ? dropping() : glitterBomb(Math.floor(s.t * 12));
+        c.fillStyle = "#0006"; c.fillRect(X(s.x) - 2, Y(s.kind === "poop" ? s.ty ?? s.y : s.y + 4), 5, 2);
+        if (s.kind === "glitter") { const g = rotated(img, "glitter" + (Math.floor(s.t * 12) & 1), s.t * 9); c.drawImage(g, X(s.x) - g.width / 2, Y(s.y - arc) - g.height / 2); }
+        else c.drawImage(img, X(s.x) - 2, Y(s.y) - 3);
+        if (s.kind === "glitter" && Math.random() < 0.5 && run.particles.length < 850) run.particles.push({ x: s.x, y: s.y - arc, vx: (Math.random() - 0.5) * 20, vy: 10, life: 0.4, max: 0.4, color: ["#ff5ab8", "#ffe08a", "#5ad8ff"][Math.floor(Math.random() * 3)], size: 1, kind: "glow" });
+        continue;
+      }
+      if (s.kind === "frisbee" && !s.hostile) {
+        const img = rotated(slipper(!!s.evo), s.evo ? "slipS" : "slip", s.t * 13);
+        const grow = 1.4 + (s.bounce ? Math.min(6, s.bounce) * 0.08 : 0);
+        c.fillStyle = "#0006"; c.fillRect(X(s.x) - 5, Y(s.y + 8), 10, 2);
+        c.drawImage(img, X(s.x) - (img.width * grow) / 2, Y(s.y) - (img.height * grow) / 2, img.width * grow, img.height * grow);
+        if (s.evo && Math.random() < 0.6 && run.particles.length < 850) run.particles.push({ x: s.x + (Math.random() - 0.5) * 8, y: s.y - 4, vx: (Math.random() - 0.5) * 10, vy: -24, life: 0.6, max: 0.6, color: "#a8d85a", size: 1, kind: "glow" });
+        continue;
+      }
       if (s.kind === "dog") {
         const f = foeSprite("hound", false), img = f.frames[Math.floor(s.t * 12) % f.frames.length];
         c.save(); c.translate(X(s.x), Y(s.y + 8)); if (s.vx < 0) c.scale(-1, 1);
@@ -583,6 +636,17 @@ export class RunView {
       c.restore();
     }
     for (const sk of run.skills) {
+      if (sk.id === "neonbeam" && sk.data[0] > 0 && this.showPlayer) {
+        // The disco ball hangs over the player while the lasers sweep, turning (gfx/fun).
+        const img = discoBall(Math.floor(this.t * 10));
+        c.drawImage(img, X(run.px) - 11, Y(run.py - 40) - 16 + Math.round(Math.sin(this.t * 4)));
+      }
+      if (sk.id === "spraycan" && sk.evo) for (let i = 0; i < 6; i++) {
+        // Operation Breadcrumb: the flock circling overhead.
+        const a = this.t * 1.6 + (i / 6) * Math.PI * 2, bx = run.px + Math.cos(a) * 60, by = run.py - 70 + Math.sin(a) * 18;
+        const img = pigeon(Math.floor(this.t * 14) + i);
+        c.save(); c.translate(X(bx), Y(by)); if (-Math.sin(a) < 0) c.scale(-1, 1); c.drawImage(img, -12, -10); c.restore();
+      }
       if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) this.globe(sk.data[i], sk.data[i + 1], Math.round(4 + sk.level * 0.6 + (sk.evo ? 2 : 0)));
       if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
       if (sk.level >= 7 && this.showPlayer) {
@@ -621,7 +685,14 @@ export class RunView {
       }
       if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); this.globe(sk.data[i], sk.data[i + 1], 10); }
       if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
-      if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
+      // E-Scooter Gang: scooters riding their ring, facing the way they roll, headlight on, a spark at the back wheel.
+      if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) {
+        const sx = sk.data[i], sy = sk.data[i + 1], dir = Math.sin(Math.atan2((sy - run.py) / 18, (sx - run.px) / 38)) > 0 ? -1 : 1;
+        const img = scooter(Math.floor(this.t * 14));
+        c.fillStyle = "#0006"; c.fillRect(X(sx) - 8, Y(sy) + 1, 16, 2);
+        c.save(); c.translate(X(sx), Y(sy)); if (dir < 0) c.scale(-1, 1); c.drawImage(img, -11, -21); c.restore();
+        if (Math.random() < 0.3 && run.particles.length < 850) run.particles.push({ x: sx - dir * 8, y: sy - 1, vx: -dir * 30, vy: -10, life: 0.25, max: 0.25, color: "#c39bff", size: 1, kind: "spark" });
+      }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         const rad = sk.data[0];
         c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
@@ -657,7 +728,7 @@ export class RunView {
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
-    for (const s of run.shots) if (lights.length < 260 && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    for (const s of run.shots) if (lights.length < 260 && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
     for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
     for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
@@ -690,7 +761,7 @@ export class RunView {
     // Hand-painted flipbooks (gfx/fxbook): baked at the exact size and drawn 1:1, never scaled, so they stay as crisp
     // as the sprites. Explosions come out 1.5x the hit radius (owner 27.10.: Tollan's still look a notch more unfair).
     for (const p of run.particles) {
-      if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
+      if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || p.text === "splat" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
       const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.5) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
@@ -768,6 +839,20 @@ export class RunView {
     c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
+      if (b.cable && b.pts.length === 2) {
+        // Charger Whip: the cable snaps out in a sagging curve that ripples, with the plug at the end (gfx/fun).
+        const [p0, p1] = b.pts, len = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1, nx = -(p1.y - p0.y) / len, ny = (p1.x - p0.x) / len;
+        const steps = Math.max(8, Math.round(len / 2)), reach = Math.min(1, (1 - a) * 4);
+        c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 2);
+        for (let k = 0; k <= steps * reach; k++) {
+          const t = k / steps, wave = Math.sin(t * Math.PI) * (10 * a) * Math.sin(t * 9 - this.t * 40);
+          const qx = X(p0.x + (p1.x - p0.x) * t + nx * wave), qy = Y(p0.y + (p1.y - p0.y) * t + ny * wave);
+          c.fillStyle = "#14111f"; c.fillRect(qx - 1, qy - 1, 4, 4); c.fillStyle = "#a8acc0"; c.fillRect(qx, qy + 1, 2, 1); c.fillStyle = "#ffffff"; c.fillRect(qx, qy, 2, 1);
+        }
+        if (reach >= 1) { const pl = plug(); c.drawImage(pl, X(p1.x) - 4, Y(p1.y) - 2); }
+        c.globalCompositeOperation = "lighter";
+        continue;
+      }
       // Jagged beams are re-zigzagged every frame so lightning crackles.
       const pts: { x: number; y: number }[] = [];
       if (b.jag) {
@@ -778,7 +863,8 @@ export class RunView {
         }
         pts.push(b.pts[b.pts.length - 1]);
       } else pts.push(...b.pts);
-      const color = b.rainbow ? `hsl(${(this.t * 360 + b.width * 40) % 360} 100% 65%)` : b.color;
+      // Rainbow beams cycle the hue; kept as hex because the laser glow appends an alpha suffix to the colour.
+      const color = b.rainbow ? hueHex((this.t * 360 + b.width * 40) % 360) : b.color;
       if (!b.jag && b.width >= 4 && pts.length === 2) { this.laser(pts[0], pts[1], b.width, color, a); continue; }
       c.lineCap = "round";
       c.lineJoin = "round";
@@ -794,7 +880,7 @@ export class RunView {
       c.stroke();
     }
     c.globalAlpha = 1;
-    if (!this.lowFx) for (const s of run.shots) if (!s.flight && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
+    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {

@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.31.0";
+export const CONTENT_VERSION = "ns-0.32.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -310,6 +310,7 @@ export class Run {
     if (i > 0 && i % 5 === 0) { if (this.boss) this.exfilPending = true; else this.spawnExfil(); }
   }
   exfilPending = false;
+  private slapT = -9; // SLAP! text at most every half second
   spawnExfil() {
     const p = this.spawnPoint(-150);
     this.exfil = { x: p.x, y: p.y, left: EXFIL_WINDOW, channel: 0 };
@@ -1314,6 +1315,17 @@ export class Run {
         if (s.life <= 0) { this.shotBoom(s); continue; }
         if (s.flare && this.particles.length < 850) this.particles.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, vx: (Math.random() - 0.5) * 20, vy: -15, life: 0.3, max: 0.3, color: Math.random() < 0.4 ? "#ffffff" : s.flare, size: 2, kind: "ember" });
       }
+      if (s.kind === "pigeon") {
+        // Pigeon Air Force: fly straight over the target, bob a little, and drop payloads while over the crowd.
+        s.x += s.vx * dt; s.y += Math.sin(s.t * 9) * 8 * dt;
+        s.turn = (s.turn ?? 0) - dt;
+        if ((s.bounce ?? 0) > 0 && s.turn <= 0 && Math.abs(s.x - s.tx!) < 80) {
+          s.turn = 0.13; s.bounce = (s.bounce ?? 0) - 1;
+          const lx = s.x + this.rng.range(-10, 10), ly = s.ty! + this.rng.range(-14, 14);
+          this.shots.push({ kind: "poop", x: s.x, y: s.y, vx: 0, vy: 0, r: 3, damage: s.damage, el: "toxic", life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: s.x, sy: s.y, tx: lx, ty: ly, flight: 0.32, lv: s.lv, src: s.src });
+        }
+        continue;
+      }
       if (s.flight !== undefined) {
         // Lobbed: travel along an arc to (tx, ty), resolve on landing.
         const k = Math.min(1, s.t / s.flight);
@@ -1476,6 +1488,13 @@ export class Run {
     });
     if (s.kind === "shard") this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#9ae8ff", size: s.evo ? 14 : 8, kind: "boom", el: "frost" });
     if (s.kind === "bolt" && (s.bounce ?? 0) >= 4) this.particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#c39bff", size: s.evo ? 14 : 8, kind: "boom", el: "volt" });
+    // Grandma's Slipper: about one hit in five is a proper SLAP that stuns.
+    if (s.kind === "frisbee" && this.rng.chance(0.2)) {
+      e.stun = Math.max(e.stun, e.def.boss ? 0.12 : 0.55);
+      this.sound?.play("slap");
+      if (this.particles.length < 820 && this.time - this.slapT > 0.5) { this.slapT = this.time; this.particles.push({ x: e.x, y: e.y - e.r * 2 - 6, vx: 0, vy: -26, life: 0.7, max: 0.7, color: "#ffe8f2", size: 1, kind: "text", text: "SLAP!", big: true }); }
+      this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#ffe8f2", size: 12, kind: "fx", text: "spark", el: "#ff8ab4" });
+    }
     if (s.kind === "frisbee" && s.evo) {
       const n = this.nearest(e.x, e.y, 140, s.hit, false);
       if (n) { const dx = n.x - s.x, dy = n.y - n.r - s.y, l = Math.hypot(dx, dy) || 1; s.vx = (dx / l) * 280; s.vy = (dy / l) * 280; }
@@ -1539,6 +1558,22 @@ export class Run {
     } else if (s.kind === "bomb") {
       this.explode(x, y, 30 * this.stats.area, s.damage, "toxic", false);
       this.zones.push({ kind: "acid", x, y, r: 22 * this.stats.area, dps: s.damage * 0.18, el: "toxic", t: 0, life: 3 * this.stats.duration, tick: 0, hostile: false });
+    } else if (s.kind === "poop") {
+      // A toxic splat: a small poison puddle with the white splat painted on top, and now and then a PLOP.
+      const r = (12 + (s.lv ?? 1)) * this.stats.area;
+      this.zones.push({ kind: "acid", x, y, r, dps: s.damage, el: "toxic", t: 0, life: 2.2 * this.stats.duration, tick: 0, hostile: false, bare: true });
+      this.particles.push({ x, y: y + 1, vx: 0, vy: 0, life: 2.4, max: 2.4, color: "#f4f4ec", size: r, kind: "fx", text: "splat", el: "#f4f4ec" });
+      this.burst(x, y - 2, "#f4f4ec", 4, 50, "spark");
+      if (Math.random() < 0.18 && this.particles.length < 800) this.particles.push({ x, y: y - 14, vx: 0, vy: -22, life: 0.7, max: 0.7, color: "#f4f4ec", size: 1, kind: "text", text: "PLOP!", big: false });
+      this.sound?.play("pop");
+    } else if (s.kind === "glitter") {
+      // Glitter Bomb: a pink blast, confetti everywhere, and everything caught is glittered (+25% damage taken).
+      const R = 30 * this.stats.area;
+      this.explode(x, y, R, s.damage, "toxic", false);
+      impact(this, x, y - 4, R * 0.7, "confetti", !!s.evo);
+      this.eachEnemyNear(x, y, R + 10, (e) => { if (Math.hypot(e.x - x, e.y - y) < R + e.r) e.mark = this.time; });
+      this.zones.push({ kind: "glitter", x, y, r: 24 * this.stats.area, dps: s.damage * 0.18, el: "toxic", t: 0, life: 3.4 * this.stats.duration, tick: 0, hostile: false });
+      if (Math.random() < 0.3 && this.particles.length < 800) this.particles.push({ x, y: y - 26, vx: 0, vy: -20, life: 0.9, max: 0.9, color: "#ff9ad8", size: 1, kind: "text", text: "GLITTER!", big: true });
     } else if (s.kind === "bomblet") {
       this.explode(x, y, 16 * this.stats.area, s.damage, "fire", false);
     } else if (s.kind === "pie") {

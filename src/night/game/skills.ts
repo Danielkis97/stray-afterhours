@@ -1446,9 +1446,12 @@ export function updateSkills(run: Run, dt: number) {
         const first = run.nearest(px, py, 200);
         if (!first) { s.cd = 0.15; break; }
         s.cd = def.cooldown * st.haste;
-        run.sound?.play("zap");
+        run.sound?.play("slap"); run.sound?.play("zap");
         const jumps = 2 + s.level + st.multi;
+        // Charger Whip: the first hop is the cable itself lashing out; the shock then arcs from enemy to enemy.
+        let lash = true;
         const chain = (from: { x: number; y: number }, start: Enemy, left: number, seen: Set<number>) => {
+          if (lash) { lash = false; run.beams.push({ pts: [{ x: from.x, y: from.y - 12 }, { x: start.x, y: start.y - start.r }], life: 0.4, max: 0.4, color: "#f0f0f6", width: 2, cable: true }); from = { x: start.x, y: start.y - start.r }; }
           let cur: Enemy | null = start, pts = [{ x: from.x, y: from.y }];
           while (cur && left-- > 0) {
             seen.add(cur.id);
@@ -1476,8 +1479,9 @@ export function updateSkills(run: Run, dt: number) {
           const len = 150 * st.area;
           for (let b = 0; b < beams; b++) {
             const a = s.data[1] + (b * Math.PI * 2) / beams;
-            const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
-            run.beams.push({ pts: [{ x: px, y: py }, { x: ex, y: ey }], life: dt * 1.5, max: dt * 1.5, color: "#ff4fd8", width: 3 + s.level * 1.2 + (evo ? 3 : 0), rainbow: evo });
+            // Disco Ball: the lasers come down from the ball hanging over you, every beam its own colour.
+            const bx = px, by = py - 40, ex = px + Math.cos(a) * len, ey = py + 12 + Math.sin(a) * len;
+            run.beams.push({ pts: [{ x: bx, y: by }, { x: ex, y: ey }], life: dt * 1.5, max: dt * 1.5, color: ["#ff4fd8", "#5ad8ff", "#ffe08a"][b % 3], width: 2 + s.level * 0.8 + (evo ? 2 : 0), rainbow: true });
             if (Math.random() < 0.5) run.particles.push({ x: ex, y: ey, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.3, max: 0.3, color: evo ? `hsl(${Math.random() * 360} 100% 70%)` : "#ff9ae8", size: 2, kind: "spark" });
             if (s.data[3] <= 0) {
               run.eachEnemyNear((px + ex) / 2, (py + ey) / 2, len / 2 + 20, (e) => {
@@ -1485,7 +1489,8 @@ export function updateSkills(run: Run, dt: number) {
                 const along = rx * ux + ry * uy;
                 if (along < 0 || along > len) return;
                 if (Math.abs(rx * uy - ry * ux) > e.r + 5) return;
-                run.dealDamage(e, dmg, "volt", { noCrit: false, quiet: false });
+                run.dealDamage(e, dmg, "volt", { noCrit: false, quiet: false, stun: 0.22 });
+                if (Math.random() < 0.08 && run.particles.length < 800) run.particles.push({ x: e.x, y: e.y - e.r * 2 - 4, vx: (Math.random() - 0.5) * 20, vy: -30, life: 0.8, max: 0.8, color: ["#ff5ab8", "#5ad8ff", "#ffe08a"][Math.floor(Math.random() * 3)], size: 1, kind: "text", text: "♪", big: false });
               });
               run.smash(ex, ey, 8);
             }
@@ -1503,6 +1508,8 @@ export function updateSkills(run: Run, dt: number) {
         s.data[1] = Math.atan2(t.y, t.x) - (evo ? 0 : 0.95);
         s.data[3] = 0;
         run.sound?.play("zap");
+        // Saturday Night Fever: the whole street around you starts dancing.
+        if (evo) run.eachEnemyNear(px, py, 160, (e) => { e.stun = Math.max(e.stun, e.def.boss ? 0.15 : 0.6); });
         break;
       }
       case "drones": {
@@ -1512,14 +1519,17 @@ export function updateSkills(run: Run, dt: number) {
         if (fire) s.cd = def.cooldown * st.haste;
         const pos: { x: number; y: number }[] = [];
         for (let i = 0; i < n; i++) {
-          const a = s.t * 1.4 + (i / n) * Math.PI * 2;
-          const dx = run.px + Math.cos(a) * 30, dy = run.py - 30 + Math.sin(a) * 12;
+          // E-Scooter Gang: they ride a ring on the street around you instead of hovering.
+          const a = s.t * 1.7 + (i / n) * Math.PI * 2;
+          const dx = run.px + Math.cos(a) * 38 * st.area, dy = run.py + Math.sin(a) * 18 * st.area;
           s.data.push(dx, dy);
           pos.push({ x: dx, y: dy });
           if (!fire) continue;
+          // Ram whatever stands in the way.
+          run.eachEnemyNear(dx, dy, 14, (o) => { if (Math.hypot(o.x - dx, o.y - dy) < o.r + 7) run.dealDamage(o, dmg * 0.6, null, { knock: 160, kx: Math.cos(a), ky: Math.sin(a) }); });
           const e = run.nearest(dx, dy, 90 * st.area);
           if (!e) continue;
-          run.beams.push({ pts: [{ x: dx, y: dy }, { x: e.x, y: e.y - e.r }], life: 0.14, max: 0.14, color: ELEMENT_COLOR.volt, width: 1 + s.level * 0.3, jag: 3 + s.level });
+          run.beams.push({ pts: [{ x: dx, y: dy - 12 }, { x: e.x, y: e.y - e.r }], life: 0.14, max: 0.14, color: ELEMENT_COLOR.volt, width: 1 + s.level * 0.3, jag: 3 + s.level });
           run.dealDamage(e, dmg, "volt", { knock: 10, kx: 0, ky: 0 });
         }
         if (fire && pos.length) run.sound?.play("zap");
@@ -1537,16 +1547,28 @@ export function updateSkills(run: Run, dt: number) {
         break;
       }
       case "spraycan": {
+        // Pigeon Air Force (owner 27.10.: street-junk skills): pigeons cross over the crowd and drop toxic splats.
+        if (evo) {
+          // Operation Breadcrumb: a flock circles overhead and bombs whatever is near.
+          if (s.cd > 0) break;
+          s.cd = 0.3 * st.haste;
+          const e = run.randomNear(px, py, 170);
+          if (!e) break;
+          const a = s.t * 1.6 + run.rng.range(0, Math.PI * 2);
+          run.shots.push({ kind: "poop", x: run.px + Math.cos(a) * 60, y: run.py - 70 + Math.sin(a) * 18, vx: 0, vy: 0, r: 3, damage: dmg, el: "toxic", life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: run.px + Math.cos(a) * 60, sy: run.py - 70 + Math.sin(a) * 18, tx: e.x + run.rng.range(-8, 8), ty: e.y + run.rng.range(-6, 6), flight: 0.4, lv: s.level });
+          if (run.rng.chance(0.15)) run.sound?.play("coo");
+          break;
+        }
         if (s.cd > 0) break;
-        const target = run.nearest(px, py, 120);
+        const target = run.nearest(px, py, 230);
+        if (!target) { s.cd = 0.2; break; }
         s.cd = def.cooldown * st.haste;
-        const dirs = evo ? 6 : 1;
-        const t = target ? toward(run, target) : { x: run.aimX || run.face, y: run.aimY };
-        const base = Math.atan2(t.y, t.x);
-        for (let i = 0; i < dirs; i++) {
-          const a = base + (i * Math.PI * 2) / dirs;
-          const d = 26 * st.area;
-          run.zones.push({ kind: "cloud", x: run.px + Math.cos(a) * d, y: run.py - 4 + Math.sin(a) * d * 0.8, r: 18 * st.area, dps: dmg, el: "toxic", t: 0, life: 1.2 * st.duration, tick: 0.05, hostile: false });
+        run.sound?.play("coo");
+        const n = 1 + Math.floor(s.level / 2) + st.multi;
+        for (let i = 0; i < n; i++) {
+          const e = i === 0 ? target : run.randomNear(px, py, 210) ?? target;
+          const dir = run.rng.chance(0.5) ? 1 : -1, sp = 190 + run.rng.range(0, 40);
+          run.shots.push({ kind: "pigeon", x: e.x - dir * 240, y: e.y - 58 - i * 7, vx: dir * sp, vy: 0, r: 6, damage: dmg, el: "toxic", life: 2.6, pierce: 999, hit: new Set(), hostile: false, t: run.rng.range(0, 1), tx: e.x, ty: e.y, bounce: 2 + Math.floor(s.level / 2), turn: 0, lv: s.level });
         }
         break;
       }
@@ -1556,7 +1578,7 @@ export function updateSkills(run: Run, dt: number) {
           s.cd = 0.55 * st.haste;
           const e = run.randomNear(px, py, 180);
           const tx = e ? e.x : px + run.rng.range(-150, 150), ty = e ? e.y : py + run.rng.range(-110, 110);
-          run.shots.push({ kind: "bomb", x: tx, y: ty - 160, vx: 0, vy: 0, r: 5, damage: dmg, el: "toxic", life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: tx, sy: ty - 160, tx, ty, flight: 0.5 });
+          run.shots.push({ kind: "glitter", x: tx, y: ty - 160, vx: 0, vy: 0, r: 5, damage: dmg, el: "toxic", life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, sx: tx, sy: ty - 160, tx, ty, flight: 0.5, evo: true });
           break;
         }
         if (s.cd > 0) break;
@@ -1566,7 +1588,7 @@ export function updateSkills(run: Run, dt: number) {
         for (let i = 0; i < count; i++) {
           const e = run.randomNear(px, py, 200);
           const tx = e ? e.x : px + run.rng.range(-100, 100), ty = e ? e.y : py + run.rng.range(-70, 70);
-          lob(run, "bomb", tx, ty, dmg, 0.6 + i * 0.1, 6);
+          lob(run, "glitter", tx, ty, dmg, 0.6 + i * 0.1, 6);
         }
         break;
       }

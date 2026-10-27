@@ -1,3 +1,4 @@
+import { discoBall, scooter, pigeon, glitterBomb, slipper } from "./fun";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
 
@@ -12,10 +13,30 @@ function done(p: Pix, key: string) {
 }
 
 // 24x24 pixel icons for skills (0-12), passives (20-31) and elements.
+// Street-junk skills (owner 27.10.) use their in-game sprites as icons, centred on the 24 px tile.
+const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
+  8: () => [discoBall(1), 1, -4],
+  9: () => [scooter(0), 1, 1],
+  10: () => [pigeon(0), 0, 2],
+  11: () => [glitterBomb(1), 5, 4],
+  12: () => [slipper(), 0, 5],
+};
 export function icon(index: number): string {
   const key = `i${index}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const fun = FUN_ICONS[index];
+  if (fun) {
+    const [img, x, y] = fun(), cv = document.createElement("canvas");
+    cv.width = cv.height = 24;
+    const c = cv.getContext("2d")!;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, x, y);
+    if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
+    const url = cv.toDataURL();
+    cache.set(key, url);
+    return url;
+  }
   const p = new Pix(24, 24);
   switch (index) {
     case 0: // snapshot: camera with flash
@@ -40,8 +61,10 @@ export function icon(index: number): string {
     case 6: // snowglobe
       p.ball(12, 11, 8, 8, "#b8e8ff", "#ffffff", "#6ab0d8"); p.rect(6, 18, 12, 4, "#8a5a3a"); p.hline(6, 18, 12, "#b07a50");
       p.set(9, 8, "#ffffff"); p.set(14, 12, "#ffffff"); p.set(11, 14, "#ffffff"); break;
-    case 7: // live wire
-      p.poly([[14, 1], [5, 13], [11, 13], [8, 23], [19, 9], [13, 9], [17, 1]], "#c39bff"); p.poly([[14, 3], [7, 12], [12, 12], [10, 19], [17, 10], [12, 10]], "#f0e0ff"); break;
+    case 7: // charger whip: a coiled white cable, a plug and a spark
+      for (let i = 0; i < 26; i++) { const t = i / 25, x = 3 + t * 15 + Math.sin(t * 9) * 3, y = 20 - t * 14 + Math.cos(t * 9) * 2; p.set(x, y, "#f0f0f6"); p.set(x + 1, y + 1, "#a8acc0"); }
+      p.rect(16, 3, 5, 3, "#f0f0f6"); p.rect(21, 3, 2, 3, "#a8acc0");
+      p.poly([[20, 9], [17, 14], [20, 14], [18, 20], [23, 12], [20, 12], [22, 9]], "#c39bff"); p.line(20, 10, 19, 17, "#f0e0ff"); break;
     case 8: // neon beam
       p.line(2, 21, 21, 2, "#ff4fd8", 5); p.line(2, 21, 21, 2, "#ffd0f4", 2); p.disc(3, 20, 3, "#ffffff"); break;
     case 9: // tesla drone

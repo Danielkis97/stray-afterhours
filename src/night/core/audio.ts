@@ -1,7 +1,7 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
-  | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart";
-const GAP: Partial<Record<Cue, number>> = { shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
+  | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap";
+const GAP: Partial<Record<Cue, number>> = { coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5 };
 
 // Small cues that fire by the dozen in a big fight; past the budget they are dropped so the mix stays clean.
@@ -141,6 +141,10 @@ export class Sound {
       case "roar": this.tone(140 * r, 60, 0.6, 0.12, "sawtooth"); this.hiss(0.6, 0.12, 500); this.tone(95, 50, 0.6, 0.08, "square"); break;
       case "whoosh": this.hiss(0.25, 0.1, 1400); this.tone(200, 600, 0.2, 0.01, "sine"); break;
       case "bass": this.tone(60, 40, 0.4, 0.16, "sine"); this.tone(120 * r, 60, 0.2, 0.05, "square"); break;
+      // A pigeon's "rru-coo": two soft wobbling sine notes.
+      case "coo": this.tone(420 * r, 360, 0.12, 0.05, "sine"); this.tone(380 * r, 300, 0.22, 0.05, "sine", 0.13); break;
+      // A slipper slap: a sharp bright noise crack over a short thud.
+      case "slap": this.hiss(0.05, 0.18, 4200); this.tone(260 * r, 90, 0.06, 0.07, "square"); break;
       case "heart": this.tone(70, 45, 0.12, 0.09, "sine"); this.tone(62, 40, 0.12, 0.06, "sine", 0.2); break;
       case "howl": this.tone(400, 900, 0.35, 0.04, "sine"); this.tone(900, 500, 0.45, 0.04, "sine", 0.33); break;
       case "end": [294, 247, 196, 147].forEach((f, i) => this.tone(f, f * 0.85, 0.4, 0.05, "triangle", i * 0.1)); break;

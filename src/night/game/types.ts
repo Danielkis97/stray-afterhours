@@ -45,7 +45,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "wheel";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "wheel" | "pigeon" | "poop" | "glitter";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -70,7 +70,7 @@ export type Shot = {
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream" | "glitter";
   x: number; y: number; r: number;
   dps: number;
   el: El;
@@ -83,6 +83,7 @@ export type Zone = {
   caught?: number; // gravity wells: most enemies held at once
   mate?: Zone; // twin wells share a damaging tether
   nova?: boolean; // ascended wells end in a supernova
+  bare?: boolean; // drawn by something else (pigeon splats): no puffs of its own
   src?: string;
 };
 
@@ -115,7 +116,7 @@ export type Particle = {
   big?: boolean;
 };
 
-export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean };
+export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean; cable?: boolean };
 
 // An owned item instance. `id` is the instance uid (server-issued later); `defId` points to the shared definition.
 export type ItemState = "stash" | "equipped" | "runbag";
