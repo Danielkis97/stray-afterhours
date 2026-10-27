@@ -559,6 +559,8 @@ export class Run {
     // Flash at most every 0.12s so dense fights do not turn into white blobs.
     if (e.flash < -0.12) e.flash = 0.06;
     if (!opts.quiet) this.numberFor(e, dmg, crit ? "#ffd25c" : el ? ELEMENT_COLOR[el] : "#ffffff", crit);
+    // Crits flash a hit star on the body (gfx/fxbook), rate-limited by the particle budget.
+    if (crit && !opts.quiet && this.particles.length < 700) this.particles.push({ x: e.x + (Math.random() - 0.5) * e.r, y: e.y - e.r - (Math.random() * e.r * 0.6), vx: 0, vy: 0, life: 0.2, max: 0.2, color: "#ffd25c", size: Math.min(14, 6 + e.r * 0.4), kind: "fx", text: "spark", el: el === "frost" ? "frost" : el === "volt" ? "volt" : el === "toxic" ? "toxic" : "fire" });
     if (opts.knock && !e.def.structure && !e.def.boss) {
       const k = (opts.knock * this.stats.knock) / Math.sqrt(e.def.mass);
       e.vx += (opts.kx ?? 0) * k;
@@ -678,6 +680,8 @@ export class Run {
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
     // The body pops, flashes white and squashes flat before it fades (drawn by the renderer).
     if (!e.def.boss && !e.def.structure && this.particles.length < 880) this.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.38, max: 0.38, color: "#ffffff", size: e.face, kind: "corpse", text: e.kind, big: e.elite });
+    // A painted poof where it stood (gfx/fxbook), like the death puffs in Vampire Survivors.
+    if (!e.def.boss && !e.def.structure && this.particles.length < 760) this.particles.push({ x: e.x, y: e.y - e.r * 0.6, vx: 0, vy: -10, life: 0.45, max: 0.45, color: "#c8c0d8", size: Math.max(5, e.r * 0.9), kind: "fx", text: "puff", el: e.elite ? "#ffd25c" : "#b8b0c8" });
     if (this.stats.burnHeal && e.burnT > 0) this.burnHeal(1);
     const sp = this.skill("spraycan");
     if (sp?.evo && e.poisonT > 0) this.zones.push({ kind: "cloud", x: e.x, y: e.y, r: 18 * this.stats.area, dps: SKILLS.spraycan.damage * (1 + sp.level * 0.4), el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });
