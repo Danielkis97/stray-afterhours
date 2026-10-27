@@ -648,12 +648,16 @@ function openPause() {
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
+    ${damageMeter(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
+    <div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div>`, "pause");
   $("resume").onclick = resume;
   $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
+  $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
+  $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
   $("btn-ult").onclick = () => { run?.triggerUltimate(); };
 $("quit").onclick = () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); };
 }

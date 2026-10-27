@@ -4,17 +4,33 @@ export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | 
 const GAP: Partial<Record<Cue, number>> = { shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5 };
 
+// Small cues that fire by the dozen in a big fight; past the budget they are dropped so the mix stays clean.
+const CHATTER = new Set<Cue>(["hit", "kill", "gem", "shot", "shield", "crack", "pop", "blade", "gun", "zap", "coin"]);
+// Big moments duck the music for a beat so they read.
+const DUCK = new Set<Cue>(["hurt", "boss", "level", "roar", "end", "chest", "break"]);
+
 const PREFS = "stray-night-sound";
-function loadPrefs(): { enabled: boolean; music: boolean } {
-  try { return { enabled: true, music: true, ...JSON.parse(localStorage.getItem(PREFS) ?? "{}") }; } catch { return { enabled: true, music: true }; }
+type Prefs = { enabled: boolean; music: boolean; sfxVol: number; musicVol: number };
+function loadPrefs(): Prefs {
+  const d = { enabled: true, music: true, sfxVol: 0.8, musicVol: 0.7 };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(PREFS) ?? "{}") }; } catch { return d; }
 }
 
 export class Sound {
   enabled = loadPrefs().enabled;
   private musicOn = loadPrefs().music;
+  private vol = { sfx: loadPrefs().sfxVol, music: loadPrefs().musicVol };
   get music() { return this.musicOn; }
   set music(v: boolean) { this.musicOn = v; this.save(); }
-  private save() { try { localStorage.setItem(PREFS, JSON.stringify({ enabled: this.enabled, music: this.musicOn })); } catch { /* preferences are optional */ } }
+  get sfxVol() { return this.vol.sfx; }
+  set sfxVol(v: number) { this.vol.sfx = v; if (this.sfx) this.sfx.gain.value = v; this.save(); }
+  get musicVol() { return this.vol.music; }
+  set musicVol(v: number) { this.vol.music = v; if (this.mus) this.mus.gain.value = v; this.save(); }
+  private save() { try { localStorage.setItem(PREFS, JSON.stringify({ enabled: this.enabled, music: this.musicOn, sfxVol: this.vol.sfx, musicVol: this.vol.music })); } catch { /* preferences are optional */ } }
+  private sfx: GainNode | null = null;
+  private mus: GainNode | null = null;
+  private budgetT = 0;
+  private budgetN = 0;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private master: GainNode | null = null;
@@ -28,7 +44,13 @@ export class Sound {
         this.ctx = new AudioContext();
         this.master = this.ctx.createGain();
         this.master.gain.value = 0.7;
-        this.master.connect(this.ctx.destination);
+        // A gentle bus compressor: forty enemies dying at once used to clip.
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
+        this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
+        this.mus = this.ctx.createGain(); this.mus.gain.value = this.vol.music; this.mus.connect(this.master);
         this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -54,7 +76,7 @@ export class Sound {
     g.gain.linearRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(this.master!);
+    g.connect(this.sfx!);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -70,7 +92,7 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     n.connect(f);
     f.connect(g);
-    g.connect(this.master!);
+    g.connect(this.sfx!);
     n.start(t, Math.random() * 0.5);
     n.stop(t + dur);
   }
@@ -78,7 +100,14 @@ export class Sound {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime, gap = GAP[cue] ?? 0;
     if (now - (this.last.get(cue) ?? -1) < gap) return;
+    if (now - this.budgetT > 0.1) { this.budgetT = now; this.budgetN = 0; }
+    if (CHATTER.has(cue) && this.budgetN >= 7) return;
+    this.budgetN++;
     this.last.set(cue, now);
+    if (DUCK.has(cue) && this.mus) {
+      const g = this.mus.gain;
+      g.cancelScheduledValues(now); g.setTargetAtTime(this.vol.music * 0.45, now, 0.02); g.setTargetAtTime(this.vol.music, now + 0.35, 0.25);
+    }
     const r = 0.92 + Math.random() * 0.16;
     switch (cue) {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;
@@ -130,7 +159,7 @@ export class Sound {
       const c = this.ctx!;
       this.bus = c.createGain();
       this.bus.gain.value = 1.05; // loud enough to carry the fight (mixed to about -1 dB peaks)
-      this.bus.connect(this.master!);
+      this.bus.connect(this.mus!);
       this.drive = c.createWaveShaper();
       const k = new Float32Array(256);
       for (let i = 0; i < 256; i++) { const x = (i / 128) - 1; k[i] = Math.tanh(x * 3.5); }
@@ -194,7 +223,7 @@ export class Sound {
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = buf; src.loop = true;
     gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(0.75, c.currentTime + 1.2);
-    src.connect(gain); gain.connect(this.master!); src.start();
+    src.connect(gain); gain.connect(this.mus!); src.start();
     this.filePlaying = { name, src, gain };
   }
   stopMusic() { if (this.ctx && this.filePlaying) this.playFile(null); }

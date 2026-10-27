@@ -452,3 +452,8 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .recipe b { color: var(--rarity); }
 .item .upg { color: var(--gold); }
 .ws-act .btn:disabled, .recipe .btn:disabled { filter: grayscale(1); opacity: .45; cursor: not-allowed; }
+
+/* Pause menu volume sliders */
+.vols { display: flex; gap: 22px; justify-content: center; margin: 4px 0 10px; flex-wrap: wrap; }
+.vols label { display: flex; gap: 10px; align-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+.vols input[type=range] { width: 150px; accent-color: var(--gold); }
