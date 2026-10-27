@@ -75,7 +75,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="hud" class="hidden">
   <div class="hud-score frame">
     <div class="digits" id="score"></div>
-    <div class="hud-row"><span class="cap">● <b id="caps">0</b> caps</span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b> kills</span><span title="Materials found this run">⚙ <b id="mats">0</b></span></div>
+    <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i><span class="heart">♥</span></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
@@ -412,7 +412,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
   if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
-  if (kind === "exfil") toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s`, true);
+  if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -501,6 +501,8 @@ function updateHud(now: number) {
   $("keys").textContent = String(run.keys);
   $("kills").textContent = String(run.kills);
   $("mats").textContent = String(MAT_IDS.reduce((n, m) => n + run!.mats[m], 0));
+  $("bag").textContent = String(run.found.length);
+  $("bag-wrap").classList.toggle("risk", run.found.length > 0);
   $("hp-text").textContent = String(Math.ceil(run.hp));
   const hpK = Math.max(0, run.hp / run.stats.maxHp);
   $("hp").style.transform = `scaleX(${hpK})`;
@@ -792,6 +794,7 @@ function openHelp() {
       <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
       <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
       <div class="card frame" style="min-height:0"><h3>Bosses</h3><p>A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Extraction van</h3><p>After waves 5, 10, 15 and every fifth wave on, a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.</p></div>
       <div class="card frame" style="min-height:0"><h3>Golden Rat</h3><p>Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.</p></div>
     </div><div class="modal-actions"><button class="btn primary" id="close">Got it</button></div></div>`, "help");
   $("close").onclick = closeOverlay;

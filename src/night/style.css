@@ -502,3 +502,8 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .start-m { display: block; position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 30; font-size: 22px; padding: 12px; box-shadow: 0 8px 30px #000c; }
   #lobby { padding-bottom: 90px; }
 }
+
+/* Run bag: items at stake until the van; glows once there is something to lose. */
+.hud-row .bag.risk b { color: #ffd25c; text-shadow: 0 0 6px #f0c060aa; }
+@media (max-width: 640px) { .hud-row { gap: 7px; font-size: 11px; } .hud-row .w { display: none; } }
+.hud-row i.w { font-style: normal; }
