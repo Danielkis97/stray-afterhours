@@ -302,11 +302,15 @@ export class Run {
     // Swarm events from wave 4 on, roughly every other wave.
     this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
     // Start of waves 6, 11, 16, ...: offer extraction.
-    if (i > 0 && i % 5 === 0) {
-      const p = this.spawnPoint(-150);
-      this.exfil = { x: p.x, y: p.y, left: EXFIL_WINDOW, channel: 0 };
-      this.onEvent("exfil", "");
-    }
+    // While the boss still holds you in the fire ring the van waits and pulls up after the K.O. instead
+    // (it used to arrive on the timer and leave while you were trapped).
+    if (i > 0 && i % 5 === 0) { if (this.boss) this.exfilPending = true; else this.spawnExfil(); }
+  }
+  exfilPending = false;
+  spawnExfil() {
+    const p = this.spawnPoint(-150);
+    this.exfil = { x: p.x, y: p.y, left: EXFIL_WINDOW, channel: 0 };
+    this.onEvent("exfil", "");
   }
   spawnBoss(kind: EnemyKind, tier = 0) {
     // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
@@ -727,6 +731,7 @@ export class Run {
         this.shake = 1;
       });
       if (e === this.boss) { this.boss = null; this.arena = null; }
+      if (this.exfilPending) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
       // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
       if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
