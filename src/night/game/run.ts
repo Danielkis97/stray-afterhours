@@ -4,7 +4,7 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateCity, districtAt, DISTRICT_NAMES, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
-  ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
+  ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
@@ -986,6 +986,16 @@ export class Run {
     this.caps += this.rng.between(5, 15);
     this.sound?.play("chest");
     this.burst(p.x, p.y - 8, "#ffd25c", 24, 120, "coin");
+    // The reveal: a light column in the item's rarity colour, and its name in the air. Rarer drops hit harder.
+    const col = RARITY_COLOR[item.rarity], tier = RARITIES.indexOf(item.rarity);
+    this.particles.push({ x: p.x, y: p.y - 8, vx: 0, vy: 0, life: 0.55, max: 0.55, color: col, size: 70 + tier * 25, kind: "ring" });
+    this.particles.push({ x: p.x, y: p.y - 10, vx: 0, vy: 0, life: 0.25, max: 0.25, color: col, size: 30 + tier * 8, kind: "flash" });
+    for (let i = 0; i < 10 + tier * 6; i++) this.particles.push({ x: p.x + (Math.random() - 0.5) * (10 + tier * 4), y: p.y - 6, vx: (Math.random() - 0.5) * 12, vy: -110 - Math.random() * (120 + tier * 50), life: 0.8, max: 0.8, color: i % 3 ? col : "#ffffff", size: 2 + (tier >> 1), kind: "glow" });
+    this.particles.push({ x: p.x, y: p.y - 44, vx: 0, vy: -22, life: 1.4, max: 1.4, color: col, size: 1, kind: "text", text: `${item.rarity.toUpperCase()}!`, big: tier >= 2 });
+    const top = p.y - 150 - tier * 40;
+    this.beams.push({ pts: [{ x: p.x, y: p.y - 4 }, { x: p.x, y: top }], life: 0.7, max: 0.7, color: col, width: 8 + tier * 3 });
+    this.beams.push({ pts: [{ x: p.x, y: p.y - 4 }, { x: p.x, y: top + 30 }], life: 0.5, max: 0.5, color: "#ffffff", width: 2 + (tier >> 1) });
+    if (tier >= 3) { this.hitStop = Math.max(this.hitStop, 0.09); this.shake = Math.max(this.shake, 0.6); }
     this.onEvent("item", "", { item, equipped: equip, jackpot });
   }
   bucketKey(x: number, y: number) { return Math.floor(y / 128) * 1000 + Math.floor(x / 128); }
