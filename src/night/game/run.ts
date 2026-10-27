@@ -681,7 +681,7 @@ export class Run {
     if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
     if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
-    if (this.rng.chance(0.003)) this.drop("bomb", e.x, e.y, 0);
+    if (this.rng.chance(0.002)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
     if (e.elite) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
     // Crafting materials.
     if (!e.def.boss && !e.def.structure) {
@@ -1158,9 +1158,13 @@ export class Run {
       this.dashX = this.moving ? this.aimX : this.face;
       this.dashY = this.moving ? this.aimY : 0;
       this.sound?.play("dash");
+      this.srcMark(); this.src = "dash";
       this.dash.start?.(this);
+      this.srcTag("dash");
       const ht = this.skill("hottrail");
+      this.src = "hottrail";
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
+      this.src = "";
     }
     let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1);
     let vx = mx * speed, vy = my * speed;
@@ -1168,8 +1172,10 @@ export class Run {
       this.dashT -= dt;
       vx = this.dashX * speed * (this.dash.speed ?? 3.4);
       vy = this.dashY * speed * (this.dash.speed ?? 3.4);
+      this.srcMark(); this.src = "dash";
       this.dash.tick?.(this, dt);
       if (this.dashT <= 0) this.dash.end?.(this);
+      this.srcTag("dash"); this.src = "";
       if (Math.random() < 0.6) this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: 1, kind: "glow" });
       this.smash(this.px, this.py - 4, 10);
     }
@@ -1228,8 +1234,11 @@ export class Run {
   }
 
   private updateShots(dt: number) {
+    let cur = "";
+    this.srcMark();
     for (const s of this.shots) {
-      this.src = s.src ?? "";
+      this.srcTag(cur); this.srcMark();
+      cur = this.src = s.src ?? "";
       s.t += dt;
       s.life -= dt;
       if (s.boom) {
@@ -1330,6 +1339,7 @@ export class Run {
         this.onShotHit(s, e);
       });
     }
+    this.srcTag(cur); this.src = "";
     this.shots = this.shots.filter((s) => s.life > 0);
   }
   // Skill shots that burst: on the first hit (unless they pierce), on a wall, or at the end of their flight.
@@ -1475,8 +1485,11 @@ export class Run {
     }
   }
   private updateZones(dt: number) {
+    let cur = "";
+    this.srcMark();
     for (const z of this.zones) {
-      this.src = z.src ?? "";
+      this.srcTag(cur); this.srcMark();
+      cur = this.src = z.src ?? "";
       z.t += dt;
       z.tick -= dt;
       if (z.kind === "well") { this.updateWell(z, dt); continue; }
@@ -1500,6 +1513,7 @@ export class Run {
       });
       if (z.kind === "fire" && z.evo) this.smash(z.x, z.y, z.r);
     }
+    this.srcTag(cur); this.src = "";
     this.zones = this.zones.filter((z) => z.t < z.life);
     if (this.zones.length > 260) this.zones.splice(0, this.zones.length - 260);
   }
@@ -1531,8 +1545,11 @@ export class Run {
     for (; have < want; have++) this.allies.push({ id: this.nextId++, kind: "hound", x: this.px - 16 + have * 8, y: this.py + 6, r: 8, life: 1e9, max: 1e9, cd: 0.5, dmg: 0, boom: false, target: null, retarget: 0, face: 1, t: 0, pet: true });
   }
   private updateAllies(dt: number) {
+    let cur = "";
+    this.srcMark();
     for (const a of this.allies) {
-      this.src = a.pet ? "pet" : a.src ?? "";
+      this.srcTag(cur); this.srcMark();
+      cur = this.src = a.pet ? "pet" : a.src ?? "";
       a.life -= dt; a.cd -= dt; a.t += dt; a.retarget -= dt;
       if (!a.target || a.target.dead || a.retarget <= 0) { a.target = this.nearest(a.pet ? this.px : a.x, a.pet ? this.py : a.y, a.pet ? 170 : 220, undefined, false); a.retarget = 0.4; }
       const t = a.target;
@@ -1555,6 +1572,7 @@ export class Run {
       if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;
       if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, "toxic", false);
     }
+    this.srcTag(cur); this.src = "";
     this.allies = this.allies.filter((a) => a.life > 0);
   }
 
@@ -1578,7 +1596,7 @@ export class Run {
     z.caught = Math.max(z.caught ?? 0, held);
     if (z.tick <= 0) {
       z.tick = 0.33;
-      this.eachEnemyNear(z.x, z.y, z.r, (e) => { if (Math.hypot(e.x - z.x, e.y - z.y) < z.r * 0.5) this.dealDamage(e, z.dps * 0.25, "volt", { noCrit: true, quiet: true, slow: 0.4, slowT: 0.5 }); });
+      this.eachEnemyNear(z.x, z.y, z.r + 30, (e) => { if (Math.hypot(e.x - z.x, e.y - z.y) < z.r * 0.5 + (e.def.boss ? e.r : 0)) this.dealDamage(e, z.dps * 0.25, "volt", { noCrit: true, quiet: true, slow: 0.4, slowT: 0.5 }); });
       // Twin wells: a tether between the pair crushes whatever crosses it.
       const m = z.mate;
       if (m && m.t < m.life) {
@@ -1597,7 +1615,8 @@ export class Run {
       this.eachEnemyNear(z.x, z.y, r + 16, (e) => {
         const d = Math.hypot(e.x - z.x, e.y - z.y);
         if (d > r + e.r) return;
-        this.dealDamage(e, e.def.boss ? z.dps : dmg, "volt", { knock: z.nova ? 260 : 60, kx: (e.x - z.x) / (d || 1), ky: (e.y - z.y) / (d || 1), stun: 0.4 });
+        // Bosses barely move into a well, so the collapse hits them hard instead (bot runs 27.10.: Alien took 2-5x longer on bosses).
+        this.dealDamage(e, e.def.boss ? z.dps * 2.5 : dmg, "volt", { knock: z.nova ? 260 : 60, kx: (e.x - z.x) / (d || 1), ky: (e.y - z.y) / (d || 1), stun: 0.4 });
       });
       if (z.nova) { this.ring(z.x, z.y - 4, r * 2, 380, dmg * 0.6, "volt", "#e8d8ff", { knock: 240, width: 10, big: true }); this.shake = 1; }
       if (n >= 8) this.hitStop = Math.max(this.hitStop, 0.05);
@@ -1609,8 +1628,11 @@ export class Run {
   }
   // Expanding shockwaves hit each enemy once as the front passes over it.
   private updateRings(dt: number) {
+    let cur = "";
+    this.srcMark();
     for (const g of this.rings) {
-      this.src = g.src ?? "";
+      this.srcTag(cur); this.srcMark();
+      cur = this.src = g.src ?? "";
       g.r += g.speed * dt;
       if (g.hostile) {
         // Boss shockwaves hit the player once as the front passes; a dash goes through (hurtPlayer ignores dashing).
@@ -1627,6 +1649,7 @@ export class Run {
       });
       if (g.smash) this.smash(g.x + g.r * Math.cos(this.time * 7), g.y + g.r * Math.sin(this.time * 7) * 0.7, 10);
     }
+    this.srcTag(cur); this.src = "";
     this.rings = this.rings.filter((g) => g.r < g.max);
   }
   private updateTelegraphs(dt: number) {

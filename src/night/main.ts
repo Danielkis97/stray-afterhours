@@ -719,6 +719,7 @@ function damageMeter(r: Run) {
     const sk = SKILLS[k as keyof typeof SKILLS];
     if (sk) return { name: sk.name, img: icon(sk.icon) };
     if (k === "ult") return { name: ULTIMATES[r.classId].name, img: "" };
+    if (k === "dash") return { name: dashFor(r.classId).name, img: "" };
     return { name: SRC_NAME[k] ?? "Arcana & extras", img: "" };
   };
   const big = (v: number) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}K` : String(Math.round(v));
