@@ -302,8 +302,9 @@ export const FUSIONS = (Object.keys(SKILLS) as SkillId[]).filter((id) => SKILLS[
 
 // ---------------------------------------------------------------- passives
 export type PassiveId = "power" | "haste" | "reach" | "nine" | "sneakers" | "magnet" | "luck" | "armor" | "regen" | "multi" | "duration" | "greed"
-  | "thorns" | "overkill" | "momentum" | "frostbite" | "bounty" | "laststand" | "firststrike" | "sharpeye";
-export type PassiveDef = { id: PassiveId; name: string; max: number; icon: number; describe: (n: number) => string };
+  | "thorns" | "overkill" | "momentum" | "frostbite" | "bounty" | "laststand" | "firststrike" | "sharpeye"
+  | "highnoon" | "bushido" | "mademan" | "hellblood" | "bassboost" | "spareparts" | "deathmark" | "loyal" | "seeingred" | "undying" | "hoard" | "eventhorizon";
+export type PassiveDef = { id: PassiveId; name: string; max: number; icon: number; describe: (n: number) => string; only?: ClassId };
 export const PASSIVES: Record<PassiveId, PassiveDef> = {
   power: { id: "power", name: "Heavy Hitter", max: 5, icon: 20, describe: () => "+10% damage." },
   haste: { id: "haste", name: "Quick Hands", max: 5, icon: 21, describe: () => "Skills recharge 8% faster." },
@@ -325,6 +326,19 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   laststand: { id: "laststand", name: "Last Stand", max: 5, icon: 37, describe: (n) => `Below 30% health you deal +${n * 15}% damage.` },
   firststrike: { id: "firststrike", name: "First Strike", max: 5, icon: 38, describe: (n) => `+${n * 25}% damage against enemies that are still unhurt.` },
   sharpeye: { id: "sharpeye", name: "Sharp Eye", max: 5, icon: 39, describe: (n) => `Critical hits deal +${n * 15}% more damage.` },
+  // Owner 26.10.: every Stray has a passive of its very own that nobody else can find.
+  highnoon: { id: "highnoon", name: "High Noon", max: 5, icon: 38, only: "cat", describe: (n) => `+${n * 8}% crit chance against enemies more than 120 px away.` },
+  bushido: { id: "bushido", name: "Bushido", max: 5, icon: 28, only: "bear", describe: (n) => `Every kill within arm's reach heals ${(n * 0.6).toFixed(1)} health.` },
+  mademan: { id: "mademan", name: "Made Man", max: 5, icon: 35, only: "bunny", describe: (n) => `Frozen and slowed enemies take +${n * 8}% damage.` },
+  hellblood: { id: "hellblood", name: "Hellblood", max: 5, icon: 33, only: "devil", describe: (n) => `Burning enemies take +${n * 7}% damage.` },
+  bassboost: { id: "bassboost", name: "Bass Boost", max: 5, icon: 22, only: "frog", describe: (n) => `Every 4 s a bass pulse hits everything within ${60 + n * 8} px for ${n * 8} damage (grows with the wave).` },
+  spareparts: { id: "spareparts", name: "Spare Parts", max: 5, icon: 27, only: "robot", describe: (n) => `Every level up repairs ${n * 6}% of your max health.` },
+  deathmark: { id: "deathmark", name: "Death Mark", max: 5, icon: 39, only: "human", describe: (n) => `Marked enemies take +${n * 8}% more damage.` },
+  loyal: { id: "loyal", name: "Loyal", max: 5, icon: 23, only: "dog", describe: (n) => `${n * 8}% chance to shrug off a hit completely.` },
+  seeingred: { id: "seeingred", name: "Seeing Red", max: 5, icon: 37, only: "bull", describe: (n) => `Rage builds ${n * 20}% faster when you get hit.` },
+  undying: { id: "undying", name: "Undying", max: 5, icon: 23, only: "zombie", describe: (n) => `Once per wave, a killing blow leaves you at ${n * 10}% health instead.` },
+  hoard: { id: "hoard", name: "Hoard", max: 5, icon: 31, only: "dragon", describe: (n) => `+1% damage for every 40 caps you carry, up to +${n * 5}%.` },
+  eventhorizon: { id: "eventhorizon", name: "Event Horizon", max: 5, icon: 34, only: "alien", describe: (n) => `Enemies within ${40 + n * 6} px of you move ${n * 7}% slower.` },
 };
 
 // ---------------------------------------------------------------- classes

@@ -547,3 +547,20 @@ for (const [wave, kind] of [[9, "dogcatcher"], [14, "fatcat"], [19, "gatorking"]
     expect(errors).toEqual([]);
   });
 }
+
+// Owner 26.10.: every Stray has a passive nobody else can find; each one runs and replays exactly.
+for (const [cls, pid] of [["cat", "highnoon"], ["bear", "bushido"], ["bunny", "mademan"], ["devil", "hellblood"], ["frog", "bassboost"], ["robot", "spareparts"], ["human", "deathmark"], ["dog", "loyal"], ["bull", "seeingred"], ["zombie", "undying"], ["dragon", "hoard"], ["alien", "eventhorizon"]] as const) {
+  test(`${cls}: own passive ${pid} runs and replays exactly`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    await drive(page, 2);
+    const res = await page.evaluate(([pid]) => {
+      type R = { phase: string; devSetPassive: (id: string, n: number) => void; classId: string };
+      const r = window.__night.run as unknown as R; r.phase = "play"; r.devSetPassive(pid, 5); return r.classId;
+    }, [pid]);
+    expect(res).toBe(cls);
+    await drive(page, 10);
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

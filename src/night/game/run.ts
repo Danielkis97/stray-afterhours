@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.27.3";
+export const CONTENT_VERSION = "ns-0.28.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -149,6 +149,7 @@ export class Run {
   goldT = 0;
   choices: Choice[] = [];
   rerolls = 2;
+  bassT = 4; undyingWave = -1;
   arcanaReroll = 0;
   pendingLevels = 0;
   shake = 0;
@@ -484,7 +485,8 @@ export class Run {
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     let crit = false;
-    if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit))) { dmg *= (this.has("lucky") ? 3 : this.classId === "human" ? 2.5 : 2) + this.passive("sharpeye") * 0.15; crit = true; }
+    const far = this.passive("highnoon") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > 120 * 120 ? this.passive("highnoon") * 0.08 : 0;
+    if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit + far))) { dmg *= (this.has("lucky") ? 3 : this.classId === "human" ? 2.5 : 2) + this.passive("sharpeye") * 0.15; crit = true; }
     else if (this.has("lucky")) dmg *= 0.8;
     if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.75;
     if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.9 : 0.75;
@@ -494,6 +496,11 @@ export class Run {
     if (this.moving) dmg *= 1 + this.passive("momentum") * 0.06;
     if (this.hp < this.stats.maxHp * 0.3) dmg *= 1 + this.passive("laststand") * 0.15;
     if (e.hp >= e.max) dmg *= 1 + this.passive("firststrike") * 0.25;
+    // The Strays' own passives.
+    if (e.burnT > 0) dmg *= 1 + this.passive("hellblood") * 0.07;
+    if (e.freeze > 0 || e.slowT > 0) dmg *= 1 + this.passive("mademan") * 0.08;
+    if (e.mark !== undefined && this.time - e.mark < 4) dmg *= 1 + this.passive("deathmark") * 0.08;
+    if (this.passive("hoard")) dmg *= 1 + Math.min(this.passive("hoard") * 0.05, (this.caps / 40) * 0.01);
     // Hit-stop tier 1: crits on elites and bosses, rate limited so long fights do not stutter.
     if (crit && (e.elite || e.def.boss) && this.time - this.lastStop > 0.6) { this.hitStop = Math.max(this.hitStop, 0.035); this.lastStop = this.time; }
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
@@ -613,6 +620,7 @@ export class Run {
       return;
     }
     e.dead = true;
+    if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.heal(this.passive("bushido") * 0.6);
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
@@ -779,14 +787,24 @@ export class Run {
   // `pure` damage (the arena fire) ignores dash, armor and wave scaling.
   hurtPlayer(dmg: number, src?: { x: number; y: number }, pure = false) {
     if (this.iframes > 0 || (this.dashT > 0 && !pure) || this.phase !== "play") return;
+    if (!pure && this.passive("loyal") && this.rng.chance(this.passive("loyal") * 0.08)) {
+      this.iframes = 0.3;
+      this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.7, max: 0.7, color: "#d8f040", size: 1, kind: "text", text: "GOOD BOY!", big: true });
+      return;
+    }
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.35 : 1);
     const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.hp -= d;
+    if (this.hp <= 0 && this.passive("undying") && this.undyingWave !== this.wave) {
+      this.undyingWave = this.wave;
+      this.hp = Math.max(1, this.stats.maxHp * this.passive("undying") * 0.1);
+      this.particles.push({ x: this.px, y: this.py - 40, vx: 0, vy: -24, life: 1, max: 1, color: "#8cf05a", size: 1, kind: "text", text: "UNDYING", big: true });
+    }
     this.iframes = 0.55;
     this.hurtT = 0.25;
     this.shake = Math.min(1, this.shake + 0.35);
-    if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14);
+    if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14 * (1 + this.passive("seeingred") * 0.2));
     // Spiked Collar: the nearest attacker takes damage back.
     const th = this.passive("thorns");
     if (th) {
@@ -835,6 +853,7 @@ export class Run {
       this.xp -= this.needed();
       this.level++;
       this.pendingLevels++;
+      if (this.passive("spareparts")) this.heal(this.stats.maxHp * this.passive("spareparts") * 0.06);
     }
     if (this.pendingLevels && this.phase === "play") this.openLevelUp();
   }
@@ -1092,6 +1111,11 @@ export class Run {
 
     // Player movement.
     this.iframes -= dt; this.hurtT -= dt; this.dashCd -= dt; this.castT -= dt; this.root -= dt;
+    // Bass Boost and Event Horizon tick with the player.
+    const bass = this.passive("bassboost");
+    if (bass && (this.bassT -= dt) <= 0) { this.bassT = 4; this.ring(this.px, this.py - 4, 60 + bass * 8, 260, bass * 8 * (1 + this.wave * 0.1), "toxic", "#8cf05a", { width: 6, knock: 80, smash: true }); this.sound?.play("bass"); }
+    const eh = this.passive("eventhorizon");
+    if (eh) { const R = 40 + eh * 6; this.eachEnemyNear(this.px, this.py, R + 10, (e) => { if (!e.def.boss && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < R * R) { e.slow = Math.max(e.slow, eh * 0.07); e.slowT = Math.max(e.slowT, 0.2); } }); }
     const l = Math.hypot(mx, my);
     this.moving = l > 0.1;
     if (this.moving) { this.aimX = mx / l; this.aimY = my / l; if (Math.abs(mx) > 0.15) this.face = mx > 0 ? 1 : -1; }

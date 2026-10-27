@@ -1,4 +1,4 @@
-import type { ClassId, PassiveId, SkillId } from "./content";
+import { PASSIVES, type ClassId, type PassiveId, type SkillId } from "./content";
 
 // Character kits (owner 26.10.: "everything except the basic level-ups is per character").
 // Shields only break to their element, so every kit reaches all four: two skills in its home element
@@ -26,4 +26,4 @@ export const KITS: Record<ClassId, Kit> = {
 
 // Whether a character may be offered this skill or passive on level-up.
 export const kitHasSkill = (c: ClassId, id: SkillId) => KITS[c].skills.includes(id);
-export const kitHasPassive = (c: ClassId, id: PassiveId) => BASIC_PASSIVES.includes(id) || KITS[c].passives.includes(id);
+export const kitHasPassive = (c: ClassId, id: PassiveId) => PASSIVES[id].only ? PASSIVES[id].only === c : BASIC_PASSIVES.includes(id) || KITS[c].passives.includes(id);
