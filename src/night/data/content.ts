@@ -424,7 +424,18 @@ export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gato
 
 // ---------------------------------------------------------------- waves
 // Endless: every wave unlocks new enemies, raises density and every fifth wave brings a boss.
-export type WaveDef = { pool: [EnemyKind, number][]; rate: number; cap: number; boss?: EnemyKind; bossTier: number; elite: number; fresh: EnemyKind[] };
+export type WaveDef = { pool: [EnemyKind, number][]; rate: number; cap: number; boss?: EnemyKind; bossTier: number; elite: number; fresh: EnemyKind[]; event?: NightEvent };
+// Late nights: no new street types arrive after wave 19, so from wave 21 every other regular wave bends the spawn
+// mix with a night event. Picked from the wave number alone, so replays and the bench agree.
+export type NightEvent = { id: "swarm" | "elite" | "airraid" | "heavy" | "haunt"; name: string; blurb: string };
+export const NIGHT_EVENTS: NightEvent[] = [
+  { id: "swarm", name: "Swarm Night", blurb: "Everything small and fast comes at once" },
+  { id: "heavy", name: "Heavy Hitters", blurb: "The big ones walk the streets tonight" },
+  { id: "airraid", name: "Air Raid", blurb: "The sky fills with wings" },
+  { id: "elite", name: "Hard Cases", blurb: "Fewer of them, all of them elite" },
+  { id: "haunt", name: "The Haunting", blurb: "The dead walk with the night" },
+];
+const HAUNTED: EnemyKind[] = ["wisp", "ghostcat", "moth", "possum", "crow"];
 export const WAVE_SECONDS = 60;
 export function waveDef(w: number): WaveDef {
   const pool: [EnemyKind, number][] = [];
@@ -440,14 +451,26 @@ export function waveDef(w: number): WaveDef {
     pool.push([def.kind, weight]);
   }
   const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;
+  let rate = (1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2) * (1 + Math.max(0, w - 10) * 0.08);
+  let elite = Math.min(0.15, w * 0.006);
+  const event = w >= 20 && bossIndex < 0 && w % 2 === 0 ? NIGHT_EVENTS[(w / 2 - 10) % NIGHT_EVENTS.length] : undefined;
+  if (event) {
+    const boost = (pick: (d: EnemyDef) => boolean, k: number) => { for (const e of pool) if (pick(ENEMIES[e[0]])) e[1] *= k; };
+    if (event.id === "swarm") { boost((d) => d.hp <= 26, 4); rate *= 1.5; elite *= 0.5; }
+    else if (event.id === "heavy") { boost((d) => d.hp >= 120, 4); rate *= 0.8; }
+    else if (event.id === "airraid") boost((d) => !!d.flying, 5);
+    else if (event.id === "elite") { rate *= 0.55; elite = 0.5; }
+    else boost((d) => HAUNTED.includes(d.kind), 4);
+  }
   return {
     pool,
-    rate: (1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2) * (1 + Math.max(0, w - 10) * 0.08),
+    rate,
     cap: Math.min(440, 40 + w * 24),
     boss: bossIndex >= 0 ? BOSS_CYCLE[bossIndex % BOSS_CYCLE.length] : undefined,
     bossTier: bossIndex >= 0 ? Math.floor(bossIndex / BOSS_CYCLE.length) : 0,
-    elite: Math.min(0.15, w * 0.006),
+    elite,
     fresh,
+    event,
   };
 }
 

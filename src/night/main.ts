@@ -402,6 +402,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
   if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
+  if (kind === "nightevent") toast(`TONIGHT: ${text.toUpperCase()} · ${String(data).toUpperCase()}`, true);
   if (kind === "newfoe") { const d = ENEMIES[data as keyof typeof ENEMIES]; toast(`NEW: ${text.toUpperCase()}${d?.blurb ? ` · ${d.blurb}` : ""}`); }
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
