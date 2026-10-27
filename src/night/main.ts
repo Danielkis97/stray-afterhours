@@ -7,6 +7,7 @@ import { paintMinimap } from "./gfx/city";
 import { icon, elementIcon, slotIcon } from "./gfx/icons";
 import { cardFrame } from "./gfx/frames";
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
+import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
 import { KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
@@ -80,6 +81,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
+  <div class="ult-cut boss hidden" id="boss-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
@@ -420,9 +422,17 @@ function bossCard(name: string) {
   $("boss-card-name").textContent = name.toUpperCase();
   $("boss-card-title").textContent = def?.title ?? "";
   $("boss-card-blurb").textContent = "The fire closes in. There is no way out.";
-  el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
+  // The entrance plays as a red cut-in from the right with the boss itself in the band.
+  const cut = $("boss-cut");
+  $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
+  $("boss-cut-name").textContent = name.toUpperCase();
+  $("boss-cut-title").textContent = def?.title ?? "";
+  if (def) ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL();
+  $("toasts").classList.add("hush");
+  cut.classList.remove("hidden", "play"); void cut.offsetWidth; cut.classList.add("play");
   clearTimeout(bossTimer);
-  bossTimer = window.setTimeout(() => el.classList.add("hidden"), 2800);
+  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); $("toasts").classList.remove("hush"); }, 2700);
+  void el;
 }
 function toast(text: string, big = false) {
   const el = document.createElement("div");
