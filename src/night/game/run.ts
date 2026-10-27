@@ -731,6 +731,8 @@ export class Run {
       if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
+      // The tenth boss closes the cycle: the city is yours, and the night turns endless (bosses return stronger).
+      if (e.kind === "landlord" && e.tier === 0) { this.score += 50000 * this.heat; this.later(1.3, () => this.onEvent("cityyours", "")); }
     }
     if (e.objective) this.onEvent("objective", e.kind);
   }
