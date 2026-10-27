@@ -383,6 +383,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .ult-cut.boss.play .bar { animation: cutbars 2.6s ease forwards; }
 .ult-cut.boss.play .band { animation: cutbandR 2.6s cubic-bezier(.2, .9, .2, 1) forwards; }
 @keyframes cutbandR { 0% { transform: skewY(6deg) translateX(110%); } 10% { transform: skewY(6deg) translateX(-3%); } 16% { transform: skewY(6deg) translateX(0); } 84% { transform: skewY(6deg) translateX(-4%); opacity: 1; } 100% { transform: skewY(6deg) translateX(-120%); opacity: 0; } }
+.ult-cut.evo img { height: 128px; margin-top: 0; filter: drop-shadow(0 0 12px #fff) drop-shadow(4px 4px 0 #05050a); animation: evospin 1.7s ease-out; }
+@keyframes evospin { 0% { transform: skewY(6deg) scale(.2) rotate(-200deg); } 25% { transform: skewY(6deg) scale(1.25) rotate(8deg); } 35%, 100% { transform: skewY(6deg) scale(1); } }
+@media (max-width: 760px) { .ult-cut.evo img { height: 78px; } }
 @media (max-width: 760px) { .ult-cut .band { height: 96px; padding-left: 8%; gap: 10px; } .ult-cut img { height: 140px; margin-top: -40px; } .ult-cut b { font-size: 40px; } .ult-cut small { font-size: 9px; letter-spacing: .22em; white-space: nowrap; } .ult-cut .txt { max-width: 62vw; } }
 .ult-card, .boss-card { position: absolute; left: 0; right: 0; top: 30%; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 3px 0 #000, 0 0 24px #000; }
 .ult-card { --ult: #fff; }

@@ -954,10 +954,10 @@ export class Run {
       this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: "#ff4fd8", size: 200, kind: "ring" });
       this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.6, max: 0.6, color: ELEMENT_COLOR[SKILLS[c.id].element ?? "none"], size: 80, kind: "flash" });
       this.shake = 1;
-      this.onEvent("toast", `FUSION: ${SKILLS[c.id].name.toUpperCase()}`);
+      this.onEvent("evo", SKILLS[c.id].name, c.id);
     } else if (c.type === "skill") {
       const s = this.skill(c.id);
-      if (s) { s.level = c.level; if (c.evo) { s.evo = true; this.evos++; this.onEvent("toast", `EVOLVED: ${SKILLS[c.id].evo.name.toUpperCase()}`); } }
+      if (s) { s.level = c.level; if (c.evo) { s.evo = true; this.evos++; this.onEvent("evo", SKILLS[c.id].evo.name, c.id); this.sound?.play("chest"); } }
       else this.skills.push({ id: c.id, level: 1, cd: 0.3, evo: false, t: 0, data: [] });
     } else if (c.type === "passive") {
       this.passives.set(c.id, c.level);

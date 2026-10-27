@@ -387,6 +387,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") bossCard(text);
   if (kind === "ult") ultCard(text, data as ClassId);
+  if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
   if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
@@ -405,14 +406,16 @@ let cardTimer = 0, bossTimer = 0;
 // Ultimates fire with a fighting-game cut-in (owner 26.10.: "epic, a great feel"): a colour flash, cinema bars,
 // and a slanted band that slams across the screen with the Stray in its ultimate pose and the move's name.
 const ultArt = new Map<string, string>();
-function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color) {
+// Evolutions and fusions reuse the band in gold with the skill's icon instead of the Stray.
+function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color, iconArt?: string) {
   const el = $("ult-cut");
+  el.classList.toggle("evo", !!iconArt);
   el.style.setProperty("--ult", color);
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
   let art = ultArt.get(cls);
   if (!art) { const f = speciesAtlas(cls as SpeciesId).frames.ult; art = f[Math.min(3, f.length - 1)].toDataURL(); ultArt.set(cls, art); }
-  ($("ult-art") as HTMLImageElement).src = art;
+  ($("ult-art") as HTMLImageElement).src = iconArt ?? art;
   $("toasts").classList.add("hush");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(cardTimer);
