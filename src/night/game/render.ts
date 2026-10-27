@@ -902,6 +902,16 @@ export class RunView {
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
     r.vignette();
+    // Low health: the screen edge pulses red with a heartbeat rhythm (lub-dub), stronger the closer to death.
+    const hpk = run.hp / run.stats.maxHp;
+    if (hpk < 0.3 && run.phase === "play") {
+      const beat = this.t % 0.85, pulse = Math.max(Math.exp(-beat * 9), 0.7 * Math.exp(-Math.abs(beat - 0.2) * 12));
+      const k = (1 - hpk / 0.3) * 0.55 + 0.2;
+      const g = c.createRadialGradient(r.w / 2, r.h / 2, r.h * 0.3, r.w / 2, r.h / 2, r.h * 0.85);
+      g.addColorStop(0, "rgba(160,0,20,0)");
+      g.addColorStop(1, `rgba(170,0,24,${(k * (0.55 + 0.45 * pulse)).toFixed(3)})`);
+      c.fillStyle = g; c.fillRect(0, 0, r.w, r.h);
+    }
     if (run.hurtT > 0) {
       c.fillStyle = `rgba(255,40,40,${run.hurtT * 0.5})`;
       c.fillRect(0, 0, r.w, r.h);

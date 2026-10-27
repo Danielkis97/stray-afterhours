@@ -473,8 +473,11 @@ function renderSkills() {
 }
 let lastHud = 0;
 let hudHp = 0, hudLv = 0;
+let lastBeat = 0;
 function updateHud(now: number) {
-  if (!run || now - lastHud < 80) return;
+  if (!run) return;
+  if (run.phase === "play" && run.hp / run.stats.maxHp < 0.3 && now - lastBeat > 850) { lastBeat = now; sound.play("heart"); }
+  if (now - lastHud < 80) return;
   lastHud = now;
   const s = String(Math.round(run.score)).padStart(8, "0");
   const firstLit = s.search(/[1-9]/);
