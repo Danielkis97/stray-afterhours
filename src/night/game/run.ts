@@ -1076,7 +1076,8 @@ export class Run {
     }
     this.particles.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: col, size: r, kind: "ring" });
     this.particles.push({ x, y: y - 2, vx: 0, vy: 0, life: 0.42, max: 0.42, color: col, size: r, kind: "boom", el: el ?? (hostile ? "fire" : "none") });
-    for (let i = 0; i < 6; i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 20, vy: -15 - Math.random() * 20, life: 0.6 + Math.random() * 0.4, max: 1, color: "#5a5468", size: 3 + Math.random() * 3, kind: "smoke" });
+    // Painted smoke puffs (gfx/fxbook) drift up from the blast.
+    for (let i = 0; i < (r >= 30 ? 3 : 2); i++) this.particles.push({ x: x + (Math.random() - 0.5) * r, y: y - r * 0.3 + (Math.random() - 0.5) * r * 0.5, vx: (Math.random() - 0.5) * 16, vy: -14 - Math.random() * 14, life: 0.9 + Math.random() * 0.3, max: 1.2, color: "#5a5468", size: 5 + Math.random() * Math.min(10, r * 0.25), kind: "fx", text: "smoke", el: el === "frost" ? "frost" : el === "toxic" ? "toxic" : el === "volt" ? "volt" : "fire" });
     this.burst(x, y, el ? ELEMENT_COLOR[el] : "#ffb04a", 10, 120, "ember");
   }
 

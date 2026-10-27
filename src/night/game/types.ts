@@ -106,7 +106,7 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "star" | "corpse";
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "star" | "corpse" | "fx"; // fx: a gfx/fxbook flipbook named by text, ramp in el
   angle?: number;
   arc?: number;
   el?: string;

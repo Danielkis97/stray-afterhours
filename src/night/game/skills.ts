@@ -121,82 +121,69 @@ export function impact(run: Run, x: number, y: number, r: number, fx: Fx, heavy 
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, v = sp * (0.6 + Math.random() * 0.8); P({ vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - lift, ...q }); }
   };
   const k = heavy ? 1.6 : 1;
+  // Hand-painted flipbook (gfx/fxbook) at this spot: book, ramp, radius, lifetime, optional slash direction.
+  const F = (book: string, pal: string, rr: number, life: number, q: Partial<Particle> = {}) => P({ kind: "fx", text: book, el: pal, size: rr, life, max: life, ...q });
+  const R = r * (heavy ? 1.25 : 1);
   switch (fx) {
     case "fire":
-      P({ kind: "flash", color: "#fff6d0", size: r * 0.6, life: 0.08, max: 0.08 });
-      P({ kind: "flash", size: r * 1.2, life: 0.2, max: 0.2 });
-      P({ kind: "ring", size: r * 1.8, life: 0.4, max: 0.4 });
-      // No painted smoke cloud here: fire hits burst bright and clean, then leave embers.
-      P({ kind: "flash", color: "#ffc23a", size: r * 1.1, life: 0.3, max: 0.3 });
-      radial(10 * k, 120 + r * 2, { kind: "ember", size: 2, life: 0.45, max: 0.45, color: "#ffd25c" });
-      for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, kind: "ember", size: 2, life: 0.8, max: 0.8, color: Math.random() < 0.5 ? "#ffd25c" : color });
+      F("blast", "fire", R * 1.1, 0.55);
+      F("ring", "fire", R * 1.5, 0.35);
+      radial(8 * k, 120 + r * 2, { kind: "ember", size: 2, life: 0.45, max: 0.45, color: "#ffd25c" });
+      for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 60, kind: "ember", size: 2, life: 0.8, max: 0.8, color: Math.random() < 0.5 ? "#ffd25c" : color });
       break;
     case "ice":
-      P({ kind: "flash", color: "#ffffff", size: r * 0.8, life: 0.12, max: 0.12 });
-      P({ kind: "ring", size: r * 1.5, life: 0.35, max: 0.35 });
-      P({ kind: "boom", y: y - 2, size: r, life: 0.4, max: 0.4, el: "frost" });
-      radial(12 * k, 120 + r * 2, { kind: "shard", size: 3, life: 0.7, max: 0.7, color: "#e8faff", grav: 380 }, 80);
-      for (let i = 0; i < 5 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vy: -8, kind: "puff", color: "#dff6ff", size: 6 + Math.random() * 6, life: 0.9, max: 0.9 });
-      for (let i = 0; i < 6; i++) P({ x: x + (Math.random() - 0.5) * r * 1.6, y: y + (Math.random() - 0.5) * r, vy: -12, kind: "glow", color: "#ffffff", size: 1, life: 0.6, max: 0.6 });
+      F("shatter", "frost", R, 0.6);
+      F("ring", "frost", R * 1.3, 0.35);
+      for (let i = 0; i < 2; i++) F("puff", "#d8f6ff", 4 + Math.random() * 3, 0.8, { x: x + (Math.random() - 0.5) * r * 1.6, y: y + r * 0.3, vy: -8 });
+      radial(8 * k, 120 + r * 2, { kind: "shard", size: 2, life: 0.6, max: 0.6, color: "#e8faff", grav: 380 }, 80);
       break;
     case "volt":
     case "cosmic": {
-      // Kept small and short: stacked white flashes washed whole crowds out to a blank glare.
-      P({ kind: "flash", color: "#ffffff", size: r * 0.55, life: 0.08, max: 0.08 });
-      P({ kind: "flash", size: r * 1.1, life: 0.16, max: 0.16 });
-      P({ kind: "ring", color: "#ffffff", size: r * 1.1, life: 0.18, max: 0.18 });
-      P({ kind: "ring", size: r * 1.7, life: 0.4, max: 0.4 });
-      P({ kind: "boom", y: y - 2, size: r, life: 0.4, max: 0.4, el: "volt" });
-      // Lightning forks out of the impact.
-      if (run.beams.length < 60) for (let i = 0; i < (heavy ? 5 : 3); i++) { const a = (i / (heavy ? 5 : 3)) * Math.PI * 2 + Math.random() * 0.8, l = r * (1.1 + Math.random() * 0.8); run.beams.push({ pts: [{ x, y }, { x: x + Math.cos(a) * l, y: y + Math.sin(a) * l * 0.7 }], life: 0.22, max: 0.22, color, width: 1, jag: 5 }); }
-      radial(10 * k, 160 + r * 3, { kind: "spark", size: 1, life: 0.3, max: 0.3, color: "#ffffff" });
-      if (fx === "cosmic") for (let i = 0; i < 8 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 2, y: y + (Math.random() - 0.5) * r, vy: -30 - Math.random() * 30, kind: "glow", color: i % 2 ? "#ffffff" : "#c39bff", size: 1, life: 0.9, max: 0.9 });
+      F("zap", fx === "cosmic" ? "cosmic" : "volt", R, 0.32);
+      F("spark", fx === "cosmic" ? "cosmic" : "volt", R * 0.7, 0.24);
+      F("ring", fx === "cosmic" ? "cosmic" : "volt", R * 1.4, 0.32);
+      if (fx === "cosmic") F("magic", "cosmic", R * 0.9, 0.6);
+      radial(6 * k, 160 + r * 3, { kind: "spark", size: 1, life: 0.3, max: 0.3, color: "#ffffff" });
       break;
     }
     case "toxic":
-      P({ kind: "flash", size: r * 1.2, life: 0.18, max: 0.18 });
-      P({ kind: "boom", y: y - 2, size: r, life: 0.5, max: 0.5, el: "toxic" });
-      P({ kind: "ring", size: r * 1.5, life: 0.5, max: 0.5 });
-      for (let i = 0; i < 10 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -15 - Math.random() * 30, kind: "glow", color: i % 3 ? color : "#e8ff9a", size: 1 + (i % 2), life: 0.9 + Math.random() * 0.5, max: 1.4 });
-      for (let i = 0; i < 4 * k; i++) P({ x: x + (Math.random() - 0.5) * r, vy: -6, kind: "puff", color: "#4a8a2a", size: 6 + Math.random() * 5, life: 1.1, max: 1.1 });
+      F("splash", "toxic", R, 0.8);
+      for (let i = 0; i < 2; i++) F("puff", "#5aa83a", 4 + Math.random() * 3, 1, { x: x + (Math.random() - 0.5) * r * 1.4, y: y - r * 0.3, vy: -12 });
+      for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r * 1.4, y: y + (Math.random() - 0.5) * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -15 - Math.random() * 30, kind: "glow", color: i % 3 ? color : "#e8ff9a", size: 1, life: 0.9, max: 0.9 });
       break;
     case "blunt":
-      P({ kind: "flash", color: "#ffffff", size: r * 0.7, life: 0.08, max: 0.08 });
-      P({ kind: "ring", color: "#ffffff", size: r * 1.4, life: 0.3, max: 0.3 });
-      P({ kind: "ring", size: r * 1.9, life: 0.5, max: 0.5 });
-      radial(8 * k, 60 + r, { kind: "smoke", color: "#8a7a68", size: 5, life: 0.7, max: 0.7 });
-      radial(8 * k, 90 + r * 2, { kind: "shard", color: "#6a5a4a", size: 2, life: 0.8, max: 0.8, grav: 420 }, 120);
-      radial(6, 200, { kind: "spark", color: "#ffd25c", size: 1, life: 0.2, max: 0.2 });
+      F("spark", "none", R * 0.7, 0.22);
+      F("dust", "dust", R, 0.7, { y: y + 4 });
+      F("ring", "dust", R * 1.5, 0.4);
+      radial(6 * k, 90 + r * 2, { kind: "shard", color: "#6a5a4a", size: 2, life: 0.8, max: 0.8, grav: 420 }, 120);
       break;
     case "blade":
-    case "shadow":
-      P({ kind: "cut", color: fx === "shadow" ? "#e8d8ff" : "#ffffff", size: r + 10, life: 0.25, max: 0.25, angle: Math.random() * 6.28 });
-      P({ kind: "cut", color, size: r + 6, life: 0.22, max: 0.22, angle: Math.random() * 6.28 });
-      P({ kind: "flash", color: "#ffffff", size: r * 0.6, life: 0.06, max: 0.06 });
-      radial(6 * k, 180, { kind: "spark", color: "#ffffff", size: 1, life: 0.2, max: 0.2 });
-      if (fx === "shadow") for (let i = 0; i < 6 * k; i++) P({ x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.6, vy: -20, kind: "smoke", color: "#3a1a5a", size: 4 + Math.random() * 3, life: 0.7, max: 0.7 });
+    case "shadow": {
+      const ang = Math.random() * Math.PI * 2;
+      F("slash", fx === "shadow" ? "shadow" : "blade", R + 6, 0.24, { angle: ang });
+      F("slash", fx === "shadow" ? "shadow" : "blade", R + 2, 0.2, { angle: ang + Math.PI * 0.6 });
+      F("spark", fx === "shadow" ? "shadow" : "blade", R * 0.6, 0.2);
+      if (fx === "shadow") { F("magic", "shadow", R, 0.55); for (let i = 0; i < 2; i++) F("puff", "#8a3ad8", 4 + Math.random() * 3, 0.8, { x: x + (Math.random() - 0.5) * r * 1.2, y: y + r * 0.2, vy: -18 }); }
       break;
+    }
     case "confetti":
-      P({ kind: "flash", color: "#ffffff", size: r * 0.9, life: 0.1, max: 0.1 });
-      P({ kind: "ring", color: "#ffffff", size: r * 1.3, life: 0.25, max: 0.25 });
-      P({ kind: "boom", y: y - 2, size: r * 0.9, life: 0.4, max: 0.4, el: "fire" });
+      F("flash", "#ffd25c", R * 0.8, 0.14);
+      F("ring", "#ffffff", R * 1.3, 0.3);
       for (let i = 0; i < 22 * k; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 160; P({ vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, kind: "shard", color: CONFETTI[i % 5], size: 2, life: 1.1, max: 1.1, grav: 240 }); }
       break;
     case "bone":
-      P({ kind: "flash", color: "#ffffff", size: r * 0.6, life: 0.08, max: 0.08 });
-      P({ kind: "ring", color, size: r * 1.3, life: 0.3, max: 0.3 });
-      radial(9 * k, 110 + r * 2, { kind: "shard", color: "#efe6d0", size: 2, life: 0.8, max: 0.8, grav: 420 }, 110);
-      radial(4 * k, 40, { kind: "smoke", color: "#6a6058", size: 4, life: 0.6, max: 0.6 });
+      F("spark", "bone", R * 0.7, 0.22);
+      F("dust", "bone", R * 0.8, 0.6, { y: y + 3 });
+      radial(8 * k, 110 + r * 2, { kind: "shard", color: "#efe6d0", size: 2, life: 0.8, max: 0.8, grav: 420 }, 110);
       break;
     case "sound":
-      for (let i = 0; i < (heavy ? 4 : 3); i++) P({ kind: "ring", color: i ? color : "#ffffff", size: r * (1 + i * 0.6), life: 0.3 + i * 0.12, max: 0.3 + i * 0.12 });
-      P({ kind: "flash", color, size: r * 0.8, life: 0.12, max: 0.12 });
+      for (let i = 0; i < (heavy ? 3 : 2); i++) F("ring", color, r * (1 + i * 0.6), 0.32 + i * 0.12);
+      F("flash", color, r * 0.7, 0.14);
       break;
     case "laser":
-      P({ kind: "flash", color: "#ffffff", size: r * 1.2, life: 0.1, max: 0.1 });
-      P({ kind: "flash", size: r * 2, life: 0.2, max: 0.2 });
+      F("flash", "laser", R * 0.9, 0.16);
+      F("spark", "laser", R * 0.8, 0.24);
       radial(8 * k, 220, { kind: "spark", size: 1, life: 0.25, max: 0.25, color: "#ffb0b0" });
-      P({ kind: "glow", color, size: 3, life: 0.5, max: 0.5 });
       break;
   }
   const cue = FX_SOUND[fx];

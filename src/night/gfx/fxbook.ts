@@ -1,0 +1,457 @@
+import { Pix } from "./pixel";
+import { hash2 } from "../core/rng";
+
+// Hand-painted pixel flipbooks for hit effects (owner 27.10.: "much better, detailed, hand-painted effects").
+// Built the way pixel artists animate effects frame by frame in top roguelites: a 1-2 frame white flash, a body
+// shaded with a short colour ramp lit from the upper left, hard bands with a dither seam instead of gradients,
+// and a dissipation where holes eat in, the colours cool and the shape breaks into flecks. Everything is baked
+// once per size bucket and drawn 1:1 in world pixels, so it stays as crisp as the sprites.
+
+// Ramps run light to dark: 0 white-hot, 1 pale, 2 bright, 3 mid, 4 deep, 5 darkest; 6-7 smoke.
+export const RAMP: Record<string, string[]> = {
+  fire: ["#ffffff", "#fff3b0", "#ffd04a", "#ff8a24", "#e0441a", "#8a1e1a", "#5a3a40", "#2e2230"],
+  frost: ["#ffffff", "#e8fbff", "#a8ecff", "#5ac8ff", "#2a84d8", "#1e3e8a", "#3a4a68", "#22283e"],
+  volt: ["#ffffff", "#f4ecff", "#d4b8ff", "#a77cff", "#6a3ae0", "#341c8a", "#3a3060", "#201a36"],
+  toxic: ["#ffffff", "#efffc0", "#b8f45a", "#6ad83a", "#2e9a30", "#165a28", "#2e4a34", "#1a2a20"],
+  shadow: ["#ffffff", "#f0d8ff", "#c88aff", "#8a3ad8", "#541c9a", "#26104a", "#2a1a3e", "#140c22"],
+  blade: ["#ffffff", "#f4faff", "#c8e4ff", "#8ab4e0", "#4a6a9a", "#26324e", "#3a4058", "#1e2230"],
+  bone: ["#ffffff", "#fbf4e2", "#eadcb8", "#c8b488", "#8a7658", "#4a3e30", "#4a4440", "#26221e"],
+  dust: ["#fff4e0", "#e8d4b0", "#c8a87a", "#9a7a54", "#6a5038", "#3e2e22", "#5a4e48", "#2e2622"],
+  laser: ["#ffffff", "#ffe0e0", "#ff8a8a", "#ff3a4a", "#c01a32", "#600c1e", "#3a2030", "#20101a"],
+  cosmic: ["#ffffff", "#e0fdff", "#8af4ff", "#3ad0f0", "#2a7ad8", "#1e3a8a", "#2a3a5a", "#161e34"],
+  none: ["#ffffff", "#fffaf0", "#ffe8b8", "#f0c88a", "#c8945a", "#7a5232", "#4a4658", "#26222e"],
+};
+const INK = "#140e18";
+// Any hex colour can serve as a ramp: white, two tints, the colour itself, two shades, two smoke tones.
+const derived = new Map<string, string[]>();
+function mix(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (s: number) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return "#" + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+export function ramp(pal: string): string[] {
+  if (RAMP[pal]) return RAMP[pal];
+  if (!/^#[0-9a-f]{6}$/i.test(pal)) return RAMP.none;
+  let r = derived.get(pal);
+  if (!r) {
+    const n = parseInt(pal.slice(1), 16), lum = (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+    // Pale colours (cream, ice, bone) would give a flat ramp: their shades fall away toward a cool steel instead.
+    r = lum > 0.78
+      ? ["#ffffff", mix(pal, "#ffffff", 0.4), pal, mix(pal, "#8a94b8", 0.45), mix(pal, "#3a4064", 0.6), mix(pal, "#1a1830", 0.75), "#4a4658", "#26222e"]
+      : ["#ffffff", mix(pal, "#ffffff", 0.65), mix(pal, "#ffffff", 0.3), pal, mix(pal, "#140e18", 0.35), mix(pal, "#140e18", 0.65), "#4a4658", "#26222e"];
+    derived.set(pal, r);
+  }
+  return r;
+}
+const cache = new Map<string, HTMLCanvasElement[]>();
+
+// Smooth value noise in 0..1 for organic edges (bilinear between hashed lattice points).
+function noise(x: number, y: number, seed: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed), c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+// 4x4 Bayer threshold for the dither seam between two bands.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const dith = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+// Pick a ramp index from a continuous value with a dithered seam (v in 0..n-1, lower is brighter).
+function band(v: number, x: number, y: number, n: number) {
+  // Bands switch at the half step; only a narrow seam around it is dithered, so areas stay flat like hand pixels.
+  const i = Math.floor(v), t = (v - i - 0.5) / 0.3 + 0.5;
+  return Math.max(0, Math.min(n - 1, t > dith(x, y) ? i + 1 : i));
+}
+function bake(key: string, n: number, size: number, paint: (p: Pix, k: number, f: number, c: number) => void, outline = true) {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const frames: HTMLCanvasElement[] = [];
+  for (let f = 0; f < n; f++) {
+    const p = new Pix(size, size);
+    paint(p, f / (n - 1), f, size / 2);
+    if (outline) p.outline(INK, false);
+    frames.push(p.canvas());
+  }
+  cache.set(key, frames);
+  return frames;
+}
+const bucket = (r: number, steps: number[]) => steps.find((s) => r <= s) ?? steps[steps.length - 1];
+
+// ---------------------------------------------------------------- impact star
+// The classic hit spark: a white diamond pops, eight spikes shoot out (long on the axes, short on the diagonals),
+// tear away from the core and fly apart as flecks. 6 frames.
+export function sparkFx(pal: string, r: number) {
+  const R = bucket(r, [8, 14, 22, 32]);
+  const P = ramp(pal);
+  return bake(`spark:${pal}:${R}`, 6, R * 2 + 8, (p, k, f, c) => {
+    const core = R * (f === 0 ? 0.45 : f === 1 ? 0.35 : Math.max(0, 0.3 - k * 0.4));
+    if (core > 0.8) { diamond(p, c, c, core, P[0]); diamond(p, c, c, core * 0.6, P[0]); }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (hash2(i, R, 5) - 0.5) * 0.25, long = i % 2 === 0;
+      const reach = R * (long ? 1 : 0.62) * (0.55 + k * 0.6), gap = f < 2 ? core * 0.6 : R * (k * 0.75);
+      const len = (long ? R * 0.7 : R * 0.4) * (f < 3 ? 1 : 1.4 - k);
+      if (len < 1) continue;
+      const x0 = c + Math.cos(a) * gap, y0 = c + Math.sin(a) * gap, x1 = c + Math.cos(a) * Math.max(gap + 1, reach), y1 = c + Math.sin(a) * Math.max(gap + 1, reach);
+      if (f >= 4) { p.set(x1, y1, f === 4 ? P[2] : P[3]); continue; }
+      // Tapered spike: thick bright base, thin coloured tip.
+      p.line(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2, f === 0 ? P[0] : P[1], long && R > 10 ? 2 : 1);
+      p.line((x0 + x1) / 2, (y0 + y1) / 2, x1, y1, long ? P[2] : P[3]);
+    }
+  });
+}
+function diamond(p: Pix, cx: number, cy: number, r: number, col: string) {
+  for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) if (Math.abs(x) + Math.abs(y) <= r) p.set(cx + x, cy + y, col);
+}
+
+// ---------------------------------------------------------------- stepped flash
+// A flash in hard concentric bands with dithered seams instead of a soft radial gradient. 4 frames.
+export function flashFx(pal: string, r: number) {
+  const R = bucket(r, [8, 14, 22, 32, 46, 64]);
+  const P = ramp(pal);
+  return bake(`flash:${pal}:${R}`, 4, R * 2 + 4, (p, k, f, c) => {
+    const rad = R * (0.75 + k * 0.35);
+    for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
+      const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.hypot(dx, dy) / rad;
+      const edge = 1 - (noise(Math.atan2(dy, dx) * 2 + 10, f, R) - 0.5) * 0.25;
+      if (d > edge) continue;
+      // Later frames hollow out from the centre and drop to darker bands.
+      if (f >= 2 && d < (f - 1.3) * 0.5) continue;
+      const v = d * 2.6 + f * 0.8;
+      if (v > 4.4) continue;
+      p.set(x, y, P[band(v, x, y, 5)]);
+    }
+  }, false);
+}
+
+// ---------------------------------------------------------------- shockwave ring
+// A pixel ring with a bright leading edge that thins and breaks into dashes as it widens. 6 frames.
+export function ringFx(pal: string, r: number) {
+  const R = bucket(r, [12, 20, 30, 44, 62, 90, 130]);
+  const P = ramp(pal);
+  return bake(`ring:${pal}:${R}`, 6, R * 2 + 6, (p, k, f, c) => {
+    const rad = R * (0.45 + k * 0.55), th = Math.max(1, Math.round((R > 40 ? 4 : 3) * (1 - k * 0.7)));
+    const n = Math.max(32, Math.round(rad * 7));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      if (f >= 3 && noise(a * 3, f, R) < 0.2 + (f - 3) * 0.17) continue;
+      for (let t = 0; t < th; t++) {
+        const rr = rad - t, col = t === 0 ? P[f < 2 ? 0 : 1] : t === 1 ? P[2] : P[3];
+        p.set(c + Math.cos(a) * rr, c + Math.sin(a) * rr * 0.72, col);
+      }
+    }
+  }, false);
+}
+
+// ---------------------------------------------------------------- smoke puff
+// Three to four overlapping balls, cel-shaded from the upper left with an ink outline, that rise, swell and are
+// eaten by holes while their colour drops a band. 8 frames.
+export function puffFx(pal: string, r: number, dark = false) {
+  const R = bucket(r, [5, 8, 12, 18, 26]);
+  const P = ramp(pal);
+  const lit = dark ? [P[6], P[7], INK] : [P[2], P[3], P[4]];
+  return bake(`puff:${pal}:${R}:${dark ? 1 : 0}`, 8, R * 3 + 6, (p, k, f, c) => {
+    const balls = [[0, 0, 1], [-0.7, 0.25, 0.7], [0.65, 0.3, 0.75], [0.1, -0.55, 0.62]];
+    const rise = k * R * 0.7, grow = 0.7 + k * 0.5;
+    for (const [bx, by, bs] of balls) {
+      const cx = c + bx * R * grow, cy = c + by * R * grow - rise + R * 0.3, rr = R * bs * grow * (1 - k * 0.25);
+      for (let y = Math.floor(cy - rr); y <= cy + rr; y++) for (let x = Math.floor(cx - rr); x <= cx + rr; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy) / rr;
+        if (d > 1) continue;
+        if (k > 0.35 && noise(x * 0.35, y * 0.35, R + 7) < (k - 0.35) * 1.5 * (0.5 + d * 0.8)) continue;
+        const light = (dx + dy) / (rr * 1.6) + d * 0.35 + k * 0.9;
+        p.set(x, y, lit[band(light * 1.6 + 0.2, x, y, 3)]);
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------- explosion
+// Cauliflower fireball: a flash frame, then billows lit from the upper left that cool from white through the ramp
+// into a smoke cap which rises and breaks apart; embers streak out. Drawn at the exact radius (no scaling). 12 frames.
+export function blastFx(pal: string, r: number) {
+  const R = bucket(r, [10, 14, 20, 28, 38, 50, 66, 86]);
+  const P = ramp(pal);
+  const lobes = Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2 + hash2(i, R, 1) * 0.7, d: 0.3 + hash2(i, R, 2) * 0.35, s: 0.4 + hash2(i, R, 3) * 0.25 }));
+  return bake(`blast:${pal}:${R}`, 12, R * 2 + 14, (p, k, f, c) => {
+    if (f === 0) {
+      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) * 1.1) / (R * 0.55); if (d < 1) p.set(x, y, P[band(d * 1.6, x, y, 3)]); }
+      p.line(c - R, c, c + R, c, P[0], 2); p.line(c, c - R * 0.8, c, c + R * 0.8, P[0], 2);
+      return;
+    }
+    const grow = Math.min(1, 0.5 + k * 1.5), rise = Math.max(0, k - 0.45) * R * 0.6, cool = Math.max(0, (k - 0.38) / 0.62);
+    for (const L of lobes) {
+      const lx = c + Math.cos(L.a) * R * L.d * grow, ly = c + Math.sin(L.a) * R * L.d * grow * 0.85 - rise * (0.5 + L.d);
+      const lr = R * L.s * grow * (1 - cool * 0.3);
+      for (let y = Math.floor(ly - lr); y <= ly + lr; y++) for (let x = Math.floor(lx - lr); x <= lx + lr; x++) {
+        const dx = x + 0.5 - lx, dy = y + 0.5 - ly, d = Math.hypot(dx, dy) / lr;
+        if (d > 1 - (noise(x * 0.4, y * 0.4, R) - 0.5) * 0.3) continue;
+        if (cool > 0.45 && noise(x * 0.3, y * 0.3, R + f) < (cool - 0.45) * 1.7 * (0.5 + d)) continue;
+        const lit = (-dx - dy) / (lr * 1.5), heat = 1 - Math.hypot(x - c, y - c + rise) / (R * 1.05);
+        const v = 5.6 - (heat * 5 + lit * 1.8) + cool * 4.6;
+        p.set(x, y, P[band(Math.max(0, v), x, y, 8)]);
+      }
+    }
+    // Embers: short two-pixel streaks thrown clear of the cloud, falling as they cool.
+    if (k > 0.05 && k < 0.7) for (let i = 0; i < 8; i++) {
+      const a = hash2(i, R, 3) * Math.PI * 2, dist = R * (0.75 + k * 0.9) * (0.8 + hash2(i, R, 9) * 0.4);
+      const x1 = c + Math.cos(a) * dist, y1 = c + Math.sin(a) * dist * 0.85 + k * k * R * 0.6;
+      p.line(x1 - Math.cos(a) * 1.5, y1 - Math.sin(a) * 1.5, x1, y1, k < 0.35 ? P[1] : P[3]);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- crescent slash
+// A smear arc: it sweeps open over two frames with a white leading edge and a tapered coloured tail, holds, then
+// thins and breaks into flecks. Baked in 16 directions so it never has to be rotated. 6 frames.
+export function slashFx(pal: string, r: number, angle: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const dir = ((Math.round((angle / (Math.PI * 2)) * 16) % 16) + 16) % 16;
+  const P = ramp(pal);
+  return bake(`slash:${pal}:${R}:${dir}`, 6, R * 2 + 8, (p, k, f, c) => {
+    const base = (dir / 16) * Math.PI * 2, span = Math.PI * (f === 0 ? 0.45 : f === 1 ? 0.85 : 1.05);
+    const thick = R * (f < 3 ? 0.32 : f === 3 ? 0.2 : 0.1);
+    const n = Math.round(R * 6);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, a = base - span / 2 + u * span;
+      // Thick in the middle of the arc, tapering to points at both ends; the leading end is brighter.
+      const w = thick * Math.sin(Math.PI * Math.pow(u, 0.8));
+      if (f >= 4 && hash2(i, f, R) < 0.55) continue;
+      for (let t = 0; t <= w; t += 0.5) {
+        const rr = R - t, x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr * 0.8;
+        const lead = u > 0.6 ? 0 : 1;
+        const idx = t < 1 ? lead : t < w * 0.5 ? 1 + lead : 3;
+        p.set(x, y, P[Math.min(5, idx + (f >= 3 ? 1 : 0))]);
+      }
+    }
+  }, false);
+}
+
+// ---------------------------------------------------------------- ice shatter
+// A crystal burst: faceted shards stab outward (light facet / dark facet), crack, and tumble away under gravity
+// while a frost mist settles. 8 frames.
+export function shatterFx(r: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const P = RAMP.frost;
+  const shards = Array.from({ length: 7 }, (_, i) => ({ a: (i / 7) * Math.PI * 2 + hash2(i, R, 4) * 0.5, l: 0.6 + hash2(i, R, 5) * 0.45, w: 0.14 + hash2(i, R, 6) * 0.08 }));
+  return bake(`shatter:${R}`, 8, R * 2 + 12, (p, k, f, c) => {
+    if (f === 0) { diamond(p, c, c, R * 0.4, P[0]); diamond(p, c, c, R * 0.25, P[1]); return; }
+    const burst = Math.min(1, f / 2), fly = Math.max(0, k - 0.35);
+    for (const s of shards) {
+      const ox = Math.cos(s.a) * fly * R * 0.9, oy = Math.sin(s.a) * fly * R * 0.7 + fly * fly * R * 1.2;
+      const tip = R * s.l * burst, half = R * s.w * (1 - fly * 0.6);
+      if (half < 0.6 || hash2(f, s.a * 100, 2) < fly * 0.5) continue;
+      const ca = Math.cos(s.a), sa = Math.sin(s.a), nx = -sa, ny = ca;
+      const bx = c + ox + ca * R * 0.15, by = c + oy + sa * R * 0.12;
+      const tx = bx + ca * tip, ty = by + sa * tip * 0.8, mx = bx + ca * tip * 0.45, my = by + sa * tip * 0.36;
+      p.poly([[bx, by], [mx + nx * half, my + ny * half], [tx, ty]], P[f < 4 ? 1 : 2]);
+      p.poly([[bx, by], [mx - nx * half, my - ny * half], [tx, ty]], P[f < 4 ? 3 : 4]);
+      p.line(bx, by, tx, ty, P[0]);
+    }
+    if (k > 0.25) for (let i = 0; i < 10; i++) {
+      const x = c + (hash2(i, R, 7) - 0.5) * R * 1.8, y = c + R * 0.3 + (hash2(i, R, 8) - 0.5) * R * 0.5 - k * R * 0.3;
+      if (hash2(i, f, 9) < k * 0.7) continue;
+      p.set(x, y, P[i % 3 === 0 ? 0 : 2]);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- toxic splash
+// A goo blob hits, throws a crown of droplets that arc up and fall, and leaves a bubbling puddle that pops away.
+// 8 frames.
+export function splashFx(pal: string, r: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const P = ramp(pal);
+  return bake(`splash:${pal}:${R}`, 8, R * 2 + 14, (p, k, f, c) => {
+    const cy = c + R * 0.35;
+    // Puddle: a flattened ellipse lit from the top, a glossy highlight and a darker rim.
+    const pw = R * (0.5 + Math.min(1, k * 2.2) * 0.5) * (1 - Math.max(0, k - 0.72) * 1.6);
+    if (pw > 1) for (let y = Math.floor(cy - pw * 0.45); y <= cy + pw * 0.45; y++) for (let x = Math.floor(c - pw); x <= c + pw; x++) {
+      const dx = (x + 0.5 - c) / pw, dy = (y + 0.5 - cy) / (pw * 0.4), d = Math.hypot(dx, dy);
+      if (d > 1 - (noise(x * 0.3, y * 0.3, R) - 0.5) * 0.14) continue;
+      const v = 1.6 + d * 1.6 + dy * 0.7 + (k > 0.55 ? 0.8 : 0);
+      p.set(x, y, P[band(v, x, y, 6)]);
+      if (dx > -0.55 && dx < -0.15 && dy > -0.6 && dy < -0.15) p.set(x, y, P[1]);
+    }
+    if (f === 0) { for (let y = -R * 0.45; y <= R * 0.45; y++) for (let x = -R * 0.45; x <= R * 0.45; x++) if (Math.hypot(x, y) < R * 0.45) p.set(c + x, cy - R * 0.4 + y, P[Math.hypot(x + 2, y + 2) < R * 0.2 ? 1 : 3]); return; }
+    // Droplet crown: thrown up and out, falling back.
+    for (let i = 0; i < 8; i++) {
+      const side = i < 4 ? -1 : 1, sp = 0.55 + hash2(i, R, 3) * 0.6, t = k * 1.5;
+      const x = c + side * R * sp * (0.25 + t * 0.9), y = cy - R * sp * 1.5 * t + t * t * R * 1.7;
+      if (y > cy + 1 || t > 1.3) continue;
+      const s = R > 14 ? 2 : 1;
+      p.disc(x, y, s, P[3]); p.set(x - 0.6, y - 0.6, P[1]);
+    }
+    // Bubbles that swell and pop.
+    for (let i = 0; i < 4; i++) {
+      const life = (k * 3 + hash2(i, R, 6) * 1.5) % 1.5;
+      if (life > 1 || k < 0.2) continue;
+      const bx = c + (hash2(i, R, 7) - 0.5) * pw * 1.4, by = cy - life * 2;
+      const br = life < 0.8 ? 1 + life * 2 : 0;
+      if (br) { p.disc(bx, by, br, P[3]); p.set(bx - br * 0.4, by - br * 0.4, P[1]); } else { p.set(bx - 2, by, P[2]); p.set(bx + 2, by, P[2]); p.set(bx, by - 2, P[2]); }
+    }
+  });
+}
+
+// ---------------------------------------------------------------- electric burst
+// A hot white core with forked bolts that change shape every frame (a flicker, as hand-animated lightning does),
+// a ring of sparks, then a fading afterglow. 6 frames.
+export function zapFx(pal: string, r: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const P = ramp(pal);
+  return bake(`zap:${pal}:${R}`, 6, R * 2 + 10, (p, k, f, c) => {
+    const core = R * (f < 2 ? 0.35 : 0.22 * (1 - k));
+    if (core > 0.8) { p.disc(c, c, core, P[1]); p.disc(c, c, core * 0.55, P[0]); }
+    if (f >= 5) return;
+    const bolts = f < 2 ? 6 : 4;
+    for (let i = 0; i < bolts; i++) {
+      let a = (i / bolts) * Math.PI * 2 + hash2(i, f, R) * 0.9, x0 = c, y0 = c;
+      const steps = 4 + (f < 2 ? 2 : 0), len = (R * (0.8 + k * 0.4)) / steps;
+      for (let s = 0; s < steps; s++) {
+        a += (hash2(i * 7 + s, f, R + 1) - 0.5) * 1.3;
+        const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 0.8;
+        p.line(x0, y0, x1, y1, P[3], s < 3 && R > 12 ? 3 : 2);
+        p.line(x0, y0, x1, y1, s < steps - 1 ? P[0] : P[1]);
+        // Side forks.
+        if (hash2(s, i, f + 3) < 0.35) { const fa = a + (hash2(s, f, i) < 0.5 ? 0.9 : -0.9); p.line(x1, y1, x1 + Math.cos(fa) * len * 0.6, y1 + Math.sin(fa) * len * 0.5, P[2]); }
+        x0 = x1; y0 = y1;
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------- ground dust
+// A blunt hit kicks up a low dust cloud that rolls out sideways, with rubble chips, then settles. 8 frames.
+export function dustFx(r: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const P = RAMP.dust;
+  return bake(`dust:${R}`, 8, R * 2 + 16, (p, k, f, c) => {
+    const spread = R * (0.55 + k * 0.75), cy = c + R * 0.4;
+    // Two rows of billows: five along the ground, three stacked on top, rolling outward and thinning.
+    // A low, wide bank of billows that rolls outward along the ground (no tall stack: dust hugs the floor).
+    const balls = [[-2.4, 0.1, 0.22], [-1.5, 0, 0.27], [-0.6, -0.15, 0.3], [0.4, -0.1, 0.3], [1.3, 0, 0.27], [2.3, 0.1, 0.22], [-0.1, -0.7, 0.2]];
+    for (const [bxk, byk, bs] of balls) {
+      const bx = c + bxk * spread * 0.4 * (0.8 + k * 0.5), by = cy + byk * R * 0.3 - k * R * 0.1;
+      const br = R * bs * (0.85 + k * 0.45) * (1 - Math.max(0, k - 0.62) * 1.4);
+      if (br < 1) continue;
+      for (let y = Math.floor(by - br); y <= by + br; y++) for (let x = Math.floor(bx - br); x <= bx + br; x++) {
+        const dx = x + 0.5 - bx, dy = y + 0.5 - by, d = Math.hypot(dx, dy) / br;
+        if (d > 1) continue;
+        if (k > 0.35 && noise(x * 0.35, y * 0.35, R) < (k - 0.35) * 1.4 * (0.5 + d)) continue;
+        p.set(x, y, P[band((dx + dy) / br * 0.8 + d * 0.6 + 0.4 + k * 1.6, x, y, 5)]);
+      }
+    }
+    if (k < 0.7) for (let i = 0; i < 6; i++) {
+      const side = hash2(i, R, 2) < 0.5 ? -1 : 1, t = k * 1.4;
+      const x = c + side * R * (0.3 + hash2(i, R, 3) * 0.6) * t * 1.5, y = cy - R * 0.9 * t * (1 + hash2(i, R, 4)) + t * t * R * 1.4;
+      p.rect(Math.round(x), Math.round(y), 2, 2, P[i % 2 ? 4 : 3]);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- magic burst
+// Shadow and cosmic hits: a rune ring of dots spins out from a dark star while wisps curl outward. 8 frames.
+export function magicFx(pal: string, r: number) {
+  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const P = ramp(pal);
+  return bake(`magic:${pal}:${R}`, 8, R * 2 + 10, (p, k, f, c) => {
+    const rad = R * (0.35 + k * 0.6), spin = k * 2.4;
+    if (f < 3) { diamond(p, c, c, R * (0.4 - f * 0.1), P[3]); diamond(p, c, c, R * (0.25 - f * 0.07), P[0]); }
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      if (f >= 5 && hash2(i, f, R) < (f - 4) * 0.3) continue;
+      const a = (i / n) * Math.PI * 2 + spin, x = c + Math.cos(a) * rad, y = c + Math.sin(a) * rad * 0.75;
+      if (i % 3 === 0) { diamond(p, x, y, R > 16 ? 3 : 2, P[f < 4 ? 2 : 3]); diamond(p, x, y, R > 16 ? 1 : 0, P[0]); } else diamond(p, x, y, 1, P[f < 5 ? 2 : 3]);
+    }
+    for (let w = 0; w < 4; w++) {
+      const a0 = (w / 4) * Math.PI * 2 - spin * 0.6;
+      for (let s = 0; s < 8; s++) {
+        const u = s / 8, a = a0 + u * 1.4, rr = rad * (0.3 + u * 0.9);
+        if (u > 1 - k * 0.6) continue;
+        const tx = c + Math.cos(a) * rr, ty = c + Math.sin(a) * rr * 0.75;
+        p.set(tx, ty, P[u < 0.4 ? 1 : 3]); p.set(tx + 1, ty, P[u < 0.4 ? 2 : 4]);
+      }
+    }
+  }, false);
+}
+
+// One entry point for the renderer: p.text names the book, p.el the ramp, p.size the radius, p.angle the slash direction.
+export type FxBook = "spark" | "flash" | "ring" | "puff" | "smoke" | "blast" | "slash" | "shatter" | "splash" | "zap" | "dust" | "magic";
+export function fxFrames(book: string, pal: string, r: number, angle = 0): HTMLCanvasElement[] {
+  switch (book as FxBook) {
+    case "spark": return sparkFx(pal, r);
+    case "flash": return flashFx(pal, r);
+    case "ring": return ringFx(pal, r);
+    case "puff": return puffFx(pal, r);
+    case "smoke": return puffFx(pal, r, true);
+    case "blast": return blastFx(pal, r);
+    case "slash": return slashFx(pal, r, angle);
+    case "shatter": return shatterFx(r);
+    case "splash": return splashFx(pal, r);
+    case "zap": return zapFx(pal, r);
+    case "dust": return dustFx(r);
+    case "magic": return magicFx(pal, r);
+  }
+  return sparkFx(pal, r);
+}
+
+// ---------------------------------------------------------------- weapon sweep
+// Big melee swings (katana, tail swipe, spin attacks): a crescent that opens over the first frames with a white
+// cutting edge on the outside, a colour band, a dim afterimage trailing behind, then thins and frays.
+// Quantised to 32 directions and 0.2 rad of arc so a handful of bakes cover every swing. 6 frames.
+export function sweepFx(col: string, r: number, angle: number, arc: number) {
+  const R = bucket(r, [12, 18, 26, 36, 50, 70, 96, 130, 180, 240]);
+  const dir = ((Math.round((angle / (Math.PI * 2)) * 32) % 32) + 32) % 32, A = Math.min(Math.PI * 2, Math.max(0.2, Math.round(arc * 5) / 5));
+  const P = ramp(col);
+  return bake(`sweep:${col}:${R}:${dir}:${A}`, 6, R * 2 + 6, (p, k, f, c) => {
+    const a0 = (dir / 32) * Math.PI * 2 - A / 2, sweep = A * Math.min(1, (f + 1) / 2.4);
+    const thick = Math.min(0.45, 0.24 + R / 700) * (f >= 4 ? 0.55 : 1);
+    for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
+      const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy);
+      if (d > R || d < R * (1 - thick) - 1) continue;
+      let rel = Math.atan2(dy, dx) - a0;
+      rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (rel > sweep) continue;
+      const u = rel < 0 ? 0 : rel / Math.max(0.01, sweep);
+      // Crescent profile: thickest two thirds along, sharp at both ends.
+      const w = R * thick * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.7);
+      const depth = R - d;
+      if (depth > w) continue;
+      if (f >= 4 && noise(x * 0.3, y * 0.3, R + f) < (f - 3) * 0.35) continue;
+      // Bands run across the blade: white edge, bright, colour, deep inner rim; the trailing third sits one band darker.
+      const tail = u < 0.35 ? 1 : 0;
+      const idx = depth < 1.2 ? (f < 3 ? 0 : 1) : depth < w * 0.45 ? 1 + tail : depth < w * 0.8 ? 2 + tail : 4;
+      p.set(x, y, P[Math.min(5, idx + (f >= 3 ? 1 : 0))]);
+    }
+    // Sparks off the leading tip while it is still sweeping.
+    if (f < 3) { const tip = a0 + sweep; for (let i = 0; i < 3; i++) { const dd = R * (0.86 + i * 0.1); p.rect(Math.round(c + Math.cos(tip + i * 0.04) * dd), Math.round(c + Math.sin(tip + i * 0.04) * dd), 2, 2, i ? P[2] : P[0]); } }
+  });
+}
+
+// ---------------------------------------------------------------- cut mark
+// The mark left on a struck enemy: a tapered stroke, white core and coloured edges, that lengthens and fades. 5 frames.
+export function cutFx(col: string, len: number, angle: number) {
+  const L = bucket(len, [8, 12, 18, 26, 36]);
+  const dir = ((Math.round((angle / Math.PI) * 16) % 16) + 16) % 16; // a cut has no head: 16 steps over half a turn
+  const P = ramp(col);
+  return bake(`cut:${col}:${L}:${dir}`, 5, L * 2 + 6, (p, k, f, c) => {
+    const a = (dir / 16) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), half = L * (0.7 + k * 0.4);
+    for (let t = -half; t <= half; t += 0.5) {
+      const u = 1 - Math.abs(t) / half, w = (f < 3 ? 1.6 : 0.8) * Math.pow(u, 0.6);
+      if (f >= 3 && hash2(Math.round(t * 2), f, L) < 0.3 * (f - 2)) continue;
+      const x = c + ca * t, y = c + sa * t;
+      for (let s = -w; s <= w; s += 0.5) p.set(x - sa * s, y + ca * s, Math.abs(s) < 0.6 ? P[f < 2 ? 0 : 1] : P[2]);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- twinkle
+// A tiny pixel glint for floating motes (embers in the air, magic dust): white heart, coloured cross, dim corners.
+// Replaces the soft gradient blob. 4 sizes of the same shape as it fades.
+export function twinkle(col: string) {
+  const P = ramp(col);
+  return bake(`twinkle:${col}`, 4, 7, (p, k, f, c) => {
+    const arm = 3 - f;
+    for (let i = 1; i <= arm; i++) { const cl = i === 1 ? P[1] : P[3]; p.set(c + i - 0.5, c - 0.5, cl); p.set(c - i - 0.5, c - 0.5, cl); p.set(c - 0.5, c + i - 0.5, cl); p.set(c - 0.5, c - i - 0.5, cl); }
+    if (f < 2) { p.set(c + 0.5, c + 0.5, P[3]); p.set(c - 1.5, c - 1.5, P[3]); p.set(c + 0.5, c - 1.5, P[3]); p.set(c - 1.5, c + 0.5, P[3]); }
+    p.set(c - 0.5, c - 0.5, f < 3 ? P[0] : P[2]);
+  }, false);
+}

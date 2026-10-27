@@ -8,7 +8,8 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { boomFrames, BOOM_FRAMES, duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
+import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx } from "../gfx/fxbook";
+import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
@@ -684,13 +685,13 @@ export class RunView {
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     }
     // Explosions are drawn after lighting so they always read at full brightness.
+    // Hand-painted flipbooks (gfx/fxbook): baked at the exact size and drawn 1:1, never scaled, so they stay as crisp
+    // as the sprites. Explosions come out 1.3x the hit radius (Tollan's effects dwarf the characters).
     for (const p of run.particles) {
-      if (p.kind !== "boom" || !r.onScreen(p.x, p.y, p.size + 20)) continue;
-      const frames = boomFrames(p.el ?? "none", p.size);
-      const f = Math.min(BOOM_FRAMES - 1, Math.floor((1 - p.life / p.max) * BOOM_FRAMES));
-      // Drawn 1.3x the hit radius: Tollan's effects dwarf the characters.
-      const img = frames[f], k = ((p.size * 2 + 12) / img.width) * 1.3;
-      c.drawImage(img, X(p.x - (img.width * k) / 2), Y(p.y - (img.height * k) / 2), img.width * k, img.height * k);
+      if ((p.kind !== "boom" && p.kind !== "fx") || !r.onScreen(p.x, p.y, p.size * 1.4 + 20)) continue;
+      const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.3) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
+      const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
+      c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
     // Emissive layer after lighting: beams, particles, glows.
     c.globalCompositeOperation = "lighter";
@@ -730,42 +731,15 @@ export class RunView {
       }
       c.globalAlpha = 1;
     }
+    // Weapon sweeps and cut marks: baked pixel crescents and strokes (gfx/fxbook) instead of anti-aliased arcs.
+    c.globalCompositeOperation = "source-over";
     for (const p of run.particles) {
-      if (p.kind !== "slash") continue;
-      // A filled crescent that sweeps in fast, with two fading afterimages and a white cutting edge.
-      const life = p.life / p.max, k = 1 - life, a0 = p.angle! - p.arc! / 2, sweep = p.arc! * Math.min(1, k * 3.2);
-      const R = p.size * 0.95, x = X(p.x), y = Y(p.y), thick = Math.min(0.42, 0.22 + p.size / 600);
-      const crescent = (from: number, to: number) => {
-        const mid = (from + to) / 2, off = R * thick * 0.6;
-        c.beginPath();
-        c.arc(x, y, R, from, to);
-        c.arc(x + Math.cos(mid) * off, y + Math.sin(mid) * off, R * (1 - thick), to, from, true);
-        c.closePath();
-        c.fill();
-      };
-      c.fillStyle = p.color;
-      for (let g = 2; g >= 1; g--) { c.globalAlpha = life * 0.22 * g; crescent(a0 - 0.22 * g, a0 + sweep - 0.22 * g); }
-      c.globalAlpha = Math.min(1, life * 2.2);
-      c.strokeStyle = "#1a1830"; c.lineWidth = 2; c.lineJoin = "round";
-      crescent(a0, a0 + sweep); c.stroke();
-      c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1.5, p.size * 0.05);
-      c.lineCap = "round";
-      c.beginPath(); c.arc(x, y, R, a0, a0 + sweep); c.stroke();
-      // Sparks fly off the leading tip.
-      const tip = a0 + sweep;
-      c.globalAlpha = life;
-      for (let i = 0; i < 3; i++) { const d = R * (0.85 + i * 0.12); c.fillStyle = i ? p.color : "#ffffff"; c.fillRect(Math.round(x + Math.cos(tip + i * 0.05) * d), Math.round(y + Math.sin(tip + i * 0.05) * d), 2, 2); }
-    }
-    // Cut marks on struck enemies.
-    for (const p of run.particles) {
-      if (p.kind !== "cut") continue;
-      const life = p.life / p.max, len = p.size * (1.4 - life * 0.4);
-      c.globalAlpha = life;
-      c.strokeStyle = p.color; c.lineWidth = 3; c.lineCap = "round";
-      c.beginPath(); c.moveTo(X(p.x - Math.cos(p.angle!) * len), Y(p.y - Math.sin(p.angle!) * len)); c.lineTo(X(p.x + Math.cos(p.angle!) * len), Y(p.y + Math.sin(p.angle!) * len)); c.stroke();
-      c.strokeStyle = "#ffffff"; c.lineWidth = 1;
-      c.stroke();
+      if (p.kind !== "slash" && p.kind !== "cut") continue;
+      if (!r.onScreen(p.x, p.y, p.size + 30)) continue;
+      const fr = p.kind === "slash" ? sweepFx(p.color, p.size * 0.95, p.angle ?? 0, p.arc ?? 1.2) : cutFx(p.color, p.size, p.angle ?? 0);
+      const img = fr[Math.min(fr.length - 1, Math.floor((1 - p.life / p.max) * fr.length))];
+      c.globalAlpha = 1;
+      c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
     c.globalCompositeOperation = "source-over";
     // Death pops: the body jumps, flashes white, squashes flat and fades.
@@ -822,11 +796,21 @@ export class RunView {
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "cut" || p.kind === "star" || p.kind === "corpse") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "fx" || p.kind === "cut" || p.kind === "star" || p.kind === "corpse") continue;
       if (this.lowFx && (p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && (skip++ & 1)) continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
-      if (p.kind === "ring") {
+      if (p.kind === "ring" && p.size * 1.2 <= 140 && p.color[0] === "#" && p.color.length === 7) {
+        // Pixel shockwave with a bright leading edge (gfx/fxbook) instead of an anti-aliased stroke.
+        const fr = ringFx(p.color, p.size * 1.2), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
+        c.globalAlpha = Math.min(1, a * 1.8);
+        c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+      } else if (p.kind === "flash" && p.size <= 66 && p.color[0] === "#" && p.color.length === 7) {
+        // Stepped flash in hard bands instead of a soft gradient.
+        const fr = flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
+        c.globalAlpha = 1;
+        c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+      } else if (p.kind === "ring") {
         c.globalAlpha = a;
         c.strokeStyle = p.color;
         c.lineWidth = 2;
@@ -838,8 +822,10 @@ export class RunView {
         c.globalAlpha = a;
         c.drawImage(r.glow(p.color, Math.max(4, Math.round(p.size))), X(p.x - p.size), Y(p.y - p.size));
       } else if (p.kind === "glow") {
-        c.globalAlpha = a * 0.6;
-        c.drawImage(r.glow(p.color, 8), X(p.x - 8), Y(p.y - 8));
+        // A crisp pixel glint (gfx/fxbook) instead of a soft blob; it shrinks through its 4 frames as it fades.
+        const fr = twinkle(p.color[0] === "#" && p.color.length === 7 ? p.color : "#ffffff"), img = fr[Math.min(3, Math.floor((1 - a) * 4))];
+        c.globalAlpha = Math.min(1, a * 1.5);
+        c.drawImage(img, X(p.x) - 3, Y(p.y) - 3);
       } else {
         c.globalAlpha = a;
         c.fillStyle = p.color;
@@ -851,10 +837,16 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind !== "smoke" && p.kind !== "shard" && p.kind !== "coin") continue;
       const a = Math.max(0, p.life / p.max);
-      c.globalAlpha = p.kind === "smoke" ? a * 0.5 : a;
+      if (p.kind === "smoke") {
+        // Painted puff (gfx/fxbook) in the smoke's own colour, cel-shaded and eaten away as it fades.
+        const fr = puffFx(p.color[0] === "#" && p.color.length === 7 ? p.color : "#5a5468", p.size * 0.8), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
+        c.globalAlpha = 0.85;
+        c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+        continue;
+      }
+      c.globalAlpha = a;
       c.fillStyle = p.color;
-      if (p.kind === "smoke") ellipse(c, X(p.x), Y(p.y), p.size, p.size * 0.8);
-      else c.fillRect(X(p.x), Y(p.y), p.kind === "coin" ? 2 : p.size, p.kind === "coin" ? 2 : p.size);
+      c.fillRect(X(p.x), Y(p.y), p.kind === "coin" ? 2 : p.size, p.kind === "coin" ? 2 : p.size);
     }
     c.globalAlpha = 1;
 
