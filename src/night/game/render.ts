@@ -916,6 +916,23 @@ export class RunView {
       g.addColorStop(1, `rgba(170,0,24,${(k * (0.55 + 0.45 * pulse)).toFixed(3)})`);
       c.fillStyle = g; c.fillRect(0, 0, r.w, r.h);
     }
+    // Fire ring nearby: the screen edge facing it glows, so the ring reads even when it sits off-screen
+    // (phones in portrait see far less width than the ring spans).
+    if (run.arena && run.phase === "play") {
+      const a = run.arena, rr = run.arenaRadius(), dx = run.px - a.x, dy = run.py - a.y, dist = Math.hypot(dx, dy) || 1;
+      const gap = rr - dist;
+      if (gap < 150) {
+        const ux = dx / dist, uy = dy / dist, cx = r.w / 2, cy = r.h / 2;
+        // Where a ray from the screen centre toward the rim leaves the screen.
+        const tx = ux ? (ux > 0 ? r.w - cx : -cx) / ux : Infinity, ty = uy ? (uy > 0 ? r.h - cy : -cy) / uy : Infinity, t = Math.min(tx, ty);
+        const ex = cx + ux * t, ey = cy + uy * t, depth = 70;
+        const g = c.createLinearGradient(ex, ey, ex - ux * depth, ey - uy * depth);
+        const al = Math.min(0.75, (1 - Math.max(0, gap) / 150) * 0.75) * (0.8 + 0.2 * Math.sin(this.t * 10));
+        g.addColorStop(0, `rgba(255,110,30,${al.toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,110,30,0)");
+        c.fillStyle = g; c.fillRect(0, 0, r.w, r.h);
+      }
+    }
     if (run.hurtT > 0) {
       c.fillStyle = `rgba(255,40,40,${run.hurtT * 0.5})`;
       c.fillRect(0, 0, r.w, r.h);

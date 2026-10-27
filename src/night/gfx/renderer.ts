@@ -32,6 +32,8 @@ export class Renderer {
     this.resize();
     addEventListener("resize", () => this.resize());
   }
+  private wide = false;
+  setWide(v: boolean) { if (v !== this.wide) { this.wide = v; this.resize(); } }
   resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
@@ -41,6 +43,8 @@ export class Renderer {
     // only allowed 360 or 540 px of view at 1080p. 2.5 shows 432 px; nearest-neighbour keeps the pixels hard.
     this.scale = Math.max(1, Math.round((H / TARGET_HEIGHT) * 2) / 2);
     if (W / this.scale < 300) this.scale = Math.max(1, Math.floor(W / 300));
+    // Boss fights on narrow screens: half a step further out so more of the fire ring fits across.
+    if (this.wide && W / this.scale < 480) this.scale = Math.max(1, this.scale - 0.5);
     this.w = Math.ceil(W / this.scale);
     this.h = Math.ceil(H / this.scale);
     this.buf.width = this.light.width = this.w;

@@ -253,6 +253,7 @@ function endRun() {
 }
 function leaveRun() {
   $("world").classList.remove("dying");
+  renderer.setWide(false);
   run = null;
   view = null;
   $("hud").classList.add("hidden");
@@ -908,6 +909,7 @@ function frame(now: number) {
       acc -= STEP;
     }
     if (run.phase === "dead") run.afterlife(dt);
+    renderer.setWide(!!run.arena);
     view.draw(dt);
     updateHud(now);
     sound.bossMode = !!run.boss && run.phase !== "dead";
