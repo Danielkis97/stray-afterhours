@@ -508,3 +508,32 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .hud-row .bag.risk b { color: #ffd25c; text-shadow: 0 0 6px #f0c060aa; }
 @media (max-width: 640px) { .hud-row { gap: 7px; font-size: 11px; } .hud-row .w { display: none; } }
 .hud-row i.w { font-style: normal; }
+/* Phones in landscape (and other short screens): a slim HUD and level-up cards side by side that fit the height. */
+@media (max-height: 500px) and (min-width: 641px) {
+  .hud-score { left: 8px; top: 6px; min-width: 0; padding: 5px 8px 6px; }
+  .hud-score .digits span { font-size: 17px; width: 12px; padding: 2px 0 1px; }
+  .hud-row { margin-top: 3px; font-size: 10px; gap: 7px; }
+  .hud-player { margin-top: 4px; gap: 6px; } .hud-player img { width: 32px; height: 32px; }
+  .bar.hp { width: 140px; height: 12px; }
+  .hud-wave { top: 6px; padding: 3px 12px 4px; min-width: 0; } .hud-wave .title { font-size: 16px; } .hud-wave .sub { font-size: 10px; }
+  .hud-wave .aff img { width: 14px; height: 14px; } .hud-wave .district { font-size: 8px; margin-top: 1px; }
+  .hud-map { top: 6px; right: 8px; width: auto; padding: 5px; } .hud-map canvas { width: 92px; height: 92px; } .objectives { display: none; }
+  .boss-bar { top: 74px; width: min(420px, 44vw); padding: 3px 10px 6px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 10px; margin-top: 3px; }
+  .toasts { top: 112px; } .toast { font-size: 13px; } .toast.big { font-size: 18px; }
+  .combo { top: 118px; left: 10px; } .combo b { font-size: 22px; }
+  .hud-buttons { bottom: 30px; right: 8px; } .hud-buttons button { height: 42px; min-width: 60px; }
+  .hud-xp { left: 8px; right: 8px; bottom: 4px; height: 20px; } .hud-xp span { font-size: 12px; } .hud-xp .lv-badge { width: 26px; height: 26px; font-size: 13px; }
+  .overlay { padding: 6px; }
+  .levelup .eyebrow { font-size: 9px; margin: 0; }
+  .levelup .lvtitle { font-size: 28px; margin: 0; }
+  .levelup .cards { flex-wrap: nowrap; gap: 30px; align-items: flex-start; }
+  .lvcard p { flex: none; }
+  .lvcard { width: min(220px, 26vw); min-height: 0; margin: 18px 0 16px; padding: 12px 6px 4px; gap: 3px; border-width: 10px; }
+  .lvcard .art { width: 50px; height: 50px; } .lvcard .art img { width: 38px; height: 38px; }
+  .lvcard h3, .lvcard.arcana h3 { font-size: 18px; margin: 0; }
+  .lvcard p { font-size: 11px; line-height: 1.3; margin: 0; } .lvcard .evo-note { font-size: 9px; } .lvcard .key { display: none; }
+  .lvcard .ribbon { top: -14px; font-size: 9px; padding: 2px 8px; }
+  .lvcard:hover, .lvcard:focus-visible { transform: none; }
+  .levelup .modal-actions { margin-top: 2px; } .levelup .modal-actions .btn { font-size: 15px; padding: 5px 12px; }
+  .ult-cut .band { height: 90px; } .ult-cut img { height: 130px; margin-top: -30px; } .ult-cut b { font-size: 44px; }
+}
