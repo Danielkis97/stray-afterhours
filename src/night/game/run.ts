@@ -714,9 +714,20 @@ export class Run {
       this.score += 5000 * this.heat;
       this.shake = 1;
       this.hitStop = 0.25;
+      // The fall: the body squashes and fades while a chain of blasts rips through it, then one white shockwave.
+      // Visual only (particles and sound), so replays are untouched.
+      const bx = e.x, by = e.y, br = e.r;
+      this.particles.push({ x: bx, y: by, vx: 0, vy: 0, life: 1.3, max: 1.3, color: "#ffffff", size: e.face, kind: "corpse", text: e.kind, big: true });
+      for (let i = 0; i < 6; i++) this.later(0.12 + i * 0.14, () => this.explodeFx(bx + (Math.random() - 0.5) * br * 2.2, by - br * 0.6 + (Math.random() - 0.5) * br * 1.6, 18 + Math.random() * 16, i % 2 ? "fire" : null));
+      this.later(1.05, () => {
+        this.explodeFx(bx, by - br * 0.6, br * 1.8, null);
+        this.particles.push({ x: bx, y: by - 10, vx: 0, vy: 0, life: 0.7, max: 0.7, color: "#ffffff", size: 260, kind: "ring" });
+        this.particles.push({ x: bx, y: by - br * 2 - 20, vx: 0, vy: -16, life: 1.6, max: 1.6, color: "#ffd25c", size: 1, kind: "text", text: "K.O.!", big: true });
+        this.shake = 1;
+      });
       if (e === this.boss) { this.boss = null; this.arena = null; }
       // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
-      if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(1.2, () => { if (this.phase === "play") this.openArcana(); });
+      if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
     }
