@@ -31,6 +31,8 @@ import type { Item } from "./game/types";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const KEY_E = TOUCH ? "TAP" : "E";
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -95,7 +97,8 @@ document.getElementById("app")!.innerHTML = `
   <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
   <div class="hub-map frame"><canvas id="hub-map" width="180" height="132"></canvas><b id="hub-quarter"></b></div>
-  <div class="hub-help"><kbd>WASD</kbd> walk · <kbd>E</kbd> use station</div>
+  <div class="hub-help">${TOUCH ? "Stick to walk · tap the prompt to use a station" : "<kbd>WASD</kbd> walk · <kbd>E</kbd> use station"}</div>
+  <div class="joystick" id="hub-stick"><span id="hub-knob"></span></div>
 </section>
 <div class="overlay hidden" id="overlay"></div>`;
 
@@ -810,19 +813,24 @@ $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
 $("btn-dash").onclick = () => input.pressed.add(" ");
 
-// Touch stick.
-const stick = $("stick"), knob = $("knob");
-let pointer: number | null = null;
-stick.onpointerdown = (e) => { pointer = e.pointerId; stick.setPointerCapture(pointer); moveStick(e); };
-stick.onpointermove = (e) => { if (e.pointerId === pointer) moveStick(e); };
-const release = () => { pointer = null; input.stick.x = input.stick.y = 0; knob.style.transform = ""; };
-stick.onpointerup = release;
-stick.onpointercancel = release;
-function moveStick(e: PointerEvent) {
-  const r = stick.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(r.width * 0.32, Math.hypot(x, y));
-  input.stick.x = x / d; input.stick.y = y / d;
-  knob.style.transform = `translate(${(x / d) * 30}px,${(y / d) * 30}px)`;
+// Touch sticks: one in the run HUD, one in the Undercity (phones had no way to walk there).
+function bindStick(stick: HTMLElement, knob: HTMLElement) {
+  let pointer: number | null = null;
+  const move = (e: PointerEvent) => {
+    const r = stick.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(r.width * 0.32, Math.hypot(x, y));
+    input.stick.x = x / d; input.stick.y = y / d;
+    knob.style.transform = `translate(${(x / d) * 30}px,${(y / d) * 30}px)`;
+  };
+  const release = () => { pointer = null; input.stick.x = input.stick.y = 0; knob.style.transform = ""; };
+  stick.onpointerdown = (e) => { pointer = e.pointerId; stick.setPointerCapture(pointer); move(e); };
+  stick.onpointermove = (e) => { if (e.pointerId === pointer) move(e); };
+  stick.onpointerup = release;
+  stick.onpointercancel = release;
 }
+bindStick($("stick"), $("knob"));
+bindStick($("hub-stick"), $("hub-knob"));
+// Tapping the station prompt does what E does.
+$("hub-prompt").onclick = () => { if (scene !== "hub" || overlayMode || !hub) return; if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk(); };
 
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
@@ -880,10 +888,10 @@ function frame(now: number) {
     drawHubMap(now);
     const pr = $("hub-prompt");
     pr.classList.toggle("hidden", !(hub.near || hub.nearNpc) || scene !== "hub");
-    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd>E</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
+    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
     if (hub.near) {
       const s = hub.near, sp = s.species as ClassId;
-      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd>E</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd>E</kbd> ${s.prompt}`;
+      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd>${KEY_E}</kbd> ${s.prompt}`;
     }
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {

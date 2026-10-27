@@ -230,6 +230,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
   .hud-wave { top: 124px; left: 14px; transform: none; min-width: 0; padding: 3px 10px 5px; } .hud-wave .title { font-size: 16px; }
   .hud-wave .sub { font-size: 10px; } .hud-wave .district { font-size: 9px; letter-spacing: .14em; } .hud-wave .aff img { width: 16px; height: 16px; }
   .hud-map { top: 12px; } .objectives { display: none; }
+  .boss-bar { top: 206px; left: 10px; right: 10px; width: auto; transform: none; padding: 4px 8px 7px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 11px; margin-top: 3px; }
+  .overlay { background: #05060cf0; }
   .bar.hp { width: 110px; }
   .card { width: 100%; min-height: 0; }
   .picks { grid-template-columns: repeat(3, 1fr); }
@@ -286,7 +288,20 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .lvcard .key { font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .lvcard.tier-gold { animation: deal .45s cubic-bezier(.2,1.4,.4,1) both, shimmer 1.2s ease-in-out infinite alternate; animation-delay: var(--delay), 0s; }
 @keyframes shimmer { from { filter: drop-shadow(0 0 4px #ffd25c88); } to { filter: drop-shadow(0 0 18px #ffd25c); } }
-@media (max-width: 640px) { .lvcard { width: 100%; min-height: 0; } }
+/* Phones: compact landscape cards (icon left, text right) so all three fit without scrolling. */
+@media (max-width: 640px) {
+  .levelup .lvtitle { font-size: 34px; margin: 0 0 2px; }
+  .lvcard { width: 100%; min-height: 0; margin: 16px 0 4px; padding: 12px 8px 6px; display: grid; grid-template-columns: 62px 1fr; column-gap: 12px; row-gap: 2px; text-align: left; justify-items: start; align-items: center; border-width: 10px; }
+  .lvcard > * { grid-column: 2; }
+  .lvcard .art { grid-column: 1; grid-row: 1 / span 6; width: 60px; height: 60px; }
+  .lvcard .art img { width: 46px; height: 46px; }
+  .lvcard h3, .lvcard.arcana h3 { font-size: 20px; margin: 0; }
+  .lvcard p { font-size: 12px; line-height: 1.35; margin: 0; }
+  .lvcard .evo-note { font-size: 9px; }
+  .lvcard .key { display: none; }
+  .lvcard .ribbon { top: -15px; left: 50%; font-size: 9px; padding: 2px 10px; }
+  .lvcard:hover, .lvcard:focus-visible { transform: none; }
+}
 
 /* ---------------------------------------------------------------- character creator */
 .creator { width: min(1100px, 96vw); }
@@ -399,8 +414,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @media (max-width: 640px) {
   .toast { font-size: 14px; }
   .toast.big { font-size: 20px; }
-  .toasts { top: 214px; width: 92vw; }
-  .combo { top: 168px; left: auto; right: 14px; justify-items: end; }
+  .toasts { top: 250px; width: 92vw; }
+  .combo { top: 160px; left: auto; right: 14px; justify-items: end; }
   .combo b { font-size: 24px; }
   .ult-card b, .boss-card b { font-size: 40px; }
 }
@@ -457,3 +472,13 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .vols { display: flex; gap: 22px; justify-content: center; margin: 4px 0 10px; flex-wrap: wrap; }
 .vols label { display: flex; gap: 10px; align-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--muted); }
 .vols input[type=range] { width: 150px; accent-color: var(--gold); }
+
+/* Undercity on phones: action row under a compact id plate, a walking stick, a tappable prompt. */
+.hub-prompt { cursor: pointer; }
+#hub-stick { bottom: 40px; }
+@media (max-width: 640px) {
+  .hub-id { left: 10px; top: 10px; padding: 6px 10px; gap: 8px; } .hub-id img { height: 22px; } .hub-id b { font-size: 17px; } .hub-id small { font-size: 8px; }
+  .hub-actions { top: 66px; left: 10px; right: 10px; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; } .hub-actions .btn { font-size: 15px; padding: 7px 6px; }
+  .hub-prompt { bottom: 172px; width: max-content; max-width: 92vw; font-size: 13px; text-align: center; }
+  .hub-help { bottom: 8px; width: 92vw; text-align: center; font-size: 10px; }
+}
