@@ -5,7 +5,7 @@ import { Renderer } from "./gfx/renderer";
 import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
-import { epicCard, cardBack, cardScene, cardSubject, cardAction, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
+import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
@@ -618,9 +618,9 @@ function epicCardHtml(o: EpicCard) {
   // The art window is a little stage in layers that slide against each other as the card tilts: sky, scenery, the
   // actors (your Stray, the skill in flight, an enemy taking the hit) or the subject alone, the burst in front.
   const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
-  let art = layer(L.sky, -1) + layer(L.mid, 0.6);
+  let art = layer(L.sky, -1) + layer(L.mid, 0.6) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>`;
   if (o.hero) {
-    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}`, o.accent);
+    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
     art += layer(act.actors, 2) + layer(act.fx, 3);
   } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
   const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";

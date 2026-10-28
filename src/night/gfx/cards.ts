@@ -327,7 +327,7 @@ export function cardSubject(icon: HTMLCanvasElement, key: string, accent: string
 // flying out of its hand trailing speed lines, an enemy on the right taking the hit (white flash, knocked up) and an
 // impact star; front layer for the burst and debris. Same padded size as the scene layers.
 const actionCache = new Map<string, { actors: string; fx: string }>();
-export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeFlash: HTMLCanvasElement, icon: HTMLCanvasElement, key: string, accent: string) {
+export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeFlash: HTMLCanvasElement, icon: HTMLCanvasElement, key: string, accent: string, scene: Scene = "none") {
   const hit = actionCache.get(key);
   if (hit) return hit;
   const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 50;
@@ -335,14 +335,48 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   const A = mk(), F = mk(), c = A.c;
   const shadow = (cx: number, rw: number) => { c.fillStyle = "#05060ccc"; for (let x = -rw; x <= rw; x++) { const h = Math.max(1, Math.round(2.5 * Math.sqrt(1 - (x / (rw + 1)) ** 2))); c.fillRect(cx + x, ground - h + 1, 1, h * 2 - 1); } };
   // Enemy: flipped to face left, lifted off the ground by the hit, flashing white.
-  const fx0 = W - foe.width + 6, fy0 = ground - foe.height + 1 - 5;
+  const fx0 = W - foe.width - LAYER_PAD - 2, fy0 = ground - foe.height + 1 - 3;
   shadow(fx0 + foe.width / 2, Math.round(foe.width * 0.3));
-  c.save(); c.translate(fx0 + foe.width, fy0); c.scale(-1, 1); c.drawImage(foe, 0, 0); c.globalAlpha = 0.22; c.drawImage(foeFlash, 0, 0); c.restore(); c.globalAlpha = 1;
+  // The enemy in the card's element (owner 28.10.): burning, frozen in a block, crackling with volt or poisoned
+  // green; neutral and gold cards keep the plain white hit flash.
+  const TINT: Partial<Record<Scene, [string, number]>> = { fire: ["#3a1408", 0.35], frost: ["#5ab8ff", 0.45], volt: ["#c39bff", 0.4], toxic: ["#5ad83a", 0.4] };
+  const body = document.createElement("canvas"); body.width = foe.width; body.height = foe.height;
+  const bc = body.getContext("2d")!; bc.imageSmoothingEnabled = false;
+  bc.drawImage(foe, 0, 0);
+  const tint = TINT[scene];
+  if (tint) { bc.globalCompositeOperation = "source-atop"; bc.globalAlpha = tint[1]; bc.fillStyle = tint[0]; bc.fillRect(0, 0, foe.width, foe.height); bc.globalAlpha = 1; bc.globalCompositeOperation = "source-over"; }
+  else { bc.globalAlpha = 0.22; bc.drawImage(foeFlash, 0, 0); bc.globalAlpha = 1; }
+  c.save(); c.translate(fx0 + foe.width, fy0); c.scale(-1, 1); c.drawImage(body, 0, 0); c.restore();
+  const ex0 = fx0 + 3, ex1 = fx0 + foe.width - 3, ey0 = fy0 + Math.round(foe.height * 0.25), ey1 = fy0 + foe.height - 2;
+  const px = (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  if (scene === "fire") {
+    // Flame tongues licking up off its back, smoke above.
+    for (let k = 0; k < 5; k++) {
+      const bx = ex0 + ((ex1 - ex0) * (k + 0.5)) / 5, h = 6 + ((k * 7) % 5);
+      for (let y = 0; y < h; y++) { const w = Math.max(0, (1 - y / h) * 2.4); for (let x = -w; x <= w; x++) px(bx + x + Math.sin(y * 0.8 + k) * 0.8, ey0 - y + 3, y / h < 0.3 ? "#fff3b0" : x * x < w * 0.5 ? "#ffd04a" : "#ff6a2a"); }
+    }
+    for (let k = 0; k < 6; k++) px(ex0 + ((k * 13) % (ex1 - ex0)), ey0 - 12 - (k % 3) * 3, k % 2 ? "#5a4a4a" : "#3a3030");
+  } else if (scene === "frost") {
+    // A block of ice around it: pale translucent faces, a bright top edge, cracks and a glint.
+    c.globalAlpha = 0.45; c.fillStyle = "#bfe8ff"; c.fillRect(ex0 - 3, ey0 - 4, ex1 - ex0 + 6, ey1 - ey0 + 6); c.globalAlpha = 1;
+    c.fillStyle = "#e8faff"; c.fillRect(ex0 - 3, ey0 - 4, ex1 - ex0 + 6, 1); c.fillRect(ex0 - 3, ey0 - 4, 1, ey1 - ey0 + 6);
+    c.fillStyle = "#4a9ac8"; c.fillRect(ex1 + 2, ey0 - 3, 1, ey1 - ey0 + 5); c.fillRect(ex0 - 2, ey1 + 1, ex1 - ex0 + 5, 1);
+    for (let k = 0; k < 6; k++) px(ex0 + 2 + k, ey0 + 1 + k * 2, "#ffffff");
+    px(ex0, ey0 - 2, "#ffffff"); px(ex0 + 1, ey0 - 2, "#ffffff"); px(ex0, ey0 - 1, "#ffffff");
+  } else if (scene === "volt") {
+    // Zigzag sparks around it and dizzy stars over its head.
+    for (let k = 0; k < 4; k++) { let x = ex0 + k * ((ex1 - ex0) / 3), y = ey0 - 2; for (let i = 0; i < 6; i++) { px(x, y, i % 2 ? "#f0e0ff" : "#c39bff"); x += i % 2 ? 1 : -1; y += 1.5; } }
+    for (let k = 0; k < 3; k++) { const sx = ex0 + 4 + k * 6, sy = ey0 - 7 - (k % 2) * 2; px(sx, sy, "#ffe08a"); px(sx - 1, sy, "#ffd25c"); px(sx + 1, sy, "#ffd25c"); px(sx, sy - 1, "#ffd25c"); px(sx, sy + 1, "#ffd25c"); }
+  } else if (scene === "toxic") {
+    // Poison bubbles rising off it and green drips.
+    for (let k = 0; k < 5; k++) { const bx = ex0 + ((k * 11) % (ex1 - ex0)), by = ey0 - 3 - (k % 3) * 4, r = 1 + (k % 2); for (let a = 0; a < 8; a++) px(bx + Math.round(Math.cos(a * 0.785) * r), by + Math.round(Math.sin(a * 0.785) * r), "#8cf05a"); px(bx - 1, by - 1, "#efffc0"); }
+    for (let k = 0; k < 4; k++) { const dx = ex0 + 3 + k * 5; px(dx, ey1 - 4, "#6ad83a"); px(dx, ey1 - 3, "#6ad83a"); px(dx, ey1 - 2, "#b8f45a"); }
+  }
   // Hero.
   shadow(20, 11);
   c.drawImage(hero, 2, ground - hero.height + 1);
   // Speed lines behind the flying subject, then the subject itself with its aura (cardSubject's look, inline).
-  const sx = 38, sy = -3;
+  const sx = 34, sy = -11;
   const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;
   for (let i = 0; i < 5; i++) { const y = sy + 14 + i * 6, len = 10 + ((i * 7) % 9); c.fillStyle = i % 2 ? light : "#ffffff"; for (let x = 0; x < len; x += 3) c.fillRect(sx - 4 - len + x, y, 2, 1); }
   const sub = document.createElement("canvas"); sub.width = sub.height = 48;
@@ -382,4 +416,30 @@ const maskCache = new Map<string, string>();
 export function foilMask(accent: string, rarity: Rarity): string {
   epicCard(accent, rarity);
   return maskCache.get(`${accent}:${rarity}`)!;
+}
+
+// Animated loop for the scene, 4 frames side by side: embers rising, snow falling, a lightning flash, bubbles,
+// rain over the city, twinkling gold. Transparent, laid between the scenery and the actors.
+const animCache = new Map<string, string>();
+export function cardAnim(scene: Scene): string {
+  const hit = animCache.get(scene);
+  if (hit) return hit;
+  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, F = 4, p = new Pix(W * F, H), C = SKY[scene];
+  for (let f = 0; f < F; f++) {
+    const ox = f * W, set = (x: number, y: number, col: string) => { const xx = ((Math.round(x) % W) + W) % W, yy = ((Math.round(y) % H) + H) % H; p.set(ox + xx, yy, col); };
+    for (let i = 0; i < 18; i++) {
+      const x0 = hsh(i, 1, 31) * W, y0 = hsh(i, 2, 31) * H, ph = f / F;
+      if (scene === "fire") { const y = y0 - ph * 14 - i % 3; set(x0 + Math.sin((y0 + f) * 0.5), y, i % 3 ? C[8] : C[9]); if (i % 4 === 0) set(x0 + 1, y, C[7]); }
+      else if (scene === "frost") { const y = y0 + ph * 12, x = x0 + Math.sin(ph * 6.28 + i) * 1.5; set(x, y, "#ffffff"); if (i % 3 === 0) { set(x - 1, y, C[8]); set(x + 1, y, C[8]); set(x, y - 1, C[8]); set(x, y + 1, C[8]); } }
+      else if (scene === "toxic") { const y = y0 - ph * 10; if (i % 2) { set(x0 - 1, y, C[7]); set(x0 + 1, y, C[7]); set(x0, y - 1, C[7]); set(x0, y + 1, C[7]); set(x0 - 1, y - 1, C[9]); } else set(x0, y, C[8]); }
+      else if (scene === "none") { const y = y0 + ph * 20, x = x0 - ph * 4; set(x, y, "#5a6a9a"); set(x - 0.3, y - 1, "#8a9ac8"); set(x - 0.6, y - 2, "#5a6a9a"); }
+      else if (scene === "gold") { if ((i + f) % 4 === 0) { set(x0, y0, "#ffffff"); set(x0 - 1, y0, C[8]); set(x0 + 1, y0, C[8]); set(x0, y0 - 1, C[8]); set(x0, y0 + 1, C[8]); } else if ((i + f) % 4 === 1) set(x0, y0, C[8]); }
+      else if (scene === "volt" && i < 10) { const y = y0 - ph * 8; set(x0, y, (i + f) % 2 ? C[9] : C[8]); }
+    }
+    // Volt: one frame in four a bolt cracks down the sky.
+    if (scene === "volt" && f === 2) { let x = W * 0.22; for (let y = 0; y < 44; y++) { x += (hsh(y, 9, 3) - 0.5) * 3; set(x, y, "#ffffff"); set(x + 1, y, C[8]); if (y === 18) for (let k = 0; k < 7; k++) set(x - k, y + k, C[8]); } }
+  }
+  const url = p.canvas().toDataURL();
+  animCache.set(scene, url);
+  return url;
 }
