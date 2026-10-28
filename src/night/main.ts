@@ -5,7 +5,7 @@ import { Renderer } from "./gfx/renderer";
 import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
-import { epicCard, cardBack, cardScene, cardSubject, type Rarity as CardRarity, type Scene } from "./gfx/cards";
+import { epicCard, cardBack, cardScene, cardSubject, cardAction, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
@@ -612,21 +612,30 @@ function closeOverlay() {
 }
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
 // the level in the corner crystal, rules on the text plate. It deals in face down and flips; legendaries burn.
-type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; title: string; tag: string; gem: string; body: string; delay: number };
+type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; tag: string; gem: string; body: string; delay: number };
 function epicCardHtml(o: EpicCard) {
   const sparks = o.rarity === "legendary" || o.rarity === "epic" ? Array.from({ length: o.rarity === "legendary" ? 10 : 5 }, (_, k) => `<i class="ec-spark" style="--x:${(k * 37) % 100}%;--d:${(k * 0.37) % 2.2}s"></i>`).join("") : "";
+  // The art window is a little stage in layers that slide against each other as the card tilts: sky, scenery, the
+  // actors (your Stray, the skill in flight, an enemy taking the hit) or the subject alone, the burst in front.
+  const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
+  let art = layer(L.sky, -1) + layer(L.mid, 0.6);
+  if (o.hero) {
+    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}`, o.accent);
+    art += layer(act.actors, 2) + layer(act.fx, 3);
+  } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
+  const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";
   // Motes drifting up through the art window, square pixels in the card's colour.
   const motes = Array.from({ length: 6 }, (_, k) => `<i class="ec-mote" style="--x:${8 + ((k * 29) % 84)}%;--d:${(k * 0.53) % 2.6}s"></i>`).join("");
   return `<button class="ecard r-${o.rarity}" ${o.attr} style="--accent:${o.accent};--delay:${o.delay}ms">
     <div class="ec-inner">
       <div class="ec-face ec-front">
-        <div class="ec-art"><img class="ec-bg" src="${cardScene(o.scene, o.rarity)}" alt=""/><img class="ec-sub" src="${cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent)}" alt=""/>${motes}</div>
+        <div class="ec-art">${art}${motes}<img class="ec-vig" src="${L.vig}" alt=""/></div>
         <img class="ec-frame" src="${epicCard(o.accent, o.rarity)}" alt=""/>
         <span class="ec-gem">${o.gem}</span>
         <span class="ec-tag">${o.tag}</span>
         <b class="ec-name">${o.title}</b>
         <div class="ec-text">${o.body}</div>
-        <i class="ec-shine"></i>${sparks}
+        <i class="ec-shine"></i>${foil}${sparks}
       </div>
       <div class="ec-face ec-back"><img src="${cardBack()}" alt=""/></div>
     </div>
@@ -635,27 +644,31 @@ function epicCardHtml(o: EpicCard) {
 // Cards lean toward the pointer.
 function tiltCards() {
   document.querySelectorAll<HTMLElement>(".ecard").forEach((el) => {
-    el.onpointermove = (e) => { const r = el.getBoundingClientRect(); el.style.setProperty("--rx", `${((e.clientY - r.top) / r.height - 0.5) * -14}deg`); el.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 16}deg`); };
-    el.onpointerleave = () => { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); };
+    el.onpointermove = (e) => {
+      const r = el.getBoundingClientRect(), tx = (e.clientX - r.left) / r.width - 0.5, ty = (e.clientY - r.top) / r.height - 0.5;
+      el.style.setProperty("--rx", `${ty * -14}deg`); el.style.setProperty("--ry", `${tx * 16}deg`);
+      el.style.setProperty("--tx", String(tx * 2)); el.style.setProperty("--ty", String(ty * 2));
+    };
+    el.onpointerleave = () => { for (const k of ["--rx", "--ry", "--tx", "--ty"]) el.style.removeProperty(k); };
   });
 }
 function openLevelUp() {
   if (!run) return;
   const pips = (lv: number, max = 5, evo = false) => `<div class="pips">${Array.from({ length: max }, (_, k) => `<i class="${k < lv - 1 ? "on" : k === lv - 1 ? "new" : ""}"></i>`).join("")}${evo ? `<i class="evo new"></i>` : ""}</div>`;
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
-  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }) =>
-    epicCardHtml({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
+  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }) =>
+    epicCardHtml({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", hero: o.hero, foe: o.foe, title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
       body: `${o.el ?? ""}<p>${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   const cards = run.choices.map((c, i) => {
     if (c.type === "skill") {
       const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
       const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${run!.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
-      if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
-      if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${run!.evos + 1} of 2`, pipsHtml: pips(5, 5, true), gem: "★" });
+      if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", hero: run!.classId, foe: "bruiser", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
+      if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", hero: run!.classId, foe: "bruiser", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${run!.evos + 1} of 2`, pipsHtml: pips(5, 5, true), gem: "★" });
       const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
       // The character's own finds say so: nobody else can roll them.
       const own = !!d.only?.includes(run!.classId), mine = `${CLASSES[run!.classId].title.toUpperCase()} ONLY`;
-      return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el ?? "none", title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level), gem: String(c.level) });
+      return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el ?? "none", hero: own || d.signature ? run!.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level), gem: String(c.level) });
     }
     if (c.type === "passive") {
       const d = PASSIVES[c.id];

@@ -565,8 +565,16 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
    with its shadow staying on the ground, and square motes drifting up. */
 .ec-art { position: absolute; z-index: 1; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(58px * var(--s)); overflow: hidden;
   border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0; background: #07080f; }
-.ec-bg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.ec-sub { position: absolute; left: calc(18px * var(--s)); top: calc(1px * var(--s)); width: calc(56px * var(--s)); height: calc(56px * var(--s)); image-rendering: pixelated; animation: ecbob 2.2s steps(6) infinite; }
+/* Parallax: each layer slides by its depth (--dp) as the card tilts (--tx/--ty from tiltCards), snapped to whole art pixels. */
+.ec-l, .ec-sub { position: absolute; image-rendering: pixelated; translate: round(calc(var(--tx, 0) * var(--dp) * 1.5px * var(--s)), var(--s) * 1px) round(calc(var(--ty, 0) * var(--dp) * 1px * var(--s)), var(--s) * 1px); transition: translate .15s steps(3); }
+.ec-l { left: calc(-4px * var(--s)); top: calc(-4px * var(--s)); width: calc(100px * var(--s)); height: calc(66px * var(--s)); }
+.ec-sub { left: calc(18px * var(--s)); top: calc(1px * var(--s)); width: calc(56px * var(--s)); height: calc(56px * var(--s)); animation: ecbob 2.2s steps(6) infinite; }
+.ec-vig { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+/* Holo foil on epic and legendary cards: rainbow bands sweeping over the frame metal only (masked by the frame art). */
+.ec-foil { position: absolute; inset: 0; z-index: 2; pointer-events: none; background-image: var(--foil); background-size: calc(64px * var(--s)) calc(64px * var(--s)); image-rendering: pixelated;
+  -webkit-mask-image: var(--mask); mask-image: var(--mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: soft-light; opacity: .75; animation: ecfoil 4s steps(32) infinite; }
+.r-legendary .ec-foil { mix-blend-mode: overlay; opacity: .6; }
+@keyframes ecfoil { to { background-position: calc(64px * var(--s)) calc(64px * var(--s)); } }
 @keyframes ecbob { 50% { transform: translateY(calc(-2px * var(--s))); } }
 .ec-mote { position: absolute; left: var(--x); bottom: calc(10px * var(--s)); width: calc(1px * var(--s)); height: calc(1px * var(--s)); background: color-mix(in srgb, var(--accent) 60%, #fff); opacity: 0; animation: ecmote 2.6s steps(10) infinite; animation-delay: var(--d); }
 @keyframes ecmote { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-36px * var(--s))); } }

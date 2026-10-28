@@ -1,4 +1,4 @@
-import { Pix, darken, lighten } from "./pixel";
+import { Pix, darken, lighten, rgba } from "./pixel";
 
 // Full-card pixel art for level-up and arcana picks (owner 27.10.: "Hearthstone-style, really epic"): a bevelled
 // metal frame with an arched art window, a name ribbon whose tails fold behind the card, a rarity gem, an inset text
@@ -155,6 +155,9 @@ export function epicCard(accent: string, rarity: Rarity): string {
     p.set(cx - 2, top + 9, "#ffffff");
   }
   p.outline(M[0], false);
+  const metal = new Set(M.slice(1).map((c) => rgba(c))), m = new Pix(CARD_W, CARD_H);
+  for (let k = 0; k < p.data.length; k++) if (metal.has(p.data[k])) m.data[k] = rgba("#ffffff");
+  maskCache.set(key, m.canvas().toDataURL());
   const url = p.canvas().toDataURL();
   cache.set(key, url);
   return url;
@@ -203,16 +206,20 @@ const SKY: Record<Scene, string[]> = {
   none: ["#0a0c1c", "#121632", "#1c2450", "#2a3670", "#40508e", "#0e1020", "#1e2236", "#ffd25c", "#fff0b0", "#ffffff"],
   gold: ["#1a0e04", "#3a2008", "#6a3e0c", "#b8741a", "#f0b03a", "#1a1008", "#3a2610", "#ffd25c", "#fff3b0", "#ffffff"],
 };
-const sceneCache = new Map<string, string>();
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bay = (x: number, y: number) => (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 const hsh = (x: number, y: number, s: number) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-export function cardScene(scene: Scene, rarity: Rarity): string {
+export type SceneLayers = { sky: string; mid: string; vig: string };
+const layerCache = new Map<string, SceneLayers>();
+// Layers are painted 8 px larger than the window (4 px margin all round) so they can slide for parallax.
+export const LAYER_PAD = 4;
+export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   const key = `${scene}:${rarity}`;
-  const hit = sceneCache.get(key);
+  const hit = layerCache.get(key);
   if (hit) return hit;
-  const W = WINDOW.w, H = WINDOW.h, C = SKY[scene], p = new Pix(W, H), cx = W / 2, cy = 30, ground = 46;
+  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, C = SKY[scene], sky = new Pix(W, H), cx = W / 2, cy = 33, ground = 50;
+  let p = sky;
   // Sky: four stepped bands from the top down to the horizon, dithered at the seams.
   for (let y = 0; y < ground; y++) for (let x = 0; x < W; x++) {
     const v = (y / ground) * 4.2, i = Math.floor(v), f = v - i;
@@ -227,7 +234,9 @@ export function cardScene(scene: Scene, rarity: Rarity): string {
     else if (d < 20 && bay(x, y) < (20 - d) / 9) p.set(x, y, C[4]);
     else if (ray && bay(x + 1, y) < 0.55 - d / 120) p.set(x, y, C[Math.max(3, Math.min(4, Math.floor(4.6 - d / 30)))]);
   }
-  // Scenery per element.
+  // Scenery per element, on the middle layer.
+  const mid = new Pix(W, H);
+  p = mid;
   const S = C[7], SL = C[8];
   if (scene === "none") {
     // City at night: a row of blocks with lit windows, a moon.
@@ -273,15 +282,16 @@ export function cardScene(scene: Scene, rarity: Rarity): string {
     const e = ((x - cx) / 22) ** 2 + ((y - ground - 4) / 4) ** 2;
     if (e < 1 && bay(x, y) < (1 - e) * 1.2) p.set(x, y, C[3]);
   }
-  // Rarity sparkles and the vignette: corners and edges step down to near-black.
-  if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); p.set(x, y, "#ffffff"); p.set(x - 1, y, C[8]); p.set(x + 1, y, C[8]); p.set(x, y - 1, C[8]); p.set(x, y + 1, C[8]); }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const e = Math.max(Math.abs(x - cx) / cx, Math.abs(y - H / 2) / (H / 2));
-    if (e > 0.86 && bay(x, y) < (e - 0.86) * 5) p.set(x, y, "#07080f");
+  // Rarity sparkles in the sky; the vignette is its own layer that stays put with the frame.
+  if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); sky.set(x, y, "#ffffff"); sky.set(x - 1, y, C[8]); sky.set(x + 1, y, C[8]); sky.set(x, y - 1, C[8]); sky.set(x, y + 1, C[8]); }
+  const vw = WINDOW.w, vh = WINDOW.h, vig = new Pix(vw, vh);
+  for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
+    const e = Math.max(Math.abs(x - vw / 2) / (vw / 2), Math.abs(y - vh / 2) / (vh / 2));
+    if (e > 0.84 && bay(x, y) < (e - 0.84) * 5) vig.set(x, y, "#07080f");
   }
-  const url = p.canvas().toDataURL();
-  sceneCache.set(key, url);
-  return url;
+  const out = { sky: sky.canvas().toDataURL(), mid: mid.canvas().toDataURL(), vig: vig.canvas().toDataURL() };
+  layerCache.set(key, out);
+  return out;
 }
 
 // The subject: an icon at 2x on a 56x56 canvas, a hard ground shadow and a 1 px aura in the accent around it.
@@ -311,4 +321,65 @@ export function cardSubject(icon: HTMLCanvasElement, key: string, accent: string
   const url = cv.toDataURL();
   subjectCache.set(k, url);
   return url;
+}
+
+// Action shot for the character's own skills, evolutions and fusions: your Stray on the left mid-attack, the skill
+// flying out of its hand trailing speed lines, an enemy on the right taking the hit (white flash, knocked up) and an
+// impact star; front layer for the burst and debris. Same padded size as the scene layers.
+const actionCache = new Map<string, { actors: string; fx: string }>();
+export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeFlash: HTMLCanvasElement, icon: HTMLCanvasElement, key: string, accent: string) {
+  const hit = actionCache.get(key);
+  if (hit) return hit;
+  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 50;
+  const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d")!; c.imageSmoothingEnabled = false; return { cv, c }; };
+  const A = mk(), F = mk(), c = A.c;
+  const shadow = (cx: number, rw: number) => { c.fillStyle = "#05060ccc"; for (let x = -rw; x <= rw; x++) { const h = Math.max(1, Math.round(2.5 * Math.sqrt(1 - (x / (rw + 1)) ** 2))); c.fillRect(cx + x, ground - h + 1, 1, h * 2 - 1); } };
+  // Enemy: flipped to face left, lifted off the ground by the hit, flashing white.
+  const fx0 = W - foe.width + 6, fy0 = ground - foe.height + 1 - 5;
+  shadow(fx0 + foe.width / 2, Math.round(foe.width * 0.3));
+  c.save(); c.translate(fx0 + foe.width, fy0); c.scale(-1, 1); c.drawImage(foe, 0, 0); c.globalAlpha = 0.22; c.drawImage(foeFlash, 0, 0); c.restore(); c.globalAlpha = 1;
+  // Hero.
+  shadow(20, 11);
+  c.drawImage(hero, 2, ground - hero.height + 1);
+  // Speed lines behind the flying subject, then the subject itself with its aura (cardSubject's look, inline).
+  const sx = 38, sy = -3;
+  const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;
+  for (let i = 0; i < 5; i++) { const y = sy + 14 + i * 6, len = 10 + ((i * 7) % 9); c.fillStyle = i % 2 ? light : "#ffffff"; for (let x = 0; x < len; x += 3) c.fillRect(sx - 4 - len + x, y, 2, 1); }
+  const sub = document.createElement("canvas"); sub.width = sub.height = 48;
+  const sc = sub.getContext("2d")!; sc.imageSmoothingEnabled = false; sc.drawImage(icon, 0, 0, 48, 48);
+  const d = sc.getImageData(0, 0, 48, 48), src = new Uint8ClampedArray(d.data), a = d.data;
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < 48 && y < 48 && src[(y * 48 + x) * 4 + 3] > 200;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const i = (y * 48 + x) * 4; if (!on(x, y) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1))) { a[i] = n >> 16; a[i + 1] = (n >> 8) & 255; a[i + 2] = n & 255; a[i + 3] = 255; } }
+  sc.putImageData(d, 0, 0);
+  c.drawImage(sub, sx, sy);
+  // Front: impact star on the enemy, shards flying off it.
+  const ix = fx0 + foe.width * 0.45, iy = fy0 + foe.height * 0.4, f = F.c;
+  const star = (r: number, col: string) => { f.fillStyle = col; for (let k = -r; k <= r; k++) { f.fillRect(ix + k, iy, 1, 1); f.fillRect(ix, iy + k, 1, 1); if (Math.abs(k) < r * 0.6) { f.fillRect(ix + k, iy + k, 1, 1); f.fillRect(ix + k, iy - k, 1, 1); } } };
+  star(9, light); star(6, "#ffffff"); f.fillStyle = "#ffffff"; f.fillRect(ix - 1, iy - 1, 3, 3);
+  for (let i = 0; i < 8; i++) { const ang = (i / 8) * Math.PI * 2 + 0.3, r = 12 + (i % 3) * 3; f.fillStyle = i % 2 ? "#ffffff" : light; f.fillRect(Math.round(ix + Math.cos(ang) * r), Math.round(iy + Math.sin(ang) * r * 0.8), 2, 1); }
+  const out = { actors: A.cv.toDataURL(), fx: F.cv.toDataURL() };
+  actionCache.set(key, out);
+  return out;
+}
+
+// Holo foil for epic and legendary cards: pastel rainbow bands with glints, tiled and swept across the frame metal.
+let foil = "";
+export function foilTile(): string {
+  if (foil) return foil;
+  const p = new Pix(64, 64), cols = ["#ff9ad8", "#ffe08a", "#9affc8", "#8ad8ff", "#c8a8ff"];
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const band = ((x + y) % 64) / 64 * 20, b = Math.floor(band);
+    if (b % 4 < 2) p.set(x, y, cols[Math.floor(b / 4) % cols.length]);
+  }
+  for (let i = 0; i < 10; i++) { const x = Math.floor(hsh(i, 1, 21) * 62) + 1, y = Math.floor(hsh(i, 2, 21) * 62) + 1; p.set(x, y, "#ffffff"); p.set(x - 1, y, "#ffffff"); p.set(x + 1, y, "#ffffff"); p.set(x, y - 1, "#ffffff"); p.set(x, y + 1, "#ffffff"); }
+  foil = p.canvas().toDataURL();
+  return foil;
+}
+
+// Where the foil may shine: only the frame's metal (its four metal tones), not the plate, ribbon or art. Built with
+// the frame in epicCard.
+const maskCache = new Map<string, string>();
+export function foilMask(accent: string, rarity: Rarity): string {
+  epicCard(accent, rarity);
+  return maskCache.get(`${accent}:${rarity}`)!;
 }
