@@ -26,7 +26,7 @@ const LOOK: Record<SpeciesId, Look> = {
   bear: { skin: "#7a5238", skinS: "#523422", skinL: "#a87a58", top: "#b8323a", topS: "#7a1e26", topL: "#e8585a", pants: "#2a2a36", shoe: "#3a2e24", sole: "#1a1410", wide: 1 },
   bunny: { skin: "#f2eef6", skinS: "#bab4cc", skinL: "#ffffff", top: "#3a2e4e", topS: "#241c34", topL: "#5a4a74", pants: "#2e2440", shoe: "#16121c", sole: "#4a4458" },
   devil: { skin: "#d8443a", skinS: "#982a26", skinL: "#ff7a5a", top: "#1e1c26", topS: "#121018", topL: "#3a3648", pants: "#1a1820", shoe: "#2a1414", sole: "#100808" },
-  frog: { skin: "#6ad05a", skinS: "#3a8a3a", skinL: "#b0f08a", top: "#f0f0f0", topS: "#a8a8b8", topL: "#ffffff", pants: "#2a3a6a", shoe: "#e8e4dc", sole: "#d8443a" },
+  frog: { skin: "#6ad05a", skinS: "#3a8a3a", skinL: "#b0f08a", top: "#3a6ad8", topS: "#24449a", topL: "#6a9aff", pants: "#2a2a36", shoe: "#e8e4dc", sole: "#d8443a" },
   robot: { skin: "#b8c0cc", skinS: "#7a8494", skinL: "#e8eef6", top: "#e8842a", topS: "#a8561a", topL: "#ffb05a", pants: "#4a5060", shoe: "#2a2e38", sole: "#14161c" },
   human: { skin: "#e8c0a0", skinS: "#b88a6a", skinL: "#ffe0c8", top: "#262a40", topS: "#161828", topL: "#3e4466", pants: "#1c1e2c", shoe: "#14141c", sole: "#08080c" },
   dog: { skin: "#c8925a", skinS: "#8a5a32", skinL: "#f0c890", top: "#3a5aa0", topS: "#243a6a", topL: "#5a82d0", pants: "#2e2e3a", shoe: "#e8e4dc", sole: "#8a8a92" },
@@ -161,8 +161,10 @@ function torso(p: Pix, sp: SpeciesId, k: Look, x: number, ty: number, hipY: numb
       p.set(cx, ty + 3, "#ff8a3a"); p.set(cx - 1, ty + 4, "#ff8a3a"); p.set(cx + 1, ty + 4, "#ff8a3a"); p.set(cx, ty + 5, "#ffd25c");
       break;
     case "frog":
-      // Track jacket: zip and side stripes.
-      p.vline(cx, ty, hipY - ty, "#2a3a6a"); p.vline(x, ty + 2, hipY - ty - 2, "#d8443a"); p.vline(x + 12, ty + 2, hipY - ty - 2, "#d8443a");
+      // Rapper hoodie: drawstrings, a kangaroo pocket and a gold chain.
+      p.vline(cx - 2, ty + 1, 4, "#f0f0f0"); p.vline(cx + 2, ty + 1, 4, "#f0f0f0");
+      p.line(cx - 4, ty + 1, cx, ty + 5, "#e8c04a"); p.line(cx, ty + 5, cx + 4, ty + 1, "#e8c04a"); p.set(cx, ty + 6, "#ffe08a");
+      p.rect(x + 3, hipY - 5, 7, 3, k.topS); p.hline(x + 3, hipY - 5, 7, k.topL);
       break;
     case "robot":
       // Chest plate with vents and a core light.
@@ -415,11 +417,13 @@ function head(p: Pix, sp: SpeciesId, k: Look, hx: number, hy: number, ps: Pose) 
       p.hline(fx, ey + 4, 5, INK); p.poly([[fx + 1, ey + 5], [fx + 4, ey + 5], [fx + 2, ey + 8]], "#2a1414");
       break;
     case "frog":
-      // Eye bulbs on top, wide grin, big headphones.
+      // Big eye bulbs on top, a pale throat, and a wide smug grin with a tongue tip.
       p.disc(fx - 2, hy - 6, 2, "#f6f4ec"); p.disc(fx + 5, hy - 6, 2, "#f6f4ec");
-      if (!ps.blink) { p.rect(fx - 1, hy - 7, 2, 2, INK); p.rect(fx + 6, hy - 7, 2, 2, INK); } else { p.hline(fx - 4, hy - 6, 5, k.skinS); p.hline(fx + 3, hy - 6, 5, k.skinS); }
-      p.hline(fx - 5, ey + 3, 12, k.skinS); p.set(fx + 7, ey + 2, k.skinS);
-      p.ellipse(hx - 1, hy - 3, 9, 2, "#2a2a34"); p.rect(hx - 10, hy - 2, 4, 7, "#d8443a"); p.rect(hx - 9, hy - 1, 2, 5, "#ff6a5a");
+      if (!ps.blink) { p.rect(fx - 1, hy - 7, 2, 2, INK); p.rect(fx + 6, hy - 7, 2, 2, INK); p.set(fx - 1, hy - 7, "#ffffff"); p.set(fx + 6, hy - 7, "#ffffff"); }
+      else { p.hline(fx - 4, hy - 6, 5, k.skinS); p.hline(fx + 3, hy - 6, 5, k.skinS); }
+      p.ellipse(hx + 1, hy + 4, 7, 2, "#e8d878"); p.hline(hx - 4, hy + 5, 10, "#c8b050");
+      p.hline(fx - 5, ey + 2, 13, INK); p.set(fx - 6, ey + 1, INK); p.set(fx + 8, ey + 1, INK); p.set(fx + 4, ey + 3, "#f07a9a"); p.set(fx + 5, ey + 3, "#f07a9a");
+      p.set(fx - 4, ey, "#9ae07a"); p.set(fx + 7, ey, "#9ae07a");
       break;
     case "robot":
       // Square head plate with an LED visor scanning across.
