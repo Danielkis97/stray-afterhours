@@ -1623,7 +1623,7 @@ export class Run {
         if (Math.hypot(e.x - z.x, (e.y - z.y) * 1.4) > z.r + e.r * 0.5) return;
         this.dealDamage(e, z.dps, z.el, {
           noCrit: true, quiet: e.def.boss ? false : z.kind !== "fire",
-          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "honey" ? 0.8 : z.kind === "foam" ? 0.5 : z.kind === "smoke" || z.kind === "cream" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : z.kind === "cream" && z.evo ? 0.35 : 0,
+          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "honey" ? 0.8 : z.kind === "foam" ? 0.5 : z.kind === "smoke" || z.kind === "cream" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : (z.kind === "cream" || z.kind === "crop") && z.evo ? 0.35 : 0,
         });
         if (z.kind === "hands" && z.evo) e.soul = this.time;
       });
@@ -1677,7 +1677,7 @@ export class Run {
           a.cd = a.pet ? 0.4 : 0.5;
           const lvl = Math.min(6, this.skill("fetch")?.level ?? 1);
           const dmg = a.pet && a.life > 1000 ? 7 * (1 + lvl * 0.35) * (1 + this.wave * 0.06) * (lvl >= 6 ? 1.4 : 1) : a.dmg;
-          this.dealDamage(t, dmg, a.pet ? null : "toxic", { noCrit: !a.pet, knock: a.pet ? 90 : 40, kx: dx / d, ky: dy / d, shieldPierce: a.pet ? 0.4 : 0 });
+          this.dealDamage(t, dmg, a.pet ? null : a.charm ? "volt" : "toxic", { noCrit: !a.pet, knock: a.pet ? 90 : 40, kx: dx / d, ky: dy / d, shieldPierce: a.pet ? 0.4 : 0 });
         }
       } else if (t || d > 70) {
         const pos = { x: a.x, y: a.y };
@@ -1687,7 +1687,7 @@ export class Run {
         a.x = pos.x; a.y = pos.y;
       }
       if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;
-      if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, "toxic", false);
+      if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, a.charm ? "volt" : "toxic", false);
     }
     this.srcTag(cur); this.src = "";
     this.allies = this.allies.filter((a) => a.life > 0);

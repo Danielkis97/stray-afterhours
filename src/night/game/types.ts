@@ -77,7 +77,7 @@ export type Shot = {
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream" | "glitter" | "honey" | "foam";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream" | "glitter" | "honey" | "foam" | "crop";
   x: number; y: number; r: number;
   dps: number;
   el: El;
@@ -171,4 +171,4 @@ export type ExpeditionTicket = { characterId: string; classId: string; loadout: 
 
 export type Breakable = Prop & { broken?: boolean };
 // A raised ghost fighting for the player (Grave Shift). Uses the look of the enemy it was.
-export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean; src?: string };
+export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean; src?: string; charm?: boolean };

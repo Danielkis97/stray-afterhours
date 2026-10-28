@@ -18,7 +18,9 @@ export type SkillId =
   | "bonespears" | "plague" | "corpseblast" | "fireball" | "tailswipe" | "roar" | "garrote" | "shuriken" | "mirror"
   | "bonetoss" | "zoomies" | "packhowl"
   | "laserpointer" | "hairball" | "tabletop" | "salmonslap" | "honeypot" | "hibernate" | "carrotcannon" | "duckmines" | "bubblebath"
-  | "smokerings" | "fineprint" | "hairspray";
+  | "smokerings" | "fineprint" | "hairspray"
+  | "tongue" | "flyswarm" | "disstrack" | "clowncar" | "jugglepins" | "squirtflower" | "cowdrop" | "mindcontrol" | "cropcircle"
+  | "hydrant" | "wetshake" | "rubberchicken";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -313,6 +315,46 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   hairspray: { id: "hairspray", name: "Hairspray Torch", element: "fire", cooldown: 4, damage: 5, icon: 75, only: ["devil"],
     describe: (n) => `Hairspray plus a lighter: a roaring flame jet for ${(0.8 + n * 0.1).toFixed(1)}s, ${lv(n, 5, 1.5)} damage per tick. Don't try this at home.`,
     evo: { name: "Aqua Net Inferno", text: "Longer, wider, and it leaves the street burning." } },
+  // Mic Drop: frog things and bars.
+  tongue: { id: "tongue", name: "Tongue Lash", element: "toxic", cooldown: 2.8, damage: 30, icon: 76, only: ["frog"],
+    describe: (n) => `Lash out your tongue at an enemy for ${lv(n, 30, 10)} damage and yank it in. Small fry under ${10 + n * 2}% health get eaten whole and heal you.`,
+    evo: { name: "Frog Prince", text: "The tongue whips on through three enemies in a row." } },
+  flyswarm: { id: "flyswarm", name: "Fly Swarm", element: "toxic", cooldown: 0.6, damage: 7, icon: 77, only: ["frog"],
+    describe: (n) => `Up to ${3 + n} flies buzz around you and dive at enemies for ${lv(n, 7, 2)} damage. They poison. You did not invite them.`,
+    evo: { name: "Plague of Flies", text: "Twice the flies, and every bite bursts into a little toxic cloud." } },
+  disstrack: { id: "disstrack", name: "Diss Track", element: null, cooldown: 3, damage: 16, icon: 78, only: ["frog"],
+    describe: (n) => `Spit ${3 + Math.floor(n / 2)} bars at the crowd. The words pierce for ${lv(n, 16, 5)} damage and stun for a beat. Emotional damage.`,
+    evo: { name: "Certified Banger", text: "Every word drops with a bass ring that knocks the crowd back." } },
+  // Clown Bot: the circus is in town.
+  clowncar: { id: "clowncar", name: "Clown Car", element: null, cooldown: 7, damage: 34, icon: 79, only: ["robot"], shieldPierce: 0.5,
+    describe: (n) => `A tiny clown car speeds through the crowd, ${lv(n, 34, 11)} damage and a big bounce to everything it runs over. HONK HONK.`,
+    evo: { name: "Clown Convoy", text: "Three cars, one after another, from both sides." } },
+  jugglepins: { id: "jugglepins", name: "Juggling Pins", element: null, cooldown: 2.2, damage: 14, icon: 80, only: ["robot"],
+    describe: (n) => `Juggle ${2 + Math.floor(n / 2)} pins out into the crowd and catch them again, ${lv(n, 14, 4)} damage on the way out and back.`,
+    evo: { name: "Grand Finale", text: "Pins burst in confetti on every hit." } },
+  squirtflower: { id: "squirtflower", name: "Squirting Flower", element: "frost", cooldown: 2.6, damage: 10, icon: 81, only: ["robot"],
+    describe: (n) => `The flower on your lapel squirts a jet of water for ${(0.4 + n * 0.05).toFixed(2)}s: ${lv(n, 10, 3)} damage per tick, a hard push back and a chill.`,
+    evo: { name: "Fire Hose", text: "A full second of water, twice as hard." } },
+  // Graviton: close encounters.
+  cowdrop: { id: "cowdrop", name: "Cow Drop", element: "volt", cooldown: 6, damage: 60, icon: 82, only: ["alien"], shieldPierce: 0.5,
+    describe: (n) => `The saucer gives back a cow it borrowed. Right onto the biggest enemy nearby: ${lv(n, 60, 19)} damage in a wide crash. MOO.`,
+    evo: { name: "Stampede", text: "Three cows at once." } },
+  mindcontrol: { id: "mindcontrol", name: "Mind Control", element: "volt", cooldown: 9, damage: 12, icon: 83, only: ["alien"],
+    describe: (n) => `Hypnotise the ${1 + Math.floor(n / 3) > 1 ? `${1 + Math.floor(n / 3)} toughest enemies` : "toughest enemy"} nearby. For ${(4 + n * 0.5).toFixed(1)}s ${1 + Math.floor(n / 3) > 1 ? "they fight" : "it fights"} for you, ${lv(n, 12, 4)} damage a hit.`,
+    evo: { name: "Hive Mind", text: "Two more puppets, and their heads pop when the trance ends." } },
+  cropcircle: { id: "cropcircle", name: "Crop Circle", element: "volt", cooldown: 5, damage: 9, icon: 84, only: ["alien"],
+    describe: (n) => `Burn a crop circle under the crowd. It hums with ${lv(n, 9, 3)} volt damage per tick for ${(3 + n * 0.3).toFixed(1)}s.`,
+    evo: { name: "Message From Space", text: "Three circles in a pattern, and they stun." } },
+  // Good Boy: dog things.
+  hydrant: { id: "hydrant", name: "Fire Hydrant", element: "frost", cooldown: 8, damage: 8, icon: 85, only: ["dog"],
+    describe: (n) => `A fire hydrant bursts out of the street and sprays a spinning jet for ${(3 + n * 0.2).toFixed(1)}s: ${lv(n, 8, 2.5)} damage per tick and a hard push.`,
+    evo: { name: "Water Park", text: "Two jets in opposite directions, and they reach further." } },
+  wetshake: { id: "wetshake", name: "Wet Dog Shake", element: "frost", cooldown: 5, damage: 14, icon: 86, only: ["dog"],
+    describe: (n) => `Shake yourself dry: ${10 + n * 2} droplets fly in every direction for ${lv(n, 14, 4)} damage and a chill. Everyone gets wet.`,
+    evo: { name: "Spin Cycle", text: "Twice the droplets, and they freeze." } },
+  rubberchicken: { id: "rubberchicken", name: "Rubber Chicken", element: null, cooldown: 6, damage: 26, icon: 87, only: ["dog"],
+    describe: (n) => `Toss a squeaky rubber chicken. Every enemy nearby has to have it: it squeaks them in for ${(1.6 + n * 0.1).toFixed(1)}s, then pops for ${lv(n, 26, 8)} damage.`,
+    evo: { name: "Toy Box", text: "Three chickens at once." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "Hot sauce plus hot flip-flops: you burn. A searing aura, a lava trail behind you and a fire nova every few seconds.",

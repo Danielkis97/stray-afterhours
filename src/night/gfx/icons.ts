@@ -1,4 +1,4 @@
-import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray } from "./fun";
+import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray, fly, clownCar, pin, daisy, cow, hydrant, rubberChicken, mic } from "./fun";
 import { duck } from "./vfx";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
@@ -39,6 +39,18 @@ const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
   73: () => [hairball(1), 6, 6],
   74: () => [contract(), 6, 5],
   75: () => [hairspray(), 4, 3],
+  76: () => [mic(), 0, 0],
+  77: () => [fly(1), 8, 9],
+  78: () => [mic(), 7, 3],
+  79: () => [clownCar(0), -2, 1],
+  80: () => [pin(), 9, 4],
+  81: () => [daisy(), 6, 6],
+  82: () => [cow(0), -1, 2],
+  83: () => [fly(0), 0, 0],
+  84: () => [fly(0), 0, 0],
+  85: () => [hydrant(), 6, 3],
+  86: () => [fly(0), 0, 0],
+  87: () => [rubberChicken(1), 2, 6],
 };
 export function icon(index: number): string {
   const key = `i${index}`;
@@ -57,6 +69,14 @@ export function icon(index: number): string {
     if (index === 69) { c.clearRect(0, 0, 24, 24); c.drawImage(img, 3, 11); c.fillStyle = "#bfe8ff"; c.font = "bold 9px monospace"; c.fillText("Z", 13, 9); c.fillText("z", 18, 4); }
     if (index === 73) { c.clearRect(0, 0, 24, 24); c.strokeStyle = "#c8c8d4"; c.lineWidth = 3; c.beginPath(); c.ellipse(9, 14, 6, 4, 0, 0, Math.PI * 2); c.stroke(); c.lineWidth = 2; c.beginPath(); c.ellipse(17, 7, 4, 3, 0, 0, Math.PI * 2); c.stroke(); c.fillStyle = "#ff7a3a"; c.fillRect(2, 21, 4, 2); }
     if (index === 61) { c.drawImage(img, 2, 13); c.drawImage(img, 14, 12); }
+    // Hand-drawn extras: the tongue, more flies, hypno spiral, a crop circle, water droplets.
+    if (index === 76) { c.clearRect(0, 0, 24, 24); c.fillStyle = "#5ac85a"; c.fillRect(1, 8, 8, 8); c.fillStyle = "#16121f"; c.fillRect(3, 9, 2, 2); c.strokeStyle = "#ff7aa8"; c.lineWidth = 2; c.beginPath(); c.moveTo(8, 13); c.quadraticCurveTo(16, 18, 21, 8); c.stroke(); c.fillStyle = "#ff7aa8"; c.fillRect(19, 5, 4, 4); }
+    if (index === 77) { c.drawImage(img, 2, 3); c.drawImage(img, 15, 15); }
+    if (index === 78) { c.fillStyle = "#ffd25c"; c.font = "bold 8px monospace"; c.fillText("L", 1, 8); c.fillText("MID", 0, 22); }
+    if (index === 83 || index === 84 || index === 86) c.clearRect(0, 0, 24, 24);
+    if (index === 83) { c.strokeStyle = "#c39bff"; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.45, d = i * 0.25; c.lineTo(12 + Math.cos(a) * d, 12 + Math.sin(a) * d); } c.stroke(); }
+    if (index === 84) { c.fillStyle = "#3a5a1a"; c.fillRect(0, 0, 24, 24); c.strokeStyle = "#e8e070"; c.lineWidth = 2; for (const [x, y, rr] of [[12, 12, 8], [12, 12, 4], [5, 5, 3]]) { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke(); } }
+    if (index === 86) { c.fillStyle = "#7ad8ff"; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; c.fillRect(Math.round(11 + Math.cos(a) * 9), Math.round(11 + Math.sin(a) * 9), 2, 3); } c.fillStyle = "#c8a070"; c.fillRect(8, 8, 8, 8); }
     if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
     const url = cv.toDataURL();
     cache.set(key, url);

@@ -1892,6 +1892,249 @@ export function updateSkills(run: Run, dt: number) {
         quip(run, run.px, run.py - 36, "PSSSHHH", "#ff8a4a", 0.3);
         break;
       }
+      // ---- character junk, part 2: Mic Drop
+      case "tongue": {
+        if (s.cd > 0) break;
+        const first = run.nearest(px, py, 150, undefined, false);
+        if (!first) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const hops = evo ? 3 : 1, done = new Set<number>(), pts = [{ x: run.px + run.face * 6, y: run.py - 14 }];
+        let e: Enemy | null = first;
+        for (let i = 0; i < hops && e; i++) {
+          done.add(e.id);
+          pts.push({ x: e.x, y: e.y - e.r });
+          if (!e.def.boss && !e.def.structure && !e.objective && e.hp < e.max * (0.1 + s.level * 0.02)) {
+            // Eaten whole.
+            e.shield = null; e.hp = 1;
+            run.dealDamage(e, 9999, "toxic", { noCrit: true, quiet: true });
+            run.heal(2);
+            quip(run, run.px, run.py - 36, "GULP!", "#ff7aa8", 0.8);
+          } else {
+            run.dealDamage(e, dmg, "toxic", { poison: dmg * 0.2, stun: 0.3, shieldPierce: 0.3 });
+            const dx = run.px - e.x, dy = run.py - e.y, d = Math.hypot(dx, dy) || 1, pull = Math.max(0, d - 26) * (e.def.boss ? 0.1 : 0.8);
+            if (!e.def.structure) run.col.move(e, (dx / d) * pull, (dy / d) * pull, e.r * 0.6);
+          }
+          impact(run, pts[pts.length - 1].x, pts[pts.length - 1].y, 8, "toxic");
+          e = run.nearest(e.x, e.y, 120, done, false);
+        }
+        run.beams.push({ pts, life: 0.18, max: 0.18, color: "#ff7aa8", width: 3, cable: true });
+        run.sound?.play("slap");
+        break;
+      }
+      case "flyswarm": {
+        if (s.cd > 0) break;
+        s.cd = def.cooldown * st.haste;
+        const cap = (3 + s.level) * (evo ? 2 : 1);
+        let live = 0;
+        for (const q of run.shots) if (q.art === "fly") live++;
+        if (live >= cap || !run.nearest(px, py, 220)) break;
+        let target: Enemy | null = null, wait = run.rng.range(0.2, 0.6);
+        const a0 = run.rng.range(0, Math.PI * 2);
+        junk(run, "fly", run.px + Math.cos(a0) * 16, run.py - 18 + Math.sin(a0) * 8, 0, 0, dmg, "toxic", { ghost: true, pierce: 1, life: 5, r: 4, spin: 0, scale: 1.7, tick: (f, dt) => {
+          wait -= dt;
+          if (wait > 0 || !target || target.dead) {
+            // Buzz around the frog until it's time to dive.
+            const a = f.t * 7 + a0, gx = run.px + Math.cos(a) * 18, gy = run.py - 20 + Math.sin(a * 1.3) * 9;
+            f.vx = (gx - f.x) * 8; f.vy = (gy - f.y) * 8;
+            if (wait <= 0) { target = run.randomNear(f.x, f.y, 200); wait = target ? 0 : 0.3; f.hit.clear(); }
+            return;
+          }
+          const dx = target.x - f.x, dy = target.y - target.r - f.y, d = Math.hypot(dx, dy) || 1;
+          f.vx = (dx / d) * 230 + Math.sin(f.t * 40) * 40; f.vy = (dy / d) * 230 + Math.cos(f.t * 37) * 40;
+        }, onHit: (e2, f) => {
+          run.dealDamage(e2, f.damage, "toxic", { poison: f.damage * 0.4, knock: 10 });
+          if (evo) run.zones.push({ kind: "cloud", x: e2.x, y: e2.y, r: 14 * st.area, dps: f.damage * 0.3, el: "toxic", t: 0, life: 1.2, tick: 0, hostile: false });
+          target = null; wait = 0.5; f.pierce = 1;
+        } });
+        break;
+      }
+      case "disstrack": {
+        if (s.cd > 0) break;
+        const t0 = run.nearest(px, py, 230);
+        if (!t0) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const BARS = ["MID", "L", "RATIO", "COPE", "NPC", "FLOP", "BOZO", "WACK", "SKILL ISSUE"];
+        const n = 3 + Math.floor(s.level / 2) + st.multi, t = toward(run, t0), base = Math.atan2(t.y, t.x);
+        for (let i = 0; i < n; i++) {
+          const a = base + (i - (n - 1) / 2) * 0.22, word = BARS[run.rng.int(BARS.length)];
+          junk(run, "word:" + word, px, py - 4, Math.cos(a) * 230, Math.sin(a) * 230, dmg, null, { pierce: 3 + Math.floor(s.level / 2), life: 1.2, r: 6 + word.length, ghost: true, onHit: (e2, w) => {
+            run.dealDamage(e2, w.damage, null, { stun: 0.35, knock: 60, kx: Math.cos(a), ky: Math.sin(a) });
+            if (evo) run.ring(e2.x, e2.y - 4, 40 * st.area, 220, w.damage * 0.5, null, "#c8ff8a", { knock: 120, width: 4 });
+          } });
+        }
+        run.sound?.play("bass");
+        break;
+      }
+      // ---- Clown Bot
+      case "clowncar": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 220);
+        if (!c0) { s.cd = 0.4; break; }
+        s.cd = def.cooldown * st.haste;
+        for (let i = 0; i < (evo ? 3 : 1); i++) run.later(i * 0.35, () => {
+          const dir = (i % 2 === 0) === (c0.x > run.px) ? 1 : -1, y = c0.y + (i - 1) * (evo ? 22 : 0);
+          junk(run, "clowncar", c0.x - dir * 240, y, dir * 330, 0, dmg, null, { pierce: 999, life: 1.6, r: 12, ghost: true, spin: 0, scale: 1.2, onHit: (e2, car) => {
+            run.dealDamage(e2, car.damage, null, { knock: 240, kx: dir * 0.4, ky: -1, stun: 0.5, shieldPierce: 0.5 });
+            impact(run, e2.x, e2.y - e2.r, 10, "blunt");
+          }, tick: (car) => { if (Math.random() < 0.3 && run.particles.length < 840) run.particles.push({ x: car.x - dir * 14, y: car.y + 6, vx: -dir * 30, vy: -10, life: 0.4, max: 0.4, color: "#c8c8d4", size: 3, kind: "puff" }); } });
+          run.sound?.play("honk");
+          quip(run, c0.x, c0.y - 40, "HONK HONK", "#ff9aa8", 0.7);
+        });
+        break;
+      }
+      case "jugglepins": {
+        if (s.cd > 0) break;
+        const t0 = run.nearest(px, py, 200);
+        if (!t0) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = 2 + Math.floor(s.level / 2) + st.multi, t = toward(run, t0), base = Math.atan2(t.y, t.x);
+        for (let i = 0; i < n; i++) {
+          const a = base + (i - (n - 1) / 2) * 0.5;
+          let back = false;
+          junk(run, "pin", px, py, Math.cos(a) * 240, Math.sin(a) * 240, dmg, null, { pierce: 999, life: 2.4, r: 6, spin: 14, ghost: true, tick: (q) => {
+            if (!back && q.t > 0.5) { back = true; q.hit.clear(); }
+            if (back) { const dx = run.px - q.x, dy = run.py - 14 - q.y, d = Math.hypot(dx, dy) || 1; q.vx = (dx / d) * 280; q.vy = (dy / d) * 280; if (d < 10) q.life = 0; }
+          }, onHit: (e2, q) => {
+            const l = Math.hypot(q.vx, q.vy) || 1;
+            run.dealDamage(e2, q.damage, null, { knock: 70, kx: q.vx / l, ky: q.vy / l, stun: 0.1 });
+            if (evo) { blast(run, e2.x, e2.y, 20 * st.area, q.damage * 0.5, null, {}, 60); impact(run, e2.x, e2.y - e2.r, 10, "confetti"); }
+          } });
+        }
+        run.sound?.play("throw");
+        break;
+      }
+      case "squirtflower": {
+        if (s.data[0] > 0) {
+          s.data[0] -= dt; s.data[1] -= dt;
+          const t0 = run.nearest(px, py, 160), ang = t0 ? Math.atan2(toward(run, t0).y, toward(run, t0).x) : run.face > 0 ? 0 : Math.PI;
+          if (s.data[1] <= 0) {
+            s.data[1] = 0.1;
+            const len = (110 + s.level * 6) * st.area, ux = Math.cos(ang), uy = Math.sin(ang);
+            lineHit(run, run.px, run.py - 12, ux, uy, len, 9, dmg, "frost", { knock: evo ? 320 : 170, kx: ux, ky: uy, slow: 0.4, slowT: 1 });
+            for (let k = 0; k < 6 && run.particles.length < 840; k++) {
+              const d = Math.random() * len, j = (Math.random() - 0.5) * 6;
+              run.particles.push({ x: run.px + ux * d - uy * j, y: run.py - 12 + uy * d + ux * j, vx: ux * 160, vy: uy * 160 + 20, life: 0.25, max: 0.25, color: k % 3 ? "#7ad8ff" : "#ffffff", size: 2, kind: "glow" });
+            }
+            run.beams.push({ pts: [{ x: run.px + ux * 8, y: run.py - 12 + uy * 5 }, { x: run.px + ux * len, y: run.py - 12 + uy * len }], life: 0.11, max: 0.11, color: "#9ae8ff", width: evo ? 4 : 3 });
+          }
+          break;
+        }
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 130)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = (evo ? 1 : 0.4 + s.level * 0.05) * st.duration; s.data[1] = 0;
+        run.sound?.play("bubble");
+        quip(run, run.px, run.py - 36, "SQUIRT!", "#9ae8ff", 0.3);
+        break;
+      }
+      // ---- Graviton
+      case "cowdrop": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 230)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const picks: Enemy[] = [];
+        run.eachEnemyNear(px, py, 230, (e2) => { if (!e2.dead && !e2.def.structure) picks.push(e2); });
+        picks.sort((a, b) => b.max - a.max || a.id - b.id);
+        for (let i = 0; i < (evo ? 3 : 1) && i < picks.length; i++) {
+          const e2 = picks[i], tx = e2.x, ty = e2.y, R = (48 + s.level * 3) * st.area;
+          run.telegraphs.push({ x: tx, y: ty, r: R * 0.7, t: 0, max: 0.7 + i * 0.15, color: "#5af0ff" });
+          dropOn(run, "cow", tx, ty, dmg, "volt", 0.7 + i * 0.15, (d) => {
+            blast(run, tx, ty, R, d.damage, "volt", { stun: 0.8, shieldPierce: 0.5 }, 180);
+            impact(run, tx, ty - 4, R * 0.6, "blunt", true);
+            impact(run, tx, ty - 4, R * 0.5, "cosmic");
+            run.sound?.play("boom");
+            quip(run, tx, ty - 34, "MOOO!", "#ffffff", 1);
+          }, { spin: 2, scale: 1.3 });
+        }
+        break;
+      }
+      case "mindcontrol": {
+        if (s.cd > 0) break;
+        const picks: Enemy[] = [];
+        run.eachEnemyNear(px, py, 200, (e2) => { if (!e2.dead && !e2.def.boss && !e2.def.structure && !e2.def.flying && !e2.objective && !e2.elite && e2.spawn <= 0) picks.push(e2); });
+        if (!picks.length) { s.cd = 0.4; break; }
+        s.cd = def.cooldown * st.haste;
+        picks.sort((a, b) => b.max - a.max || a.id - b.id);
+        const n = 1 + Math.floor(s.level / 3) + (evo ? 2 : 0), life = (4 + s.level * 0.5) * st.duration;
+        for (const e2 of picks.slice(0, n)) {
+          const x = e2.x, y = e2.y, kind = e2.kind, r = e2.r;
+          e2.shield = null; e2.hp = 1;
+          run.dealDamage(e2, 9999, "volt", { noCrit: true, quiet: true });
+          run.allies.push({ id: run.nextId++, kind, x, y, r, life, max: life, cd: 0.3, dmg, boom: evo, target: null, retarget: 0, face: 1, t: 0, charm: true });
+          impact(run, x, y - r, 12, "cosmic");
+          quip(run, x, y - r * 2 - 10, "YES MASTER", "#c39bff", 0.6);
+        }
+        run.sound?.play("beam");
+        break;
+      }
+      case "cropcircle": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 220);
+        if (!c0) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const R = (36 + s.level * 3) * st.area, life = (3 + s.level * 0.3) * st.duration;
+        const spots = evo ? [[0, 0], [R * 1.5, -R * 0.4], [-R * 1.3, R * 0.5]] : [[0, 0]];
+        for (const [ox, oy] of spots) run.zones.push({ kind: "crop", x: c0.x + ox, y: c0.y + oy, r: ox ? R * 0.6 : R, dps: dmg, el: "volt", t: 0, life, tick: 0, hostile: false, evo, lv: s.level });
+        impact(run, c0.x, c0.y - 4, R * 0.5, "cosmic");
+        run.sound?.play("beam");
+        break;
+      }
+      // ---- Good Boy
+      case "hydrant": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 180);
+        if (!c0) { s.cd = 0.4; break; }
+        s.cd = def.cooldown * st.haste;
+        const x = (c0.x + run.px) / 2, y = (c0.y + run.py) / 2, life = (3 + s.level * 0.2) * st.duration, len = (90 + s.level * 6) * st.area * (evo ? 1.3 : 1);
+        let tickT = 0;
+        junk(run, "hydrant", x, y - 6, 1, 0, dmg, "frost", { inert: true, ghost: true, life, spin: 0, scale: 1.2, tick: (h, dt) => {
+          tickT -= dt;
+          const ang = h.t * 2.4;
+          for (const a of evo ? [ang, ang + Math.PI] : [ang]) {
+            const ux = Math.cos(a), uy = Math.sin(a) * 0.7;
+            if (tickT <= 0) lineHit(run, h.x, h.y - 4, ux, uy, len, 8, h.damage, "frost", { knock: 200, kx: ux, ky: uy, slow: 0.4, slowT: 1 });
+            if (run.particles.length < 840) run.particles.push({ x: h.x + ux * 6, y: h.y - 6 + uy * 4, vx: ux * len * 2.5, vy: uy * len * 2.5 + 10, life: 0.4, max: 0.4, color: Math.random() < 0.3 ? "#ffffff" : "#7ad8ff", size: 2, kind: "glow" });
+          }
+          if (tickT <= 0) tickT = 0.12;
+        } });
+        impact(run, x, y, 16, "blunt");
+        run.sound?.play("bubble");
+        quip(run, x, y - 30, "FSSSHHH", "#9ae8ff", 0.4);
+        break;
+      }
+      case "wetshake": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 110)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = (10 + s.level * 2) * (evo ? 2 : 1);
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + run.rng.range(-0.1, 0.1), sp = run.rng.range(180, 260);
+          junk(run, "drop", px, py, Math.cos(a) * sp, Math.sin(a) * sp * 0.75, dmg, "frost", { life: 0.5, r: 4, onHit: (e2, d) => run.dealDamage(e2, d.damage, "frost", { slow: 0.4, slowT: 1.2, freeze: evo ? 0.6 : 0, knock: 40, kx: Math.cos(a), ky: Math.sin(a) }) });
+        }
+        run.sound?.play("bubble");
+        quip(run, run.px, run.py - 36, "*shake shake*", "#9ae8ff", 0.4);
+        break;
+      }
+      case "rubberchicken": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 200);
+        if (!c0) { s.cd = 0.4; break; }
+        s.cd = def.cooldown * st.haste;
+        for (let i = 0; i < (evo ? 3 : 1); i++) {
+          const e2 = i === 0 ? c0 : run.randomNear(px, py, 200) ?? c0, hold = (1.6 + s.level * 0.1) * st.duration, reach = (80 + s.level * 6) * st.area;
+          toss(run, "chicken", e2.x, e2.y, dmg, null, 0.55, (h) => {
+            const x = h.tx!, y = h.ty!;
+            let sq = 0;
+            junk(run, "chicken", x, y - 2, 1, 0, h.damage, null, { inert: true, ghost: true, life: hold, spin: 0, scale: 1.3, tick: (c, dt) => {
+              drag(run, x, y, reach, 90, dt);
+              sq -= dt;
+              if (sq <= 0) { sq = 0.45; run.sound?.play("pop"); quip(run, x, y - 24, "SQUEAK", "#ffd25c", 0.6); }
+              if (c.life <= 0) { blast(run, x, y, 34 * st.area, c.damage, null, { stun: 0.4 }, 160); impact(run, x, y - 4, 22, "confetti", true); }
+            } });
+          }, { spin: 10 });
+        }
+        break;
+      }
       case "frisbee": {
         if (s.cd > 0) break;
         const first = run.nearest(px, py, 220);

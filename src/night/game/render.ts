@@ -193,6 +193,20 @@ export class RunView {
       c.globalAlpha = 1;
       return;
     }
+    if (s.art?.startsWith("word:")) {
+      // Diss Track: the bar itself flies, chunky yellow letters with an ink outline.
+      const w = s.art.slice(5), x = X(s.x), y = Y(s.y);
+      c.font = "bold 9px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = "#16121f"; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(w, x + dx, y + dy);
+      c.fillStyle = s.t % 0.2 < 0.1 ? "#ffd25c" : "#fff6a0"; c.fillText(w, x, y);
+      c.textAlign = "left"; c.textBaseline = "alphabetic";
+      return;
+    }
+    if (s.art === "drop") {
+      c.fillStyle = "#16121f"; c.fillRect(X(s.x) - 3, Y(s.y) - 3, 6, 7);
+      c.fillStyle = "#3a8ad8"; c.fillRect(X(s.x) - 2, Y(s.y) - 1, 4, 4); c.fillStyle = "#7ad8ff"; c.fillRect(X(s.x) - 2, Y(s.y) - 2, 3, 4); c.fillRect(X(s.x) - 1, Y(s.y) - 3, 2, 1); c.fillStyle = "#e8faff"; c.fillRect(X(s.x) - 1, Y(s.y) - 1, 1, 2);
+      return;
+    }
     if (s.art === "duckmine") {
       // A rubber duck sitting on the street with a blinking red light: armed.
       const img = duck(0, false);
@@ -357,6 +371,19 @@ export class RunView {
         const bees = 3 + (z.evo ? 4 : 0) + Math.floor((z.lv ?? 1) / 2);
         c.globalAlpha = fade;
         for (let i = 0; i < bees; i++) { const a = this.t * (4 + (i % 3)) + i * 2.1, bx = X(z.x + Math.cos(a) * z.r * 0.7), by = Y(z.y - 10 + Math.sin(a * 1.7) * 6); c.fillStyle = "#16121f"; c.fillRect(bx, by, 3, 2); c.fillStyle = "#ffd25c"; c.fillRect(bx + 1, by, 1, 2); c.fillStyle = "#e8f6ff"; c.fillRect(bx, by - 1 - (Math.floor(this.t * 20 + i) & 1), 2, 1); }
+        c.globalAlpha = 1;
+        continue;
+      }
+      if (z.kind === "crop") {
+        // A crop circle: flattened rings in the grass, glowing lines that hum brighter on each tick.
+        const hum = 0.6 + Math.sin(this.t * 10) * 0.2;
+        c.globalAlpha = 0.5 * fade; c.fillStyle = "#3a5a1a"; ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.55);
+        for (const [k, w] of [[1, 2], [0.62, 2], [0.3, 1]] as const) {
+          const img = pixelRing(z.evo ? "#5af0ff" : "#e8e070", Math.max(4, Math.round(z.r * k)), w, 0.55);
+          c.globalAlpha = hum * fade; c.drawImage(img, X(z.x) - Math.round(img.width / 2), Y(z.y) - Math.round(img.height / 2));
+        }
+        c.fillStyle = "#e8e070";
+        for (let i = 0; i < 3; i++) { const a = i * 2.094 + this.t * 0.3, cx = X(z.x + Math.cos(a) * z.r * 0.8), cy = Y(z.y + Math.sin(a) * z.r * 0.44); c.globalAlpha = hum * fade; c.fillRect(cx - 2, cy - 1, 4, 2); }
         c.globalAlpha = 1;
         continue;
       }
@@ -1207,6 +1234,16 @@ export class RunView {
     const fade = Math.min(1, a.life / 1.2, a.t * 4);
     c.save(); c.translate(x, y); if (a.face < 0) c.scale(-1, 1);
     const fr = Math.floor(a.t * 8) % s.frames.length;
+    if (a.charm) {
+      // Mind Control puppets: the enemy itself, tinted violet, a hypno spiral turning over its head.
+      c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.35 * fade; c.drawImage(r.glow("#c39bff", 14), -14, -s.ay / 2 - 14);
+      c.restore(); c.globalAlpha = fade; c.globalCompositeOperation = "source-over";
+      c.strokeStyle = "#c39bff"; c.lineWidth = 1; c.beginPath();
+      for (let i = 0; i < 14; i++) { const ang = i * 0.7 + a.t * 8, d = i * 0.35; c.lineTo(x + Math.cos(ang) * d, y - s.ay - 6 + Math.sin(ang) * d * 0.6); }
+      c.stroke(); c.globalAlpha = 1;
+      return;
+    }
     if (a.pet) {
       // Good Boy hounds: solid, with a gold collar so they read as friendly.
       c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);

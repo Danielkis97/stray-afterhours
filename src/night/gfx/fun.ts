@@ -331,8 +331,83 @@ export function hairspray() {
     p.rect(10, 9, 5, 8, "#e84a3a"); p.rect(10, 7, 5, 2, "#a8acc0"); p.set(12, 6, "#ffd25c"); p.set(12, 5, "#ff8a2a"); p.set(13, 4, "#ffe08a");
   });
 }
+// ---------------------------------------------------------------- character junk, part 2: Mic Drop, Clown Bot,
+// Graviton and Good Boy.
+
+// A house fly: dark body, red eyes, flickering wings (2 frames).
+export function fly(frame: number) {
+  const f = frame & 1;
+  return make(`fly:${f}`, 7, 6, (p) => {
+    p.rect(2, 3, 3, 2, "#2a2e3a"); p.set(5, 3, "#c83a3a"); p.set(5, 4, "#c83a3a");
+    if (f) { p.rect(1, 1, 2, 2, "#d8e8ff"); p.rect(3, 1, 2, 2, "#b8c8e8"); } else { p.rect(1, 2, 2, 1, "#d8e8ff"); p.rect(3, 2, 2, 1, "#b8c8e8"); }
+  }, false);
+}
+// A tiny clown car rolling right: red body with polka dots, a clown head poking out, wobbling wheels (2 frames).
+export function clownCar(frame: number) {
+  const f = frame & 1;
+  return make(`clowncar:${f}`, 28, 22, (p) => {
+    p.ball(13, 14, 11, 5, "#e84a5a", "#ff9aa8", "#a81a2a");
+    p.rect(4, 13, 20, 4, "#e84a5a"); p.hline(4, 13, 20, "#ff9aa8");
+    for (const [x, y] of [[7, 14], [13, 16], [19, 14]]) { p.set(x, y, "#ffe08a"); p.set(x + 1, y, "#ffe08a"); }
+    p.rect(14, 8, 7, 4, "#bff0ff"); p.hline(14, 8, 7, "#ffffff");
+    p.ball(10, 7 - f, 3, 3, "#f6f0e0", "#ffffff", "#c8c0b0"); p.set(11, 7 - f, "#e84a3a"); p.set(9, 6 - f, "#16121f"); p.set(11, 6 - f, "#16121f");
+    p.disc(8, 3 - f, 2, "#5ad8ff"); p.disc(12, 3 - f, 2, "#8cf05a");
+    for (const x of [7, 20]) { p.disc(x, 19, 3, "#2a2a34"); p.disc(x, 19, 1.4, "#ffd25c"); p.set(x + (f ? 1 : -1), 18, "#c8ccd8"); }
+    p.rect(24, 12, 3, 2, "#fff6a0");
+  });
+}
+// A juggling pin: white body, red stripes, a bulb at the top.
+export function pin() {
+  return make("pin", 6, 16, (p) => {
+    p.ellipse(3, 11, 2.5, 4, "#f6f0e0"); p.rect(2, 3, 2, 6, "#f6f0e0"); p.disc(3, 2, 1.6, "#f6f0e0");
+    p.hline(1, 8, 4, "#e84a5a"); p.hline(1, 10, 4, "#3a6ad0"); p.set(2, 11, "#ffffff"); p.vline(4, 9, 5, "#c8c0b0");
+  });
+}
+// A lapel daisy that squirts water.
+export function daisy() {
+  return make("daisy", 12, 12, (p) => {
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.disc(6 + Math.cos(a) * 3.5, 6 + Math.sin(a) * 3.5, 1.8, "#ffffff"); }
+    p.disc(6, 6, 2, "#ffd25c"); p.set(5, 5, "#fff6a0"); p.set(7, 7, "#e8a03a");
+  });
+}
+// A falling cow: black and white, pink nose, legs out in panic, little horns.
+export function cow(frame: number) {
+  const f = frame & 1;
+  return make(`cow:${f}`, 26, 20, (p) => {
+    for (const [x, y] of [[6, 14], [10, 15], [17, 15], [21, 14]]) p.line(x, y, x + (f ? -2 : 2), y + 4, "#f6f0e0", 2);
+    p.ball(13, 10, 9, 5, "#f6f0e0", "#ffffff", "#c8c0b0");
+    p.disc(9, 9, 2.5, "#2a2a34"); p.disc(16, 12, 2, "#2a2a34"); p.disc(18, 7, 1.5, "#2a2a34");
+    p.ball(22, 7, 3.5, 3.5, "#f6f0e0", "#ffffff", "#c8c0b0"); p.rect(23, 9, 3, 2, "#ff9ab0"); p.set(22, 6, "#16121f");
+    p.set(20, 3, "#d8c8a0"); p.set(24, 3, "#d8c8a0"); p.line(3, 9, 1, 6 + f, "#f6f0e0"); p.set(1, 5 + f, "#2a2a34");
+    p.rect(11, 15, 3, 2, "#ff9ab0");
+  });
+}
+// A red fire hydrant with a brass cap.
+export function hydrant() {
+  return make("hydrant", 12, 18, (p) => {
+    p.rect(3, 5, 6, 12, "#e84a3a"); p.vline(3, 5, 12, "#ff8a7a"); p.vline(8, 6, 11, "#a81a1a");
+    p.ellipse(6, 4, 3.5, 2, "#e84a3a"); p.rect(5, 0, 2, 3, "#d8a03a");
+    p.rect(0, 8, 3, 3, "#e84a3a"); p.rect(9, 8, 3, 3, "#e84a3a"); p.set(0, 9, "#d8a03a"); p.set(11, 9, "#d8a03a");
+    p.rect(2, 16, 8, 2, "#a81a1a");
+  });
+}
+// A rubber chicken: yellow, floppy, red comb, mouth open mid-squeak (2 frames).
+export function rubberChicken(frame: number) {
+  const f = frame & 1;
+  return make(`chicken:${f}`, 20, 12, (p) => {
+    p.ellipse(9, 7, 7, 3, "#ffd25c"); p.hline(3, 6, 12, "#fff0a0"); p.hline(4, 9, 10, "#d8a01a");
+    p.ellipse(16, 5, 2.5, 2.5, "#ffd25c"); p.set(16, 4, "#16121f");
+    p.rect(15, 1, 3, 2, "#e84a3a"); p.set(19, 5, "#ff8a2a"); p.set(19, 6 + f, "#ff8a2a"); p.set(18, 6, "#ff8a2a");
+    p.line(2, 7, 0, 5 + f * 3, "#ffd25c"); p.line(7, 10, 6, 11, "#ff8a2a"); p.line(11, 10, 12, 11, "#ff8a2a");
+  });
+}
+// A microphone on a gold chain: the Diss Track icon.
+export function mic() {
+  return make("mic", 10, 18, (p) => { p.ball(5, 4, 4, 4, "#8a90a4", "#c8ccd8", "#4a5064"); for (let y = 1; y < 8; y += 2) p.hline(2, y, 6, "#5a6074"); p.rect(4, 8, 3, 9, "#2a2e3a"); p.set(5, 9, "#5a6074"); });
+}
 // The art registry for "junk" shots: anything the renderer can draw by name with a frame number.
 export const ART: Record<string, (frame: number) => HTMLCanvasElement> = {
   hairball, salmon: () => salmon(), honeypot: () => honeyPot(), carrot: () => carrot(), tub: bathtub, contract: () => contract(),
   mug: () => tableJunk(0), vase: () => tableJunk(1), plant: () => tableJunk(2), tv: () => tableJunk(3),
+  fly, clowncar: clownCar, pin: () => pin(), cow, hydrant: () => hydrant(), chicken: rubberChicken,
 };
