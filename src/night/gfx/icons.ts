@@ -372,6 +372,47 @@ function rawIcon(index: number): HTMLCanvasElement {
       p.disc(12, 8, 5, "#ffd25c"); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.set(12 + Math.cos(a) * 8, 8 + Math.sin(a) * 8, "#fff3b0"); } p.rect(0, 17, 24, 6, "#c8925a"); p.hline(0, 17, 24, "#f0c890"); p.rect(4, 19, 5, 2, "#a8acc0"); break;
     case 147: // death mark: a target over a skull
       p.disc(12, 12, 6, "#efe6d0"); p.set(10, 11, "#16121f"); p.set(14, 11, "#16121f"); p.hline(10, 15, 5, "#8a7a5a"); for (let a = 0; a < 6.28; a += 0.2) p.set(12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10, "#8a3ad8"); p.hline(0, 12, 4, "#c88aff"); p.hline(20, 12, 4, "#c88aff"); break;
+    // The twelve arcana get icons of their own too (they used to borrow skill icons).
+    case 148: // I glass cannon: a cannon blown from pink glass, cracked
+      p.ellipse(12, 19, 9, 3, "#4a3a44"); p.disc(7, 18, 4, "#5a4650"); p.disc(7, 18, 2, "#2a2028");
+      p.poly([[5, 15], [19, 4], [22, 8], [9, 19]], "#ffb8d8"); p.line(6, 15, 19, 5, "#ffffff"); p.poly([[18, 3], [23, 8], [21, 10], [16, 5]], "#ff7ab8");
+      p.line(11, 13, 13, 10, "#ff7ab8"); p.line(13, 10, 12, 8, "#ff7ab8"); p.line(14, 13, 16, 11, "#ff7ab8"); break;
+    case 149: // II chain reaction: three links, the last one bursting
+      for (const [x, y] of [[5, 18], [10, 13]]) { p.ellipse(x, y, 4, 3, "#c8ccd8"); p.ellipse(x, y, 2, 1, "#16121f"); p.set(x - 2, y - 2, "#ffffff"); }
+      p.poly([[17, 2], [19, 6], [23, 5], [20, 9], [23, 12], [18, 11], [16, 15], [15, 10], [11, 9], [15, 7]], "#ff8a3a"); p.disc(17, 8, 2, "#ffe08a"); break;
+    case 150: // III mini bombs: three little bombs, fuses lit
+      for (const [x, y, r] of [[6, 16, 4], [14, 18, 3], [17, 10, 3]]) { p.ball(x, y, r, r, "#3a3a48", "#7a7a8e", "#16121f"); p.set(x - 1, y - r + 1, "#c8c8d8"); p.line(x + 1, y - r, x + 3, y - r - 2, "#c8a070"); p.set(x + 3, y - r - 3, "#ffd04a"); }
+      p.set(20, 3, "#ffb04a"); p.set(10, 9, "#ffb04a"); break;
+    case 151: // IV overclock: a gauge with the needle in the red
+      p.disc(12, 14, 9, "#2a2e38"); p.disc(12, 14, 7, "#e8eef6"); p.poly([[12, 14], [19, 9], [19, 14]], "#ff5a4a"); p.poly([[12, 14], [5, 9], [5, 14]], "#5af0ff");
+      p.line(12, 14, 18, 8, "#16121f", 2); p.disc(12, 14, 2, "#16121f"); p.rect(4, 21, 16, 2, "#2a2e38"); p.poly([[16, 0], [13, 5], [16, 5], [14, 9], [19, 3], [16, 3]], "#5af0ff"); break;
+    case 152: // V static field: two prongs with an arc jumping between them
+      p.rect(3, 12, 4, 10, "#5a5a66"); p.rect(17, 12, 4, 10, "#5a5a66"); p.disc(5, 11, 3, "#c39bff"); p.disc(19, 11, 3, "#c39bff");
+      p.line(6, 10, 10, 6, "#f4ecff"); p.line(10, 6, 12, 11, "#f4ecff"); p.line(12, 11, 15, 5, "#f4ecff"); p.line(15, 5, 18, 10, "#f4ecff");
+      p.set(9, 3, "#c39bff"); p.set(15, 2, "#c39bff"); break;
+    case 153: // VI cold blood: a drop of blood with a frost crystal in it
+      p.poly([[12, 1], [19, 13], [12, 22], [5, 13]], "#a81a2a"); p.disc(12, 15, 7, "#c8303a"); p.set(9, 11, "#ff9aa8"); p.set(9, 12, "#ff9aa8");
+      p.vline(12, 10, 10, "#bff0ff"); p.hline(7, 15, 10, "#bff0ff"); p.line(9, 12, 15, 18, "#7ad8ff"); p.line(15, 12, 9, 18, "#7ad8ff"); p.set(12, 15, "#ffffff"); break;
+    case 154: // VII night feeder: a bat across a blood moon
+      p.ball(12, 11, 9, 9, "#c8303a", "#ff7a6a", "#7a1a22"); p.set(8, 6, "#ffb0a8"); p.set(15, 15, "#8a1e26"); p.set(10, 14, "#8a1e26");
+      p.poly([[1, 9], [6, 7], [9, 10], [12, 8], [15, 10], [18, 7], [23, 9], [20, 11], [18, 10], [16, 13], [12, 11], [8, 13], [6, 10], [4, 11]], "#16121f");
+      p.set(11, 7, "#16121f"); p.set(13, 7, "#16121f"); p.disc(12, 22, 1.5, "#e84a5a"); break;
+    case 155: // VIII big game: crosshair over a crowned skull
+      p.disc(12, 14, 6, "#efe6d0"); p.rect(9, 18, 7, 3, "#efe6d0"); p.rect(9, 13, 2, 2, "#16121f"); p.rect(14, 13, 2, 2, "#16121f");
+      p.poly([[7, 9], [8, 4], [10, 7], [12, 3], [14, 7], [16, 4], [17, 9]], "#ffd25c"); p.hline(7, 9, 11, "#c8901a");
+      for (let a = 0; a < 6.28; a += 0.25) p.set(12 + Math.cos(a) * 11, 13 + Math.sin(a) * 11, "#e84a3a"); p.hline(0, 13, 3, "#e84a3a"); p.hline(21, 13, 3, "#e84a3a"); break;
+    case 156: // IX second wind: a heart with wings
+      p.poly([[2, 8], [7, 6], [8, 12], [3, 13]], "#f0f6ff"); p.poly([[22, 8], [17, 6], [16, 12], [21, 13]], "#f0f6ff"); p.line(3, 9, 6, 8, "#b8c8d8"); p.line(21, 9, 18, 8, "#b8c8d8");
+      p.disc(9, 10, 4, "#e84a5a"); p.disc(15, 10, 4, "#e84a5a"); p.poly([[5, 11], [19, 11], [12, 20]], "#e84a5a"); p.set(8, 8, "#ffb0b8"); p.set(9, 8, "#ffb0b8"); p.line(12, 22, 12, 23, "#7ee08a"); break;
+    case 157: // X magnetar: a horseshoe magnet pulling gems in
+      p.poly([[3, 3], [9, 3], [9, 13], [12, 16], [15, 13], [15, 3], [21, 3], [21, 14], [12, 22], [3, 14]], "#d8303a"); p.rect(3, 3, 6, 3, "#e8eef6"); p.rect(15, 3, 6, 3, "#e8eef6");
+      p.poly([[12, 6], [14, 9], [12, 12], [10, 9]], "#9fe3ff"); p.set(11, 8, "#ffffff"); p.set(2, 18, "#5af0a0"); p.set(22, 19, "#ffd25c"); break;
+    case 158: // XI rush hour: a stopwatch racing past midnight
+      p.rect(10, 1, 4, 3, "#a8acc0"); p.disc(12, 13, 9, "#3a3a48"); p.disc(12, 13, 7, "#fff6f0"); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; p.set(12 + Math.cos(a) * 6, 13 + Math.sin(a) * 6, "#7a7a8e"); }
+      p.line(12, 13, 12, 8, "#16121f"); p.line(12, 13, 16, 15, "#ff4fd8", 2); p.hline(0, 9, 3, "#ff4fd8"); p.hline(0, 14, 2, "#ff4fd8"); p.hline(0, 19, 3, "#ff4fd8"); break;
+    case 159: // XII lucky seven: a four-leaf clover with a gold seven
+      for (const [x, y] of [[8, 7], [16, 7], [8, 15], [16, 15]]) p.ball(x, y, 4, 4, "#3aa84a", "#7ee08a", "#1e6a2a"); p.line(12, 11, 18, 22, "#2a7a34", 2);
+      p.poly([[8, 7], [16, 7], [16, 9], [12, 18], [10, 18], [13, 9], [8, 9]], "#ffe08a"); p.hline(8, 7, 8, "#fff6c8"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   p.outline(INK);
