@@ -1021,7 +1021,6 @@ export class Run {
     this.particles.push({ x: p.x, y: p.y - 44, vx: 0, vy: -22, life: 1.4, max: 1.4, color: col, size: 1, kind: "text", text: `${item.rarity.toUpperCase()}!`, big: tier >= 2 });
     const top = p.y - 150 - tier * 40;
     this.beams.push({ pts: [{ x: p.x, y: p.y - 4 }, { x: p.x, y: top }], life: 0.7, max: 0.7, color: col, width: 8 + tier * 3 });
-    this.beams.push({ pts: [{ x: p.x, y: p.y - 4 }, { x: p.x, y: top + 30 }], life: 0.5, max: 0.5, color: "#ffffff", width: 2 + (tier >> 1) });
     if (tier >= 3) { this.hitStop = Math.max(this.hitStop, 0.09); this.shake = Math.max(this.shake, 0.6); }
     this.onEvent("item", "", { item, equipped: equip, jackpot });
   }

@@ -123,7 +123,7 @@ export type Particle = {
   big?: boolean;
 };
 
-export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean; cable?: boolean };
+export type Beam = { pts: { x: number; y: number }[]; life: number; max: number; color: string; width: number; jag?: number; rainbow?: boolean; cable?: boolean; style?: "laser" | "water" | "tongue" };
 
 // An owned item instance. `id` is the instance uid (server-issued later); `defId` points to the shared definition.
 export type ItemState = "stash" | "equipped" | "runbag";

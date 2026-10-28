@@ -9,7 +9,8 @@ import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, uf
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
-import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
+import { drawBeam } from "../gfx/beams";
+import { ramp, fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
@@ -263,18 +264,6 @@ export class RunView {
     c.globalAlpha = 1;
   }
   // A laser: wide soft halo, a flickering coloured body, a white-hot core and glowing ends.
-  private laser(p0: { x: number; y: number }, p1: { x: number; y: number }, w: number, color: string, a: number) {
-    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, fl = 0.85 + Math.sin(this.t * 60) * 0.15;
-    const line = () => { c.beginPath(); c.moveTo(p0.x - ox, p0.y - oy); c.lineTo(p1.x - ox, p1.y - oy); c.stroke(); };
-    c.lineCap = "round";
-    c.globalAlpha = a * 0.12; c.strokeStyle = color; c.lineWidth = w * 3.5 * fl; line();
-    c.globalAlpha = a * 0.4; c.lineWidth = w * 1.8 * fl; line();
-    c.globalAlpha = a; c.lineWidth = w * 1.1; line();
-    c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(1, w * 0.45 * fl); line();
-    for (const p of [p0, p1]) { c.globalAlpha = a * 0.8; c.drawImage(softBlob(color), p.x - ox - w * 3, p.y - oy - w * 3, w * 6, w * 6); c.drawImage(softBlob("#ffffff"), p.x - ox - w, p.y - oy - w, w * 2, w * 2); }
-    c.globalAlpha = 1;
-  }
-
   private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number) {
     const { run, r } = this, c = r.ctx, ox0 = r.ox, oy0 = r.oy, X = (x: number) => x - ox0, Y = (y: number) => y - oy0;
     if (run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
@@ -891,7 +880,7 @@ export class RunView {
     for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
     // The breath lights up the street around it.
     for (let i = 0; i < this.flames.length; i += 24) { const f = this.flames[i]; lights.push({ x: f.x, y: f.y, r: 40 + f.R * 0.3, color: f.pal[2], a: 0.7 }); }
-    for (const b of run.beams) if (lights.length < 320) for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color, a: 0.7 });
+    for (const b of run.beams) if (lights.length < 320 && b.style !== "water" && b.style !== "tongue") for (const pt of b.pts) lights.push({ x: pt.x, y: pt.y, r: 36, color: b.color[0] === "#" ? b.color : ramp(b.color)[3], a: 0.7 });
     for (const e of run.enemies) if (e.kind === "spotlight") lights.push({ x: e.x + e.dx, y: e.y + e.dy, r: 46, color: e.tell ? "#ff8a7a" : "#fff6c8", a: 0.9 });
     for (const e of run.enemies) if (e.kind === "wisp") lights.push({ x: e.x, y: e.y - 18, r: 30, color: "#c39bff", a: 0.7 });
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
@@ -1003,9 +992,12 @@ export class RunView {
         for (let k = 0; k <= steps * reach; k++) {
           const t = k / steps, wave = Math.sin(t * Math.PI) * (10 * a) * Math.sin(t * 9 - this.t * 40);
           const qx = X(p0.x + (p1.x - p0.x) * t + nx * wave), qy = Y(p0.y + (p1.y - p0.y) * t + ny * wave);
-          c.fillStyle = "#14111f"; c.fillRect(qx - 1, qy - 1, 4, 4); c.fillStyle = "#a8acc0"; c.fillRect(qx, qy + 1, 2, 1); c.fillStyle = "#ffffff"; c.fillRect(qx, qy, 2, 1);
+          if (b.style === "tongue") { c.fillStyle = "#14111f"; c.fillRect(qx - 2, qy - 2, 5, 5); c.fillStyle = "#c83a6a"; c.fillRect(qx - 1, qy - 1, 3, 3); c.fillStyle = "#ff8ab4"; c.fillRect(qx - 1, qy - 1, 2, 1); }
+          else { c.fillStyle = "#14111f"; c.fillRect(qx - 1, qy - 1, 4, 4); c.fillStyle = "#a8acc0"; c.fillRect(qx, qy + 1, 2, 1); c.fillStyle = "#ffffff"; c.fillRect(qx, qy, 2, 1); }
         }
-        if (reach >= 1) { const pl = plug(); c.drawImage(pl, X(p1.x) - 4, Y(p1.y) - 2); }
+        // The tongue ends in a fat sticky tip.
+        if (b.style === "tongue" && reach >= 1) { c.fillStyle = "#14111f"; c.fillRect(X(p1.x) - 4, Y(p1.y) - 4, 9, 8); c.fillStyle = "#e84a7a"; c.fillRect(X(p1.x) - 3, Y(p1.y) - 3, 7, 6); c.fillStyle = "#ffb0cc"; c.fillRect(X(p1.x) - 2, Y(p1.y) - 3, 3, 2); }
+        if (reach >= 1 && b.style !== "tongue") { const pl = plug(); c.drawImage(pl, X(p1.x) - 4, Y(p1.y) - 2); }
         c.globalCompositeOperation = "lighter";
         continue;
       }
@@ -1021,7 +1013,19 @@ export class RunView {
       } else pts.push(...b.pts);
       // Rainbow beams cycle the hue; kept as hex because the laser glow appends an alpha suffix to the colour.
       const color = b.rainbow ? hueHex((this.t * 360 + b.width * 40) % 360) : b.color;
-      if (!b.jag && b.width >= 4 && pts.length === 2) { this.laser(pts[0], pts[1], b.width, color, a); continue; }
+      if (!b.jag && (b.width >= 2 || b.style) && pts.length === 2) {
+        // Painted pixel beams (gfx/beams): a laser strip or a water jet, with a muzzle flash and a hit splash at the end.
+        const [p0, p1] = pts, water = b.style === "water", pal = water ? "frost" : color, w = water ? b.width * 3 + 2 : Math.round(b.width * 1.4) + 1;
+        c.globalCompositeOperation = "source-over";
+        drawBeam(c, water ? "water" : "laser", pal, w, X(p0.x), Y(p0.y), X(p1.x), Y(p1.y), this.t + b.width, Math.min(1, a * 3));
+        const capF = (book: string, rr: number) => { const fr = fxFrames(book, pal, rr); return fr[Math.floor(this.t * 24) % fr.length]; };
+        const end = capF(water ? "splash" : "spark", Math.max(8, w * 1.6)), start = capF("flash", Math.max(6, w));
+        c.globalAlpha = Math.min(1, a * 3);
+        c.drawImage(end, X(p1.x) - Math.round(end.width / 2), Y(p1.y) - Math.round(end.height / 2) - (water ? 4 : 0));
+        if (!water) c.drawImage(start, X(p0.x) - Math.round(start.width / 2), Y(p0.y) - Math.round(start.height / 2));
+        c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
+        continue;
+      }
       c.lineCap = "round";
       c.lineJoin = "round";
       c.globalAlpha = a * 0.35;

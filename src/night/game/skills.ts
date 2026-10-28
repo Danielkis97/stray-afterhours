@@ -714,8 +714,7 @@ export function updateSkills(run: Run, dt: number) {
         for (const off of evo ? [-0.25, 0, 0.25] : [0]) {
           const ux = Math.cos(base + off), uy = Math.sin(base + off), x0 = px + ux * 8, y0 = py - 2;
           lineHit(run, x0, y0, ux, uy, len, 10, dmg, "volt", { shieldPierce: 0.4, stun: 0.1 });
-          run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "#ff3a4a", width: 6 });
-          run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "#ffffff", width: 2 });
+          run.beams.push({ pts: [{ x: x0, y: y0 }, { x: x0 + ux * len, y: y0 + uy * len }], life: 0.3, max: 0.3, color: "laser", width: 7 });
           impact(run, x0, y0, 8, "laser");
           impact(run, x0 + ux * len * 0.6, y0 + uy * len * 0.6, 6, "laser");
         }
@@ -734,8 +733,7 @@ export function updateSkills(run: Run, dt: number) {
           run.telegraphs.push({ x: e.x, y: e.y, r, t: 0, max: 0.6 + i * 0.1, color: "#5af0ff", onDone: () => {
             const x = e.dead ? e.x : e.x, y = e.y;
             blast(run, x, y, r, dmg, "volt", { stun: evo ? 0.5 : 0.1 });
-            run.beams.push({ pts: [{ x, y: y - 260 }, { x, y }], life: 0.3, max: 0.3, color: "#5af0ff", width: 12 });
-            run.beams.push({ pts: [{ x, y: y - 260 }, { x, y }], life: 0.3, max: 0.3, color: "#ffffff", width: 4 });
+            run.beams.push({ pts: [{ x, y: y - 260 }, { x, y }], life: 0.3, max: 0.3, color: "cosmic", width: 12 });
             impact(run, x, y, r, "cosmic", true);
           } });
         }
@@ -1647,7 +1645,7 @@ export function updateSkills(run: Run, dt: number) {
               zap = 0.25;
               run.eachEnemyNear(d.x, d.y, 30, (e) => { if (Math.hypot(e.x - d.x, e.y - d.y) < 16 + e.r) run.dealDamage(e, d.damage * hot, "volt", { stun: 0.05, knock: 0 }); });
             }
-            run.beams.push({ pts: [{ x: run.px + run.face * 7, y: run.py - 17 }, { x: d.x, y: d.y }], life: 0.03, max: 0.03, color: "#ff3a4a", width: 1 });
+            run.beams.push({ pts: [{ x: run.px + run.face * 7, y: run.py - 17 }, { x: d.x, y: d.y }], life: 0.03, max: 0.03, color: "laser", width: 1, style: "laser" });
           } });
         }
         break;
@@ -1917,7 +1915,7 @@ export function updateSkills(run: Run, dt: number) {
           impact(run, pts[pts.length - 1].x, pts[pts.length - 1].y, 8, "toxic");
           e = run.nearest(e.x, e.y, 120, done, false);
         }
-        run.beams.push({ pts, life: 0.18, max: 0.18, color: "#ff7aa8", width: 3, cable: true });
+        for (let i = 0; i + 1 < pts.length; i++) run.beams.push({ pts: [pts[i], pts[i + 1]], life: 0.18, max: 0.18, color: "#ff7aa8", width: 3, cable: true, style: "tongue" });
         run.sound?.play("slap");
         break;
       }
@@ -2015,7 +2013,7 @@ export function updateSkills(run: Run, dt: number) {
               const d = Math.random() * len, j = (Math.random() - 0.5) * 6;
               run.particles.push({ x: run.px + ux * d - uy * j, y: run.py - 12 + uy * d + ux * j, vx: ux * 160, vy: uy * 160 + 20, life: 0.25, max: 0.25, color: k % 3 ? "#7ad8ff" : "#ffffff", size: 2, kind: "glow" });
             }
-            run.beams.push({ pts: [{ x: run.px + ux * 8, y: run.py - 12 + uy * 5 }, { x: run.px + ux * len, y: run.py - 12 + uy * len }], life: 0.11, max: 0.11, color: "#9ae8ff", width: evo ? 4 : 3 });
+            run.beams.push({ pts: [{ x: run.px + ux * 8, y: run.py - 12 + uy * 5 }, { x: run.px + ux * len, y: run.py - 12 + uy * len }], life: 0.11, max: 0.11, color: "#7ad8ff", width: evo ? 4 : 3, style: "water" });
           }
           break;
         }
