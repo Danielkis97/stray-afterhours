@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.32.0";
+export const CONTENT_VERSION = "ns-0.33.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -1315,6 +1315,7 @@ export class Run {
         if (s.life <= 0) { this.shotBoom(s); continue; }
         if (s.flare && this.particles.length < 850) this.particles.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, vx: (Math.random() - 0.5) * 20, vy: -15, life: 0.3, max: 0.3, color: Math.random() < 0.4 ? "#ffffff" : s.flare, size: 2, kind: "ember" });
       }
+      if (s.tick) { s.tick(s, dt); if (s.life <= 0) continue; }
       if (s.kind === "pigeon") {
         // Pigeon Air Force: fly straight over the target, bob a little, and drop payloads while over the crowd.
         s.x += s.vx * dt; s.y += Math.sin(s.t * 9) * 8 * dt;
@@ -1405,7 +1406,7 @@ export class Run {
         if (s.kind !== "coin" && this.col.blocked(s.x, s.y + 8)) s.life = 0;
         continue;
       }
-      if (s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "ball" && s.kind !== "dog" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
+      if (!s.ghost && s.kind !== "frisbee" && s.kind !== "snow" && s.kind !== "orb" && s.kind !== "soul" && s.kind !== "ball" && s.kind !== "dog" && s.kind !== "bigduck" && s.kind !== "wave" && this.col.blocked(s.x, s.y + 8)) {
         if (s.boom) { this.shotBoom(s); continue; }
         if (s.kind === "rocket") this.explode(s.x, s.y, 26 * this.stats.area, s.damage, "fire", false);
         if (s.kind === "duck") { this.duckPop(s); continue; }
@@ -1413,6 +1414,7 @@ export class Run {
         s.life = 0;
         continue;
       }
+      if (s.inert) continue;
       this.eachEnemyNear(s.x, s.y + 8, s.r + 30, (e) => {
         if (s.life <= 0 || s.hit.has(e.id) || e.spawn > 0) return;
         if (e.def.flying ? Math.hypot(e.x - s.x, e.y - 14 - s.y) > s.r + e.r : Math.hypot(e.x - s.x, e.y - e.r - s.y) > s.r + e.r) return;
@@ -1432,6 +1434,15 @@ export class Run {
   }
   private onShotHit(s: Shot, e: Enemy) {
     if (s.boom && !s.pierce) { this.shotBoom(s); return; }
+    if (s.onHit) {
+      s.onHit(e, s);
+      if (s.ricochet) {
+        const n = this.nearest(e.x, e.y, 150, s.hit, false);
+        if (n) { s.ricochet--; const dx = n.x - s.x, dy = n.y - n.r - s.y, l = Math.hypot(dx, dy) || 1, sp = Math.hypot(s.vx, s.vy); s.vx = (dx / l) * sp; s.vy = (dy / l) * sp; s.life = Math.max(s.life, 0.6); return; }
+      }
+      if (s.pierce-- <= 0) s.life = 0;
+      return;
+    }
     if (s.kind === "knife") e.mark = this.time;
     const d = Math.hypot(s.vx, s.vy) || 1;
     const kx = s.vx / d, ky = s.vy / d;
@@ -1539,6 +1550,7 @@ export class Run {
     }
   }
   private landLob(s: Shot) {
+    if (s.land) { s.land(s); return; }
     const x = s.tx!, y = s.ty!;
     if (s.hostile) {
       if (s.kind === "net") return;
@@ -1611,7 +1623,7 @@ export class Run {
         if (Math.hypot(e.x - z.x, (e.y - z.y) * 1.4) > z.r + e.r * 0.5) return;
         this.dealDamage(e, z.dps, z.el, {
           noCrit: true, quiet: e.def.boss ? false : z.kind !== "fire",
-          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "smoke" || z.kind === "cream" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : z.kind === "cream" && z.evo ? 0.35 : 0,
+          burn: z.el === "fire" ? z.dps * 0.3 : 0, poison: z.el === "toxic" ? z.dps * 0.4 : 0, slow: z.kind === "frost" ? 0.4 : z.kind === "honey" ? 0.8 : z.kind === "foam" ? 0.5 : z.kind === "smoke" || z.kind === "cream" ? 0.6 : 0, slowT: 0.6, stun: z.kind === "hands" ? 0.45 : z.kind === "smoke" ? 0.2 : z.kind === "cream" && z.evo ? 0.35 : 0,
         });
         if (z.kind === "hands" && z.evo) e.soul = this.time;
       });

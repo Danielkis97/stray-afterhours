@@ -16,7 +16,9 @@ export type SkillId =
   | "tommygun" | "theoffer" | "icerink" | "brimstone" | "pitchfork" | "ringoffire" | "stagedive" | "encore" | "moshpit"
   | "balloons" | "honk" | "lasernose" | "orbital" | "warp" | "comet" | "groundpound" | "uppercut" | "warcry"
   | "bonespears" | "plague" | "corpseblast" | "fireball" | "tailswipe" | "roar" | "garrote" | "shuriken" | "mirror"
-  | "bonetoss" | "zoomies" | "packhowl";
+  | "bonetoss" | "zoomies" | "packhowl"
+  | "laserpointer" | "hairball" | "tabletop" | "salmonslap" | "honeypot" | "hibernate" | "carrotcannon" | "duckmines" | "bubblebath"
+  | "smokerings" | "fineprint" | "hairspray";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -270,6 +272,47 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   pielauncher: { id: "pielauncher", name: "Pie Launcher", element: null, cooldown: 2.6, damage: 16, icon: 57, only: ["robot"],
     describe: (n) => `Lob ${1 + Math.floor(n / 2)} cream pie${n >= 2 ? "s" : ""} for ${lv(n, 16, 5)} damage that blind enemies and leave a slippery puddle.`,
     evo: { name: "Food Fight", text: "Two more pies per volley, and puddles stick enemies in place." } },
+  // Owner 28.10.: each Stray gets three more skills of its own, unique and silly, all with levels and an evolution.
+  // Alley Cat: cat business.
+  laserpointer: { id: "laserpointer", name: "Laser Pointer", element: "volt", cooldown: 4.5, damage: 6, icon: 64, only: ["cat"],
+    describe: (n) => `A red dot darts over the street for ${(2 + n * 0.2).toFixed(1)}s. Enemies can't help chasing it, and it burns them for ${lv(n, 6, 2)} damage per tick.`,
+    evo: { name: "Laser Show", text: "Three dots at once, and whatever piles up on a dot gets zapped harder." } },
+  hairball: { id: "hairball", name: "Hairball", element: "toxic", cooldown: 2.2, damage: 14, icon: 65, only: ["cat"],
+    describe: (n) => `Hack up a hairball that bounces through ${3 + n} enemies for ${lv(n, 14, 4)} damage. It poisons and slows. Gross.`,
+    evo: { name: "Hairball Hurricane", text: "Three hairballs at once, and every bounce leaves a slimy puddle." } },
+  tabletop: { id: "tabletop", name: "Off The Table", element: null, cooldown: 3.5, damage: 26, icon: 66, only: ["cat"], shieldPierce: 0.4,
+    describe: (n) => `Something falls on ${1 + Math.floor(n / 2)} enem${n >= 2 ? "ies" : "y"}: a mug, a vase, a plant. ${lv(n, 26, 8)} damage and a short stun. You didn't do it.`,
+    evo: { name: "Gravity Test", text: "A whole TV joins the falling junk: a huge crash that stuns everything around it." } },
+  // Ronin: the bear's own ways.
+  salmonslap: { id: "salmonslap", name: "Salmon Slap", element: "frost", cooldown: 2.4, damage: 22, icon: 67, only: ["bear"], shieldPierce: 0.5,
+    describe: (n) => `Slap a wide arc with a fresh salmon for ${lv(n, 22, 7)} damage, huge knockback and a chill.`,
+    evo: { name: "Salmon Run", text: "Every slap also sends a school of salmon leaping through the crowd." } },
+  honeypot: { id: "honeypot", name: "Honey Pot", element: "toxic", cooldown: 4.5, damage: 6, icon: 68, only: ["bear"],
+    describe: (n) => `Smash a honey pot on the crowd. The honey holds enemies almost still for ${(3 + n * 0.3).toFixed(1)}s while bees sting for ${lv(n, 6, 2)} damage per tick.`,
+    evo: { name: "Killer Bees", text: "Two pots, bigger puddles and much angrier bees." } },
+  hibernate: { id: "hibernate", name: "Hibernate", element: "frost", cooldown: 12, damage: 30, icon: 69, only: ["bear"],
+    describe: (n) => `When enemies close in, take a power nap: ${(1 + n * 0.1).toFixed(1)}s untouchable and ${6 + n * 2} health back. Then a snore blasts them away for ${lv(n, 30, 10)} damage.`,
+    evo: { name: "Winter Sleep", text: "The snore freezes everything it reaches, and the nap heals twice as much." } },
+  // The Don: family business.
+  carrotcannon: { id: "carrotcannon", name: "Carrot Cannon", element: null, cooldown: 1.6, damage: 18, icon: 70, only: ["bunny"], shieldPierce: 0.3,
+    describe: (n) => `Fire a carrot that pierces ${2 + n} enemies for ${lv(n, 18, 5)} damage. Healthy and dangerous.`,
+    evo: { name: "Carrot Gatling", text: "Every shot is a burst of six carrots." } },
+  duckmines: { id: "duckmines", name: "Duck Mines", element: "frost", cooldown: 3, damage: 30, icon: 71, only: ["bunny"],
+    describe: (n) => `Drop ${1 + Math.floor(n / 2)} rubber duck mine${n >= 2 ? "s" : ""}. When an enemy waddles close it squeaks and bursts in ice for ${lv(n, 30, 9)} damage and a freeze.`,
+    evo: { name: "Duck Pond", text: "Every burst leaves two more ducks behind." } },
+  bubblebath: { id: "bubblebath", name: "Bubble Bath", element: "frost", cooldown: 6, damage: 7, icon: 72, only: ["bunny"],
+    describe: (n) => `A bathtub drops into the crowd for ${lv(n, 21, 7)} damage and foams over: enemies in the foam slow down and take ${lv(n, 7, 2)} frost damage per tick for ${(3 + n * 0.3).toFixed(1)}s.`,
+    evo: { name: "Jacuzzi", text: "Two tubs, and the foam swirls enemies into the middle." } },
+  // Smoker: bad habits.
+  smokerings: { id: "smokerings", name: "Smoke Rings", element: "fire", cooldown: 2.6, damage: 12, icon: 73, only: ["devil"],
+    describe: (n) => `Blow ${1 + Math.floor(n / 2)} smoke ring${n >= 2 ? "s" : ""} that drift out and grow: ${lv(n, 12, 4)} damage to everything they pass, and a cough that slows.`,
+    evo: { name: "Chain Smoker", text: "A constant stream of rings, and each one bursts into flame when it fades." } },
+  fineprint: { id: "fineprint", name: "Fine Print", element: "fire", cooldown: 5, damage: 40, icon: 74, only: ["devil"], shieldPierce: 0.5,
+    describe: (n) => `Hand ${2 + Math.floor(n / 2)} enemies a contract. Two and a half seconds later the signature burns: ${lv(n, 40, 13)} damage in a fiery blast.`,
+    evo: { name: "Terms and Conditions", text: "Every blast hands a fresh contract to the nearest enemy, twice over." } },
+  hairspray: { id: "hairspray", name: "Hairspray Torch", element: "fire", cooldown: 4, damage: 5, icon: 75, only: ["devil"],
+    describe: (n) => `Hairspray plus a lighter: a roaring flame jet for ${(0.8 + n * 0.1).toFixed(1)}s, ${lv(n, 5, 1.5)} damage per tick. Don't try this at home.`,
+    evo: { name: "Aqua Net Inferno", text: "Longer, wider, and it leaves the street burning." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "Hot sauce plus hot flip-flops: you burn. A searing aura, a lava trail behind you and a fire nova every few seconds.",

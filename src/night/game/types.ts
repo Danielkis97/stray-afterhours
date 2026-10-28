@@ -45,7 +45,7 @@ export type Enemy = {
 };
 
 export type Shot = {
-  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "wheel" | "pigeon" | "poop" | "glitter";
+  kind: "bolt" | "shard" | "rocket" | "frisbee" | "bottle" | "bomb" | "snow" | "spit" | "net" | "bullet" | "coin" | "shell" | "bomblet" | "feather" | "dart" | "sniper" | "missile" | "orb" | "duck" | "bigduck" | "seed" | "wave" | "grav" | "soul" | "knife" | "ball" | "dog" | "pie" | "wheel" | "pigeon" | "poop" | "glitter" | "junk";
   x: number; y: number; vx: number; vy: number;
   r: number;
   damage: number;
@@ -67,10 +67,17 @@ export type Shot = {
   flare?: string; // glow and trail colour
   lv?: number; // the firing skill's level, for looks that grow with it
   src?: string; // who fired it: skill id, "ult" or enemy kind (damage meter, end screen)
+  // "junk" shots (character junk skills): drawn from gfx/fun ART by name; behaviour comes from the hooks below.
+  art?: string; spin?: number; drop?: boolean; scale?: number;
+  inert?: boolean; // never touches enemies by itself (props, mines that check on their own)
+  ghost?: boolean; // flies through walls
+  tick?: (s: Shot, dt: number) => void;
+  land?: (s: Shot) => void; // lobbed/dropped: called on landing instead of the usual landing
+  onHit?: (e: Enemy, s: Shot) => void; // replaces the usual hit; pierce and ricochet still apply
 };
 
 export type Zone = {
-  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream" | "glitter";
+  kind: "fire" | "acid" | "cloud" | "frost" | "lava" | "cage" | "well" | "hands" | "smoke" | "cream" | "glitter" | "honey" | "foam";
   x: number; y: number; r: number;
   dps: number;
   el: El;

@@ -1,4 +1,5 @@
-import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag } from "./fun";
+import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray } from "./fun";
+import { duck } from "./vfx";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
 
@@ -26,6 +27,18 @@ const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
   61: () => [iceCube(), 8, 2],
   62: () => [fridge(0), 1, -1],
   63: () => [peasBag(), 6, 5],
+  64: () => [laserPen(), 1, 3],
+  65: () => [hairball(0), 6, 6],
+  66: () => [tableJunk(1), 7, 4],
+  67: () => [salmon(), 0, 7],
+  68: () => [honeyPot(), 5, 5],
+  69: () => [tableJunk(0), 3, 9],
+  70: () => [carrot(), 3, 8],
+  71: () => [duck(0, false), 2, 4],
+  72: () => [bathtub(0), -3, 3],
+  73: () => [hairball(1), 6, 6],
+  74: () => [contract(), 6, 5],
+  75: () => [hairspray(), 4, 3],
 };
 export function icon(index: number): string {
   const key = `i${index}`;
@@ -39,6 +52,10 @@ export function icon(index: number): string {
     c.imageSmoothingEnabled = false;
     c.drawImage(img, x, y);
     if (index === 60) c.drawImage(img, 12, 2);
+    // Laser pointer: the red dot it throws. Hibernate: a sleeping Z over a mug of cocoa. Smoke rings: drawn rings.
+    if (index === 64) { c.fillStyle = "#ff3a4a"; c.fillRect(17, 14, 4, 2); c.fillRect(18, 13, 2, 4); c.fillStyle = "#ffe0e0"; c.fillRect(18, 14, 1, 1); c.globalAlpha = 0.6; c.fillRect(16, 8, 1, 5); c.globalAlpha = 1; }
+    if (index === 69) { c.clearRect(0, 0, 24, 24); c.drawImage(img, 3, 11); c.fillStyle = "#bfe8ff"; c.font = "bold 9px monospace"; c.fillText("Z", 13, 9); c.fillText("z", 18, 4); }
+    if (index === 73) { c.clearRect(0, 0, 24, 24); c.strokeStyle = "#c8c8d4"; c.lineWidth = 3; c.beginPath(); c.ellipse(9, 14, 6, 4, 0, 0, Math.PI * 2); c.stroke(); c.lineWidth = 2; c.beginPath(); c.ellipse(17, 7, 4, 3, 0, 0, Math.PI * 2); c.stroke(); c.fillStyle = "#ff7a3a"; c.fillRect(2, 21, 4, 2); }
     if (index === 61) { c.drawImage(img, 2, 13); c.drawImage(img, 14, 12); }
     if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
     const url = cv.toDataURL();

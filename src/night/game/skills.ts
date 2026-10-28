@@ -244,6 +244,37 @@ function lunge(run: Run, ux: number, uy: number, t: number) {
   run.face = ux >= 0 ? 1 : -1;
 }
 
+// ---------------------------------------------------------------- character junk (owner 28.10.): thrown, dropped and
+// placed things drawn from gfx/fun by name; what they do lives in the hooks.
+function junk(run: Run, art: string, x: number, y: number, vx: number, vy: number, damage: number, el: Shot["el"], extra: Partial<Shot> = {}): Shot {
+  const s: Shot = { kind: "junk", art, x, y, vx, vy, r: 5, damage, el, life: 2, pierce: 0, hit: new Set(), hostile: false, t: 0, ...extra };
+  run.shots.push(s);
+  return s;
+}
+// Lobbed from the player in an arc; land() runs where it comes down.
+function toss(run: Run, art: string, tx: number, ty: number, damage: number, el: Shot["el"], flight: number, land: (s: Shot) => void, extra: Partial<Shot> = {}) {
+  const x = run.px, y = run.py - 18;
+  return junk(run, art, x, y, 0, 0, damage, el, { sx: x, sy: y, tx, ty, flight, life: flight + 1, land, ...extra });
+}
+// Falls straight down onto (tx, ty) from above the screen.
+function dropOn(run: Run, art: string, tx: number, ty: number, damage: number, el: Shot["el"], flight: number, land: (s: Shot) => void, extra: Partial<Shot> = {}) {
+  return junk(run, art, tx, ty - 170, 0, 0, damage, el, { sx: tx, sy: ty - 170, tx, ty, flight, life: flight + 1, land, drop: true, ghost: true, ...extra });
+}
+// Drags enemies toward a point like a small gravity well (bosses barely move).
+function drag(run: Run, x: number, y: number, r: number, speed: number, dt: number) {
+  run.eachEnemyNear(x, y, r + 20, (e) => {
+    if (e.def.structure) return;
+    const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
+    if (d > r + e.r || d < 3) return;
+    const k = (e.def.boss ? 0.15 : 1) * speed * dt;
+    run.col.move(e, (dx / d) * k, (dy / d) * k, e.r * 0.6);
+  });
+}
+// A little word over the action ("HKK!", "CRASH!"); cosmetic, so plain Math.random decides how often.
+function quip(run: Run, x: number, y: number, text: string, color: string, p = 0.35) {
+  if (Math.random() < p && run.particles.length < 800) run.particles.push({ x, y, vx: 0, vy: -24, life: 0.8, max: 0.8, color, size: 1, kind: "text", text, big: true });
+}
+
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
   const px = run.px, py = run.py - 14;
@@ -1590,6 +1621,275 @@ export function updateSkills(run: Run, dt: number) {
           const tx = e ? e.x : px + run.rng.range(-100, 100), ty = e ? e.y : py + run.rng.range(-70, 70);
           lob(run, "glitter", tx, ty, dmg, 0.6 + i * 0.1, 6);
         }
+        break;
+      }
+      // ---- character junk, part 1: Alley Cat
+      case "laserpointer": {
+        if (s.cd > 0) break;
+        const first = run.randomNear(px, py, 200);
+        if (!first) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const dots = evo ? 3 : s.level >= 4 ? 2 : 1, life = (2 + s.level * 0.2) * st.duration, reach = (60 + s.level * 8) * st.area, hot = evo ? 1.4 : 1;
+        run.sound?.play("laser");
+        for (let i = 0; i < dots; i++) {
+          const e0 = i === 0 ? first : run.randomNear(px, py, 200) ?? first;
+          let hop = 0, zap = 0, tx = e0.x, ty = e0.y;
+          junk(run, "dot", e0.x, e0.y, 0, 0, dmg, "volt", { inert: true, ghost: true, life, tick: (d, dt) => {
+            hop -= dt; zap -= dt;
+            if (hop <= 0) {
+              hop = 0.45;
+              const n = run.randomNear(d.x, d.y, 120);
+              tx = n ? n.x + run.rng.range(-20, 20) : d.x + run.rng.range(-50, 50); ty = n ? n.y + run.rng.range(-14, 14) : d.y + run.rng.range(-35, 35);
+            }
+            d.x += (tx - d.x) * Math.min(1, dt * 7); d.y += (ty - d.y) * Math.min(1, dt * 7);
+            drag(run, d.x, d.y, reach, 75, dt);
+            if (zap <= 0) {
+              zap = 0.25;
+              run.eachEnemyNear(d.x, d.y, 30, (e) => { if (Math.hypot(e.x - d.x, e.y - d.y) < 16 + e.r) run.dealDamage(e, d.damage * hot, "volt", { stun: 0.05, knock: 0 }); });
+            }
+            run.beams.push({ pts: [{ x: run.px + run.face * 7, y: run.py - 17 }, { x: d.x, y: d.y }], life: 0.03, max: 0.03, color: "#ff3a4a", width: 1 });
+          } });
+        }
+        break;
+      }
+      case "hairball": {
+        if (s.cd > 0) break;
+        const t0 = run.nearest(px, py, 220);
+        if (!t0) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = (evo ? 3 : 1) + st.multi, t = toward(run, t0), base = Math.atan2(t.y, t.x);
+        run.sound?.play("bubble");
+        quip(run, run.px, run.py - 34, "HKK!", "#c8b8a0");
+        for (let i = 0; i < n; i++) {
+          const a = base + (i - (n - 1) / 2) * 0.5;
+          junk(run, "hairball", px, py, Math.cos(a) * 210, Math.sin(a) * 210, dmg, "toxic", { r: 6, life: 2.2, ricochet: 2 + s.level, spin: 9, lv: s.level, onHit: (e, h) => {
+            const l = Math.hypot(h.vx, h.vy) || 1;
+            run.dealDamage(e, h.damage, "toxic", { poison: h.damage * 0.3, slow: 0.4, slowT: 1.2, knock: 50, kx: h.vx / l, ky: h.vy / l });
+            impact(run, e.x, e.y - e.r, 8, "toxic");
+            if (evo) run.zones.push({ kind: "acid", x: e.x, y: e.y, r: 14 * st.area, dps: h.damage * 0.2, el: "toxic", t: 0, life: 2, tick: 0, hostile: false });
+          } });
+        }
+        break;
+      }
+      case "tabletop": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 230)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = 1 + Math.floor(s.level / 2) + st.multi;
+        for (let i = 0; i < n + (evo ? 1 : 0); i++) {
+          const e = run.randomNear(px, py, 230);
+          if (!e) break;
+          const tv = evo && i === n, tx = e.x, ty = e.y, R = (tv ? 46 : 22 + s.level) * st.area;
+          run.telegraphs.push({ x: tx, y: ty, r: R * 0.7, t: 0, max: 0.55 + i * 0.08, color: "#ffd8a0" });
+          dropOn(run, tv ? "tv" : ["mug", "vase", "plant"][run.rng.int(3)], tx, ty, dmg * (tv ? 2.5 : 1), null, 0.55 + i * 0.08, (d) => {
+            blast(run, tx, ty, R, d.damage, null, { stun: tv ? 1.2 : 0.5, shieldPierce: 0.4 }, 90);
+            impact(run, tx, ty - 4, R * 0.6, "blunt", tv);
+            run.burst(tx, ty - 4, tv ? "#5ad8ff" : "#f6f0e0", tv ? 16 : 8, 120, "shard");
+            run.sound?.play("break");
+            quip(run, tx, ty - 26, tv ? "KRSSHH!" : "CRASH!", "#ffd8a0", tv ? 1 : 0.3);
+          }, { scale: tv ? 1 : 1.2 });
+        }
+        break;
+      }
+      // ---- Ronin
+      case "salmonslap": {
+        if (s.cd > 0) break;
+        const t0 = run.nearest(px, py, 90);
+        if (!t0) { s.cd = 0.15; break; }
+        s.cd = def.cooldown * st.haste;
+        const t = toward(run, t0), ang = Math.atan2(t.y, t.x), range = (60 + s.level * 4) * st.area;
+        cone(run, ang, range, 2.2, dmg, "frost", { knock: 260, slow: 0.4, slowT: 1.2, shieldPierce: 0.5 });
+        run.particles.push({ x: run.px, y: run.py - 12, vx: 0, vy: 0, life: 0.22, max: 0.22, color: "#bfe8ff", size: range, kind: "slash", angle: ang, arc: 2.2 });
+        // The fish itself swings through the arc.
+        junk(run, "salmon", px, py, 1, 0, 0, null, { inert: true, ghost: true, life: 0.24, scale: 1.3, tick: (f) => {
+          const a = ang - 1.1 + Math.min(1, f.t / 0.2) * 2.2;
+          f.x = run.px + Math.cos(a) * 22; f.y = run.py - 14 + Math.sin(a) * 15; f.vx = Math.cos(a + Math.PI / 2); f.vy = Math.sin(a + Math.PI / 2);
+        } });
+        run.sound?.play("slap");
+        run.shake = Math.min(1, run.shake + 0.12);
+        quip(run, t0.x, t0.y - t0.r * 2 - 8, "FISH SLAP!", "#bfe8ff", 0.25);
+        if (evo) for (let i = 0; i < 5; i++) {
+          const a = ang + (i - 2) * 0.3;
+          junk(run, "salmon", px, py, Math.cos(a) * 250, Math.sin(a) * 250, dmg * 0.6, "frost", { pierce: 99, life: 0.7, r: 7, onHit: (e, f) => run.dealDamage(e, f.damage, "frost", { knock: 150, kx: Math.cos(a), ky: Math.sin(a), slow: 0.4, slowT: 1 }) });
+        }
+        break;
+      }
+      case "honeypot": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 210);
+        if (!c0) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        run.sound?.play("throw");
+        for (let i = 0; i < (evo ? 2 : 1); i++) {
+          const e = i === 0 ? c0 : run.randomNear(px, py, 210) ?? c0;
+          toss(run, "honeypot", e.x, e.y, dmg, "toxic", 0.6 + i * 0.1, (h) => {
+            const x = h.tx!, y = h.ty!, R = (30 + s.level * 3) * st.area * (evo ? 1.3 : 1);
+            run.zones.push({ kind: "honey", x, y, r: R, dps: h.damage * (evo ? 1.4 : 1), el: "toxic", t: 0, life: (3 + s.level * 0.3) * st.duration, tick: 0, hostile: false, evo, lv: s.level });
+            impact(run, x, y - 4, 12, "blunt");
+            run.burst(x, y - 2, "#ffb43a", 10, 90, "shard");
+            run.sound?.play("break");
+          }, { spin: 8 });
+        }
+        break;
+      }
+      case "hibernate": {
+        if (s.data[0] > 0) {
+          // Asleep: untouchable, Zs floating up; waking up is a snore that blows everything away.
+          s.data[0] -= dt;
+          run.iframes = Math.max(run.iframes, 0.1);
+          if (Math.random() < dt * 4 && run.particles.length < 820) run.particles.push({ x: run.px + 6, y: run.py - 30, vx: 10, vy: -22, life: 0.9, max: 0.9, color: "#bfe8ff", size: 1, kind: "text", text: Math.random() < 0.5 ? "Z" : "z", big: false });
+          if (s.data[0] <= 0) {
+            const R = (110 + s.level * 12) * st.area;
+            run.ring(run.px, run.py - 6, R, 300, dmg, "frost", "#bfe8ff", { knock: 260, width: 8, slow: 0.5, stun: 0.3, smash: true, big: true });
+            if (evo) run.eachEnemyNear(run.px, run.py, R, (e) => { if (Math.hypot(e.x - run.px, e.y - run.py) < R) run.dealDamage(e, 0, "frost", { freeze: 1.5, noCrit: true, quiet: true }); });
+            run.sound?.play("boom");
+            run.shake = Math.min(1, run.shake + 0.3);
+            quip(run, run.px, run.py - 40, "SNOOORE!", "#bfe8ff", 1);
+          }
+          break;
+        }
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 70)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = 1 + s.level * 0.1;
+        run.heal((6 + s.level * 2) * (evo ? 2 : 1));
+        run.iframes = Math.max(run.iframes, s.data[0] + 0.1);
+        quip(run, run.px, run.py - 40, "NAP TIME", "#bfe8ff", 1);
+        break;
+      }
+      // ---- The Don
+      case "carrotcannon": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 260)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        const n = (evo ? 6 : 1) + st.multi;
+        for (let i = 0; i < n; i++) run.later(i * 0.07, () => {
+          const e = run.nearest(run.px, run.py - 14, 280);
+          const t = e ? toward(run, e) : { x: run.face, y: 0 }, a = Math.atan2(t.y, t.x) + (evo ? run.rng.range(-0.12, 0.12) : 0);
+          junk(run, "carrot", run.px, run.py - 14, Math.cos(a) * 380, Math.sin(a) * 380, dmg, null, { pierce: 2 + s.level, life: 1.1, r: 5, onHit: (q, c) => {
+            run.dealDamage(q, c.damage, null, { knock: 70, kx: Math.cos(a), ky: Math.sin(a), shieldPierce: 0.3 });
+            run.burst(q.x, q.y - q.r, "#ff8a2a", 3, 70, "spark");
+          } });
+          run.sound?.play("shot");
+        });
+        break;
+      }
+      case "duckmines": {
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 260)) { s.cd = 0.5; break; }
+        s.cd = def.cooldown * st.haste;
+        const cap = 6 + s.level * 2;
+        let live = 0;
+        for (const q of run.shots) if (q.art === "duckmine") live++;
+        const mine = (x: number, y: number, gen: number) => {
+          if (live >= cap) return;
+          live++;
+          junk(run, "duckmine", x, y, run.face, 0, dmg, "frost", { inert: true, ghost: true, life: 14, spin: 0, tick: (m) => {
+            if (m.t < 0.4) return;
+            const e = run.nearest(m.x, m.y, 40, undefined, false);
+            if (!e || Math.hypot(e.x - m.x, e.y - m.y) > 16 + e.r) return;
+            m.life = 0;
+            const R = (30 + s.level * 2) * st.area;
+            blast(run, m.x, m.y, R, m.damage, "frost", { freeze: 1.2 }, 120);
+            impact(run, m.x, m.y - 4, R * 0.7, "ice");
+            run.sound?.play("pop");
+            quip(run, m.x, m.y - 22, "SQUEAK!", "#ffd25c", 0.4);
+            if (evo && gen < 1) for (let k = 0; k < 2; k++) mine(m.x + run.rng.range(-40, 40), m.y + run.rng.range(-26, 26), gen + 1);
+          } });
+        };
+        for (let i = 0; i < 1 + Math.floor(s.level / 2) + st.multi; i++) mine(run.px + run.rng.range(-50, 50), run.py + run.rng.range(-30, 30), 0);
+        break;
+      }
+      case "bubblebath": {
+        if (s.cd > 0) break;
+        const c0 = crowd(run, px, py, 220);
+        if (!c0) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        for (let i = 0; i < (evo ? 2 : 1); i++) {
+          const e = i === 0 ? c0 : run.randomNear(px, py, 220) ?? c0, x = e.x, y = e.y, R = (34 + s.level * 3) * st.area, life = (3 + s.level * 0.3) * st.duration;
+          run.telegraphs.push({ x, y, r: R * 0.7, t: 0, max: 0.6, color: "#bfe8ff" });
+          dropOn(run, "tub", x, y, dmg * 3, "frost", 0.6, (d) => {
+            blast(run, x, y, R * 0.7, d.damage, "frost", {}, 140);
+            impact(run, x, y - 4, R * 0.6, "ice", true);
+            run.zones.push({ kind: "foam", x, y, r: R, dps: dmg, el: "frost", t: 0, life, tick: 0, hostile: false, evo, lv: s.level });
+            junk(run, "tub", x, y - 4, 1, 0, 0, null, { inert: true, ghost: true, life, spin: 0, scale: 1.6, tick: evo ? (_, dt) => drag(run, x, y, R, 40, dt) : undefined });
+            run.sound?.play("bubble");
+            quip(run, x, y - 30, "SPLASH!", "#bfe8ff", 0.6);
+          }, { spin: 0, scale: 1.6 });
+        }
+        break;
+      }
+      // ---- Smoker
+      case "smokerings": {
+        if (s.cd > 0) break;
+        const t0 = run.nearest(px, py, 220);
+        if (!t0) { s.cd = 0.2; break; }
+        s.cd = (evo ? 0.9 : def.cooldown) * st.haste;
+        const n = 1 + Math.floor(s.level / 2) + st.multi, t = toward(run, t0), base = Math.atan2(t.y, t.x), grow = 26 + s.level * 2;
+        for (let i = 0; i < n; i++) run.later(i * 0.14, () => {
+          const a = base + (i - (n - 1) / 2) * 0.35;
+          junk(run, "smokering", run.px + Math.cos(a) * 10, run.py - 16 + Math.sin(a) * 6, Math.cos(a) * 120, Math.sin(a) * 120, dmg, "fire", { r: 6, pierce: 999, ghost: true, life: 1.6, evo, tick: (q, dt) => {
+            q.r = Math.min(grow * st.area, q.r + 22 * dt); q.vx *= 1 - dt * 0.5; q.vy *= 1 - dt * 0.5;
+            if (evo && q.life <= 0) { run.explode(q.x, q.y + 4, q.r, q.damage, "fire", false); }
+          }, onHit: (e, q) => {
+            const l = Math.hypot(q.vx, q.vy) || 1;
+            run.dealDamage(e, q.damage, "fire", { burn: q.damage * 0.2, slow: 0.35, slowT: 1, knock: 40, kx: q.vx / l, ky: q.vy / l });
+            quip(run, e.x, e.y - e.r * 2 - 6, "*cough*", "#c8c8d4", 0.08);
+          } });
+        });
+        run.sound?.play("throw");
+        break;
+      }
+      case "fineprint": {
+        // Contracts: [enemy id, signed at] pairs, drawn as scrolls over their heads until they burn.
+        for (let i = 0; i + 1 < s.data.length;) if (run.time - s.data[i + 1] > 2.6) s.data.splice(i, 2); else i += 2;
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 240)) { s.cd = 0.3; break; }
+        s.cd = def.cooldown * st.haste;
+        const sign = (e: Enemy, gen: number) => {
+          s.data.push(e.id, run.time);
+          run.sound?.play("blade");
+          run.later(2.5, () => {
+            const x = e.x, y = e.y - e.r, R = (30 + s.level * 2) * st.area;
+            run.explode(x, y + 6, R, dmg, "fire", false);
+            impact(run, x, y, R * 0.8, "fire", true);
+            if (evo && gen < 2) { const n = run.nearest(x, y, 150, undefined, false); if (n && !n.dead) sign(n, gen + 1); }
+          });
+        };
+        const picked = new Set<number>();
+        for (let i = 0; i < 2 + Math.floor(s.level / 2) + st.multi; i++) {
+          const e = run.randomNear(px, py, 240);
+          if (!e || picked.has(e.id)) continue;
+          picked.add(e.id);
+          sign(e, 0);
+        }
+        quip(run, run.px, run.py - 36, "SIGN HERE", "#ff8a4a", 0.4);
+        break;
+      }
+      case "hairspray": {
+        if (s.data[0] > 0) {
+          s.data[0] -= dt; s.data[1] -= dt;
+          const t0 = run.nearest(px, py, 160);
+          const ang = t0 ? Math.atan2(toward(run, t0).y, toward(run, t0).x) : run.face > 0 ? 0 : Math.PI;
+          s.data[2] = ang;
+          if (s.data[1] <= 0) {
+            s.data[1] = 0.1;
+            const range = (70 + s.level * 5) * st.area * (evo ? 1.3 : 1), arc = evo ? 1 : 0.7;
+            cone(run, ang, range, arc, dmg, "fire", { burn: dmg * 0.4, knock: 20, noCrit: false, quiet: true });
+            if (evo && run.rng.chance(0.35)) run.zones.push({ kind: "fire", x: run.px + Math.cos(ang) * range * 0.7, y: run.py + Math.sin(ang) * range * 0.5, r: 14 * st.area, dps: dmg, el: "fire", t: 0, life: 2 * st.duration, tick: 0, hostile: false, lv: s.level });
+            for (let k = 0; k < 4 && run.particles.length < 840; k++) {
+              const a = ang + (Math.random() - 0.5) * arc, v = range * (2 + Math.random() * 1.5);
+              run.particles.push({ x: run.px + Math.cos(ang) * 10, y: run.py - 14 + Math.sin(ang) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, max: 0.35, color: "#ff7a1a", size: 6 + Math.random() * 6, kind: "fx", text: "blast", el: "fire" });
+            }
+          }
+          break;
+        }
+        if (s.cd > 0) break;
+        if (!run.nearest(px, py, 120)) { s.cd = 0.2; break; }
+        s.cd = def.cooldown * st.haste;
+        s.data[0] = (0.8 + s.level * 0.1) * (evo ? 1.5 : 1) * st.duration; s.data[1] = 0;
+        run.sound?.play("fire");
+        quip(run, run.px, run.py - 36, "PSSSHHH", "#ff8a4a", 0.3);
         break;
       }
       case "frisbee": {

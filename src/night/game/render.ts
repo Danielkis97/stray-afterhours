@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag } from "../gfx/fun";
+import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray } from "../gfx/fun";
 import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -17,7 +17,7 @@ import { buildingLights } from "../gfx/city";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
-import type { Ally, Enemy } from "./types";
+import type { Ally, Enemy, Shot } from "./types";
 
 // Colour stages for the breath, from the mouth outward: white-hot, bright, element, deep, dark, smoke; then the ink
 // for the outline (Tollan-style painted flames: opaque, dark-edged, with a bright core).
@@ -173,6 +173,51 @@ export class RunView {
     }
     c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
   }
+  // Character junk shots (gfx/fun ART): lobbed things arc, dropped things fall straight, spinners spin, the rest point
+  // where they fly. A few have no sprite: the laser pointer's dot and smoke rings are drawn here.
+  private drawJunk(s: Shot) {
+    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
+    if (s.art === "dot") {
+      const p = 0.7 + Math.sin(s.t * 30) * 0.3;
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.5 * p; c.drawImage(this.r.glow("#ff2a3a", 10), X(s.x) - 10, Y(s.y) - 10);
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+      c.fillStyle = "#ff3a4a"; c.fillRect(X(s.x) - 2, Y(s.y) - 1, 4, 2); c.fillRect(X(s.x) - 1, Y(s.y) - 2, 2, 4); c.fillStyle = "#ffe0e0"; c.fillRect(X(s.x), Y(s.y), 1, 1);
+      return;
+    }
+    if (s.art === "smokering") {
+      const k = Math.min(1, s.t / 0.3), fade = Math.min(1, s.life * 2);
+      const img = pixelRing(s.evo ? "#ff8a4a" : "#c8c8d4", Math.max(4, Math.round(s.r)), 3, 0.55);
+      c.globalAlpha = 0.85 * k * fade; c.drawImage(img, X(s.x) - Math.round(img.width / 2), Y(s.y) - Math.round(img.height / 2));
+      const inner = pixelRing("#8a8a9a", Math.max(3, Math.round(s.r * 0.75)), 1, 0.55);
+      c.globalAlpha = 0.5 * k * fade; c.drawImage(inner, X(s.x) - Math.round(inner.width / 2), Y(s.y - 1) - Math.round(inner.height / 2));
+      c.globalAlpha = 1;
+      return;
+    }
+    if (s.art === "duckmine") {
+      // A rubber duck sitting on the street with a blinking red light: armed.
+      const img = duck(0, false);
+      c.fillStyle = "#0006"; c.fillRect(X(s.x) - 5, Y(s.y + 5), 10, 2);
+      c.save(); c.translate(X(s.x), Y(s.y)); if (s.vx < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(img.width / 2), -Math.round(img.height / 2)); c.restore();
+      if (Math.floor(s.t * 3) % 2 === 0) { c.fillStyle = "#ff3a3a"; c.fillRect(X(s.x), Y(s.y) - Math.round(img.height / 2) - 2, 2, 2); }
+      return;
+    }
+    const make = ART[s.art ?? ""];
+    if (!make) return;
+    let img = make(Math.floor(s.t * 10));
+    const k = s.flight ? Math.min(1, s.t / s.flight) : 0, arc = s.flight && !s.drop ? Math.sin(k * Math.PI) * 36 : 0;
+    const ground = s.drop ? s.ty ?? s.y : s.y + 6;
+    c.fillStyle = "#0006"; const sw = Math.round(img.width * 0.35 * (s.drop ? 0.4 + k * 0.6 : 1)); c.fillRect(X(s.x) - sw, Y(ground), sw * 2, 2);
+    const sc = s.scale ?? 1;
+    if (s.spin === 0) {
+      c.save(); c.translate(X(s.x), Y(s.y - arc)); if (s.vx < 0) c.scale(-1, 1);
+      c.drawImage(img, Math.round((-img.width / 2) * sc), Math.round((-img.height / 2) * sc), Math.round(img.width * sc), Math.round(img.height * sc)); c.restore();
+      return;
+    }
+    const ang = s.spin !== undefined ? s.spin * s.t : Math.atan2(s.vy, s.vx);
+    img = rotated(img, `j${s.art}${Math.floor(s.t * 10) & 1}`, ang);
+    c.drawImage(img, X(s.x) - Math.round((img.width * sc) / 2), Y(s.y - arc) - Math.round((img.height * sc) / 2), Math.round(img.width * sc), Math.round(img.height * sc));
+  }
+
   // A snow globe: a crisp shaded glass ball with snow inside and a white glint.
   private globe(x: number, y: number, rad: number) {
     const c = this.r.ctx, img = pixBall("#9ae8ff", "#e8faff", "#2a5ab0", rad);
@@ -301,6 +346,30 @@ export class RunView {
         c.globalAlpha = 0.9 * fade; c.drawImage(img, X(z.x - img.width / 2), Y(z.y - img.height / 2));
         c.globalAlpha = fade;
         for (let i = 0; i < 5; i++) { const ph = (this.t * 3 + i * 1.7) % 3; if (ph > 1) continue; const gx = X(z.x + Math.sin(i * 12.9) * z.r * 0.7), gy = Y(z.y + Math.cos(i * 7.3) * z.r * 0.4); c.fillStyle = "#ffffff"; c.fillRect(gx, gy - 1, 1, 3); c.fillRect(gx - 1, gy, 3, 1); }
+        c.globalAlpha = 1;
+        continue;
+      }
+      if (z.kind === "honey") {
+        // Honey: an amber puddle with a glossy streak, and bees buzzing in loops over it.
+        c.globalAlpha = 0.8 * fade; c.fillStyle = "#c8801a"; ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.55);
+        c.fillStyle = "#ffb43a"; ellipse(c, X(z.x - z.r * 0.1), Y(z.y - 1), z.r * 0.75, z.r * 0.38);
+        c.globalAlpha = 0.9 * fade; c.fillStyle = "#ffe8a0"; c.fillRect(X(z.x - z.r * 0.4), Y(z.y - z.r * 0.2), Math.max(2, Math.round(z.r * 0.4)), 1);
+        const bees = 3 + (z.evo ? 4 : 0) + Math.floor((z.lv ?? 1) / 2);
+        c.globalAlpha = fade;
+        for (let i = 0; i < bees; i++) { const a = this.t * (4 + (i % 3)) + i * 2.1, bx = X(z.x + Math.cos(a) * z.r * 0.7), by = Y(z.y - 10 + Math.sin(a * 1.7) * 6); c.fillStyle = "#16121f"; c.fillRect(bx, by, 3, 2); c.fillStyle = "#ffd25c"; c.fillRect(bx + 1, by, 1, 2); c.fillStyle = "#e8f6ff"; c.fillRect(bx, by - 1 - (Math.floor(this.t * 20 + i) & 1), 2, 1); }
+        c.globalAlpha = 1;
+        continue;
+      }
+      if (z.kind === "foam") {
+        // Bubble bath foam: overlapping white bubbles that pop and refill.
+        c.globalAlpha = 0.45 * fade; c.fillStyle = "#bfe8ff"; ellipse(c, X(z.x), Y(z.y), z.r, z.r * 0.55);
+        const n = Math.max(6, Math.min(16, Math.round(z.r / 4)));
+        for (let i = 0; i < n; i++) {
+          const ph = (this.t * 0.9 + i * 0.37) % 1, a = i * 2.39 + (z.evo ? this.t * 2 : 0), d = z.r * (0.2 + ((i * 0.618) % 1) * 0.7);
+          const bx = X(z.x + Math.cos(a) * d), by = Y(z.y + Math.sin(a) * d * 0.55), br = 2 + (i % 3) + ph * 2;
+          c.globalAlpha = (ph > 0.85 ? 0.3 : 0.9) * fade; c.fillStyle = "#ffffff"; ellipse(c, bx, by - br, br, br);
+          c.fillStyle = "#bfe8ff"; c.fillRect(bx - 1, by - br - 1, 1, 1);
+        }
         c.globalAlpha = 1;
         continue;
       }
@@ -523,6 +592,7 @@ export class RunView {
     // Projectiles and orbiters above the world.
     for (const s of run.shots) {
       if (!r.onScreen(s.x, s.y, 80)) continue;
+      if (s.kind === "junk") { this.drawJunk(s); continue; }
       // Street-junk skills (gfx/fun): pigeons with their shadow on the street, falling splats, glitter grenades,
       // and grandma's slipper spinning through the crowd (green and stinking when evolved).
       if (s.kind === "pigeon") {
@@ -705,6 +775,19 @@ export class RunView {
         c.drawImage(ufoSprite(Math.floor(this.t * 6)), X(ux), Y(uy));
       }
       if (sk.id === "breath") this.drawBreath(sk, dt);
+      // Fine Print: a signed contract floats over every enemy that has one, smouldering faster as it runs out.
+      if (sk.id === "fineprint") for (let i = 0; i + 1 < sk.data.length; i += 2) {
+        const e = run.enemies.find((q) => q.id === sk.data[i]);
+        if (!e || e.dead || !r.onScreen(e.x, e.y, 30)) continue;
+        const left = 2.5 - (run.time - sk.data[i + 1]), img = contract(), bob = Math.round(Math.sin(this.t * 6 + i) * 1.5);
+        c.drawImage(img, X(e.x) - 6, Y(e.y - e.r * 2 - 18) + bob);
+        if (left < 1 && Math.floor(this.t * (left < 0.5 ? 16 : 8)) % 2 === 0) { c.fillStyle = "#ff7a1a"; c.fillRect(X(e.x) - 3, Y(e.y - e.r * 2 - 20) + bob, 6, 2); }
+      }
+      // Hairspray Torch: the can and lighter held out toward the flame.
+      if (sk.id === "hairspray" && sk.data[0] > 0 && this.showPlayer) {
+        const a = sk.data[2] ?? 0, img = hairspray();
+        c.drawImage(img, X(run.px + Math.cos(a) * 12) - 8, Y(run.py - 20 + Math.sin(a) * 6) - 9);
+      }
       if (sk.id === "feedback") for (let i = 0; i + 2 < sk.data.length; i += 3) {
         const age = run.time - sk.data[i + 2];
         if (age > (sk.evo ? 3 : 2.1)) continue;
@@ -762,7 +845,7 @@ export class RunView {
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
-    for (const s of run.shots) if (lights.length < 260 && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    for (const s of run.shots) if (lights.length < 260 && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
     for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
     for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
@@ -914,7 +997,7 @@ export class RunView {
       c.stroke();
     }
     c.globalAlpha = 1;
-    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
+    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {

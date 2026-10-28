@@ -249,3 +249,90 @@ export function flipflop(hot: boolean) {
     if (hot) { p.set(1, 13, "#ffd25c"); p.set(7, 13, "#ffd25c"); p.set(4, 15, "#ff7a3a"); }
   });
 }
+
+// ---------------------------------------------------------------- character junk, part 1 (owner 28.10.: every Stray
+// gets more skills of its own, unique and funny). Alley Cat, Ronin, The Don and Smoker.
+
+// A laser pointer: a little metal pen with a red button, the dot it throws drawn by the renderer.
+export function laserPen() {
+  return make("laserpen", 16, 6, (p) => { p.rect(0, 1, 13, 4, "#8a90a4"); p.hline(0, 1, 13, "#c8ccd8"); p.rect(13, 2, 3, 2, "#3a3e50"); p.rect(5, 1, 2, 1, "#e84a3a"); p.set(15, 2, "#ff5a5a"); });
+}
+// A hairball: a wet grey-brown tangle with stray hairs sticking out (2 wobble frames).
+export function hairball(frame: number) {
+  const f = frame & 1;
+  return make(`hairball:${f}`, 12, 11, (p) => {
+    p.ball(6, 6, 4.5, 4, "#8a7a6a", "#c8b8a0", "#4a3e34");
+    p.line(2, 4, 4, 6, "#5a4a3a"); p.line(7, 3, 9, 7, "#5a4a3a"); p.line(3, 8, 8, 8, "#a8987a");
+    if (f) { p.line(10, 3, 11, 1, "#a8987a"); p.line(1, 9, 0, 10, "#a8987a"); } else { p.line(10, 8, 11, 10, "#a8987a"); p.line(2, 2, 1, 0, "#a8987a"); }
+    p.set(5, 4, "#e8ffe0"); p.set(8, 5, "#8cf05a");
+  });
+}
+// Things a cat knocks off the table: a coffee mug, a flower vase, a potted plant and (evolved) a whole TV.
+export function tableJunk(kind: number) {
+  const k = ((kind % 4) + 4) % 4;
+  if (k === 0) return make("mug", 12, 11, (p) => { p.rect(1, 1, 8, 9, "#f6f0e0"); p.hline(1, 1, 8, "#ffffff"); p.vline(8, 2, 8, "#c8c0b0"); p.rect(9, 3, 2, 1, "#f6f0e0"); p.rect(10, 3, 1, 4, "#f6f0e0"); p.rect(9, 6, 2, 1, "#f6f0e0"); p.rect(2, 2, 6, 1, "#5a3a1a"); p.rect(3, 5, 4, 2, "#e84a5a"); });
+  if (k === 1) return make("vase", 10, 16, (p) => { p.ball(5, 11, 4, 4, "#3a8ad8", "#8ac8ff", "#1a4a8a"); p.rect(4, 4, 3, 4, "#3a8ad8"); p.hline(3, 4, 5, "#8ac8ff"); p.line(5, 4, 3, 0, "#3aa84a"); p.line(5, 4, 7, 1, "#3aa84a"); p.disc(3, 1, 1.4, "#ff5ab8"); p.disc(7, 1, 1.4, "#ffe08a"); p.set(4, 11, "#ffffff"); });
+  if (k === 2) return make("plant", 12, 15, (p) => { p.poly([[2, 8], [10, 8], [9, 14], [3, 14]], "#c8603a"); p.hline(2, 8, 9, "#f0905a"); p.ellipse(6, 4, 2, 4, "#3aa84a"); p.ellipse(3, 6, 3, 1.5, "#5ac85a"); p.ellipse(9, 5, 3, 1.5, "#2a8a3a"); p.set(6, 2, "#8af07a"); });
+  return make("tv", 26, 22, (p) => { p.rect(1, 1, 24, 17, "#3a3e50"); p.hline(1, 1, 24, "#6a7086"); p.rect(3, 3, 17, 13, "#5ad8ff"); p.rect(3, 3, 17, 4, "#bff0ff"); p.line(4, 14, 18, 5, "#e8faff"); p.rect(21, 4, 3, 2, "#e84a3a"); p.rect(21, 8, 3, 1, "#8a90a4"); p.rect(21, 10, 3, 1, "#8a90a4"); p.line(6, 18, 3, 21, "#2a2e3a"); p.line(19, 18, 22, 21, "#2a2e3a"); });
+}
+// A fat silver salmon, head to the right, a pink stripe down its side.
+export function salmon() {
+  return make("salmon", 24, 10, (p) => {
+    p.poly([[0, 1], [5, 5], [0, 9]], "#6a7a8a");
+    p.ellipse(13, 5, 9, 4, "#9aa8b8"); p.ellipse(13, 4, 8, 2, "#c8d4e0"); p.hline(6, 6, 15, "#ff8a7a"); p.hline(7, 7, 13, "#e86a6a");
+    p.set(19, 4, "#16121f"); p.set(19, 3, "#ffffff"); p.line(17, 2, 17, 7, "#6a7a8a"); p.set(22, 6, "#5a3a3a");
+    p.poly([[11, 1], [14, 0], [15, 2]], "#6a7a8a");
+  });
+}
+// A clay honey pot with dripping honey and a wooden dipper.
+export function honeyPot() {
+  return make("honeypot", 14, 14, (p) => {
+    p.ball(7, 9, 6, 5, "#c8803a", "#f0b060", "#8a4a1a");
+    p.rect(3, 3, 8, 3, "#c8803a"); p.hline(2, 3, 10, "#f0b060");
+    p.rect(3, 3, 8, 2, "#ffc83a"); p.set(4, 6, "#ffc83a"); p.set(4, 7, "#ffc83a"); p.set(9, 6, "#ffc83a");
+    p.line(9, 4, 12, 0, "#a86a3a"); p.rect(11, 0, 2, 2, "#d8a060");
+    p.rect(4, 9, 6, 2, "#f6e8c0"); p.set(6, 9, "#16121f"); p.set(8, 10, "#ffd25c");
+  });
+}
+// A carrot flying point first (to the right) with its green top fluttering behind.
+export function carrot() {
+  return make("carrot", 18, 8, (p) => {
+    p.poly([[4, 1], [17, 4], [4, 7]], "#ff8a2a"); p.line(5, 2, 15, 4, "#ffc07a");
+    p.set(8, 5, "#c85a1a"); p.set(11, 3, "#c85a1a"); p.set(13, 5, "#c85a1a");
+    p.line(0, 1, 4, 3, "#3aa84a"); p.line(0, 4, 4, 4, "#5ac85a"); p.line(0, 7, 4, 5, "#2a8a3a");
+  });
+}
+// A bathtub on clawed feet, full of foam, a rubber duck riding the bubbles.
+export function bathtub(frame: number) {
+  const f = frame & 1;
+  return make(`tub:${f}`, 30, 18, (p) => {
+    p.rect(2, 6, 26, 8, "#f0f0f6"); p.hline(1, 6, 28, "#ffffff"); p.hline(3, 13, 24, "#c8ccd8");
+    for (let i = 0; i < 7; i++) p.disc(4 + i * 3.6, 5 - ((i + f) % 2), 2.4, i % 2 ? "#ffffff" : "#e8f6ff");
+    p.rect(22, 0, 4, 3, "#ffd25c"); p.rect(25, 1, 2, 1, "#ff8a2a"); p.set(23, 1, "#16121f");
+    for (const x of [4, 24]) { p.rect(x, 14, 2, 3, "#ffd25c"); p.set(x - 1, 16, "#ffd25c"); p.set(x + 2, 16, "#ffd25c"); }
+    p.rect(1, 3, 2, 3, "#a8acc0");
+  });
+}
+// A rolled contract with a red wax seal, signed in fire.
+export function contract() {
+  return make("contract", 12, 14, (p) => {
+    p.rect(2, 1, 8, 12, "#f6e8c0"); p.rect(1, 0, 10, 2, "#d8c090"); p.rect(1, 12, 10, 2, "#d8c090");
+    for (let y = 4; y <= 8; y += 2) p.hline(3, y, 6, "#8a7a5a");
+    p.line(3, 10, 7, 10, "#e84a3a");
+    p.disc(8, 10, 2, "#c81a2a"); p.set(8, 9, "#ff5a5a");
+  });
+}
+// A can of hairspray with a lighter held in front of it: the worst idea in the alley.
+export function hairspray() {
+  return make("hairspray", 16, 18, (p) => {
+    p.rect(1, 4, 7, 13, "#c39bff"); p.vline(1, 4, 13, "#e8d8ff"); p.vline(7, 5, 12, "#7a5ab8");
+    p.rect(2, 1, 5, 3, "#e8ecf8"); p.rect(4, 0, 2, 1, "#3a3e50");
+    p.rect(2, 8, 5, 5, "#ffe08a"); p.set(4, 10, "#ff5ab8");
+    p.rect(10, 9, 5, 8, "#e84a3a"); p.rect(10, 7, 5, 2, "#a8acc0"); p.set(12, 6, "#ffd25c"); p.set(12, 5, "#ff8a2a"); p.set(13, 4, "#ffe08a");
+  });
+}
+// The art registry for "junk" shots: anything the renderer can draw by name with a frame number.
+export const ART: Record<string, (frame: number) => HTMLCanvasElement> = {
+  hairball, salmon: () => salmon(), honeypot: () => honeyPot(), carrot: () => carrot(), tub: bathtub, contract: () => contract(),
+  mug: () => tableJunk(0), vase: () => tableJunk(1), plant: () => tableJunk(2), tv: () => tableJunk(3),
+};
