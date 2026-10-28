@@ -20,7 +20,9 @@ export type SkillId =
   | "laserpointer" | "hairball" | "tabletop" | "salmonslap" | "honeypot" | "hibernate" | "carrotcannon" | "duckmines" | "bubblebath"
   | "smokerings" | "fineprint" | "hairspray"
   | "tongue" | "flyswarm" | "disstrack" | "clowncar" | "jugglepins" | "squirtflower" | "cowdrop" | "mindcontrol" | "cropcircle"
-  | "hydrant" | "wetshake" | "rubberchicken";
+  | "hydrant" | "wetshake" | "rubberchicken"
+  | "bananapeel" | "cardboardbox" | "pickpocket" | "goldhoard" | "sneeze" | "dragoneggs" | "coffindance" | "armtoss" | "headbowl"
+  | "chinashop" | "matador" | "proteinshake";
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -355,6 +357,46 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   rubberchicken: { id: "rubberchicken", name: "Rubber Chicken", element: null, cooldown: 6, damage: 26, icon: 87, only: ["dog"],
     describe: (n) => `Toss a squeaky rubber chicken. Every enemy nearby has to have it: it squeaks them in for ${(1.6 + n * 0.1).toFixed(1)}s, then pops for ${lv(n, 26, 8)} damage.`,
     evo: { name: "Toy Box", text: "Three chickens at once." } },
+  // Alley Shade: dirty tricks.
+  bananapeel: { id: "bananapeel", name: "Banana Peels", element: null, cooldown: 3.5, damage: 18, icon: 88, only: ["human"],
+    describe: (n) => `Drop ${2 + Math.floor(n / 2)} banana peels in the crowd's way. Whoever steps on one slips: ${lv(n, 18, 6)} damage and a ${(0.8 + n * 0.1).toFixed(1)}s stun.`,
+    evo: { name: "Slapstick", text: "Slipping enemies skid into their friends and knock them over too." } },
+  cardboardbox: { id: "cardboardbox", name: "Cardboard Box", element: null, cooldown: 9, damage: 40, icon: 89, only: ["human"], shieldPierce: 1,
+    describe: (n) => `When it gets hot, hide in a box for ${(1.4 + n * 0.1).toFixed(1)}s. Nothing can touch you. Then jump out: ${lv(n, 40, 14)} damage to everything close, and the hits are crits.`,
+    evo: { name: "Tactical Espionage", text: "You leave the box behind as a decoy, and it blows up a moment later." } },
+  pickpocket: { id: "pickpocket", name: "Pickpocket", element: null, cooldown: 5, damage: 24, icon: 90, only: ["human"], shieldPierce: 1,
+    describe: (n) => `Brush past ${2 + Math.floor(n / 2)} enemies nearby: ${lv(n, 24, 8)} damage, their shields gone, and now and then a cap falls out. YOINK.`,
+    evo: { name: "Grand Theft", text: "Twice the marks, and every one of them drops caps." } },
+  // Wyrm: an old dragon's habits.
+  goldhoard: { id: "goldhoard", name: "Gold Rain", element: null, cooldown: 4, damage: 14, icon: 91, only: ["dragon"],
+    describe: (n) => `Shake ${6 + n} gold coins from your hoard over the crowd, ${lv(n, 14, 4)} damage where each one lands. Money hurts.`,
+    evo: { name: "Dragon's Hoard", text: "A whole treasure chest crashes down after the coins." } },
+  sneeze: { id: "sneeze", name: "Big Sneeze", element: "fire", cooldown: 6, damage: 40, icon: 92, only: ["dragon"],
+    describe: (n) => `Ah... ah... ACHOO! A huge cone of whatever element came up, ${lv(n, 40, 13)} damage and a blast back.`,
+    evo: { name: "Hay Fever", text: "Three sneezes in a row, each a different element." } },
+  dragoneggs: { id: "dragoneggs", name: "Dragon Eggs", element: "fire", cooldown: 10, damage: 10, icon: 93, only: ["dragon"],
+    describe: (n) => `Lay ${1 + Math.floor(n / 3)} egg${n >= 3 ? "s" : ""}. A moment later ${n >= 3 ? "they hatch into baby dragons" : "it hatches into a baby dragon"} that fight${n >= 3 ? "" : "s"} for ${(6 + n).toFixed(0)}s, ${lv(n, 10, 3)} fire damage a bite.`,
+    evo: { name: "Clutch", text: "Two more eggs, and the babies burst into fire when they leave." } },
+  // Grave Shift: the dead have rhythm.
+  coffindance: { id: "coffindance", name: "Coffin Dance", element: "toxic", cooldown: 7, damage: 30, icon: 94, only: ["zombie"], shieldPierce: 0.4,
+    describe: (n) => `Four pallbearers dance a coffin through the crowd, ${lv(n, 30, 10)} damage and a shove to everything in the way.`,
+    evo: { name: "Astronomia", text: "Two coffins, and whatever they finish off rises as your ghost." } },
+  armtoss: { id: "armtoss", name: "Arm Toss", element: null, cooldown: 2, damage: 18, icon: 95, only: ["zombie"],
+    describe: (n) => `Throw your own arm. It spins out through the crowd and comes back, ${lv(n, 18, 5)} damage both ways. You'll want that back.`,
+    evo: { name: "Disarming", text: "Both arms, and they grab: everything they hit is dragged along." } },
+  headbowl: { id: "headbowl", name: "Head Bowling", element: "toxic", cooldown: 5, damage: 32, icon: 96, only: ["zombie"],
+    describe: (n) => `Bowl your own head down the street. It rolls through everything for ${lv(n, 32, 10)} damage and sends enemies flying. STRIKE!`,
+    evo: { name: "Perfect Game", text: "The head bounces back for a second roll." } },
+  // Brawler: bull things.
+  chinashop: { id: "chinashop", name: "China Shop", element: null, cooldown: 2.6, damage: 15, icon: 97, only: ["bull"],
+    describe: (n) => `A bull in a china shop: fling ${3 + Math.floor(n / 2)} plates and teacups for ${lv(n, 15, 4)} damage. They shatter on impact.`,
+    evo: { name: "Clearance Sale", text: "Every piece shatters into three shards that keep flying." } },
+  matador: { id: "matador", name: "Matador Cape", element: "fire", cooldown: 5, damage: 22, icon: 98, only: ["bull"],
+    describe: (n) => `Swirl a red cape all the way round: ${lv(n, 22, 7)} damage, and everything it catches is thrown past you, burning. OLÉ!`,
+    evo: { name: "Corrida", text: "Two swirls, and the cape catches fire." } },
+  proteinshake: { id: "proteinshake", name: "Protein Shake", element: null, cooldown: 10, damage: 20, icon: 99, only: ["bull"],
+    describe: (n) => `Chug a protein shake when it gets rough: ${10 + n * 2} health back, ${15 + n * 3}% rage and a burp that blasts enemies back for ${lv(n, 20, 6)} damage.`,
+    evo: { name: "Bulk Season", text: "Rage fills completely and the burp stuns." } },
   // Fusions: two maxed skills become one new weapon and free a skill slot.
   burningman: { id: "burningman", name: "Burning Man", element: "fire", cooldown: 0.3, damage: 6, icon: 3, fusion: ["molotov", "hottrail"],
     describe: () => "Hot sauce plus hot flip-flops: you burn. A searing aura, a lava trail behind you and a fire nova every few seconds.",

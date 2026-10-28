@@ -171,4 +171,4 @@ export type ExpeditionTicket = { characterId: string; classId: string; loadout: 
 
 export type Breakable = Prop & { broken?: boolean };
 // A raised ghost fighting for the player (Grave Shift). Uses the look of the enemy it was.
-export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean; src?: string; charm?: boolean };
+export type Ally = { id: number; kind: EnemyKind; x: number; y: number; r: number; life: number; max: number; cd: number; dmg: number; boom: boolean; target: Enemy | null; retarget: number; face: number; t: number; pet?: boolean; src?: string; charm?: boolean; art?: string; el?: El };

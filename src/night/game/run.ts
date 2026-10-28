@@ -1677,7 +1677,7 @@ export class Run {
           a.cd = a.pet ? 0.4 : 0.5;
           const lvl = Math.min(6, this.skill("fetch")?.level ?? 1);
           const dmg = a.pet && a.life > 1000 ? 7 * (1 + lvl * 0.35) * (1 + this.wave * 0.06) * (lvl >= 6 ? 1.4 : 1) : a.dmg;
-          this.dealDamage(t, dmg, a.pet ? null : a.charm ? "volt" : "toxic", { noCrit: !a.pet, knock: a.pet ? 90 : 40, kx: dx / d, ky: dy / d, shieldPierce: a.pet ? 0.4 : 0 });
+          this.dealDamage(t, dmg, a.el !== undefined ? a.el : a.pet ? null : a.charm ? "volt" : "toxic", { noCrit: !a.pet, knock: a.pet ? 90 : 40, kx: dx / d, ky: dy / d, shieldPierce: a.pet ? 0.4 : 0 });
         }
       } else if (t || d > 70) {
         const pos = { x: a.x, y: a.y };
@@ -1687,7 +1687,7 @@ export class Run {
         a.x = pos.x; a.y = pos.y;
       }
       if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;
-      if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, a.charm ? "volt" : "toxic", false);
+      if (a.life <= 0 && a.boom) this.explode(a.x, a.y - 4, 30 * this.stats.area, a.dmg * 2.5, a.el !== undefined ? a.el : a.charm ? "volt" : "toxic", false);
     }
     this.srcTag(cur); this.src = "";
     this.allies = this.allies.filter((a) => a.life > 0);

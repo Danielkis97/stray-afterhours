@@ -405,9 +405,113 @@ export function rubberChicken(frame: number) {
 export function mic() {
   return make("mic", 10, 18, (p) => { p.ball(5, 4, 4, 4, "#8a90a4", "#c8ccd8", "#4a5064"); for (let y = 1; y < 8; y += 2) p.hline(2, y, 6, "#5a6074"); p.rect(4, 8, 3, 9, "#2a2e3a"); p.set(5, 9, "#5a6074"); });
 }
+// ---------------------------------------------------------------- character junk, part 3: Alley Shade, Wyrm, Grave
+// Shift and Brawler.
+
+// A banana peel lying on the street, three floppy arms of skin.
+export function bananaPeel() {
+  return make("peel", 14, 9, (p) => {
+    p.ellipse(7, 6, 2.5, 2, "#ffe060"); p.rect(6, 1, 2, 4, "#c8a030"); p.set(6, 0, "#5a4a1a");
+    p.poly([[5, 5], [0, 8], [2, 8], [6, 7]], "#ffd23a"); p.poly([[9, 5], [14, 8], [12, 8], [8, 7]], "#ffd23a"); p.poly([[7, 7], [6, 9], [8, 9]], "#e8b820");
+    p.set(1, 8, "#5a4a1a"); p.set(13, 8, "#5a4a1a"); p.set(6, 5, "#fff6c0");
+  });
+}
+// A cardboard box with a taped flap and an eye slit (the eyes show when you peek).
+export function cardboardBox(peek: boolean) {
+  return make(`box:${peek ? 1 : 0}`, 22, 18, (p) => {
+    p.rect(1, 4, 20, 13, "#c8904a"); p.hline(1, 4, 20, "#e8b070"); p.vline(20, 5, 12, "#9a6a2a");
+    p.poly([[1, 4], [5, 0], [17, 0], [21, 4]], "#d8a060"); p.hline(5, 0, 12, "#f0c890");
+    p.rect(9, 1, 4, 16, "#e8d8a0"); p.rect(4, 8, 5, 3, "#9a6a2a");
+    if (peek) { p.set(5, 9, "#ffffff"); p.set(7, 9, "#ffffff"); p.set(5, 10, "#16121f"); p.set(7, 10, "#16121f"); }
+    p.set(15, 12, "#5a3a1a"); p.set(16, 12, "#5a3a1a"); p.hline(14, 13, 4, "#5a3a1a");
+  });
+}
+// A gold coin from the dragon's hoard, turning (4 frames).
+export function goldCoin(frame: number) {
+  const f = ((frame % 4) + 4) % 4, w = [5, 3, 1, 3][f];
+  return make(`gcoin:${f}`, 12, 12, (p) => {
+    p.ellipse(6, 6, w, 5, "#ffc83a"); if (w > 1) p.ellipse(6 - (w > 3 ? 1 : 0), 5, Math.max(1, w - 2), 3, "#fff0a0"); p.vline(6, 2, 8, f === 2 ? "#c8901a" : "#ffd25c");
+    if (f === 0) p.set(6, 6, "#c8901a");
+  });
+}
+// A speckled dragon egg; it cracks before hatching (frame 0 whole, 1 cracked).
+export function dragonEgg(frame: number) {
+  const f = frame & 1;
+  return make(`egg:${f}`, 12, 14, (p) => {
+    p.ball(6, 8, 5, 6, "#e86a3a", "#ffb07a", "#a83a1a");
+    p.set(4, 6, "#ffd25c"); p.set(8, 9, "#ffd25c"); p.set(5, 11, "#ffd25c"); p.set(7, 4, "#ffd25c");
+    if (f) { p.line(2, 7, 5, 8, "#16121f"); p.line(5, 8, 7, 6, "#16121f"); p.line(7, 6, 10, 8, "#16121f"); }
+  });
+}
+// A baby dragon flapping, round belly, tiny horns (2 frames).
+export function babyDragon(frame: number) {
+  const f = frame & 1;
+  return make(`babydragon:${f}`, 18, 16, (p) => {
+    p.poly(f ? [[6, 6], [1, 1], [4, 8]] : [[6, 7], [0, 9], [5, 10]], "#c83a2a");
+    p.ball(9, 10, 5, 4, "#e84a3a", "#ff8a6a", "#a81a1a"); p.ellipse(9, 11, 3, 2, "#ffd28a");
+    p.ball(13, 6, 3.5, 3, "#e84a3a", "#ff8a6a", "#a81a1a"); p.set(14, 5, "#16121f"); p.set(14, 4, "#ffffff"); p.set(17, 7, "#ff8a2a");
+    p.set(12, 2, "#ffd28a"); p.set(14, 2, "#ffd28a"); p.line(4, 12, 1, 14, "#a81a1a");
+    p.set(8, 14, "#a81a1a"); p.set(11, 14, "#a81a1a");
+  });
+}
+// Four tiny pallbearers in suits carrying a coffin on their shoulders, dancing (2 frames).
+export function coffinCrew(frame: number) {
+  const f = frame & 1;
+  return make(`coffin:${f}`, 34, 22, (p) => {
+    p.poly([[2, 4], [8, 1], [30, 1], [33, 4], [30, 8], [8, 8]], "#6a3a2a"); p.hline(8, 1, 22, "#9a5a3a"); p.hline(8, 8, 22, "#3a1a10");
+    p.rect(18, 3, 1, 4, "#d8b070"); p.rect(16, 4, 5, 1, "#d8b070");
+    for (let i = 0; i < 4; i++) {
+      const x = 5 + i * 7, up = (i + f) % 2;
+      p.rect(x, 10 - up, 4, 6, "#16121f"); p.set(x + 1, 11 - up, "#ffffff"); p.set(x + 2, 11 - up, "#ffffff");
+      p.disc(x + 2, 8 - up, 1.6, "#5a3a2a"); p.rect(x, 7 - up, 4, 1, "#16121f");
+      p.line(x, 16 - up, x - (up ? 1 : 0), 20, "#16121f"); p.line(x + 3, 16 - up, x + 3 + (up ? 0 : 1), 20, "#16121f");
+    }
+  });
+}
+// A green zombie arm, hand open, a bit of bone at the shoulder end.
+export function zombieArm() {
+  return make("zarm", 18, 8, (p) => {
+    p.rect(3, 2, 10, 4, "#7aa85a"); p.hline(3, 2, 10, "#a8d07a"); p.hline(3, 5, 10, "#4a7a3a");
+    p.rect(0, 3, 3, 2, "#efe6d0"); p.disc(14, 4, 2.5, "#7aa85a");
+    p.line(15, 2, 17, 0, "#7aa85a"); p.line(16, 3, 17, 2, "#7aa85a"); p.line(16, 5, 17, 6, "#7aa85a"); p.set(8, 4, "#5a3a5a");
+  });
+}
+// The zombie's own head, rolling like a bowling ball (spun by the renderer).
+export function zombieHead() {
+  return make("zhead", 14, 14, (p) => {
+    p.ball(7, 7, 6, 6, "#7aa85a", "#a8d07a", "#4a7a3a");
+    p.set(5, 5, "#ffffff"); p.set(9, 5, "#ff3a3a"); p.set(5, 6, "#16121f"); p.line(4, 9, 9, 10, "#3a1a1a"); p.set(6, 10, "#efe6d0");
+    p.line(9, 2, 11, 4, "#4a3a2a"); p.set(3, 3, "#5a3a5a");
+  });
+}
+// Fine china: a plate with a blue rim and a teacup.
+export function china(kind: number) {
+  if ((kind & 1) === 0) return make("plate", 14, 8, (p) => { p.ellipse(7, 4, 6.5, 3.5, "#f6f6fa"); p.ellipse(7, 4, 4.5, 2, "#e8eaf4"); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.set(7 + Math.cos(a) * 5.5, 4 + Math.sin(a) * 3, "#3a6ad0"); } p.set(5, 3, "#ffffff"); });
+  return make("teacup", 12, 9, (p) => { p.poly([[1, 1], [9, 1], [8, 7], [2, 7]], "#f6f6fa"); p.hline(1, 1, 9, "#ffffff"); p.hline(2, 3, 7, "#3a6ad0"); p.rect(9, 2, 2, 1, "#f6f6fa"); p.rect(10, 2, 1, 3, "#f6f6fa"); p.set(9, 4, "#f6f6fa"); p.ellipse(5, 8, 5, 1, "#e8eaf4"); p.set(4, 2, "#c86a3a"); });
+}
+// A matador's red cape on its stick, swirling (2 frames).
+export function cape(frame: number) {
+  const f = frame & 1;
+  return make(`cape:${f}`, 22, 18, (p) => {
+    p.line(1, 2, 20, 1, "#c8a070", 2);
+    p.poly(f ? [[2, 3], [19, 2], [21, 16], [12, 13], [4, 17]] : [[2, 3], [19, 2], [17, 17], [9, 14], [1, 15]], "#d81a2a");
+    p.poly(f ? [[4, 4], [17, 3], [15, 9], [6, 9]] : [[4, 4], [16, 3], [14, 10], [5, 9]], "#ff4a4a");
+    p.hline(3, 3, 16, "#ffd25c");
+  });
+}
+// A protein shake: a big shaker bottle, chocolate inside, a bulky lid.
+export function proteinShake() {
+  return make("shake", 12, 18, (p) => {
+    p.rect(2, 5, 8, 12, "#e8ecf4"); p.rect(3, 9, 6, 7, "#8a5a3a"); p.hline(3, 9, 6, "#b88a5a");
+    p.rect(1, 2, 10, 3, "#3a6ad0"); p.rect(4, 0, 4, 2, "#3a6ad0"); p.hline(1, 2, 10, "#8ab8ff");
+    p.rect(3, 12, 6, 2, "#f6f0e0"); p.set(5, 12, "#e84a3a"); p.set(6, 12, "#e84a3a");
+  });
+}
 // The art registry for "junk" shots: anything the renderer can draw by name with a frame number.
 export const ART: Record<string, (frame: number) => HTMLCanvasElement> = {
   hairball, salmon: () => salmon(), honeypot: () => honeyPot(), carrot: () => carrot(), tub: bathtub, contract: () => contract(),
   mug: () => tableJunk(0), vase: () => tableJunk(1), plant: () => tableJunk(2), tv: () => tableJunk(3),
   fly, clowncar: clownCar, pin: () => pin(), cow, hydrant: () => hydrant(), chicken: rubberChicken,
+  peel: () => bananaPeel(), gcoin: goldCoin, egg: () => dragonEgg(0), eggcrack: () => dragonEgg(1), coffin: coffinCrew, arm: () => zombieArm(),
+  head: () => zombieHead(), plate: () => china(0), teacup: () => china(1), shake: () => proteinShake(),
 };

@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray } from "../gfx/fun";
+import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -200,6 +200,13 @@ export class RunView {
       c.fillStyle = "#16121f"; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.fillText(w, x + dx, y + dy);
       c.fillStyle = s.t % 0.2 < 0.1 ? "#ffd25c" : "#fff6a0"; c.fillText(w, x, y);
       c.textAlign = "left"; c.textBaseline = "alphabetic";
+      return;
+    }
+    if (s.art === "shardbit") { c.fillStyle = "#f6f6fa"; c.fillRect(X(s.x) - 1, Y(s.y) - 1, 3, 2); c.fillStyle = "#3a6ad0"; c.fillRect(X(s.x) + 1, Y(s.y), 1, 1); return; }
+    if (s.art === "chest" || s.art === "box") {
+      const img = s.art === "chest" ? pickupSprite("chest") : cardboardBox(false), sc = s.scale ?? 1;
+      c.fillStyle = "#0006"; c.fillRect(X(s.x) - 8, Y(s.drop ? s.ty ?? s.y : s.y + 6), 16, 2);
+      c.drawImage(img, X(s.x) - Math.round((img.width * sc) / 2), Y(s.y) - Math.round((img.height * sc) / 2), Math.round(img.width * sc), Math.round(img.height * sc));
       return;
     }
     if (s.art === "drop") {
@@ -810,6 +817,11 @@ export class RunView {
         c.drawImage(img, X(e.x) - 6, Y(e.y - e.r * 2 - 18) + bob);
         if (left < 1 && Math.floor(this.t * (left < 0.5 ? 16 : 8)) % 2 === 0) { c.fillStyle = "#ff7a1a"; c.fillRect(X(e.x) - 3, Y(e.y - e.r * 2 - 20) + bob, 6, 2); }
       }
+      // Cardboard Box: the player is a box now, peeking out now and then.
+      if (sk.id === "cardboardbox" && sk.data[0] > 0 && this.showPlayer) {
+        const img = cardboardBox(Math.floor(this.t * 2) % 3 === 0);
+        c.drawImage(img, X(run.px) - 15, Y(run.py) - 25, 31, 25);
+      }
       // Hairspray Torch: the can and lighter held out toward the flame.
       if (sk.id === "hairspray" && sk.data[0] > 0 && this.showPlayer) {
         const a = sk.data[2] ?? 0, img = hairspray();
@@ -1234,6 +1246,13 @@ export class RunView {
     const fade = Math.min(1, a.life / 1.2, a.t * 4);
     c.save(); c.translate(x, y); if (a.face < 0) c.scale(-1, 1);
     const fr = Math.floor(a.t * 8) % s.frames.length;
+    if (a.art) {
+      // Baby dragons from Dragon Eggs: their own sprite, flapping, a little flame now and then.
+      const img = ART[a.art]?.(Math.floor(a.t * 8));
+      c.restore();
+      if (img) { c.globalAlpha = fade; c.save(); c.translate(x, y - 10); if (a.face < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(img.width / 2), -Math.round(img.height / 2)); c.restore(); c.globalAlpha = 1; }
+      return;
+    }
     if (a.charm) {
       // Mind Control puppets: the enemy itself, tinted violet, a hypno spiral turning over its head.
       c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);

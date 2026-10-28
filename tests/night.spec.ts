@@ -520,6 +520,15 @@ const OWN: [string, string[]][] = [
   ["zombie", ["bonespears", "plague", "corpseblast"]], ["dragon", ["fireball", "tailswipe", "roar"]],
   ["human", ["garrote", "shuriken", "mirror"]], ["dog", ["bonetoss", "zoomies", "packhowl"]],
 ];
+// Owner 28.10.: three silly own skills more for every Stray (character junk).
+OWN.push(
+  ["cat", ["laserpointer", "hairball", "tabletop"]], ["bear", ["salmonslap", "honeypot", "hibernate"]],
+  ["bunny", ["carrotcannon", "duckmines", "bubblebath"]], ["devil", ["smokerings", "fineprint", "hairspray"]],
+  ["frog", ["tongue", "flyswarm", "disstrack"]], ["robot", ["clowncar", "jugglepins", "squirtflower"]],
+  ["alien", ["cowdrop", "mindcontrol", "cropcircle"]], ["dog", ["hydrant", "wetshake", "rubberchicken"]],
+  ["human", ["bananapeel", "cardboardbox", "pickpocket"]], ["dragon", ["goldhoard", "sneeze", "dragoneggs"]],
+  ["zombie", ["coffindance", "armtoss", "headbowl"]], ["bull", ["chinashop", "matador", "proteinshake"]],
+);
 for (const [cls, ids] of OWN) {
   test(`${cls}: own skills ${ids.join(", ")} run evolved and replay exactly`, async ({ page }) => {
     const errors = await startRun(page, cls);

@@ -1,4 +1,4 @@
-import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray, fly, clownCar, pin, daisy, cow, hydrant, rubberChicken, mic } from "./fun";
+import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray, fly, clownCar, pin, daisy, cow, hydrant, rubberChicken, mic, bananaPeel, cardboardBox, goldCoin, dragonEgg, babyDragon, coffinCrew, zombieArm, zombieHead, china, cape, proteinShake } from "./fun";
 import { duck } from "./vfx";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
@@ -51,6 +51,18 @@ const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
   85: () => [hydrant(), 6, 3],
   86: () => [fly(0), 0, 0],
   87: () => [rubberChicken(1), 2, 6],
+  88: () => [bananaPeel(), 5, 8],
+  89: () => [cardboardBox(true), 1, 3],
+  90: () => [goldCoin(0), 10, 10],
+  91: () => [goldCoin(0), 6, 6],
+  92: () => [babyDragon(0), 3, 4],
+  93: () => [dragonEgg(1), 6, 5],
+  94: () => [coffinCrew(0), -5, 1],
+  95: () => [zombieArm(), 3, 8],
+  96: () => [zombieHead(), 5, 5],
+  97: () => [china(0), 1, 12],
+  98: () => [cape(0), 1, 3],
+  99: () => [proteinShake(), 6, 3],
 };
 export function icon(index: number): string {
   const key = `i${index}`;
@@ -77,6 +89,10 @@ export function icon(index: number): string {
     if (index === 83) { c.strokeStyle = "#c39bff"; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.45, d = i * 0.25; c.lineTo(12 + Math.cos(a) * d, 12 + Math.sin(a) * d); } c.stroke(); }
     if (index === 84) { c.fillStyle = "#3a5a1a"; c.fillRect(0, 0, 24, 24); c.strokeStyle = "#e8e070"; c.lineWidth = 2; for (const [x, y, rr] of [[12, 12, 8], [12, 12, 4], [5, 5, 3]]) { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke(); } }
     if (index === 86) { c.fillStyle = "#7ad8ff"; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; c.fillRect(Math.round(11 + Math.cos(a) * 9), Math.round(11 + Math.sin(a) * 9), 2, 3); } c.fillStyle = "#c8a070"; c.fillRect(8, 8, 8, 8); }
+    if (index === 90) { c.fillStyle = "#16121f"; c.fillRect(2, 4, 9, 7); c.fillStyle = "#8a5a3a"; c.fillRect(3, 5, 7, 5); c.fillStyle = "#ffd25c"; c.fillRect(6, 3, 2, 2); }
+    if (index === 91) { c.drawImage(goldCoin(1), 1, 1); c.drawImage(goldCoin(3), 13, 0); c.drawImage(goldCoin(0), 12, 12); }
+    if (index === 92) { c.fillStyle = "#ffe08a"; c.font = "bold 7px monospace"; c.fillText("ACHOO", 0, 23); }
+    if (index === 97) c.drawImage(china(1), 11, 2);
     if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
     const url = cv.toDataURL();
     cache.set(key, url);
