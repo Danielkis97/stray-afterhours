@@ -64,13 +64,48 @@ function softBlob(color: string) {
   let b = blobs.get(color);
   if (b) return b;
   b = document.createElement("canvas"); b.width = b.height = 32;
-  const g = b.getContext("2d")!, gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  gr.addColorStop(0, color); gr.addColorStop(0.45, color + "cc"); gr.addColorStop(1, color + "00");
-  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  // Dithered in hard pixels, densest at the centre, instead of a smooth gradient.
+  const g = b.getContext("2d")!;
+  g.fillStyle = color;
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const d = Math.hypot(x + 0.5 - 16, y + 0.5 - 16) / 16;
+    if (d < 0.35 || (d < 0.6 && (x + y) % 2 === 0) || (d < 0.9 && x % 2 === 0 && y % 2 === 0)) g.fillRect(x, y, 1, 1);
+  }
   blobs.set(color, b);
   return b;
 }
 const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
+// Pixel strokes (owner: "no cheap vector lines"): a path or an ellipse laid down as square blocks on the pixel grid,
+// so lightning, leftover beams and shock rings read as hand-placed pixels instead of smooth canvas strokes.
+function pixPath(c: CanvasRenderingContext2D, pts: { x: number; y: number }[], w: number, color: string) {
+  const s = Math.max(1, Math.round(w)), h = Math.floor(s / 2), step = Math.max(1, s * 0.6);
+  c.fillStyle = color;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+    for (let k = 0; k <= n; k++) c.fillRect(Math.round(a.x + (b.x - a.x) * (k / n)) - h, Math.round(a.y + (b.y - a.y) * (k / n)) - h, s, s);
+  }
+}
+function pixEllipse(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, w: number, color: string) {
+  const s = Math.max(1, Math.round(w)), h = Math.floor(s / 2), n = Math.max(16, Math.ceil(((rx + ry) * Math.PI) / Math.max(1, s * 0.6)));
+  c.fillStyle = color;
+  for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; c.fillRect(Math.round(cx + Math.cos(t) * rx) - h, Math.round(cy + Math.sin(t) * ry) - h, s, s); }
+}
+// A shot's halo as a dithered pixel ring rather than a soft radial gradient.
+const halos = new Map<string, HTMLCanvasElement>();
+function pixHalo(color: string) {
+  let b = halos.get(color);
+  if (b) return b;
+  b = document.createElement("canvas"); b.width = b.height = 24;
+  const g = b.getContext("2d")!;
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 12);
+    if (d < 5) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+    else if (d < 8 && (x + y) % 2 === 0) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+    else if (d < 11 && x % 2 === 0 && y % 2 === 0) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+  }
+  halos.set(color, b);
+  return b;
+}
 type Drawable = { y: number; draw: () => void };
 type LightSrc = { x: number; y: number; r: number; color: string; a?: number };
 
@@ -949,13 +984,9 @@ export class RunView {
       if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
       if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "lighter"; continue; }
       c.globalAlpha = Math.min(1, a * 1.4);
-      c.strokeStyle = g.color;
-      c.lineWidth = g.width * (0.5 + a);
-      c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r, g.r * 0.72, 0, 0, Math.PI * 2); c.stroke();
-      c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1, g.width * 0.3);
-      c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r, g.r * 0.72, 0, 0, Math.PI * 2); c.stroke();
-      if (g.big) { c.globalAlpha = a * 0.35; c.lineWidth = g.width * 3; c.strokeStyle = g.color; c.beginPath(); c.ellipse(X(g.x), Y(g.y), g.r * 0.85, g.r * 0.6, 0, 0, Math.PI * 2); c.stroke(); }
+      pixEllipse(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * (0.5 + a), g.color);
+      pixEllipse(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(1, g.width * 0.3), "#ffffff");
+      if (g.big) { c.globalAlpha = a * 0.35; pixEllipse(c, X(g.x), Y(g.y), g.r * 0.85, g.r * 0.6, g.width * 3, g.color); }
     }
     // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
     for (const t of run.telegraphs) {
@@ -1057,21 +1088,19 @@ export class RunView {
         c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
         continue;
       }
-      c.lineCap = "round";
-      c.lineJoin = "round";
-      c.globalAlpha = a * 0.35;
-      c.strokeStyle = color;
-      c.lineWidth = b.width * 3 + 4;
-      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y)))); c.stroke();
+      // Lightning and the remaining thin beams: a dark pixel outline, the colour, a white-hot core, and sparks at the bends.
+      const sp = pts.map((p) => ({ x: X(p.x), y: Y(p.y) }));
+      c.globalCompositeOperation = "source-over"; c.globalAlpha = a * 0.8;
+      pixPath(c, sp, b.width + 4, "#14111f");
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = a * 0.3;
+      pixPath(c, sp, b.width * 3 + 4, color);
       c.globalAlpha = a;
-      c.lineWidth = b.width + 2;
-      c.stroke();
-      c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1, b.width * 0.45);
-      c.stroke();
+      pixPath(c, sp, b.width + 2, color);
+      pixPath(c, sp, Math.max(1, b.width * 0.45), "#ffffff");
+      if (b.jag) for (let i = 1; i + 1 < sp.length; i += 2) { c.fillStyle = "#ffffff"; c.fillRect(Math.round(sp[i].x) - 1, Math.round(sp[i].y) - 1, 2, 2); }
     }
     c.globalAlpha = 1;
-    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.5; c.drawImage(r.glow(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", 12), X(s.x - 12), Y(s.y - 12)); }
+    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.45; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), Math.round(X(s.x)) - 12, Math.round(Y(s.y)) - 12); }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {
