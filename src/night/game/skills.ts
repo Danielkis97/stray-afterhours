@@ -275,6 +275,9 @@ function quip(run: Run, x: number, y: number, text: string, color: string, p = 0
   if (Math.random() < p && run.particles.length < 800) run.particles.push({ x, y, vx: 0, vy: -24, life: 0.8, max: 0.8, color, size: 1, kind: "text", text, big: true });
 }
 
+// Each Stray-only skill has its own sound when it goes off (owner 28.10.).
+const SKILL_CUE: Partial<Record<string, Cue>> = { laserpointer: "pew", hairball: "hack", tabletop: "clink", salmonslap: "splat", honeypot: "glug", hibernate: "snore", carrotcannon: "thunk", duckmines: "quack", bubblebath: "bubble", smokerings: "puff", fineprint: "scribble", hairspray: "spray", tongue: "boing", flyswarm: "buzz", disstrack: "scratch", clowncar: "honk", jugglepins: "tock", squirtflower: "squirt", cowdrop: "moo", mindcontrol: "warble", cropcircle: "hum", hydrant: "spray", wetshake: "rattle", rubberchicken: "squeak", bananapeel: "slip", cardboardbox: "thud", pickpocket: "jingle", goldhoard: "jingle", sneeze: "achoo", dragoneggs: "hatch", coffindance: "dun", armtoss: "whoosh", headbowl: "rumble", chinashop: "smash", matador: "ole", proteinshake: "glug" };
+
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
   const px = run.px, py = run.py - 14;
@@ -288,6 +291,7 @@ export function updateSkills(run: Run, dt: number) {
     const def = SKILLS[s.id];
     const dmg = dmgAt(s.id, s.level);
     const evo = s.evo;
+    const cd0 = s.cd;
     if (s.level >= 7 && ascended(run, s, dmg, dt)) continue;
     switch (s.id) {
       case "snapshot": {
@@ -2395,6 +2399,8 @@ export function updateSkills(run: Run, dt: number) {
         break;
       }
     }
+    // The cooldown was just reset, so the skill went off (a "no target, look again soon" retry stays below 0.25 s).
+    if (s.cd > cd0 + 0.25 && s.cd >= 0.25) { const cue = SKILL_CUE[s.id]; if (cue) run.sound?.play(cue); }
   }
   run.srcTag(cur);
   run.src = "";
