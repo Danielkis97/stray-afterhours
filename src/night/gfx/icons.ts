@@ -64,10 +64,60 @@ const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
   98: () => [cape(0), 1, 3],
   99: () => [proteinShake(), 6, 3],
 };
+// Every skill and passive icon gets the same finish (owner 28.10.: "make the icons better"): hard pixels only (the
+// few drawn with canvas strokes are snapped), an ink outline where one is missing, a lit top-left edge and a shaded
+// bottom-right edge so each reads as a solid little object, and a hard drop shadow.
+const canv = new Map<number, HTMLCanvasElement>();
+export function iconCanvas(index: number): HTMLCanvasElement {
+  const hit = canv.get(index);
+  if (hit) return hit;
+  const cv = polish(rawIcon(index));
+  canv.set(index, cv);
+  return cv;
+}
 export function icon(index: number): string {
   const key = `i${index}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const url = iconCanvas(index).toDataURL();
+  cache.set(key, url);
+  return url;
+}
+function polish(src: HTMLCanvasElement): HTMLCanvasElement {
+  const W = src.width, H = src.height, d = src.getContext("2d")!.getImageData(0, 0, W, H), a = d.data;
+  const luma = (i: number) => a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
+  for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 0;
+  const inky = (x: number, y: number) => solid(x, y) && luma((y * W + x) * 4) < 45;
+  const add: number[] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (solid(x, y)) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => solid(x + dx, y + dy) && !inky(x + dx, y + dy))) add.push(x, y);
+  }
+  for (let k = 0; k < add.length; k += 2) { const i = (add[k + 1] * W + add[k]) * 4; a[i] = 0x16; a[i + 1] = 0x12; a[i + 2] = 0x1f; a[i + 3] = 255; }
+  const open = (x: number, y: number) => !solid(x, y) || inky(x, y);
+  const out = new Uint8ClampedArray(a);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!solid(x, y) || inky(x, y)) continue;
+    const i = (y * W + x) * 4, L = luma(i);
+    if ((open(x, y - 1) || open(x - 1, y)) && L < 235) for (let c = 0; c < 3; c++) out[i + c] = a[i + c] + (255 - a[i + c]) * 0.32;
+    else if (open(x, y + 1) || open(x + 1, y)) for (let c = 0; c < 3; c++) out[i + c] = a[i + c] * 0.7;
+  }
+  const res = document.createElement("canvas");
+  res.width = W; res.height = H;
+  const c = res.getContext("2d")!, body = document.createElement("canvas");
+  body.width = W; body.height = H;
+  body.getContext("2d")!.putImageData(new ImageData(out, W, H), 0, 0);
+  // Drop shadow: the silhouette in deep ink, one pixel right and down.
+  const sh = new Uint8ClampedArray(out.length);
+  for (let i = 0; i < out.length; i += 4) if (out[i + 3]) { sh[i] = 5; sh[i + 1] = 6; sh[i + 2] = 12; sh[i + 3] = 150; }
+  const shc = document.createElement("canvas");
+  shc.width = W; shc.height = H; shc.getContext("2d")!.putImageData(new ImageData(sh, W, H), 0, 0);
+  c.drawImage(shc, 1, 1);
+  c.drawImage(body, 0, 0);
+  return res;
+}
+function rawIcon(index: number): HTMLCanvasElement {
   const fun = FUN_ICONS[index];
   if (fun) {
     const [img, x, y] = fun(), cv = document.createElement("canvas");
@@ -94,9 +144,7 @@ export function icon(index: number): string {
     if (index === 92) { c.fillStyle = "#ffe08a"; c.font = "bold 7px monospace"; c.fillText("ACHOO", 0, 23); }
     if (index === 97) c.drawImage(china(1), 11, 2);
     if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
-    const url = cv.toDataURL();
-    cache.set(key, url);
-    return url;
+    return cv;
   }
   const p = new Pix(24, 24);
   switch (index) {
@@ -221,7 +269,8 @@ export function icon(index: number): string {
       p.ellipse(12, 16, 10, 4, "#c88a4a"); p.ellipse(12, 13, 9, 4, "#fff6f0"); p.disc(12, 10, 2, "#e84a5a"); p.set(7, 13, "#ffd0e0"); p.set(16, 14, "#ffd0e0"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
-  return done(p, key);
+  p.outline(INK);
+  return p.canvas();
 }
 
 export function elementIcon(el: Element): string {

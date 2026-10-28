@@ -53,8 +53,12 @@ export function epicCard(accent: string, rarity: Rarity): string {
     else if (edge === 2) c = x - bx === 2 || y - by === 2 ? M[3] : M[1];
     else if (edge >= 6) c = "#141625";
     else if (edge === 5) c = M[0];
-    // Brushed metal: a faint diagonal sheen across the frame.
-    else if (((x + y) >> 2) % 7 === 0) c = M[3];
+    // Engraving down the sides: a chain of small diamonds cut into the metal (dark cut, lit lower edge).
+    else {
+      const side = x - bx < 7 || bx + bw - 1 - x < 7, along = side ? y - by : x - bx, across = side ? (x - bx < 7 ? x - bx : bx + bw - 1 - x) : (y - by < 7 ? y - by : by + bh - 1 - y);
+      const dd = Math.abs((along % 10) - 5) + Math.abs(across - 4);
+      if (dd === 2) c = M[1]; else if (dd === 1 && (along % 10) > 5) c = M[4]; else if (dd === 0) c = M[3];
+    }
     p.set(x, y, c);
   }
   // Body interior: deep night with a soft accent wash toward the top.
@@ -71,12 +75,17 @@ export function epicCard(accent: string, rarity: Rarity): string {
     else if (inWindow(x, y, 4)) p.set(x, y, M[2]);
     else if (inWindow(x, y, 5)) p.set(x, y, M[0]);
   }
-  // 3. Text plate: inset (dark top-left edge, light bottom-right), faint ruled lines.
+  // 3. Text plate: inset (dark top-left edge, light bottom-right), a shadow cast by the top edge, faint ruled lines,
+  // and metal brackets in its corners.
   const { x: px0, y: py0, w: pw, h: ph } = PLATE;
   for (let y = py0; y < py0 + ph; y++) for (let x = px0; x < px0 + pw; x++) {
     if (!inRound(x, y, px0, py0, pw, ph, 4)) continue;
     const e = Math.min(x - px0, y - py0, px0 + pw - 1 - x, py0 + ph - 1 - y);
-    p.set(x, y, e === 0 ? (x - px0 === 0 || y - py0 === 0 ? M[0] : M[3]) : e === 1 ? "#0c0d16" : (y - py0) % 6 === 0 ? "#1c1e30" : "#191b2c");
+    p.set(x, y, e === 0 ? (x - px0 === 0 || y - py0 === 0 ? M[0] : M[3]) : e === 1 ? "#0c0d16" : y - py0 < 5 && ((x + y) & 1 || y - py0 < 3) ? "#0f101c" : (y - py0) % 6 === 0 ? "#1c1e30" : "#191b2c");
+  }
+  for (const [cx0, cy0, sx, sy] of [[px0 + 2, py0 + 2, 1, 1], [px0 + pw - 3, py0 + 2, -1, 1], [px0 + 2, py0 + ph - 3, 1, -1], [px0 + pw - 3, py0 + ph - 3, -1, -1]]) {
+    for (let k = 0; k < 6; k++) { p.set(cx0 + sx * k, cy0, k < 2 ? M[4] : M[3]); p.set(cx0, cy0 + sy * k, k < 2 ? M[4] : M[3]); }
+    p.set(cx0 + sx, cy0 + sy, M[2]);
   }
   // 4. Ribbon: a banner across the card with folded tails behind it at both ends.
   const ry = RIBBON.y, rh = RIBBON.h, rc = RIBBON_COL[rarity];
@@ -96,6 +105,8 @@ export function epicCard(accent: string, rarity: Rarity): string {
     const e = y - ry;
     p.set(x, yy, e === 0 || e === rh - 1 ? M[0] : e === 1 ? M[4] : e === rh - 2 ? M[1] : e < 5 ? lighten(rc, 0.18) : rc);
   }
+  // Stitching along both edges of the banner.
+  for (let x = 9; x < CARD_W - 9; x++) if (x % 4 < 2) { const bow = Math.round(Math.sin(((x - 6) / (CARD_W - 12)) * Math.PI) * 2); p.set(x, ry + 3 + bow, lighten(rc, 0.45)); p.set(x, ry + rh - 4 + bow, darken(rc, 0.3)); }
   // Fold shading where the banner meets the tails.
   for (const x of [6, 7, CARD_W - 8, CARD_W - 7]) for (let y = ry + 1; y < ry + rh - 1; y++) p.set(x, y + 1, darken(rc, 0.5));
   // 5. Rarity gem under the ribbon, in a small metal socket.
@@ -113,8 +124,15 @@ export function epicCard(accent: string, rarity: Rarity): string {
     if (d > 10.4) continue;
     p.set(lx + x, ly + y, d > 9.4 ? M[0] : d > 8 ? (x + y < 0 ? M[4] : M[2]) : d > 7 ? M[1] : x + y < -4 ? lighten(accent, 0.35) : x + y > 5 ? darken(accent, 0.45) : darken(accent, 0.12));
   }
-  // 7. Rivets around the frame.
-  for (const [rx, ry2] of [[bx + bw - 10, by + 9], [bx + 9, by + bh - 9], [bx + bw - 10, by + bh - 9]]) { p.disc(rx, ry2, 2.5, M[0]); p.disc(rx, ry2, 1.6, M[3]); p.set(rx - 0.5, ry2 - 0.5, M[4]); }
+  // 7. Gem studs in the other three corners: a metal collar and a faceted stone in the rarity colour.
+  for (const [rx, ry2] of [[bx + bw - 10, by + 9], [bx + 9, by + bh - 9], [bx + bw - 10, by + bh - 9]]) {
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+      const d = Math.abs(x) + Math.abs(y);
+      if (d > 4) continue;
+      p.set(rx + x, ry2 + y, d === 4 ? M[0] : d === 3 ? (x + y < 0 ? M[4] : M[1]) : x + y < 0 ? lighten(G, 0.5) : x + y > 0 ? darken(G, 0.3) : G);
+    }
+    p.set(rx - 1, ry2 - 1, "#ffffff");
+  }
   // 8. Crest: legendary gets wings and a crowned gem, epic a smaller tiara.
   if (rarity === "legendary" || rarity === "epic") {
     const cx = CARD_W / 2, top = 1, big = rarity === "legendary";
@@ -167,4 +185,130 @@ export function cardBack(): string {
   p.outline(M[0], false);
   back = p.canvas().toDataURL();
   return back;
+}
+
+// ---------------------------------------------------------------- card art (owner 28.10.: "better icons and cards")
+// The art window gets a painted scene instead of a small icon on rays: a sky that steps down through the element's
+// colours to a lit horizon, a halo and rays behind the subject, scenery of its own per element (embers and flame
+// tongues, icicles and snow, lightning, bubbles and drips, the city at night, a golden sunburst), a street the
+// subject stands on and a dark vignette. The subject is the skill's icon at 2x with a hard shadow on the ground and a
+// pixel aura in the card's colour. All hard pixels, dithered only at band seams.
+export type Scene = "fire" | "frost" | "volt" | "toxic" | "none" | "gold";
+const SKY: Record<Scene, string[]> = {
+  // top .. horizon, then ground dark, ground light, scenery, scenery light, sparkle
+  fire: ["#1a0a12", "#3a1018", "#6a1a1a", "#a8341a", "#e86a2a", "#1e1016", "#3a1e1e", "#ff8a2a", "#ffd25c", "#fff3b0"],
+  frost: ["#0a1026", "#12204a", "#1e3e7a", "#2e6ab0", "#5ab0e8", "#0e1630", "#1e2e52", "#a8ecff", "#e8fbff", "#ffffff"],
+  volt: ["#100a24", "#1e1048", "#341c7a", "#5a34b0", "#8a5ae0", "#120c26", "#241a44", "#c39bff", "#f0e0ff", "#ffffff"],
+  toxic: ["#081410", "#0e2418", "#164020", "#22682a", "#3a9a32", "#0a1610", "#16301e", "#8cf05a", "#d8ffa0", "#ffffff"],
+  none: ["#0a0c1c", "#121632", "#1c2450", "#2a3670", "#40508e", "#0e1020", "#1e2236", "#ffd25c", "#fff0b0", "#ffffff"],
+  gold: ["#1a0e04", "#3a2008", "#6a3e0c", "#b8741a", "#f0b03a", "#1a1008", "#3a2610", "#ffd25c", "#fff3b0", "#ffffff"],
+};
+const sceneCache = new Map<string, string>();
+const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const bay = (x: number, y: number) => (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+const hsh = (x: number, y: number, s: number) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+export function cardScene(scene: Scene, rarity: Rarity): string {
+  const key = `${scene}:${rarity}`;
+  const hit = sceneCache.get(key);
+  if (hit) return hit;
+  const W = WINDOW.w, H = WINDOW.h, C = SKY[scene], p = new Pix(W, H), cx = W / 2, cy = 30, ground = 46;
+  // Sky: four stepped bands from the top down to the horizon, dithered at the seams.
+  for (let y = 0; y < ground; y++) for (let x = 0; x < W; x++) {
+    const v = (y / ground) * 4.2, i = Math.floor(v), f = v - i;
+    p.set(x, y, C[Math.min(4, f > 0.75 && bay(x, y) < (f - 0.75) * 4 ? i + 1 : i)]);
+  }
+  // Halo behind the subject: stepped rings, brightest in the middle, and rays fanning out from it.
+  const rays = rarity === "legendary" || scene === "gold" ? 16 : 10;
+  for (let y = 0; y < ground; y++) for (let x = 0; x < W; x++) {
+    const dx = x - cx, dy = (y - cy) * 1.15, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const ray = Math.abs(((a / (Math.PI * 2)) * rays + 100) % 1 - 0.5) < 0.16 && d > 14 && d < 52;
+    if (d < 13) p.set(x, y, d < 8 ? C[8] : bay(x, y) < (13 - d) / 5 ? C[7] : C[4]);
+    else if (d < 20 && bay(x, y) < (20 - d) / 9) p.set(x, y, C[4]);
+    else if (ray && bay(x + 1, y) < 0.55 - d / 120) p.set(x, y, C[Math.max(3, Math.min(4, Math.floor(4.6 - d / 30)))]);
+  }
+  // Scenery per element.
+  const S = C[7], SL = C[8];
+  if (scene === "none") {
+    // City at night: a row of blocks with lit windows, a moon.
+    for (let k = 0, x = 0; x < W; k++) {
+      const bw = 7 + Math.floor(hsh(k, 1, 3) * 8), bh = 8 + Math.floor(hsh(k, 2, 3) * 16);
+      for (let y = ground - bh; y < ground; y++) for (let xx = x; xx < Math.min(W, x + bw); xx++) {
+        if (Math.abs(xx - cx) < 16 && y < ground - 6) continue;
+        p.set(xx, y, (xx - x) % 3 === 1 && (y - (ground - bh)) % 4 === 2 && hsh(xx, y, 7) > 0.55 ? (hsh(xx, y, 8) > 0.5 ? S : SL) : xx === x ? C[2] : C[1]);
+      }
+      x += bw + 1;
+    }
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 16 && (x + 1.5) ** 2 + (y - 1) ** 2 > 10) p.set(12 + x, 9 + y, C[9]);
+  } else if (scene === "fire") {
+    // Flame tongues licking up at both sides and embers drifting.
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const bx = side < 0 ? 4 + k * 6 : W - 5 - k * 6, h = 10 + hsh(k, side + 2, 5) * 12;
+      for (let y = 0; y < h; y++) { const wdt = Math.max(0, (1 - y / h) * 3.2 + Math.sin(y * 0.7 + k) * 0.8); for (let x = -wdt; x <= wdt; x++) p.set(bx + x + Math.sin(y * 0.4 + k) * 1.5, ground - 1 - y, y / h < 0.35 ? SL : x * x < wdt * 0.6 ? S : C[4]); }
+    }
+    for (let i = 0; i < 14; i++) p.set(hsh(i, 1, 9) * W, hsh(i, 2, 9) * (ground - 4), hsh(i, 3, 9) > 0.5 ? C[9] : SL);
+  } else if (scene === "frost") {
+    // Icicles from the top corners, snowflakes, a snowy ground line.
+    for (const side of [0, 1]) for (let k = 0; k < 6; k++) { const x = side ? W - 2 - k * 4 : 1 + k * 4, l = 3 + hsh(k, side, 4) * 8; for (let y = 0; y < l; y++) p.set(x + (y > l * 0.6 ? 0 : (y & 1)), y, y < l - 1 ? S : C[9]); }
+    for (let i = 0; i < 12; i++) { const x = Math.floor(hsh(i, 1, 6) * W), y = Math.floor(6 + hsh(i, 2, 6) * (ground - 10)); if (Math.abs(x - cx) < 14 && Math.abs(y - cy) < 14) continue; p.set(x, y, C[9]); if (i % 3 === 0) { p.set(x - 1, y, S); p.set(x + 1, y, S); p.set(x, y - 1, S); p.set(x, y + 1, S); } }
+  } else if (scene === "volt") {
+    // Two forked bolts in the background.
+    for (const [x0, seed] of [[10, 1], [W - 12, 2]] as const) { let x = x0; for (let y = 0; y < ground - 2; y++) { x += (hsh(y, seed, 11) - 0.5) * 3; p.set(x, y, y % 7 === 0 ? C[9] : S); p.set(x + 1, y, SL); if (y === 14) for (let k = 0; k < 8; k++) p.set(x + k, y + k, S); } }
+    for (let i = 0; i < 10; i++) p.set(hsh(i, 4, 2) * W, hsh(i, 5, 2) * ground, C[9]);
+  } else if (scene === "toxic") {
+    // Drips from the top and bubbles rising.
+    for (let k = 0; k < 9; k++) { const x = 3 + k * 10 + Math.floor(hsh(k, 1, 7) * 4), l = 2 + hsh(k, 2, 7) * 7; for (let y = 0; y < l; y++) p.set(x, y, S); p.set(x, l, SL); p.set(x, l + 1, S); }
+    for (let i = 0; i < 9; i++) { const x = Math.floor(hsh(i, 3, 7) * W), y = Math.floor(10 + hsh(i, 4, 7) * (ground - 14)), r = 1 + Math.floor(hsh(i, 5, 7) * 2); if (Math.abs(x - cx) < 14 && Math.abs(y - cy) < 14) continue; for (let a = 0; a < 12; a++) p.set(x + Math.round(Math.cos(a * 0.52) * r), y + Math.round(Math.sin(a * 0.52) * r), S); p.set(x - 1, y - 1, C[9]); }
+  } else {
+    // Gold: a crown of sparkles around the halo.
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * 30), y = Math.round(cy + Math.sin(a) * 20); p.set(x, y, C[9]); if (i % 2 === 0) { p.set(x - 1, y, SL); p.set(x + 1, y, SL); p.set(x, y - 1, SL); p.set(x, y + 1, SL); } }
+  }
+  // Street: the ground plane with lines running to the horizon and a lit rim along the horizon.
+  for (let y = ground; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = (y - ground) / (H - ground), lane = Math.abs(((x - cx) / (1 + t * 4)) % 8) < 0.6;
+    p.set(x, y, y === ground ? C[4] : lane && y > ground + 1 ? C[6] : t < 0.4 ? C[6] : C[5]);
+  }
+  // Pool of light under the subject.
+  for (let y = ground + 1; y < ground + 8; y++) for (let x = cx - 22; x < cx + 22; x++) {
+    const e = ((x - cx) / 22) ** 2 + ((y - ground - 4) / 4) ** 2;
+    if (e < 1 && bay(x, y) < (1 - e) * 1.2) p.set(x, y, C[3]);
+  }
+  // Rarity sparkles and the vignette: corners and edges step down to near-black.
+  if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); p.set(x, y, "#ffffff"); p.set(x - 1, y, C[8]); p.set(x + 1, y, C[8]); p.set(x, y - 1, C[8]); p.set(x, y + 1, C[8]); }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const e = Math.max(Math.abs(x - cx) / cx, Math.abs(y - H / 2) / (H / 2));
+    if (e > 0.86 && bay(x, y) < (e - 0.86) * 5) p.set(x, y, "#07080f");
+  }
+  const url = p.canvas().toDataURL();
+  sceneCache.set(key, url);
+  return url;
+}
+
+// The subject: an icon at 2x on a 56x56 canvas, a hard ground shadow and a 1 px aura in the accent around it.
+const subjectCache = new Map<string, string>();
+export function cardSubject(icon: HTMLCanvasElement, key: string, accent: string): string {
+  const k = `${key}:${accent}`;
+  const hit = subjectCache.get(k);
+  if (hit) return hit;
+  const S = 56, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const c = cv.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = "#05060ccc";
+  for (let x = -16; x <= 16; x++) { const h = Math.round(3 * Math.sqrt(1 - (x / 17) ** 2)); c.fillRect(28 + x, 52 - h, 1, h * 2); }
+  c.drawImage(icon, 4, 2, 48, 48);
+  // Aura: every empty pixel next to the subject (but not the shadow) takes the accent colour.
+  const d = c.getImageData(0, 0, S, S), a = d.data, src = new Uint8ClampedArray(a);
+  const n = parseInt(accent.slice(1), 16), ar = n >> 16, ag = (n >> 8) & 255, ab = n & 255;
+  const lit = (x: number, y: number) => x >= 0 && y >= 0 && x < S && y < S && src[(y * S + x) * 4 + 3] > 200 && y < 48;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4;
+    if (src[i + 3] > 200) continue;
+    if (lit(x + 1, y) || lit(x - 1, y) || lit(x, y + 1) || lit(x, y - 1)) { a[i] = ar; a[i + 1] = ag; a[i + 2] = ab; a[i + 3] = 255; }
+    else if ((lit(x + 2, y) || lit(x - 2, y) || lit(x, y + 2) || lit(x, y - 2)) && ((x + y) & 1)) { a[i] = ar; a[i + 1] = ag; a[i + 2] = ab; a[i + 3] = 150; }
+  }
+  c.putImageData(d, 0, 0);
+  const url = cv.toDataURL();
+  subjectCache.set(k, url);
+  return url;
 }
