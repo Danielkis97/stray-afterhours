@@ -140,9 +140,40 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div><div class="kit"><span><b>Ultimate</b> ${esc(ULTIMATES[classId].name)}</span><span><b>Finds</b> ${(Object.values(SKILLS).filter((d) => d.only?.includes(classId)).map((d) => esc(d.name)).join(", ")) || "–"}</span><span><b>Ascends</b> ${esc(ASCENSIONS[classId].name)}</span></div><div class="kit"><span><b>Skills</b> ${KITS[classId].skills.map((id) => esc(SKILLS[id].name)).join(", ")}</span><span><b>Fusion</b> ${esc(SKILLS[KITS[classId].fusion].name)}</span><span><b>Own passives</b> ${KITS[classId].passives.map((id) => esc(PASSIVES[id].name)).join(", ")}</span></div><div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
+  wireArsenal();
   renderGear();
   renderDaily();
+}
+// The character's whole arsenal as framed icons (owner 28.10.: "nicer and more detailed"): its own skills, the
+// street skills it can find, its passives; tap or hover one to read it in the box underneath.
+const EL_COL = (el: string | null) => (el ? ELEMENT_COLOR[el as keyof typeof ELEMENT_COLOR] : "#c8c0b0");
+function chip(kind: "skill" | "passive", id: string, extra = "") {
+  if (kind === "skill") {
+    const d = SKILLS[id as keyof typeof SKILLS];
+    return `<button class="chip${extra}" style="--el:${EL_COL(d.element)}" data-tip="${esc(d.name)}|${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · evolves into ${esc(d.evo.name)}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/></button>`;
+  }
+  const d = PASSIVES[id as keyof typeof PASSIVES];
+  return `<button class="chip passive${extra}" style="--el:${d.only ? "#ffd25c" : "#c8c0ff"}" data-tip="${esc(d.name)}|PASSIVE · up to level ${d.max}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/></button>`;
+}
+function arsenal(cls: ClassId) {
+  const own = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => SKILLS[id].only?.includes(cls));
+  const mine = (Object.keys(PASSIVES) as (keyof typeof PASSIVES)[]).filter((id) => PASSIVES[id].only === cls);
+  const row = (label: string, n: number, html: string) => `<div class="ars-row"><span class="ars-label">${label}<i>${n}</i></span><div class="ars-icons">${html}</div></div>`;
+  return `<div class="arsenal">
+    ${row("Own skills", own.length, own.map((id) => chip("skill", id, " own")).join(""))}
+    ${row("Street skills", KITS[cls].skills.length + 1, KITS[cls].skills.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
+    ${row("Passives", mine.length + KITS[cls].passives.length, mine.map((id) => chip("passive", id, " own")).join("") + KITS[cls].passives.map((id) => chip("passive", id)).join(""))}
+    <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>Tap an icon to read it.</span></div>
+  </div>`;
+}
+function wireArsenal() {
+  const tip = document.getElementById("ars-tip");
+  if (!tip) return;
+  document.querySelectorAll<HTMLElement>(".arsenal .chip").forEach((b) => {
+    const show = () => { const [n, k, d] = (b.dataset.tip ?? "").split("|"); tip.innerHTML = `<b>${n}</b><small>${k}</small><span>${d}</span>`; document.querySelectorAll(".arsenal .chip.on").forEach((x) => x.classList.remove("on")); b.classList.add("on"); };
+    b.onmouseenter = show; b.onfocus = show; b.onclick = show;
+  });
 }
 function renderGear() {
   const eq = equippedItems(profile);
@@ -493,8 +524,8 @@ function renderSkills() {
   const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join() + run.arcana.join();
   if (key === skillKey) return;
   skillKey = key;
-  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
-    [...run.passives].map(([id, n]) => `<div class="slot passive" title="${PASSIVES[id].name}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
+  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" style="--el:${EL_COL(SKILLS[s.id].element)}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
+    [...run.passives].map(([id, n]) => `<div class="slot passive${PASSIVES[id].only ? " own" : ""}" title="${PASSIVES[id].name} · level ${n}: ${PASSIVES[id].describe(n)}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
     (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
 }
 let lastHud = 0;
@@ -716,7 +747,7 @@ function openPause() {
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
-    ${damageMeter(run)}
+    ${buildPanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
     <div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div>
@@ -778,6 +809,18 @@ function caughtBy(r: Run) {
   const name = def ? (def.boss ? `${def.title ?? def.name}` : def.name) : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeSprite(def.kind, false, 0).frames[0].toDataURL()}" alt=""/>` : "";
   return `<div class="caught">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b></div></div>`;
+}
+// Pause: the build so far, one card per skill (level pips, element, evolution state, its share of the damage) and
+// one line per passive.
+function buildPanel(r: Run) {
+  const total = Object.values(r.dmgBy).reduce((a, b) => a + b, 0) || 1;
+  const sk = r.skills.map((s) => {
+    const d = SKILLS[s.id], share = Math.round(((r.dmgBy[s.id] ?? 0) / total) * 100);
+    const state = s.level >= 7 ? "ASCENDED" : s.evo ? `EVOLVED · ${esc(d.evo.name)}` : s.level >= 5 ? "READY TO EVOLVE" : `EVOLVES AT 5 · ${esc(d.evo.name)}`;
+    return `<div class="bp-skill${s.evo ? " evo" : ""}" style="--el:${EL_COL(d.element)}"><img src="${icon(d.icon)}" alt=""/><div><b>${esc(s.evo ? d.evo.name : d.name)}</b><small>${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · ${state}</small><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span></div><em>${share}%</em></div>`;
+  }).join("");
+  const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
+  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}</div>`;
 }
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);

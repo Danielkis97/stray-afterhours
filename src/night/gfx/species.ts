@@ -101,8 +101,8 @@ export function paintSpecies(sp: SpeciesId, anim: SpAnim, f: number): Pix {
   p.rect(hx - 1 - big, hy - big, 3 + big * 2, 3 + big * 2, hc);
   p.set(hx - 1 - big, hy - big, lighten(hc, 0.3));
   head(p, sp, k, 18 + L, 14 + b, ps);
-  p.rim("#fff3d6", "#0d0f1c", 0.18, 0.25);
-  p.outline(INK);
+  p.rim("#fff3d6", "#0d0f1c", 0.3, 0.3);
+  p.selout(INK);
   return p;
 }
 
@@ -390,17 +390,17 @@ function head(p: Pix, sp: SpeciesId, k: Look, hx: number, hy: number, ps: Pose) 
 
   switch (sp) {
     case "cat":
-      // Wide-brim gunslinger hat, whiskers, sly eyes.
+      // Wide-brim gunslinger hat, a little "w" cat mouth, sly eyes.
       p.ellipse(hx + 1, hy - 5, 12, 2, "#3a2a22"); p.rect(hx - 5, hy - 10, 11, 5, "#4a362a"); p.hline(hx - 5, hy - 7, 11, "#c8303a"); p.hline(hx - 5, hy - 10, 11, "#6a4e3a");
       for (let i = 0; i < 3; i++) p.set(hx - 6 + i * 3, hy - 2, k.skinS);
       eyes(p, fx, ey, ps, "#f0f0a0"); p.set(fx + 2, ey + 3, "#f08aa0");
-      p.hline(fx + 6, ey + 3, 4, k.skinL); p.hline(fx + 6, ey + 5, 3, k.skinL); p.hline(fx + 1, ey + 5, 3, INK);
+      p.set(fx + 1, ey + 4, INK); p.set(fx + 2, ey + 5, INK); p.set(fx + 3, ey + 4, INK); p.set(fx + 4, ey + 5, INK); p.set(fx + 5, ey + 4, INK);
       break;
     case "bear":
-      // Straw kasa hat and a scar.
+      // Straw kasa hat, calm eyes.
       p.poly([[hx - 12, hy - 4], [hx + 13, hy - 4], [hx + 1, hy - 13]], "#d8b870"); p.line(hx - 12, hy - 4, hx + 13, hy - 4, "#a8884a"); p.line(hx - 5, hy - 7, hx + 7, hy - 7, "#e8d090");
       p.ellipse(fx + 2, ey + 4, 4, 3, k.skinL); eyes(p, fx, ey, ps, "#f0ece0");
-      p.rect(fx + 1, ey + 2, 3, 2, INK); p.line(fx - 3, ey - 3, fx, ey + 2, "#c86a5a");
+      p.rect(fx + 1, ey + 2, 3, 2, INK);
       break;
     case "bunny":
       // Fedora between the ears, half-lidded boss eyes, cigar.
@@ -428,11 +428,12 @@ function head(p: Pix, sp: SpeciesId, k: Look, hx: number, hy: number, ps: Pose) 
       p.vline(hx, hy - 12, 5, k.skinS); p.disc(hx, hy - 13, 2, "#ffd25c"); p.rect(hx - 10, hy - 2, 2, 5, k.topS);
       break;
     case "human":
-      // Deep hood, cloth mask, violet eyes.
+      // A person under a deep hood: hair fringe, plain human eyes, a cloth mask over mouth and chin only.
       p.poly([[hx - 10, hy + 7], [hx - 10, hy - 2], [hx - 4, hy - 10], [hx + 6, hy - 10], [hx + 10, hy - 2], [hx + 10, hy + 4], [hx + 4, hy - 4], [hx - 4, hy - 4], [hx - 6, hy + 7]], "#262a40");
       p.line(hx - 4, hy - 9, hx + 5, hy - 9, "#3e4466");
-      p.rect(fx - 4, ey + 2, 12, 5, "#3a2a4a"); p.hline(fx - 4, ey + 2, 12, "#5a4a6a");
-      p.rect(fx - 2, ey - 1, 3, 2, "#c88aff"); p.rect(fx + 3, ey - 1, 3, 2, "#c88aff"); if (!ps.blink) { p.set(fx - 1, ey - 1, "#ffffff"); p.set(fx + 4, ey - 1, "#ffffff"); }
+      p.hline(hx - 4, hy - 4, 9, "#2a1a14"); p.set(hx - 4, hy - 3, "#2a1a14"); p.set(hx + 1, hy - 3, "#2a1a14"); p.set(hx + 4, hy - 3, "#2a1a14");
+      eyes(p, fx, ey, ps, "#ffffff"); p.hline(fx - 3, ey - 2, 3, "#2a1a14"); p.hline(fx + 3, ey - 2, 3, "#2a1a14");
+      p.rect(fx - 4, ey + 3, 12, 4, "#3a2a4a"); p.hline(fx - 4, ey + 3, 12, "#5a4a6a");
       break;
     case "dog":
       // Snout, nose, backwards cap, spiked collar.

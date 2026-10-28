@@ -128,6 +128,30 @@ export class Pix {
         this.data[i] = tinted ? mixV(inkV, n, 0.22) : inkV;
       }
   }
+  // Selective outline (owner 28.10.: "cleaner, cooler characters"): instead of one flat ink line all round, the line
+  // takes on the colour it borders where light falls (top and left), stays near-black underneath and on the far side,
+  // so a figure reads as lit and grounded. Stray single pixels are dropped first.
+  selout(ink: Color = "#14111f", lit = 0.45, side = 0.2) {
+    const W = this.w, H = this.h, d = this.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!(d[i] >>> 24)) continue;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && this.solid(x + dx, y + dy)) n++;
+      if (!n) d[i] = 0;
+    }
+    const src = d.slice(), inkV = rgba(ink);
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : src[y * W + x] >>> 24 > 128 ? src[y * W + x] : 0);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (src[i] >>> 24) continue;
+      const below = at(x, y + 1), right = at(x + 1, y), left = at(x - 1, y), above = at(x, y - 1);
+      if (below) d[i] = mixV(inkV, below, lit);
+      else if (right) d[i] = mixV(inkV, right, lit * 0.8);
+      else if (left) d[i] = mixV(inkV, left, side);
+      else if (above) d[i] = inkV;
+    }
+  }
   // Recolour a 1px rim on the light-facing side and a shade on the far side.
   rim(light: Color, shade: Color, lightAlpha = 0.5, shadeAlpha = 0.4) {
     const src = this.data.slice();

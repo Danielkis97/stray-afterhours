@@ -78,6 +78,37 @@ function hueHex(h: number) {
   const f = (n: number) => { const k = (n + h / 30) % 12, v = 0.65 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, "0"); };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
+// Class colours for dash afterimages.
+const TRAIL: Record<string, string> = { cat: "#ffd25c", bear: "#ff5a5a", bunny: "#9ae8ff", devil: "#ff6a2a", frog: "#8cf05a", robot: "#5ad8ff", alien: "#5af0ff", dog: "#ffb04a", human: "#c39bff", dragon: "#5ad8a0", zombie: "#8cf05a", bull: "#ff4a3a" };
+const tintCache = new Map<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
+function tinted(img: HTMLCanvasElement, col: string) {
+  let m = tintCache.get(img);
+  if (!m) tintCache.set(img, (m = new Map()));
+  let cv = m.get(col);
+  if (!cv) {
+    cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+    const c = cv.getContext("2d")!; c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height);
+    m.set(col, cv);
+  }
+  return cv;
+}
+// A ground shadow in hard pixels: a flat ellipse, darker in the middle.
+const shadowCache = new Map<number, HTMLCanvasElement>();
+function pixelShadow(rx: number) {
+  let cv = shadowCache.get(rx);
+  if (cv) return cv;
+  const ry = Math.max(2, Math.round(rx * 0.38));
+  cv = document.createElement("canvas"); cv.width = rx * 2 + 1; cv.height = ry * 2 + 1;
+  const c = cv.getContext("2d")!;
+  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+    const e = (x / rx) ** 2 + (y / ry) ** 2;
+    if (e > 1) continue;
+    c.fillStyle = e < 0.45 ? "#0b0c16a0" : "#0b0c1666"; c.fillRect(x + rx, y + ry, 1, 1);
+  }
+  shadowCache.set(rx, cv);
+  return cv;
+}
+
 export class RunView {
   lowFx = false; // set by the frame loop on slow devices
   private buckets = new Map<number, Prop[]>();
@@ -1305,6 +1336,10 @@ export class RunView {
     }
   }
 
+  // Dash afterimages: the frame the player had, as a silhouette in the class colour, fading out behind them.
+  private trail: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }[] = [];
+  private trailT = 0;
+  private stepK = -1;
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
@@ -1327,8 +1362,23 @@ export class RunView {
     const frames = atlas.frames[anim], k = Math.floor((this.t - this.pStart) * SP_FPS[anim]);
     const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
     const x = Math.round(run.px - r.ox), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
-    c.fillStyle = "#0b0c1688";
-    ellipse(c, x, y0, 8 * (1 - run.lift * 0.5), 3 * (1 - run.lift * 0.5));
+    // A hard pixel shadow (smaller while lifted), not a soft ellipse.
+    const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
+    c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
+    const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
+    this.trailT -= dt;
+    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.03; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
+    for (const g of this.trail) {
+      g.t += dt;
+      const ghost = tinted(g.img, TRAIL[run.classId] ?? "#ffffff");
+      c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - FOOT_Y); if (g.dir < 0) c.scale(-1, 1);
+      c.globalAlpha = Math.max(0, 0.55 - g.t * 2.2); c.drawImage(ghost, -ghost.width / 2, 0); c.restore();
+    }
+    c.globalAlpha = 1;
+    this.trail = this.trail.filter((g) => g.t < 0.25);
+    // Footfalls kick up a little dust.
+    if (anim === "run" && k !== this.stepK && k % 3 === 0 && run.particles.length < 820) run.particles.push({ x: run.px - dir0 * 5, y: run.py - 1, vx: -dir0 * 10, vy: -8, life: 0.35, max: 0.35, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
+    this.stepK = k;
     if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
     c.save();
     c.translate(x, y - FOOT_Y);

@@ -621,3 +621,41 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 @media (max-height: 500px) and (min-width: 641px) { .ecard { --s: 1.5; } .levelup .cards { gap: 22px; } }
 .swipe-hint { display: none; font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--muted); margin: -4px 0 6px; }
 @media (max-width: 640px) { .swipe-hint { display: block; } }
+
+/* Arsenal on the class picker: framed icons per group, the frame in the skill's element colour, own finds gold-cornered,
+   passives in a rounded frame; the box underneath reads out the one under the pointer or finger. */
+.arsenal { display: grid; gap: 7px; margin: 8px 0 4px; }
+.ars-row { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
+.ars-label { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); display: flex; gap: 5px; align-items: baseline; }
+.ars-label i { font-style: normal; color: var(--muted); }
+.ars-icons { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; cursor: pointer; background: linear-gradient(#1c1e32, #0e0f1a); border: 2px solid color-mix(in srgb, var(--el) 70%, #0b0c16); box-shadow: inset 0 0 0 1px #05060c, inset 0 2px 0 color-mix(in srgb, var(--el) 35%, transparent); position: relative; }
+.chip img { width: 24px; height: 24px; image-rendering: pixelated; }
+.chip.own::before, .chip.own::after { content: ""; position: absolute; width: 5px; height: 5px; border: 2px solid #ffd25c; }
+.chip.own::before { left: -3px; top: -3px; border-right: 0; border-bottom: 0; }
+.chip.own::after { right: -3px; bottom: -3px; border-left: 0; border-top: 0; }
+.chip.fusion { border-color: #ff4fd8; }
+.chip.passive { border-radius: 9px; }
+.chip:hover, .chip.on { transform: translateY(-2px); border-color: var(--el); background: linear-gradient(#2a2c48, #12131f); }
+.ars-tip { display: grid; gap: 2px; min-height: 64px; padding: 8px 10px; background: #0b0c16; border: 1px solid var(--line); font-size: 12px; line-height: 1.4; color: #e4def2; }
+.ars-tip b { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .02em; color: #fff; }
+.ars-tip small { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--gold); }
+/* HUD skill slots: a frame in the skill's element colour with a lit top edge; passives rounded, own passives gold. */
+#skills .slot { border-color: color-mix(in srgb, var(--el, #4a4e6a) 65%, #0b0c16); box-shadow: inset 0 0 0 1px #05060c, inset 0 2px 0 color-mix(in srgb, var(--el, #8a8ea8) 40%, transparent); }
+#skills .slot.passive { border-radius: 10px; --el: #c8c0ff; }
+#skills .slot.passive.own { --el: #ffd25c; }
+/* Pause: the build so far. */
+.build { margin: 10px 0; padding: 10px; background: #0b0c16cc; border: 1px solid var(--line); text-align: left; }
+.bp-head { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--gold); margin-bottom: 8px; }
+.bp-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.bp-skill { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--el) 16%, #121320), #0e0f1a); border-left: 3px solid var(--el); }
+.bp-skill.evo { box-shadow: inset 0 0 0 1px #ffd25c55; }
+.bp-skill img { width: 32px; height: 32px; image-rendering: pixelated; }
+.bp-skill b { display: block; font-size: 13px; color: #fff; }
+.bp-skill small { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--muted); }
+.bp-skill .pips { display: flex; gap: 2px; margin-top: 3px; } .bp-skill .pips i { width: 10px; height: 3px; background: #2a2e48; } .bp-skill .pips i.on { background: var(--el); }
+.bp-skill em { font-style: normal; font-family: var(--display); font-size: 16px; color: var(--el); }
+.bp-passives { display: grid; gap: 4px; margin-top: 8px; }
+.bp-passive { display: grid; grid-template-columns: 24px auto auto 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.bp-passive img { width: 24px; height: 24px; image-rendering: pixelated; }
+.bp-passive b { color: #e4def2; font-weight: 600; } .bp-passive small { font-family: var(--mono); color: var(--gold); } .bp-passive.own b { color: #ffd25c; }
