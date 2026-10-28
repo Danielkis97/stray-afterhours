@@ -267,6 +267,111 @@ function rawIcon(index: number): HTMLCanvasElement {
       p.line(18, 8, 20, 13, "#8cf05a"); p.line(20, 13, 18, 18, "#8cf05a"); p.line(21, 6, 23, 13, "#8cf05a"); p.line(23, 13, 21, 20, "#8cf05a"); break;
     case 57: // pie launcher: a cream pie
       p.ellipse(12, 16, 10, 4, "#c88a4a"); p.ellipse(12, 13, 9, 4, "#fff6f0"); p.disc(12, 10, 2, "#e84a5a"); p.set(7, 13, "#ffd0e0"); p.set(16, 14, "#ffd0e0"); break;
+    // Owner 28.10.: every skill and every Stray's own passive gets an icon of its own (they used to share).
+    case 100: // balloon bombs
+      p.ball(8, 8, 5, 6, "#e84a5a", "#ff9aa8", "#a81a2a"); p.ball(16, 10, 5, 6, "#ffd25c", "#fff3b0", "#c8901a"); p.line(8, 14, 11, 22, "#c8c0b0"); p.line(16, 16, 12, 22, "#c8c0b0"); p.set(6, 5, "#ffffff"); p.set(14, 7, "#ffffff"); break;
+    case 101: // comet
+      for (let i = 0; i < 12; i++) p.line(4 + i, 21 - i, 2 + i, 15 - i, i % 2 ? "#3ad0f0" : "#8af4ff"); p.ball(17, 7, 5, 5, "#e0fdff", "#ffffff", "#3ad0f0"); break;
+    case 102: // ring of fire
+      p.ellipse(12, 15, 10, 5, "#8a1e1a"); p.ellipse(12, 15, 7, 3, "#16121f");
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = 12 + Math.cos(a) * 9, y = 15 + Math.sin(a) * 4.5; p.poly([[x - 2, y], [x, y - 6 - (i % 2) * 2], [x + 2, y]], i % 2 ? "#ffd04a" : "#ff8a24"); } break;
+    case 103: // war cry: a roaring burst
+      p.poly([[12, 1], [14, 8], [22, 5], [16, 11], [23, 16], [15, 15], [13, 23], [10, 15], [2, 18], [8, 12], [1, 6], [9, 8]], "#e84a3a"); p.poly([[12, 6], [13, 10], [17, 9], [14, 12], [17, 15], [12, 14], [9, 16], [10, 12], [6, 10], [10, 9]], "#ffd04a"); break;
+    case 104: // laser nose: a red clown nose firing a beam
+      p.ball(7, 12, 5, 5, "#e84a5a", "#ff9aa8", "#a81a2a"); p.rect(11, 11, 12, 3, "#ff3a4a"); p.hline(11, 12, 12, "#ffe0e0"); p.set(5, 10, "#ffffff"); break;
+    case 105: // mosh pit: heads in a swirl
+      p.ellipse(12, 13, 10, 7, "#165a28"); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; p.ball(12 + Math.cos(a) * 6, 13 + Math.sin(a) * 4, 2.5, 2.5, "#6ad83a", "#b8f45a", "#2e9a30"); }
+      p.line(3, 6, 8, 3, "#efffc0"); p.line(16, 3, 21, 6, "#efffc0"); break;
+    case 106: // plague cloud: a sick green cloud with a skull
+      for (const [x, y, r] of [[7, 12, 5], [13, 9, 6], [18, 13, 5], [12, 15, 6]]) p.disc(x, y, r, "#5aa83a");
+      p.disc(12, 12, 4, "#efe6d0"); p.rect(10, 15, 5, 2, "#efe6d0"); p.set(10, 12, "#16121f"); p.set(14, 12, "#16121f"); p.set(12, 14, "#16121f"); break;
+    case 107: // wind step: wind lines and a blade
+      p.line(2, 8, 14, 8, "#d8f0ff"); p.line(5, 13, 20, 13, "#ffffff"); p.line(2, 18, 12, 18, "#d8f0ff"); p.line(14, 20, 22, 4, "#c8d4e0", 2); p.rect(12, 18, 3, 3, "#3a2a22"); break;
+    case 108: // zoomies: a paw with speed lines
+      p.ball(15, 14, 5, 4, "#c8925a", "#f0c890", "#8a5a32"); for (const [x, y] of [[11, 8], [14, 6], [18, 6], [21, 9]]) p.disc(x, y, 1.6, "#c8925a");
+      p.hline(1, 11, 7, "#ffffff"); p.hline(3, 15, 6, "#d8f0ff"); p.hline(1, 19, 8, "#ffffff"); break;
+    case 109: // wanted poster
+      p.rect(4, 2, 16, 20, "#e8d8a8"); p.hline(4, 2, 16, "#fff3c8"); p.hline(7, 4, 10, "#5a3a1a"); p.disc(12, 11, 4, "#8a6a4a"); p.set(11, 10, "#16121f"); p.set(13, 10, "#16121f"); p.hline(7, 17, 10, "#5a3a1a"); p.rect(10, 19, 4, 2, "#c83a3a"); break;
+    case 110: // ricochet coin: a spinning coin and the bullet's zigzag
+      p.ellipse(8, 8, 5, 6, "#ffc83a"); p.ellipse(7, 7, 3, 4, "#fff0a0"); p.vline(8, 4, 8, "#c8901a"); p.line(13, 10, 17, 16, "#c39bff"); p.line(17, 16, 20, 10, "#c39bff"); p.line(20, 10, 23, 20, "#c39bff"); p.set(23, 20, "#ffffff"); break;
+    case 111: // warp pulse: a violet vortex
+      for (let i = 0; i < 30; i++) { const a = i * 0.45, d = 1 + i * 0.33; p.set(12 + Math.cos(a) * d, 12 + Math.sin(a) * d, i % 3 ? "#a77cff" : "#f4ecff"); p.set(12 + Math.cos(a + 3.14) * d, 12 + Math.sin(a + 3.14) * d, "#6a3ae0"); } p.disc(12, 12, 2, "#100a24"); break;
+    case 112: // orbital strike: a beam down onto a target ring
+      p.rect(10, 0, 5, 16, "#3ad0f0"); p.vline(12, 0, 16, "#e0fdff"); p.ellipse(12, 18, 9, 4, "#1e3a8a"); p.ellipse(12, 18, 6, 2, "#8af4ff"); p.set(3, 18, "#ffffff"); p.set(21, 18, "#ffffff"); break;
+    case 113: // uppercut: a glove driving up
+      p.ball(12, 9, 6, 6, "#d8303a", "#ff7a6a", "#8a1a22"); p.rect(9, 14, 7, 7, "#f0ece0"); p.hline(9, 17, 7, "#c8c0b0"); p.poly([[3, 6], [6, 1], [9, 6]], "#ffd25c"); p.poly([[15, 4], [18, 0], [21, 4]], "#ffd25c"); break;
+    case 114: // ground pound: a cracked slab
+      p.rect(1, 15, 22, 7, "#6a5038"); p.hline(1, 15, 22, "#9a7a54"); p.line(12, 15, 8, 22, "#16121f"); p.line(12, 15, 17, 22, "#16121f"); p.line(12, 15, 12, 10, "#16121f");
+      for (const [x, y] of [[4, 10], [20, 9], [9, 6], [16, 5]]) p.rect(x, y, 2, 2, "#9a7a54"); break;
+    case 115: // corpse blast: a green burst with bits
+      p.poly([[12, 2], [15, 9], [22, 8], [17, 13], [21, 20], [13, 16], [8, 22], [8, 15], [2, 14], [8, 10], [5, 3]], "#6ad83a"); p.disc(12, 12, 4, "#efffc0"); p.set(3, 3, "#b8f45a"); p.set(21, 3, "#b8f45a"); break;
+    case 116: // bone spears from the ground
+      p.rect(1, 19, 22, 4, "#4a3a2a"); for (const [x, h] of [[5, 10], [11, 15], [17, 12]]) { p.poly([[x - 2, 19], [x, 19 - h], [x + 2, 19]], "#efe6d0"); p.line(x, 19 - h + 2, x, 18, "#ffffff"); } break;
+    case 117: // fireball
+      for (let i = 0; i < 9; i++) p.disc(5 + i, 19 - i, 1 + i * 0.25, i % 2 ? "#ff8a24" : "#e0441a"); p.ball(16, 8, 6, 6, "#ffd04a", "#fff3b0", "#e0441a"); p.disc(15, 7, 2, "#ffffff"); break;
+    case 118: // dragon roar: open jaws and sound arcs
+      p.poly([[2, 6], [12, 10], [2, 12]], "#2a7a70"); p.poly([[2, 18], [12, 13], [2, 14]], "#2a7a70"); p.set(4, 8, "#ffffff"); p.set(4, 16, "#ffffff");
+      for (const r of [5, 9]) for (let a = -0.9; a <= 0.9; a += 0.12) p.set(12 + Math.cos(a) * r, 12 + Math.sin(a) * r, "#ff8a24"); break;
+    case 119: // tail swipe: a curled tail
+      for (let i = 0; i < 20; i++) { const a = i * 0.24, d = 9 - i * 0.3; p.disc(12 + Math.cos(a) * d, 12 + Math.sin(a) * d, 2 - i * 0.06, i % 2 ? "#2a9a8a" : "#4ab0a0"); } p.poly([[19, 9], [23, 6], [22, 12]], "#f0e0b0"); break;
+    case 120: // garrote: a wire between two grips
+      p.rect(2, 4, 4, 7, "#3a2a22"); p.rect(18, 4, 4, 7, "#3a2a22"); for (let x = 5; x <= 19; x++) p.set(x, 10 + Math.round(Math.sin(((x - 5) / 14) * Math.PI) * 9), "#d8dce8"); break;
+    case 121: // shuriken
+      p.poly([[12, 1], [14, 10], [23, 12], [14, 14], [12, 23], [10, 14], [1, 12], [10, 10]], "#a8b0c4"); p.line(12, 2, 12, 22, "#e8ecf8"); p.disc(12, 12, 2, "#16121f"); break;
+    case 122: // shadow mirror: a violet shard with a twin
+      p.poly([[6, 2], [16, 4], [14, 22], [4, 20]], "#541c9a"); p.poly([[8, 4], [14, 6], [12, 19], [6, 18]], "#c88aff"); p.line(9, 6, 8, 15, "#f0d8ff"); p.disc(19, 10, 2, "#8a3ad8"); p.disc(20, 16, 1, "#8a3ad8"); break;
+    case 123: // bone toss: a big bone
+      p.line(5, 18, 18, 5, "#efe6d0", 3); for (const [x, y] of [[4, 17], [6, 20], [17, 4], [20, 6]]) p.disc(x, y, 2.5, "#efe6d0"); p.line(7, 16, 16, 7, "#ffffff"); break;
+    case 124: // big honk: a clown horn
+      p.ball(5, 12, 4, 5, "#e84a5a", "#ff9aa8", "#a81a2a"); p.poly([[8, 10], [20, 4], [20, 20], [8, 14]], "#d8a03a"); p.vline(20, 4, 17, "#ffe08a"); p.line(9, 11, 19, 6, "#ffe08a"); break;
+    case 125: // pack howl: a moon and howl arcs
+      p.disc(15, 8, 6, "#fff3c8"); p.disc(17, 6, 5, "#16121f"); for (const r of [4, 7]) for (let a = 2.0; a <= 3.6; a += 0.15) p.set(10 + Math.cos(a) * r, 18 + Math.sin(a) * r, "#9ae8ff"); p.ball(9, 19, 3, 2, "#8a8ea8", "#c8ccd8", "#4a5064"); break;
+    case 126: // quickdraw: one bullet streaking through a time ring
+      p.ellipse(12, 12, 10, 10, "#341c8a"); p.ellipse(12, 12, 8, 8, "#16121f"); p.hline(1, 12, 20, "#c39bff"); p.hline(4, 11, 14, "#f4ecff"); p.rect(19, 10, 4, 4, "#ffd25c"); p.vline(12, 5, 3, "#a77cff"); break;
+    case 127: // tommy gun: drum magazine and barrel
+      p.rect(2, 9, 20, 4, "#2a2a34"); p.hline(2, 9, 20, "#5a5a66"); p.disc(10, 16, 5, "#3a3a44"); p.disc(10, 16, 2, "#5a5a66"); p.rect(2, 12, 5, 6, "#6a4a2a"); p.rect(16, 13, 3, 4, "#6a4a2a"); p.set(23, 10, "#ffd25c"); break;
+    case 128: // blossom dance: petals in a spin
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, x = 12 + Math.cos(a) * 8, y = 12 + Math.sin(a) * 8; p.ellipse(x, y, 2.5, 1.6, i % 2 ? "#ff9ad8" : "#ffc8ec"); } p.disc(12, 12, 3, "#ffd25c"); p.set(11, 11, "#ffffff"); break;
+    case 129: // cement shoes: a shoe stuck in a cement block
+      p.rect(3, 10, 18, 12, "#8a8ea8"); p.hline(3, 10, 18, "#c8ccd8"); p.set(6, 14, "#5a5e70"); p.set(15, 18, "#5a5e70"); p.rect(7, 5, 6, 7, "#2a2a34"); p.rect(7, 9, 10, 4, "#2a2a34"); p.set(9, 6, "#5a5a66"); break;
+    case 130: // brimstone rain: a burning rock falling
+      for (let i = 0; i < 7; i++) p.line(4 + i, 2 + i, 7 + i, 2 + i, i % 2 ? "#ff8a24" : "#ffd04a"); p.ball(15, 14, 6, 5, "#5a3a40", "#8a5a50", "#2e2230"); p.set(13, 12, "#ff8a24"); p.set(17, 15, "#ff8a24"); p.set(15, 17, "#ffd04a"); break;
+    case 131: // encore: three rising bass waves
+      for (let k = 0; k < 3; k++) for (let a = -1.1; a <= 1.1; a += 0.1) p.set(5 + Math.cos(a) * (5 + k * 6), 12 + Math.sin(a) * (5 + k * 6), k === 1 ? "#efffc0" : "#6ad83a"); p.disc(4, 12, 3, "#2e9a30"); break;
+    case 132: // stage dive: a frog diving onto the crowd
+      p.ball(12, 7, 5, 4, "#5ac85a", "#9af07a", "#2a8a3a"); p.disc(10, 4, 1.5, "#f6f4ec"); p.disc(14, 4, 1.5, "#f6f4ec"); p.line(12, 12, 12, 17, "#efffc0"); p.poly([[9, 16], [12, 20], [15, 16]], "#efffc0");
+      for (const x of [4, 9, 15, 20]) p.disc(x, 22, 2, "#4a4458"); break;
+    case 133: // pitchfork: a burning trident
+      p.vline(12, 8, 15, "#5a3a2a"); p.hline(6, 8, 13, "#8a8ea8"); for (const x of [6, 12, 18]) { p.vline(x, 2, 7, "#c8ccd8"); p.poly([[x - 1, 3], [x, 0], [x + 1, 3]], "#ff8a24"); } break;
+    case 134: // moon crescent: a frost blade
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (Math.hypot(x - 12, y - 12) <= 10 && Math.hypot(x - 16, y - 9) > 9) p.set(x, y, Math.hypot(x - 12, y - 12) > 8.5 ? "#e8faff" : "#7ad8ff"); break;
+    case 135: // ice rink: a frozen floor with a scratch
+      p.poly([[1, 14], [12, 8], [23, 14], [12, 20]], "#7ad8ff"); p.poly([[4, 14], [12, 10], [20, 14], [12, 18]], "#bff0ff"); p.line(7, 15, 16, 12, "#ffffff"); p.ball(8, 6, 3, 3, "#ffffff", "#ffffff", "#bff0ff"); p.ball(16, 4, 2, 2, "#ffffff", "#ffffff", "#bff0ff"); break;
+    // The Strays' own passives.
+    case 136: // bass boost: a speaker cone
+      p.rect(4, 3, 16, 18, "#2a2a34"); p.disc(12, 13, 6, "#5a5a66"); p.disc(12, 13, 3, "#8cf05a"); p.disc(12, 5, 1.5, "#5a5a66"); break;
+    case 137: // loyal: a heart with a paw
+      p.disc(8, 9, 5, "#e84a5a"); p.disc(16, 9, 5, "#e84a5a"); p.poly([[3, 11], [21, 11], [12, 21]], "#e84a5a"); p.disc(12, 12, 2.5, "#ffe8e8"); for (const [x, y] of [[9, 8], [12, 7], [15, 8]]) p.set(x, y, "#ffe8e8"); break;
+    case 138: // undying: a gravestone with a hand
+      p.ellipse(12, 9, 7, 6, "#8a8ea8"); p.rect(5, 9, 15, 12, "#8a8ea8"); p.hline(9, 12, 7, "#4a5064"); p.vline(12, 9, 7, "#4a5064"); p.rect(1, 20, 22, 3, "#4a3a2a"); p.rect(18, 15, 2, 5, "#8ab07a"); p.set(17, 15, "#8ab07a"); break;
+    case 139: // spare parts: a gear and a bolt
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.rect(11 + Math.cos(a) * 8, 11 + Math.sin(a) * 8, 3, 3, "#a8acc0"); } p.disc(12, 12, 7, "#8a8ea8"); p.disc(12, 12, 3, "#16121f"); p.set(9, 9, "#e8ecf8"); break;
+    case 140: // bushido: a rising sun behind a blade
+      p.disc(12, 12, 9, "#e84a3a"); p.disc(12, 12, 6, "#ff8a6a"); p.line(3, 21, 21, 3, "#e8f4ff", 2); p.rect(3, 18, 4, 4, "#2a2a34"); break;
+    case 141: // hoard: a pile of gold
+      p.poly([[2, 21], [12, 8], [22, 21]], "#ffc83a"); for (const [x, y] of [[8, 16], [13, 13], [16, 18], [10, 19]]) p.ellipse(x, y, 2.5, 1.2, "#fff0a0"); p.set(12, 9, "#ffffff"); p.disc(17, 6, 2, "#5ac8ff"); break;
+    case 142: // hellblood: a burning blood drop
+      p.poly([[12, 2], [18, 12], [6, 12]], "#c81a2a"); p.disc(12, 15, 6, "#c81a2a"); p.disc(10, 14, 2, "#ff7a6a"); p.poly([[7, 5], [5, 1], [9, 4]], "#2a2028"); p.poly([[17, 5], [19, 1], [15, 4]], "#2a2028"); break;
+    case 143: // event horizon: a black hole edge-on
+      p.ellipse(12, 12, 11, 4, "#a77cff"); p.ellipse(12, 12, 8, 2, "#f4ecff"); p.disc(12, 12, 5, "#0a0614"); p.ellipse(12, 12, 11, 1, "#a77cff"); break;
+    case 144: // made man: a fedora
+      p.ellipse(12, 16, 11, 3, "#241c34"); p.rect(6, 7, 12, 9, "#2e2440"); p.hline(6, 12, 12, "#c8303a"); p.hline(7, 7, 10, "#4a3e60"); break;
+    case 145: // seeing red: a red bull's eye
+      p.ellipse(12, 12, 10, 6, "#f6f0e0"); p.disc(12, 12, 5, "#e84a3a"); p.disc(12, 12, 2, "#16121f"); p.set(10, 10, "#ffffff"); p.line(2, 4, 8, 7, "#16121f", 2); p.line(22, 4, 16, 7, "#16121f", 2); break;
+    case 146: // high noon: the sun at its height over a horizon, a bullet glint
+      p.disc(12, 8, 5, "#ffd25c"); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.set(12 + Math.cos(a) * 8, 8 + Math.sin(a) * 8, "#fff3b0"); } p.rect(0, 17, 24, 6, "#c8925a"); p.hline(0, 17, 24, "#f0c890"); p.rect(4, 19, 5, 2, "#a8acc0"); break;
+    case 147: // death mark: a target over a skull
+      p.disc(12, 12, 6, "#efe6d0"); p.set(10, 11, "#16121f"); p.set(14, 11, "#16121f"); p.hline(10, 15, 5, "#8a7a5a"); for (let a = 0; a < 6.28; a += 0.2) p.set(12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10, "#8a3ad8"); p.hline(0, 12, 4, "#c88aff"); p.hline(20, 12, 4, "#c88aff"); break;
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   p.outline(INK);
