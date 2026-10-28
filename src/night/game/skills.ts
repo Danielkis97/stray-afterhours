@@ -1664,7 +1664,7 @@ export function updateSkills(run: Run, dt: number) {
             const l = Math.hypot(h.vx, h.vy) || 1;
             run.dealDamage(e, h.damage, "toxic", { poison: h.damage * 0.3, slow: 0.4, slowT: 1.2, knock: 50, kx: h.vx / l, ky: h.vy / l });
             impact(run, e.x, e.y - e.r, 8, "toxic");
-            if (evo) run.zones.push({ kind: "acid", x: e.x, y: e.y, r: 14 * st.area, dps: h.damage * 0.2, el: "toxic", t: 0, life: 2, tick: 0, hostile: false });
+            if (evo && run.rng.chance(0.35)) run.zones.push({ kind: "acid", x: e.x, y: e.y, r: 14 * st.area, dps: h.damage * 0.15, el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });
           } });
         }
         break;
@@ -1941,7 +1941,7 @@ export function updateSkills(run: Run, dt: number) {
           f.vx = (dx / d) * 230 + Math.sin(f.t * 40) * 40; f.vy = (dy / d) * 230 + Math.cos(f.t * 37) * 40;
         }, onHit: (e2, f) => {
           run.dealDamage(e2, f.damage, "toxic", { poison: f.damage * 0.4, knock: 10 });
-          if (evo) run.zones.push({ kind: "cloud", x: e2.x, y: e2.y, r: 14 * st.area, dps: f.damage * 0.3, el: "toxic", t: 0, life: 1.2, tick: 0, hostile: false });
+          if (evo && run.rng.chance(0.3)) run.zones.push({ kind: "cloud", x: e2.x, y: e2.y, r: 12 * st.area, dps: f.damage * 0.2, el: "toxic", t: 0, life: 1, tick: 0, hostile: false });
           target = null; wait = 0.5; f.pierce = 1;
         } });
         break;
@@ -2058,7 +2058,7 @@ export function updateSkills(run: Run, dt: number) {
           const x = e2.x, y = e2.y, kind = e2.kind, r = e2.r;
           e2.shield = null; e2.hp = 1;
           run.dealDamage(e2, 9999, "volt", { noCrit: true, quiet: true });
-          run.allies.push({ id: run.nextId++, kind, x, y, r, life, max: life, cd: 0.3, dmg, boom: evo, target: null, retarget: 0, face: 1, t: 0, charm: true });
+          run.allies.push({ id: run.nextId++, kind, x, y, r, life, max: life, cd: 0.3, dmg, boom: evo, target: null, retarget: 0, face: 1, t: 0, charm: true, src: "mindcontrol" });
           impact(run, x, y - r, 12, "cosmic");
           quip(run, x, y - r * 2 - 10, "YES MASTER", "#c39bff", 0.6);
         }
@@ -2255,7 +2255,7 @@ export function updateSkills(run: Run, dt: number) {
           junk(run, "egg", x, y, 1, 0, 0, null, { inert: true, ghost: true, life: 1.2, spin: 0, tick: (eg) => {
             if (eg.t > 0.7) eg.art = "eggcrack";
             if (eg.life > 0) return;
-            run.allies.push({ id: run.nextId++, kind: "rat", x, y, r: 6, life, max: life, cd: 0.3, dmg, boom: evo, target: null, retarget: 0, face: 1, t: 0, art: "babydragon", el: "fire" });
+            run.allies.push({ id: run.nextId++, kind: "rat", x, y, r: 6, life, max: life, cd: 0.3, dmg, boom: evo, target: null, retarget: 0, face: 1, t: 0, art: "babydragon", el: "fire", src: "dragoneggs" });
             impact(run, x, y - 6, 10, "fire");
             quip(run, x, y - 24, "RAWR!", "#ff8a6a", 0.6);
           } });

@@ -513,5 +513,5 @@ export const ART: Record<string, (frame: number) => HTMLCanvasElement> = {
   mug: () => tableJunk(0), vase: () => tableJunk(1), plant: () => tableJunk(2), tv: () => tableJunk(3),
   fly, clowncar: clownCar, pin: () => pin(), cow, hydrant: () => hydrant(), chicken: rubberChicken,
   peel: () => bananaPeel(), gcoin: goldCoin, egg: () => dragonEgg(0), eggcrack: () => dragonEgg(1), coffin: coffinCrew, arm: () => zombieArm(),
-  head: () => zombieHead(), plate: () => china(0), teacup: () => china(1), shake: () => proteinShake(),
+  head: () => zombieHead(), plate: () => china(0), teacup: () => china(1), shake: () => proteinShake(), babydragon: babyDragon,
 };
