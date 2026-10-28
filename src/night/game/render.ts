@@ -8,7 +8,7 @@ import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
-import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch } from "../gfx/fun";
+import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag } from "../gfx/fun";
 import { fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
@@ -548,6 +548,27 @@ export class RunView {
         if (s.evo && Math.random() < 0.6 && run.particles.length < 850) run.particles.push({ x: s.x + (Math.random() - 0.5) * 8, y: s.y - 4, vx: (Math.random() - 0.5) * 10, vy: -24, life: 0.6, max: 0.6, color: "#a8d85a", size: 1, kind: "glow" });
         continue;
       }
+      // Kitchen raid (owner 28.10.): hot sauce bottles tumbling in an arc, pizza slices flying tip first with a cheesy
+      // fire trail, slushie ice cubes.
+      if (s.kind === "bottle" && !s.hostile && s.flight !== undefined) {
+        const k = Math.min(1, s.t / s.flight), arc = Math.sin(k * Math.PI) * 36, g = rotated(hotSauce(), "sauce", s.t * 11);
+        c.fillStyle = "#0006"; c.fillRect(X(s.x) - 3, Y(s.y + 4), 6, 2);
+        c.drawImage(g, X(s.x) - g.width / 2, Y(s.y - arc) - g.height / 2);
+        continue;
+      }
+      if (s.kind === "rocket") {
+        const g = rotated(pizzaSlice(), "pizza", Math.atan2(s.vy, s.vx));
+        if (run.particles.length < 850) run.particles.push({ x: s.x - s.vx * 0.03, y: s.y - s.vy * 0.03, vx: (Math.random() - 0.5) * 16, vy: -14, life: 0.45, max: 0.45, color: Math.random() < 0.5 ? "#ffd25c" : "#ff7a3a", size: 1 + Math.floor(Math.random() * 2), kind: "ember" });
+        c.fillStyle = "#0005"; c.fillRect(X(s.x) - 4, Y(s.y + 10), 8, 2);
+        c.drawImage(g, X(s.x) - g.width / 2, Y(s.y) - g.height / 2);
+        continue;
+      }
+      if (s.kind === "shard" && !s.hostile) {
+        const g = rotated(iceCube(), "cube", s.t * 9 + s.x * 0.01);
+        c.drawImage(g, X(s.x) - g.width / 2, Y(s.y) - g.height / 2);
+        if (Math.random() < 0.25 && run.particles.length < 850) run.particles.push({ x: s.x, y: s.y, vx: 0, vy: 6, life: 0.3, max: 0.3, color: "#e8faff", size: 1, kind: "glow" });
+        continue;
+      }
       if (s.kind === "dog") {
         const f = foeSprite("hound", false), img = f.frames[Math.floor(s.t * 12) % f.frames.length];
         c.save(); c.translate(X(s.x), Y(s.y + 8)); if (s.vx < 0) c.scale(-1, 1);
@@ -647,7 +668,18 @@ export class RunView {
         const img = pigeon(Math.floor(this.t * 14) + i);
         c.save(); c.translate(X(bx), Y(by)); if (-Math.sin(a) < 0) c.scale(-1, 1); c.drawImage(img, -12, -10); c.restore();
       }
-      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) this.globe(sk.data[i], sk.data[i + 1], Math.round(4 + sk.level * 0.6 + (sk.evo ? 2 : 0)));
+      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) {
+        // Frozen Peas: bags tumbling round the orbit with a cold puff now and then.
+        const bx = sk.data[i], by = sk.data[i + 1], g = rotated(peasBag(), "peas", this.t * 5 + i);
+        c.fillStyle = "#0005"; c.fillRect(X(bx) - 4, Y(by + 14), 8, 2);
+        c.drawImage(g, X(bx) - g.width / 2, Y(by) - g.height / 2);
+        if (Math.random() < 0.08 && run.particles.length < 850) run.particles.push({ x: bx, y: by + 4, vx: 0, vy: 8, life: 0.5, max: 0.5, color: "#e8faff", size: 1, kind: "glow" });
+      }
+      if (sk.id === "hottrail" && this.showPlayer && (run.moving || run.dashT > 0)) {
+        // Hot Flip-Flops: little flames lick up from the player's feet while walking.
+        for (let i = 0; i < 2; i++) { const img = flame(Math.floor(this.t * 14 + i * 3), "fire"); c.globalAlpha = 0.85; c.drawImage(img, X(run.px - 6 + i * 7), Y(run.py - 10)); }
+        c.globalAlpha = 1;
+      }
       if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
       if (sk.level >= 7 && this.showPlayer) {
         // Ascended: a slow golden halo under the player.
@@ -695,6 +727,8 @@ export class RunView {
       }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         const rad = sk.data[0];
+        // Open Fridge: the fridge floats behind the player, door open, cold light pouring out.
+        if (this.showPlayer) { const fimg = fridge(Math.floor(this.t * 3)), fx = run.px - run.face * 22; c.save(); c.translate(X(fx), Y(run.py - 30 + Math.round(Math.sin(this.t * 2.5)))); if (run.face < 0) c.scale(-1, 1); c.drawImage(fimg, -11, 0); c.restore(); }
         c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
         c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
         ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);

@@ -1,4 +1,4 @@
-import { discoBall, scooter, pigeon, glitterBomb, slipper } from "./fun";
+import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag } from "./fun";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
 
@@ -20,6 +20,12 @@ const FUN_ICONS: Record<number, () => [HTMLCanvasElement, number, number]> = {
   10: () => [pigeon(0), 0, 2],
   11: () => [glitterBomb(1), 5, 4],
   12: () => [slipper(), 0, 5],
+  58: () => [hotSauce(), 7, 4],
+  59: () => [pizzaSlice(), 4, 6],
+  60: () => [flipflop(true), 3, 5],
+  61: () => [iceCube(), 8, 2],
+  62: () => [fridge(0), 1, -1],
+  63: () => [peasBag(), 6, 5],
 };
 export function icon(index: number): string {
   const key = `i${index}`;
@@ -32,6 +38,8 @@ export function icon(index: number): string {
     const c = cv.getContext("2d")!;
     c.imageSmoothingEnabled = false;
     c.drawImage(img, x, y);
+    if (index === 60) c.drawImage(img, 12, 2);
+    if (index === 61) { c.drawImage(img, 2, 13); c.drawImage(img, 14, 12); }
     if (index === 11) { c.fillStyle = "#ffe08a"; c.fillRect(2, 3, 1, 1); c.fillStyle = "#5ad8ff"; c.fillRect(20, 6, 1, 1); c.fillStyle = "#ff9ad8"; c.fillRect(19, 19, 1, 1); c.fillRect(3, 18, 1, 1); }
     const url = cv.toDataURL();
     cache.set(key, url);

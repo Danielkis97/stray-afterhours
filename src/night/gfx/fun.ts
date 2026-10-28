@@ -180,3 +180,72 @@ export function rotated(img: HTMLCanvasElement, key: string, angle: number) {
   rot.set(k, cv);
   return cv;
 }
+
+// ---------------------------------------------------------------- kitchen-raid pool (owner 28.10.: the last generic
+// skills become street junk too): extra-hot sauce, pizza slices, ice cubes, an open fridge, frozen peas, flip-flops.
+
+// A squat bottle of extra-hot sauce: red body, green screw cap, a white label with a chili on it.
+export function hotSauce() {
+  return make("hotsauce", 9, 16, (p) => {
+    p.rect(3, 0, 3, 3, "#3ac85a"); p.hline(3, 0, 3, "#8af0a0");
+    p.rect(3, 3, 3, 2, "#e8402a");
+    p.ball(4.5, 10, 4, 5.5, "#e8402a", "#ff9a7a", "#a81a1a");
+    p.rect(1, 8, 7, 5, "#f6f0e0"); p.hline(1, 8, 7, "#ffffff");
+    p.line(3, 11, 6, 9, "#e8402a"); p.set(6, 9, "#3ac85a");
+    p.set(2, 5, "#ffd0c0");
+  });
+}
+// A slice of pepperoni pizza flying tip first (to the right): golden crust, molten cheese, pepperoni, a drip.
+export function pizzaSlice() {
+  return make("pizza", 16, 12, (p) => {
+    p.poly([[1, 1], [15, 6], [1, 11]], "#ffd25c");
+    p.poly([[3, 2], [14, 6], [3, 10]], "#ffe890");
+    p.rect(0, 1, 3, 11, "#d88a3a"); p.vline(0, 2, 9, "#f0b060"); p.vline(2, 2, 9, "#a85a1a");
+    p.disc(6, 4, 1.5, "#d83a3a"); p.disc(9, 7, 1.5, "#d83a3a"); p.disc(5, 8, 1.4, "#d83a3a");
+    p.set(6, 3, "#ff7a6a"); p.set(9, 6, "#ff7a6a");
+    p.set(11, 8, "#ffe890"); p.set(11, 9, "#ffd25c");
+  });
+}
+// A slushie ice cube: a pale blue block with a bright top face and a crack.
+export function iceCube() {
+  return make("icecube", 8, 8, (p) => {
+    p.rect(0, 0, 8, 8, "#7ad0f0");
+    p.poly([[0, 0], [7, 0], [5, 2], [0, 2]], "#e8faff");
+    p.rect(5, 2, 3, 6, "#4a9ac8");
+    p.set(2, 4, "#ffffff"); p.set(3, 5, "#bff0ff"); p.line(1, 6, 3, 4, "#bff0ff");
+  });
+}
+// A fridge carried along with its door hanging open: cold light spilling out, shelves, a milk carton (2 frames of mist).
+export function fridge(frame: number) {
+  const f = frame & 1;
+  return make(`fridge:${f}`, 22, 26, (p) => {
+    p.rect(1, 1, 13, 24, "#e8ecf4"); p.vline(1, 1, 24, "#ffffff"); p.vline(13, 1, 24, "#b8c0d0");
+    p.rect(3, 3, 9, 20, "#d8f6ff");
+    p.hline(3, 10, 9, "#9ac8e0"); p.hline(3, 16, 9, "#9ac8e0");
+    p.rect(4, 5, 3, 5, "#ffffff"); p.rect(4, 5, 3, 1, "#5a8ad8");
+    p.rect(8, 12, 3, 4, "#ffe08a"); p.disc(6, 19, 1.5, "#8cf05a"); p.rect(8, 18, 3, 4, "#ff9a7a");
+    p.poly([[14, 1], [21, 4], [21, 23], [14, 25]], "#d0d6e4"); p.vline(20, 5, 17, "#a8b0c4");
+    p.rect(16, 11, 1, 5, "#8a90a4");
+    const m = f ? 1 : 0;
+    p.set(5, 2 - m, "#ffffff"); p.set(9, 1 + m, "#e8faff");
+  });
+}
+// A bag of frozen peas: crinkled green plastic, a pea picture, frost on the corners.
+export function peasBag() {
+  return make("peas", 12, 13, (p) => {
+    p.rect(1, 2, 10, 10, "#3aa84a"); p.hline(1, 2, 10, "#8af07a"); p.vline(10, 3, 9, "#1a6a2a");
+    p.rect(2, 0, 8, 2, "#2a8a3a"); p.hline(3, 0, 6, "#5ac85a");
+    p.rect(2, 5, 8, 5, "#f6f0e0");
+    for (const [x, y] of [[3, 6], [5, 7], [7, 6]]) { p.rect(x, y, 2, 2, "#5ad84a"); p.set(x, y, "#b8ff9a"); }
+    p.set(1, 11, "#e8faff"); p.set(10, 2, "#e8faff"); p.set(2, 11, "#bff0ff"); p.set(9, 11, "#e8faff");
+  });
+}
+// A red flip-flop seen from above, toe up, with a thong strap; on fire when it's hot.
+export function flipflop(hot: boolean) {
+  return make(`flipflop:${hot ? 1 : 0}`, 9, 16, (p) => {
+    p.ellipse(4, 4, 3.5, 3.5, "#e84a3a"); p.ellipse(4, 11, 3, 4, "#e84a3a"); p.rect(1, 4, 7, 7, "#e84a3a");
+    p.ellipse(4, 5, 2.4, 2.4, "#ff8a6a"); p.rect(2, 6, 5, 6, "#ff8a6a");
+    p.line(4, 3, 1, 8, "#3a6ad0"); p.line(4, 3, 7, 8, "#3a6ad0"); p.set(4, 3, "#ffe08a"); p.set(3, 4, "#8ab8ff"); p.set(5, 4, "#8ab8ff");
+    if (hot) { p.set(1, 13, "#ffd25c"); p.set(7, 13, "#ffd25c"); p.set(4, 15, "#ff7a3a"); }
+  });
+}
