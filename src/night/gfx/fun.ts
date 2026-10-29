@@ -1,5 +1,6 @@
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
+import { STRAY_ART } from "../strays";
 
 // Sprites for the street-junk skill pool (owner 27.10.: "the game shouldn't take itself seriously"): city pigeons,
 // glitter grenades, grandma's slipper, a disco ball, rental e-scooters and a phone charger. Hand-pixelled with an
@@ -508,10 +509,12 @@ export function proteinShake() {
   });
 }
 // The art registry for "junk" shots: anything the renderer can draw by name with a frame number.
-export const ART: Record<string, (frame: number) => HTMLCanvasElement> = {
+const BASE_ART: Record<string, (frame: number) => HTMLCanvasElement> = {
   hairball, salmon: () => salmon(), honeypot: () => honeyPot(), carrot: () => carrot(), tub: bathtub, contract: () => contract(),
   mug: () => tableJunk(0), vase: () => tableJunk(1), plant: () => tableJunk(2), tv: () => tableJunk(3),
   fly, clowncar: clownCar, pin: () => pin(), cow, hydrant: () => hydrant(), chicken: rubberChicken,
   peel: () => bananaPeel(), gcoin: goldCoin, egg: () => dragonEgg(0), eggcrack: () => dragonEgg(1), coffin: coffinCrew, arm: () => zombieArm(),
   head: () => zombieHead(), plate: () => china(0), teacup: () => china(1), shake: () => proteinShake(), babydragon: babyDragon,
 };
+// Stray pack sprites (src/night/strays) are looked up live: the packs fill STRAY_ART while the module graph loads.
+export const ART = new Proxy(BASE_ART, { get: (t, k: string) => t[k] ?? STRAY_ART[k] });

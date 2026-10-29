@@ -1,4 +1,5 @@
 import type { Species } from "../../model";
+import { STRAY_DEFS, type StraySkillId } from "../strays";
 
 export type Element = "fire" | "frost" | "volt" | "toxic";
 export const ELEMENTS: Element[] = ["fire", "frost", "volt", "toxic"];
@@ -22,7 +23,9 @@ export type SkillId =
   | "tongue" | "flyswarm" | "disstrack" | "clowncar" | "jugglepins" | "squirtflower" | "cowdrop" | "mindcontrol" | "cropcircle"
   | "hydrant" | "wetshake" | "rubberchicken"
   | "bananapeel" | "cardboardbox" | "pickpocket" | "goldhoard" | "sneeze" | "dragoneggs" | "coffindance" | "armtoss" | "headbowl"
-  | "chinashop" | "matador" | "proteinshake";
+  | "chinashop" | "matador" | "proteinshake"
+  // Owner 29.10.: 16 own skills per Stray; the newer ones live in src/night/strays, one file per Stray.
+  | StraySkillId;
 export type SkillDef = {
   id: SkillId;
   name: string;
@@ -38,7 +41,7 @@ export type SkillDef = {
   only?: ClassId[]; // species-exclusive: only these characters can find it
 };
 const lv = (n: number, base: number, step: number) => Math.round(base + step * (n - 1));
-export const SKILLS: Record<SkillId, SkillDef> = {
+const BASE_SKILLS: Record<Exclude<SkillId, StraySkillId>, SkillDef> = {
   snapshot: { id: "snapshot", name: "Snapshot", element: "volt", cooldown: 0.5, damage: 16, icon: 0, signature: "cat",
     describe: (n) => `Fire ${1 + Math.floor(n / 2)} flash bolt${n >= 2 ? "s" : ""} at the nearest enemy for ${lv(n, 16, 5)} damage.${n >= 2 ? " Bolts pierce." : ""}`,
     evo: { name: "Paparazzi", text: "Every shot is a five-way flash burst that pierces everything and dazzles enemies." } },
@@ -411,6 +414,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     describe: () => "A toxic spiral spins out around you while sewer bombs rain on the crowd.",
     evo: { name: "Biohazard", text: "A spinning toxic vortex and a constant rain of sewer bombs." } },
 };
+export const SKILLS = { ...BASE_SKILLS, ...STRAY_DEFS } as Record<SkillId, SkillDef>;
 // Ascension: the endgame form of each class signature skill, from a boss relic. One per run.
 export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
   cat: { name: "Red Carpet", text: "Eight-way piercing flash volleys, and every fourth volley a blinding camera nova." },

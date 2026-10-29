@@ -1,8 +1,11 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
+import { STRAY_SOUNDS } from "../strays";
 export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
-  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole";
+  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole"
+  // Sounds from the Stray packs (src/night/strays), named s:<sound>.
+  | `s:${string}`;
 const GAP: Partial<Record<Cue, number>> = { coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
   pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12 };
@@ -36,6 +39,8 @@ export class Sound {
   private budgetN = 0;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
+  // The two voices the Stray packs build their sounds from.
+  private synth = { tone: (from: number, to: number, dur: number, vol: number, type: OscillatorType = "triangle", delay = 0) => this.tone(from, to, dur, vol, type, delay), hiss: (dur: number, vol: number, freq: number, delay = 0) => this.hiss(dur, vol, freq, delay) };
   private master: GainNode | null = null;
   private last = new Map<Cue, number>();
   private beat = 0;
@@ -181,6 +186,7 @@ export class Sound {
       case "rumble": this.tone(70 * r, 55, 0.5, 0.08, "sawtooth"); this.hiss(0.5, 0.06, 300); break;
       case "smash": this.hiss(0.3, 0.14, 5000); [2200, 3100, 1700, 2700].forEach((f, i) => this.tone(f * r, f * 0.6, 0.1, 0.015, "triangle", i * 0.03)); break;
       case "ole": [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.22, 0.04, "sawtooth", i * 0.12)); break;
+      default: if (cue.startsWith("s:")) STRAY_SOUNDS[cue.slice(2)]?.(this.synth, r); break;
       case "end": [294, 247, 196, 147].forEach((f, i) => this.tone(f, f * 0.85, 0.4, 0.05, "triangle", i * 0.1)); break;
     }
   }

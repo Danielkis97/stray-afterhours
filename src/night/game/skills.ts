@@ -2,6 +2,8 @@ import { SKILLS, ELEMENT_COLOR, type Element, type SkillId } from "../data/conte
 import type { Run } from "./run";
 import type { Enemy, OwnedSkill, Particle, Shot } from "./types";
 import type { Cue } from "../core/audio";
+import { STRAY_ACT, STRAY_CUE } from "../strays";
+import type { Kit } from "../strays/api";
 
 const hitMemo = new WeakMap<OwnedSkill, Map<number, number>>();
 const memo = (s: OwnedSkill) => hitMemo.get(s) ?? hitMemo.set(s, new Map()).get(s)!;
@@ -277,6 +279,9 @@ function quip(run: Run, x: number, y: number, text: string, color: string, p = 0
 
 // Each Stray-only skill has its own sound when it goes off (owner 28.10.).
 const SKILL_CUE: Partial<Record<string, Cue>> = { laserpointer: "pew", hairball: "hack", tabletop: "clink", salmonslap: "splat", honeypot: "glug", hibernate: "snore", carrotcannon: "thunk", duckmines: "quack", bubblebath: "bubble", smokerings: "puff", fineprint: "scribble", hairspray: "spray", tongue: "boing", flyswarm: "buzz", disstrack: "scratch", clowncar: "honk", jugglepins: "tock", squirtflower: "squirt", cowdrop: "moo", mindcontrol: "warble", cropcircle: "hum", hydrant: "spray", wetshake: "rattle", rubberchicken: "squeak", bananapeel: "slip", cardboardbox: "thud", pickpocket: "jingle", goldhoard: "jingle", sneeze: "achoo", dragoneggs: "hatch", coffindance: "dun", armtoss: "whoosh", headbowl: "rumble", chinashop: "smash", matador: "ole", proteinshake: "glug" };
+
+// The helpers handed to the Stray packs in src/night/strays.
+const KIT: Kit = { shot, junk, toss, dropOn, blast, impact, cone, lineHit, drag, crowd, toward, lunge, quip, memo };
 
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
@@ -2398,9 +2403,10 @@ export function updateSkills(run: Run, dt: number) {
         }
         break;
       }
+      default: STRAY_ACT[s.id]?.(KIT, { run, s, def, dmg, evo, dt, px, py, st });
     }
     // The cooldown was just reset, so the skill went off (a "no target, look again soon" retry stays below 0.25 s).
-    if (s.cd > cd0 + 0.25 && s.cd >= 0.25) { const cue = SKILL_CUE[s.id]; if (cue) run.sound?.play(cue); }
+    if (s.cd > cd0 + 0.25 && s.cd >= 0.25) { const cue = SKILL_CUE[s.id] ?? (STRAY_CUE[s.id] as Cue | undefined); if (cue) run.sound?.play(cue); }
   }
   run.srcTag(cur);
   run.src = "";

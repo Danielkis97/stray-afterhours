@@ -14,7 +14,7 @@ import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate } from "./ultimates";
 import { dashFor } from "./dashes";
-import { kitHasPassive, kitHasSkill } from "../data/kits";
+import { drawDeck, kitHasPassive } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
 
@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.34.0";
+export const CONTENT_VERSION = "ns-0.35.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -142,6 +142,8 @@ export class Run {
   waveT = 0;
   spawnAcc = 0;
   affinity: Element[] = [];
+  // The skills this run can offer (data/kits drawDeck): a hand of the Stray's own skills and of the street skills.
+  deck: Set<SkillId>;
   boss: Enemy | null = null;
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
   arena: { x: number; y: number; r: number; t: number } | null = null;
@@ -224,6 +226,7 @@ export class Run {
     this.flow = new FlowField(this.map);
     this.classId = classId;
     this.cls = CLASSES[classId];
+    this.deck = new Set(drawDeck(classId, seed));
     this.gear = { ...gear };
     this.startGear = { ...gear };
     this.heat = heat;
@@ -932,8 +935,8 @@ export class Run {
       if (sa && sb && sa.level >= 5 && sb.level >= 5) pool.push([{ type: "skill", id, level: 6, evo: true, fuse: true }, 8]);
     }
     if (this.skills.length < MAX_SKILLS)
-      // Element skills come from the character's kit (data/kits.ts); exclusive finds from their `only` list.
-      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && (SKILLS[id].only ? SKILLS[id].only!.includes(this.classId) : kitHasSkill(this.classId, id))) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
+      // New skills come from this run's deck (data/kits drawDeck).
+      for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && this.deck.has(id)) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
       if (!kitHasPassive(this.classId, id)) continue;
       const n = this.passive(id);

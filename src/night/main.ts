@@ -9,7 +9,7 @@ import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilT
 import { speciesAtlas, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
-import { KITS } from "./data/kits";
+import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
 import { Hub } from "./game/hub";
 import { Input } from "./core/input";
@@ -159,10 +159,12 @@ function chip(kind: "skill" | "passive", id: string, extra = "") {
 function arsenal(cls: ClassId) {
   const own = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => SKILLS[id].only?.includes(cls));
   const mine = (Object.keys(PASSIVES) as (keyof typeof PASSIVES)[]).filter((id) => PASSIVES[id].only === cls);
+  const street = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => !SKILLS[id].only && !SKILLS[id].signature && !SKILLS[id].fusion);
   const row = (label: string, n: number, html: string) => `<div class="ars-row"><span class="ars-label">${label}<i>${n}</i></span><div class="ars-icons">${html}</div></div>`;
   return `<div class="arsenal">
     ${row("Own skills", own.length, own.map((id) => chip("skill", id, " own")).join(""))}
-    ${row("Street skills", KITS[cls].skills.length + 1, KITS[cls].skills.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
+    ${row("Street skills", street.length + 1, street.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
+    <div class="ars-deck">Every run deals a hand of ${DECK_OWN} own and ${DECK_STREET} street skills, always with your fusion pair.</div>
     ${row("Passives", mine.length + KITS[cls].passives.length, mine.map((id) => chip("passive", id, " own")).join("") + KITS[cls].passives.map((id) => chip("passive", id)).join(""))}
     <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>Tap an icon to read it.</span></div>
   </div>`;
