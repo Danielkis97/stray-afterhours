@@ -581,10 +581,13 @@ export class Run {
     if (this.passive("frostbite") && !e.def.boss && !e.def.structure && this.rng.chance(this.passive("frostbite") * 0.03)) e.freeze = Math.max(e.freeze, 0.6);
     if (el === "frost" && !e.def.boss && !e.def.structure) { const cs = this.skill("cementshoes"); if (cs && this.rng.chance(0.15 + cs.level * 0.05)) e.freeze = Math.max(e.freeze, 0.9); }
     if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
+    // Cash: now and then a hit makes the enemy stop to count the money, and a cash kill can shake loose a cap.
+    if (el === "cash" && !e.def.boss && !e.def.structure && this.rng.chance(0.06)) { e.stun = Math.max(e.stun, 0.4); if (this.particles.length < 800) this.particles.push({ x: e.x, y: e.y - e.r * 2 - 4, vx: 0, vy: -26, life: 0.6, max: 0.6, color: "#ffd23a", size: 1, kind: "text", text: "$$", big: false }); }
     this.sound?.play("hit");
     if (e.hp <= 0) {
       const excess = -e.hp;
       this.kill(e);
+      if (el === "cash" && this.rng.chance(0.12)) this.drop("caps", e.x, e.y, 1);
       // Overkill: spill the extra damage into the nearest enemy (never chains).
       const ok = this.passive("overkill");
       if (ok && excess > 1 && !this.overkillGuard) {

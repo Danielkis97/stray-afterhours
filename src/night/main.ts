@@ -705,7 +705,7 @@ function openLevelUp() {
       const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${run!.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
       // The character's own finds say so: nobody else can roll them.
       const own = !!d.only?.includes(run!.classId), mine = `${CLASSES[run!.classId].title.toUpperCase()} ONLY`;
-      return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el ?? "none", hero: own || d.signature ? run!.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level), gem: String(c.level) });
+      return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: own || d.signature ? run!.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level), gem: String(c.level) });
     }
     if (c.type === "passive") {
       const d = PASSIVES[c.id];

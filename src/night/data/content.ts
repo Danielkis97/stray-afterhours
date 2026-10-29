@@ -1,10 +1,11 @@
 import type { Species } from "../../model";
 import { STRAY_DEFS, type StraySkillId } from "../strays";
 
-export type Element = "fire" | "frost" | "volt" | "toxic";
-export const ELEMENTS: Element[] = ["fire", "frost", "volt", "toxic"];
-export const ELEMENT_COLOR: Record<Element | "none", string> = { fire: "#ff7a3a", frost: "#7ad8ff", volt: "#c39bff", toxic: "#8cf05a", none: "#f2e6c8" };
-export const ELEMENT_NAME: Record<Element, string> = { fire: "FIRE", frost: "FROST", volt: "VOLT", toxic: "TOXIC" };
+export type Element = "fire" | "frost" | "volt" | "toxic" | "cash";
+// Owner 29.10.: a fifth element, CASH (gold): money guns, gold chains, piggy banks. Cash kills sometimes shake loose a cap.
+export const ELEMENTS: Element[] = ["fire", "frost", "volt", "toxic", "cash"];
+export const ELEMENT_COLOR: Record<Element | "none", string> = { fire: "#ff7a3a", frost: "#7ad8ff", volt: "#c39bff", toxic: "#8cf05a", cash: "#ffd23a", none: "#f2e6c8" };
+export const ELEMENT_NAME: Record<Element, string> = { fire: "FIRE", frost: "FROST", volt: "VOLT", toxic: "TOXIC", cash: "CASH" };
 
 // ---------------------------------------------------------------- skills
 export type SkillId =

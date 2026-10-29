@@ -44,10 +44,12 @@ export type Kit = {
 };
 // What a skill sees each tick. `px, py` is the player's chest; `st` the run stats (haste, area, duration, multi...).
 export type Ctx = { run: Run; s: OwnedSkill; def: SkillDef; dmg: number; evo: boolean; dt: number; px: number; py: number; st: Run["stats"] };
-export type StraySkill = Omit<SkillDef, "id" | "only" | "signature" | "fusion"> & { act: (k: Kit, c: Ctx) => void; sound?: string };
+// `fuse`: street packs only, the two skill ids this one is fused from (a fusion is never offered as a new skill).
+export type StraySkill = Omit<SkillDef, "id" | "only" | "signature" | "fusion"> & { act: (k: Kit, c: Ctx) => void; sound?: string; fuse?: [string, string] };
 export type Synth = { tone: (from: number, to: number, dur: number, vol: number, type?: OscillatorType, delay?: number) => void; hiss: (dur: number, vol: number, freq: number, delay?: number) => void };
 export type Pack = {
-  cls: ClassId;
+  // The Stray that owns these skills; a street pack (no cls) is open to everyone.
+  cls?: ClassId;
   skills: Record<string, StraySkill>;
   art: Record<string, (frame: number) => HTMLCanvasElement>;
   // icon index -> [sprite, x, y] placed on the 24 px icon tile. Each pack owns ten indexes (see strays/index).

@@ -428,6 +428,7 @@ export function elementIcon(el: Element): string {
   if (el === "fire") { p.ball(8, 9, 5, 6, "#ff7a3a", "#fff0a0", "#c8301a"); p.poly([[8, 0], [11, 6], [5, 6]], "#ffb04a"); }
   else if (el === "frost") { for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; p.line(8 - Math.cos(a) * 7, 8 - Math.sin(a) * 7, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, "#9ae8ff", 2); } p.disc(8, 8, 2, "#ffffff"); }
   else if (el === "volt") { p.poly([[10, 0], [3, 9], [7, 9], [5, 16], [13, 6], [9, 6], [12, 0]], "#c39bff"); }
+  else if (el === "cash") { p.ball(8, 8, 6.5, 6.5, "#ffd23a", "#fff3b0", "#b8801a"); p.disc(8, 8, 4, "#f0b028"); p.vline(8, 3, 11, "#7a4a10"); p.hline(6, 5, 4, "#7a4a10"); p.hline(6, 8, 4, "#7a4a10"); p.hline(6, 11, 4, "#7a4a10"); p.set(5, 6, "#7a4a10"); p.set(10, 9, "#7a4a10"); p.set(5, 4, "#ffffff"); }
   else { p.ball(8, 9, 6, 6, "#4ad87a", "#c8ff9a", "#1a8a3a"); p.disc(6, 8, 1, "#1a3a1a"); p.disc(10, 8, 1, "#1a3a1a"); p.hline(6, 12, 5, "#1a3a1a"); }
   return done(p, key);
 }
