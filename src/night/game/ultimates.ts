@@ -20,6 +20,10 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
 };
 
+// Ultimate levels (run.ultLevel, raised every second boss): +25% damage and +10% duration per level; at ULT_MAX it
+// evolves and fires a shorter encore right after the first cast.
+export const ULT_MAX = 5;
+
 // Bosses take a fraction so an ultimate is a burst, not a boss skip.
 const BOSS_SHARE = 0.25;
 function hit(run: Run, e: Enemy, mult: number, el: El, opts: Parameters<Run["dealDamage"]>[3] = {}) {
@@ -44,11 +48,12 @@ function shoot(run: Run, kind: Shot["kind"], x: number, y: number, a: number, sp
 
 export function startUltimate(run: Run) {
   const def = ULTIMATES[run.classId];
-  run.ultT = def.duration;
+  const up = run.ultLevel - 1;
+  run.ultT = def.duration * (1 + up * 0.1) * (run.ultEcho ? 0.6 : 1);
   run.ultAcc = 0;
   run.ultHit.clear();
   // Scales with the same curve as enemy health, so an ultimate always clears regular mobs.
-  run.ultBase = 26 * run.waveScale() * run.heat * (1 + run.level * 0.02);
+  run.ultBase = 26 * run.waveScale() * run.heat * (1 + run.level * 0.02) * (1 + up * 0.25);
   run.ultFlash = 1;
   run.hitStop = Math.max(run.hitStop, 0.3);
   run.shake = 1;
@@ -56,7 +61,7 @@ export function startUltimate(run: Run) {
   run.sound?.play("boss");
   run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.6, max: 0.6, color: def.color, size: 90, kind: "flash" });
   run.particles.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: def.color, size: 200, kind: "ring" });
-  run.onEvent("ult", def.name.toUpperCase(), run.classId);
+  run.onEvent("ult", run.ultEcho ? "ENCORE!" : run.ultLevel > 1 ? `${def.name.toUpperCase()} ${["", "II", "III", "IV", "MAX"][up]}` : def.name.toUpperCase(), run.classId);
   // A beat of slow motion as the cut-in slams in.
   run.hitStop = Math.max(run.hitStop, 0.12);
   run.shake = 1;

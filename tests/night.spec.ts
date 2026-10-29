@@ -77,6 +77,26 @@ for (const cls of ["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "b
   });
 }
 
+test("every second boss levels the ultimate, and the stronger ultimate replays exactly", async ({ page }) => {
+  const errors = await startRun(page, "cat");
+  await drive(page, 3);
+  type R = { phase: string; ultLevel: number; devSkipWave: (i: number) => void; devKillBoss: () => void; devGrantUlt: () => void; triggerUltimate: () => boolean };
+  for (const w of [4, 9]) {
+    await page.evaluate((w) => { const r = window.__night.run as unknown as R; r.phase = "play"; r.devSkipWave(w); r.devKillBoss(); }, w);
+    await expect(page.locator(".arcana-pick")).toBeVisible({ timeout: 8000 });
+    await page.keyboard.press("1");
+    await expect(page.locator(".arcana-pick")).toBeHidden();
+  }
+  expect(await page.evaluate(() => (window.__night.run as unknown as R).ultLevel)).toBe(2);
+  await expect(page.locator("#btn-ult span")).toHaveText("ULT II");
+  const fired = await page.evaluate(() => { const r = window.__night.run as unknown as R; if (r.phase === "paused") r.phase = "play"; r.devGrantUlt(); return r.triggerUltimate(); });
+  expect(fired).toBe(true);
+  await drive(page, 8);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("beating a boss offers an arcana that changes rules and replays exactly", async ({ page }) => {
   const errors = await startRun(page, "bear");
   await drive(page, 4);

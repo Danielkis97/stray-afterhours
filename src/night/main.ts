@@ -434,6 +434,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
   if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
+  if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
   if (kind === "nightevent") toast(`TONIGHT: ${text.toUpperCase()} · ${String(data).toUpperCase()}`, true);
@@ -567,7 +568,10 @@ function updateHud(now: number) {
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
   $("xp-text").textContent = run.level >= run.stats.levelCap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
   $("dash-cd").style.transform = `scaleY(${Math.max(0, run.dashCd / run.stats.dashCd)})`;
-  $("ult-cd").style.transform = `scaleY(${run.ultT > 0 ? run.ultT / ULTIMATES[run.classId].duration : 1 - run.ult})`;
+  $("ult-cd").style.transform = `scaleY(${run.ultT > 0 ? Math.min(1, run.ultT / ULTIMATES[run.classId].duration) : 1 - run.ult})`;
+  const ultTag = run.ultLevel > 1 ? `ULT ${["", "II", "III", "IV", "MAX"][run.ultLevel - 1]}` : "ULT";
+  const ultSpan = $("btn-ult").firstElementChild as HTMLElement;
+  if (ultSpan.textContent !== ultTag) ultSpan.textContent = ultTag;
   $("btn-ult").classList.toggle("ready", run.ult >= 1 && run.ultT <= 0);
   $("btn-ult").title = `${ULTIMATES[run.classId].name}: ${ULTIMATES[run.classId].blurb}`;
   $("combo").classList.toggle("hidden", run.combo < 10);

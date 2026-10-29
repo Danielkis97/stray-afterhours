@@ -12,7 +12,7 @@ import { rollItem, rollRarity, itemPower } from "./loot";
 import { impact, updateSkills } from "./skills";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
-import { startUltimate, updateUltimate } from "./ultimates";
+import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
 import { drawDeck, kitHasPassive } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
@@ -163,6 +163,10 @@ export class Run {
   // Ultimate: charge 0..1 from kills and boss damage; ultT counts down while it runs.
   ult = 0;
   ultT = 0;
+  // Owner 29.10.: every second boss upgrades the ultimate (levels 2-4); the fourth upgrade evolves it (ULT_MAX),
+  // and an evolved ultimate goes off a second time right after the first (ultEcho marks that encore).
+  ultLevel = 1;
+  ultEcho = false;
   ultAcc = 0;
   ultBase = 0;
   ultFlash = 0;
@@ -718,6 +722,11 @@ export class Run {
     }
     if (e.def.boss) {
       this.bossKills++;
+      if (this.bossKills % 2 === 0 && this.ultLevel < ULT_MAX) {
+        this.ultLevel++;
+        this.sound?.play("level");
+        this.onEvent("ultup", this.ultLevel >= ULT_MAX ? `${ULTIMATES[this.classId].name.toUpperCase()} EVOLVED: IT GOES OFF TWICE` : `${ULTIMATES[this.classId].name.toUpperCase()} LEVEL ${this.ultLevel}`, this.ultLevel);
+      }
       this.bossKinds.add(e.kind);
       this.drop("chest", e.x, e.y, 0);
       this.pickups[this.pickups.length - 1].rarity = "epic";
@@ -1237,7 +1246,10 @@ export class Run {
 
     this.rebuildHash();
     updateSkills(this, dt);
-    if (this.ultT > 0) { this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = ""; }
+    if (this.ultT > 0) {
+      this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = "";
+      if (this.ultT <= 0) { this.ultEcho = !this.ultEcho && this.ultLevel >= ULT_MAX; if (this.ultEcho) startUltimate(this); }
+    }
     if (this.classId === "dog") this.keepPets();
     if (this.allies.length) this.updateAllies(dt);
     for (const e of this.enemies) if (!e.dead) { this.srcMark(); this.src = e.kind; updateEnemy(this, e, dt); this.srcTag(e.kind); }
