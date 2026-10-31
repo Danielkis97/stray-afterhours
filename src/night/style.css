@@ -589,6 +589,8 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
 .ec-text { position: absolute; z-index: 3; left: calc(19px * var(--s)); width: calc(90px * var(--s)); top: calc(107px * var(--s)); height: calc(50px * var(--s)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5px * var(--s)); text-align: center; overflow: hidden; font-size: calc(5.4px * var(--s)); line-height: 1.32; color: #e4def2; }
 .ec-text p { margin: 0; }
+/* Long skill texts shrink so the element line and the evolve note always fit on the plate. */
+.ec-text p.mid { font-size: .88em; line-height: 1.25; } .ec-text p.long { font-size: .76em; line-height: 1.2; }
 .ec-text .el { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .1em; color: var(--muted); }
 .ec-text .el b { color: var(--gold); font-weight: 400; } .ec-text .el img { width: calc(6px * var(--s)); height: calc(6px * var(--s)); image-rendering: pixelated; }
 .ec-text .evo-note { font-family: var(--mono); font-size: calc(3.5px * var(--s)); color: var(--gold); opacity: .9; }

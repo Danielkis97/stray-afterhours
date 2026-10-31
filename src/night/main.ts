@@ -700,7 +700,7 @@ function openLevelUp() {
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
   const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }) =>
     epicCardHtml({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", hero: o.hero, foe: o.foe, title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
-      body: `${o.el ?? ""}<p>${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
+      body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   const cards = run.choices.map((c, i) => {
     if (c.type === "skill") {
       const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
