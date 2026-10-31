@@ -577,6 +577,36 @@ for (const [wave, kind] of [[9, "dogcatcher"], [14, "fatcat"], [19, "gatorking"]
   });
 }
 
+// Owner 29.10.: 16 own skills per Stray and 25 street skills. Every one of them fires at level 2 and evolved, all at
+// once per Stray (a stress test too), without page errors, and the run replays exactly.
+const skillIds = (page: Page, who: string) => page.evaluate(async (who) => {
+  // Loaded from the dev server inside the page, so the path is the server's, not the test's.
+  type Def = { id: string; signature?: string; only?: string[]; fusion?: unknown };
+  const path = "/src/night/data/content.ts";
+  const m = (await import(/* @vite-ignore */ path)) as { SKILLS: Record<string, Def> };
+  return Object.values(m.SKILLS).filter((d) => !d.signature && (who === "street" ? !d.only && !d.fusion : who === "fusion" ? !!d.fusion : d.only?.includes(who))).map((d) => d.id);
+}, who);
+for (const [cls, who] of [...["cat", "bear", "devil", "frog", "bunny", "robot", "alien", "bull", "zombie", "dragon", "human", "dog"].map((c) => [c, c]), ["cat", "street"], ["bear", "fusion"]] as const) {
+  test(`${who}: every skill fires at level 2 and evolved, and replays exactly`, async ({ page }) => {
+    const errors = await startRun(page, cls);
+    const ids = await skillIds(page, who);
+    expect(ids.length).toBeGreaterThanOrEqual(who === "fusion" ? 5 : who === "street" ? 25 : 15);
+    await drive(page, 2);
+    for (const level of [2, 6]) {
+      await page.evaluate(([ids, level]) => {
+        type R = { phase: string; hp: number; stats: { maxHp: number }; devSkipWave: (i: number) => void; devSetSkill: (id: string, n: number) => void };
+        const r = window.__night.run as unknown as R; r.phase = "play";
+        if (level === 2) r.devSkipWave(5);
+        for (const id of ids as string[]) r.devSetSkill(id, level as number);
+      }, [ids, level] as const);
+      await drive(page, 6);
+    }
+    const check = await page.evaluate(() => window.__night.replayCheck());
+    expect(check!.match, JSON.stringify(check)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
 // Owner 26.10.: every Stray has a passive nobody else can find; each one runs and replays exactly.
 for (const [cls, pid] of [["cat", "highnoon"], ["bear", "bushido"], ["bunny", "mademan"], ["devil", "hellblood"], ["frog", "bassboost"], ["robot", "spareparts"], ["human", "deathmark"], ["dog", "loyal"], ["bull", "seeingred"], ["zombie", "undying"], ["dragon", "hoard"], ["alien", "eventhorizon"]] as const) {
   test(`${cls}: own passive ${pid} runs and replays exactly`, async ({ page }) => {

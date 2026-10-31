@@ -12,11 +12,14 @@ import { devil } from "./devil";
 import { frog } from "./frog";
 import { bull } from "./bull";
 import { zombie } from "./zombie";
+import { dragon } from "./dragon";
+import { street2 } from "./street2";
 
-// All skill packs. Icon indexes (arcana end at 159): street (the CASH street skills, open to every Stray) 290-299,
+// All skill packs. Icon indexes (arcana end at 159): street2 (more street skills) 280-289, street (CASH street
+// skills; street packs are open to every Stray) 290-299,
 // cat 300-309, bear 310-319, devil 320-329, frog 330-339, bunny 340-349, robot 350-359, alien 360-369, bull 370-379,
 // zombie 380-389, dragon 390-399, human 400-409, dog 410-419.
-const PACKS = [street, cat, human, dog, bunny, robot, alien, bear, devil, frog, bull, zombie] as const;
+const PACKS = [street, street2, cat, human, dog, bunny, robot, alien, bear, devil, frog, bull, zombie, dragon] as const;
 
 type Skills = (typeof PACKS)[number]["skills"];
 type KeysOf<T> = T extends unknown ? keyof T : never;
