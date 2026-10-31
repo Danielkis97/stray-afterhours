@@ -623,3 +623,44 @@ for (const [cls, pid] of [["cat", "highnoon"], ["bear", "bushido"], ["bunny", "m
     expect(errors).toEqual([]);
   });
 }
+
+// Shared Undercity (server/undercity.mjs): two players in their own browsers see each other walk, chat and emote.
+test("two players meet in the shared Undercity, see each other move, chat and emote", async ({ browser }) => {
+  const path = "../server/undercity.mjs";
+  const { start } = (await import(/* @vite-ignore */ path)) as { start: (port: number) => { close: () => void } };
+  const wss = start(3149);
+  type Net = { state: string; count: number; others: Map<number, { name: string; x: number; y: number; say: { text: string } | null; emote: { e: string } | null }> };
+  const others = (p: Page) => p.evaluate(() => [...((window.__night as unknown as { hub: { net: Net } }).hub.net.others.values())].map((o) => ({ name: o.name, x: Math.round(o.x), y: Math.round(o.y), say: o.say?.text ?? null, emote: o.emote?.e ?? null })));
+  try {
+    const a = await browser.newPage(), b = await browser.newPage();
+    const errors: string[] = [];
+    for (const [p, name] of [[a, "Alpha"], [b, "Bravo"]] as const) {
+      p.on("pageerror", (e) => errors.push(e.message));
+      await p.goto("/night.html?undercity=ws://127.0.0.1:3149");
+      await expect(p.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+      await p.fill("#cr-name", name);
+      await p.click("#cr-save");
+      await expect(p.locator("#hub-net")).toHaveText(/ONLINE · TOWN 1/, { timeout: 10_000 });
+    }
+    await expect(a.locator("#hub-net")).toHaveText(/2 HERE/, { timeout: 5_000 });
+    await expect.poll(() => others(b).then((o) => o.map((x) => x.name))).toEqual(["Alpha"]);
+    // Alpha walks right for a moment; Bravo sees Alpha arrive further right.
+    const before = (await others(b))[0].x;
+    await a.evaluate(() => { window.__night.input.stick.x = 1; });
+    await a.waitForTimeout(800);
+    await a.evaluate(() => { window.__night.input.stick.x = 0; });
+    await expect.poll(async () => (await others(b))[0].x - before, { timeout: 5_000 }).toBeGreaterThan(30);
+    // Chat and an emote reach the other player.
+    await a.keyboard.press("Enter");
+    await a.fill("#hub-chat-in", "hello from alpha");
+    await a.keyboard.press("Enter");
+    await expect.poll(async () => (await others(b))[0].say).toBe("hello from alpha");
+    await a.click('#hub-emotes [data-e="heart"]');
+    await expect.poll(async () => (await others(b))[0].emote).toBe("heart");
+    // Leaving for a Night Shift takes you out of town for everyone else.
+    await a.click("#hub-portal");
+    await a.click("#start");
+    await expect.poll(() => others(b).then((o) => o.length), { timeout: 5_000 }).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { wss.close(); }
+});

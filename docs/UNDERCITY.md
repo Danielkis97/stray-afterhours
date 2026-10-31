@@ -25,5 +25,13 @@ The Undercity is the persistent town players walk through between expeditions. I
 - Side activities must be our own ideas. Owner decision (2026-10-23): no fishing, nothing that copies another game's modes.
 - The Depths: a second expedition mode behind its gate.
 - Rooftop Arena: PvP or score duels.
-- Shared presence: other real players in the same Undercity instance (M8 realtime server).
+- Shared presence (built 31.10., runs locally, needs hosting): see below.
 - Guild halls and a player trading post (M8, after legal review of anything with value).
+
+## Shared Undercity (31.10.)
+Everyone who walks into town joins a shared instance of up to 40 players; a full one opens the next. You see the others walk around with their own avatar and a white name tag (townsfolk keep the grey dot), can chat (Enter) and use six emotes. Leaving for a Night Shift takes you out of town for everyone else; coming back rejoins.
+
+- Server: `server/undercity.mjs` (Node, `ws`), `npm run undercity`. Env: `PORT` (3141), `ORIGINS` (allowed page origins, comma-separated), `CAP` (players per instance).
+- Client: `src/night/net/presence.ts`; the hub draws the others. The address comes from `VITE_UNDERCITY_URL` at build time; dev builds use `ws://127.0.0.1:3141` or `?undercity=ws://...`. Without an address (the private playtest today) the town stays local.
+- The server trusts nothing: names and chat are cleaned and capped, chat and emotes are rate limited, emotes come from a fixed list, too-fast moves are pulled back; clients clean every look before drawing it.
+- Not yet: hosting (Vercel cannot hold WebSockets; a small Node host such as Fly.io, Railway or a VPS), accounts (names are free text today), chat moderation and reporting, and server-side economy (M8).

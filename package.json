@@ -7,12 +7,14 @@
     "dev": "vite --host 127.0.0.1 --port 3140",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 3140",
-    "test": "playwright test"
+    "test": "playwright test",
+    "undercity": "node server/undercity.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
     "three": "0.186.1",
-    "viem": "2.57.7"
+    "viem": "2.57.7",
+    "ws": "8.21.0"
   },
   "devDependencies": {
     "typescript": "5.9.3",

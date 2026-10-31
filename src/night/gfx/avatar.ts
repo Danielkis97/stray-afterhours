@@ -262,6 +262,18 @@ export function randomAppearance(rand: () => number = Math.random): Appearance {
   for (const s of SLOT_ORDER) layers[s] = pick(LAYERS[s]).id;
   return { archetype: pick(ARCHETYPES).id, colors, layers };
 }
+// Another player's look as it came over the network: anything not on our own lists falls back to the default,
+// so a hand-made message can never make the painter draw something it does not know.
+export function sanitizeAppearance(v: unknown): Appearance {
+  const o = (v && typeof v === "object" ? v : {}) as { archetype?: unknown; colors?: Record<string, unknown>; layers?: Record<string, unknown> };
+  const d = DEFAULT_APPEARANCE;
+  const archetype = ARCHETYPES.some((a) => a.id === o.archetype) ? (o.archetype as Archetype) : d.archetype;
+  const colors = {} as Record<ColorKey, Color>;
+  for (const k of Object.keys(PALETTES) as ColorKey[]) { const c = o.colors?.[k]; colors[k] = PALETTES[k].includes(c as Color) ? (c as Color) : d.colors[k]; }
+  const layers = {} as Record<SlotKey, string>;
+  for (const k of SLOT_ORDER) { const l = o.layers?.[k]; layers[k] = LAYERS[k].some((x) => x.id === l) ? (l as string) : d.layers[k]; }
+  return { archetype, colors, layers };
+}
 // Six presets that recreate the original Strays.
 export const PRESETS: { name: string; a: Appearance }[] = [
   { name: "Alley Cat", a: DEFAULT_APPEARANCE },

@@ -11,7 +11,7 @@ import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
-import { Hub } from "./game/hub";
+import { Hub, emoteIcon } from "./game/hub";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
@@ -28,6 +28,7 @@ import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/obje
 import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
 import type { Item } from "./game/types";
+import { Presence } from "./net/presence";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -95,9 +96,11 @@ document.getElementById("app")!.innerHTML = `
   <div class="joystick" id="stick"><span id="knob"></span></div>
 </section>
 <section id="hubhud" class="hidden" aria-label="Undercity">
-  <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small>THE UNDERCITY · LOCAL</small></span></div>
+  <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small id="hub-net">THE UNDERCITY · LOCAL</small></span></div>
   <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
+  <div class="hub-social hidden" id="hub-social"><div class="hub-emotes" id="hub-emotes"></div><button class="btn" id="hub-chat-btn">Chat <kbd>Enter</kbd></button></div>
+  <form class="hub-chat frame hidden" id="hub-chat"><input id="hub-chat-in" maxlength="80" autocomplete="off" placeholder="Say something to everyone here..."/></form>
   <div class="hub-map frame"><canvas id="hub-map" width="180" height="132"></canvas><b id="hub-quarter"></b></div>
   <div class="hub-help">${TOUCH ? "Stick to walk · tap the prompt to use a station" : "<kbd>WASD</kbd> walk · <kbd>E</kbd> use station"}</div>
   <div class="joystick" id="hub-stick"><span id="hub-knob"></span></div>
@@ -237,6 +240,7 @@ function startRun() {
   sound.unlock();
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   scene = "run";
+  net?.pause();
   $("hubhud").classList.add("hidden");
   run = new Run(classId, equippedItems(profile), seed, heat);
   run.sound = sound;
@@ -307,6 +311,7 @@ function enterHub(arrive = false) {
   $("lobby").classList.add("hidden");
   $("hubhud").classList.remove("hidden");
   $("hub-name").textContent = ch.name;
+  joinTown();
   renderLockerBadge();
 }
 // Expedition prep: the class and loadout screen, opened from the portal.
@@ -950,7 +955,9 @@ $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = () => { if (scene !== "hub" || overlayMode || !hub) return; if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk(); };
 
 addEventListener("keydown", (e) => {
+  if ((e.target as HTMLElement)?.closest?.("input,textarea")) return;
   const k = e.key.toLowerCase();
+  if (k === "enter" && scene === "hub" && !overlayMode && net?.state === "online") { e.preventDefault(); openChat(); return; }
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
@@ -974,6 +981,48 @@ function replayCheck() {
   const keys = ["wave", "kills", "score", "level", "ticks"] as const;
   return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
 }
+
+// ---------------------------------------------------------------- shared Undercity (server/undercity.mjs)
+// The town server's address comes from the build (VITE_UNDERCITY_URL). Dev builds use a local server and accept
+// ?undercity=ws://... for tests. Without an address the town stays local, as before.
+const TOWN_URL = (import.meta.env.VITE_UNDERCITY_URL as string | undefined) ?? (import.meta.env.DEV ? new URLSearchParams(location.search).get("undercity") ?? "ws://127.0.0.1:3141" : "");
+let net: Presence | null = null;
+const KNOWN_EMOTES = ["wave", "heart", "laugh", "dance", "gg", "angry"];
+function joinTown() {
+  if (!hub || !TOWN_URL) return;
+  if (!net) {
+    const h = hub;
+    net = new Presence(TOWN_URL, () => ({ name: activeCharacter(profile)?.name ?? "Stray", look: h.look, x: h.x, y: h.y }));
+    net.onOwnChat = (text) => { if (hub) hub.mySay = { text, life: 6 }; };
+    net.onOwnEmote = (e) => { if (hub) hub.myEmote = { e, life: 2.5 }; };
+    hub.net = net;
+  }
+  net.connect();
+}
+let netShown = "";
+function renderNet() {
+  if (!net) return;
+  const text = net.state === "online" ? `ONLINE · TOWN ${net.inst} · ${net.count} HERE` : net.state === "connecting" ? "CONNECTING..." : net.state === "offline" ? "OFFLINE · SOLO TOWN" : "THE UNDERCITY · LOCAL";
+  const key = text + net.emotes.join();
+  if (key === netShown) return;
+  netShown = key;
+  $("hub-net").textContent = text;
+  $("hub-social").classList.toggle("hidden", net.state !== "online");
+  // Only emotes this build knows how to draw get a button.
+  $("hub-emotes").innerHTML = net.emotes.filter((e) => KNOWN_EMOTES.includes(e)).map((e) => `<button class="emote" data-e="${e}" title="${e}"><img src="${emoteIcon(e)}" alt="${e}"/></button>`).join("");
+  document.querySelectorAll<HTMLButtonElement>("#hub-emotes .emote").forEach((b) => { b.onclick = () => net?.emote(b.dataset.e ?? ""); });
+}
+function openChat() {
+  const f = $("hub-chat"), inp = $("hub-chat-in") as HTMLInputElement;
+  f.classList.remove("hidden");
+  inp.value = "";
+  inp.focus();
+}
+function closeChat() { $("hub-chat").classList.add("hidden"); ($("hub-chat-in") as HTMLInputElement).blur(); }
+$("hub-chat").addEventListener("submit", (e) => { e.preventDefault(); const t = ($("hub-chat-in") as HTMLInputElement).value.trim(); if (t) net?.chat(t); closeChat(); });
+$("hub-chat-in").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") closeChat(); });
+$("hub-chat-in").addEventListener("blur", () => setTimeout(closeChat, 0));
+$("hub-chat-btn").onclick = () => openChat();
 
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
@@ -1010,6 +1059,7 @@ function frame(now: number) {
     if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
     hub.draw(renderer, dt);
     drawHubMap(now);
+    renderNet();
     const pr = $("hub-prompt");
     pr.classList.toggle("hidden", !(hub.near || hub.nearNpc) || scene !== "hub");
     if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;

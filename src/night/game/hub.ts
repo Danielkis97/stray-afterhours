@@ -15,6 +15,7 @@ import { randomAppearance } from "../gfx/avatar";
 import { Rng } from "../core/rng";
 import { QUARTERS, HUB_X0, HUB_Y0 } from "../world/hub";
 import { TILE } from "../world/map";
+import type { Presence } from "../net/presence";
 
 // Townsfolk: NPC Strays that wander between walk points. They are scenery, never fake players.
 type Npc = { look: Appearance; name: string; role: TownRole; line: number; x: number; y: number; tx: number; ty: number; wait: number; t: number; flip: boolean; moving: boolean; barkCd: number; say: { text: string; life: number } | null };
@@ -22,7 +23,8 @@ type Npc = { look: Appearance; name: string; role: TownRole; line: number; x: nu
 type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number };
 type Drop = { x: number; y: number; v: number };
 
-// The Undercity, single-player for now: your avatar, the stations and the townsfolk.
+// The Undercity: your avatar, the stations, the townsfolk and, when the town server is reachable, the other real
+// players in your instance (net/presence).
 export class Hub {
   readonly map: CityMap;
   readonly stations: Station[];
@@ -123,8 +125,18 @@ export class Hub {
       if (n.barkCd <= 0 && Math.hypot(n.x - this.x, n.y - this.y) < 40) { n.say = { text: Math.random() < 0.5 ? n.role.lines[Math.floor(Math.random() * n.role.lines.length)] : BARKS[Math.floor(Math.random() * BARKS.length)], life: 3 }; n.barkCd = 16 + Math.random() * 10; }
     }
     for (const n of this.named) n.t += dt;
+    if (this.mySay && (this.mySay.life -= dt) <= 0) this.mySay = null;
+    if (this.myEmote && (this.myEmote.life -= dt) <= 0) this.myEmote = null;
+    if (this.net) {
+      if (this.net.fix) { this.x = this.net.fix.x; this.y = this.net.fix.y; this.net.fix = null; }
+      this.net.update(dt, this.x, this.y, this.flip, this.moving);
+    }
   }
   nearNpc: Npc | null = null;
+  // Shared town (owner 27.10.): other real players, plus your own chat line and emote as everyone sees them.
+  net: Presence | null = null;
+  mySay: { text: string; life: number } | null = null;
+  myEmote: { e: string; life: number } | null = null;
   // Talk to the nearest townsfolk: they work through their lines in order.
   talk() {
     const n = this.nearNpc;
@@ -326,13 +338,24 @@ export class Hub {
         c.restore();
       } });
     }
+    // Other players: their own avatars, a white name tag (townsfolk get a grey dot), a bounce while they dance.
+    for (const o of this.net?.others.values() ?? []) {
+      if (!r.onScreen(o.x, o.y, 40)) continue;
+      const a = avatarAtlas(o.look)[o.moving ? "side" : "front"], fr = o.moving ? a.run : a.idle;
+      const img = fr[Math.floor(o.t * (o.moving ? 10 : 4)) % fr.length], hop = o.emote?.e === "dance" ? Math.round(Math.abs(Math.sin(o.t * 10)) * 3) : 0;
+      list.push({ y: o.y, draw: () => {
+        c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(o.x), Y(o.y), 8, 3, 0, 0, Math.PI * 2); c.fill();
+        c.save(); c.translate(X(o.x), Y(o.y) - AV_FOOT - hop); if (o.flip && o.moving) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
+      } });
+    }
     const atlas = avatarAtlas(this.look)[this.view];
     const frames = this.moving ? atlas.run : atlas.idle;
     const img = frames[Math.floor(this.t * (this.moving ? 10 : 4)) % frames.length];
     list.push({ y: this.y, draw: () => {
       c.fillStyle = "#0b0c1688";
       c.beginPath(); c.ellipse(X(this.x), Y(this.y), 8, 3, 0, 0, Math.PI * 2); c.fill();
-      c.save(); c.translate(X(this.x), Y(this.y) - AV_FOOT); if (this.flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
+      const hop = this.myEmote?.e === "dance" ? Math.round(Math.abs(Math.sin(this.t * 10)) * 3) : 0;
+      c.save(); c.translate(X(this.x), Y(this.y) - AV_FOOT - hop); if (this.flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
     } });
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw();
@@ -405,6 +428,15 @@ export class Hub {
       if (Math.hypot(n.x - this.x, n.y - this.y) < 70) bubble(c, X(n.x), ty - 4, n.npc.lines[Math.floor(n.t / 5) % n.npc.lines.length]);
     }
     for (const n of this.npcs) if (n.say && r.onScreen(n.x, n.y, 40)) bubble(c, X(n.x), Y(n.y) - 44, n.say.text, Math.min(1, n.say.life * 2));
+    for (const o of this.net?.others.values() ?? []) {
+      if (!r.onScreen(o.x, o.y, 60)) continue;
+      const tag = o.name.toUpperCase(), w = tag.length * 4;
+      ctxText(c, tag, X(o.x) - w / 2 + 1, Y(o.y) - 45, "#16121f"); ctxText(c, tag, X(o.x) - w / 2, Y(o.y) - 46, "#ffffff");
+      if (o.emote) emote(c, X(o.x), Y(o.y) - 56, o.emote.e, o.emote.life, this.t);
+      if (o.say) bubble(c, X(o.x), Y(o.y) - (o.emote ? 66 : 50), o.say.text, Math.min(1, o.say.life * 2));
+    }
+    if (this.myEmote) emote(c, X(this.x), Y(this.y) - 50, this.myEmote.e, this.myEmote.life, this.t);
+    if (this.mySay) bubble(c, X(this.x), Y(this.y) - (this.myEmote ? 60 : 44), this.mySay.text, Math.min(1, this.mySay.life * 2));
     r.vignette();
     r.present();
     void dt;
@@ -432,6 +464,19 @@ function clockAmbient() {
   const h = new Date().getHours();
   return h >= 21 || h < 5 ? "#4a5288" : h < 8 || h >= 18 ? "#6a5a8e" : "#6e78a0";
 }
+// Emotes over a player's head, pixel-drawn: a waving hand, a beating heart, HAHA, music notes, GG, an anger mark.
+function emote(c: CanvasRenderingContext2D, x: number, y: number, e: string, life: number, t: number) {
+  c.globalAlpha = Math.min(1, life * 3);
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x + dx, y + dy, w, h); };
+  const word = (s: string, col: string) => { const w = s.length * 4; ctxText(c, s, x - w / 2 + 1, y - 2, "#16121f"); ctxText(c, s, x - w / 2, y - 3, col); };
+  if (e === "heart") { const k = Math.sin(t * 8) > 0 ? 1 : 0; px(-4 - k, -4, 3 + k, 3, "#ff4f7a"); px(1, -4, 3 + k, 3, "#ff4f7a"); px(-4 - k, -2, 8 + k * 2, 2, "#ff4f7a"); px(-3, 0, 6, 2, "#ff4f7a"); px(-1, 2, 2, 1, "#ff4f7a"); px(-3, -3, 1, 1, "#ffd0dc"); }
+  else if (e === "wave") { const k = Math.round(Math.sin(t * 12) * 2); px(-2 + k, -5, 5, 6, "#f0d8b0"); for (let i = 0; i < 4; i++) px(-2 + k + i, -8, 1, 3, "#f0d8b0"); px(3 + k, -3, 2, 1, "#f0d8b0"); }
+  else if (e === "laugh") word("HAHA", "#ffd25c");
+  else if (e === "gg") word("GG", "#8cf05a");
+  else if (e === "dance") { for (let i = 0; i < 2; i++) { const ph = (t * 0.8 + i * 0.5) % 1; c.globalAlpha = Math.min(1, life * 3) * (1 - ph); ctxText(c, "#", x - 6 + i * 8, y - Math.round(ph * 10), i ? "#5af0ff" : "#ff4fd8"); } }
+  else if (e === "angry") { px(-4, -5, 2, 3, "#ff3a3a"); px(2, -5, 2, 3, "#ff3a3a"); px(-4, 0, 2, 3, "#ff3a3a"); px(2, 0, 2, 3, "#ff3a3a"); }
+  c.globalAlpha = 1;
+}
 // A speech bubble with word-wrapped pixel text and a little tail.
 function bubble(c: CanvasRenderingContext2D, x: number, y: number, text: string, alpha = 1) {
   const words = text.toUpperCase().split(" "), lines: string[] = [];
@@ -445,4 +490,17 @@ function bubble(c: CanvasRenderingContext2D, x: number, y: number, text: string,
   c.fillStyle = "#f2ecdc"; c.fillRect(Math.round(x) - 2, by + h, 4, 2); c.fillRect(Math.round(x) - 1, by + h + 2, 2, 2);
   lines.forEach((l, i) => ctxText(c, l, bx + 4, by + 4 + i * 7, "#16121f"));
   c.globalAlpha = 1;
+}
+// The emote as a small pixel picture for the emote bar buttons.
+const emoteIcons = new Map<string, string>();
+export function emoteIcon(e: string): string {
+  let url = emoteIcons.get(e);
+  if (url) return url;
+  const cv = document.createElement("canvas");
+  cv.width = 20; cv.height = 16;
+  const c = cv.getContext("2d")!;
+  emote(c, 10, 10, e, 9, 0.2);
+  url = cv.toDataURL();
+  emoteIcons.set(e, url);
+  return url;
 }

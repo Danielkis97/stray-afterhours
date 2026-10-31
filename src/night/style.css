@@ -660,3 +660,14 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .bp-passive { display: grid; grid-template-columns: 24px auto auto 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
 .bp-passive img { width: 24px; height: 24px; image-rendering: pixelated; }
 .bp-passive b { color: #e4def2; font-weight: 600; } .bp-passive small { font-family: var(--mono); color: var(--gold); } .bp-passive.own b { color: #ffd25c; }
+
+/* Shared Undercity: emote bar and chat box (bottom centre, above the joystick on phones). */
+.hub-social { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
+.hub-emotes { display: flex; gap: 4px; }
+.hub-emotes .emote { width: 34px; height: 34px; border: 1px solid #3a3e5c; background: #161827cc; color: #f2ecdc; font: 14px var(--mono); cursor: pointer; border-radius: 4px; }
+.hub-emotes .emote:hover { border-color: var(--gold); }
+.hub-social .btn kbd { font-size: 10px; opacity: .7; }
+.hub-chat { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); width: min(420px, 90vw); padding: 6px; }
+.hub-chat input { width: 100%; box-sizing: border-box; font: 14px var(--mono); padding: 8px 10px; background: #0d0e18; color: #f2ecdc; border: 1px solid #3a3e5c; }
+@media (max-width: 700px) { .hub-social { bottom: auto; top: 112px; } .hub-social .btn kbd { display: none; } .hub-chat { bottom: auto; top: 156px; } }
+.hub-emotes .emote img { width: 30px; height: 24px; image-rendering: pixelated; }
