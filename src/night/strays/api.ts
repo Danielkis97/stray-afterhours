@@ -43,6 +43,7 @@ export type Kit = {
   memo: (s: OwnedSkill) => Map<number, number>;
 };
 // What a skill sees each tick. `px, py` is the player's chest; `st` the run stats (haste, area, duration, multi...).
+// Shot ticks also run once on the frame their life runs out, so an end-of-life effect checks `if (s.life > 0) return`.
 export type Ctx = { run: Run; s: OwnedSkill; def: SkillDef; dmg: number; evo: boolean; dt: number; px: number; py: number; st: Run["stats"] };
 // `fuse`: street packs only, the two skill ids this one is fused from (a fusion is never offered as a new skill).
 export type StraySkill = Omit<SkillDef, "id" | "only" | "signature" | "fusion"> & { act: (k: Kit, c: Ctx) => void; sound?: string; fuse?: [string, string] };

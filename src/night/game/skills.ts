@@ -273,8 +273,9 @@ function drag(run: Run, x: number, y: number, r: number, speed: number, dt: numb
   });
 }
 // A little word over the action ("HKK!", "CRASH!"); cosmetic, so plain Math.random decides how often.
+// The pixel font has no asterisk (it draws a cross), so "*beep*" style quips lose their stars.
 function quip(run: Run, x: number, y: number, text: string, color: string, p = 0.35) {
-  if (Math.random() < p && run.particles.length < 800) run.particles.push({ x, y, vx: 0, vy: -24, life: 0.8, max: 0.8, color, size: 1, kind: "text", text, big: true });
+  if (Math.random() < p && run.particles.length < 800) run.particles.push({ x, y, vx: 0, vy: -24, life: 0.8, max: 0.8, color, size: 1, kind: "text", text: text.split("*").join(""), big: true });
 }
 
 // Each Stray-only skill has its own sound when it goes off (owner 28.10.).

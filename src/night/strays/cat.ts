@@ -118,7 +118,7 @@ export const cat = {
               k.drag(run, b.x, b.y, 26 * st.area, 70, dt);
               // Loose fluff comes off as it rolls.
               if (Math.random() < dt * 14 && run.particles.length < 800) run.particles.push({ x: b.x, y: b.y + 3, vx: (Math.random() - 0.5) * 20, vy: -8, life: 0.5, max: 0.5, color: Math.random() < 0.5 ? "#ff9ac0" : "#e8508a", size: 1, kind: "spark" });
-              if (!c.evo || b.life > dt) return;
+              if (!c.evo || b.life > 0) return;
               // Cat's Cradle: the ball comes apart into a web.
               const wx = b.x, wy = b.y, R = 46 * st.area;
               k.impact(run, wx, wy - 4, 14, "blade", false, "#ff9ac0");
@@ -139,7 +139,7 @@ export const cat = {
               k.impact(run, e.x, e.y - e.r, 6, "blunt", false, "#ff9ac0");
             } });
         }
-        k.quip(run, run.px, run.py - 34, "*bat*", "#ff9ac0", 0.3);
+        k.quip(run, run.px, run.py - 34, "BAT!", "#ff9ac0", 0.3);
       } },
     catnip: { name: "Catnip", element: "toxic", cooldown: 5, damage: 5, icon: 301, sound: "sniff",
       describe: (n: number) => `Toss a bag of catnip. Enemies in the cloud get dizzy for ${(3 + n * 0.3).toFixed(1)}s: slowed, poisoned for ${lv(n, 5, 1.6)} per tick and taking 25% more damage from everything.`,
@@ -155,7 +155,7 @@ export const cat = {
           run.zones.push({ kind: "cloud", x, y, r: R, dps: b.damage, el: "toxic", t: 0, life, tick: 0, hostile: false, lv: s.level });
           k.impact(run, x, y - 4, 12, "toxic");
           run.burst(x, y - 6, "#8af07a", 12, 80, "shard");
-          k.quip(run, x, y - 26, "mrrrow~", "#8af07a", 0.7);
+          k.quip(run, x, y - 26, "mrrrow!", "#8af07a", 0.7);
           let beat = 0;
           k.junk(run, "", x, y, 0, 0, 0, null, { inert: true, ghost: true, life, tick: (_, dt) => {
             beat -= dt;
@@ -169,7 +169,7 @@ export const cat = {
               if (!e.def.boss && !e.def.structure) run.col.move(e, Math.sin(run.time * 7 + e.id) * 22 * dt, Math.cos(run.time * 5 + e.id) * 14 * dt, e.r * 0.6);
               if (pulse) {
                 run.dealDamage(e, c.dmg * 1.5, "toxic", { stun: 0.35, quiet: true });
-                if (Math.random() < 0.3) k.quip(run, e.x, e.y - e.r * 2 - 4, "~", "#ff9ac0", 1);
+                if (Math.random() < 0.3) k.quip(run, e.x, e.y - e.r * 2 - 4, "WHEE", "#ff9ac0", 1);
               }
             });
             if (pulse) run.burst(x + (Math.random() - 0.5) * R, y - 8, ["#ff5a7a", "#ffd25c", "#5ad8ff", "#c39bff"][Math.floor(Math.random() * 4)], 4, 60, "spark");
@@ -238,7 +238,7 @@ export const cat = {
         }
         if (c.evo) run.allies.push({ id: run.nextId++, kind: "rat", x: run.px, y: run.py + 10, r: 8, life, max: life, cd: 0.3, dmg: c.dmg * 3, boom: true, target: null, retarget: 0, face: 1, t: 0, art: "ratking", src: "giftmice" });
         run.burst(run.px, run.py, "#c8c4d4", 8, 60, "puff");
-        k.quip(run, run.px, run.py - 34, c.evo ? "ALL HAIL!" : "a gift~", "#e8e8f0", 0.8);
+        k.quip(run, run.px, run.py - 34, c.evo ? "ALL HAIL!" : "a gift!", "#e8e8f0", 0.8);
       } },
     milk: { name: "Spilled Milk", element: "frost", cooldown: 6, damage: 6, icon: 305, sound: "pour",
       describe: (n: number) => `Knock over a bottle of cold milk. The puddle slows enemies and chills them for ${lv(n, 6, 2)} per tick for ${(3.5 + n * 0.3).toFixed(1)}s. Standing in it, you lap it up and heal.`,
@@ -259,7 +259,7 @@ export const cat = {
             if (lap <= 0 && Math.hypot(run.px - x, run.py - y) < R) {
               lap = 1;
               run.heal((1 + s.level * 0.3) * (c.evo ? 3 : 1));
-              if (Math.random() < 0.3) k.quip(run, run.px, run.py - 34, "*lap lap*", "#f6f6fa", 1);
+              if (Math.random() < 0.3) k.quip(run, run.px, run.py - 34, "lap lap", "#f6f6fa", 1);
             }
             if (c.evo && freeze <= 0) {
               freeze = 2;
@@ -285,7 +285,7 @@ export const cat = {
             run.telegraphs.push({ x: tx, y: ty, r, t: 0, max: fuse, color: "#ff8a2a" });
             k.junk(run, art, tx, ty - 4, 1, 0, dmg, "fire", { inert: true, ghost: true, life: fuse, spin: 0, tick: (d) => {
               if (Math.random() < 0.5) run.particles.push({ x: d.x + 2, y: d.y - 9, vx: (Math.random() - 0.5) * 30, vy: -30, life: 0.25, max: 0.25, color: "#ffd25c", size: 1, kind: "spark" });
-              if (d.life > 0.02) return;
+              if (d.life > 0) return;
               k.blast(run, tx, ty, r, b.damage, "fire", { stun: 0.2 }, 200);
               k.impact(run, tx, ty - 4, r * 0.7, "fire", true);
               run.shake = Math.min(1, run.shake + 0.3);
@@ -299,7 +299,7 @@ export const cat = {
               const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4, d = R * 1.4 + Math.random() * 30;
               k.junk(run, "dynamite", t0.x, t0.y, 0, 0, c.dmg * 0.7, "fire", { sx: t0.x, sy: t0.y - 10, tx: t0.x + Math.cos(a) * d, ty: t0.y + Math.sin(a) * d * 0.7, flight: 0.45, life: 1.5, spin: 12,
                 land: (b) => { const fx = b.tx!, fy = b.ty!; run.telegraphs.push({ x: fx, y: fy, r: R * 0.7, t: 0, max: 0.4 + i * 0.08, color: "#ff8a2a" });
-                  k.junk(run, "dynamite", fx, fy - 4, 1, 0, b.damage, "fire", { inert: true, ghost: true, life: 0.4 + i * 0.08, spin: 0, tick: (d2) => { if (d2.life > 0.02) return; k.blast(run, fx, fy, R * 0.7, d2.damage, "fire", {}, 140); k.impact(run, fx, fy - 4, R * 0.5, "fire"); } }); } });
+                  k.junk(run, "dynamite", fx, fy - 4, 1, 0, b.damage, "fire", { inert: true, ghost: true, life: 0.4 + i * 0.08, spin: 0, tick: (d2) => { if (d2.life > 0) return; k.blast(run, fx, fy, R * 0.7, d2.damage, "fire", {}, 140); k.impact(run, fx, fy - 4, R * 0.5, "fire"); } }); } });
             }
           });
           return;
@@ -353,12 +353,12 @@ export const cat = {
               run.dealDamage(o, h.damage, null, { knock: 200, kx: dx / d, ky: dy / d, shieldPierce: 0.5 });
               k.impact(run, o.x, o.y - o.r, 8, "blunt");
             });
-            if (h.life > dt) return;
+            if (h.life > 0) return;
             // Let go: fling it outward and hurt it.
             const ux = Math.cos(ang + Math.PI / 2), uy = Math.sin(ang + Math.PI / 2);
             run.dealDamage(e, h.damage * 1.5, null, { knock: 420, kx: ux, ky: uy, stun: 0.6, shieldPierce: 0.5 });
             if (c.evo) k.junk(run, "", e.x, e.y, 0, 0, h.damage * 1.5, null, { inert: true, ghost: true, life: 0.35, tick: (z) => {
-              if (z.life > 0.02) return;
+              if (z.life > 0) return;
               k.blast(run, e.x, e.y, 36 * st.area, z.damage, null, { shieldPierce: 0.5 }, 160);
               k.impact(run, e.x, e.y - 4, 20, "blunt", true);
             } });

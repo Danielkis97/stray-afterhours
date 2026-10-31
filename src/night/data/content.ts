@@ -416,6 +416,12 @@ const BASE_SKILLS: Record<Exclude<SkillId, StraySkillId>, SkillDef> = {
     evo: { name: "Biohazard", text: "A spinning toxic vortex and a constant rain of sewer bombs." } },
 };
 export const SKILLS = { ...BASE_SKILLS, ...STRAY_DEFS } as Record<SkillId, SkillDef>;
+// Packs are written in parallel; a repeated id would silently replace a skill and a repeated name confuses players.
+if (import.meta.env.DEV) {
+  const seen = new Set<string>();
+  for (const id of Object.keys(STRAY_DEFS)) if (id in BASE_SKILLS) throw Error(`skill id ${id} is used twice`);
+  for (const d of Object.values(SKILLS)) { if (seen.has(d.name) && !d.fusion) throw Error(`skill name ${d.name} is used twice`); seen.add(d.name); }
+}
 // Ascension: the endgame form of each class signature skill, from a boss relic. One per run.
 export const ASCENSIONS: Record<ClassId, { name: string; text: string }> = {
   cat: { name: "Red Carpet", text: "Eight-way piercing flash volleys, and every fourth volley a blinding camera nova." },

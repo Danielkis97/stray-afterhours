@@ -2,11 +2,19 @@ import type { ClassId, SkillDef } from "../data/content";
 import type { Kit, Ctx, Pack, Synth } from "./api";
 import { cat } from "./cat";
 import { street } from "./street";
+import { human } from "./human";
+import { dog } from "./dog";
+import { bunny } from "./bunny";
+import { robot } from "./robot";
+import { alien } from "./alien";
+import { bear } from "./bear";
+import { devil } from "./devil";
+import { frog } from "./frog";
 
 // All skill packs. Icon indexes (arcana end at 159): street (the CASH street skills, open to every Stray) 290-299,
 // cat 300-309, bear 310-319, devil 320-329, frog 330-339, bunny 340-349, robot 350-359, alien 360-369, bull 370-379,
 // zombie 380-389, dragon 390-399, human 400-409, dog 410-419.
-const PACKS = [street, cat] as const;
+const PACKS = [street, cat, human, dog, bunny, robot, alien, bear, devil, frog] as const;
 
 type Skills = (typeof PACKS)[number]["skills"];
 type KeysOf<T> = T extends unknown ? keyof T : never;
@@ -20,6 +28,7 @@ export const STRAY_ICONS: Record<number, () => [HTMLCanvasElement, number, numbe
 export const STRAY_SOUNDS: Record<string, (a: Synth, r: number) => void> = {};
 for (const p of PACKS as readonly Pack[]) {
   for (const [id, sk] of Object.entries(p.skills)) {
+    if (id in STRAY_DEFS) throw Error(`skill id ${id} is in two packs`);
     const { act, sound, fuse, ...def } = sk as typeof sk & { sound?: string; fuse?: [string, string] };
     (STRAY_DEFS as Record<string, unknown>)[id] = { ...def, id, ...(p.cls ? { only: [p.cls] } : {}), ...(fuse ? { fusion: fuse } : {}) };
     STRAY_ACT[id] = act as (k: Kit, c: Ctx) => void;

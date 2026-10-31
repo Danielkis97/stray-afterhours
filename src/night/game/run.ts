@@ -1332,6 +1332,7 @@ export class Run {
         if (s.life <= 0) { this.shotBoom(s); continue; }
         if (s.flare && this.particles.length < 850) this.particles.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, vx: (Math.random() - 0.5) * 20, vy: -15, life: 0.3, max: 0.3, color: Math.random() < 0.4 ? "#ffffff" : s.flare, size: 2, kind: "ember" });
       }
+      // Ticks also run on the frame life runs out (once), so an end-of-life check is `if (s.life > 0) return`.
       if (s.tick) { s.tick(s, dt); if (s.life <= 0) continue; }
       if (s.kind === "pigeon") {
         // Pigeon Air Force: fly straight over the target, bob a little, and drop payloads while over the crowd.
