@@ -25,10 +25,11 @@ import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvage
 import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId } from "./data/content";
+import { classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
+import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -97,7 +98,7 @@ document.getElementById("app")!.innerHTML = `
 </section>
 <section id="hubhud" class="hidden" aria-label="Undercity">
   <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small id="hub-net">THE UNDERCITY · LOCAL</small></span></div>
-  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button></div>
+  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
   <div class="hub-social hidden" id="hub-social"><div class="hub-emotes" id="hub-emotes"></div><button class="btn" id="hub-chat-btn">Chat <kbd>Enter</kbd></button></div>
   <form class="hub-chat frame hidden" id="hub-chat"><input id="hub-chat-in" maxlength="80" autocomplete="off" placeholder="Say something to everyone here..."/></form>
@@ -127,6 +128,11 @@ let blessings: Blessing[] = [];
 let scene: "intro" | "hub" | "prep" | "run" = "intro";
 let hub: Hub | null = null;
 let freshUnlocks: ClassId[] = [];
+let freshSkills: SkillId[] = [];
+// Skill codex (data/codex). Dev builds with ?all open everything, like the Strays themselves.
+const skillsOpen = (_cls: ClassId) => (import.meta.env.DEV || import.meta.env.MODE === "bench") && new URLSearchParams(location.search).has("all");
+const lockedFor = (cls: ClassId) => lockedSkills(cls, classRecord(profile, cls as SpeciesId), skillsOpen(cls));
+const goalText = (g: { text: string; need: number; have: (r: ReturnType<typeof classRecord>) => number }, r: ReturnType<typeof classRecord>, cls: ClassId) => `${g.text} as ${CLASSES[cls].title} (${Math.min(g.have(r), g.need)}/${g.need})`;
 
 // ---------------------------------------------------------------- lobby
 function renderPicks() {
@@ -151,32 +157,36 @@ function renderClass() {
 // The character's whole arsenal as framed icons (owner 28.10.: "nicer and more detailed"): its own skills, the
 // street skills it can find, its passives; tap or hover one to read it in the box underneath.
 const EL_COL = (el: string | null) => (el ? ELEMENT_COLOR[el as keyof typeof ELEMENT_COLOR] : "#c8c0b0");
-function chip(kind: "skill" | "passive", id: string, extra = "") {
+function chip(kind: "skill" | "passive", id: string, extra = "", lock = "") {
   if (kind === "skill") {
     const d = SKILLS[id as keyof typeof SKILLS];
-    return `<button class="chip${extra}" style="--el:${EL_COL(d.element)}" data-tip="${esc(d.name)}|${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · evolves into ${esc(d.evo.name)}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/></button>`;
+    const kindText = lock ? `LOCKED · ${lock}` : `${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · evolves into ${esc(d.evo.name)}`;
+    return `<button class="chip${extra}${lock ? " locked" : ""}" style="--el:${EL_COL(d.element)}" data-tip="${esc(d.name)}|${esc(kindText)}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/>${lock ? "<i class=\"lock\"></i>" : ""}</button>`;
   }
   const d = PASSIVES[id as keyof typeof PASSIVES];
   return `<button class="chip passive${extra}" style="--el:${d.only ? "#ffd25c" : "#c8c0ff"}" data-tip="${esc(d.name)}|PASSIVE · up to level ${d.max}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/></button>`;
 }
 function arsenal(cls: ClassId) {
-  const own = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => SKILLS[id].only?.includes(cls));
+  const rec = classRecord(profile, cls as SpeciesId), own = ownSkills(cls).filter((s) => !SKILLS[s.id].signature);
+  const open = own.filter((s) => skillsOpen(cls) || goalDone(s.goal, rec)).length;
   const mine = (Object.keys(PASSIVES) as (keyof typeof PASSIVES)[]).filter((id) => PASSIVES[id].only === cls);
   const street = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => !SKILLS[id].only && !SKILLS[id].signature && !SKILLS[id].fusion);
   const row = (label: string, n: number, html: string) => `<div class="ars-row"><span class="ars-label">${label}<i>${n}</i></span><div class="ars-icons">${html}</div></div>`;
   return `<div class="arsenal">
-    ${row("Own skills", own.length, own.map((id) => chip("skill", id, " own")).join(""))}
+    ${row("Own skills", own.length, own.map((s) => chip("skill", s.id, " own", skillsOpen(cls) || goalDone(s.goal, rec) ? "" : goalText(s.goal!, rec, cls))).join(""))}
+    <div class="ars-deck">${open} of ${own.length} own skills unlocked. The rest open up by playing this Stray: see the Codex.</div>
     ${row("Street skills", street.length + 1, street.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
     <div class="ars-deck">Every run deals a hand of ${DECK_OWN} own and ${DECK_STREET} street skills, always with your fusion pair.</div>
     ${row("Passives", mine.length + KITS[cls].passives.length, mine.map((id) => chip("passive", id, " own")).join("") + KITS[cls].passives.map((id) => chip("passive", id)).join(""))}
     <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>Tap an icon to read it.</span></div>
   </div>`;
 }
-function wireArsenal() {
-  const tip = document.getElementById("ars-tip");
+// The prep panel and the codex each have their own tip box (both can be in the page at once).
+function wireArsenal(tipId = "ars-tip", scope = ".arsenal") {
+  const tip = document.getElementById(tipId);
   if (!tip) return;
-  document.querySelectorAll<HTMLElement>(".arsenal .chip").forEach((b) => {
-    const show = () => { const [n, k, d] = (b.dataset.tip ?? "").split("|"); tip.innerHTML = `<b>${n}</b><small>${k}</small><span>${d}</span>`; document.querySelectorAll(".arsenal .chip.on").forEach((x) => x.classList.remove("on")); b.classList.add("on"); };
+  document.querySelectorAll<HTMLElement>(`${scope} .chip`).forEach((b) => {
+    const show = () => { const [n, k, d] = (b.dataset.tip ?? "").split("|"); tip.innerHTML = `<b>${n}</b><small>${k}</small><span>${d}</span>`; document.querySelectorAll(`${scope} .chip.on`).forEach((x) => x.classList.remove("on")); b.classList.add("on"); };
     b.onmouseenter = show; b.onfocus = show; b.onclick = show;
   });
 }
@@ -242,7 +252,7 @@ function startRun() {
   scene = "run";
   net?.pause();
   $("hubhud").classList.add("hidden");
-  run = new Run(classId, equippedItems(profile), seed, heat);
+  run = new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId));
   run.sound = sound;
   run.onEvent = onEvent;
   view = new RunView(run, renderer);
@@ -282,7 +292,9 @@ function endRun() {
   profile.bestWave = Math.max(profile.bestWave, run.wave + 1);
   profile.kills += run.kills;
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
-  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds);
+  const before = lockedFor(run.classId);
+  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds, run.kills, run.evos);
+  freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
   saveProfile(profile);
   return { secured, pay, carried };
@@ -802,6 +814,7 @@ function openEnd() {
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${died ? caughtBy(r) : ""}${damageMeter(r)}
+    ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -882,6 +895,23 @@ function openCharacter(first = false) {
     onClose: closeOverlay,
   });
 }
+// The skill codex: every Stray's 15 own skills, what is open, and what the next one asks for.
+function openCodex(focus: ClassId = classId) {
+  const rows = CLASS_IDS.map((cls) => {
+    const rec = classRecord(profile, cls as SpeciesId), own = ownSkills(cls).filter((s) => !SKILLS[s.id].signature);
+    const isOpen = (s: (typeof own)[number]) => skillsOpen(cls) || goalDone(s.goal, rec);
+    const next = own.find((s) => !isOpen(s));
+    return `<div class="codex-row${cls === focus ? " focus" : ""}"><div class="codex-who"><img src="${icon(SKILLS[CLASSES[cls].start].icon)}" alt=""/><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
+      <div class="ars-icons">${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
+      <div class="codex-next">${next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
+  }).join("");
+  overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER STRAY</div><h2>Every Stray, every skill.</h2>
+    <div class="codex-list">${rows}</div>
+    <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Stray.</span></div>
+    <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  wireArsenal("codex-tip", ".codex");
+}
 function openHelp() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
     <div class="cards">
@@ -929,6 +959,7 @@ $("hub-portal").onclick = enterPrep;
 $("hub-locker").onclick = () => openStash();
 function renderLockerBadge() { $("hub-locker").textContent = profile.unseen ? `Locker (${profile.unseen} new)` : "Locker"; }
 $("hub-mirror").onclick = () => openCharacter(false);
+$("hub-codex").onclick = () => openCodex();
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
@@ -977,7 +1008,7 @@ function replayCheck() {
   const rep = Run.replay(run.classId, run.startGear, run.seed, run.heat, live.log, {
     openShrine: (r) => { shrineChoices = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
-  }).result("in_progress");
+  }, run.locked).result("in_progress");
   const keys = ["wave", "kills", "score", "level", "ticks"] as const;
   return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
 }

@@ -664,3 +664,36 @@ test("two players meet in the shared Undercity, see each other move, chat and em
     expect(errors).toEqual([]);
   } finally { wss.close(); }
 });
+
+// Owner 31.10.: a Stray starts with 7 own finds; the 8 newer ones unlock by playing it, shown in the Codex.
+test("skill codex: new own skills start locked, stay out of the deck, and the first opens after a run", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/night.html?undercity=");
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 15_000 });
+  await page.click("#cr-save");
+  await page.click("#hub-codex");
+  await expect(page.locator(".codex-row.focus small")).toHaveText("7/15");
+  await expect(page.locator(".codex-row.focus .codex-next")).toContainText("FINISH A NIGHT SHIFT");
+  await page.click("#close");
+  await page.click("#hub-portal");
+  await page.click('[data-sp="cat"]');
+  await page.click("#start");
+  await expect(page.locator("#hud")).toBeVisible();
+  const deck = await page.evaluate(() => { const r = window.__night.run as unknown as { locked: string[]; deck: Set<string> }; return { locked: [...r.locked], deck: [...r.deck] }; });
+  expect(deck.locked).toHaveLength(8);
+  expect(deck.locked).toContain("yarnball");
+  expect(deck.deck.filter((id) => deck.locked.includes(id))).toEqual([]);
+  await drive(page, 3);
+  const check = await page.evaluate(() => window.__night.replayCheck());
+  expect(check!.match, JSON.stringify(check)).toBe(true);
+  // Quit the run: one finished Night Shift opens Ball of Yarn.
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string }; r.phase = "play"; });
+  await page.keyboard.press("Escape");
+  await page.click("#quit");
+  await expect(page.locator(".unlocked-banner.skill")).toContainText("BALL OF YARN");
+  await page.click("#home");
+  await page.click("#hub-codex");
+  await expect(page.locator(".codex-row.focus small")).toHaveText("8/15");
+  expect(errors).toEqual([]);
+});

@@ -35,10 +35,11 @@ export const kitHasPassive = (c: ClassId, id: PassiveId) => PASSIVES[id].only ? 
 // Its own random stream off the seed, so drawing it does not shift the run's main stream.
 export const DECK_OWN = 8;
 export const DECK_STREET = 6;
-export function drawDeck(c: ClassId, seed: number): SkillId[] {
+// `locked`: own skills the player has not unlocked yet (data/codex); they never enter the deck.
+export function drawDeck(c: ClassId, seed: number, locked: readonly SkillId[] = []): SkillId[] {
   const rng = new Rng((seed ^ 0x6dec4) >>> 0);
   const ids = Object.keys(SKILLS) as SkillId[];
-  const own = rng.shuffle(ids.filter((id) => SKILLS[id].only?.includes(c) && !SKILLS[id].signature)).slice(0, DECK_OWN);
+  const own = rng.shuffle(ids.filter((id) => SKILLS[id].only?.includes(c) && !SKILLS[id].signature && !locked.includes(id))).slice(0, DECK_OWN);
   const street = ids.filter((id) => !SKILLS[id].only && !SKILLS[id].signature && !SKILLS[id].fusion);
   const hand: SkillId[] = [...(SKILLS[KITS[c].fusion].fusion ?? [])];
   for (const el of rng.shuffle([...ELEMENTS])) if (!hand.some((id) => SKILLS[id].element === el)) hand.push(rng.pick(street.filter((id) => SKILLS[id].element === el)));

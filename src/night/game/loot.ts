@@ -84,10 +84,14 @@ export type Profile = {
   materials?: Mats; // crafting materials in the bank
   perClass?: Partial<Record<Species, ClassRecord>>; // records per playable Stray, for the unlock chain
 };
-export type ClassRecord = { bestWave: number; best: number; bosses: string[] };
+// runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
+export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
-export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>) {
+export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0) {
   const r = { ...classRecord(p, s) };
+  r.runs = (r.runs ?? 0) + 1;
+  r.kills = (r.kills ?? 0) + kills;
+  r.bestEvos = Math.max(r.bestEvos ?? 0, evos);
   r.bestWave = Math.max(r.bestWave, wave);
   r.best = Math.max(r.best, score);
   r.bosses = [...new Set([...r.bosses, ...bosses])];

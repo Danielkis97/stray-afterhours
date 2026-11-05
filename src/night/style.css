@@ -589,6 +589,19 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
 .ec-text { position: absolute; z-index: 3; left: calc(19px * var(--s)); width: calc(90px * var(--s)); top: calc(107px * var(--s)); height: calc(50px * var(--s)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5px * var(--s)); text-align: center; overflow: hidden; font-size: calc(5.4px * var(--s)); line-height: 1.32; color: #e4def2; }
 .ec-text p { margin: 0; }
+/* Skill codex and locked skill chips. */
+.chip.locked img { filter: grayscale(1) brightness(.45); }
+.chip.locked .lock { position: absolute; right: -4px; bottom: -4px; width: 11px; height: 12px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12' shape-rendering='crispEdges'><path fill='%2316121f' d='M2 0h7v1h1v4h1v7H0V5h1V1h1z'/><path fill='%23ffd25c' d='M3 1h5v1h1v3H8V2H3v3H2V2h1zM1 5h9v6H1z'/><path fill='%23fff3b0' d='M1 5h9v1H1z'/><path fill='%237a4a10' d='M5 7h1v3H5z'/></svg>") center / contain no-repeat; image-rendering: pixelated; }
+.codex .ars-tip { margin-top: 8px; }
+.codex { max-width: 900px; width: min(900px, 94vw); }
+.codex-list { display: grid; gap: 6px; max-height: 58vh; overflow: auto; padding-right: 6px; }
+.codex-row { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; align-items: center; padding: 6px 8px; background: #11131f; border: 1px solid #23263a; }
+.codex-row.focus { border-color: var(--gold); }
+.codex-who { display: flex; gap: 8px; align-items: center; } .codex-who img { width: 24px; height: 24px; image-rendering: pixelated; }
+.codex-who b { font-family: var(--display); font-size: 16px; } .codex-who small { font-family: var(--mono); font-size: 10px; color: var(--gold); margin-left: auto; }
+.codex-next { grid-column: 2; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+.unlocked-banner.skill { font-size: 20px; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; } .unlocked-banner.skill img { width: 24px; height: 24px; image-rendering: pixelated; }
+@media (max-width: 700px) { .codex-row { grid-template-columns: 1fr; } .codex-next { grid-column: 1; } }
 /* Long skill texts shrink so the element line and the evolve note always fit on the plate. */
 .ec-text p.mid { font-size: .88em; line-height: 1.25; } .ec-text p.long { font-size: .76em; line-height: 1.2; }
 .ec-text .el { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .1em; color: var(--muted); }

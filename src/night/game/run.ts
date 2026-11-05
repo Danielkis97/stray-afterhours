@@ -222,7 +222,10 @@ export class Run {
   private head = new Int32Array(HW * HW).fill(-1);
   private next = new Int32Array(4096);
 
-  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1) {
+  // Own skills not unlocked yet (data/codex). Part of the run's setup, so a replay passes the same list.
+  readonly locked: readonly SkillId[];
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = []) {
+    this.locked = locked;
     this.seed = seed;
     this.rng = new Rng(seed);
     this.map = generateCity(seed);
@@ -230,7 +233,7 @@ export class Run {
     this.flow = new FlowField(this.map);
     this.classId = classId;
     this.cls = CLASSES[classId];
-    this.deck = new Set(drawDeck(classId, seed));
+    this.deck = new Set(drawDeck(classId, seed, locked));
     this.gear = { ...gear };
     this.startGear = { ...gear };
     this.heat = heat;
@@ -1870,8 +1873,8 @@ export class Run {
     return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
-  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }): Run {
-    const r = new Run(classId, gear, seed, heat);
+  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = []): Run {
+    const r = new Run(classId, gear, seed, heat, locked);
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;
