@@ -3,7 +3,9 @@ import { propSprite } from "../gfx/props";
 import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, type SpAnim, type SpeciesId } from "../gfx/species";
-import { foeSprite } from "../gfx/enemies";
+import { foeSprite, type FoeSprite } from "../gfx/enemies";
+import { BOSSES } from "./bossdefs";
+import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
@@ -677,6 +679,7 @@ export class RunView {
     }
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw();
+    this.playerXray();
 
     // Projectiles and orbiters above the world.
     for (const s of run.shots) {
@@ -928,6 +931,14 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
+    // Every boss lights its surroundings in its own colour, brighter while it winds up (review 11.11.).
+    // A posed boss carries its own painted light, so it stands in a neutral warm one (its colours stay true) and only
+    // the street round its feet takes the boss colour.
+    for (const e of run.enemies) if (e.boss && e.spawn <= 0) {
+      const col = e.boss.phase > 0 && !e.tell ? "#ff5a3a" : this.bossCol(e);
+      if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9 }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3 }); }
+      else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6 });
+    }
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius();
       for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
@@ -1159,35 +1170,56 @@ export class RunView {
     c.globalAlpha = 1;
 
     // HP bars, shields and floating numbers: always readable on top.
+    const crowded = run.enemies.length > 60;
     for (const e of run.enemies) {
       if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0 || (e.kind === "mimic" && e.state === 0) || (e.kind === "gator" && e.state === 1)) continue;
       if (e.kind === "ghostcat" && Math.hypot(e.x - run.px, e.y - run.py) > 110) continue;
       const s = foeSprite(e.kind, e.elite);
       const top = Y(e.y - s.ay - (e.def.flying ? 14 : 0)) + 4;
       const recent = run.time - e.numT < 2.2;
+      // Review 11.11.: in a crowd every rat carried a bar and the bars hid the fight. Above 60 enemies only elites,
+      // structures and shields keep theirs; a shield still shows which element breaks it.
+      const plain = !e.elite && !e.def.structure;
+      if (crowded && plain && !e.shield) continue;
       if ((e.hp < e.max && recent) || (e.shield && (recent || e.shield.hp < e.shield.max)) || e.def.structure || (e.elite && e.hp < e.max)) {
         const w = e.def.structure ? 28 : Math.max(12, Math.min(26, e.r * 2.2));
-        c.fillStyle = "#16121f";
-        c.fillRect(X(e.x) - w / 2 - 1, top - 1, w + 2, 4);
-        c.fillStyle = "#4a1a24";
-        c.fillRect(X(e.x) - w / 2, top, w, 2);
-        c.fillStyle = e.elite ? "#ffb84a" : e.def.structure ? "#ff8a5a" : "#e84a5a";
-        c.fillRect(X(e.x) - w / 2, top, Math.max(0, Math.round(w * (e.hp / e.max))), 2);
+        if (!(crowded && plain)) {
+          c.fillStyle = "#16121f";
+          c.fillRect(X(e.x) - w / 2 - 1, top - 1, w + 2, 4);
+          c.fillStyle = "#4a1a24";
+          c.fillRect(X(e.x) - w / 2, top, w, 2);
+          c.fillStyle = e.elite ? "#ffb84a" : e.def.structure ? "#ff8a5a" : "#e84a5a";
+          c.fillRect(X(e.x) - w / 2, top, Math.max(0, Math.round(w * (e.hp / e.max))), 2);
+        }
         if (e.shield) {
           c.fillStyle = ELEMENT_COLOR[e.shield.el];
           c.fillRect(X(e.x) - w / 2, top - 3, Math.max(0, Math.round(w * (e.shield.hp / e.shield.max))), 2);
         }
       }
     }
-    for (const p of run.particles) {
-      if (p.kind !== "text" || !r.onScreen(p.x, p.y, 30)) continue;
+    // Review 11.11.: in a crowd the numbers piled into one unreadable block over the fight. Each number now claims
+    // its box: crits and callouts first, then the freshest plain hits; a plain number that would cover another is
+    // left out, a crit moves up a line instead. Drawing only, the simulation is untouched.
+    const texts = this.texts; texts.length = 0;
+    for (const p of run.particles) if (p.kind === "text" && r.onScreen(p.x, p.y, 30)) texts.push(p);
+    texts.sort((p, q) => (q.big ? 1 : 0) - (p.big ? 1 : 0) || q.life / q.max - p.life / p.max);
+    const boxes = this.textBoxes; let nb = 0;
+    for (const p of texts) {
       const a = Math.min(1, (p.life / p.max) * 2.5), age = p.max - p.life;
       // Crits pop in at triple size and settle to double.
       const s = p.big ? (age < 0.07 ? 3 : 2) : 1;
-      const w = p.text!.length * 4 * s;
+      const w = p.text!.length * 4 * s, h = 6 * s;
+      const x0 = X(p.x) - w / 2; let y0 = Y(p.y), free = false;
+      for (let tries = p.big ? 3 : 1; tries > 0 && !free; tries--) {
+        free = true;
+        for (let i = 0; i < nb; i += 4) if (x0 < boxes[i + 2] && x0 + w > boxes[i] && y0 < boxes[i + 3] && y0 + h > boxes[i + 1]) { free = false; break; }
+        if (!free) y0 -= h + 1;
+      }
+      if (!free) continue;
+      boxes[nb++] = x0 - 1; boxes[nb++] = y0 - 1; boxes[nb++] = x0 + w + 1; boxes[nb++] = y0 + h + 1;
       c.globalAlpha = a;
-      ctxText(c, p.text!, X(p.x) - w / 2 + s, Y(p.y) + s, "#16121f", s);
-      ctxText(c, p.text!, X(p.x) - w / 2, Y(p.y), p.color, s);
+      ctxText(c, p.text!, x0 + s, y0 + s, "#16121f", s);
+      ctxText(c, p.text!, x0, y0, p.color, s);
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
@@ -1221,7 +1253,7 @@ export class RunView {
     if (run.arena && run.phase === "play") {
       const a = run.arena, rr = run.arenaRadius(), dx = run.px - a.x, dy = run.py - a.y, dist = Math.hypot(dx, dy) || 1;
       const gap = rr - dist;
-      if (gap < 150) {
+      if (gap < 150 && dist > 1) {
         const ux = dx / dist, uy = dy / dist, cx = r.w / 2, cy = r.h / 2;
         // Where a ray from the screen centre toward the rim leaves the screen.
         const tx = ux ? (ux > 0 ? r.w - cx : -cx) / ux : Infinity, ty = uy ? (uy > 0 ? r.h - cy : -cy) / uy : Infinity, t = Math.min(tx, ty);
@@ -1367,6 +1399,10 @@ export class RunView {
 
   // Dash afterimages: the frame the player had, as a silhouette in the class colour, fading out behind them.
   private trail: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }[] = [];
+  private texts: Run["particles"] = [];
+  private textBoxes: number[] = [];
+  // The player's last drawn frame, for the see-through silhouette when the crowd stands in front.
+  private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
   private trailT = 0;
   private stepK = -1;
   private drawPlayer(dt: number) {
@@ -1394,6 +1430,8 @@ export class RunView {
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
+    // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
+    if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, TRAIL[run.classId] ?? "#ffffff"); c.globalAlpha = 1; }
     const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     this.trailT -= dt;
     if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.03; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
@@ -1419,6 +1457,147 @@ export class RunView {
     c.drawImage(img, -img.width / 2, 0); // the death frames are wider than the rest
     c.restore();
     c.globalAlpha = 1;
+    this.pImg = img; this.pX = x; this.pY = y - FOOT_Y; this.pDir = dir < 0 ? -1 : 1;
+  }
+  // Enemies standing in front of the player cover it: with three or more there, the player shows through them as a
+  // silhouette in the class colour, so the eye finds it again at once.
+  private playerXray() {
+    const { run, r } = this, img = this.pImg;
+    if (!img || !this.showPlayer || run.phase !== "play") return;
+    let n = 0;
+    for (const e of run.enemies) { if (e.def.structure || e.spawn > 0) continue; const dx = e.x - run.px, dy = e.y - run.py; if (dy > -2 && dy < 34 && dx > -20 && dx < 20 && ++n >= 3) break; }
+    if (n < 3) return;
+    const c = r.ctx, ghost = tinted(img, TRAIL[run.classId] ?? "#ffffff");
+    c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
+    c.globalAlpha = 0.5; c.drawImage(ghost, -ghost.width / 2, 0); c.restore(); c.globalAlpha = 1;
+  }
+
+  // ---- Boss presentation (review 11.11., owner: the bosses should look alive and their attacks should read).
+  // Drawing only: everything here derives from the boss's state and the clock, nothing feeds back into the simulation.
+  private bossView = new Map<number, { tell: boolean; t0: number; rel: number; st: number; ts: number; prev: number; ghosts: { x: number; y: number; t: number; face: number }[]; gt: number }>();
+  private bv(e: Enemy) {
+    let v = this.bossView.get(e.id);
+    if (!v) { if (this.bossView.size > 8) this.bossView.clear(); this.bossView.set(e.id, (v = { tell: false, t0: 0, rel: -9, st: e.state, ts: this.run.time, prev: 0, ghosts: [], gt: 0 })); }
+    const now = this.run.time;
+    if (e.tell && !v.tell) v.t0 = now;
+    if (!e.tell && v.tell) v.rel = now;
+    if (e.state !== v.st) { v.prev = v.st; v.st = e.state; v.ts = now; }
+    v.tell = e.tell;
+    return v;
+  }
+  private bossCol(e: Enemy) { return BOSSES[e.kind]?.color ?? "#ffd25c"; }
+  // 0..1 through the windup, and 1..0 in the quarter second after the attack leaves.
+  private bossBeat(e: Enemy) {
+    const v = this.bv(e), now = this.run.time;
+    return { v, wind: e.tell ? Math.min(1, (now - v.t0) / 0.7) : 0, rel: Math.max(0, 1 - (now - v.rel) / 0.24), shift: e.state === 9 };
+  }
+  // A posed boss (gfx/bossrig): the animation its state calls for. Windup, release and the rush of the move it
+  // picked, the phase change, otherwise its walk. Runs on the simulation clock, so it stands still when the game does.
+  private bossFrame(e: Enemy, rig: BossRig) {
+    const v = this.bv(e), now = this.run.time, mv = e.boss!.v ?? 0, dt = now - v.ts;
+    let a = "idle", t = now;
+    if (e.state === 9 && rig.has("shift")) { a = "shift"; t = dt; }
+    else if (rig.scheme === "states") {
+      // The Rat King's own state machine: 1 throw, 2 slams, 3 belly flop; each lets go straight back into state 0.
+      const after = ["", "relA", "relB", "land"][v.prev] ?? "";
+      if (e.state === 1) { a = "windA"; t = dt; }
+      else if (e.state === 2) { a = "windB"; t = dt; }
+      else if (e.state === 3) { a = (e.boss!.z ?? 0) > 0 ? "air" : "crouch"; t = dt; }
+      else if (e.state === 0 && after && !rig.at(after, dt).done) { a = after; t = dt; }
+      else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
+      else if (e.freeze > 0) t = 0;
+    }
+    else if (e.state === 1 && rig.has("wind" + mv)) { a = "wind" + mv; t = dt; }
+    else if (e.state === 3 && rig.has("go" + mv)) { a = "go" + mv; t = dt; }
+    else if (e.state === 2 && rig.has("rel" + mv) && !rig.at("rel" + mv, dt).done) { a = "rel" + mv; t = dt; }
+    else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
+    else if (e.freeze > 0) t = 0;
+    const k = rig.at(a, t).k;
+    return { img: rig.frame(a, k), flash: rig.flash(a, k) };
+  }
+  // One shared canvas for tinting the big posed frames (a cached copy per frame and colour would be far too many).
+  private tintCv: HTMLCanvasElement | null = null;
+  private tintOnce(img: HTMLCanvasElement, col: string) {
+    const cv = this.tintCv ?? (this.tintCv = document.createElement("canvas"));
+    if (cv.width !== img.width || cv.height !== img.height) { cv.width = img.width; cv.height = img.height; }
+    const c = cv.getContext("2d")!;
+    c.globalCompositeOperation = "copy"; c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height);
+    return cv;
+  }
+  // The body in horizontal strips: it breathes and sways, squashes down and shivers while it winds up, snaps tall
+  // when the attack leaves and leans into a charge. In the sprite's own space (feet at 0,0, facing +x).
+  private bossBody(e: Enemy, s: FoeSprite, img: HTMLCanvasElement) {
+    const c = this.r.ctx, T = this.t, { wind, rel, shift } = this.bossBeat(e);
+    const walking = e.state === 0 && e.freeze <= 0 && e.stun <= 0;
+    const sy = (1 + Math.sin(T * 2.2 + e.id) * 0.014 + (walking ? Math.abs(Math.sin(e.anim * Math.PI * 0.5)) * 0.02 : 0)) * (1 - wind * 0.08 + rel * 0.1) * (shift ? 1 + Math.sin(T * 18) * 0.03 : 1);
+    const sx = 1 + wind * 0.06 - rel * 0.05;
+    const lean = e.state === 3 ? 0.18 : -wind * 0.06 + rel * 0.1;
+    const shiver = wind > 0.35 || shift ? Math.round(Math.sin(T * 70) * (shift ? 1 : wind) * 1.3) : 0;
+    const STRIP = 4, w = Math.round(s.w * sx);
+    for (let row = 0; row < s.h; row += STRIP) {
+      const up = s.ay - row, lift = Math.max(0, up);
+      const dx = -s.ax * sx + lift * lean + Math.sin(T * 1.7 + row * 0.045 + e.id) * lift * 0.012 + shiver;
+      c.drawImage(img, 0, row, s.w, Math.min(STRIP, s.h - row), Math.round(dx), Math.round(-up * sy), w, Math.ceil(STRIP * sy) + 1);
+    }
+  }
+  // Behind the body: the outline burns in the boss's colour, layer over layer rising like flame. Faint while it
+  // winds up, constant and red in phase two, blinding during the phase change.
+  private bossAura(e: Enemy, s: FoeSprite) {
+    const c = this.r.ctx, T = this.t, { wind, shift } = this.bossBeat(e);
+    const p2 = e.boss!.phase > 0, posed = s.w > 160, power = Math.min(1, (p2 ? (posed ? 0.3 : 0.55) : 0) + (posed ? 0 : wind * 0.6) + (shift ? 0.6 : 0));
+    if (power < 0.03) return;
+    const tint = shift ? "#ffffff" : wind > 0 && !posed ? this.bossCol(e) : "#ff3a2a", sil = s.w > 160 ? this.tintOnce(s.flash, tint) : tinted(s.flash, tint);
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 4; i++) {
+      const k = (T * 1.5 + i / 4) % 1, sc = 1.03 + k * 0.2;
+      c.globalAlpha = power * (1 - k) * 0.55;
+      c.drawImage(sil, Math.round(-s.ax * sc + Math.sin(T * 9 + i * 2.1) * 1.5), Math.round(-s.ay * sc - k * 7), Math.round(s.w * sc), Math.round(s.h * sc));
+    }
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+  }
+  // Afterimages while it charges or leaps.
+  private bossGhosts(e: Enemy, s: FoeSprite, img: HTMLCanvasElement, lift: number) {
+    const { r, run } = this, c = r.ctx, v = this.bv(e), now = run.time;
+    if (e.state === 3 && now - v.gt > 0.035) { v.gt = now; v.ghosts.push({ x: e.x, y: e.y - lift, t: now, face: e.face }); if (v.ghosts.length > 9) v.ghosts.shift(); }
+    if (!v.ghosts.length) return;
+    const ghost = s.w > 160 ? this.tintOnce(img, this.bossCol(e)) : tinted(img, this.bossCol(e));
+    for (const g of v.ghosts) {
+      const a = 0.5 - (now - g.t) * 1.7;
+      if (a <= 0) continue;
+      c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy)); if (g.face < 0) c.scale(-1, 1);
+      c.globalAlpha = a; c.drawImage(ghost, -s.ax, -s.ay, s.w, s.h); c.restore();
+    }
+    c.globalAlpha = 1;
+    if (now - v.ghosts[v.ghosts.length - 1].t > 0.4) v.ghosts.length = 0;
+  }
+  // In front: energy drawn in from all round while it winds up, a burst ring and sparks the moment the attack
+  // leaves, embers in phase two.
+  private bossFx(e: Enemy, s: FoeSprite, x: number, y: number) {
+    const { r, run } = this, c = r.ctx, T = this.t, { wind, rel, shift } = this.bossBeat(e), col = this.bossCol(e), cy = y - s.ay * 0.5;
+    if (wind > 0 || shift) {
+      const k = shift ? 1 : wind;
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 18; i++) {
+        const ph = (T * 1.7 + i / 18) % 1, a = i * 2.399 + T * 0.9, rad = (1 - ph) * (1 - ph) * s.w * 0.85 + 4, big = ph > 0.55 ? 2 : 1;
+        c.globalAlpha = ph * k; c.fillStyle = i % 3 ? col : "#ffffff";
+        c.fillRect(Math.round(x + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad * 0.7), big, big);
+        // a short tail pointing back out along the path
+        c.globalAlpha = ph * k * 0.45; c.fillRect(Math.round(x + Math.cos(a) * (rad + 3)), Math.round(cy + Math.sin(a) * (rad + 3) * 0.7), 1, 1);
+      }
+      const g = r.glow(col, 28), gs = 28 * (0.6 + k * 0.8);
+      c.globalAlpha = (bossRig(e.kind) ? 0.12 : 0.35) * k; c.drawImage(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2));
+      c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    }
+    if (rel > 0 || shift) {
+      const k = shift ? (T * 2.2) % 1 : 1 - rel, rad = 10 + k * s.w * (shift ? 1.3 : 0.9);
+      c.globalAlpha = (1 - k) * 0.9;
+      pixEllipse(c, x, y, rad, rad * 0.45, k < 0.4 ? 3 : 2, col);
+      pixEllipse(c, x, y, rad * 0.8, rad * 0.36, 1, "#ffffff");
+      for (let i = 0; i < 12; i++) { const a = i * 0.5236 + e.id, d = rad * (0.5 + ((i * 7) % 5) * 0.1); c.fillStyle = i % 2 ? col : "#ffffff"; c.fillRect(Math.round(x + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.6), 2, 2); }
+      c.globalAlpha = 1;
+    }
+    if (e.boss!.phase > 0 && run.phase === "play" && run.particles.length < 700 && Math.random() < 0.35)
+      run.particles.push({ x: e.x + (Math.random() - 0.5) * s.w * 0.7, y: e.y - Math.random() * s.ay * 0.9, vx: (Math.random() - 0.5) * 14, vy: -26 - Math.random() * 22, life: 0.7, max: 0.7, color: Math.random() < 0.5 ? col : "#ff5a3a", size: Math.random() < 0.3 ? 2 : 1, kind: "ember" });
   }
 
   private drawEnemy(e: Enemy) {
@@ -1459,20 +1638,26 @@ export class RunView {
     let img = e.tell ? s.tell : s.frames[frame];
     const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
     // Phase two: a pulsing red aura behind the boss.
-    if (e.boss && e.boss.phase > 0) { c.globalAlpha = 0.45 + Math.sin(this.t * 8) * 0.15; c.drawImage(r.glow("#ff3a2a", 32), x - s.w * 0.7, y - lift - s.ay - 6, s.w * 1.4, s.ay + 12); c.globalAlpha = 1; }
+    // Posed bosses bring their own frame for every moment; the others get the strip treatment below.
+    const rig = e.boss ? bossRig(e.kind, e.boss.phase) : null, rf = rig ? this.bossFrame(e, rig) : null;
+    const bs: FoeSprite = rig && rf ? { frames: [rf.img], tell: rf.img, flash: rf.flash, w: rig.w, h: rig.h, ax: rig.ax, ay: rig.ay } : s;
+    if (rf) img = rf.img;
+    if (e.boss) this.bossGhosts(e, bs, img, lift);
     c.save();
-    c.translate(x, y - lift - bounce);
+    c.translate(x, y - lift - (e.boss ? 0 : bounce));
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
+    if (e.boss) this.bossAura(e, bs);
     if (e.kind === "possum" && e.state === 9) { c.translate(0, -s.ay / 2); c.rotate(Math.PI); c.translate(0, s.ay / 2 - 4); }
     if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }
-    c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
+    if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
     if (e.flash > 0) {
       // Brief white flash on top; bosses only tint so they stay readable.
       c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;
-      c.drawImage(s.flash, -s.ax, -s.ay, s.w, s.h);
+      if (rf) c.drawImage(bs.flash, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, s.flash); else c.drawImage(s.flash, -s.ax, -s.ay, s.w, s.h);
     }
     c.restore();
     c.globalAlpha = 1;
+    if (e.boss) this.bossFx(e, s, x, y - lift);
     void img;
     if (e.freeze > 0) { c.globalAlpha = 0.45; c.fillStyle = "#9ae8ff"; c.fillRect(x - s.ax + 3, y - s.ay + 6 - lift, s.w - 6, s.h - 10); c.globalAlpha = 1; }
     if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - s.ay + 4 + Math.sin(a) * 2 - lift), 2, 2); }

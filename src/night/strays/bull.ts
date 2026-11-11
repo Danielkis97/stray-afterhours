@@ -428,7 +428,7 @@ export const bull = {
           run.eachEnemyNear(x, y, R * 0.7 + 20, (e) => { if (Math.hypot(e.x - x, e.y - y) < R * 0.7 + e.r) run.dealDamage(e, 1, "frost", { freeze: 0.5 + s.level * 0.1, quiet: true }); });
           k.impact(run, x, y - 6, 18, "ice", true);
           for (let i = 0; i < cubes; i++) {
-            const a = (i / cubes) * Math.PI * 2 + Math.random() * 0.3;
+            const a = (i / cubes) * Math.PI * 2 + run.rng.next() * 0.3;
             k.junk(run, "bull-cube", x, y - 8, Math.cos(a) * 200, Math.sin(a) * 200, dmg * 0.4, "frost", { r: 4, life: 0.6, spin: 10, onHit: (e, q) => run.dealDamage(e, q.damage, "frost", { slow: 0.5, slowT: 1.2, knock: 40, kx: Math.cos(a), ky: Math.sin(a) }) });
           }
         };

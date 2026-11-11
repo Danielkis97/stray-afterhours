@@ -376,7 +376,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @keyframes cutflash { 0% { opacity: .9; } 100% { opacity: 0; } }
 @keyframes cutband { 0% { transform: skewY(-6deg) translateX(-110%); } 14% { transform: skewY(-6deg) translateX(3%); } 22% { transform: skewY(-6deg) translateX(0); } 78% { transform: skewY(-6deg) translateX(4%); opacity: 1; } 100% { transform: skewY(-6deg) translateX(120%); opacity: 0; } }
 @keyframes cutslide { to { background-position: 30px 0; } }
-.toasts.hush { opacity: 0; transition: opacity .1s; }
+.toasts.hush, .intel-feed.hush, .loot-feed.hush { opacity: 0; transition: opacity .1s; }
 .ult-cut.boss { --ult: #e8303a; }
 .ult-cut.boss .band { padding-left: 19%; transform: skewY(6deg) translateX(110%); background: linear-gradient(90deg, #05050a 0%, #6a0a14 18%, #c81e2a 50%, #6a0a14 82%, #05050a 100%); }
 .ult-cut.boss .txt, .ult-cut.boss img { transform: skewY(-6deg); }

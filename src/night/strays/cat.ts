@@ -296,7 +296,7 @@ export const cat = {
         if (c.evo) {
           stick(t0.x, t0.y, "tnt", c.dmg * 2.2, R * 1.5, 1.1, () => {
             for (let i = 0; i < 6; i++) {
-              const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4, d = R * 1.4 + Math.random() * 30;
+              const a = (i / 6) * Math.PI * 2 + run.rng.next() * 0.4, d = R * 1.4 + run.rng.next() * 30;
               k.junk(run, "dynamite", t0.x, t0.y, 0, 0, c.dmg * 0.7, "fire", { sx: t0.x, sy: t0.y - 10, tx: t0.x + Math.cos(a) * d, ty: t0.y + Math.sin(a) * d * 0.7, flight: 0.45, life: 1.5, spin: 12,
                 land: (b) => { const fx = b.tx!, fy = b.ty!; run.telegraphs.push({ x: fx, y: fy, r: R * 0.7, t: 0, max: 0.4 + i * 0.08, color: "#ff8a2a" });
                   k.junk(run, "dynamite", fx, fy - 4, 1, 0, b.damage, "fire", { inert: true, ghost: true, life: 0.4 + i * 0.08, spin: 0, tick: (d2) => { if (d2.life > 0) return; k.blast(run, fx, fy, R * 0.7, d2.damage, "fire", {}, 140); k.impact(run, fx, fy - 4, R * 0.5, "fire"); } }); } });

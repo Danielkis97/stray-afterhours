@@ -118,9 +118,12 @@ export const street = {
         s.cd = c.def.cooldown * st.haste;
         const laps = c.evo ? 2 : 1, dur = 0.32 * laps, start = Math.atan2(run.aimY, run.aimX);
         let lastLap = 0;
+        // A new swing hits everything again; within it each lap hits each enemy once (review 09.11.: the memo carried
+        // over from the last swing, and the final tick counted as a lap of its own and hit the start of the arc twice).
         const m = k.memo(s);
+        m.clear();
         k.junk(run, "", run.px, run.py, 0, 0, c.dmg, "cash", { inert: true, ghost: true, life: dur, tick: (h) => {
-          const k01 = Math.min(1, h.t / dur), ang = start + k01 * Math.PI * 2 * laps, lap = Math.floor(k01 * laps);
+          const k01 = Math.min(1, h.t / dur), ang = start + k01 * Math.PI * 2 * laps, lap = Math.min(laps - 1, Math.floor(k01 * laps));
           const ox = run.px, oy = run.py - 10, tx = ox + Math.cos(ang) * R, ty = oy + Math.sin(ang) * R * 0.75;
           // The chain: a gold line of links, the medallion at the end.
           run.beams.push({ pts: [{ x: ox, y: oy }, { x: tx, y: ty }], life: 0.04, max: 0.04, color: GOLD, width: 2 });
@@ -139,11 +142,11 @@ export const street = {
             run.dealDamage(e, h.damage, "cash", { knock: 180, kx: dx / (d || 1), ky: dy / (d || 1), shieldPierce: 0.3 });
             k.impact(run, e.x, e.y - e.r, 7, "blunt", false, GOLD);
             if (c.evo) for (let i = 0; i < 2; i++) {
-              const a = ang + Math.PI / 2 + (Math.random() - 0.5);
+              const a = ang + Math.PI / 2 + (run.rng.next() - 0.5);
               k.shot(run, "shard", e.x, e.y - e.r, Math.cos(a), Math.sin(a), 200, h.damage * 0.4, "cash", { pierce: 1, life: 0.5, r: 3 });
             }
           });
-          if (c.evo && Math.random() < 0.08) run.eachEnemyNear(tx, ty, 20, (e) => { e.stun = Math.max(e.stun, 0.3); });
+          if (c.evo && run.rng.next() < 0.08) run.eachEnemyNear(tx, ty, 20, (e) => { e.stun = Math.max(e.stun, 0.3); });
         } });
         k.junk(run, "street-medal", run.px, run.py, 1, 0, 0, null, { inert: true, ghost: true, life: dur, spin: 0, tick: (md) => {
           const k01 = Math.min(1, md.t / dur), ang = start + k01 * Math.PI * 2 * laps;

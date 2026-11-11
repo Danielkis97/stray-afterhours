@@ -30,7 +30,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.35.0";
+export const CONTENT_VERSION = "ns-0.36.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -38,6 +38,8 @@ export const CONTENT_VERSION = "ns-0.35.0";
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
+  // Own skills still locked when the run started: they shape the deck, so a replay needs them (since ns-0.36.0).
+  locked?: SkillId[];
   outcome: "extracted" | "died" | "abandoned" | "in_progress";
   wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
 };
@@ -836,9 +838,11 @@ export class Run {
     this.drop("chest", x, y, 0);
   }
   drop(kind: Pickup["kind"], x: number, y: number, v: number) {
-    // Merge gems when the floor gets crowded.
-    if (kind === "xp" && this.pickups.length > 420) {
-      const near = this.pickups.find((p) => p.kind === "xp" && Math.abs(p.x - x) < 60 && Math.abs(p.y - y) < 60);
+    // Merge gems when the floor gets crowded. Review 11.11.: from wave 8 the street was a carpet of single gems that hid
+    // the fight, so merging starts much earlier and reaches further the fuller the floor is. Worth stays the same.
+    if (kind === "xp" && this.pickups.length > 120) {
+      const reach = this.pickups.length > 420 ? 60 : this.pickups.length > 240 ? 44 : 28;
+      const near = this.pickups.find((p) => p.kind === "xp" && !p.pulled && Math.abs(p.x - x) < reach && Math.abs(p.y - y) < reach);
       if (near) { near.v += v; return; }
     }
     const a = this.rng.next() * Math.PI * 2;
@@ -1870,7 +1874,7 @@ export class Run {
   afterlife(dt: number) { this.updateParticles(dt * 0.3); this.shake = Math.max(0, this.shake - dt); }
   districtName() { return DISTRICT_NAMES[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
-    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
   static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = []): Run {

@@ -87,9 +87,10 @@ export type Profile = {
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
-export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0) {
+export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0, finished = true) {
   const r = { ...classRecord(p, s) };
-  r.runs = (r.runs ?? 0) + 1;
+  // Only a run played to its end counts as one: an abandoned run still adds its kills and records.
+  if (finished) r.runs = (r.runs ?? 0) + 1;
   r.kills = (r.kills ?? 0) + kills;
   r.bestEvos = Math.max(r.bestEvos ?? 0, evos);
   r.bestWave = Math.max(r.bestWave, wave);

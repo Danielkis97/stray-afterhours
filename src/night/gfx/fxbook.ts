@@ -31,6 +31,9 @@ function mix(a: string, b: string, t: number) {
 }
 export function ramp(pal: string): string[] {
   if (RAMP[pal]) return RAMP[pal];
+  // CASH (the 5th element) has no ramp of its own: its gold, the coin colour of its icon (review 09.11.: it fell to
+  // the neutral cream ramp).
+  if (pal === "cash") return ramp("#f0b028");
   if (!/^#[0-9a-f]{6}$/i.test(pal)) return RAMP.none;
   let r = derived.get(pal);
   if (!r) {

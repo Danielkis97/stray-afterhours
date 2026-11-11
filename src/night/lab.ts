@@ -2,6 +2,7 @@
 import { ANIM_FRAMES, paintStray, type Anim } from "./gfx/strays";
 import type { Species } from "../model";
 import { foeSprite } from "./gfx/enemies";
+import { bossRig } from "./gfx/bossrig";
 import { PRESETS, VIEWS, paintAvatar, randomAppearance, type AvAnim } from "./gfx/avatar";
 import { ENEMIES, type EnemyKind } from "./data/content";
 
@@ -54,4 +55,39 @@ if (what === "strays") {
       for (let f = 0; f < ANIM_FRAMES[anim]; f++) row.appendChild(show(paintStray(sp, anim, f).canvas()));
     root.appendChild(row);
   }
+}
+// Posed bosses (gfx/bossrig): every animation playing at its own speed, both phases. lab.html?what=boss&scale=3
+if (what === "boss") {
+
+  const kind = params.get("kind") ?? "dogcatcher", s = Number(params.get("scale") ?? 3);
+  const cells: { rig: NonNullable<ReturnType<typeof bossRig>>; a: string; g: CanvasRenderingContext2D }[] = [];
+  for (const v of [0, 1]) {
+    const rig = bossRig(kind, v);
+    if (!rig) break;
+    const row = document.createElement("div");
+    row.className = "row";
+    for (const a of rig.anims) {
+      if (v === 0 && (a === "shift" || a.endsWith("3") || a.endsWith("4"))) continue;
+      const box = document.createElement("div"), cv = document.createElement("canvas");
+      cv.width = 170 * s; cv.height = rig.h * s;
+      const g = cv.getContext("2d")!;
+      g.imageSmoothingEnabled = false;
+      box.append(`${a}${v ? " (phase 2)" : ""}`, cv);
+      row.appendChild(box);
+      cells.push({ rig, a, g });
+    }
+    root.appendChild(row);
+  }
+  const t0 = performance.now();
+  const tick = () => {
+    const t = (performance.now() - t0) / 1000;
+    for (const c of cells) {
+      // windups and releases repeat every 1.6 s so the whole move can be watched
+      const k = c.rig.at(c.a, c.a === "idle" || c.a === "walk" || c.a.startsWith("go") ? t : t % 1.6).k;
+      c.g.fillStyle = "#3a3f58"; c.g.fillRect(0, 0, c.g.canvas.width, c.g.canvas.height);
+      c.g.drawImage(c.rig.frame(c.a, k), 22, 0, 170, c.rig.h, 0, 0, 170 * s, c.rig.h * s);
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
 }

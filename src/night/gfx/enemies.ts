@@ -1,4 +1,5 @@
 import { Pix, darken, lighten } from "./pixel";
+import { bossRig, RIG_FOOT } from "./bossrig";
 import type { EnemyKind } from "../data/content";
 
 const INK = "#16121f";
@@ -6,7 +7,7 @@ export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement;
 const cache = new Map<string, FoeSprite>();
 
 type Paint = (p: Pix, f: number, tell: boolean, v?: number) => void; // v: variant, e.g. a boss's second phase
-type Spec = { w: number; h: number; frames: number; paint: Paint };
+type Spec = { w: number; h: number; frames: number; paint: Paint; lit?: boolean }; // lit: arrives shaded and outlined from gfx/bossrig
 
 // Six-tone shaded volume, lit from the upper left, with a little texture: the bosses' painted look.
 const vol = (p: Pix, cx: number, cy: number, rx: number, ry: number, pal: string[], tex = 5) => {
@@ -321,56 +322,16 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 10. The Dogcatcher: a broad animal-control officer in a green uniform with mirrored shades, a cap with a
   // badge, a net cannon on the shoulder and a catch-pole. Phase two: cap gone, face red with rage, the siren on.
-  dogcatcher: { w: 100, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
-    const UNI = ["#1a2a22", "#243a2e", "#2e4a3a", "#3e5e4a", "#5a7a62", "#8aa88e"];
-    const SKIN = rage ? ["#5a1a14", "#7a2a1e", "#a83a2a", "#c85a44", "#e07a60", "#f0a088"] : ["#6a3a24", "#8a5232", "#b07048", "#c88a60", "#e0aa80", "#f4caa0"];
-    for (const x of [38 + s, 62 - s]) { vol(p, x, 84, 9, 10, ["#141826", "#1e2436", "#2a3248", "#3a4460", "#4e5a7a", "#6a7898"]); p.rect(x - 8, 92, 17, 6, "#0e0e14"); p.hline(x - 8, 92, 17, "#3a3a4a"); }
-    vol(p, 50, 60 + bob, 26, 24, UNI);
-    p.rect(26, 66 + bob, 48, 5, "#2a1a10"); p.rect(46, 65 + bob, 8, 7, "#c8a040"); // belt and buckle
-    p.poly([[40, 42 + bob], [50, 56 + bob], [60, 42 + bob]], "#e8e0c8"); p.vline(50, 50 + bob, 14, "#16121f");
-    p.disc(38, 50 + bob, 4, "#f0c040"); p.disc(38, 50 + bob, 2, "#c8303a"); // badge
-    for (let i = 0; i < 4; i++) p.set(58 + i * 2, 48 + bob, "#e8e0c8"); // name tape
-    // Catch-pole in the right hand, net cannon over the left shoulder.
-    vol(p, 82, 62 + bob, 8, 14, UNI); p.disc(84, 76 + bob, 5, SKIN[3]);
-    p.line(84, 96, 96, 20 + bob, "#8a8a9a", 2); p.line(96, 20 + bob, 92, 14 + bob, "#8a8a9a"); p.disc(93, 13 + bob, 4, "#c8c8d8"); p.disc(93, 13 + bob, 2, "#16121f");
-    vol(p, 18, 62 + bob, 8, 14, UNI); p.disc(16, 76 + bob, 5, SKIN[3]);
-    p.rect(4, 34 + bob, 30, 10, "#4a5262"); p.rect(4, 35 + bob, 30, 3, "#6a7486"); p.rect(0, 32 + bob, 6, 14, "#2a3040");
-    p.disc(3, 39 + bob, 4, t ? "#fff0a0" : "#c8b070"); for (let i = 0; i < 3; i++) p.line(0, 36 + bob + i * 3, -4, 34 + bob + i * 4, "#d8d0b0");
-    // Head: square jaw, moustache, mirrored shades.
-    vol(p, 50, 26 + bob, 15, 15, SKIN);
-    p.rect(38, 22 + bob, 24, 6, "#16121f"); p.rect(39, 23 + bob, 10, 3, rage ? "#ff3a3a" : "#5af0ff"); p.rect(51, 23 + bob, 10, 3, rage ? "#ff3a3a" : "#5af0ff"); p.set(41, 23 + bob, "#ffffff"); p.set(53, 23 + bob, "#ffffff");
-    p.rect(42, 32 + bob, 16, 3, "#3a2414"); p.hline(44, 36 + bob, 12, rage ? "#16121f" : "#7a3a2a");
-    if (!rage) { vol(p, 50, 12 + bob, 17, 7, UNI); p.rect(32, 14 + bob, 36, 3, "#1a2a22"); p.rect(46, 8 + bob, 8, 6, "#f0c040"); p.set(50, 10 + bob, "#c8303a"); }
-    else { for (let i = 0; i < 5; i++) p.line(38 + i * 6, 12 + bob, 36 + i * 6, 6 + bob, "#3a2414"); p.rect(28, 40 + bob, 6, 6, f % 2 ? "#ff3a3a" : "#3a8aff"); p.disc(31, 39 + bob, 2, "#ffffff"); }
-    if (t || rage) for (let i = 0; i < 6; i++) p.set(14 + i * 14, 4 + (i % 2) * 4, rage ? (i % 2 ? "#ff3a3a" : "#3a8aff") : "#fff0a0");
+  // The figure itself lives in gfx/bossrig (posed, lit, animated per attack); this is its still picture for cards,
+  // the codex and the intro.
+  dogcatcher: { w: 128, h: 116, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("dogcatcher", v)!.pix("idle", f * 2), Math.round(p.w / 2) - 8 - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 15. Chairman Fatcat: a vast ginger tom in a pinstripe suit, top hat, gold chain and cigar, money bags at
   // his hips. Phase two: the jacket thrown off, sleeves rolled, a tommy gun, the cigar glowing red.
-  fatcat: { w: 104, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 1 : -1, bob = f % 2;
-    const FUR = ["#7a3a10", "#a0521a", "#c87028", "#e08a38", "#f0a85a", "#ffd090"];
-    const SUIT = ["#121118", "#1a1922", "#24232e", "#302f3c", "#44425a", "#6a6880"];
-    for (const x of [38 + s, 66 - s]) { p.rect(x - 7, 84, 14, 12, SUIT[1]); p.rect(x - 9, 94, 18, 5, "#0a0a10"); }
-    vol(p, 52, 62 + bob, 32, 26, rage ? ["#c8c0b0", "#d8d0c0", "#e8e0d0", "#f4f0e4", "#fcfaf4", "#ffffff"] : SUIT);
-    if (!rage) for (let x = 24; x < 82; x += 5) p.vline(x, 40 + bob, 44, "#3a3848"); // pinstripes
-    p.poly([[44, 38 + bob], [60, 38 + bob], [57, 70 + bob], [47, 70 + bob]], "#f2efe8"); p.poly([[50, 40 + bob], [54, 40 + bob], [56, 66 + bob], [52, 70 + bob], [48, 66 + bob]], "#c8303a");
-    for (let i = 0; i < 12; i++) p.disc(36 + i * 2.8, 56 + bob + Math.round(Math.sin(i / 11 * Math.PI) * 9), 1.4, "#f0c040");
-    // Arms, money bags, the tommy gun in phase two.
-    vol(p, 20, 62 + bob, 10, 15, rage ? FUR : SUIT); vol(p, 84, 62 + bob, 10, 15, rage ? FUR : SUIT);
-    for (const x of [8, 96]) { vol(p, x, 82, 9, 9, ["#5a4420", "#7a5e30", "#a08048", "#c8a868", "#e8d098", "#fff0c8"]); p.rect(x - 2, 72, 4, 3, "#5a4420"); p.rect(x - 1, 79, 3, 6, "#2a8a3a"); }
-    if (rage) { p.rect(70, 70 + bob, 30, 6, "#2a2a30"); p.rect(74, 76 + bob, 6, 8, "#5a3a20"); p.disc(84, 77 + bob, 5, "#3a3a44"); p.rect(98, 71 + bob, 6, 3, "#16121f"); if (t) p.disc(104, 72 + bob, 3, "#fff0a0"); }
-    // Head: wide cheeks, a smug grin, one torn ear.
-    vol(p, 52, 26 + bob, 22, 18, FUR);
-    p.poly([[32, 16 + bob], [30, 0 + bob], [42, 10 + bob]], FUR[3]); p.poly([[62, 10 + bob], [74, 0 + bob], [72, 16 + bob]], FUR[3]); p.set(72, 3 + bob, "#16121f");
-    vol(p, 52, 34 + bob, 10, 6, ["#c8b8a0", "#d8c8b0", "#e8dcc8", "#f4ecdc", "#fff8f0", "#ffffff"]);
-    for (const ex of [44, 60]) { p.ellipse(ex, 24 + bob, 4, 2, "#16121f"); p.ellipse(ex, 24 + bob, 3, 1, t || rage ? "#ff3a3a" : "#e8c040"); }
-    p.set(52, 31 + bob, "#e87a8a"); p.hline(47, 36 + bob, 11, "#16121f"); p.set(57, 35 + bob, "#f0c040"); // gold tooth
-    for (const dy of [0, 3]) { p.line(40, 33 + bob + dy, 28, 31 + bob + dy * 2, "#f4ecdc"); p.line(64, 33 + bob + dy, 76, 31 + bob + dy * 2, "#f4ecdc"); }
-    p.hline(60, 37 + bob, 12, "#7a4a2a"); p.disc(72, 37 + bob, 1, rage ? "#ff3a1a" : "#ff9a4a");
-    if (rage || t) for (let i = 0; i < 3; i++) p.disc(74 + i * 2, 33 + bob - i * 4, 1 + (i % 2), "#8a8a96");
-    p.rect(34, 8 + bob, 36, 4, "#14131c"); p.rect(39, -8 + bob, 26, 17, "#1e1d26"); p.hline(39, 5 + bob, 26, "#c8303a");
-    if (t) for (let i = 0; i < 8; i++) p.set(10 + i * 12, 92 - (i % 3) * 2, "#ffe060");
+  // The figure itself lives in gfx/boss_fatcat (posed, lit, animated per attack); this is its still picture.
+  fatcat: { w: 128, h: 118, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("fatcat", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 20. Gnasher, the Sewer King: a vast gator in a crown of rusty pipes, a chain of bottle caps, algae
   // trailing off the scales. Phase two: the crown snapped, the eyes burning green, the jaws open and dripping.
@@ -401,72 +362,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   // Big Cheese, the Rat King: a hulking rat in a royal robe with an ermine-trimmed cape, a crown, a cheese-wedge
   // breastplate and a sceptre topped with a wheel of cheese. Six-tone fur shading, a scarred bandaged tail.
   // Phase two (v = 1): crown cracked and askew, cape torn, eyes blazing, steam from the nostrils, teeth bared.
-  ratking: { w: 112, h: 96, frames: 4, paint: (p, f, t, v = 0) => {
-    const s = f % 2 ? 2 : -2, bob = f % 2, rage = v > 0;
-    const FUR = ["#3a3048", "#4c4258", "#625676", "#7a6e90", "#958aa8", "#b4aac4"];
-    const fur = (cx: number, cy: number, rx: number, ry: number) => {
-      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = dx * dx + dy * dy;
-        if (d > 1) continue;
-        const lit = -dx * 0.6 - dy * 0.75 - d * 0.35 + ((x * 7 + y * 3) % 5 === 0 ? 0.12 : 0);
-        p.set(x, y, FUR[Math.max(0, Math.min(5, Math.round(2.4 + lit * 2.6)))]);
-      }
-    };
-    // Tail: long, segmented, with a bandage.
-    for (let i = 0; i < 26; i++) { const a = i / 26, x = 26 - a * 22 + Math.sin(a * 5 + f) * 3, y = 74 - a * 34 - Math.sin(a * 3) * 6; p.disc(x, y, 3 - a * 1.5, i % 4 ? "#d4909e" : "#b47080"); }
-    p.rect(13, 54, 6, 4, "#e8e0d0"); p.hline(13, 55, 6, "#b8b0a0");
-    // Cape behind the body: deep red with an ermine hem; torn in phase two.
-    const capeT = rage ? 6 : 0;
-    p.poly([[30, 34], [60, 26], [62, 84], [24 + capeT, 86], [18, 70]], "#6a1a32");
-    p.poly([[34, 36], [58, 30], [58, 80], [30, 82], [24, 70]], "#8a2a4a");
-    for (let x = 22; x < 62; x += 2) { const y = 84 + ((x / 2) % 2); if (rage && (x % 10 < 4)) continue; p.set(x, y, "#f4f0e8"); p.set(x, y + 1, "#f4f0e8"); if (x % 8 === 0) p.set(x, y + 1, "#16121f"); }
-    // Hind legs and feet.
-    fur(42 + s, 84, 9, 8); fur(70 - s, 84, 9, 8);
-    p.ellipse(42 + s, 92, 8, 3, "#d4909e"); p.ellipse(70 - s, 92, 8, 3, "#d4909e");
-    for (const x of [36, 40, 44, 64, 68, 72]) p.set(x + (x < 50 ? s : -s), 94, "#f0ecd8");
-    // Body: a heavy pear of fur.
-    fur(56, 66 + bob, 26, 22);
-    // Robe front: purple with gold trim, open over the belly.
-    p.poly([[38, 50 + bob], [74, 50 + bob], [80, 82 + bob], [32, 82 + bob]], "#4a2a6a");
-    p.poly([[42, 52 + bob], [70, 52 + bob], [74, 80 + bob], [38, 80 + bob]], "#5e3a86");
-    p.line(38, 50 + bob, 32, 82 + bob, "#f0c040", 2); p.line(74, 50 + bob, 80, 82 + bob, "#f0c040", 2);
-    // Cheese breastplate: three wedges with holes.
-    for (const [x, y] of [[48, 56], [58, 58], [53, 68]]) {
-      p.poly([[x, y + bob], [x + 12, y + 3 + bob], [x + 2, y + 11 + bob]], "#e8b830"); p.poly([[x + 1, y + 1 + bob], [x + 10, y + 3 + bob], [x + 2, y + 6 + bob]], "#ffd85a");
-      p.disc(x + 4, y + 5 + bob, 1, "#c8901a"); p.set(x + 7, y + 3 + bob, "#c8901a");
-    }
-    p.rect(44, 78 + bob, 26, 3, "#3a2410"); p.rect(54, 77 + bob, 6, 5, "#f0c040"); p.set(56, 79 + bob, "#ff4a6a");
-    // Arms: the left holds the sceptre, the right a clenched fist with rings.
-    fur(34, 62 + bob, 7, 10); fur(80, 60 + bob, 7, 10);
-    p.disc(30, 70 + bob, 4, "#d4909e"); p.disc(84, 69 + bob, 4, "#d4909e"); p.set(83, 67 + bob, "#f0c040"); p.set(86, 68 + bob, "#5af0ff");
-    const lift = t ? -10 : 0;
-    p.line(28, 78 + bob, 26, 40 + bob + lift, "#6a4a2a", 3); p.line(29, 78 + bob, 27, 40 + bob + lift, "#9a7448", 1);
-    p.disc(26, 34 + bob + lift, 8, "#e8b830"); p.disc(25, 33 + bob + lift, 6, "#ffd85a"); p.disc(23, 32 + bob + lift, 1, "#c8901a"); p.disc(28, 36 + bob + lift, 1, "#c8901a"); p.hline(18, 34 + bob + lift, 16, "#c8901a");
-    if (t || rage) for (let i = 0; i < 5; i++) p.set(26 + Math.round(Math.cos(i * 1.26 + f) * 11), 34 + bob + lift + Math.round(Math.sin(i * 1.26 + f) * 11), rage ? "#ff7a3a" : "#fff0a0");
-    // Head: big, low, forward, with a long snout.
-    fur(66, 34 + bob, 17, 15);
-    fur(84, 40 + bob, 12, 8);
-    p.ellipse(94, 41 + bob, 4, 3, "#e89aac"); p.set(95, 40 + bob, "#ffffff");
-    if (rage) { p.set(98, 37 + bob - (f % 2), "#c8c0d0"); p.set(99, 35 + bob - (f % 2), "#a8a0b8"); p.set(97, 34 + bob, "#c8c0d0"); }
-    // Whiskers.
-    for (const dy of [-2, 1, 4]) p.line(90, 42 + bob + dy, 104, 39 + bob + dy * 2, "#d8d0e0");
-    // Teeth: two buck teeth, bared fangs in phase two.
-    p.rect(86, 46 + bob, 3, 5, "#f4f0e0"); p.rect(90, 46 + bob, 3, 5, "#f4f0e0"); p.vline(89, 46 + bob, 5, "#b8b0a0");
-    if (rage) { p.hline(80, 46 + bob, 14, "#16121f"); p.set(82, 47 + bob, "#f4f0e0"); p.set(94, 47 + bob, "#f4f0e0"); }
-    // Ears: big, pink inside, one notched.
-    p.disc(56, 18 + bob, 9, "#7a6e90"); p.disc(56, 18 + bob, 6, "#e89aac"); p.disc(76, 16 + bob, 9, "#7a6e90"); p.disc(76, 16 + bob, 6, "#e89aac");
-    p.set(50, 13 + bob, "#16121f"); p.set(51, 12 + bob, "#16121f");
-    // Eyes: small, beady, red; blazing and wide in phase two or on the windup.
-    const eyeC = t || rage ? "#fff0a0" : "#ff3a3a";
-    for (const ex of [74, 82]) { p.disc(ex, 31 + bob, rage ? 3 : 2, "#16121f"); p.disc(ex, 31 + bob, rage ? 2 : 1, eyeC); p.set(ex + 1, 30 + bob, "#ffffff"); }
-    p.line(70, 27 + bob, 77, 28 + bob, "#3a3048", 2); p.line(80, 28 + bob, 86, 26 + bob, "#3a3048", 2);
-    // Crown: tall, gold, gems; cracked and tilted in phase two.
-    const tilt = rage ? 3 : 0;
-    p.poly([[56, 18 + bob + tilt], [58, 2 + bob + tilt], [62, 10 + bob + tilt], [66, 0 + bob], [70, 10 + bob], [74, -1 + bob], [77, 14 + bob]], "#f0c040");
-    p.poly([[58, 16 + bob + tilt], [59, 6 + bob + tilt], [62, 12 + bob + tilt], [66, 4 + bob], [69, 12 + bob], [73, 4 + bob], [75, 14 + bob]], "#ffe07a");
-    p.hline(56, 16 + bob + tilt, 21, "#c08a20"); p.disc(66, 12 + bob, 2, "#ff3a6a"); p.set(60, 12 + bob + tilt, "#5af0ff"); p.set(72, 11 + bob, "#5af0ff");
-    if (rage) { p.line(64, 2 + bob, 68, 14 + bob, "#7a4a10"); p.line(68, 14 + bob, 66, 16 + bob, "#7a4a10"); }
-    if (t) for (let i = 0; i < 8; i++) p.set(40 + i * 8, 4 + (i % 2) * 4, "#fff0a0");
+  // The figure itself lives in gfx/boss_ratking (posed, lit, animated per attack); this is its still picture.
+  ratking: { w: 128, h: 118, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("ratking", v)!.pix("idle", f * 2), Math.round(p.w / 2) + 2 - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 25. Duchess Coo, Queen of the Rooftops: a huge pigeon in a feather boa with a tiara and pearls.
   // Phase two: feathers ruffled out, eyes blazing, the tiara crooked.
@@ -669,6 +567,10 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
     spec.paint(p, f, tell, v);
     p.ox = p.oy = 0;
     if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2);
+    // Bosses are big enough to carry real light: a warm key light from the upper left and a deep shade on the far
+    // side, about twice as strong as on the small street enemies (owner 11.11.: more shading on the bosses).
+    else if (spec.lit) return p;
+    else if (spec.w >= 100) p.rim("#fff0c8", "#0a0b18", 0.34, 0.46);
     else p.rim("#fff3d6", "#0d0f1c", 0.15, 0.25);
     p.outline(elite ? "#5a1020" : INK);
     return p;

@@ -293,7 +293,7 @@ function endRun() {
   profile.kills += run.kills;
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
   const before = lockedFor(run.classId);
-  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds, run.kills, run.evos);
+  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
   saveProfile(profile);
@@ -500,10 +500,11 @@ function bossCard(name: string) {
   $("boss-cut-name").textContent = name.toUpperCase();
   $("boss-cut-title").textContent = def?.title ?? "";
   if (def) ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL();
-  $("toasts").classList.add("hush");
+  // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
+  for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play"); void cut.offsetWidth; cut.classList.add("play");
   clearTimeout(bossTimer);
-  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); $("toasts").classList.remove("hush"); }, 2700);
+  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 2700);
   void el;
 }
 function toast(text: string, big = false) {
@@ -522,8 +523,8 @@ function foeCard(kind: keyof typeof ENEMIES) {
   el.className = "intel-card frame";
   el.innerHTML = `<img src="${foeSprite(kind, false, 0).frames[0].toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
   $("intel").appendChild(el);
-  setTimeout(() => el.remove(), 5000);
-  while ($("intel").children.length > 3) $("intel").firstElementChild!.remove();
+  setTimeout(() => el.remove(), 3500);
+  while ($("intel").children.length > 2) $("intel").firstElementChild!.remove();
 }
 function lootCard(d: { item: Item; equipped: boolean; jackpot: boolean }) {
   const el = document.createElement("div");
@@ -531,6 +532,7 @@ function lootCard(d: { item: Item; equipped: boolean; jackpot: boolean }) {
   el.style.setProperty("--rarity", RARITY_COLOR[d.item.rarity]);
   el.innerHTML = `<img src="${slotIcon(d.item.slot, RARITY_COLOR[d.item.rarity])}" alt=""/><div><b>${esc(d.item.name)}</b>${d.item.rarity.toUpperCase()} · LV ${d.item.level}${d.equipped ? " · EQUIPPED" : ""}<br>${d.item.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join(" · ")}</div>`;
   $("loot").appendChild(el);
+  while ($("loot").children.length > 3) $("loot").firstElementChild!.remove();
   setTimeout(() => el.remove(), 4000);
   if (d.jackpot) toast("JACKPOT!", true);
 }
