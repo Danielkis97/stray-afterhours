@@ -297,6 +297,14 @@ export class RunView {
     const ground = s.drop ? s.ty ?? s.y : s.y + 6;
     c.fillStyle = "#0006"; const sw = Math.round(img.width * 0.35 * (s.drop ? 0.4 + k * 0.6 : 1)); c.fillRect(X(s.x) - sw, Y(ground), sw * 2, 2);
     const sc = s.scale ?? 1;
+    // Review 13.11.: the Strays' own projectiles flew without any light of their own. An elemental one now carries a
+    // halo in its element's colour, and anything fast drags two fading afterimages behind it.
+    const elc = s.el ? ELEMENT_COLOR[s.el] : null, sp = Math.hypot(s.vx, s.vy);
+    if (!this.lowFx && elc) {
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.42 + 0.1 * Math.sin(s.t * 14);
+      c.drawImage(pixHalo(elc), X(s.x) - 12, Y(s.y - arc) - 12);
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    }
     if (s.spin === 0) {
       c.save(); c.translate(X(s.x), Y(s.y - arc)); if (s.vx < 0) c.scale(-1, 1);
       c.drawImage(img, Math.round((-img.width / 2) * sc), Math.round((-img.height / 2) * sc), Math.round(img.width * sc), Math.round(img.height * sc)); c.restore();
@@ -304,7 +312,12 @@ export class RunView {
     }
     const ang = s.spin !== undefined ? s.spin * s.t : Math.atan2(s.vy, s.vx);
     img = rotated(img, `j${s.art}${Math.floor(s.t * 10) & 1}`, ang);
-    c.drawImage(img, X(s.x) - Math.round((img.width * sc) / 2), Y(s.y - arc) - Math.round((img.height * sc) / 2), Math.round(img.width * sc), Math.round(img.height * sc));
+    const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+    if (!this.lowFx && !s.flight && !s.drop && sp > 90) {
+      for (const k of [2, 1]) { c.globalAlpha = 0.34 / k; c.drawImage(img, X(s.x - s.vx * 0.028 * k) - (w >> 1), Y(s.y - s.vy * 0.028 * k) - (h >> 1), w, h); }
+      c.globalAlpha = 1;
+    }
+    c.drawImage(img, X(s.x) - (w >> 1), Y(s.y - arc) - (h >> 1), w, h);
   }
 
   // A snow globe: a crisp shaded glass ball with snow inside and a white glint.
@@ -949,7 +962,7 @@ export class RunView {
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1 });
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
-    for (const s of run.shots) if (lights.length < 260 && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
     for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
     for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
