@@ -243,6 +243,42 @@ export class RunView {
   }
   // Character junk shots (gfx/fun ART): lobbed things arc, dropped things fall straight, spinners spin, the rest point
   // where they fly. A few have no sprite: the laser pointer's dot and smoke rings are drawn here.
+  // ---- Projectile juice (owner 13.11.: "like the professional roguelikes"). Everything a Stray throws pops into
+  // being, sheds sparks as it flies and goes out with a burst and a ring. All of it lives in the view: the run
+  // never sees it, so replays stay exact.
+  private jk = new Map<Shot, { x: number; y: number; col: string; f: number; e: number; big: number }>();
+  private bits: { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; col: string; size: number; ring?: number }[] = [];
+  private jf = 0; private jt = 0;
+  private burst(x: number, y: number, col: string, n: number, speed: number, ring = 0) {
+    if (this.bits.length > 500) return;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.7, v = speed * (0.45 + Math.random() * 0.75), life = 0.22 + Math.random() * 0.22;
+      this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - speed * 0.25, g: speed * 2.2, life, max: life, col: i % 3 === 0 ? "#ffffff" : col, size: i % 4 === 0 ? 2 : 1 });
+    }
+    if (ring) this.bits.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.24, max: 0.24, col, size: 1, ring });
+  }
+  private juice() {
+    const { r } = this, c = r.ctx, dt = Math.max(0, Math.min(0.05, this.t - this.jt));
+    this.jt = this.t;
+    // Whatever was flying last frame and is gone now has hit something or landed.
+    for (const [s, st] of this.jk) {
+      if (st.f === this.jf) continue;
+      this.jk.delete(s);
+      if (!this.lowFx && r.onScreen(st.x, st.y, 0)) this.burst(st.x, st.y, st.col, 7 + st.big * 4, 46 + st.big * 26, 7 + st.big * 6);
+    }
+    this.jf++;
+    if (!this.bits.length) return;
+    c.globalCompositeOperation = "lighter";
+    for (const b of this.bits) {
+      b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += b.g * dt; b.vx *= 1 - 3 * dt;
+      const k = Math.max(0, b.life / b.max), X = Math.round(b.x - r.ox), Y = Math.round(b.y - r.oy);
+      if (b.ring) { const img = pixelRing(b.col, Math.max(2, b.ring * (1.25 - k)), k > 0.5 ? 2 : 1); c.globalAlpha = k; c.drawImage(img, X - (img.width >> 1), Y - (img.height >> 1)); continue; }
+      c.globalAlpha = Math.min(1, k * 1.6); c.fillStyle = b.col;
+      c.fillRect(X, Y, b.size, b.size);
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    this.bits = this.bits.filter((b) => b.life > 0);
+  }
   private drawJunk(s: Shot) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
     if (s.art === "dot") {
@@ -296,7 +332,8 @@ export class RunView {
     const k = s.flight ? Math.min(1, s.t / s.flight) : 0, arc = s.flight && !s.drop ? Math.sin(k * Math.PI) * 36 : 0;
     const ground = s.drop ? s.ty ?? s.y : s.y + 6;
     c.fillStyle = "#0006"; const sw = Math.round(img.width * 0.35 * (s.drop ? 0.4 + k * 0.6 : 1)); c.fillRect(X(s.x) - sw, Y(ground), sw * 2, 2);
-    const sc = s.scale ?? 1;
+    // It pops into being: small, a touch too big, then its own size.
+    const born = Math.min(1, s.t / 0.14), sc = (s.scale ?? 1) * (0.55 + 0.45 * born + 0.28 * Math.sin(born * Math.PI));
     // Review 13.11.: the Strays' own projectiles flew without any light of their own. An elemental one now carries a
     // halo in its element's colour, and anything fast drags two fading afterimages behind it.
     const elc = s.el ? ELEMENT_COLOR[s.el] : null, sp = Math.hypot(s.vx, s.vy);
@@ -304,6 +341,18 @@ export class RunView {
       c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.42 + 0.1 * Math.sin(s.t * 14);
       c.drawImage(pixHalo(elc), X(s.x) - 12, Y(s.y - arc) - 12);
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    }
+    if (!this.lowFx) {
+      const col = elc ?? "#fff2c8", big = Math.min(2, Math.max(0, (img.width - 12) / 14));
+      let st = this.jk.get(s);
+      if (!st) { this.jk.set(s, (st = { x: s.x, y: s.y - arc, col, f: this.jf, e: 0, big })); if (s.t < 0.2) this.burst(s.x, s.y - arc, col, 5, 34); }
+      st.x = s.x; st.y = s.y - arc; st.f = this.jf;
+      // sparks shed along the way
+      if ((sp > 60 || s.flight) && this.t - st.e > 0.045 && this.bits.length < 420) {
+        st.e = this.t;
+        const life = 0.26 + Math.random() * 0.14;
+        this.bits.push({ x: s.x + (Math.random() - 0.5) * 4, y: s.y - arc + (Math.random() - 0.5) * 4, vx: -s.vx * 0.12 + (Math.random() - 0.5) * 14, vy: -s.vy * 0.12 - 6, g: elc ? -20 : 40, life, max: life, col: Math.random() < 0.3 ? "#ffffff" : col, size: Math.random() < 0.25 ? 2 : 1 });
+      }
     }
     if (s.spin === 0) {
       c.save(); c.translate(X(s.x), Y(s.y - arc)); if (s.vx < 0) c.scale(-1, 1);
@@ -694,6 +743,7 @@ export class RunView {
     this.playerXray();
 
     // Projectiles and orbiters above the world.
+    this.juice();
     for (const s of run.shots) {
       if (!r.onScreen(s.x, s.y, 80)) continue;
       if (s.kind === "junk") { this.drawJunk(s); continue; }
