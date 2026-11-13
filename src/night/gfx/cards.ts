@@ -374,7 +374,7 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   }
   // Hero.
   shadow(20, 11);
-  c.drawImage(hero, 2, ground - hero.height + 1);
+  c.drawImage(hero, 22 - (hero.width >> 1), ground - 2 - 57); // the frames stand on y 57 (gfx/hero HGY)
   // Speed lines behind the flying subject, then the subject itself with its aura (cardSubject's look, inline).
   const sx = 34, sy = -11;
   const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;

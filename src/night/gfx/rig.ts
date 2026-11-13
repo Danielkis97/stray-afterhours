@@ -6,7 +6,7 @@
 import { Pix, rgba } from "./pixel";
 
 export type Light = { x: number; y: number; z: number; c: string; p: number; r: number };
-export type Brush = { mat?: number; tone?: number; em?: string; make?: boolean; air?: boolean }; // air: a bare glowing pixel where nothing is
+export type Brush = { mat?: number; tone?: number; em?: string; make?: boolean; air?: boolean; own?: boolean; empty?: boolean }; // own: only on the part being painted; empty: only where nothing is // air: a bare glowing pixel where nothing is
 type Mat = { ramp: number[]; spec: number };
 
 const KEY = norm(-0.55, -0.66, 0.52);
@@ -19,6 +19,13 @@ export class Rig {
   ox = 0;
   oy = 0;
   lights: Light[] = [];
+  /** Tone added to everything painted from now on (a far arm or leg sits a step darker). */
+  bias = 0;
+  /** Darkens a part where a part standing further out borders it: an inked line between limb and body. */
+  ink = 0;
+  private ra = 0;
+  private rc = 1;
+  private rs = 0;
   private m: Uint8Array;
   private nx: Float32Array;
   private ny: Float32Array;
@@ -40,15 +47,18 @@ export class Rig {
   mat(ramp: string[], spec = 0) { this.mats.push({ ramp: ramp.map(rgba), spec }); return this.mats.length; }
   // Start a new part that stands z pixels out of the picture: higher parts shade the lower ones.
   begin(z: number) { this.cur++; this.zc = z; }
+  // Turn everything painted from now on around the origin (ox, oy): a figure tipping over, a somersault.
+  turn(a: number) { this.ra = a; this.rc = Math.cos(a); this.rs = Math.sin(a); }
+  private T(x: number, y: number): [number, number] { return this.ra ? [x * this.rc - y * this.rs + this.ox, x * this.rs + y * this.rc + this.oy] : [x + this.ox, y + this.oy]; }
 
   private put(x: number, y: number, mat: number, nx: number, ny: number, nz: number) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     const i = y * this.w + x;
-    this.m[i] = mat; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz; this.z[i] = this.zc; this.part[i] = this.cur; this.adj[i] = 0; this.em[i] = 0;
+    this.m[i] = mat; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz; this.z[i] = this.zc; this.part[i] = this.cur; this.adj[i] = this.bias; this.em[i] = 0;
   }
   // A rounded lump. round < 1 flattens it (cloth over a belly instead of a ball).
   blob(cx: number, cy: number, rx: number, ry: number, mat: number, rot = 0, round = 1) {
-    cx += this.ox; cy += this.oy;
+    [cx, cy] = this.T(cx, cy); rot += this.ra;
     const R = Math.max(rx, ry) + 1, co = Math.cos(rot), si = Math.sin(rot);
     for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, lx = (dx * co + dy * si) / rx, ly = (-dx * si + dy * co) / ry, d = lx * lx + ly * ly;
@@ -59,7 +69,7 @@ export class Rig {
   }
   // A limb: a tube from one joint to the next, r0 thick at the start and r1 at the end, with round ends.
   limb(x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, mat: number, round = 1) {
-    x0 += this.ox; x1 += this.ox; y0 += this.oy; y1 += this.oy;
+    [x0, y0] = this.T(x0, y0); [x1, y1] = this.T(x1, y1);
     const R = Math.max(r0, r1) + 1, vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1;
     for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.max(y0, y1) + R; y++) for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.max(x0, x1) + R; x++) {
       const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L2));
@@ -71,7 +81,7 @@ export class Rig {
   }
   // A flat plate with a bevelled edge (convex outline).
   slab(pts: number[][], mat: number, bevel = 2) {
-    const P = pts.map(([x, y]) => [x + this.ox, y + this.oy]);
+    const P = pts.map(([x, y]) => this.T(x, y));
     let area = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }
     const sg = area > 0 ? 1 : -1;
@@ -93,7 +103,7 @@ export class Rig {
   // ---- Detail on top of what is there: change the material, nudge the tone (folds, seams) or make it glow.
   // A brush with make: true also paints on empty pixels (flat, facing the viewer).
   px(x: number, y: number, b: Brush) {
-    x = Math.round(x + this.ox); y = Math.round(y + this.oy);
+    [x, y] = this.T(x, y); x = Math.round(x); y = Math.round(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     const i = y * this.w + x;
     if (!this.m[i]) {
@@ -101,6 +111,8 @@ export class Rig {
       if (!b.make) return;
       this.put(x, y, b.mat ?? 1, 0, 0, 1);
     }
+    if (b.empty) return;
+    if (b.own && this.part[i] !== this.cur) return;
     if (b.mat) this.m[i] = b.mat;
     if (b.tone) this.adj[i] += b.tone;
     if (b.em) this.em[i] = rgba(b.em);
@@ -125,7 +137,7 @@ export class Rig {
   // The lighting pass. rim: colour of the back light on the far side, rimK its strength.
   render(rim = "#5a8cff", rimK = 0.5): Pix {
     const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim);
-    const L = this.lights.map((l) => ({ x: l.x + this.ox, y: l.y + this.oy, z: l.z, v: rgba(l.c), p: l.p, r: l.r }));
+    const L = this.lights.map((l) => ({ x: this.T(l.x, l.y)[0], y: this.T(l.x, l.y)[1], z: l.z, v: rgba(l.c), p: l.p, r: l.r }));
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, mi = m[i];
       if (!mi) { if (em[i]) out.data[i] = em[i]; continue; }
@@ -145,6 +157,7 @@ export class Rig {
         const l = x > 0 ? i - 1 : -1, u = y > 0 ? i - w : -1, r = x < w - 1 ? i + 1 : -1, d = y < h - 1 ? i + w : -1;
         if ((l >= 0 && m[l] && part[l] !== part[i] && z[l] < z[i]) || (u >= 0 && m[u] && part[u] !== part[i] && z[u] < z[i])) tone += 0.1;
         else if ((r >= 0 && m[r] && part[r] !== part[i] && z[r] < z[i]) || (d >= 0 && m[d] && part[d] !== part[i] && z[d] < z[i])) tone -= 0.14;
+        if (this.ink && ((r >= 0 && m[r] && z[r] - z[i] >= 1) || (d >= 0 && m[d] && z[d] - z[i] >= 1) || (l >= 0 && m[l] && z[l] - z[i] >= 1) || (u >= 0 && m[u] && z[u] - z[i] >= 1))) tone -= this.ink;
       }
       let v = mat.ramp[Math.max(0, Math.min(n, Math.round(tone * (n + 0.2) - 0.1)))];
       let cr = v & 255, cg = (v >>> 8) & 255, cb = (v >>> 16) & 255;

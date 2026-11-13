@@ -6,7 +6,7 @@ import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
-import { speciesAtlas, type SpeciesId } from "./gfx/species";
+import { speciesAtlas, SP_KEY, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
@@ -43,7 +43,7 @@ const SPECIES: ClassId[] = [...CLASS_IDS];
 const asset = (p: string) => import.meta.env.BASE_URL + p;
 // Character portraits are the in-game species sprites; an owned NFT shows its own art instead.
 const portraits: Partial<Record<ClassId, string>> = {};
-const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).frames.idle[0].toDataURL());
+const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).portrait.toDataURL());
 
 document.getElementById("app")!.innerHTML = `
 <canvas id="world" aria-label="Stray Afterhours game"></canvas>
@@ -231,7 +231,7 @@ function drawStage(dt: number) {
   // Prep shows the species character you will play, not the avatar.
   const f = speciesAtlas(classId as SpeciesId).frames.idle;
   c.filter = isUnlocked(profile, classId, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
-  c.drawImage(f[Math.floor(stageT * 4) % f.length], 0, 0, FRAME_W * 6, FRAME_H * 6);
+  c.drawImage(f[Math.floor(stageT * 7) % f.length], 5, 1, 54, 60, 0, 0, FRAME_W * 6, FRAME_H * 6); // 54x60 of the frame, four times
 }
 
 function startShowcase() {
@@ -480,7 +480,7 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
   let art = ultArt.get(cls);
-  if (!art) { const f = speciesAtlas(cls as SpeciesId).frames.ult; art = f[Math.min(3, f.length - 1)].toDataURL(); ultArt.set(cls, art); }
+  if (!art) { const f = speciesAtlas(cls as SpeciesId).frames.ult; art = f[Math.min(SP_KEY.ult ?? 3, f.length - 1)].toDataURL(); ultArt.set(cls, art); }
   ($("ult-art") as HTMLImageElement).src = iconArt ?? art;
   $("toasts").classList.add("hush");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
@@ -676,7 +676,7 @@ function epicCardHtml(o: EpicCard) {
   const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
   let art = layer(L.sky, -1) + layer(L.mid, 0.6) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>`;
   if (o.hero) {
-    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
+    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[SP_KEY.attack ?? 3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
     art += layer(act.actors, 2) + layer(act.fx, 3);
   } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
   const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";

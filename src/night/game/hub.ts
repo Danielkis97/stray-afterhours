@@ -157,16 +157,16 @@ export class Hub {
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
     const hx = (HUB_X0 + 60) * TILE, hy = (HUB_Y0 + 17) * TILE;
     if (r.onScreen(hx, hy, 160)) {
-      const sp = this.selected as SpeciesId, img = speciesAtlas(sp).frames.idle[Math.floor(this.t * 3) % 4];
+      const sp = this.selected as SpeciesId, idle = speciesAtlas(sp).frames.idle, img = idle[Math.floor(this.t * 6) % idle.length];
       c.globalCompositeOperation = "lighter";
       // Projector beam from the floor.
       c.globalAlpha = 0.18; c.fillStyle = "#5af0ff";
       c.beginPath(); c.moveTo(X(hx) - 6, Y(hy + 40)); c.lineTo(X(hx) - 54, Y(hy - 20)); c.lineTo(X(hx) + 54, Y(hy - 20)); c.lineTo(X(hx) + 6, Y(hy + 40)); c.closePath(); c.fill();
       const flick = Math.random() < 0.04 ? 0.25 : 0.7;
-      c.globalAlpha = flick; c.drawImage(img, X(hx) - SP_W * 1.5, Y(hy) - SP_H * 3 + 20, SP_W * 3, SP_H * 3);
+      c.globalAlpha = flick; c.drawImage(img, X(hx) - SP_W * 1.5, Y(hy) + 11 - SP_FOOT * 3, SP_W * 3, SP_H * 3);
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = 0.35; c.fillStyle = "#05060c";
-      for (let y = 0; y < SP_H * 3; y += 3) c.fillRect(X(hx) - SP_W * 1.5, Y(hy) - SP_H * 3 + 20 + y + Math.floor(this.t * 20) % 3, SP_W * 3, 1);
+      for (let y = 24; y < SP_H * 3; y += 3) c.fillRect(X(hx) - 54, Y(hy) + 11 - SP_FOOT * 3 + y + Math.floor(this.t * 20) % 3, 108, 1);
       c.globalAlpha = 1;
       const name = (CLASSES[sp as ClassId]?.title ?? sp).toUpperCase();
       ctxText(c, name, X(hx) - name.length * 4 + 1, Y(hy) + 27, "#16121f", 2); ctxText(c, name, X(hx) - name.length * 4, Y(hy) + 26, "#5af0ff", 2);
@@ -290,7 +290,7 @@ export class Hub {
     for (const st of this.stations) {
       if (st.id !== "statue" || !r.onScreen(st.x, st.y, 60)) continue;
       const sp = st.species!, open = this.unlocked.has(sp), frames = speciesAtlas(sp).frames.idle;
-      const img = open ? frames[Math.floor(this.t * 3 + SPECIES_IDS.indexOf(sp)) % frames.length] : silhouette(sp);
+      const img = open ? frames[Math.floor(this.t * 6 + SPECIES_IDS.indexOf(sp)) % frames.length] : silhouette(sp);
       list.push({ y: st.y + 1, draw: () => {
         c.drawImage(img, X(st.x - SP_W / 2), Y(st.y - 12 - SP_FOOT));
         if (this.selected === sp) { c.strokeStyle = "#ffd25c"; c.lineWidth = 1; c.strokeRect(X(st.x - 15) + 0.5, Y(st.y - 3) + 0.5, 30, 4); }
@@ -312,7 +312,7 @@ export class Hub {
     }
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 40)) continue;
-      const frames = speciesAtlas(n.npc.species).frames.idle, img = frames[Math.floor(n.t * 4) % frames.length];
+      const frames = speciesAtlas(n.npc.species).frames.idle, img = frames[Math.floor(n.t * 7) % frames.length];
       list.push({ y: n.y, draw: () => {
         c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(n.x), Y(n.y), 7, 3, 0, 0, Math.PI * 2); c.fill();
         c.save(); c.translate(X(n.x), Y(n.y) - SP_FOOT); if (n.flip) c.scale(-1, 1); c.drawImage(img, -SP_W / 2, 0); c.restore();

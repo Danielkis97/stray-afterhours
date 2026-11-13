@@ -1,8 +1,7 @@
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
-import { FRAME_W, FOOT_Y, type Anim } from "../gfx/strays";
 import type { Appearance } from "../gfx/avatar";
-import { speciesAtlas, SP_FPS, SP_ONCE, type SpAnim, type SpeciesId } from "../gfx/species";
+import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
 import { BOSSES } from "./bossdefs";
 import { bossRig, type BossRig } from "../gfx/bossrig";
@@ -152,7 +151,7 @@ export class RunView {
   private staticLights: LightSrc[] = [];
   private t = 0;
   private fire = new FireRing();
-  private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0;
+  private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
@@ -1417,15 +1416,23 @@ export class RunView {
     else if (run.dashT > 0) anim = "dash";
     else if (run.ultT > 0 && run.castT > 0.3) anim = "ult";
     else if (run.hurtT > 0.1) anim = "hurt";
-    else if (run.castT > 0 && !run.moving) anim = "attack";
+    // A cast starts the swing, and the swing plays to its end even when the cast itself was shorter. A new cast
+    // only restarts it once the last one is mostly through, or rapid fire would hold it on its first frames.
+    const swing = SP_FRAMES.attack / SP_FPS.attack, fresh = run.castT > this.lastCast + 0.05 && this.t - this.atkStart > swing * 0.6;
+    if (fresh) this.atkStart = this.t;
+    const swinging = this.t - this.atkStart < swing;
+    if (anim !== "idle") { /* dead, won, dashing, ultimate or hurt */ }
+    else if (swinging && !run.moving) anim = "attack";
     else if (run.moving) anim = "run";
     this.stillT = anim === "idle" ? this.stillT + dt : 0;
     if (anim === "idle" && this.stillT > 5) { anim = "idle2"; if (this.stillT > 5.75) this.stillT = 0; }
     // A fresh cast restarts the attack swing.
-    if (anim !== this.pAnim || (anim === "attack" && run.castT > this.lastCast + 0.05)) { this.pAnim = anim; this.pStart = this.t; }
+    if (anim !== this.pAnim || (anim === "attack" && fresh)) { this.pAnim = anim; this.pStart = anim === "attack" ? this.atkStart : this.t; }
     this.lastCast = run.castT;
     const frames = atlas.frames[anim], k = Math.floor((this.t - this.pStart) * SP_FPS[anim]);
-    const img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
+    let img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
+    // On the run the legs keep their stride while arms and weapon play the attack.
+    if (anim === "run" && swinging && img !== atlas.flash) img = atlas.runAttack(k, Math.floor((this.t - this.atkStart) * SP_FPS.attack));
     const x = Math.round(run.px - r.ox), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
@@ -1438,7 +1445,7 @@ export class RunView {
     for (const g of this.trail) {
       g.t += dt;
       const ghost = tinted(g.img, TRAIL[run.classId] ?? "#ffffff");
-      c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - FOOT_Y); if (g.dir < 0) c.scale(-1, 1);
+      c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - SP_FOOT); if (g.dir < 0) c.scale(-1, 1);
       c.globalAlpha = Math.max(0, 0.55 - g.t * 2.2); c.drawImage(ghost, -ghost.width / 2, 0); c.restore();
     }
     c.globalAlpha = 1;
@@ -1448,7 +1455,7 @@ export class RunView {
     this.stepK = k;
     if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
     c.save();
-    c.translate(x, y - FOOT_Y);
+    c.translate(x, y - SP_FOOT);
     // Skills turn run.face toward their target; while running or dashing the body faces the way it moves,
     // otherwise a shot behind the player flips the run cycle into a moonwalk.
     const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
@@ -1457,7 +1464,7 @@ export class RunView {
     c.drawImage(img, -img.width / 2, 0); // the death frames are wider than the rest
     c.restore();
     c.globalAlpha = 1;
-    this.pImg = img; this.pX = x; this.pY = y - FOOT_Y; this.pDir = dir < 0 ? -1 : 1;
+    this.pImg = img; this.pX = x; this.pY = y - SP_FOOT; this.pDir = dir < 0 ? -1 : 1;
   }
   // Enemies standing in front of the player cover it: with three or more there, the player shows through them as a
   // silhouette in the class colour, so the eye finds it again at once.

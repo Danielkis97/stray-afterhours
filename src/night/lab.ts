@@ -91,3 +91,42 @@ if (what === "boss") {
   };
   tick();
 }
+
+// The playable Strays on the new skeleton: lab.html?what=hero&kind=cat&scale=4[&anim=run,attack]
+if (what === "hero") {
+  const { HEROES, HERO_FRAMES, HERO_FPS, heroPix, heroPose, heroRunAttack } = await import("./gfx/heroes");
+  const { paintHero } = await import("./gfx/hero");
+  const kinds = (params.get("kind") ?? Object.keys(HEROES).join(",")).split(","), s = Number(params.get("scale") ?? 4);
+  const only = params.get("anim")?.split(",");
+  type A = keyof typeof HERO_FRAMES;
+  const live: { g: CanvasRenderingContext2D; f: HTMLCanvasElement[]; fps: number }[] = [];
+  const cell = (cv: HTMLCanvasElement, label = "") => {
+    const box = document.createElement("div"), o = document.createElement("canvas");
+    o.width = 56 * s; o.height = 58 * s; o.style.background = "#3a3f58";
+    const g = o.getContext("2d")!; g.imageSmoothingEnabled = false; g.drawImage(cv, 4, 4, 56, 58, 0, 0, 56 * s, 58 * s);
+    box.append(label, o); return { box, g };
+  };
+  for (const kind of kinds) {
+    for (const a of Object.keys(HERO_FRAMES) as A[]) {
+      if (only && !only.includes(a)) continue;
+      const row = document.createElement("div"); row.className = "row";
+      const frames = Array.from({ length: HERO_FRAMES[a] }, (_, i) => heroPix(kind, a, i).canvas());
+      const first = cell(frames[0], `${kind} ${a}`); row.appendChild(first.box); live.push({ g: first.g, f: frames, fps: HERO_FPS[a] });
+      if (!params.has("live")) frames.forEach((f, i) => row.appendChild(cell(f, String(i)).box));
+      root.appendChild(row);
+    }
+    if (!only || only.includes("runatk")) {
+      const row = document.createElement("div"); row.className = "row";
+      const f = Array.from({ length: 8 }, (_, i) => paintHero(HEROES[kind], heroRunAttack(HEROES[kind], i, i)).canvas());
+      void heroPose;
+      const first = cell(f[0], `${kind} run+attack`); row.appendChild(first.box); live.push({ g: first.g, f, fps: 13 });
+      if (!params.has("live")) f.forEach((x, i) => row.appendChild(cell(x, String(i)).box));
+      root.appendChild(row);
+    }
+  }
+  const t0 = performance.now();
+  setInterval(() => {
+    const t = (performance.now() - t0) / 1000;
+    for (const c of live) { const k = Math.floor(t * c.fps) % (c.f.length + (c.f.length > 8 ? 6 : 0)); c.g.fillStyle = "#3a3f58"; c.g.fillRect(0, 0, 56 * s, 58 * s); c.g.drawImage(c.f[Math.min(c.f.length - 1, k)], 4, 4, 56, 58, 0, 0, 56 * s, 58 * s); }
+  }, 30);
+}
