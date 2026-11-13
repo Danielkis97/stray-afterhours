@@ -18,7 +18,9 @@ export function sprite(key: string, w: number, h: number, paint: (p: Pix) => voi
   if (hit) return hit;
   const p = new Pix(w, h);
   paint(p);
-  if (outline) p.outline("#14111f");
+  // One light for everything a Stray throws (owner 13.11.): lit from the upper left, shaded on the far side, like the
+  // figures themselves.
+  if (outline) { p.rim("#fff3d6", "#0d0f1c", 0.34, 0.32); p.outline("#14111f"); }
   const cv = p.canvas();
   cache.set(key, cv);
   return cv;
