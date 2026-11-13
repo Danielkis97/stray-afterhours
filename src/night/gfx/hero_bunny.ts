@@ -74,10 +74,10 @@ export const BUNNY: Hero = {
     g.limb(n0[0], n0[1], n1[0], n1[1], 2.5, 2.2, M.fur); g.limb(n1[0], n1[1], n2[0], n2[1], 2.2, 1.5, M.fur);
     g.line(n0[0] - 0.2, n0[1] - 2.6, n1[0] + 0.4, n1[1] + 1.2, { mat: M.pink });
     // Half-closed boss eyes under dark brows.
-    for (const [ex, ey] of [[-1.8, -2], [4.8, -2]]) {
+    for (const [ex, ey] of [[-1.8, -1.4], [4.8, -1.4]]) {
       const q = hp(ex, ey); eye(c, q, 3, 3, "#a8284a", { white: "#fdeef2" });
-      if (p.blink < 0.5 && p.eye !== 2) for (let k = 0; k < 3; k++) g.px(Math.round(q[0]) + k, Math.round(q[1]), { em: "#cbc0e8" });
-      for (let k = -1; k < 4; k++) g.px(Math.round(q[0]) + k, Math.round(q[1]) - 2 + (p.eye === 1 ? (k > 1 ? 1 : 0) : k < 0 ? 1 : 0), { em: "#3a2e52" });
+      // a heavy lid straight across the top of each eye
+      for (let k = -1; k < 4; k++) g.px(Math.round(q[0]) + k, Math.round(q[1]) - 1 + (p.eye === 1 && k > 1 ? 1 : 0), { em: "#3a2e52" });
     }
     // Nose, split lip, the two front teeth.
     const no = hp(7.6, 1.6); g.px(no[0], no[1], { em: "#f07a9a" }); g.px(no[0] - 1, no[1], { em: "#f6a0b8" });
