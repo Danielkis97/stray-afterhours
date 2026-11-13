@@ -173,7 +173,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .fine { font-size: 12px; color: var(--muted); text-align: center; max-width: 560px; margin: 12px auto 0; line-height: 1.5; }
 
 /* ---------------------------------------------------------------- lobby */
-#lobby { position: fixed; inset: 0; overflow: auto; z-index: 10; background: radial-gradient(ellipse at 70% 40%, #0000 0, #05060caa 70%), linear-gradient(90deg, #05060cee 0, #05060c88 45%, #05060c33 100%); }
+#lobby { position: fixed; inset: 0; overflow: auto; z-index: 10; background: radial-gradient(ellipse at 70% 40%, #0000 0, #05060caa 70%), linear-gradient(90deg, #05060cee 0, #05060c88 45%, #05060c33 100%), url("/brand/night-menu.webp") center / cover no-repeat #05060c; }
 .top { display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand img { height: 44px; filter: drop-shadow(0 3px 0 #000); }
