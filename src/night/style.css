@@ -335,6 +335,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @media (max-width: 760px) { .creator-grid { grid-template-columns: 1fr; } }
 
 .overlay:has(.creator) { background: #05060cf2; }
+.overlay.scene { background: radial-gradient(ellipse at 50% 42%, #05060cb8 0, #05060c80 55%, #05060c40 100%), var(--scene) center / cover no-repeat #05060c; }
 
 /* ---------------------------------------------------------------- undercity hud */
 #hubhud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
@@ -378,6 +379,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @keyframes cutslide { to { background-position: 30px 0; } }
 .toasts.hush, .intel-feed.hush, .loot-feed.hush { opacity: 0; transition: opacity .1s; }
 .ult-cut.boss { --ult: #e8303a; }
+.ult-cut .scene { position: absolute; inset: 0; background: linear-gradient(#05050a88, #05050aaa), var(--scene, none) center / cover no-repeat; opacity: 0; }
+.ult-cut.boss.play .scene { animation: cutscene 2.6s ease-out forwards; }
+@keyframes cutscene { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: .85; } 30% { opacity: .75; } 55% { opacity: 0; transform: scale(1); } 100% { opacity: 0; } }
 .ult-cut.boss .band { padding-left: 19%; transform: skewY(6deg) translateX(110%); background: linear-gradient(90deg, #05050a 0%, #6a0a14 18%, #c81e2a 50%, #6a0a14 82%, #05050a 100%); }
 .ult-cut.boss .txt, .ult-cut.boss img { transform: skewY(-6deg); }
 .ult-cut.boss img { height: 250px; margin-top: -60px; }

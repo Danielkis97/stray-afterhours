@@ -41,6 +41,8 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${S
 const SPECIES: ClassId[] = [...CLASS_IDS];
 // Public assets resolve against the deploy base so the game also works under a sub-path.
 const asset = (p: string) => import.meta.env.BASE_URL + p;
+// Bosses that have a picture of their lair in public/brand/scene.
+const SCENES = new Set(["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord"]);
 // Character portraits are the in-game species sprites; an owned NFT shows its own art instead.
 const portraits: Partial<Record<ClassId, string>> = {};
 const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).portrait.toDataURL());
@@ -86,7 +88,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
-  <div class="ult-cut boss hidden" id="boss-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
+  <div class="ult-cut boss hidden" id="boss-cut"><i class="scene"></i><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
@@ -500,6 +502,9 @@ function bossCard(name: string) {
   $("boss-cut-name").textContent = name.toUpperCase();
   $("boss-cut-title").textContent = def?.title ?? "";
   if (def) ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL();
+  // Behind the band, a glimpse of the boss's lair (owner 13.11.: mood pictures where they make sense). Only for the
+  // first moment of the cut-in, because the fight is already running underneath.
+  cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play"); void cut.offsetWidth; cut.classList.add("play");
@@ -660,6 +665,7 @@ function overlay(html: string, mode: typeof overlayMode) {
   $("overlay").classList.remove("hidden");
 }
 function closeOverlay() {
+  $("overlay").classList.remove("scene");
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
@@ -812,6 +818,9 @@ function openEnd() {
   const r = run;
   const { secured, pay, carried } = endRun();
   const died = r.phase === "dead" && !r.abandoned;
+  // The end screen sits over a mood picture: dawn over the rooftops when the loot got out, a wet empty alley when not.
+  $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
+  $("overlay").classList.add("scene");
   overlay(`<div style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
