@@ -360,25 +360,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 35. Madame Nine, the Ghost Cat: a translucent spectral cat with nine flickering tails and a veil.
   // Phase two: the veil gone, the face a skull of light, the tails burning blue.
-  madamenine: { w: 100, h: 96, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, bob = f % 2, wisp = f * 1.6;
-    const SP = rage ? ["#0e1838", "#1a2a6a", "#2a4aa8", "#4a7ae0", "#8ab8ff", "#e0f0ff"] : ["#2a2448", "#3e3870", "#5a52a0", "#7a74c8", "#a8a4e8", "#e0dcff"];
-    for (let k = 0; k < 9; k++) {
-      const a = -2.6 + k * 0.33;
-      for (let i = 0; i < 14; i++) { const r = 18 + i * 2.6, x = 30 + Math.cos(a) * r + Math.sin(i * 0.6 + wisp + k) * 2, y = 66 + Math.sin(a) * r * 0.9; p.disc(x, y, 2.6 - i * 0.15, i > 11 ? (rage ? "#5af0ff" : SP[5]) : SP[2 + (i % 3)]); }
-    }
-    vol(p, 56, 64 + bob, 22, 24, SP);
-    for (let y = 80; y < 94; y += 2) p.hline(40 + ((y / 2 + f) % 3), y, 32 - ((y - 80) / 2) * 3, SP[(y / 2) % 2 ? 2 : 3]); // a fading ghostly hem
-    vol(p, 56, 34 + bob, 18, 16, SP);
-    p.poly([[40, 26 + bob], [42, 8 + bob], [50, 20 + bob]], SP[3]); p.poly([[62, 20 + bob], [70, 8 + bob], [72, 26 + bob]], SP[3]);
-    p.poly([[43, 23 + bob], [44, 13 + bob], [48, 20 + bob]], "#ff9ad8"); p.poly([[64, 20 + bob], [68, 13 + bob], [69, 23 + bob]], "#ff9ad8");
-    if (!rage) { p.poly([[38, 30 + bob], [74, 30 + bob], [72, 48 + bob], [40, 48 + bob]], "#1a1438"); for (let x = 40; x < 72; x += 4) p.set(x, 47 + bob, "#e0dcff"); }
-    else { p.ellipse(56, 40 + bob, 9, 7, "#e0f0ff"); p.hline(50, 44 + bob, 12, "#0e1838"); for (let x = 51; x < 62; x += 2) p.set(x, 45 + bob, "#0e1838"); }
-    for (const ex of [49, 63]) { p.disc(ex, 34 + bob, 3, "#0e0a1c"); p.disc(ex, 34 + bob, 2, t || rage ? "#5af0ff" : "#c8ff6a"); p.set(ex, 33 + bob, "#ffffff"); }
-    for (const dy of [0, 3]) { p.line(36, 40 + bob + dy, 26, 38 + bob + dy * 2, SP[5]); p.line(76, 40 + bob + dy, 86, 38 + bob + dy * 2, SP[5]); }
-    // A bell collar and spirit flames.
-    p.hline(44, 50 + bob, 24, "#c8303a"); p.disc(56, 53 + bob, 3, "#f0c040"); p.set(56, 54 + bob, "#7a5a10");
-    for (let i = 0; i < 6; i++) p.disc(18 + i * 14, 8 + ((i + f) % 3) * 3, 1, rage ? "#5af0ff" : "#c8ff6a");
+  // The figure itself lives in gfx/boss_madamenine (posed, lit, animated per attack); this is its still picture.
+  madamenine: { w: 120, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("madamenine", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 40. Scrapjaw, the Junkyard Titan: a hulking robot of car parts with a crusher jaw and a buzzsaw arm.
   // Phase two: overheating, the plating blown open, the core exposed and glowing.
