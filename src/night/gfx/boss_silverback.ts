@@ -1,224 +1,244 @@
-// Sergeant Silverback, Riot Squad, as a posed figure (see gfx/bossrig): a silverback gorilla in riot gear, a navy
-// vest with a yellow band, a helmet with a visor and a red-and-blue light, a clear riot shield on the near arm and a
-// stun baton in the far fist. Phase two: the shield is gone, the visor cracked, the baton crackling, a pepperball
-// launcher slung for the rubber bullets. Drawing only.
+// Sergeant Silverback, Riot Squad, as a posed figure (see gfx/bossrig). A gorilla first (owner 17.11.: the upright
+// barrel "kacke"): leaning forward onto his knuckles, a vast hunched back in silver, short bent legs, a small head
+// thrust forward with a crest, a broad leathery face. Riot gear on top: a domed helmet with a clear face shield,
+// shoulder pads, a chest plate with a yellow band, a riot shield strapped to the near forearm, a stun baton.
+// Phase two: the shield thrown away, the face shield cracked, the baton crackling, a pepperball launcher. Drawing only.
 import type { Pix } from "./pixel";
 import { Rig, bend } from "./rig";
 import { FW, FH, FCX, FGY, blender, ease, rnd, hex2, type Figure, type Pose } from "./figure";
 
 const BASE: Pose = {
-  bob: 0, lean: 0, hx: 0, hy: 0, jaw: 0,
-  lx: -15, ly: 0, rx: 15, ry: 0,
-  nx: -32, ny: -40, // near fist (the shield arm)
-  sx: -30, sy: -64, sw: 22, sa: 0, // shield: centre, visible width (narrow when held in front, edge on), tilt
-  fx: 34, fy: -44, ba: -1.15, // far fist and the baton's angle (0 points forward, negative up)
-  zap: 0, gas: 0, gun: 0, fl: 0, rc: 0, // baton charge, canister in the far fist, launcher up, muzzle flash, recoil
+  bob: 0, up: 0, fwd: 0, hx: 0, hy: 0, jaw: 0, // body sink, how upright (0 on the knuckles, 1 standing), lunge, head offset, mouth
+  lx: -20, ly: 0, rx: -6, ry: 0, // feet: near and far, x and lift
+  nx: 30, ny: -4, // near fist (the shield arm); on the street in the knuckle stance
+  fx: 48, fy: -4, ba: -1.35, // far fist and the baton's angle (0 points forward, negative up)
+  sh: 0, // shield: 0 strapped along the forearm, 1 swung up in front of him
+  zap: 0, gas: 0, gun: 0, fl: 0, rc: 0,
   dust: 0, rush: 0, swing: 0, toss: 0, drop: 0, beat: 0, seed: 0,
 };
 const mix = blender(BASE, ["gun", "gas"]);
 
-const BRACE: Pose = { bob: 5, lean: 6, hy: 3, hx: 3, nx: 14, ny: -58, sx: 24, sy: -66, sw: 10, sa: -0.05, fx: 6, fy: -50, ba: -0.4, lx: -20, rx: 12 };
-const BASH: Pose = { ...BRACE, bob: 4, lean: 14, hx: 5, lx: -26, rx: 24, sx: 34, nx: 24, rush: 1, jaw: 2 };
-const LOB: Pose = { fx: -6, fy: -112, gas: 1, ba: -2.2, lean: -5, hx: -2, hy: -1, nx: -34, ny: -56, bob: -1, rx: 18 };
-const OVERHEAD: Pose = { fx: 4, fy: -122, ba: -1.75, nx: -2, ny: -112, sx: -34, sy: -70, sw: 20, hy: -3, hx: -1, jaw: 3, bob: -2, lean: -3 };
-const SLAM: Pose = { fx: 38, fy: -34, ba: 0.55, nx: 28, ny: -40, sx: -30, sy: -60, sw: 22, bob: 7, lean: 10, hy: 4, hx: 4, jaw: 4, lx: -20, rx: 20 };
-const AIM: Pose = { gun: 1, fx: 44, fy: -66, nx: 30, ny: -62, ba: -1.2, lean: -3, bob: 3, rx: 19, lx: -17 };
-const POINT: Pose = { fx: 46, fy: -70, ba: -0.12, zap: 0.5, lean: -2, hx: 1, bob: 1 };
-const ROAR: Pose = { hy: -5, hx: -2, jaw: 5, nx: -26, ny: -98, fx: 30, fy: -104, ba: -1.9, lean: -3, bob: -1 };
+const BRACE: Pose = { up: 0.15, bob: 4, hy: 3, nx: 44, ny: -44, sh: 1, fx: 30, fy: -30, ba: -0.5, lx: -26, rx: -4 };
+const BASH: Pose = { ...BRACE, fwd: 10, bob: 3, lx: -34, rx: 6, nx: 54, rush: 1, jaw: 3 };
+const LOB: Pose = { up: 0.75, fx: -14, fy: -128, gas: 1, ba: -2.4, nx: 30, ny: -6, hx: -2, hy: -2, jaw: 1 };
+const OVERHEAD: Pose = { up: 0.9, fx: 8, fy: -134, ba: -1.7, nx: 14, ny: -126, hy: -3, jaw: 4, zap: 0.4 };
+const SLAM: Pose = { up: 0.05, fwd: 6, fx: 62, fy: -10, ba: 0.15, nx: 50, ny: -10, bob: 6, hy: 4, jaw: 5, lx: -26, rx: 0 };
+const AIM: Pose = { up: 0.55, gun: 1, fx: 56, fy: -78, nx: 44, ny: -74, lx: -24, rx: -2, bob: 1 };
+const POINT: Pose = { up: 0.5, fx: 60, fy: -82, ba: -0.1, zap: 0.5, nx: 30, ny: -6, hx: 2 };
+const ROAR: Pose = { up: 1, hy: -4, jaw: 6, nx: 22, ny: -96, fx: 36, fy: -98, ba: -2.2, beat: 0 };
 
 const ANIMS: Figure["anims"] = {
-  idle: { n: 8, fps: 7, loop: true, at: (i) => { const p = (i / 8) * Math.PI * 2, b = Math.round(0.7 - 0.7 * Math.cos(p)); return { bob: b, fy: -44 + b, ny: -40 + b, sy: -58 + b, ba: -1.15 + 0.05 * Math.sin(p), zap: i === 3 ? 0.25 : 0 }; } },
+  idle: { n: 8, fps: 7, loop: true, at: (i) => { const p = (i / 8) * Math.PI * 2, b = Math.round(0.7 - 0.7 * Math.cos(p)); return { bob: b, hy: b, ba: -1.35 + 0.05 * Math.sin(p), zap: i === 3 ? 0.25 : 0, jaw: i === 6 ? 1.5 : 0 }; } },
+  // Knuckle-walk: the arms swing forward in turn, the body rolls between them.
   walk: { n: 8, fps: 9, loop: true, at: (i) => {
-    const p = (i / 8) * Math.PI * 2, s = Math.sin(p), b = Math.round(1 + Math.cos(2 * p));
-    return { lx: -14 + 9 * Math.cos(p), ly: Math.max(0, -s) * 5, rx: 15 - 9 * Math.cos(p), ry: Math.max(0, s) * 5, bob: b, lean: 2, hx: s * 1.5, fy: -44 + b + s * 2, ny: -40 + b - s * 2, sy: -58 + b - s * 2 };
+    const p = (i / 8) * Math.PI * 2, s = Math.sin(p), c = Math.cos(p);
+    return { nx: 30 + 9 * c, ny: -4 - Math.max(0, s) * 8, fx: 48 - 9 * c, fy: -4 - Math.max(0, -s) * 8, lx: -20 - 7 * c, ly: Math.max(0, -s) * 5, rx: -6 + 7 * c, ry: Math.max(0, s) * 5, bob: Math.round(1 + Math.cos(2 * p)), hx: s * 1.2 };
   } },
-  // 0 Shield Bash: shield up in front, head down behind it; then all of him behind the shield.
-  wind0: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, BRACE, ease(i / 3)) : { ...BRACE, bob: 5 + (i % 2), seed: i }) },
-  go0: { n: 2, fps: 14, loop: true, at: (i) => ({ ...BASH, ry: i ? 0 : 3, ly: i ? 3 : 0, bob: 4 - i, seed: i + 3 }) },
-  rel0: { n: 6, fps: 11, at: (i) => mix({ ...BASH, lean: 6, rush: 0, dust: 1 - i / 5 }, {}, ease(i / 5)) },
-  // 1 Tear Gas: a canister off the belt, the arm right back; the lob.
-  wind1: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, LOB, ease(i / 4)), gas: i > 1 ? 1 : 0 } : { ...LOB, fy: -112 - (i % 2), seed: i }) },
+  // 0 Shield Bash: he rises onto his legs behind the shield; then all of him behind it.
+  wind0: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, BRACE, ease(i / 3)) : { ...BRACE, bob: 4 + (i % 2), seed: i }) },
+  go0: { n: 2, fps: 14, loop: true, at: (i) => ({ ...BASH, ry: i ? 0 : 4, ly: i ? 4 : 0, bob: 3 - i, seed: i + 3 }) },
+  rel0: { n: 6, fps: 11, at: (i) => mix({ ...BASH, fwd: 4, rush: 0, dust: 1 - i / 5 }, {}, ease(i / 5)) },
+  // 1 Tear Gas: up on his legs, a canister off the belt, the arm right back; the lob.
+  wind1: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, LOB, ease(i / 4)), gas: i > 1 ? 1 : 0 } : { ...LOB, fy: -128 - (i % 2), seed: i }) },
   rel1: { n: 6, fps: 13, at: (i) => ([
-    { fx: 40, fy: -88, ba: -0.6, lean: 5, hx: 2, toss: 0.25, nx: -34, ny: -56 }, { fx: 46, fy: -70, ba: -0.3, lean: 6, hx: 3, toss: 0.55, seed: 1 }, { fx: 42, fy: -60, ba: -0.6, lean: 4, toss: 0.85, seed: 2 },
-    { fx: 38, fy: -56, ba: -0.9, lean: 2, toss: 1, seed: 3 }, mix({ fx: 38, fy: -56, ba: -0.9 }, {}, 0.5), {} ] as Pose[])[i] },
-  // 2 Baton Quake: both fists on the baton over his head; the slam, the street jumps.
-  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, { ...OVERHEAD, zap: 0.4 }, ease(i / 4)) : { ...OVERHEAD, zap: i % 2 ? 1 : 0.7, fy: -122 - (i % 2), seed: i }) },
+    { up: 0.6, fx: 50, fy: -104, ba: -0.7, hx: 2, toss: 0.25 }, { up: 0.5, fx: 58, fy: -80, ba: -0.3, hx: 3, toss: 0.55, seed: 1 }, { up: 0.35, fx: 54, fy: -54, ba: -0.6, toss: 0.85, seed: 2 },
+    { up: 0.2, fx: 50, fy: -30, ba: -1, toss: 1, seed: 3 }, mix({ up: 0.2, fx: 50, fy: -30, ba: -1 }, {}, 0.5), {} ] as Pose[])[i] },
+  // 2 Baton Quake: he stands, both fists on the baton overhead; down onto the street, which jumps.
+  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, OVERHEAD, ease(i / 4)) : { ...OVERHEAD, zap: i % 2 ? 1 : 0.7, fy: -134 - (i % 2), seed: i }) },
   rel2: { n: 7, fps: 14, at: (i) => ([
-    { ...SLAM, zap: 1, dust: 1 }, { ...SLAM, zap: 0.8, dust: 0.8, seed: 1 }, { ...SLAM, zap: 0.5, dust: 0.55, bob: 6, seed: 2 }, { ...SLAM, zap: 0.2, dust: 0.3, bob: 5, seed: 3 },
+    { ...SLAM, zap: 1, dust: 1 }, { ...SLAM, zap: 0.8, dust: 0.8, seed: 1 }, { ...SLAM, zap: 0.5, dust: 0.55, bob: 5, seed: 2 }, { ...SLAM, zap: 0.2, dust: 0.3, bob: 4, seed: 3 },
     mix(SLAM, {}, 0.4), mix(SLAM, {}, 0.7), {} ] as Pose[])[i] },
-  // 3 Rubber Bullets (phase two): the launcher comes round off his back; three bursts.
-  wind3: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, { ...AIM, gun: 1 }, ease(i / 3)) : { ...AIM, rc: i % 2, seed: i }) },
-  rel3: { n: 8, fps: 14, loop: true, at: (i) => ({ ...AIM, fl: i % 3 === 0 ? 1 : i % 3 === 1 ? 0.4 : 0, rc: i % 3 === 0 ? 4 : 1, lean: -4, hx: i % 2 ? -1 : 0, seed: i }) },
+  // 3 Rubber Bullets (phase two): half upright, the launcher in both fists; three bursts.
+  wind3: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, AIM, ease(i / 3)) : { ...AIM, rc: i % 2, seed: i }) },
+  rel3: { n: 8, fps: 14, loop: true, at: (i) => ({ ...AIM, fl: i % 3 === 0 ? 1 : i % 3 === 1 ? 0.4 : 0, rc: i % 3 === 0 ? 4 : 1, hx: i % 2 ? -1 : 0, seed: i }) },
   // 4 Taser Line (phase two): the baton points down the street and charges; three lines of blue.
   wind4: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, POINT, ease(i / 4)) : { ...POINT, zap: i % 2 ? 1 : 0.75, seed: i }) },
   rel4: { n: 6, fps: 13, at: (i) => ({ ...POINT, zap: 1.2 - i * 0.18, swing: i < 3 ? 1 : 0, rc: i === 0 ? 3 : 0, seed: i }) },
   // 5 Double Baton (phase two): a backhand, a forehand, then straight down the middle.
-  wind5: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, { fx: -12, fy: -96, ba: -2.4, lean: -4, hx: -2, zap: 0.5 }, ease(i / 3)) : { fx: -12, fy: -96, ba: -2.4, lean: -4, hx: -2, zap: 0.7 + (i % 2) * 0.3, seed: i }) },
+  wind5: { n: 6, fps: 12, hold: 4, at: (i) => { const W: Pose = { up: 0.7, fx: -16, fy: -110, ba: -2.5, hx: -2, zap: 0.6 }; return i < 4 ? mix({}, W, ease(i / 3)) : { ...W, zap: 0.7 + (i % 2) * 0.3, seed: i }; } },
   rel5: { n: 9, fps: 14, at: (i) => ([
-    { fx: 44, fy: -60, ba: 0.2, lean: 6, zap: 1, swing: 1 }, { fx: 46, fy: -50, ba: 0.5, lean: 6, zap: 0.7, swing: 0.6, seed: 1 }, { fx: 30, fy: -88, ba: -1.6, lean: 0, zap: 0.6 },
-    { fx: 10, fy: -112, ba: -1.9, lean: -3, zap: 0.9, seed: 2 }, { fx: 46, fy: -42, ba: 0.7, lean: 9, bob: 5, zap: 1, swing: 1, dust: 0.8 }, { fx: 44, fy: -40, ba: 0.65, lean: 8, bob: 4, zap: 0.6, dust: 0.5, seed: 3 },
-    { fx: 40, fy: -46, ba: 0.2, lean: 4, bob: 2, dust: 0.2 }, mix({ fx: 40, fy: -46, ba: 0.2 }, {}, 0.5), {} ] as Pose[])[i] },
-  // The phase change: he throws the shield down, beats his chest, the roar.
+    { up: 0.5, fx: 62, fy: -70, ba: 0.15, zap: 1, swing: 1 }, { up: 0.45, fx: 64, fy: -56, ba: 0.45, zap: 0.7, swing: 0.6, seed: 1 }, { up: 0.6, fx: 40, fy: -100, ba: -1.6, zap: 0.6 },
+    { up: 0.85, fx: 12, fy: -128, ba: -1.9, zap: 0.9, seed: 2 }, { ...SLAM, zap: 1, swing: 1, dust: 0.8 }, { ...SLAM, zap: 0.6, dust: 0.5, seed: 3 },
+    { ...mix(SLAM, {}, 0.3), dust: 0.2 }, mix(SLAM, {}, 0.6), {} ] as Pose[])[i] },
+  // The phase change: he rears up, flings the shield away and beats his chest; the roar.
   shift: { n: 10, fps: 8, hold: 8, at: (i) => ([
-    { bob: 2, hy: 2, nx: -20, ny: -60, sx: -22, sy: -70 }, { bob: 3, nx: 10, ny: -76, sx: 8, sy: -84, sa: 0.5, sw: 18 }, { bob: 1, drop: 0.3, nx: -10, ny: -46 }, { drop: 0.7, bob: 0, nx: -16, ny: -66, beat: 1, jaw: 2 },
-    { drop: 1, nx: 6, ny: -74, beat: 0.5, jaw: 3 }, { drop: 1, nx: -16, ny: -66, beat: 1, jaw: 4 }, { ...ROAR, drop: 1 }, { ...ROAR, drop: 1, hy: -6 }, { ...ROAR, drop: 1, seed: 1 }, { ...ROAR, drop: 1, hy: -6, seed: 2 } ] as Pose[])[i] },
+    { up: 0.3, bob: 2, nx: 34, ny: -30 }, { up: 0.7, nx: 40, ny: -90, sh: 0.6 }, { up: 0.9, drop: 0.35, nx: 10, ny: -60 }, { up: 1, drop: 0.75, nx: 24, ny: -84, beat: 1, jaw: 3 },
+    { up: 1, drop: 1, nx: 30, ny: -90, fx: 34, fy: -80, beat: 0.5, jaw: 4 }, { up: 1, drop: 1, nx: 22, ny: -84, fx: 40, fy: -88, beat: 1, jaw: 5 },
+    { ...ROAR, drop: 1 }, { ...ROAR, drop: 1, hy: -5 }, { ...ROAR, drop: 1, seed: 1 }, { ...ROAR, drop: 1, hy: -5, seed: 2 } ] as Pose[])[i] },
 };
 
 function paint(P: Pose, rage: boolean): Pix {
   const g = new Rig(FW, FH);
-  g.ox = FCX; g.oy = FGY;
-  const FUR = g.mat(["#0e0e14", "#1a1a22", "#282832", "#383844", "#4c4c5a", "#666676", "#8e8e9e"]);
-  const SILVER = g.mat(["#3a3a46", "#545462", "#70707e", "#90909e", "#b0b0be", "#d0d0dc", "#f4f4fa"]);
-  const SKIN = g.mat(["#1a1a20", "#2a2a32", "#3c3c46", "#50505c", "#686874", "#848490", "#a8a8b4"]);
-  const NAVY = g.mat(["#060a16", "#0c1426", "#142038", "#1e2e4e", "#2a4068", "#3e5a88", "#6282b0"], 1);
+  g.ox = FCX - 10; g.oy = FGY;
+  const FUR = g.mat(["#0c0c12", "#16161e", "#22222c", "#30303c", "#42424e", "#5a5a68", "#7e7e8e"]);
+  const SILVER = g.mat(["#30303c", "#464654", "#5e5e6e", "#7a7a8a", "#9898a8", "#b6b6c4", "#d6d6e2"]);
+  // The face: dark leathery skin with a warm brown cast, so it reads against the grey fur.
+  const SKIN = g.mat(["#1a120e", "#2a1c16", "#3c2a20", "#523a2c", "#6a4c3a", "#86644e", "#a8846a"]);
+  const NAVY = g.mat(["#060a16", "#0c1426", "#142038", "#1e2e4e", "#2a4068", "#3e5a88", "#6282b0"], 1.2);
   const YEL = g.mat(["#3a2a06", "#6a4c0c", "#9a7014", "#c8981e", "#e8c030", "#f8dc60", "#fff4b0"]);
   const STEEL = g.mat(["#10121d", "#202537", "#384056", "#545f76", "#7c889e", "#a8b4c6", "#e2ecf4"], 2.5);
   const RUBBER = g.mat(["#050508", "#0c0c12", "#16161e", "#22222c", "#30303c", "#444452", "#62626e"], 1.5);
-  const GLASS = g.mat(["#0a1a2a", "#123048", "#1e4e6c", "#2e7090", "#4e98b4", "#86c4dc", "#d0f0ff"], 3);
+  const GLASS = g.mat(["#0e2232", "#163a52", "#225a74", "#347c96", "#56a0b8", "#8ccade", "#d8f4ff"], 3);
   const CAN = g.mat(["#1a2a10", "#2a4418", "#3e6222", "#548230", "#70a444", "#98c86a", "#cceaa0"], 1.5);
-  const bob = P.bob, lean = P.lean, cx = lean * 0.45;
-  const nS = [-16 + lean, -88 + bob], fS = [16 + lean, -88 + bob];
-  const H = [8 + lean * 1.1 + P.hx, -104 + bob + P.hy];
-  const nH = bend(nS[0], nS[1], P.nx, P.ny + bob * 0.3, 27, 26, 1);
-  const fH = bend(fS[0], fS[1], P.fx, P.fy + bob * 0.3, 27, 26, P.fy < fS[1] - 14 ? -1 : 1);
+  const RED = g.mat(["#3a0808", "#6a1010", "#a01818", "#d02a2a", "#ff4a3a", "#ff8a7a", "#ffd0c8"]);
+  const BLU = g.mat(["#08103a", "#10206a", "#1830a0", "#2a48d0", "#3a6aff", "#7a9aff", "#c8d4ff"]);
+  const up = P.up, bob = P.bob, f = P.fwd;
+  const L = (a: number, b: number) => a + (b - a) * up;
+  // The skeleton: hips low and back, the shoulders far forward on the knuckles or stacked over the hips upright.
+  const hip = [-16 + f * 0.4, -36 + bob * 0.5];
+  const sh = [L(12, -2) + f, L(-74, -100) + bob];
+  const hd = [L(34, 12) + f + P.hx, L(-80, -118) + bob + P.hy];
+  const nS = [sh[0] + L(4, 8), sh[1] + 2], fS = [sh[0] - L(6, 2), sh[1] - 2];
+  const nH = bend(nS[0], nS[1], P.nx + f, P.ny, 31, 31, nS[1] > P.ny ? 1 : -1);
+  const fH = bend(fS[0], fS[1], P.fx + f, P.fy, 31, 31, P.fy < fS[1] - 10 ? -1 : 1);
   const shield = !rage && P.drop < 1, zap = Math.max(P.zap, rage ? 0.3 : 0);
 
-  const fist = (x: number, y: number, z: number) => { g.begin(z); g.blob(x, y, 6.8, 6.2, SKIN); g.px(x - 2, y - 3, { tone: 0.18 }); g.px(x + 1, y - 3, { tone: 0.18 }); };
+  const fist = (x: number, y: number, z: number) => { g.begin(z); g.blob(x, y, 7.4, 6.6, SKIN); for (let k = 0; k < 3; k++) g.px(x - 3 + k * 3, y - 4, { tone: 0.16 }); };
   const arm = (S: number[], J: number[], z: number, far: boolean) => {
-    g.bias = far ? -0.12 : 0;
+    g.bias = far ? -0.14 : 0;
     g.begin(z);
-    g.limb(S[0], S[1], J[0], J[1], 12, 10.5, FUR);
-    g.blob(S[0], S[1], 13, 12, FUR);
+    g.limb(S[0], S[1], J[0], J[1], 13, 11, FUR); // the huge upper arm
     g.begin(z + 0.2);
-    g.limb(J[0], J[1], J[2], J[3], 10.5, 8.4, FUR);
-    // the silver of his back shows on the upper arm, a pad on the forearm
-    for (let k = 0; k < 6; k++) { const t = 0.15 + k * 0.12; g.px(S[0] + (J[0] - S[0]) * t - 3, S[1] + (J[1] - S[1]) * t - 3, { mat: SILVER, own: true }); }
-    const mx = (J[0] + J[2]) / 2, my = (J[1] + J[3]) / 2;
-    g.begin(z + 0.4); g.blob(mx, my, 7.2, 7.2, NAVY, Math.atan2(J[3] - J[1], J[2] - J[0]), 0.7);
-    fist(J[2], J[3], z + 0.6);
+    g.limb(J[0], J[1], J[2], J[3], 11.5, 9, FUR); // forearm, as thick as his leg
+    // long hair hanging off the forearm
+    for (let k = 0; k < 7; k++) { const t = 0.2 + k * 0.1, x = J[0] + (J[2] - J[0]) * t, y = J[1] + (J[3] - J[1]) * t; g.px(x + 1, y + 10, { tone: -0.2 }); g.px(x + 2, y + 11, { mat: FUR, make: true, tone: -0.15 }); }
+    fist(J[2], J[3], z + 0.4);
+    // shoulder pad
+    g.begin(z + 0.6); g.blob(S[0] + 1, S[1] - 2, 11, 8.5, NAVY, -0.3, 0.8); g.rect(S[0] - 6, S[1] - 1, 12, 1, { tone: -0.25, own: true });
     g.bias = 0;
   };
-  const leg = (hx: number, fx: number, lift: number, z: number) => {
+  const leg = (fx: number, lift: number, z: number, far: boolean) => {
+    g.bias = far ? -0.14 : 0;
+    const kn = bend(hip[0], hip[1], fx, -6 - lift, 22, 22, -1);
     g.begin(z);
-    g.limb(hx + cx, -30 + bob * 0.5, fx, -10 - lift, 12, 9.4, NAVY);
+    g.limb(hip[0], hip[1], kn[0], kn[1], 13, 10, NAVY); // thigh in riot trousers
+    g.limb(kn[0], kn[1], fx, -7 - lift, 10, 8, NAVY);
     g.begin(z + 0.3);
-    g.limb(fx - 2, -5 - lift, fx + 11, -4.6 - lift, 5.6, 5, RUBBER); // boot
+    g.blob(kn[0] + 2, kn[1], 6.4, 6, RUBBER); // knee pad
+    g.limb(fx - 3, -4 - lift, fx + 12, -4 - lift, 5.6, 5, SKIN); // a bare gorilla foot
     g.rect(fx - 8, -1 - lift, 24, 1, { tone: -0.5 });
-    g.begin(z + 0.4); g.blob(hx * 0.6 + fx * 0.4 + cx * 0.5, -19 - lift * 0.5 + bob * 0.3, 6.4, 5.6, RUBBER); // knee pad
+    g.bias = 0;
   };
   const baton = (z: number) => {
-    const a = P.ba, d = [Math.cos(a), Math.sin(a)], b0 = [fH[2] - d[0] * (4 + P.rc), fH[3] - d[1] * (4 + P.rc)], tip = [b0[0] + d[0] * 40, b0[1] + d[1] * 40];
+    const a = P.ba, d = [Math.cos(a), Math.sin(a)], b0 = [fH[2] - d[0] * (4 + P.rc), fH[3] - d[1] * (4 + P.rc)], tip = [b0[0] + d[0] * 42, b0[1] + d[1] * 42];
     g.begin(z);
     g.limb(b0[0], b0[1], tip[0], tip[1], 2.8, 2.4, RUBBER);
-    g.limb(b0[0] + d[0] * 6 - d[1] * 0, b0[1] + d[1] * 6, b0[0] + d[0] * 6 - d[1] * 9, b0[1] + d[1] * 6 + d[0] * 9, 2, 2, RUBBER); // side handle
     g.blob(tip[0], tip[1], 3, 3, STEEL);
     if (zap > 0) {
-      for (let k = 0; k < 10; k++) { const an = rnd(k + P.seed * 7) * Math.PI * 2, l = 4 + rnd(k * 3 + P.seed) * 9 * zap; let x = tip[0], y = tip[1]; for (let j = 0; j < 3; j++) { const nx = x + Math.cos(an + (j - 1) * 0.7) * l / 3, ny = y + Math.sin(an + (j - 1) * 0.7) * l / 3; g.line(x, y, nx, ny, { em: k % 3 ? "#5af0ff" : "#ffffff", air: true }); x = nx; y = ny; } }
+      for (let k = 0; k < 10; k++) { const an = rnd(k + P.seed * 7) * Math.PI * 2, l = 4 + rnd(k * 3 + P.seed) * 10 * zap; let x = tip[0], y = tip[1]; for (let j = 0; j < 3; j++) { const nx = x + (Math.cos(an + (j - 1) * 0.7) * l) / 3, ny = y + (Math.sin(an + (j - 1) * 0.7) * l) / 3; g.line(x, y, nx, ny, { em: k % 3 ? "#5af0ff" : "#ffffff", air: true }); x = nx; y = ny; } }
       g.disc(tip[0], tip[1], 1.5 + zap * 2, { em: "#e0ffff", make: true, mat: STEEL });
       g.lights.push({ x: tip[0], y: tip[1], z: 24, c: "#5af0ff", p: 0.9 * Math.min(1, zap), r: 70 });
     }
-    if (P.swing > 0) {
-      // the arc the baton just cut
-      const o = fS;
-      for (let k = 0; k < 30; k++) { const an = a - 1.2 + k * 0.04, r0 = 54 + (k % 3); g.px(o[0] + Math.cos(an) * r0, o[1] + Math.sin(an) * r0, { em: (k % 2 ? "#5af0ff" : "#e0ffff") + hex2(170 * P.swing * (k / 30)), air: true }); }
-    }
+    if (P.swing > 0) for (let k = 0; k < 30; k++) { const an = a - 1.2 + k * 0.04, r0 = 64 + (k % 3); g.px(fS[0] + Math.cos(an) * r0, fS[1] + Math.sin(an) * r0, { em: (k % 2 ? "#5af0ff" : "#e0ffff") + hex2(170 * P.swing * (k / 30)), air: true }); }
   };
   const launcher = (z: number) => {
-    // Phase two: a stubby pepperball launcher, both fists on it.
-    const d = [1, -0.02], b0 = [fH[2] - 18 - P.rc, fH[3] + 2];
+    const b0 = [fH[2] - 16 - P.rc, fH[3] + 2];
     g.begin(z);
-    g.limb(b0[0], b0[1], b0[0] + 34, b0[1] - 1, 4.2, 3.6, RUBBER);
-    g.limb(b0[0] + 8, b0[1] - 5, b0[0] + 22, b0[1] - 5.5, 3.6, 3.4, NAVY); // the hopper
+    g.limb(b0[0], b0[1], b0[0] + 36, b0[1] - 1, 4.4, 3.8, RUBBER);
+    g.limb(b0[0] + 8, b0[1] - 5, b0[0] + 22, b0[1] - 5.5, 3.6, 3.4, NAVY);
     g.blob(b0[0] + 15, b0[1] - 9, 4.6, 4, GLASS);
-    g.limb(b0[0] - 2, b0[1] + 1, b0[0] - 9, b0[1] + 6, 2.6, 2.4, RUBBER);
     if (P.fl > 0) {
-      const m = [b0[0] + 38, b0[1] - 1];
+      const m = [b0[0] + 40, b0[1] - 1];
       for (let k = 0; k < 7; k++) { const an = (k - 3) * 0.32, l = 6 + P.fl * 12 * (k % 2 ? 0.6 : 1); g.line(m[0], m[1], m[0] + Math.cos(an) * l, m[1] + Math.sin(an) * l, { em: k % 2 ? "#ffd25c" : "#fff6c8", air: true }, 2); }
       g.disc(m[0], m[1], 2 + P.fl * 3, { em: "#ffffff", air: true });
       g.lights.push({ x: m[0], y: m[1], z: 22, c: "#ffd060", p: 0.8 * P.fl, r: 80 });
-      void d;
     }
   };
   const riotShield = (z: number) => {
-    // A clear panel: edge on and narrow in front of him, broad at his side. "POLICE" band across the middle.
-    const w = P.sw, h = 64, a = P.sa, c = [P.sx + (P.drop > 0 ? P.drop * -6 : 0), P.sy + bob * 0.5 + P.drop * 34];
-    const rot = (x: number, y: number) => [c[0] + x * Math.cos(a + P.drop * 1.3) - y * Math.sin(a + P.drop * 1.3), c[1] + x * Math.sin(a + P.drop * 1.3) + y * Math.cos(a + P.drop * 1.3)];
+    // Strapped along the near forearm; swung up in front of him for the bash; flung away in the phase change.
+    const ex = nH[0], ey = nH[1], wx = nH[2], wy = nH[3];
+    let c = [(ex + wx) / 2 + 6, (ey + wy) / 2], a = Math.atan2(wy - ey, wx - ex) - Math.PI / 2;
+    c = [c[0] + P.sh * 8, c[1] - P.sh * 6]; a = a * (1 - P.sh);
+    if (P.drop > 0) { c = [c[0] - P.drop * 40, c[1] + P.drop * 28 - Math.sin(P.drop * Math.PI) * 30]; a += P.drop * 2.4; }
+    const w = 13, h = 62, R = (x: number, y: number) => [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)];
+    const pts = [R(-w / 2, -h / 2), R(w / 2, -h / 2 + 3), R(w / 2, h / 2 - 3), R(-w / 2, h / 2)];
     g.begin(z);
-    g.slab([rot(-w / 2, -h / 2), rot(w / 2, -h / 2 + 2), rot(w / 2, h / 2 - 2), rot(-w / 2, h / 2)], GLASS, 2.2);
-    for (let k = 0; k < 4; k++) { const y = -6 + k; const A = rot(-w / 2 + 1, y), B = rot(w / 2 - 1, y); g.line(A[0], A[1], B[0], B[1], { mat: k === 0 || k === 3 ? NAVY : YEL, own: true }); }
-    for (let k = 0; k < 7; k++) { const A = rot(-w / 2 + 2 + k * 0.6, -h / 2 + 3 + k * 4), B = rot(-w / 2 + 2 + k * 0.6, -h / 2 + 5 + k * 4); g.line(A[0], A[1], B[0], B[1], { tone: 0.35, own: true }); }
-    // the rim
-    const corners = [rot(-w / 2, -h / 2), rot(w / 2, -h / 2 + 2), rot(w / 2, h / 2 - 2), rot(-w / 2, h / 2)];
-    for (let k = 0; k < 4; k++) { const A = corners[k], B = corners[(k + 1) % 4]; g.line(A[0], A[1], B[0], B[1], { mat: RUBBER, own: true }); }
+    g.slab(pts, GLASS, 2.4);
+    for (let k = 0; k < 4; k++) { const A = R(-w / 2 + 1, -8 + k), B = R(w / 2 - 1, -8 + k); g.line(A[0], A[1], B[0], B[1], { mat: k === 0 || k === 3 ? NAVY : YEL, own: true }); }
+    for (let k = 0; k < 9; k++) { const A = R(-w / 2 + 2, -h / 2 + 4 + k * 3), B = R(-w / 2 + 3, -h / 2 + 5 + k * 3); g.line(A[0], A[1], B[0], B[1], { tone: 0.35, own: true }); }
+    for (let k = 0; k < 4; k++) { const A = pts[k], B = pts[(k + 1) % 4]; g.line(A[0], A[1], B[0], B[1], { mat: RUBBER, own: true }); }
   };
 
-  // ---- back to front.
+  // ---- back to front: baton and far arm, far leg, the body, the head, near leg, near arm and shield.
   baton(1.5);
   if (P.gas > 0) { g.begin(1.8); g.limb(fH[2] - 2, fH[3] - 7, fH[2] + 3, fH[3] - 15, 3.6, 3.6, CAN); g.rect(fH[2] - 1, fH[3] - 17, 4, 2, { mat: STEEL, make: true }); }
-  arm(fS, fH, 2, true);
-  leg(9, P.rx, P.ry, 3);
+  if (!(rage && P.gun > 0.5)) arm(fS, fH, 2, true);
+  leg(P.rx, P.ry, 3, true);
+  // The body: hips to shoulders, with a great hump of a back in silver.
   g.begin(4.5);
-  // Body: a vast barrel of a torso in the vest, the silver saddle across his back.
-  g.limb(cx - 2, -40 + bob, cx + 2, -78 + bob, 26, 30, FUR, 0.9);
-  g.blob(cx - 13, -74 + bob, 24, 20, SILVER, 0.25, 0.85);
-  for (let k = 0; k < 40; k++) { const a = rnd(k * 3) * Math.PI * 2, r0 = rnd(k * 7) * 20; g.px(cx - 13 + Math.cos(a) * r0, -74 + bob + Math.sin(a) * r0 * 0.8, { tone: rnd(k * 11) > 0.5 ? 0.12 : -0.14, own: true }); }
-  g.begin(5);
-  g.limb(cx + 6, -46 + bob, cx + 8, -76 + bob, 17, 20, NAVY, 0.85);
-  // The yellow band and its lettering, printed flat on the vest.
-  for (let x = Math.round(cx - 12); x <= cx + 27; x++) for (let y = -66; y <= -62; y++) g.px(x, y + bob, { mat: y === -66 || y === -62 ? NAVY : YEL, own: true });
-  for (let k = 0; k < 5; k++) g.rect(cx - 2 + k * 5, -65 + bob, 3, 3, { mat: NAVY, own: true });
-  // belt with the canisters on it
-  g.begin(5.4); g.limb(cx - 18, -42 + bob, cx + 24, -43 + bob, 4.2, 4.2, RUBBER);
-  if (!P.gas) for (const x of [-10, -3]) { g.begin(5.6); g.limb(cx + x, -46 + bob, cx + x, -38 + bob, 3, 3, CAN); }
-  leg(-9, P.lx, P.ly, 6);
-  // Head: helmet over the brow, a deep-set face, the visor.
-  const Hx = H[0], Hy = H[1];
+  g.limb(hip[0], hip[1], sh[0] - 2, sh[1] + 6, 20, 27, FUR, 0.92);
+  const back = [L(-8, -12) + f * 0.6, L(-66, -78) + bob];
+  g.begin(4.8);
+  g.blob(back[0], back[1], 24, 19, SILVER, L(-0.5, -1.2), 0.85);
+  for (let k = 0; k < 46; k++) { const an = rnd(k * 3) * Math.PI * 2, r0 = rnd(k * 7) * 20; g.px(back[0] + Math.cos(an) * r0, back[1] + Math.sin(an) * r0 * 0.8, { tone: rnd(k * 11) > 0.5 ? 0.12 : -0.16, own: true }); }
+  // Chest plate: navy armour across the front of the chest, the yellow band printed on it.
+  const ch = [sh[0] + L(6, 10), sh[1] + L(16, 26)];
+  g.begin(5.4);
+  g.blob(ch[0], ch[1], 15, 17, NAVY, L(0.5, 0), 0.75);
+  for (let y = -3; y <= 1; y++) for (let x = -13; x <= 13; x++) g.px(ch[0] + x, ch[1] + y + x * L(0.35, 0), { mat: y === -3 || y === 1 ? NAVY : YEL, own: true });
+  for (let k = 0; k < 4; k++) g.rect(ch[0] - 8 + k * 5, ch[1] - 2 + (-8 + k * 5) * L(0.35, 0), 2, 2, { mat: NAVY, own: true });
+  // belt round the middle, the canisters on it
+  { const b = [hip[0] + 8, hip[1] - 4]; g.begin(5.6); g.limb(b[0] - 14, b[1] + 2, b[0] + 14, b[1] - 4, 3.6, 3.6, RUBBER); if (!P.gas) for (const x of [-6, 1]) { g.begin(5.7); g.limb(b[0] + x, b[1] - 3, b[0] + x, b[1] + 5, 2.8, 2.8, CAN); } }
+  // Head (owner 17.11.: "das Gesicht"): thrust forward, a broad brown leathery face with a heavy brow shelf over deep
+  // eye sockets, wide flared nostrils on a flat nose, a big muzzle, the crest under the helmet.
+  const X = hd[0] + 4, Y = hd[1] + 2, S = 1.35; // the face is drawn S times its base size
+  const q = (v: number) => v * S;
+  g.begin(6.5);
+  g.limb(sh[0] - 2, sh[1] + 2, X - q(4), Y + q(2), 15, 12, FUR); // neck lost in the shoulders
   g.begin(7);
-  g.limb(cx + 2, -86 + bob, Hx - 2, Hy + 6, 15, 12, FUR); // neck and shoulders hunch
-  g.blob(Hx, Hy, 17, 15.5, FUR);
-  g.begin(7.4);
-  g.blob(Hx + 10, Hy + 7, 13, 10.5, SKIN); // muzzle
-  g.blob(Hx + 8, Hy + 1, 10, 6, SKIN, 0, 0.9); // the bare face between brow and muzzle
-  g.blob(Hx + 7, Hy - 3, 11, 5, FUR, 0, 0.8); // brow ridge
-  { const n = [Hx + 15, Hy + 3]; g.px(n[0], n[1], { tone: -0.5 }); g.px(n[0] + 2, n[1], { tone: -0.5 }); }
-  if (P.jaw > 0.5) { const j = Math.min(5, P.jaw); g.rect(Hx + 6, Hy + 9, 11, Math.round(j), { em: "#2a0812" }); for (let k = 0; k < 4; k++) g.px(Hx + 7 + k * 3, Hy + 9, { em: "#f0ecd8" }); g.px(Hx + 7, Hy + 9 + Math.round(j) - 1, { em: "#f0ecd8" }); g.px(Hx + 16, Hy + 9 + Math.round(j) - 1, { em: "#f0ecd8" }); }
-  else g.line(Hx + 7, Hy + 10, Hx + 17, Hy + 10, { tone: -0.5 });
-  // eyes under the brow: amber, red when he means it
-  for (const ex of [Hx + 4, Hx + 12]) { g.rect(ex - 1, Hy - 1, 5, 4, { em: "#0a0a0e" }); g.rect(ex, Hy, 3, 2, { em: rage || zap > 0.6 ? "#ff3a3a" : "#ffb030" }); g.px(ex, Hy, { em: "#ffffff" }); }
-  // helmet
+  g.blob(X - q(2), Y, q(14), q(13), FUR);
+  g.blob(X - q(4), Y - q(10), q(9), q(7), FUR); // the crest
+  g.begin(7.3);
+  g.blob(X + q(6), Y + q(1), q(11), q(11), SKIN); // the face
+  g.begin(7.6);
+  g.blob(X + q(9), Y + q(8), q(10), q(7.5), SKIN); // the muzzle
+  g.blob(X + q(11), Y + q(1), q(5.5), q(5), SKIN); // the flat nose
+  g.begin(7.9);
+  g.limb(X - q(1), Y - q(5), X + q(14), Y - q(6), q(3.6), q(3.2), SKIN); // the brow shelf, sticking out over the eyes
+  // nostrils: two wide dark crescents
+  g.rect(X + q(9), Y + q(3), 3, 2, { em: "#140c08" }); g.rect(X + q(13), Y + q(3), 3, 2, { em: "#140c08" }); g.px(X + q(9), Y + q(2), { em: "#140c08" }); g.px(X + q(15), Y + q(2), { em: "#140c08" });
+  // eyes deep under the brow: dark sockets, small bright irises
+  for (const ex of [X + q(3), X + q(10)]) { g.rect(ex - 1, Y - q(3), 5, 4, { em: "#0c0806" }); g.rect(ex + 1, Y - q(2), 2, 2, { em: rage || zap > 0.6 ? "#ff3a3a" : "#ffb030" }); g.px(ex + 1, Y - q(2), { em: "#fff4d8" }); }
+  // mouth: a long hard line, or bared teeth and fangs
+  if (P.jaw > 0.5) {
+    const j = Math.round(Math.min(7, P.jaw + 1));
+    g.rect(X + q(3), Y + q(10), 15, j, { em: "#3a0a12" });
+    for (let k = 0; k < 6; k++) g.px(X + q(4) + k * 2.4, Y + q(10), { em: "#f0ecd8" });
+    g.rect(X + q(4), Y + q(10), 2, 3, { em: "#fffcec" }); g.rect(X + q(15), Y + q(10), 2, 3, { em: "#fffcec" }); // the fangs
+    g.rect(X + q(5), Y + q(9) + j, 11, 1, { em: "#e8e2cc" });
+  } else { g.line(X + q(4), Y + q(11), X + q(17), Y + q(10), { em: "#140c08" }); g.px(X + q(3), Y + q(12), { em: "#140c08" }); }
+  // Riot helmet: a dome over the crest, a rim, the light; the clear face shield down over the face.
   g.begin(8);
-  g.blob(Hx - 2, Hy - 12, 15.5, 10, NAVY, 0, 0.95);
-  g.limb(Hx - 14, Hy - 6, Hx + 15, Hy - 7, 2.6, 2.6, NAVY); // brim
-  g.rect(Hx - 12, Hy - 15, 18, 2, { mat: YEL, own: true });
-  // the light on top: red and blue, turning
-  { const l = [Hx - 2, Hy - 23], on = Math.round(P.seed + bob) % 2 === 0; g.begin(8.5); g.blob(l[0] - 2, l[1], 2.6, 2.2, g.mat(on ? ["#3a0808", "#6a1010", "#a01818", "#d02a2a", "#ff4a3a", "#ff8a7a", "#ffd0c8"] : ["#08103a", "#10206a", "#1830a0", "#2a48d0", "#3a6aff", "#7a9aff", "#c8d4ff"])); g.blob(l[0] + 3, l[1], 2.6, 2.2, g.mat(on ? ["#08103a", "#10206a", "#1830a0", "#2a48d0", "#3a6aff", "#7a9aff", "#c8d4ff"] : ["#3a0808", "#6a1010", "#a01818", "#d02a2a", "#ff4a3a", "#ff8a7a", "#ffd0c8"]));
+  g.blob(X - q(5), Y - q(13), q(13), q(8), NAVY, 0, 0.95);
+  g.limb(X - q(17), Y - q(8), X + q(4), Y - q(12), q(2), q(2), NAVY);
+  { const l = [X - q(7), Y - q(22)], on = Math.round(P.seed + bob) % 2 === 0;
+    g.begin(8.5); g.blob(l[0] - 2, l[1], q(2.6), q(2.2), on ? RED : BLU); g.blob(l[0] + 3, l[1], q(2.6), q(2.2), on ? BLU : RED);
     g.lights.push({ x: l[0] + (on ? -2 : 3), y: l[1], z: 30, c: on ? "#ff3a3a" : "#3a6aff", p: 0.5, r: 60 }); }
-  // visor: up over the brim, a tinted pane; cracked in phase two
-  g.begin(8.8);
-  g.slab([[Hx - 6, Hy - 16], [Hx + 17, Hy - 15], [Hx + 18, Hy - 10], [Hx - 5, Hy - 11]], GLASS, 1);
-  for (let k = 0; k < 6; k++) g.px(Hx - 3 + k * 2, Hy - 14, { tone: 0.3, own: true });
-  if (rage) { g.line(Hx + 4, Hy - 12, Hx + 8, Hy - 8, { em: "#e8f8ff", own: true }); g.line(Hx + 8, Hy - 10, Hx + 14, Hy - 12, { em: "#e8f8ff", own: true }); }
-  // ---- the near arm and what it holds
-  if (rage && P.gun > 0.5) launcher(9);
-  arm(nS, nH, 9.4, false);
-  if (shield) riotShield(P.sx > 0 ? 11 : 9.8);
-  if (P.drop > 0 && P.drop < 1) riotShield(11);
-  if (P.beat > 0) for (let k = 0; k < 8; k++) { const an = (k / 8) * Math.PI * 2, r0 = 14 + P.beat * 8; g.px(cx + 6 + Math.cos(an) * r0, -68 + bob + Math.sin(an) * r0 * 0.7, { em: "#ffffff" + hex2(160 * P.beat), air: true }); }
-  // What he throws: the canister in flight, trailing gas.
+  // the face shield: only its rim and a glint, so the face shows through it
+  { const v0 = [X + q(5), Y - q(13)], v1 = [X + q(21), Y + q(12)];
+    g.line(v0[0], v0[1], v1[0], v1[1], { em: "#a8e0f0", make: true, mat: GLASS }); g.line(v0[0] + 1, v0[1], v1[0] + 1, v1[1], { em: "#5a9ab0", make: true, mat: GLASS });
+    g.line(v0[0] + 3, v0[1] + 2, v0[0] + 7, v0[1] + 9, { em: "#d8f4ff80", air: true });
+    if (rage) { g.line(X + q(14), Y - q(6), X + q(11), Y + q(1), { em: "#ffffff", air: true }); g.line(X + q(14), Y - q(6), X + q(19), Y - q(2), { em: "#ffffff", air: true }); } }
+  leg(P.lx, P.ly, 9, false);
+  if (rage && P.gun > 0.5) launcher(9.2);
+  if (rage && P.gun > 0.5) arm(fS, fH, 9.3, true);
+  arm(nS, nH, 9.6, false);
+  if (shield || (P.drop > 0 && P.drop < 1)) riotShield(P.sh > 0.5 ? 12 : 11);
+  if (P.beat > 0) for (let k = 0; k < 10; k++) { const an = (k / 10) * Math.PI * 2, r0 = 16 + P.beat * 9; g.px(ch[0] + Math.cos(an) * r0, ch[1] + Math.sin(an) * r0 * 0.7, { em: "#ffffff" + hex2(170 * P.beat), air: true }); }
   if (P.toss > 0) {
     const t = P.toss, x = fH[2] + t * 60, y = fH[3] - 30 * Math.sin(t * Math.PI) - t * 6;
-    g.begin(12); g.limb(x - 3, y, x + 3, y - 2, 3.4, 3.4, CAN);
+    g.begin(13); g.limb(x - 3, y, x + 3, y - 2, 3.4, 3.4, CAN);
     for (let k = 0; k < 10; k++) g.disc(x - k * 5 - rnd(k + P.seed) * 3, y + Math.sin(k) * 2 + k * 1.5, 1.5 + k * 0.35, { em: "#9af06a" + hex2(150 - k * 12), air: true });
   }
   if (P.dust > 0) for (let k = 0; k < 20; k++) {
     const side = k % 2 ? 1 : -1, d = 18 + (1 - P.dust) * 36 + rnd(k + P.seed * 3) * 36, hgt = rnd(k * 5 + P.seed) * 16 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.6 * P.dust;
-    g.disc(12 + side * d, -hgt, r0, { em: (k % 3 ? "#b8b0a8" : "#e8e0d4") + hex2(Math.min(140, 130 * P.dust + 40)), air: true });
+    g.disc(30 + side * d, -hgt, r0, { em: (k % 3 ? "#b8b0a8" : "#e8e0d4") + hex2(Math.min(140, 130 * P.dust + 40)), air: true });
   }
   if (P.rush > 0) for (let k = 0; k < 9; k++) {
     const y = -12 - k * 11 + Math.round(rnd(k + P.seed * 5) * 4), x0 = -40 - rnd(k * 3 + P.seed) * 22, len = 12 + rnd(k * 7 + P.seed) * 24;
     for (let i = 0; i < len; i++) g.px(x0 - i, y, { em: (k % 3 ? "#3a8aff" : "#e0ecff") + hex2(130 * (1 - i / len)), air: true });
   }
-  const out = g.render(rage ? "#ff3a3a" : "#3a8aff", rage ? 0.5 : 0.42);
+  const out = g.render(rage ? "#ff3a3a" : "#5a9aff", rage ? 0.5 : 0.45);
   out.outline("#120e1c");
   return out;
 }
