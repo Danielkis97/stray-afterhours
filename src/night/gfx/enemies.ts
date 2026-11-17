@@ -354,32 +354,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 30. Sergeant Silverback, Riot Squad: a gorilla in riot gear with a shield and a stun baton.
   // Phase two: the visor smashed, the shield cracked, the baton crackling.
-  silverback: { w: 108, h: 98, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
-    const FUR = ["#141418", "#1e1e26", "#2c2c38", "#3e3e4c", "#56566a", "#9a9aae"];
-    const ARM = ["#141c30", "#1c2a48", "#2a3e66", "#3a5486", "#5a76aa", "#8aa4d0"];
-    vol(p, 40 + s, 88, 11, 9, ARM); vol(p, 68 - s, 88, 11, 9, ARM);
-    p.rect(30 + s, 92, 20, 5, "#0e0e14"); p.rect(58 - s, 92, 20, 5, "#0e0e14");
-    vol(p, 54, 62 + bob, 30, 26, FUR);
-    vol(p, 54, 58 + bob, 22, 18, ARM); // vest
-    p.rect(40, 54 + bob, 28, 5, "#ffd25c"); p.rect(42, 55 + bob, 24, 3, "#16121f");
-    p.rect(44, 55 + bob, 2, 3, "#ffd25c"); p.rect(50, 55 + bob, 9, 3, "#ffd25c");
-    // Huge arms; the left carries the shield, the right the baton.
-    vol(p, 22, 66 + bob, 11, 18, FUR); vol(p, 88, 64 + bob, 11, 18, FUR);
-    p.rect(2, 44 + bob, 26, 46, "#8ac8f0"); p.rect(4, 46 + bob, 22, 42, "#b8e4ff"); p.rect(4, 46 + bob, 22, 4, "#e8f8ff"); p.hline(4, 66 + bob, 22, "#6a9ac0");
-    p.rect(8, 58 + bob, 14, 5, "#16121f"); p.rect(9, 59 + bob, 12, 3, "#ffffff");
-    if (rage) { p.line(6, 50 + bob, 18, 70 + bob, "#3a5a7a"); p.line(18, 70 + bob, 12, 84 + bob, "#3a5a7a"); }
-    p.line(92, 76 + bob, 104, 40 + bob, "#2a2a34", 4); p.line(93, 74 + bob, 104, 42 + bob, "#4a4a5a", 1);
-    if (t || rage) for (let i = 0; i < 6; i++) p.set(102 + (i % 3) - 1, 38 + bob + i * 2, i % 2 ? "#5af0ff" : "#ffffff");
-    // Head: brow ridge, helmet, visor.
-    vol(p, 54, 28 + bob, 17, 15, FUR);
-    p.ellipse(54, 36 + bob, 10, 6, "#56566a"); p.hline(49, 38 + bob, 10, "#141418");
-    p.disc(50, 34 + bob, 1, "#141418"); p.disc(58, 34 + bob, 1, "#141418");
-    vol(p, 54, 18 + bob, 19, 11, ARM);
-    p.rect(38, 22 + bob, 32, 7, rage ? "#16121f" : "#2a4a6a"); p.rect(39, 23 + bob, 30, 2, "#8ac8f0");
-    for (const ex of [47, 61]) { p.disc(ex, 26 + bob, 2, t || rage ? "#ff3a3a" : "#ffd25c"); }
-    if (rage) { p.line(44, 22 + bob, 52, 28 + bob, "#e8f8ff"); p.line(60, 22 + bob, 56, 28 + bob, "#e8f8ff"); }
-    p.rect(52, 6 + bob, 4, 4, "#ff3a3a"); p.set(53, 5 + bob, f % 2 ? "#3a8aff" : "#ff3a3a");
+  // The figure itself lives in gfx/boss_silverback (posed, lit, animated per attack); this is its still picture.
+  silverback: { w: 128, h: 130, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("silverback", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 35. Madame Nine, the Ghost Cat: a translucent spectral cat with nine flickering tails and a veil.
   // Phase two: the veil gone, the face a skull of light, the tails burning blue.
