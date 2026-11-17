@@ -8,6 +8,7 @@ import { Rig, bend } from "./rig";
 import type { Figure, Pose as AnyPose } from "./figure";
 import { RATKING } from "./boss_ratking";
 import { FATCAT } from "./boss_fatcat";
+import { GATORKING } from "./boss_gatorking";
 
 const W = 208, H = 178, CX = 102, GY = 172;
 
@@ -335,6 +336,7 @@ function paintDogcatcher(P: Pose, rage: boolean): Pix {
 const FIGURES: Record<string, Figure> = {
   ratking: RATKING,
   fatcat: FATCAT,
+  gatorking: GATORKING,
   dogcatcher: { base: BASE, anims: DOGCATCHER as Figure["anims"], paint: (p, rage) => paintDogcatcher(p as Pose, rage), scheme: "moves", rage: { cap: 1 } },
 };
 

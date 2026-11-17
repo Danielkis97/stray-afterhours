@@ -335,29 +335,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 20. Gnasher, the Sewer King: a vast gator in a crown of rusty pipes, a chain of bottle caps, algae
   // trailing off the scales. Phase two: the crown snapped, the eyes burning green, the jaws open and dripping.
-  gatorking: { w: 128, h: 72, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 2 : -2;
-    const SC = ["#1a2e1e", "#24402a", "#30563a", "#3e6e4a", "#5a8a5e", "#8ab88a"];
-    // Tail, sweeping.
-    for (let i = 0; i < 22; i++) { const a = i / 22, x = 34 - a * 32, y = 46 + Math.sin(a * 4 + f) * 4 - a * 4; vol(p, x, y, 8 - a * 5, 6 - a * 3.5, SC, 3); }
-    for (const [x, y] of [[40 + s, 60], [62 - s, 62], [84 + s, 62], [100 - s, 60]]) { vol(p, x, y, 6, 6, SC); for (let k = -1; k <= 1; k++) p.set(x + k * 2, y + 6, "#e8e0c8"); }
-    vol(p, 66, 46, 32, 16, SC, 3);
-    p.ellipse(66, 56, 24, 4, "#c8d8a0");
-    for (let x = 38; x < 96; x += 6) { p.poly([[x, 33], [x + 3, 26], [x + 6, 33]], SC[5]); p.set(x + 3, 29, SC[2]); }
-    for (let i = 0; i < 8; i++) p.set(40 + i * 7, 52 + (i % 2), "#5ab83a"); // algae
-    // Bottle-cap chain.
-    for (let i = 0; i < 9; i++) p.disc(48 + i * 5, 40 + Math.round(Math.sin(i / 8 * Math.PI) * 6), 2, i % 2 ? "#c8c8d0" : "#c8303a");
-    // Head and jaws.
-    vol(p, 102, 40, 14, 11, SC);
-    const open = rage ? 6 : t ? 3 : 0;
-    vol(p, 118, 38 - open / 2, 12, 5, SC); vol(p, 118, 46 + open / 2, 12, 4, SC);
-    if (open) { p.rect(106, 41 - open / 2, 22, open + 1, "#5a1a20"); for (let x = 108; x < 128; x += 3) { p.set(x, 41 - open / 2, "#f0ecd8"); p.set(x + 1, 41 + open / 2, "#f0ecd8"); } if (rage) for (let i = 0; i < 3; i++) p.vline(112 + i * 5, 44 + open / 2, 3 + (f + i) % 3, "#6ad83a"); }
-    else { p.hline(106, 42, 22, "#16121f"); for (let x = 108; x < 128; x += 3) p.set(x, 43, "#f0ecd8"); }
-    for (const ex of [98, 106]) { p.disc(ex, 30, 3, SC[2]); p.disc(ex, 30, 2, t || rage ? "#8cff5a" : "#f0e05a"); p.vline(ex, 29, 3, "#16121f"); }
-    // Crown of pipes.
-    if (!rage) { p.poly([[92, 26], [94, 12], [98, 20], [102, 8], [106, 20], [110, 12], [112, 26]], "#b87a3a"); p.hline(92, 25, 21, "#8a5a2a"); p.disc(102, 18, 2, "#6ad8a0"); }
-    else { p.poly([[92, 26], [94, 14], [98, 22], [101, 16], [103, 26]], "#8a5a2a"); p.poly([[112, 30], [118, 22], [120, 30]], "#b87a3a"); }
-    if (t || rage) for (let i = 0; i < 6; i++) p.set(24 + i * 16, 8 + (i % 2) * 5, "#6ad8a0");
+  // The figure itself lives in gfx/boss_gatorking (posed, lit, animated per attack); this is its still picture.
+  gatorking: { w: 176, h: 84, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("gatorking", v)!.pix("idle", f * 2), Math.round(p.w / 2) + 14 - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Big Cheese, the Rat King: a hulking rat in a royal robe with an ermine-trimmed cape, a crown, a cheese-wedge
   // breastplate and a sceptre topped with a wheel of cheese. Six-tone fur shading, a scarred bandaged tail.

@@ -132,9 +132,12 @@ function paint(P: Pose, rage: boolean): Pix {
   { const a = U(22, -42), b = U(68, -18); for (let y = Math.floor(Math.min(a[1], b[1]) - 14); y <= Math.max(a[1], b[1]) + 14; y++) for (let x = Math.floor(Math.min(a[0], b[0]) - 14); x <= Math.max(a[0], b[0]) + 10; x++) if (((((x + y) % 7) + 7) % 7 === 0) || ((((x - y) % 7) + 7) % 7 === 0)) g.px(x, y, { tone: -0.05 }); }
   blobT(U, 62.5, -29, 3, 2.6, SC); { const n = U(63, -30); g.px(n[0], n[1], { tone: -0.5 }); g.px(n[0] + 1, n[1], { tone: -0.5 }); }
   g.begin(8.3);
-  blobT(U, 37, -37, 5.6, 4.8, SC);
-  { const e = U(38, -36), bl = Math.max(P.blaze, rage ? 0.7 : 0);
-    g.rect(e[0] - 2, e[1] - 1, 6, 4, { em: "#0a140c" }); g.rect(e[0] - 1, e[1], 4, 2, { em: bl > 0 ? "#9aff5a" : "#f0d040" }); g.rect(e[0] + 1, e[1], 1, 2, { em: "#0a140c" }); g.px(e[0] - 1, e[1], { em: "#ffffff" });
+  blobT(U, 39, -37, 7.4, 6, SC);
+  { const e = U(40, -37), bl = Math.max(P.blaze, rage ? 0.7 : 0);
+    // The eye: a dark socket, a wide yellow iris with a slit, one white glint; a heavy brow over it.
+    g.rect(e[0] - 4, e[1] - 2, 10, 7, { em: "#0a140c" }); g.rect(e[0] - 3, e[1] - 1, 8, 5, { em: bl > 0 ? "#9aff5a" : "#f4d23a" }); g.rect(e[0] - 3, e[1] + 3, 8, 1, { em: bl > 0 ? "#4ac02a" : "#c89a1c" });
+    g.rect(e[0], e[1] - 1, 2, 5, { em: "#0a140c" }); g.rect(e[0] - 2, e[1] - 1, 2, 2, { em: "#ffffff" });
+    for (let k = 0; k < 11; k++) g.px(e[0] - 5 + k, e[1] - 3 - (k > 2 && k < 9 ? 1 : 0), { mat: DS, make: true });
     if (bl > 0) { for (let k = 0; k < 6; k++) g.px(e[0] - k * 1.5 + rnd(P.seed + k) * 2, e[1] - 2 - k * 1.6, { em: (k < 2 ? "#e8ffb0" : "#7ae040") + hex2(220 - k * 32), air: true }); g.lights.push({ x: e[0] + 2, y: e[1], z: 18, c: "#7ae040", p: 0.6 * bl, r: 46 }); }
   }
   // teeth: upper row pointing down, lower row up between them
@@ -153,15 +156,15 @@ function paint(P: Pose, rage: boolean): Pix {
   for (let k = 0; k < 7; k++) { const a = Hd(19 + Math.sin((k / 6) * Math.PI) * 3, -40 + k * 4.6); g.blob(a[0], a[1], 2.7, 2.7, [GOLD, RED, STEEL][k % 3]); g.px(a[0], a[1], { tone: -0.25 }); }
   // Crown of rusty pipes; one snapped off in phase two.
   g.begin(9);
-  limbT(U, 26, -40, 42, -41, 2.6, 2.6, RUST);
-  for (const [x, hgt, k] of [[28, 11, 0], [34.5, 16, 1], [41, 9, 2]]) {
+  limbT(U, 14, -40, 30, -41, 2.6, 2.6, RUST);
+  for (const [x, hgt, k] of [[16, 11, 0], [22.5, 16, 1], [29, 9, 2]]) {
     const broken = rage && k === 1, top = broken ? 6 : hgt;
     limbT(U, x, -41, x, -41 - top, 2.5, 2.5, RUST);
     if (!broken) { limbT(U, x - 1.2, -42 - top, x + 1.2, -42 - top, 3.3, 3.3, RUST); const o = U(x, -43 - top); g.px(o[0], o[1], { tone: -0.5 }); g.px(o[0] + 1, o[1], { tone: -0.5 }); }
     else { const o = U(x, -48); g.px(o[0] - 1, o[1], { mat: RUST, make: true }); g.px(o[0] + 2, o[1] - 1, { mat: RUST, make: true }); }
     const r0 = U(x, -44); g.px(r0[0] - 2, r0[1], { tone: -0.3 }); g.px(r0[0] + 1, r0[1] + 2, { tone: 0.2 });
   }
-  if (P.brk > 0.01 && P.brk < 1) { const k = P.brk, o = U(34.5, -52), fx = o[0] - k * 30, fy = o[1] - k * 40 + k * k * 36, a = k * 5; g.begin(12); g.limb(fx - Math.cos(a) * 5, fy - Math.sin(a) * 5, fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 2.5, 2.5, RUST); }
+  if (P.brk > 0.01 && P.brk < 1) { const k = P.brk, o = U(22.5, -52), fx = o[0] - k * 30, fy = o[1] - k * 40 + k * k * 36, a = k * 5; g.begin(12); g.limb(fx - Math.cos(a) * 5, fy - Math.sin(a) * 5, fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 2.5, 2.5, RUST); }
   // Ground effects: dust when he lands, water when he floods the street.
   if (P.dust > 0) for (let k = 0; k < 18; k++) {
     const side = k % 2 ? 1 : -1, d = 20 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 34, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.4 * P.dust;
