@@ -1566,6 +1566,8 @@ export class RunView {
   private bossFrame(e: Enemy, rig: BossRig) {
     const v = this.bv(e), now = this.run.time, mv = e.boss!.v ?? 0, dt = now - v.ts;
     let a = "idle", t = now;
+    // A phase-two move without its own drawing yet borrows the pose of the move it is closest to.
+    const am = rig.has("wind" + mv) ? mv : ({ dogcatcher: 0, fatcat: 1, gatorking: 3, pigeonqueen: 2 } as Record<string, number>)[e.kind] ?? mv;
     if (e.state === 9 && rig.has("shift")) { a = "shift"; t = dt; }
     else if (rig.scheme === "states") {
       // The Rat King's own state machine: 1 throw, 2 slams, 3 belly flop; each lets go straight back into state 0.
@@ -1577,9 +1579,9 @@ export class RunView {
       else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
       else if (e.freeze > 0) t = 0;
     }
-    else if (e.state === 1 && rig.has("wind" + mv)) { a = "wind" + mv; t = dt; }
-    else if (e.state === 3 && rig.has("go" + mv)) { a = "go" + mv; t = dt; }
-    else if (e.state === 2 && rig.has("rel" + mv) && !rig.at("rel" + mv, dt).done) { a = "rel" + mv; t = dt; }
+    else if (e.state === 1 && rig.has("wind" + am)) { a = "wind" + am; t = dt; }
+    else if (e.state === 3 && rig.has("go" + am)) { a = "go" + am; t = dt; }
+    else if (e.state === 2 && rig.has("rel" + am) && !rig.at("rel" + am, dt).done) { a = "rel" + am; t = dt; }
     else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
     else if (e.freeze > 0) t = 0;
     const k = rig.at(a, t).k;

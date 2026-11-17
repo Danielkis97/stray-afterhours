@@ -348,33 +348,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 25. Duchess Coo, Queen of the Rooftops: a huge pigeon in a feather boa with a tiara and pearls.
   // Phase two: feathers ruffled out, eyes blazing, the tiara crooked.
-  pigeonqueen: { w: 104, h: 92, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, flap = f % 2 ? -6 : 4, bob = f % 2;
-    const G = ["#2a2838", "#3e3c52", "#55536e", "#706e8c", "#8e8caa", "#b0aec8"];
-    const IR = ["#1a3a3a", "#1e5a52", "#2a8a6a", "#4ab88a", "#8ae8b0", "#c8ffe0"];
-    // Wings, spread wide; ragged in phase two.
-    for (const side of [-1, 1]) {
-      const bx = 52 + side * 18;
-      for (let i = 0; i < 6; i++) { const x = bx + side * (10 + i * 6), y = 40 + flap + i * 3; p.poly([[bx, 44 + bob], [x, y - 12 + (rage && i % 2 ? 4 : 0)], [x + side * 4, y + 6]], G[1 + (i % 3)]); p.line(bx, 46 + bob, x + side * 2, y - 4, G[5]); }
-    }
-    vol(p, 52, 62 + bob, 22, 24, G);
-    vol(p, 52, 46 + bob, 16, 12, IR); // the iridescent throat
-    p.ellipse(52, 74 + bob, 12, 8, "#b8b6cc");
-    // Feather boa and pearls.
-    for (let x = 34; x < 72; x += 3) p.disc(x, 52 + bob + Math.round(Math.sin(x) * 1.5), 3, (x / 3) % 2 ? "#ff7ab8" : "#ffa8d0");
-    for (let x = 40; x < 66; x += 3) p.disc(x, 58 + bob + Math.round(Math.abs(x - 53) / 5), 1, "#f8f4ec");
-    // Head with beak and cere.
-    vol(p, 52, 26 + bob, 13, 12, G);
-    p.poly([[60, 28 + bob], [72, 31 + bob], [60, 34 + bob]], "#e8a040"); p.line(60, 31 + bob, 70, 31 + bob, "#a86a20");
-    p.ellipse(60, 26 + bob, 3, 2, "#f0ecf4");
-    p.disc(55, 22 + bob, rage ? 4 : 3, "#ff8a1a"); p.disc(55, 22 + bob, rage ? 2 : 1, t || rage ? "#fff0a0" : "#16121f"); p.set(56, 21 + bob, "#ffffff");
-    // Feet.
-    for (const x of [44, 60]) { p.rect(x - 1, 84, 3, 6, "#e86a7a"); p.line(x, 90, x - 4, 92, "#e86a7a"); p.line(x, 90, x + 4, 92, "#e86a7a"); }
-    // Tiara.
-    const tilt = rage ? 3 : 0;
-    p.poly([[44, 15 + bob + tilt], [47, 6 + bob + tilt], [50, 12 + bob], [53, 3 + bob], [56, 12 + bob], [59, 7 + bob], [61, 15 + bob]], "#f0c040");
-    p.disc(53, 9 + bob, 2, "#5af0ff"); p.set(47, 12 + bob + tilt, "#ff3a6a"); p.set(59, 12 + bob, "#ff3a6a");
-    if (t || rage) for (let i = 0; i < 8; i++) p.set(20 + i * 9, 10 + (i % 3) * 3, rage ? "#ff7ab8" : "#fff0a0");
+  // The figure itself lives in gfx/boss_pigeonqueen (posed, lit, animated per attack); this is its still picture.
+  pigeonqueen: { w: 140, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("pigeonqueen", v)!.pix("idle", f * 2), Math.round(p.w / 2) + 4 - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 30. Sergeant Silverback, Riot Squad: a gorilla in riot gear with a shield and a stun baton.
   // Phase two: the visor smashed, the shield cracked, the baton crackling.

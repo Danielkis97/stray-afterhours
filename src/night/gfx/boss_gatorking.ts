@@ -1,5 +1,5 @@
-// Gnasher, the Sewer King, as a posed figure (see gfx/bossrig): a vast gator on four short legs, a crown of rusty
-// pipes, a chain of bottle caps round the neck, algae trailing off the scales. Phase two: the crown snapped, the
+// Gnasher, the Sewer King, as a posed figure (see gfx/bossrig): a vast gator on four short legs, a gold crown,
+// a chain of bottle caps round the neck, algae trailing off the scales. Phase two: a point of the crown snapped, the
 // eyes burning green, the jaws dripping. Drawing only.
 import type { Pix } from "./pixel";
 import { Rig } from "./rig";
@@ -154,17 +154,19 @@ function paint(P: Pose, rage: boolean): Pix {
   // Chain of bottle caps round the neck.
   g.begin(8.8);
   for (let k = 0; k < 7; k++) { const a = Hd(19 + Math.sin((k / 6) * Math.PI) * 3, -40 + k * 4.6); g.blob(a[0], a[1], 2.7, 2.7, [GOLD, RED, STEEL][k % 3]); g.px(a[0], a[1], { tone: -0.25 }); }
-  // Crown of rusty pipes; one snapped off in phase two.
+  // No crown (owner 17.11.: not every boss wears one). The Sewer King carries a manhole cover chained to his skull
+  // like a battering plate: cast iron, a grid in it, two brass bolts, rust running down. Phase two: a bite out of the rim.
   g.begin(9);
-  limbT(U, 14, -40, 30, -41, 2.6, 2.6, RUST);
-  for (const [x, hgt, k] of [[16, 11, 0], [22.5, 16, 1], [29, 9, 2]]) {
-    const broken = rage && k === 1, top = broken ? 6 : hgt;
-    limbT(U, x, -41, x, -41 - top, 2.5, 2.5, RUST);
-    if (!broken) { limbT(U, x - 1.2, -42 - top, x + 1.2, -42 - top, 3.3, 3.3, RUST); const o = U(x, -43 - top); g.px(o[0], o[1], { tone: -0.5 }); g.px(o[0] + 1, o[1], { tone: -0.5 }); }
-    else { const o = U(x, -48); g.px(o[0] - 1, o[1], { mat: RUST, make: true }); g.px(o[0] + 2, o[1] - 1, { mat: RUST, make: true }); }
-    const r0 = U(x, -44); g.px(r0[0] - 2, r0[1], { tone: -0.3 }); g.px(r0[0] + 1, r0[1] + 2, { tone: 0.2 });
+  { limbT(U, 12, -41, 10.5, -33, 1.4, 1.4, STEEL); limbT(U, 33, -42, 35, -34, 1.4, 1.4, STEEL);
+    g.begin(9.2);
+    limbT(U, 9, -43, 36, -45, 4.6, 4.6, STEEL, 0.6);
+    blobT(U, 22.5, -48, 12.8, 3.4, STEEL);
+    for (let x = 12.5; x <= 32.5; x += 3.2) { const o = U(x, -48); g.px(o[0], o[1], { tone: -0.26, own: true }); g.px(o[0], o[1] + (Math.round(x) % 2 ? -2 : 2), { tone: -0.2, own: true }); }
+    for (const x of [13.5, 31.5]) { const q = U(x, -43.6); g.rect(q[0] - 1, q[1] - 1, 2, 2, { mat: GOLD }); }
+    for (const [x, y] of [[17, -42.4], [25.5, -43.4], [29, -41.8]]) { const q = U(x, y); g.px(q[0], q[1], { mat: RED }); g.px(q[0], q[1] + 1, { mat: RED }); }
+    if (rage) { const q = U(30.5, -47.5); g.disc(q[0], q[1], 3.2, { tone: -0.7 }); g.px(q[0] - 3, q[1] + 2, { tone: -0.5 }); g.px(q[0] - 5, q[1] + 3, { tone: -0.4 }); }
   }
-  if (P.brk > 0.01 && P.brk < 1) { const k = P.brk, o = U(22.5, -52), fx = o[0] - k * 30, fy = o[1] - k * 40 + k * k * 36, a = k * 5; g.begin(12); g.limb(fx - Math.cos(a) * 5, fy - Math.sin(a) * 5, fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 2.5, 2.5, RUST); }
+  if (P.brk > 0.01 && P.brk < 1) { const k = P.brk, o = U(25.5, -55), fx = o[0] - k * 30, fy = o[1] - k * 40 + k * k * 36, an = k * 5; g.begin(12); g.slab([[fx - Math.cos(an) * 5 - Math.sin(an) * 2.5, fy - Math.sin(an) * 5 + Math.cos(an) * 2.5], [fx + Math.cos(an) * 6, fy + Math.sin(an) * 6], [fx - Math.cos(an) * 5 + Math.sin(an) * 2.5, fy - Math.sin(an) * 5 - Math.cos(an) * 2.5]], STEEL, 1); }
   // Ground effects: dust when he lands, water when he floods the street.
   if (P.dust > 0) for (let k = 0; k < 18; k++) {
     const side = k % 2 ? 1 : -1, d = 20 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 34, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.4 * P.dust;

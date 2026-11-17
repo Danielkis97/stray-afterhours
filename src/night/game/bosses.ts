@@ -17,6 +17,7 @@ export type Move = {
   at: "near" | "mid" | "far" | "any";
   windup: number;
   p2?: boolean; // phase 2 only
+  p1?: boolean; // phase 1 only: dropped at half health, when the phase-two moves take its place (owner 17.11.)
   tele?: (c: Ctx, wind: number) => void; // marks the ground when the windup starts
   go: (c: Ctx) => number; // fires the attack; returns the recovery time
 };
@@ -117,7 +118,7 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
     moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
     if (e.cd > 0) return;
-    const pool = def.moves.map((m, i) => [i, m] as const).filter(([, m]) => !m.p2 || p2);
+    const pool = def.moves.map((m, i) => [i, m] as const).filter(([, m]) => (p2 ? !m.p1 : !m.p2));
     const want = dist > 170 ? "far" : dist < 100 ? "near" : "mid";
     const last = b.last ?? [];
     const w = pool.map(([i, m]) => [i, last.length >= 2 && last[0] === i && last[1] === i ? 0 : m.at === "any" ? 1.4 : m.at === want ? 3 : 0.7] as const);
