@@ -378,30 +378,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 50. The Landlord, Owner of the City: a vast pig in a white suit on a throne of rent books,
   // a gold chain, a cane and a ring of keys. Phase two: the jacket off, the cane a red-hot wrecking rod.
-  landlord: { w: 116, h: 104, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
-    const PIG = ["#6a2a3a", "#8a3a4a", "#b05a6a", "#d07a88", "#e8a0aa", "#ffd0d4"];
-    const SUIT = rage ? ["#3a1018", "#5a1a24", "#7a2430", "#9a3040", "#c04a5a", "#e87080"] : ["#8a8478", "#a8a294", "#c8c2b2", "#e0dccc", "#f0ecdc", "#ffffff"];
-    // The rent books he stands on.
-    for (let i = 0; i < 4; i++) { p.rect(24 + i * 3, 90 - i * 0, 68 - i * 6, 6, ["#5a2a1a", "#2a3a6a", "#3a5a2a", "#6a2a4a"][i]); p.hline(24 + i * 3, 90, 68 - i * 6, "#f0e8d0"); }
-    for (const x of [44 + s, 72 - s]) { vol(p, x, 82, 9, 8, SUIT); p.rect(x - 7, 86, 14, 4, "#16121f"); }
-    vol(p, 58, 60 + bob, 34, 28, SUIT);
-    vol(p, 58, 64 + bob, 20, 18, PIG); // the belly
-    p.poly([[46, 36 + bob], [70, 36 + bob], [64, 54 + bob], [52, 54 + bob]], "#f8f4ec"); p.poly([[56, 38 + bob], [60, 38 + bob], [62, 54 + bob], [58, 58 + bob], [54, 54 + bob]], rage ? "#16121f" : "#c8303a");
-    for (let i = 0; i < 11; i++) p.disc(44 + i * 2.8, 46 + bob + Math.round(Math.sin(i / 10 * Math.PI) * 8), 1.5, "#f0c040");
-    // Arms: cane in the right, keys in the left.
-    vol(p, 22, 62 + bob, 10, 16, SUIT); vol(p, 94, 62 + bob, 10, 16, SUIT);
-    p.disc(18, 76 + bob, 5, PIG[3]); p.disc(98, 76 + bob, 5, PIG[3]);
-    p.line(100, 96, 106, 34 + bob, rage ? "#ff3a1a" : "#2a1a14", 3); p.disc(106, 32 + bob, 4, rage ? "#ffb03a" : "#f0c040");
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + f * 0.4; p.line(16, 82 + bob, 16 + Math.round(Math.cos(a) * 6), 88 + bob + Math.round(Math.sin(a) * 3), "#d8c070"); }
-    // Head: big jowls, snout, tiny eyes, a top hat.
-    vol(p, 58, 26 + bob, 22, 18, PIG);
-    vol(p, 58, 32 + bob, 9, 7, PIG); p.disc(55, 32 + bob, 2, PIG[0]); p.disc(61, 32 + bob, 2, PIG[0]);
-    for (const ex of [48, 68]) { p.disc(ex, 22 + bob, 2, "#16121f"); p.set(ex, 22 + bob, t || rage ? "#ff3a3a" : "#f0e8d8"); }
-    p.poly([[36, 18 + bob], [42, 4 + bob], [48, 16 + bob]], PIG[2]); p.poly([[68, 16 + bob], [74, 4 + bob], [80, 18 + bob]], PIG[2]);
-    p.rect(44, 0 + bob, 28, 4, "#14131c"); p.rect(48, -10 + bob, 20, 11, "#1e1d26"); p.hline(48, -2 + bob, 20, rage ? "#ff3a1a" : "#f0c040");
-    p.hline(62, 38 + bob, 12, "#7a4a2a"); p.set(74, 38 + bob, "#ff9a4a");
-    if (t || rage) for (let i = 0; i < 8; i++) p.set(12 + i * 13, 8 + (i % 2) * 5, rage ? "#ff3a1a" : "#ffd25c");
+  // The figure itself lives in gfx/boss_landlord (posed, lit, animated per attack); this is its still picture.
+  landlord: { w: 130, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("landlord", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   lookout: { w: 34, h: 60, frames: 2, paint: (p, f, t) => {
     p.line(6, 58, 12, 22, "#5a4a3a", 2); p.line(28, 58, 22, 22, "#5a4a3a", 2); p.line(8, 48, 26, 36, "#4a3a2e"); p.line(26, 48, 8, 36, "#4a3a2e");
