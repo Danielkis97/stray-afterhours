@@ -214,11 +214,18 @@ function paint(P: Pose, rage: boolean): Pix {
   { const l = [X - q(7), Y - q(22)], on = Math.round(P.seed + bob) % 2 === 0;
     g.begin(8.5); g.blob(l[0] - 2, l[1], q(2.6), q(2.2), on ? RED : BLU); g.blob(l[0] + 3, l[1], q(2.6), q(2.2), on ? BLU : RED);
     g.lights.push({ x: l[0] + (on ? -2 : 3), y: l[1], z: 30, c: on ? "#ff3a3a" : "#3a6aff", p: 0.5, r: 60 }); }
-  // the face shield: only its rim and a glint, so the face shows through it
-  { const v0 = [X + q(5), Y - q(13)], v1 = [X + q(21), Y + q(12)];
-    g.line(v0[0], v0[1], v1[0], v1[1], { em: "#a8e0f0", make: true, mat: GLASS }); g.line(v0[0] + 1, v0[1], v1[0] + 1, v1[1], { em: "#5a9ab0", make: true, mat: GLASS });
-    g.line(v0[0] + 3, v0[1] + 2, v0[0] + 7, v0[1] + 9, { em: "#d8f4ff80", air: true });
-    if (rage) { g.line(X + q(14), Y - q(6), X + q(11), Y + q(1), { em: "#ffffff", air: true }); g.line(X + q(14), Y - q(6), X + q(19), Y - q(2), { em: "#ffffff", air: true }); } }
+  // The face shield (owner 17.11.: the thin line over the face was ugly): flipped UP, a thick curved pane of tinted
+  // glass hugging the front of the dome, on a hinge at the side; the face stays free. Cracked in phase two.
+  { const cx = X - q(5), cy = Y - q(13), arc = (a: number, k = 1) => [cx + Math.cos(a) * q(14) * k, cy + Math.sin(a) * q(9.5) * k];
+    const A = [-1.3, -0.95, -0.6, -0.25, 0.08];
+    const SMOKE = g.mat(["#08101a", "#0e1a28", "#162a3c", "#203c52", "#2e5470", "#4a7a98", "#9cc8de"], 3);
+    g.begin(8.2);
+    for (let i = 0; i < A.length - 1; i++) { const p = arc(A[i]), r = arc(A[i + 1]); g.limb(p[0], p[1], r[0], r[1], q(2), q(2), SMOKE); }
+    g.begin(8.3); // the frame: a dark rim along the lower edge, the hinge with a bolt
+    for (let i = 0; i < A.length - 1; i++) { const p = arc(A[i], 0.86), r = arc(A[i + 1], 0.86); g.line(p[0], p[1], r[0], r[1], { mat: NAVY, own: true }); }
+    g.blob(cx + q(1), cy + q(4), q(2.6), q(2.6), NAVY); g.px(cx + q(1), cy + q(4), { em: "#e8c040" });
+    { const s0 = arc(-1.1, 1.05), s1 = arc(-0.7, 1.05); g.line(s0[0], s0[1], s1[0], s1[1], { em: "#e8faff", air: true }); } // the glint
+    if (rage) { const c = arc(-0.5); g.line(c[0], c[1], c[0] - 3, c[1] + 4, { em: "#ffffff", air: true }); g.line(c[0], c[1], c[0] + 4, c[1] - 2, { em: "#ffffff", air: true }); g.line(c[0], c[1], c[0] - 2, c[1] - 4, { em: "#ffffff", air: true }); } }
   leg(P.lx, P.ly, 9, false);
   if (rage && P.gun > 0.5) launcher(9.2);
   if (rage && P.gun > 0.5) arm(fS, fH, 9.3, true);
