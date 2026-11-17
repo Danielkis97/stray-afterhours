@@ -13,6 +13,7 @@ import { PIGEONQUEEN } from "./boss_pigeonqueen";
 import { SILVERBACK } from "./boss_silverback";
 import { MADAMENINE } from "./boss_madamenine";
 import { SCRAPJAW } from "./boss_scrapjaw";
+import { MOTHMOTHER } from "./boss_mothmother";
 
 const W = 208, H = 178, CX = 102, GY = 172;
 
@@ -345,6 +346,7 @@ const FIGURES: Record<string, Figure> = {
   silverback: SILVERBACK,
   madamenine: MADAMENINE,
   scrapjaw: SCRAPJAW,
+  mothmother: MOTHMOTHER,
   dogcatcher: { base: BASE, anims: DOGCATCHER as Figure["anims"], paint: (p, rage) => paintDogcatcher(p as Pose, rage), scheme: "moves", rage: { cap: 1 } },
 };
 

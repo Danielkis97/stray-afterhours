@@ -372,25 +372,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 45. Mother Moth, the Lamp Eater: a giant moth with eye-spotted wings, a fur ruff and a lamp-glow belly.
   // Phase two: the wing eyes open and glow, dust pours off the wings.
-  mothmother: { w: 120, h: 92, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, flap = [0, -5, -8, -4][f], bob = f % 2;
-    const W = ["#2a2018", "#4a3a26", "#6a5434", "#8a7048", "#b09468", "#d8c098"];
-    for (const side of [-1, 1]) {
-      const cx = 60 + side * 30;
-      vol(p, cx, 34 + flap, 26, 20 + flap / 2, W, 3);
-      vol(p, 60 + side * 22, 60 - flap / 2, 18, 14, W, 3);
-      p.disc(cx + side * 4, 34 + flap, 8, rage ? "#ffd25c" : "#3a2a18"); p.disc(cx + side * 4, 34 + flap, 5, rage ? "#ff5a1a" : "#c8a060"); p.disc(cx + side * 4, 34 + flap, 2, rage ? "#fff0a0" : "#16121f");
-      for (let i = 0; i < 4; i++) p.line(60 + side * 6, 40, cx + side * (8 + i * 5), 18 + flap + i * 8, W[1]);
-    }
-    vol(p, 60, 52 + bob, 10, 26, ["#3a2a1a", "#5a4428", "#8a6a3a", "#c8a060", "#f0d8a0", "#fff0c8"]);
-    for (let y = 58; y < 76; y += 4) p.hline(52, y + bob, 17, "#3a2a1a");
-    p.disc(60, 66 + bob, 5, t || rage ? "#fff0a0" : "#ffd25c"); // the lamp glow in its belly
-    for (let x = 48; x < 73; x += 2) p.disc(x, 30 + bob, 3, "#f0e8d8"); // fur ruff
-    vol(p, 60, 22 + bob, 10, 9, W);
-    for (const ex of [55, 65]) { p.disc(ex, 21 + bob, 4, "#16121f"); p.disc(ex, 21 + bob, 2, t || rage ? "#ff7a3a" : "#ffd25c"); p.set(ex - 1, 20 + bob, "#ffffff"); }
-    p.line(56, 14 + bob, 46, 2 + bob, W[1]); p.line(64, 14 + bob, 74, 2 + bob, W[1]);
-    for (let i = 0; i < 4; i++) { p.set(46 - i, 2 + bob + i, W[4]); p.set(74 + i, 2 + bob + i, W[4]); }
-    if (t || rage) for (let i = 0; i < 12; i++) p.set(8 + i * 9, 80 + (i % 3) * 3 - bob, rage ? "#ffd25c" : "#d8c098");
+  // The figure itself lives in gfx/boss_mothmother (posed, lit, animated per attack); this is its still picture.
+  mothmother: { w: 150, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("mothmother", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 50. The Landlord, Owner of the City: a vast pig in a white suit on a throne of rent books,
   // a gold chain, a cane and a ring of keys. Phase two: the jacket off, the cane a red-hot wrecking rod.
