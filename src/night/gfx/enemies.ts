@@ -366,31 +366,9 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
   // Wave 40. Scrapjaw, the Junkyard Titan: a hulking robot of car parts with a crusher jaw and a buzzsaw arm.
   // Phase two: overheating, the plating blown open, the core exposed and glowing.
-  scrapjaw: { w: 112, h: 100, frames: 4, paint: (p, f, t, v = 0) => {
-    const rage = v > 0, s = f % 2 ? 2 : -2, bob = f % 2;
-    const RUST = ["#2a1a14", "#4a2a1a", "#6a3e22", "#8a5a30", "#b07a48", "#d8a878"];
-    const STEEL = ["#1e2028", "#2e3240", "#444a5a", "#5e6678", "#8a92a6", "#c8d0e0"];
-    for (const x of [36 + s, 76 - s]) { p.rect(x - 9, 78, 18, 14, STEEL[2]); p.rect(x - 11, 90, 22, 8, STEEL[1]); p.hline(x - 11, 90, 22, STEEL[4]); }
-    vol(p, 56, 58 + bob, 34, 26, RUST, 4);
-    for (let x = 30; x < 84; x += 8) p.vline(x, 40 + bob, 34, RUST[1]);
-    for (let x = 26; x < 88; x += 6) p.set(x, 46 + bob, STEEL[5]);
-    // Core: covered by a grille, exposed and burning in phase two.
-    if (rage) { p.disc(56, 60 + bob, 10, "#ff5a1a"); p.disc(56, 60 + bob, 7, "#ffb03a"); p.disc(56, 60 + bob, 3, "#fff0a0"); for (let i = 0; i < 5; i++) p.line(46 + i * 5, 50 + bob, 44 + i * 6, 46 + bob, STEEL[4]); }
-    else { p.rect(46, 52 + bob, 20, 16, STEEL[1]); for (let y = 54; y < 68; y += 3) p.hline(47, y + bob, 18, STEEL[3]); p.disc(56, 60 + bob, 2, t ? "#fff0a0" : "#ff5a1a"); }
-    // Buzzsaw arm and claw arm.
-    vol(p, 14, 58 + bob, 10, 14, STEEL);
-    const saw = f * 0.8;
-    p.disc(10, 78 + bob, 12, STEEL[3]); p.disc(10, 78 + bob, 9, STEEL[4]); p.disc(10, 78 + bob, 3, STEEL[1]);
-    for (let i = 0; i < 10; i++) { const a = saw + (i / 10) * Math.PI * 2; p.set(10 + Math.round(Math.cos(a) * 13), 78 + bob + Math.round(Math.sin(a) * 13), STEEL[5]); }
-    vol(p, 98, 58 + bob, 10, 14, STEEL);
-    p.poly([[94, 70 + bob], [106, 70 + bob], [110, 84 + bob], [100, 80 + bob], [96, 86 + bob]], STEEL[2]);
-    // Head: a car grille jaw with headlight eyes and an exhaust pipe.
-    vol(p, 56, 22 + bob, 22, 14, STEEL);
-    p.rect(38, 28 + bob, 36, 10, STEEL[1]); for (let x = 40; x < 74; x += 4) p.vline(x, 29 + bob, 8, STEEL[4]);
-    for (let x = 40; x < 74; x += 5) p.poly([[x, 38 + bob], [x + 2, 43 + bob], [x + 4, 38 + bob]], "#e8e0d0");
-    for (const ex of [46, 66]) { p.disc(ex, 19 + bob, 4, STEEL[0]); p.disc(ex, 19 + bob, 3, t || rage ? "#ff3a3a" : "#ffe08a"); p.set(ex - 1, 18 + bob, "#ffffff"); }
-    p.rect(74, 4 + bob, 6, 14, STEEL[2]); p.hline(74, 4 + bob, 6, STEEL[5]);
-    if (t || rage) for (let i = 0; i < 4; i++) p.disc(77 + (i % 2) * 2, 1 - i * 2 + bob, 2, rage ? "#ff7a3a" : "#6a6a7a");
+  // The figure itself lives in gfx/boss_scrapjaw (posed, lit, animated per attack); this is its still picture.
+  scrapjaw: { w: 140, h: 140, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("scrapjaw", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
   // Wave 45. Mother Moth, the Lamp Eater: a giant moth with eye-spotted wings, a fur ruff and a lamp-glow belly.
   // Phase two: the wing eyes open and glow, dust pours off the wings.
