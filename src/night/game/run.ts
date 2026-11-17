@@ -406,7 +406,9 @@ export class Run {
       const ang = (i / n) * Math.PI * 2 + this.rng.range(-0.1, 0.1);
       this.addEnemy(this.rng.pick(list), a.x + Math.cos(ang) * a.r * 0.9, a.y + Math.sin(ang) * a.r * 0.9);
     }
-    this.onEvent("toast", `${b.def.name.toUpperCase()} CALLS HIS CREW`);
+    // Duchess Coo, Madame Nine and Mother Moth call their crew as "her".
+    const her = b.kind === "pigeonqueen" || b.kind === "madamenine" || b.kind === "mothmother";
+    this.onEvent("toast", `${b.def.name.toUpperCase()} CALLS ${her ? "HER" : "HIS"} CREW`);
   }
   // Keeps the player (and the boss) inside the fire ring. Touching the flames costs 20 % of max health.
   holdInArena(dt: number) {
