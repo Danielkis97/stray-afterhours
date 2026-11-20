@@ -59,6 +59,73 @@ const ANIMS: Figure["anims"] = {
     { ...FLARE, veil: 1, blaze: 1, jaw: 1, hp: -0.3, seed: 3 }, { ...FLARE, veil: 1, blaze: 1, jaw: 0.8, seed: 4 } ] as Pose[])[i] },
 };
 
+// Her head, drawn by hand pixel by pixel (owner 17.11.: heads built up from shapes "never look good"). One character
+// per pixel: o outline, a-f fur from shadow to light, p/q inside the ears, K eye line, G/L/W the eyes, n/N/q the nose,
+// Y/y/Z gold coins, J/j the stone. The veil and the phase-two face are laid over it by rule in headRows().
+const HEAD = [
+  "..................o.............",
+  ".....o...........ofo............",
+  ".....oo.........ofeo............",
+  "....ofo.........ofeeo...........",
+  "....oeo........ofpeeo...........",
+  "...ofeo........ofppedo..........",
+  "...ofqeo......ofpppedo..........",
+  "...oeqqeo.....oepppqddo.........",
+  "...oeqqqeo...oepppqqddo.........",
+  "..ofeqqqeeoooeeppqqqddo.........",
+  "..ofeeqqeeeeeeeeqqqdddco........",
+  "..ofeeeeeffffeeeeeddddco........",
+  ".ofeeeefffffffeeeeedddcco.......",
+  ".ofeeefffffffffeeeeeddddco......",
+  ".ofeYYZYYYZYYJYYZYYYZYdddco.....",
+  ".ofeyYyyYyyYjjYyyYyyYyyddco.....",
+  ".ofeeeeffffffeJeeeeeeeeddcco....",
+  "ofeeeKKfffffffeeeeKKKKeedddco...",
+  "ofeeKKKKKffffffeeKKKKKKKKdddco..",
+  "ofeeKLWKLKfffffeKLLWKLLLKKddco..",
+  "ofeeeKGKGKffffffKGGGKGGGKdddco..",
+  "ofeeeeKKKeeffffeeKGGKGGKddddcco.",
+  ".ofeeeeeeeeeeeeeedKKKKKddddnnnoo",
+  "ofeeeeeeeeeeeeeeeeddddddddddqNqo",
+  "fofeeeeeeeeeeeddddddddcccdddKdo.",
+  "ofeeeeeeeeeeeeddddddddcccKcccKo.",
+  "fofeeeeeeeeeeeddddddddccccccco..",
+  "ofeeeeeeeedeeeddddddddcccccco...",
+  ".ofeeeeeeddeeeddddddddccccco....",
+  "ofeeeeeeddddeeddddddddcccco.....",
+  ".oeeeeedddddceddddddddcco.......",
+  "..ooeeddddcccbddddddddo.........",
+  "....oodddcccbbbbbooooo..........",
+  "......oooooooooo................",
+];
+// Where things sit in HEAD: the skull's middle (tied to the neck), the pupils, the muzzle tip.
+const HEAD_MID = [15, 24], EYE_N = [21, 20], EYE_F = [7, 20], SNOUT = [29, 23];
+const DARKER: Record<string, string> = { f: "e", e: "d", d: "c", c: "b", b: "a", a: "a", n: "q", q: "N" };
+function headRows(veil: number, rage: boolean, jaw: number): string[] {
+  const R = HEAD.map((r) => r.split(""));
+  const set = (x: number, y: number, ch: string) => { if (R[y] && x >= 0 && x < R[y].length) R[y][x] = ch; };
+  if (rage) {
+    // the true face: the front of the face a pale skull of light (S bone, s its shade), the jaw hanging open, fangs
+    for (let y = 16; y < 31; y++) for (let x = 4; x < 30; x++) { const ch = R[y][x], fx = (x - 17) / 13, fy = (y - 22) / 8; if (fx * fx + fy * fy > 1) continue; if (ch === "f" || ch === "e") R[y][x] = "S"; else if (ch === "d" || ch === "c") R[y][x] = "s"; }
+    const open = 1 + Math.round(jaw * 3);
+    for (let y = 24; y < 25 + open; y++) for (let x = 18; x <= 28; x++) set(x, y, "K");
+    for (let x = 19; x <= 27; x += 2) { set(x, 24, "T"); set(x, 24 + open, "T"); }
+    set(19, 25, "T"); set(27, 25, "T");
+  } else if (veil < 1) {
+    // the veil: sheer lace, the face showing through every other pixel, a row of coins on top, a scalloped hem; it
+    // burns away from the hem up (veil 0..1), the burning edge glowing
+    const span = [[14, 30], [13, 30], [13, 29], [13, 28], [14, 27], [15, 25]], last = 29 - Math.round(veil * 6);
+    for (let y = 24; y <= 29; y++) { if (y > last) continue; const [l, r] = span[y - 24]; for (let x = l; x <= r; x++) { const ch = R[y][x]; if (ch === "o" || ch === ".") continue; if (y === 29 && x % 4 > 1) continue; R[y][x] = y === last && veil > 0 ? (x % 2 ? "E" : "F") : (x + y) % 2 === 0 ? "V" : (DARKER[ch] ?? ch); } }
+    for (let x = 14; x <= 28; x += 2) set(x, 23, x % 4 === 2 ? "Z" : "Y");
+  }
+  return R.map((r) => r.join(""));
+}
+const HEAD_PAL = {
+  calm: { a: "#2a2654", b: "#3e3878", c: "#56509e", d: "#7a74c4", e: "#a8a4e4", f: "#dedcff", G: "#a8f04a", L: "#e4ffa8" },
+  rage: { a: "#0c1430", b: "#1e3474", c: "#2c4c9c", d: "#4870c8", e: "#7ca4ec", f: "#c8e0ff", G: "#5af0ff", L: "#c8faff" },
+  both: { o: "#120e24", p: "#f4a8c8", q: "#c0628e", K: "#0c0818", W: "#ffffff", n: "#f4a0c0", N: "#a03a6a", Y: "#e8b83a", y: "#9a5e18", Z: "#fff2a0", J: "#5af0ff", j: "#2a8aa8", V: "#4a3a78", S: "#e8f4ff", s: "#9cc4ec", T: "#ffffff", E: "#ff8a3a", F: "#fff0a0" },
+};
+
 function paint(P: Pose, rage: boolean): Pix {
   const g = new Rig(FW, FH);
   g.ox = FCX; g.oy = FGY - 6;
@@ -152,66 +219,19 @@ function paint(P: Pose, rage: boolean): Pix {
   g.begin(7.3);
   limbT(F, -2, -99, 17, -101, 2.4, 2.4, VELVET);
   g.begin(7.5); blobT(F, 15, -97, 3, 3, GOLD); { const b = F(15, -96); g.px(b[0], b[1] + 1, { em: "#5a3a10" }); }
-  // ---- the head.
-  g.begin(8);
-  blobT(Hd, 12, -114, 14, 12, SPIRIT);
-  blobT(Hd, 3, -107, 7, 6, PALE); // cheek fluff
-  // ears: tall and pointed, pink inside; the near one wears a gold hoop
-  g.begin(7.8); g.bias = -0.14; slabT(Hd, [[-2, -120], [-6, -140], [9, -123]], SPIRIT, 1.2); g.bias = 0;
-  g.begin(8.3);
-  slabT(Hd, [[7, -122], [10, -143], [21, -122]], SPIRIT, 1.4);
-  g.begin(8.4); slabT(Hd, [[10, -124], [11.5, -137], [17, -124]], PINK, 0.8);
-  { const e = Hd(8, -126); g.begin(8.5); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; g.px(e[0] + Math.cos(a) * 2.4, e[1] + 3 + Math.sin(a) * 3, { mat: GOLD, make: true }); } }
-  // the muzzle and the nose
-  g.begin(8.6);
-  blobT(Hd, 24, -107, 7.5, 5.5, PALE);
-  { const n = Hd(30, -110); g.rect(n[0] - 1, n[1], 3, 2, { mat: PINK, make: true }); }
-  // eyes: almond, glowing, slit pupils
-  g.begin(9);
-  const eyes = [Hd(21, -115), Hd(11, -116)];
-  if (veil < 1) for (const [k, e] of eyes.entries()) {
-    const w = k ? 2 : 3;
-    for (let q = -w; q <= w; q++) { const hgt = Math.round((1 - Math.abs(q) / (w + 1)) * 2.2); for (let j = -hgt; j <= hgt; j++) g.px(e[0] + q, e[1] + j, { em: blaze > 0.5 ? "#5af0ff" : "#c8ff6a" }); }
-    g.px(e[0], e[1] - 1, { em: "#0c0818" }); g.px(e[0], e[1], { em: "#0c0818" }); g.px(e[0], e[1] + 1, { em: "#0c0818" });
-    g.px(e[0] - 1, e[1] - 1, { em: "#ffffff" });
-    for (let q = -w - 1; q <= w + 1; q++) g.px(e[0] + q, e[1] - 3, { em: "#0c0818" }); // the lid line
-    g.lights.push({ x: e[0], y: e[1], z: 16, c: blaze > 0.5 ? "#5af0ff" : "#c8ff6a", p: 0.25, r: 22 });
-  }
-  // whiskers: long, pale, out past the veil
-  for (const [dy, ang] of [[-1, -0.18], [1, 0.05], [3, 0.25]]) { const s = Hd(26, -106 + dy); for (let j = 0; j < 14; j++) g.px(s[0] + 4 + j, s[1] + j * ang, { em: "#e8e4ff" + hex2(220 - j * 12), air: true }); }
-  if (veil < 1) {
-    // The veil: sheer dark lace over the lower face (the muzzle shows through it), a scalloped hem, hung from a fine
-    // gold chain at the ear, a row of little coins along its top. It burns from the hem up in the phase change.
-    g.begin(9.2);
-    const top = -111, bot = -99 + veil * 12;
-    for (let u = 13; u <= 34; u += 0.5) {
-      const hem = bot + Math.abs(Math.sin(u * 0.55)) * 2.5 - (u > 29 ? (u - 29) * 1.1 : 0) - (u < 16 ? (16 - u) * 1.4 : 0);
-      for (let v = top + 1; v <= hem; v += 0.5) {
-        const a = Hd(u, v), lace = (Math.round(u * 2) + Math.round(v * 2)) % 4 === 0;
-        g.px(a[0], a[1], { em: lace ? "#4a3a70d0" : "#140c26b8", air: true });
-      }
-    }
-    for (let k = 0; k < 6; k++) { const c = Hd(14.5 + k * 3.8, top + 0.5); g.disc(c[0], c[1], 1.2, { mat: GOLD, make: true }); }
-    if (veil > 0) for (let k = 0; k < 11; k++) { const a = Hd(14 + k * 2, -97 + veil * 10 - rnd(k + P.seed) * 3); g.px(a[0], a[1], { em: k % 3 ? "#ff8a3a" : "#fff0a0" }); g.px(a[0], a[1] - 3 - rnd(k * 5) * 5, { em: "#ffb04a" + hex2(160), air: true }); }
-  } else {
-    // The true face: a cat skull of light, the bone glowing through the fur. Deep hollow sockets, each with a blue
-    // pinpoint of fire, the nose a dark notch, long fangs in a jaw that hangs open when she shrieks.
-    g.begin(9.2);
-    for (let u = 6; u <= 31; u += 0.5) for (let v = -121; v <= -100; v += 0.5) {
-      const dx = (u - 18) / 13, dy = (v - (u > 22 ? -109 : -112)) / (u > 22 ? 7 : 10);
-      if (dx * dx + dy * dy > 1) continue;
-      const a = Hd(u, v), edge = dx * dx + dy * dy > 0.7;
-      g.px(a[0], a[1], { em: edge ? "#9cc8f0" : "#e4f2ff" });
-    }
-    for (const [k, e] of eyes.entries()) { const r = k ? 3 : 4; g.disc(e[0], e[1] + 0.5, r, { em: "#0a0e22" }); g.disc(e[0] + 0.5, e[1] + 1, k ? 0.9 : 1.3, { em: "#5af0ff" }); g.px(e[0] + 0.5, e[1] + 0.5, { em: "#ffffff" }); }
-    { const n = Hd(28, -109); g.rect(n[0] - 1, n[1], 3, 1, { em: "#0a0e22" }); g.px(n[0], n[1] + 1, { em: "#0a0e22" }); }
-    { const c = Hd(15, -110); for (let j = 0; j < 4; j++) g.px(c[0] - j, c[1] + j * 0.6, { em: "#5a7aa8" }); } // the cheekbone
-    const jw = Math.round(2 + P.jaw * 4), m = Hd(19, -102);
-    g.rect(m[0], m[1], 13, jw, { em: "#0a0e22", air: true });
-    for (let k = 0; k < 6; k++) { g.px(m[0] + 1 + k * 2, m[1], { em: "#ffffff", air: true }); g.px(m[0] + 1 + k * 2, m[1] + jw - 1, { em: "#dfeaff", air: true }); }
-    for (const fx of [m[0] + 1, m[0] + 10]) { g.px(fx, m[1] + 1, { em: "#ffffff", air: true }); g.px(fx, m[1] + 2, { em: "#ffffff", air: true }); } // the fangs
-    g.lights.push({ x: m[0] + 4, y: m[1] - 6, z: 18, c: "#8ac8ff", p: 0.6, r: 46 });
-  }
+  // ---- the head: drawn by hand (HEAD), placed on the neck; it moves with the head but never turns or scales.
+  const hm = Hd(12, -112), ho = [Math.round(hm[0] - HEAD_MID[0]), Math.round(hm[1] - HEAD_MID[1])];
+  const at = (q: number[]) => [ho[0] + q[0], ho[1] + q[1]];
+  { const pal: Record<string, string> = { ...HEAD_PAL.both, ...(rage || veil >= 1 && blaze > 0.5 ? HEAD_PAL.rage : HEAD_PAL.calm) };
+    if (blaze > 0.5) { pal.G = HEAD_PAL.rage.G; pal.L = HEAD_PAL.rage.L; }
+    const key: Record<string, { em: string; air: boolean }> = {}; for (const k in pal) key[k] = { em: pal[k], air: true };
+    g.begin(8); g.stamp(ho[0], ho[1], headRows(veil, veil >= 1, P.jaw), key); }
+  const eyes = [at(EYE_N), at(EYE_F)];
+  for (const e of eyes) g.lights.push({ x: e[0], y: e[1], z: 16, c: blaze > 0.5 ? "#5af0ff" : "#a8f04a", p: 0.25, r: 22 });
+  { const j = at([14, 14]); g.lights.push({ x: j[0], y: j[1], z: 16, c: "#5af0ff", p: 0.25, r: 20 }); } // the stone
+  // whiskers: long, pale, out of the muzzle past the veil
+  for (const [dy, ang] of [[0, -0.18], [2, 0.04], [4, 0.24]]) { const s0 = at([SNOUT[0] - 2, SNOUT[1] + dy]); for (let j = 0; j < 14; j++) g.px(s0[0] + 2 + j, s0[1] + j * ang, { em: "#e8e4ff" + hex2(220 - j * 12), air: true }); }
+  if (veil > 0 && veil < 1) for (let k = 0; k < 8; k++) { const a = at([15 + k * 2, 27 - veil * 5]); g.px(a[0], a[1] - 2 - rnd(k * 5 + P.seed) * 6, { em: "#ffb04a" + hex2(170), air: true }); } // embers off the burning veil
   if (blaze > 0) for (const [k, e] of eyes.entries()) for (let j = 0; j < 6; j++) g.px(e[0] - 2 - j * 1.6 + rnd(P.seed + j + k) * 2, e[1] - 2 - j * 1.3, { em: (j < 2 ? "#e0ffff" : "#5af0ff") + hex2(220 * blaze - j * 30), air: true });
   // ---- the near arm in front, holding the ball or reaching.
   arm(8, -90, P.nx, P.ny, 10, false);

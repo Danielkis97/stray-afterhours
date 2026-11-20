@@ -1630,7 +1630,7 @@ export class RunView {
   // Afterimages while it charges or leaps.
   private bossGhosts(e: Enemy, s: FoeSprite, img: HTMLCanvasElement, lift: number) {
     const { r, run } = this, c = r.ctx, v = this.bv(e), now = run.time;
-    if (e.state === 3 && now - v.gt > 0.035) { v.gt = now; v.ghosts.push({ x: e.x, y: e.y - lift, t: now, face: e.face }); if (v.ghosts.length > 9) v.ghosts.shift(); }
+    if ((e.state === 3 || e.boss!.phase > 0) && now - v.gt > (e.state === 3 ? 0.035 : 0.11)) { v.gt = now; v.ghosts.push({ x: e.x, y: e.y - lift, t: now, face: e.face }); if (v.ghosts.length > 9) v.ghosts.shift(); }
     if (!v.ghosts.length) return;
     const ghost = s.w > 160 ? this.tintOnce(img, this.bossCol(e)) : tinted(img, this.bossCol(e));
     for (const g of v.ghosts) {
@@ -1672,6 +1672,67 @@ export class RunView {
       run.particles.push({ x: e.x + (Math.random() - 0.5) * s.w * 0.7, y: e.y - Math.random() * s.ay * 0.9, vx: (Math.random() - 0.5) * 14, vy: -26 - Math.random() * 22, life: 0.7, max: 0.7, color: Math.random() < 0.5 ? col : "#ff5a3a", size: Math.random() < 0.3 ? 2 : 1, kind: "ember" });
   }
 
+  // What marks each boss in phase two, one thing per boss and never the same twice (owner 17.11.): a siren for the
+  // Dogcatcher, money from the ceiling for Fatcat, ripples for the Sewer King, feathers in orbit for the Duchess,
+  // taser sparks for Silverback, nine spirit lights for Madame Nine, welding sparks for Scrapjaw, a lamp halo for
+  // Mother Moth, falling notices for the Landlord, sewer gas for the Rat King. All of it lives in the view.
+  private phaseTwoFx(e: Enemy, x: number, y: number) {
+    const c = this.r.ctx, t = this.t, col = this.bossCol(e), R = e.r, rnd = Math.random;
+    const ring = (rx: number, ry: number, w: number, color: string, a: number) => { c.globalAlpha = a; pixEllipse(c, x, y, Math.round(rx), Math.round(ry), w, color); c.globalAlpha = 1; };
+    const bit = (bx: number, by: number, vx: number, vy: number, g: number, life: number, color: string, size = 1, rg?: number) => { if (this.bits.length < 440) this.bits.push({ x: bx, y: by, vx, vy, g, life, max: life, col: color, size, ring: rg }); };
+    const pulse = 0.5 + 0.25 * Math.sin(t * 5);
+    switch (e.kind) {
+      case "dogcatcher": {
+        const red = Math.floor(t * 5) % 2 === 0;
+        ring(R * 2, R * 0.8, 2, red ? "#ff3a4a" : "#3a8aff", 0.75); ring(R * 2.7, R * 1.05, 1, red ? "#3a8aff" : "#ff3a4a", 0.35);
+        if (rnd() < 0.3) bit(e.x + (rnd() - 0.5) * R * 2.4, e.y - 30 - rnd() * 30, 0, -20, 0, 0.3, red ? "#ff3a4a" : "#3a8aff", 2);
+        break;
+      }
+      case "fatcat":
+        ring(R * 1.9, R * 0.75, 2, "#ffd25c", pulse);
+        if (rnd() < 0.5) bit(e.x + (rnd() - 0.5) * R * 4, e.y - 70 - rnd() * 30, (rnd() - 0.5) * 10, 40 + rnd() * 30, 30, 0.9, rnd() < 0.3 ? "#8cf05a" : "#ffd25c", 2);
+        break;
+      case "gatorking":
+        if (rnd() < 0.05) bit(e.x, e.y, 0, 0, 0, 0.9, "#6ad8a0", 1, R * 2.6);
+        if (rnd() < 0.4) bit(e.x + (rnd() - 0.5) * R * 3, e.y - 14 - rnd() * 14, 0, 20, 160, 0.4, "#8cf05a");
+        break;
+      case "pigeonqueen":
+        ring(R * 1.9, R * 0.75, 1, col, pulse * 0.7);
+        for (let i = 0; i < 7; i++) { const a = t * 2.2 + i * 0.9, h = 18 + (i % 3) * 16; c.fillStyle = i % 2 ? "#ffffff" : "#ffd0e4"; c.fillRect(Math.round(x + Math.cos(a) * (R * 1.7 + (i % 2) * 6)), Math.round(y - h + Math.sin(a) * 5), 3, 1); }
+        break;
+      case "silverback":
+        ring(R * 1.9, R * 0.75, 2, "#3a8aff", pulse);
+        for (let i = 0; i < 2; i++) if (rnd() < 0.6) bit(e.x + (rnd() - 0.5) * R * 2.6, e.y - rnd() * 50, (rnd() - 0.5) * 160, (rnd() - 0.5) * 160, 0, 0.1, rnd() < 0.5 ? "#ffffff" : "#8ad0ff", rnd() < 0.3 ? 2 : 1);
+        break;
+      case "madamenine":
+        for (let i = 0; i < 9; i++) {
+          const a = t * 1.4 + (i / 9) * Math.PI * 2, px = Math.round(x + Math.cos(a) * R * 2.3), py = Math.round(y - 26 + Math.sin(a) * R * 0.8 + Math.sin(t * 3 + i) * 2);
+          c.fillStyle = "#5af0ff"; c.fillRect(px - 1, py - 1, 3, 3); c.fillStyle = "#ffffff"; c.fillRect(px, py, 1, 1);
+        }
+        break;
+      case "scrapjaw":
+        ring(R * 1.9, R * 0.75, 2, "#ff8a3a", pulse);
+        for (let i = 0; i < 2; i++) if (rnd() < 0.7) bit(e.x + (rnd() - 0.5) * R * 2, e.y - 20 - rnd() * 30, (rnd() - 0.5) * 120, -60 - rnd() * 60, 320, 0.45, rnd() < 0.4 ? "#ffffff" : "#ffb04a");
+        break;
+      case "mothmother": {
+        const g = this.r.glow("#ffe08a", 32), w = Math.round(R * 6 * (1 + 0.15 * Math.sin(t * 3)));
+        c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.35; c.drawImage(g, x - (w >> 1), y - 40 - (w >> 1), w, w); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+        if (rnd() < 0.5) bit(e.x + (rnd() - 0.5) * R * 4, e.y - rnd() * 60, (rnd() - 0.5) * 20, (rnd() - 0.5) * 14, 0, 1, "#fff0c8");
+        break;
+      }
+      case "landlord":
+        ring(R * 1.9, R * 0.75, 2, "#ff4a6a", pulse); ring(R * 2.8, R * 1.1, 1, "#ff4a6a", 0.3);
+        if (rnd() < 0.35) bit(e.x + (rnd() - 0.5) * R * 5, e.y - 80 - rnd() * 20, (rnd() - 0.5) * 24, 26 + rnd() * 14, 0, 1.4, "#f4f0e8", 2);
+        break;
+      case "ratking":
+        ring(R * 1.9, R * 0.75, 2, "#8cf05a", pulse);
+        if (rnd() < 0.4) bit(e.x + (rnd() - 0.5) * R * 2.6, e.y - rnd() * 20, (rnd() - 0.5) * 8, -16 - rnd() * 14, -6, 1, rnd() < 0.3 ? "#e0ffc0" : "#8cf05a", 2);
+        break;
+      default:
+        ring(R * 1.9, R * 0.75, 2, col, pulse);
+        if (rnd() < 0.55) bit(e.x + (rnd() - 0.5) * R * 2.8, e.y - rnd() * 12, (rnd() - 0.5) * 14, -30 - rnd() * 44, -30, 0.7, col);
+    }
+  }
   private drawEnemy(e: Enemy) {
     const { r } = this;
     const c = r.ctx;
@@ -1714,10 +1775,15 @@ export class RunView {
     const rig = e.boss ? bossRig(e.kind, e.boss.phase) : null, rf = rig ? this.bossFrame(e, rig) : null;
     const bs: FoeSprite = rig && rf ? { frames: [rf.img], tell: rf.img, flash: rf.flash, w: rig.w, h: rig.h, ax: rig.ax, ay: rig.ay } : s;
     if (rf) img = rf.img;
+    // Phase two has to look like a different fight (owner 17.11.: "not just a change of colour"): the boss stands an
+    // eighth taller, drags afterimages even at a walk, and carries a mark of its own (phaseTwoFx).
+    const p2 = !!e.boss && e.boss.phase > 0;
+    if (p2 && !this.lowFx) this.phaseTwoFx(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
     c.save();
     c.translate(x, y - lift - (e.boss ? 0 : bounce));
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
+    if (p2) c.scale(1.125, 1.125);
     if (e.boss) this.bossAura(e, bs);
     if (e.kind === "possum" && e.state === 9) { c.translate(0, -s.ay / 2); c.rotate(Math.PI); c.translate(0, s.ay / 2 - 4); }
     if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }

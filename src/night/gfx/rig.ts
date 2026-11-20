@@ -117,6 +117,13 @@ export class Rig {
     if (b.tone) this.adj[i] += b.tone;
     if (b.em) this.em[i] = rgba(b.em);
   }
+  // Hand-drawn pixel art on top of the shapes: one character per pixel, `key` maps a character to a brush, anything
+  // else is skipped. Faces are drawn this way (owner 17.11.: faces built up from shapes "never look good"): they move
+  // with the head but never turn or scale, so every pixel stays where the artist put it.
+  stamp(x: number, y: number, rows: string[], key: Record<string, Brush>) {
+    x = Math.round(x); y = Math.round(y);
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const b = key[rows[j][i]]; if (b) this.px(x + i, y + j, b); }
+  }
   rect(x: number, y: number, w: number, h: number, b: Brush) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.px(x + i, y + j, b); }
   disc(cx: number, cy: number, r: number, b: Brush) {
     for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= (r + 0.25) ** 2) this.px(x, y, b);

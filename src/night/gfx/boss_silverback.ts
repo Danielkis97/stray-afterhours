@@ -67,6 +67,68 @@ const ANIMS: Figure["anims"] = {
     { ...ROAR, drop: 1 }, { ...ROAR, drop: 1, hy: -5 }, { ...ROAR, drop: 1, seed: 1 }, { ...ROAR, drop: 1, hy: -5, seed: 2 } ] as Pose[])[i] },
 };
 
+// His head, drawn by hand (owner 17.11.: faces built up from shapes looked weird). One character per pixel: o outline,
+// 1-5 fur, a-f the leathery face from shadow to light, N/M/L/P the riot helmet, Y its badge, K the deep eye sockets,
+// I the eyes (amber, red in phase two), m the mouth, n the nostrils, T teeth.
+const HEAD = [
+  "...........oooooooooo.....................",
+  "........oooMMMLLLLLLMooo..................",
+  "......ooMMMLLLLPPPPLLLMMoo................",
+  ".....oMMMMLLLPPPPPPLLLLMMMo...............",
+  "....oMMMMLLLLPPPPPLLLLLMMMNo..............",
+  "...oNMMMMLLLLLLLLLLLLLLMMMNo..............",
+  "...oNMMMMMLLLLLLLLLLLMMMMoLLLo............",
+  "..oNNMMMMMMLLLLLLLLMMMMMoLLLLLo...........",
+  "..oNNNMMMMMMMMMMMMMMMMMoMMMMMMMo..........",
+  "..oNNNNMMMMMMMMMMMMMMMoMMMMMMMMo..........",
+  "..oNNNNNMMMMMMMMMMYMMoNMMMMMMMMo..........",
+  ".ooNNNNNNMMMMMMMMMMMoNNNMMMMMMo...........",
+  "oPLLLLLLLLLLLLLLLLLLLLLLLLLLLLo...........",
+  "oNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNo..........",
+  ".o45554443333bbbbbbbbbbbbbbbbbbo..........",
+  ".o4554443332bcddddddddddddddddcbo.........",
+  "o45554443332bdeeeeeeeeeeeeeeeeedbo........",
+  "o4554443332bdeffffffffffffffffeedbo.......",
+  "o455444333bbccddddddddddddddddddcbbo......",
+  "o45544433baKKKKKbbbbbbKKKKKKKbbbbaao......",
+  "o4554433bacKKIwKbccbbKKKIwKKKbcdcbo.......",
+  "o455443bacdKKIIKbcddcbKKKIIKKbcdeeco......",
+  "o45543bacdddKKKbcdeeddcbKKKKbcdeffeco.....",
+  "o4553bacddddddbcdeeeeeedccbbceeeeeeeeco...",
+  "o455bacdddddddbcdeeeeeeedcccdfffffffffoo..",
+  "o45bacddddddddbcdeeeeeeeedddeffnnnffnnnfo.",
+  "o44bacdddddddddbcdeeeeeeeeeeefefnfeefnfe..",
+  "o43bacddddddddddbcdddeeeeeeeeddddddddddd..",
+  "o43bacddddddddddddccdddddddddddddddddco...",
+  "o33bacdddddddddddddddddddddddddddddddco...",
+  "o33bacdddddddddddeeeeeeeeeeeeeeeddddcbo...",
+  "o32bacdddddddddmmmmmmmmmmmmmmmmmmmddcbo...",
+  "o32baccdddddddmdddddddddddddddddddmbbo....",
+  ".o2baccccddddddddddddddddddddddddcbbo.....",
+  ".o2bbaccccccccccccccccccccccccccbbbo......",
+  "..o2bbbbaacccccccccccccccccccbbbbo........",
+  "...oo22bbbbbbbbbbbbbbbbbbbbbboooo.........",
+  ".....oooo2222bbbbbbbbbbbbooooo............",
+  "........ooooooooooooooooo.................",
+];
+const HEAD_PAL: Record<string, string> = {
+  o: "#0a0a10", 1: "#16161e", 2: "#22222c", 3: "#30303c", 4: "#42424e", 5: "#5a5a68",
+  a: "#2a1c16", b: "#3c2a20", c: "#523a2c", d: "#6a4c3a", e: "#86644e", f: "#a8846a",
+  N: "#0c1426", M: "#1e2e4e", L: "#3e5a88", P: "#6282b0", Y: "#e8c040", K: "#0c0806", w: "#fff4d8", m: "#2a0a0e", T: "#f0ecd8", n: "#140c08",
+};
+// The mouth opens (jaw 0..7): a dark gap under the lip, a row of teeth, two long fangs.
+function headRows(jaw: number): string[] {
+  const R = HEAD.map((r) => r.split(""));
+  if (jaw > 0.5) {
+    const j = Math.round(Math.min(5, jaw * 0.7 + 1));
+    for (let y = 31; y < 31 + j; y++) for (let x = 15; x <= 33; x++) R[y][x] = "m";
+    for (let x = 16; x <= 32; x += 2) R[31][x] = "T";
+    for (const x of [16, 31]) for (let y = 31; y < 31 + Math.min(j, 3); y++) R[y][x] = "T";
+    for (let x = 16; x <= 32; x++) R[31 + j][x] = "d";
+  }
+  return R.map((r) => r.join(""));
+}
+
 function paint(P: Pose, rage: boolean): Pix {
   const g = new Rig(FW, FH);
   g.ox = FCX - 10; g.oy = FGY;
@@ -179,53 +241,20 @@ function paint(P: Pose, rage: boolean): Pix {
   for (let k = 0; k < 4; k++) g.rect(ch[0] - 8 + k * 5, ch[1] - 2 + (-8 + k * 5) * L(0.35, 0), 2, 2, { mat: NAVY, own: true });
   // belt round the middle, the canisters on it
   { const b = [hip[0] + 8, hip[1] - 4]; g.begin(5.6); g.limb(b[0] - 14, b[1] + 2, b[0] + 14, b[1] - 4, 3.6, 3.6, RUBBER); if (!P.gas) for (const x of [-6, 1]) { g.begin(5.7); g.limb(b[0] + x, b[1] - 3, b[0] + x, b[1] + 5, 2.8, 2.8, CAN); } }
-  // Head (owner 17.11.: "das Gesicht"): thrust forward, a broad brown leathery face with a heavy brow shelf over deep
-  // eye sockets, wide flared nostrils on a flat nose, a big muzzle, the crest under the helmet.
-  const X = hd[0] + 4, Y = hd[1] + 2, S = 1.35; // the face is drawn S times its base size
-  const q = (v: number) => v * S;
+  // Head, drawn by hand pixel by pixel (owner 17.11.: faces built up from shapes "never look good"): see HEAD. It sits on
+  // the neck and moves with it but never turns or scales.
+  const X = hd[0] + 4, Y = hd[1] + 2;
   g.begin(6.5);
-  g.limb(sh[0] - 2, sh[1] + 2, X - q(4), Y + q(2), 15, 12, FUR); // neck lost in the shoulders
-  g.begin(7);
-  g.blob(X - q(2), Y, q(14), q(13), FUR);
-  g.blob(X - q(4), Y - q(10), q(9), q(7), FUR); // the crest
-  g.begin(7.3);
-  g.blob(X + q(6), Y + q(1), q(11), q(11), SKIN); // the face
-  g.begin(7.6);
-  g.blob(X + q(9), Y + q(8), q(10), q(7.5), SKIN); // the muzzle
-  g.blob(X + q(11), Y + q(1), q(5.5), q(5), SKIN); // the flat nose
-  g.begin(7.9);
-  g.limb(X - q(1), Y - q(5), X + q(14), Y - q(6), q(3.6), q(3.2), SKIN); // the brow shelf, sticking out over the eyes
-  // nostrils: two wide dark crescents
-  g.rect(X + q(9), Y + q(3), 3, 2, { em: "#140c08" }); g.rect(X + q(13), Y + q(3), 3, 2, { em: "#140c08" }); g.px(X + q(9), Y + q(2), { em: "#140c08" }); g.px(X + q(15), Y + q(2), { em: "#140c08" });
-  // eyes deep under the brow: dark sockets, small bright irises
-  for (const ex of [X + q(3), X + q(10)]) { g.rect(ex - 1, Y - q(3), 5, 4, { em: "#0c0806" }); g.rect(ex + 1, Y - q(2), 2, 2, { em: rage || zap > 0.6 ? "#ff3a3a" : "#ffb030" }); g.px(ex + 1, Y - q(2), { em: "#fff4d8" }); }
-  // mouth: a long hard line, or bared teeth and fangs
-  if (P.jaw > 0.5) {
-    const j = Math.round(Math.min(7, P.jaw + 1));
-    g.rect(X + q(3), Y + q(10), 15, j, { em: "#3a0a12" });
-    for (let k = 0; k < 6; k++) g.px(X + q(4) + k * 2.4, Y + q(10), { em: "#f0ecd8" });
-    g.rect(X + q(4), Y + q(10), 2, 3, { em: "#fffcec" }); g.rect(X + q(15), Y + q(10), 2, 3, { em: "#fffcec" }); // the fangs
-    g.rect(X + q(5), Y + q(9) + j, 11, 1, { em: "#e8e2cc" });
-  } else { g.line(X + q(4), Y + q(11), X + q(17), Y + q(10), { em: "#140c08" }); g.px(X + q(3), Y + q(12), { em: "#140c08" }); }
-  // Riot helmet: a dome over the crest, a rim, the light; the clear face shield down over the face.
-  g.begin(8);
-  g.blob(X - q(5), Y - q(13), q(13), q(8), NAVY, 0, 0.95);
-  g.limb(X - q(17), Y - q(8), X + q(4), Y - q(12), q(2), q(2), NAVY);
-  { const l = [X - q(7), Y - q(22)], on = Math.round(P.seed + bob) % 2 === 0;
-    g.begin(8.5); g.blob(l[0] - 2, l[1], q(2.6), q(2.2), on ? RED : BLU); g.blob(l[0] + 3, l[1], q(2.6), q(2.2), on ? BLU : RED);
-    g.lights.push({ x: l[0] + (on ? -2 : 3), y: l[1], z: 30, c: on ? "#ff3a3a" : "#3a6aff", p: 0.5, r: 60 }); }
-  // The face shield (owner 17.11.: the thin line over the face was ugly): flipped UP, a thick curved pane of tinted
-  // glass hugging the front of the dome, on a hinge at the side; the face stays free. Cracked in phase two.
-  { const cx = X - q(5), cy = Y - q(13), arc = (a: number, k = 1) => [cx + Math.cos(a) * q(14) * k, cy + Math.sin(a) * q(9.5) * k];
-    const A = [-1.3, -0.95, -0.6, -0.25, 0.08];
-    const SMOKE = g.mat(["#08101a", "#0e1a28", "#162a3c", "#203c52", "#2e5470", "#4a7a98", "#9cc8de"], 3);
-    g.begin(8.2);
-    for (let i = 0; i < A.length - 1; i++) { const p = arc(A[i]), r = arc(A[i + 1]); g.limb(p[0], p[1], r[0], r[1], q(2), q(2), SMOKE); }
-    g.begin(8.3); // the frame: a dark rim along the lower edge, the hinge with a bolt
-    for (let i = 0; i < A.length - 1; i++) { const p = arc(A[i], 0.86), r = arc(A[i + 1], 0.86); g.line(p[0], p[1], r[0], r[1], { mat: NAVY, own: true }); }
-    g.blob(cx + q(1), cy + q(4), q(2.6), q(2.6), NAVY); g.px(cx + q(1), cy + q(4), { em: "#e8c040" });
-    { const s0 = arc(-1.1, 1.05), s1 = arc(-0.7, 1.05); g.line(s0[0], s0[1], s1[0], s1[1], { em: "#e8faff", air: true }); } // the glint
-    if (rage) { const c = arc(-0.5); g.line(c[0], c[1], c[0] - 3, c[1] + 4, { em: "#ffffff", air: true }); g.line(c[0], c[1], c[0] + 4, c[1] - 2, { em: "#ffffff", air: true }); g.line(c[0], c[1], c[0] - 2, c[1] - 4, { em: "#ffffff", air: true }); } }
+  g.limb(sh[0] - 2, sh[1] + 2, X - 5, Y + 3, 15, 12, FUR); // neck lost in the shoulders
+  { const ho = [Math.round(X - 16), Math.round(Y - 25)], pal: Record<string, string> = { ...HEAD_PAL, I: rage || zap > 0.6 ? "#ff3a3a" : "#ffb030" };
+    const key: Record<string, { em: string; air: boolean }> = {}; for (const k in pal) key[k] = { em: pal[k], air: true };
+    g.begin(8); g.stamp(ho[0], ho[1], headRows(P.jaw), key);
+    for (const e of [[13, 20], [25, 20]]) g.lights.push({ x: ho[0] + e[0], y: ho[1] + e[1], z: 16, c: pal.I, p: 0.2, r: 18 });
+    // the siren on top of the helmet
+    const l = [ho[0] + 15, ho[1] - 1], on = Math.round(P.seed + bob) % 2 === 0;
+    g.begin(8.5); g.blob(l[0] - 2, l[1], 3.4, 3, on ? RED : BLU); g.blob(l[0] + 3, l[1], 3.4, 3, on ? BLU : RED);
+    g.lights.push({ x: l[0] + (on ? -2 : 3), y: l[1], z: 30, c: on ? "#ff3a3a" : "#3a6aff", p: 0.5, r: 60 });
+    if (rage) for (const [dx, dy] of [[0, 0], [1, 1], [2, 1], [3, 2], [1, -1], [-1, 1], [-2, 2]]) g.px(ho[0] + 8 + dx, ho[1] + 4 + dy, { em: "#c8d8f0" }); } // a crack in the helmet
   leg(P.lx, P.ly, 9, false);
   if (rage && P.gun > 0.5) launcher(9.2);
   if (rage && P.gun > 0.5) arm(fS, fH, 9.3, true);
