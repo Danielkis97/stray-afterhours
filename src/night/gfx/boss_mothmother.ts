@@ -143,10 +143,28 @@ function paint(P: Pose, rage: boolean): Pix {
   for (let k = 0; k < 9; k++) { const a = -2.4 + k * 0.42; blobT(6 + Math.cos(a) * 8, -88 + Math.sin(a) * 7, 5, 4.6, RUFF); }
   // the head: furry, with big glossy compound eyes and feathery antennae
   g.begin(6);
-  blobT(16, -92, 7.5, 7, FUR);
+  blobT(16, -92, 8.5, 7.5, FUR);
+  // the face, set pixel by pixel (owner 17.11.: faces built from shapes never read): a great compound eye with
+  // facets and a wet highlight, a fringe of fur over the brow, the curled proboscis under the chin.
   g.begin(6.4);
-  { const e = F(19, -93); g.blob(e[0], e[1], 4.8, 5, EYE); g.px(e[0] - 1, e[1] - 2, { em: "#c8c0e0" }); g.px(e[0], e[1] - 2, { em: "#8a80a8" });
-    if (rage) g.disc(e[0] + 1, e[1] + 1, 1.4, { em: "#ff7a1a" }); }
+  { const e = F(20, -93).map(Math.round), RX = 5.6, RY = 6.2;
+    for (let y = -7; y <= 7; y++) for (let x = -6; x <= 6; x++) {
+      const d = Math.hypot((x + 0.5) / RX, (y + 0.5) / RY); if (d > 1) continue;
+      let c = (x * 2 + y * 3 + 30) % 4 === 0 ? "#3a3050" : (x + y * 2 + 30) % 5 === 0 ? "#241e30" : "#16121e"; // facets
+      if (d > 0.84) c = "#06040a"; // the rim
+      else if (rage && Math.hypot(x - 1, y - 1) < 2.6) c = Math.hypot(x - 1, y - 1) < 1.3 ? "#ffe08a" : "#ff7a1a";
+      else if (Math.hypot(x + 2.2, y + 3) < 1.6) c = "#f0ecff"; // the highlight
+      else if (Math.hypot(x + 2.2, y + 3) < 2.8 && x + y < -3) c = "#8a80b0";
+      g.px(e[0] + x, e[1] + y, { em: c });
+    }
+    if (rage) g.lights.push({ x: e[0] + 1, y: e[1] + 1, z: 16, c: "#ff7a1a", p: 0.35, r: 20 });
+    // the fringe of fur over the eye
+    const h = F(14, -99).map(Math.round);
+    for (const [dx, dy, c] of [[-4, 1, 0], [-3, 0, 1], [-2, -1, 0], [-1, 0, 1], [0, -1, 1], [1, -2, 0], [2, -1, 1], [3, -1, 0], [4, 0, 1], [5, 0, 0], [6, 1, 1], [7, 1, 0], [-2, 1, 1], [1, 0, 0], [4, 1, 0]] as number[][])
+      g.px(h[0] + dx, h[1] + dy, { em: c ? "#e8d4b0" : "#ccb28a" });
+    // the proboscis, curled up like a watch spring
+    const p = F(21, -85).map(Math.round);
+    for (const [dx, dy] of [[0, 0], [1, 1], [1, 2], [0, 3], [-1, 3], [-2, 2], [-2, 1], [-1, 0], [2, 0], [2, -1]] as number[][]) g.px(p[0] + dx, p[1] + dy, { em: "#5e462c" }); }
   g.begin(6.6);
   for (const [k, ox] of [[0, 0], [1, -4]] as number[][]) {
     const s = F(18 + ox, -98), a0 = -1.9 + P.ant + k * -0.25;

@@ -143,21 +143,37 @@ function paint(P: Pose, rage: boolean): Pix {
   // the mouth: a smug line, or open with tusks; the cigar in the corner
   { const m = Hd(28, -88), jw = Math.round(P.jaw * 5);
     if (jw > 0) { g.rect(m[0] - 6, m[1], 10, jw + 1, { em: "#3a0a12" }); g.px(m[0] - 5, m[1] - 1, { em: "#f4ecd8" }); g.px(m[0] + 2, m[1] - 1, { em: "#f4ecd8" }); g.px(m[0] - 5, m[1] - 2, { em: "#f4ecd8" }); }
-    else for (let k = 0; k < 9; k++) g.px(m[0] - 7 + k, m[1] + (k < 3 ? -1 : 0), { em: "#5a1a24" });
+    else for (let k = 0; k < 10; k++) { g.px(m[0] - 7 + k, m[1] + (k < 3 ? -1 : 0), { em: "#3a0a12" }); if (k > 2 && k < 8) g.px(m[0] - 7 + k, m[1] + 1, { em: "#7e3242" }); } // a smug line, the lip under it
     const c0 = [m[0] + 3, m[1] + 1], c1 = [m[0] + 13, m[1] + 4 - jw * 0.5];
     g.begin(8); g.limb(c0[0], c0[1], c1[0], c1[1], 1.7, 1.7, WOOD); g.px(c1[0] + 1, c1[1], { em: "#ff7a2a" }); g.px(c1[0] + 1, c1[1] - 1, { em: "#ffd25c" });
     if (P.smoke > 0) for (let k = 0; k < 7; k++) { const up = ((P.seed * 3 + k * 4) % 22), x = c1[0] + 2 + Math.sin(k + P.seed * 0.5 + up * 0.2) * 3, y = c1[1] - 2 - up; g.disc(x, y, 1 + up * 0.08, { em: "#d8d4dc" + hex2(150 * P.smoke * (1 - up / 24)), air: true }); } }
-  // eyes: small and mean, the near one behind a gold monocle on a chain
+  // eyes, set pixel by pixel (owner 17.11.: faces built from shapes never read): a heavy brow slanting down to the
+  // snout, a white eye with a hard pupil looking at you, the near one behind a thick gold monocle on a chain.
   g.begin(8.2);
-  const eyes = [Hd(24, -104), Hd(15, -105)];
-  for (const [k, e] of eyes.entries()) { g.rect(e[0] - 1, e[1] - 1, 3, 2, { em: "#16101c" }); g.px(e[0], e[1] - 1, { em: hot ? "#ff3a3a" : "#f0e8d8" }); g.line(e[0] - 2, e[1] - 3 + (k ? 0 : 0), e[0] + 2, e[1] - 2, { em: "#5a1a24" }); }
-  { const e = eyes[0]; for (let j = 0; j < 16; j++) { const a = (j / 16) * Math.PI * 2; g.px(e[0] + Math.cos(a) * 4, e[1] + Math.sin(a) * 4, { mat: GOLD, make: true }); }
-    g.px(e[0] - 2, e[1] - 2, { em: "#ffffff90" }); for (let j = 0; j < 10; j++) g.px(e[0] - 3 - j * 0.6, e[1] + 4 + j, { mat: GOLD, make: true }); }
+  { const LID = { em: "#2a0c14" }, BROW = { em: "#4a1220" }, WHITE = { em: "#f4ecdc" }, PUP = { em: hot ? "#ff3a3a" : "#140a10" }, SHINE = { em: "#ffffff" };
+    const n = Hd(24, -104).map(Math.round), f = Hd(15, -105).map(Math.round);
+    // the far eye: smaller, half turned away
+    for (let x = -2; x <= 1; x++) g.px(f[0] + x, f[1] - 2, LID);
+    g.rect(f[0] - 1, f[1] - 1, 3, 2, WHITE); g.px(f[0] + 1, f[1] - 1, PUP); g.px(f[0] + 1, f[1], PUP);
+    for (let x = -3; x <= 2; x++) g.px(f[0] + x, f[1] - 5 + Math.floor((x + 3) / 2.5), BROW);
+    // the near eye
+    for (let x = -3; x <= 2; x++) g.px(n[0] + x, n[1] - 2, LID);
+    g.rect(n[0] - 2, n[1] - 1, 4, 3, WHITE); g.rect(n[0], n[1] - 1, 2, 2, PUP); if (!hot) g.px(n[0], n[1] - 1, SHINE);
+    for (let x = -4; x <= 3; x++) { const y = n[1] - 6 + Math.floor((x + 4) / 3); g.px(n[0] + x, y, BROW); g.px(n[0] + x, y + 1, BROW); }
+    if (hot) g.lights.push({ x: n[0], y: n[1], z: 16, c: "#ff3a3a", p: 0.25, r: 16 });
+    // the monocle: a two-pixel gold ring with a lit edge, a hint of glass, and the chain down to the waistcoat
+    const mx = n[0] - 0.5, my = n[1] + 0.5;
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
+      const d = Math.hypot(x + 0.5, y + 0.5);
+      if (d >= 4.2 && d <= 5.7) g.px(Math.floor(mx + x + 0.5), Math.floor(my + y + 0.5), x + y < -3 ? { em: "#fff0a0" } : x + y > 3 ? { em: "#9a5e18" } : { mat: GOLD, make: true });
+      else if (d < 4.2 && x + y < -3) g.px(Math.floor(mx + x + 0.5), Math.floor(my + y + 0.5), { em: "#e8f6ff38", air: true });
+    }
+    for (let j = 0; j < 12; j += 1) if (j % 2 === 0) g.px(n[0] - 5 - Math.round(j * 0.55), n[1] + 5 + j, { mat: GOLD, make: true }); }
   // near ear, flopping over
   g.begin(8.4); slabT(Hd, [[6, -110], [-2, -120], [12, -112]], PIG, 1.4);
   // the top hat: tall, black, a gold band; it jumps when he shouts and sits askew in phase two
   g.begin(9);
-  { const tilt = (rage ? -0.25 : 0) - P.hat * 0.15, lift = P.hat * 4, Ht = (x: number, y: number) => { const c = Math.cos(tilt), s = Math.sin(tilt), dx = x - 12, dy = y + 112; return Hd(12 + dx * c - dy * s, -112 - lift + dx * s + dy * c); };
+  { const tilt = (rage ? -0.25 : 0) - P.hat * 0.15, lift = P.hat * 4 + 4, Ht =(x: number, y: number) => { const c = Math.cos(tilt), s = Math.sin(tilt), dx = x - 12, dy = y + 112; return Hd(12 + dx * c - dy * s, -112 - lift + dx * s + dy * c); };
     slabT(Ht, [[-4, -112], [28, -112], [28, -108], [-4, -108]], HAT, 1);
     slabT(Ht, [[2, -136], [22, -136], [21, -111], [3, -111]], HAT, 2);
     g.begin(9.2); slabT(Ht, [[3, -117], [21, -117], [21, -113], [3, -113]], hot ? RED : GOLD, 1); }
