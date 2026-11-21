@@ -1,0 +1,118 @@
+// The street enemies that are neither animal nor person: two drones, a neon wisp, a bin with teeth and a sewer gator.
+// Each on the lit painter (gfx/rig) with its own moving parts and its own move. Drawing only.
+import { Pix, mix } from "./pixel";
+import { Rig, type Brush } from "./rig";
+import type { CritterSprite } from "./critters";
+
+const TAU = Math.PI * 2;
+const ramp = (c: string, dark = "#140e26", light = "#fff1cc", d = 0.82, l = 0.5) => [mix(c, dark, d), mix(c, dark, d * 0.6), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
+type Paint = (g: Rig, f: number, atk: number) => void;
+type Odd = { w: number; h: number; ay: number; walk: number; paint: Paint };
+const air = (g: Rig, x: number, y: number, col: string) => g.px(x, y, { air: true, em: col });
+const shadow = (g: Rig, r: number) => { for (let i = -r; i <= r; i++) air(g, i, 0, "#05060c55"); };
+
+const ODD: Record<string, Odd> = {
+  // Control Drone: a quad-rotor with a camera eye and a gun pod; the pod spins up and fires a three-shot burst.
+  drone: {
+    w: 34, h: 30, ay: 27, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { body: g.mat(ramp("#4a5266", "#0a0c1a", "#c8d8ff", 0.8, 0.6), 4), arm: g.mat(ramp("#2a2e3a")), rot: g.mat(ramp("#9aa0b4")), pod: g.mat(ramp("#3a3a46", "#000000", "#a0a8c8", 0.6, 0.6), 4) };
+      shadow(g, 6);
+      const y = -15 + Math.sin(f * 1.6) * 0.8;
+      g.begin(1); g.bias = -0.15; for (const x of [-7, 7]) { g.limb(x * 0.5, y, x, y - 3, 0.8, 0.8, M.arm); g.blob(x, y - 4, 3.4, 0.9, M.rot); } g.bias = 0;
+      g.begin(3); g.blob(0, y, 5.4, 4.2, M.body); g.blob(0, y - 3, 3.4, 2.2, M.body);
+      g.begin(4); g.blob(0, y + 3.4, 2.6, 2, M.pod);
+      for (let k = -2; k <= 2; k += 2) g.px(k, y - 2, { tone: -0.3 });
+      const lit = atk > 0;
+      g.stamp(1, y - 1, ["ooo", "oRo", "ooo"], { o: { em: "#0a0c14" }, R: { em: lit ? "#ff3a3a" : "#5af0ff" } });
+      g.lights.push({ x: 2, y, z: 10, c: lit ? "#ff3a3a" : "#5af0ff", p: 0.4, r: 14 });
+      g.begin(5); for (const x of [-8, 8]) { g.limb(x * 0.5, y + 1, x, y - 2, 0.8, 0.8, M.arm); const a = (f * 1.3 + (x > 0 ? 1 : 0)) % 2 ? 4 : 2.4; g.blob(x, y - 3, a, 0.8, M.rot); }
+      if (atk >= 1 && atk <= 3) { const x = 3 + atk * 3; g.px(x, y + 4.5, { make: true, em: "#fff6c8" }); g.px(x + 1, y + 4.5, { make: true, em: "#ffd25c" }); g.px(x + 2, y + 4, { make: true, em: "#ffb03a" }); g.lights.push({ x, y: y + 4, z: 9, c: "#ffd25c", p: 0.6, r: 12 }); }
+    },
+  },
+  // Spotlight Drone: a searchlight hung under rotors; it sweeps, locks and pours light down where you stand.
+  spotlight: {
+    w: 40, h: 40, ay: 37, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { body: g.mat(ramp("#5a4a3a", "#140a08", "#ffd8a8", 0.8, 0.6), 3), lamp: g.mat(ramp("#c8ccd8", "#202438", "#ffffff", 0.8, 0.7), 5), rot: g.mat(ramp("#9aa0b4")) };
+      shadow(g, 7);
+      const y = -22 + Math.sin(f * 1.4) * 0.8;
+      g.begin(2); g.blob(0, y, 6, 2.6, M.body);
+      g.begin(1.5); for (const x of [-8, 8]) g.blob(x, y - 3, f % 2 ? 4.6 : 3, 0.8, M.rot);
+      g.begin(3.5); g.blob(0, y + 4, 4, 3.2, M.lamp); g.blob(0, y + 5.5, 3, 1.4, M.lamp);
+      const beam = atk > 0 ? 1 : 0.35;
+      for (let j = 0; j < -y - 6; j++) { const w = Math.round(2 + j * 0.28); for (let i = -w; i <= w; i++) if (atk > 0 || (i + j) % 2 === 0) air(g, i, y + 7 + j, "#fff6c8" + Math.round(255 * (0.2 + 0.45 * beam) * (1 - j / -y * 0.7)).toString(16).padStart(2, "0")); }
+      g.px(0, y + 6, { make: true, em: "#ffffff" });
+      if (atk > 0) { for (let i = -7; i <= 7; i++) { air(g, i, -1, "#fff6c8"); if (Math.abs(i) < 6) { air(g, i, -2, "#fff6c8aa"); air(g, i, 0, "#fff6c8aa"); } } g.lights.push({ x: 0, y: -2, z: 6, c: "#fff6c8", p: 0.8, r: 22 }); }
+    },
+  },
+  // Neon Wisp: a floating flame of neon with two eyes; it flares, stretches and splits in two.
+  wisp: {
+    w: 28, h: 32, ay: 29, walk: 4,
+    paint: (g, f, atk) => {
+      g.mat(ramp("#ff4fd8")); // the flame is all glow, but make-pixels need a material to stand on
+      const y = -12 + Math.sin(f * 1.7) * 1.2, col = ["#ff4fd8", "#c04aff", "#ff4fd8", "#ff8ae8"][f % 4];
+      shadow(g, 4);
+      const flame = (cx: number, cy: number, r: number) => { for (let j = -r * 2.2; j <= r; j++) { const t = (j + r * 2.2) / (r * 3.2), w = r * Math.sin(Math.PI * Math.min(1, t * 1.2)) * (1 + 0.15 * Math.sin(f * 2 + j)); for (let i = -w; i <= w; i++) { const d = Math.abs(i) / Math.max(0.5, w); g.px(cx + i + Math.sin(j * 0.6 + f) * (1 - t) * 1.2, cy + j, { make: true, em: d < 0.35 ? "#ffffff" : d < 0.7 ? col : "#7a1ab0" }); } } g.stamp(cx - 2, cy - 1, ["o.o"], { o: { em: "#1a0a2a" } }); g.lights.push({ x: cx, y: cy - 3, z: 9, c: col, p: 0.6, r: 18 }); };
+      if (atk >= 2) { flame(-5 - atk, y, 4.4); flame(5 + atk, y, 4.4); } else flame(0, y, 6 + atk * 1.6);
+    },
+  },
+  // Bin Mimic: a dented street bin that hops along; the lid flips up on a mouthful of teeth and a long tongue.
+  mimic: {
+    w: 30, h: 36, ay: 33, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { bin: g.mat(ramp("#3a7a5a", "#0a1a14", "#c8ffd8", 0.8, 0.5), 3), lid: g.mat(ramp("#2e6a4a", "#081410", "#b8f0c8", 0.8, 0.5), 3), mouth: g.mat(ramp("#5a0a1c")), tongue: g.mat(ramp("#e83a6a", "#3a0a1a")) };
+      const hop = atk > 0 ? 0 : [0, 2, 3, 1][f % 4], y = -hop;
+      shadow(g, 6);
+      g.begin(2); g.slab([[-6, y - 1], [6, y - 1], [7, y - 17], [-7, y - 17]], M.bin, 1.5);
+      for (let k = -4; k <= 4; k += 4) g.line(k, y - 3, k, y - 15, { tone: -0.2, own: false } as Brush);
+      const open = atk > 0 ? [0.4, 1, 1, 0.5][Math.min(3, atk)] : 0;
+      if (open > 0) {
+        g.begin(2.5); g.slab([[-6, y - 17], [6, y - 17], [5, y - 17 + open * 6], [-5, y - 17 + open * 6]], M.mouth, 0.6);
+        for (let k = -5; k <= 4; k += 2) { g.px(k, y - 16.5, { make: true, em: "#ffffff" }); g.px(k + 1, y - 17 + open * 5, { make: true, em: "#ffffff" }); }
+        if (open > 0.8) { g.begin(3); g.limb(0, y - 15, 6 + atk, y - 9, 1.6, 1.2, M.tongue); }
+      }
+      g.begin(4); const la = -open * 1.1, lx = 7, ly = y - 17;
+      g.slab([[lx - 15 * Math.cos(la), ly - 15 * Math.sin(la) - 1], [lx, ly - 1], [lx, ly + 1], [lx - 15 * Math.cos(la), ly - 15 * Math.sin(la) + 1]], M.lid, 0.8);
+      g.stamp(-3, y - 21 - open * 6, ["o..o"], { o: { em: atk > 0 ? "#ff3a3a" : "#ffd23a" } });
+    },
+  },
+  // Sewer Gator: long and low, a ridged back, a heavy tail; it sinks, then bursts up jaws wide.
+  gator: {
+    w: 60, h: 28, ay: 25, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { hide: g.mat(ramp("#4a8a4a", "#081a10", "#d8ffb0", 0.8, 0.5), 1), belly: g.mat(ramp("#c8c88a", "#2a2a14")), mouth: g.mat(ramp("#c84a5a")) };
+      const sink = atk === 1 ? 4 : 0, rise = atk >= 2 ? [0, 0, 5, 2][atk] : 0, y = -4 + sink - rise;
+      if (atk === 1) for (let i = -12; i <= 12; i += 2) air(g, i, -1, "#6ad8a0");
+      g.begin(1); g.bias = -0.15; for (const x of [-6, 8]) { const s = Math.sin(f * 1.6 + x) * 2; g.limb(x, y, x + s - 1, 0, 1.4, 1.2, M.hide); } g.bias = 0;
+      g.begin(2); let tx = -10, ty = y - 0.5; for (let k = 0; k < 6; k++) { const nx = tx - 3.4, ny = ty + Math.sin(f * 1.6 + k * 0.8) * 1.2; g.limb(tx, ty, nx, ny, 3 - k * 0.45, 2.6 - k * 0.45, M.hide); tx = nx; ty = ny; }
+      g.begin(3); g.limb(-10, y, 10, y - 0.5, 3.8, 3.6, M.hide);
+      g.limb(-8, y + 2, 8, y + 2, 1.6, 1.6, M.belly, 0.6);
+      for (let x = -10; x <= 8; x += 3) g.px(x, y - 3.8, { tone: 0.25 });
+      const ja = atk >= 2 ? 0.7 : 0.08;
+      g.begin(4); g.limb(9, y - 1, 21, y - 0.5 - ja * 3, 2.6, 1.4, M.hide); g.limb(9, y + 1, 20, y + 1.5 + ja * 5, 2, 1.2, M.hide);
+      if (ja > 0.3) { g.limb(11, y + 0.5, 18, y + 0.5 + ja * 1.5, 1.4, 0.8, M.mouth); for (let k = 11; k < 20; k += 2) { g.px(k, y - 0.4 - ja * (k - 9) * 0.25, { make: true, em: "#ffffff" }); g.px(k, y + 1.6 + ja * (k - 9) * 0.4, { make: true, em: "#ffffff" }); } }
+      g.stamp(10, y - 3.6, ["oY"], { o: { em: "#14101c" }, Y: { em: atk > 0 ? "#ff5a3a" : "#ffd23a" } });
+      g.begin(5); for (const x of [-8, 6]) { const s = Math.sin(f * 1.6 + x + 1.5) * 2; g.limb(x, y + 1, x + s + 1, 0, 1.5, 1.3, M.hide); }
+      if (atk >= 2) for (let k = 0; k < 10; k++) air(g, -12 + k * 3, -1 - (k % 3) * 2, "#9af0c8");
+    },
+  },
+};
+
+const cache = new Map<string, CritterSprite>();
+export function oddity(kind: string, elite = false): CritterSprite | null {
+  const o = ODD[kind];
+  if (!o) return null;
+  const key = kind + (elite ? ":e" : "");
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const make = (f: number, atk: number) => { const g = new Rig(o.w, o.h); g.ox = Math.round(o.w / 2); g.oy = o.ay; g.ink = 0.18; o.paint(g, f, atk); const p = g.render("#7a98ff", 0.4); p.outline(elite ? "#5a1020" : "#14111f"); if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2); return p; };
+  const frames = Array.from({ length: o.walk }, (_, f) => make(f, 0).canvas());
+  const atk = [1, 2, 3, 3].map((a, i) => make(i, a).canvas());
+  const fl: Pix = make(0, 0); fl.silhouette("#fff6ea");
+  const s: CritterSprite = { frames, atk, tell: atk[0], flash: fl.canvas(), w: o.w, h: o.h, ax: Math.round(o.w / 2), ay: o.ay };
+  cache.set(key, s);
+  return s;
+}
+export const ODD_KINDS = Object.keys(ODD);
+void TAU;

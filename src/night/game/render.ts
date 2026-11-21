@@ -1768,7 +1768,8 @@ export class RunView {
     const disguised = e.kind === "mimic" && e.state === 0;
     const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0 && !disguised && !(e.kind === "possum" && e.state === 9);
     const frame = moving ? Math.floor(e.anim) % s.frames.length : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
-    let img = e.tell ? s.tell : s.frames[frame];
+    // A rigged enemy plays its own move through the wind-up instead of holding one frame.
+    let img = e.tell ? (s.atk ? s.atk[Math.min(s.atk.length - 1, Math.floor((this.t * 9 + e.id * 0.37) % (s.atk.length + 2)))] : s.tell) : s.frames[frame];
     const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
     // Phase two: a pulsing red aura behind the boss.
     // Posed bosses bring their own frame for every moment; the others get the strip treatment below.

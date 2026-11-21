@@ -1,9 +1,14 @@
 import { Pix, darken, lighten } from "./pixel";
+import { critter } from "./critters";
+import { flyer } from "./flyers";
+import { thug } from "./thugs";
+import { oddity } from "./oddities";
 import { bossRig, RIG_FOOT } from "./bossrig";
 import type { EnemyKind } from "../data/content";
 
 const INK = "#16121f";
-export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement; tell: HTMLCanvasElement; w: number; h: number; ax: number; ay: number };
+// atk: the enemy's own move, played frame by frame while it winds up (rigged street enemies, gfx/critters and gfx/flyers).
+export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement; tell: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; atk?: HTMLCanvasElement[] };
 const cache = new Map<string, FoeSprite>();
 
 type Paint = (p: Pix, f: number, tell: boolean, v?: number) => void; // v: variant, e.g. a boss's second phase
@@ -416,6 +421,8 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
   const key = `${kind}:${elite}:${v}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite);
+  if (rigged) { cache.set(key, rigged); return rigged; }
   const spec = SPECS[kind];
   const pad = 2;
   const make = (f: number, tell: boolean) => {
