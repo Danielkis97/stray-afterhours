@@ -8,6 +8,7 @@ import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, SP_KEY, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
+import { bossRig } from "./gfx/bossrig";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
@@ -449,6 +450,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "toast") toast(text);
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") bossCard(text);
+  if (kind === "phase2") phaseCut(text, data as string);
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
@@ -501,16 +503,54 @@ function bossCard(name: string) {
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   $("boss-cut-name").textContent = name.toUpperCase();
   $("boss-cut-title").textContent = def?.title ?? "";
-  if (def) ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL();
+  if (def) { ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL(); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], 3400); }
   // Behind the band, a glimpse of the boss's lair (owner 13.11.: mood pictures where they make sense). Only for the
   // first moment of the cut-in, because the fight is already running underneath.
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
-  cut.classList.remove("hidden", "play"); void cut.offsetWidth; cut.classList.add("play");
+  cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play");
   clearTimeout(bossTimer);
-  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 2700);
+  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 3500);
   void el;
+}
+// The boss in the cut-in moves (owner 17.11.: "a short cinematic, 3-5 seconds"): its posed figure plays the given
+// animations one after the other across the cut-in. Frames are painted once and kept as pictures.
+const artCache = new Map<string, string>();
+let artRaf = 0;
+function playArt(kind: string, v: number, anims: string[], ms: number) {
+  const rig = bossRig(kind, v), img = $("boss-art") as HTMLImageElement;
+  cancelAnimationFrame(artRaf);
+  if (!rig) return;
+  const list = anims.filter((a) => rig.has(a));
+  if (!list.length) return;
+  const t0 = performance.now(), per = ms / list.length;
+  const step = () => {
+    const t = performance.now() - t0;
+    if (t > ms) return;
+    const i = Math.min(list.length - 1, Math.floor(t / per)), a = list[i], { k } = rig.at(a, (t - i * per) / 1000);
+    const key = `${kind}:${v}:${a}:${k}`;
+    let src = artCache.get(key);
+    if (!src) { src = rig.frame(a, k).toDataURL(); artCache.set(key, src); }
+    if (img.src !== src) img.src = src;
+    artRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+// Phase two gets its own cut-in: the screen shakes, the band comes in black and burning in the boss's colour, and the
+// boss transforms in it (its phase-change animation), with the line of the moment under its name.
+function phaseCut(line: string, kind: string) {
+  const def = ENEMIES[kind as keyof typeof ENEMIES], cut = $("boss-cut");
+  $("boss-cut-wave").textContent = "PHASE 2";
+  $("boss-cut-name").textContent = (def?.name ?? "").toUpperCase();
+  $("boss-cut-title").textContent = line;
+  ($("boss-art") as HTMLImageElement).src = foeSprite(kind as never, false, 1).frames[0].toDataURL();
+  playArt(kind, 1, ["shift", "idle"], 3000);
+  cut.style.setProperty("--scene", "none");
+  for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
+  cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
+  clearTimeout(bossTimer);
+  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); cut.classList.remove("p2"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 3100);
 }
 function toast(text: string, big = false) {
   const el = document.createElement("div");

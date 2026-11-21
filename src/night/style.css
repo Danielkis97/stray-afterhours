@@ -380,15 +380,25 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .toasts.hush, .intel-feed.hush, .loot-feed.hush { opacity: 0; transition: opacity .1s; }
 .ult-cut.boss { --ult: #e8303a; }
 .ult-cut .scene { position: absolute; inset: 0; background: linear-gradient(#05050a88, #05050aaa), var(--scene, none) center / cover no-repeat; opacity: 0; }
-.ult-cut.boss.play .scene { animation: cutscene 2.6s ease-out forwards; }
+.ult-cut.boss.play .scene { animation: cutscene 3.4s ease-out forwards; }
 @keyframes cutscene { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: .85; } 30% { opacity: .75; } 55% { opacity: 0; transform: scale(1); } 100% { opacity: 0; } }
 .ult-cut.boss .band { padding-left: 19%; transform: skewY(6deg) translateX(110%); background: linear-gradient(90deg, #05050a 0%, #6a0a14 18%, #c81e2a 50%, #6a0a14 82%, #05050a 100%); }
 .ult-cut.boss .txt, .ult-cut.boss img { transform: skewY(-6deg); }
 .ult-cut.boss img { height: 250px; margin-top: -60px; }
 .ult-cut.boss em { font-style: normal; font-family: var(--display); font-size: 24px; letter-spacing: .3em; color: #ffd8c8; text-shadow: 2px 2px 0 #05050a; }
 .ult-cut.boss small { color: #ffd8c8; }
-.ult-cut.boss.play .bar { animation: cutbars 2.6s ease forwards; }
-.ult-cut.boss.play .band { animation: cutbandR 2.6s cubic-bezier(.2, .9, .2, 1) forwards; }
+.ult-cut.boss.play .bar { animation: cutbars 3.4s ease forwards; }
+.ult-cut.boss.play .band { animation: cutbandR 3.4s cubic-bezier(.2, .9, .2, 1) forwards; }
+/* Phase two: black band burning at the edges, a white flash, the whole cut shaking for its first second. */
+.ult-cut.boss.p2 { --ult: #ffb03a; }
+.ult-cut.boss.p2 .band { background: linear-gradient(90deg, #05050a 0%, #2a0606 14%, #05050a 50%, #2a0606 86%, #05050a 100%); box-shadow: 0 0 0 3px #ff5a2a, 0 0 40px #ff5a2a88; }
+.ult-cut.boss.p2 small { color: #ffb03a; letter-spacing: .6em; }
+.ult-cut.boss.p2 em { color: #ffd8a8; font-size: 20px; letter-spacing: .12em; }
+.ult-cut.boss.p2 img { height: 290px; margin-top: -90px; filter: drop-shadow(0 0 18px #ff5a2a) drop-shadow(4px 4px 0 #05050a); }
+.ult-cut.boss.p2.play { animation: cutshake .9s linear; }
+.ult-cut.boss.p2.play .bar { animation-duration: 3s; }
+.ult-cut.boss.p2.play .band { animation-duration: 3s; }
+@keyframes cutshake { 0%, 100% { transform: none; } 10% { transform: translate(-8px, 4px); } 20% { transform: translate(7px, -5px); } 30% { transform: translate(-6px, -3px); } 40% { transform: translate(5px, 5px); } 50% { transform: translate(-4px, 2px); } 60% { transform: translate(3px, -3px); } 75% { transform: translate(-2px, 1px); } }
 @keyframes cutbandR { 0% { transform: skewY(6deg) translateX(110%); } 10% { transform: skewY(6deg) translateX(-3%); } 16% { transform: skewY(6deg) translateX(0); } 84% { transform: skewY(6deg) translateX(-4%); opacity: 1; } 100% { transform: skewY(6deg) translateX(-120%); opacity: 0; } }
 .ult-cut.evo img { height: 128px; margin-top: 0; filter: drop-shadow(0 0 12px #fff) drop-shadow(4px 4px 0 #05050a); animation: evospin 1.7s ease-out; }
 @keyframes evospin { 0% { transform: skewY(6deg) scale(.2) rotate(-200deg); } 25% { transform: skewY(6deg) scale(1.25) rotate(8deg); } 35%, 100% { transform: skewY(6deg) scale(1); } }

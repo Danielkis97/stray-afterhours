@@ -105,7 +105,7 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   if (b.phase === 0 && e.hp < e.max * 0.5) {
     b.phase = 1; b.inv = 1.8; b.z = 0; b.mk = 0; b.held = false;
     e.state = 9; e.t = 1.8; e.tell = true;
-    run.onEvent("toast", `PHASE 2: ${def.phase2}`);
+    run.onEvent("phase2", def.phase2, e.kind);
     run.shake = 1; run.sound?.play("boss");
     wave({ ...c, p2: true }, 0.12, def.color);
     def.shift?.({ ...c, p2: true });
