@@ -141,6 +141,13 @@ export class Rig {
     }
   }
 
+  // The glowing pixels alone, as an emission map the renderer adds after the night (null if nothing glows).
+  emission(): Pix | null {
+    let any = false;
+    const p = new Pix(this.w, this.h);
+    for (let i = 0; i < this.em.length; i++) if (this.em[i]) { p.data[i] = this.em[i]; any = true; }
+    return any ? p : null;
+  }
   // The lighting pass. rim: colour of the back light on the far side, rimK its strength.
   render(rim = "#5a8cff", rimK = 0.5): Pix {
     const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim);

@@ -16,6 +16,8 @@ import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "..
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
+import { Weather, skyOf } from "../gfx/weather";
+import { streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
@@ -149,6 +151,7 @@ export class RunView {
   lowFx = false; // set by the frame loop on slow devices
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
+  private weather = new Weather("clear");
   private t = 0;
   private fire = new FireRing();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
@@ -165,6 +168,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
+    this.weather = new Weather(skyOf(run.seed));
   }
 
   // ---------------------------------------------------------------- painted effects (owner's Tollan reference, 26.10.)
@@ -463,6 +467,7 @@ export class RunView {
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
     c.globalAlpha = 1;
+    streetGround(c, X, Y, run.street.list, this.t);
     // Disco Ball active: a flashing dance floor under the player.
     const disco = run.skills.find((q) => q.id === "neonbeam" && q.data[0] > 0);
     if (disco) {
@@ -698,6 +703,7 @@ export class RunView {
 
     // Y-sorted world.
     const list: Drawable[] = [];
+    const propGlow: [HTMLCanvasElement, number, number][] = [];
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
@@ -705,9 +711,11 @@ export class RunView {
           if (p.hp === 0) continue;
           if (!r.onScreen(p.x, p.y, 70)) continue;
           const s = propSprite(p);
+          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
           list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
         }
       }
+    streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t);
     for (const o of run.objectives)
       if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
@@ -992,6 +1000,11 @@ export class RunView {
       const fl = (l as { flicker?: number }).flicker;
       lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
     }
+    // Blackout (game/street): the city's lights die down to a stutter.
+    const dark = run.street.blackout > 0;
+    if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
+    const cityLights = lights.slice();
+    streetLights(lights, run.street.list, this.t);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
     // Every boss lights its surroundings in its own colour, brighter while it winds up (review 11.11.).
     // A posed boss carries its own painted light, so it stands in a neutral warm one (its colours stay true) and only
@@ -1025,7 +1038,16 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8 });
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
-    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : AMBIENT[run.district] ?? "#5a6290", lights);
+    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : AMBIENT[run.district] ?? "#5a6290", lights);
+    if (!(run.classId === "human" && run.ultT > 0)) {
+      r.emissive(dark ? 0.1 : 0.7);
+      // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
+      for (const [img, gx, gy] of propGlow) c.drawImage(img, gx, gy);
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+      this.weather.reflections(c, r, run.map, cityLights, this.t);
+    }
+    streetGlow(c, X, Y, run.street.list, this.t);
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) {
@@ -1299,6 +1321,7 @@ export class RunView {
     }
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
+    this.weather.overlay(c, r, run.map, dt, this.t, this.lowFx);
     r.vignette();
     // Low health: the screen edge pulses red with a heartbeat rhythm (lub-dub), stronger the closer to death.
     const hpk = run.hp / run.stats.maxHp;

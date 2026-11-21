@@ -1,4 +1,4 @@
-import { CHUNK, paintChunk } from "./city";
+import { CHUNK, chunkJob, type ChunkArt } from "./city";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
@@ -20,7 +20,7 @@ export class Renderer {
   camY = 0;
   shakeX = 0;
   shakeY = 0;
-  private chunks = new Map<number, HTMLCanvasElement>();
+  private chunks = new Map<number, ChunkArt>();
   private glowCache = new Map<string, HTMLCanvasElement>();
   map: CityMap | null = null;
 
@@ -55,6 +55,7 @@ export class Renderer {
   setMap(map: CityMap) {
     this.map = map;
     this.chunks.clear();
+    this.job = null;
   }
   follow(x: number, y: number) {
     this.camX = Math.round(Math.max(0, Math.min(MAP_W * TILE - this.w, x - this.w / 2)));
@@ -69,22 +70,39 @@ export class Renderer {
     const key = cy * 1000 + cx;
     let c = this.chunks.get(key);
     if (!c && this.map) {
-      c = paintChunk(this.map, cx, cy);
+      const it = this.job?.key === key ? this.job.it : chunkJob(this.map, cx, cy);
+      if (this.job?.key === key) this.job = null;
+      let r = it.next();
+      while (!r.done) r = it.next();
+      c = r.value;
       this.chunks.set(key, c);
     }
     return c;
   }
   // Pre-paint chunks around a point so walking never hitches.
+  // A few milliseconds per frame on the nearest chunk not painted yet, so walking never hitches.
+  private job: { key: number; it: Generator<void, ChunkArt, void> } | null = null;
   warm(x: number, y: number, budget = 2) {
-    const cx = Math.floor(x / CHUNK_PX), cy = Math.floor(y / CHUNK_PX);
-    for (let r = 0; r <= 2 && budget > 0; r++)
-      for (let j = -r; j <= r && budget > 0; j++)
-        for (let i = -r; i <= r && budget > 0; i++) {
-          const key = (cy + j) * 1000 + cx + i;
-          if (cx + i < 0 || cy + j < 0 || (cx + i) * CHUNK >= MAP_W || (cy + j) * CHUNK >= MAP_H || this.chunks.has(key)) continue;
-          this.chunk(cx + i, cy + j);
-          budget--;
-        }
+    void budget;
+    if (!this.map) return;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 5) {
+      if (!this.job) {
+        const cx = Math.floor(x / CHUNK_PX), cy = Math.floor(y / CHUNK_PX);
+        let next = -1, nx = 0, ny = 0;
+        for (let r = 0; r <= 2 && next < 0; r++)
+          for (let j = -r; j <= r && next < 0; j++)
+            for (let i = -r; i <= r && next < 0; i++) {
+              const key = (cy + j) * 1000 + cx + i;
+              if (cx + i < 0 || cy + j < 0 || (cx + i) * CHUNK >= MAP_W || (cy + j) * CHUNK >= MAP_H || this.chunks.has(key)) continue;
+              next = key; nx = cx + i; ny = cy + j;
+            }
+        if (next < 0) return;
+        this.job = { key: next, it: chunkJob(this.map, nx, ny) };
+      }
+      const r = this.job.it.next();
+      if (r.done) { this.chunks.set(this.job.key, r.value); this.job = null; }
+    }
   }
   ground() {
     const c = this.ctx;
@@ -97,8 +115,22 @@ export class Renderer {
       for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {
         if (cx < 0 || cy < 0 || cx * CHUNK >= MAP_W || cy * CHUNK >= MAP_H) continue;
         const ch = this.chunk(cx, cy);
-        if (ch) c.drawImage(ch, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
+        if (ch) c.drawImage(ch.base, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
+  }
+  // Lit windows, signs and neon painted into the city: added back after the night has darkened the frame, so they
+  // glow at their own colour instead of being dimmed like the walls around them.
+  emissive(a = 0.7) {
+    const c = this.ctx, ox = this.ox, oy = this.oy;
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = a;
+    for (let cy = Math.floor(oy / CHUNK_PX); cy <= Math.floor((oy + this.h) / CHUNK_PX); cy++)
+      for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {
+        const ch = this.chunks.get(cy * 1000 + cx);
+        if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
+      }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
   }
   glow(color: string, r: number) {
     const key = `${color}:${r}`;

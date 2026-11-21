@@ -3,6 +3,7 @@ import { critter } from "./critters";
 import { flyer } from "./flyers";
 import { thug } from "./thugs";
 import { oddity } from "./oddities";
+import { structure } from "./structures";
 import { bossRig, RIG_FOOT } from "./bossrig";
 import type { EnemyKind } from "../data/content";
 
@@ -421,7 +422,7 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
   const key = `${kind}:${elite}:${v}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite);
+  const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite) ?? structure(kind, elite);
   if (rigged) { cache.set(key, rigged); return rigged; }
   const spec = SPECS[kind];
   const pad = 2;

@@ -1,18 +1,20 @@
 import { Rng } from "../core/rng";
 import { Pix, darken, lighten, type Color } from "./pixel";
 import type { Prop, PropKind } from "../world/map";
+import { streetProp } from "./streetprops";
 
-export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean };
+export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean; emit?: HTMLCanvasElement };
 const cache = new Map<string, Sprite>();
 const INK = "#14111f";
 
 const CAR_COLORS = ["#b8463e", "#3e6eb8", "#d8c070", "#4c9a7a", "#8a5ab0", "#c8c8d0", "#2e3240", "#d07a3a"];
 
 export function propSprite(p: Prop): Sprite {
-  const key = `${p.kind}:${p.variant}`;
+  const key = `${p.kind}:${p.variant}:${p.kind === "lamp" ? p.light?.color ?? "" : ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const s = paint(p.kind, p.variant);
+  // City furniture on the lit painter (gfx/streetprops); hub fixtures keep their own drawings below.
+  const s = streetProp(p) ?? paint(p.kind, p.variant);
   cache.set(key, s);
   return s;
 }

@@ -1,0 +1,142 @@
+// How the street's happenings look (game/street): a crate on a parachute with a red flare, a food truck with a lit
+// hatch, a glitching ATM, a hydrant's water column, a hissing gas cloud with its countdown, a transformer's sparks.
+// Sprites on the lit painter (gfx/rig); the rest is drawn per frame. Drawing only.
+import { mix } from "./pixel";
+import { Rig, type Brush } from "./rig";
+import { ctxText } from "./font";
+import type { Happening } from "../game/street";
+
+const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
+const em = (c: string): Brush => ({ em: c });
+type Spr = { img: HTMLCanvasElement; ax: number; ay: number };
+const cache = new Map<string, Spr>();
+function lit(key: string, w: number, h: number, ax: number, ay: number, paint: (g: Rig) => void): Spr {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const g = new Rig(w, h); g.ox = ax; g.oy = ay; g.ink = 0.16;
+  paint(g);
+  const p = g.render("#7a98ff", 0.42); p.outline("#14111f");
+  const s = { img: p.canvas(), ax, ay };
+  cache.set(key, s);
+  return s;
+}
+
+const crate = () => lit("crate", 20, 20, 10, 17, (g) => {
+  const wd = g.mat(ramp("#9a7050")), band = g.mat(ramp("#3a6a3a"), 2);
+  g.begin(1); g.slab([[-8, 0], [8, 0], [8, -9], [-8, -9]], wd, 1.2); g.begin(1.5); g.slab([[-8, -9], [8, -9], [7, -14], [-7, -14]], wd, 1.2);
+  g.line(-8, -4, 8, -4, { mat: band }); g.line(-7, -11, 7, -11, { mat: band }); g.line(0, -14, 0, 0, { mat: band });
+  g.stamp(-6, -8, ["xx.x"], { x: { tone: 0.4 } });
+});
+const chute = () => lit("chute", 40, 34, 20, 32, (g) => {
+  const cloth = g.mat(ramp("#e8e0d0", "#1a1830", "#ffffff", 0.7, 0.4)), red = g.mat(ramp("#c84a3a")), cord = g.mat(ramp("#3a3a44"));
+  g.begin(2); g.blob(0, -24, 17, 7, cloth, 0, 0.8);
+  for (let i = -2; i <= 2; i++) g.slab([[i * 7 - 3.5, -18], [i * 7 + 3.5, -18], [i * 7 + 3, -30], [i * 7 - 3, -30]], i % 2 ? red : cloth, 1);
+  g.begin(1); for (const x of [-15, -7, 7, 15]) g.line(x, -18, Math.sign(x) * 3, 0, { make: true, mat: cord });
+});
+const truck = () => lit("truck", 64, 44, 32, 38, (g) => {
+  const body = g.mat(ramp("#e8c84a", "#1a1408", "#fff8e0", 0.8, 0.45), 3), dk = g.mat(ramp("#2a2a34")), glass = g.mat(ramp("#3a5a80", "#0a0e1a", "#d8f0ff", 0.85, 0.7), 6), aw = g.mat(ramp("#c84a3a"));
+  g.begin(1); for (const x of [-18, 16]) g.blob(x, -3, 4, 4, dk);
+  g.begin(2); g.slab([[-28, -3], [28, -3], [28, -26], [-22, -26], [-28, -18]], body, 2);
+  g.slab([[-27, -18], [-22, -25], [-17, -25], [-17, -18]], glass, 1);
+  g.slab([[-12, -22], [20, -22], [20, -12], [-12, -12]], dk, 1);
+  for (let x = -11; x < 20; x++) for (let y = -21; y < -12; y++) g.px(x, y, em(y < -18 ? "#ffe0a0" : y < -15 ? "#ffcf80" : "#e8a060"));
+  for (const [x, c] of [[-8, "#e85a4a"], [-3, "#f0c050"], [3, "#8ad070"], [9, "#f0a0c0"], [15, "#ffffff"]] as [number, string][]) g.px(x, -16, em(c));
+  g.begin(3); for (let x = -13; x < 21; x += 4) g.slab([[x, -22], [x + 4, -22], [x + 4, -26], [x, -26]], (x + 13) % 8 ? aw : body, 0.6);
+  g.begin(3.5); g.slab([[-6, -27], [18, -27], [18, -34], [-6, -34]], dk, 1);
+  for (let x = -5; x < 18; x++) for (let y = -33; y < -28; y++) g.px(x, y, em("#2a1830"));
+  g.stamp(-3, -33, ["xxx..x...xx..x...xx", ".x..x.x.x...x.x.x..", ".x..xxx.x...x.x..x.", ".x..x.x.x...x.x...x", ".x..x.x..xx..x..xx."], { x: em("#ff4fd8") });
+  g.rect(26, -10, 2, 2, em("#fff0c0"));
+});
+const atm = () => lit("atm", 22, 34, 11, 30, (g) => {
+  const shell = g.mat(ramp("#5a6070", "#0a0a16", "#e0e8ff", 0.8, 0.55), 3), side = g.mat(ramp("#3a3e4a"));
+  g.begin(1); g.slab([[5, 0], [8, -2], [8, -28], [5, -26]], side, 0.8);
+  g.begin(2); g.slab([[-7, 0], [5, 0], [5, -26], [-7, -26]], shell, 1.2);
+  g.rect(-6, -24, 10, 3, em("#5af0a0")); g.rect(-5, -19, 8, 6, em("#3a8a5a")); g.stamp(-4, -18, ["$.$", ".$.", "$.$"], { $: em("#d0ffe0") });
+  g.rect(-5, -10, 8, 1, em("#ffd25c")); g.line(-6, -26, 4, -14, { tone: 0.3 });
+});
+
+// Ground marks under the happenings: the gas cloud's edge, the truck's warm circle, the geyser's wet ring.
+export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
+  for (const h of list) {
+    if (h.kind === "gas") {
+      const k = h.t / 6, pulse = 0.35 + 0.35 * Math.abs(Math.sin(t * (4 + k * 10)));
+      c.strokeStyle = k > 0.75 ? "#ff5a3a" : "#9aff5a"; c.globalAlpha = pulse; c.lineWidth = 1;
+      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r, h.r * 0.62, 0, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.16 + k * 0.12; c.fillStyle = "#7ad04a"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * Math.min(1, k * 1.6), h.r * 0.62 * Math.min(1, k * 1.6), 0, 0, Math.PI * 2); c.fill();
+    } else if (h.kind === "truck") {
+      c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
+    } else if (h.kind === "geyser") {
+      c.globalAlpha = 0.3; c.fillStyle = "#5ab0ff"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 2), h.r * Math.min(1, h.t * 2), h.r * 0.55 * Math.min(1, h.t * 2), 0, 0, Math.PI * 2); c.fill();
+    } else if (h.kind === "drop" && !h.landed) {
+      const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05060c"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); c.fillStyle = "#ff4a3a"; c.fillRect(X(h.x) - 1, Y(h.y) - 1, 2, 2);
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+// Standing things, sorted with the rest of the world.
+export function streetObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
+  for (const h of list) {
+    if (h.kind === "drop") {
+      const k = Math.min(1, h.t / 4), alt = h.landed ? 0 : Math.round((1 - k) * 130), sway = h.landed ? 0 : Math.round(Math.sin(t * 2 + h.id) * 3), cr = crate(), ch = chute();
+      push(h.y, () => {
+        if (!h.landed) c.drawImage(ch.img, X(h.x - ch.ax + sway), Y(h.y - ch.ay - alt - 14));
+        c.drawImage(cr.img, X(h.x - cr.ax + sway), Y(h.y - cr.ay - alt));
+        if (h.landed) { // red flare smoke curling up from the crate
+          c.fillStyle = "#c8505a";
+          for (let i = 0; i < 5; i++) { const q = (t * 0.8 + i / 5) % 1; c.globalAlpha = 0.5 * (1 - q); const s = 2 + Math.round(q * 4); c.fillRect(X(h.x + 6 + Math.sin(q * 6 + i) * 4) - s / 2, Y(h.y - 16 - q * 34), s, s); }
+          c.globalAlpha = 1;
+        }
+      });
+    } else if (h.kind === "truck") {
+      const s = truck(), arrive = Math.min(1, h.t / 1.2), leave = Math.max(0, (h.t - (h.life - 1.2)) / 1.2), dx = Math.round((1 - arrive) * -90 + leave * 90);
+      push(h.y, () => c.drawImage(s.img, X(h.x - s.ax + dx), Y(h.y - s.ay)));
+    } else if (h.kind === "atm") {
+      const s = atm(), jit = h.t < 3 ? Math.round(Math.sin(t * 40) * 1) : 0;
+      push(h.y, () => c.drawImage(s.img, X(h.x - s.ax + jit), Y(h.y - s.ay)));
+    } else if (h.kind === "geyser") {
+      push(h.y + 1, () => {
+        const hgt = Math.round(Math.min(1, h.t * 3) * (34 + Math.sin(t * 14) * 4) * Math.min(1, (h.life - h.t) * 2));
+        for (let j = 0; j < hgt; j++) { const w = 1 + Math.round((j / Math.max(1, hgt)) * 3 + Math.sin(t * 20 + j) * 0.8); c.fillStyle = j % 3 ? "#8ac8ff" : "#d8f0ff"; c.globalAlpha = 0.8; c.fillRect(X(h.x) - w, Y(h.y - 10 - j), w * 2, 1); }
+        c.fillStyle = "#d8f0ff";
+        for (let i = 0; i < 10; i++) { const q = (t * 1.5 + i / 10) % 1, a = i * 2.4; c.globalAlpha = 0.7 * (1 - q); c.fillRect(X(h.x + Math.cos(a) * q * 26), Y(h.y - 10 - hgt + q * q * (hgt + 10) + Math.sin(a) * q * 8), 1, 2); }
+        c.globalAlpha = 1;
+      });
+    } else if (h.kind === "gas") {
+      push(h.y, () => {
+        for (let i = 0; i < 14; i++) { const q = (t * 0.35 + i / 14) % 1, a = i * 2.39; c.globalAlpha = 0.28 * Math.sin(q * Math.PI); c.fillStyle = i % 2 ? "#8ad05a" : "#b8f07a"; const s = 4 + Math.round(q * 8); c.fillRect(X(h.x + Math.cos(a) * h.r * 0.6 * q) - s / 2, Y(h.y + Math.sin(a) * h.r * 0.35 * q - q * 14) - s / 2, s, s); }
+        c.globalAlpha = 1;
+        const left = Math.max(0, Math.ceil(6 - h.t));
+        if (left > 0) ctxText(c, String(left), X(h.x) - 2, Y(h.y) - 22, left <= 2 ? "#ff5a3a" : "#c8ff8a", 2);
+      });
+    }
+  }
+}
+
+// After the night: sparks and arcs that should glow at full strength.
+export function streetGlow(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
+  c.globalCompositeOperation = "lighter";
+  for (const h of list) {
+    if (h.kind !== "surge") continue;
+    const sx = X(h.x + 7), sy = Y(h.y - 42);
+    for (let i = 0; i < 4; i++) { const a = t * 17 + i * 1.7; c.globalAlpha = 0.8; c.fillStyle = i % 2 ? "#ffffff" : "#8ad8ff"; c.fillRect(sx + Math.round(Math.cos(a) * 4), sy + Math.round(Math.sin(a * 1.3) * 3), 1, 1); }
+    for (const z of h.zaps) {
+      const n = 7, x0 = X(z.x), y0 = Y(z.y), x1 = X(z.tx), y1 = Y(z.ty);
+      c.globalAlpha = 1 - z.t / 0.18; c.strokeStyle = "#bfe8ff"; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y0);
+      for (let i = 1; i < n; i++) { const k = i / n; c.lineTo(Math.round(x0 + (x1 - x0) * k + Math.sin(i * 7.1 + z.t * 90) * 4), Math.round(y0 + (y1 - y0) * k + Math.cos(i * 5.3 + z.t * 80) * 4)); }
+      c.lineTo(x1, y1); c.stroke();
+    }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+}
+
+export function streetLights(out: { x: number; y: number; r: number; color: string; a?: number }[], list: Happening[], t: number) {
+  for (const h of list) {
+    if (h.kind === "surge") out.push({ x: h.x + 7, y: h.y - 42, r: 90, color: "#8ad8ff", a: 0.5 + 0.5 * Math.abs(Math.sin(t * 23)) });
+    else if (h.kind === "truck") out.push({ x: h.x, y: h.y - 14, r: 80, color: "#ffcf80", a: 0.9 });
+    else if (h.kind === "drop" && h.landed) out.push({ x: h.x, y: h.y - 8, r: 60, color: "#ff5a4a", a: 0.6 + 0.3 * Math.sin(t * 9) });
+    else if (h.kind === "gas") out.push({ x: h.x, y: h.y, r: h.r * 1.4, color: h.t > 4.5 ? "#ff7a3a" : "#8aff5a", a: 0.45 });
+    else if (h.kind === "atm") out.push({ x: h.x, y: h.y - 16, r: 50, color: "#5af0a0", a: h.t < 3 ? 0.5 + 0.5 * Math.abs(Math.sin(t * 30)) : 0.6 });
+  }
+}

@@ -3,6 +3,7 @@ import { generateHub, type Station } from "../world/hub";
 import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
+import { Weather } from "../gfx/weather";
 import { avatarAtlas, AV_FOOT, AV_W, type Appearance, type View } from "../gfx/avatar";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { CLASSES, type ClassId } from "../data/content";
@@ -44,6 +45,7 @@ export class Hub {
   flip = false;
   moving = false;
   t = 0;
+  private weather = new Weather("rain");
   near: Station | null = null;
   arrival = 0;
   // Set by the app: which species can be played, and which one is selected.
@@ -264,9 +266,11 @@ export class Hub {
     r.ground();
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
     const list: { y: number; draw: () => void }[] = [];
+    const glow: [HTMLCanvasElement, number, number][] = [];
     for (const p of this.map.props) {
       if (!r.onScreen(p.x, p.y, 90)) continue;
       const s = propSprite(p as Prop);
+      if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
       list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
     }
     // Sealed gates: a moving energy veil in the opening, chains and padlock on top.
@@ -379,6 +383,12 @@ export class Hub {
     if (r.onScreen(boatX, boatY, 80)) lights.push({ x: boatX + 5, y: boatY - 10, r: 60, color: "#ff9a4a", a: 0.9 });
     for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? "#ff6a3a" : "#a07aff", a: 1 });
     r.lighting(clockAmbient(), lights);
+    r.emissive();
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
+    for (const [img, gx, gy] of glow) c.drawImage(img, gx, gy);
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
+    this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
     // Swirl inside the portal, drawn after lighting so it glows.
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < 3; i++) {
@@ -437,6 +447,7 @@ export class Hub {
     }
     if (this.myEmote) emote(c, X(this.x), Y(this.y) - 50, this.myEmote.e, this.myEmote.life, this.t);
     if (this.mySay) bubble(c, X(this.x), Y(this.y) - (this.myEmote ? 60 : 44), this.mySay.text, Math.min(1, this.mySay.life * 2));
+    this.weather.overlay(c, r, this.map, dt, this.t, false);
     r.vignette();
     r.present();
     void dt;

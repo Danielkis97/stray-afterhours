@@ -1,4 +1,5 @@
 import { Rng } from "../core/rng";
+import { StreetLife } from "./street";
 import type { Sound } from "../core/audio";
 import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
@@ -134,6 +135,8 @@ export class Run {
   timers: { t: number; fn: () => void; src: string }[] = [];
   objectives: Objective[] = [];
   breakables: Prop[] = [];
+  // The city doing things on its own: supply drops, sparks, bursts, food trucks (game/street).
+  street!: StreetLife;
   private breakBuckets = new Map<number, Prop[]>();
   nextId = 1;
 
@@ -231,6 +234,7 @@ export class Run {
     this.seed = seed;
     this.rng = new Rng(seed);
     this.map = generateCity(seed);
+    this.street = new StreetLife(this);
     this.col = new Collision(this.map);
     this.flow = new FlowField(this.map);
     this.classId = classId;
@@ -1183,6 +1187,7 @@ export class Run {
       this.onEvent("toast", "A GOLDEN RAT IS NEAR. CATCH IT!");
     }
     this.spawnTick(dt);
+    this.street.step(this, dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {

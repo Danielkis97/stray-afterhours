@@ -1,316 +1,648 @@
+// The city at night, painted pixel by pixel (owner 21.11.: "richtig heftige Pixelgrafik, hol das Maximum raus").
+// Ground: every pixel is shaded from world-space noise, so no tile ever repeats: asphalt with aggregate, cracks, tar
+// seams and rain puddles; concrete slabs with joints and raised kerbs; flagstones with moss; grass blades; gravel;
+// rails on wooden ties; water with banks and glints. Buildings: lit from the upper left like the figures, parapets
+// with coping, a roof material per district, rooftop furniture as small 3/4 boxes with cast shadows, facades with
+// brick, cornices and ledges, framed windows with life behind them, shop fronts with awnings and neon. Everything that
+// glows is also written to an emission layer the renderer adds after the night has darkened the frame.
 import { hash2, Rng } from "../core/rng";
-import { Pix, darken, lighten, mix, type Color } from "./pixel";
+import { Pix, rgba } from "./pixel";
 import { text, textWidth } from "./font";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
 export const CHUNK = 32; // tiles per chunk side
 const CHUNK_PX = CHUNK * TILE;
 
-type Pal = { roof: Color[]; wall: Color[]; trim: Color; window: Color[]; sign: Color[] };
-const PAL: Record<number, Pal> = {
-  [District.Market]: { roof: ["#7a4b3f", "#4f6b5b", "#6d5a4c", "#5c4a55", "#80604a", "#4d5a62"], wall: ["#8a5547", "#6e4f45", "#7d6a55", "#5f4a52", "#8c6a4e", "#5a5f62"], trim: "#d8b384", window: ["#ffd48a", "#ffb870", "#ffe6a8"], sign: ["#ff7a5c", "#ffc35c", "#ff9eb5", "#8de0c0"] },
-  [District.Neon]: { roof: ["#2e3043", "#353047", "#2a3644", "#3a3448", "#272b3b", "#33394d"], wall: ["#3d3655", "#2f3a52", "#46395a", "#2c3148", "#3b4258", "#4a3a4f"], trim: "#7f86a8", window: ["#a8e6ff", "#ff9ee6", "#c4b0ff"], sign: ["#ff4fd8", "#3ff0ff", "#b6ff5c", "#ff5c7a", "#ffe45c"] },
-  [District.Park]: { roof: ["#4b5a4a", "#55504a", "#4a4f5c", "#5c5446", "#465545", "#50505a"], wall: ["#6b6252", "#5a5f55", "#6f5c4c", "#57584f", "#626a58", "#5e5550"], trim: "#c9c09a", window: ["#ffe2a0", "#ffd080"], sign: ["#ffd27a"] },
-  [District.Spillway]: { roof: ["#3d5a5e", "#4a5559", "#385058", "#56605a", "#3f4d58", "#5a5a52"], wall: ["#4f6366", "#5b5a58", "#446069", "#6b5a4f", "#4c5865", "#5f6b62"], trim: "#9fc2b8", window: ["#b8f0d8", "#ffe2a0", "#8fd8e8"], sign: ["#7af0d0", "#ffd27a"] },
-  [District.TrainYard]: { roof: ["#5a4a40", "#4a4a50", "#5e5446", "#504040", "#46484f", "#5c5048"], wall: ["#6b5045", "#5a5050", "#73604c", "#5c4844", "#545660", "#6a5a4a"], trim: "#d0a070", window: ["#ffcf80", "#ffb060"], sign: ["#ffb066"] },
-};
+// --- Colour maths ------------------------------------------------------------------------------------------------
+type RGB = [number, number, number];
+const C = (c: string): RGB => { const v = rgba(c); return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255]; };
+const SHADE: RGB = [14, 11, 32], LIGHT: RGB = [255, 238, 204];
+const lerp = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// Shadows lean cool and violet, lights warm: the hue shift pixel artists use instead of plain black and white.
+const tone = (c: RGB, k: number): RGB => (k < 0 ? lerp(c, SHADE, Math.min(1, -k)) : lerp(c, LIGHT, Math.min(1, k)));
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+// Ordered dithering: smooth light falls into hard pixel steps with a Bayer pattern between them.
+const dq = (k: number, x: number, y: number, step = 0.06) => Math.floor(k / step + (B4[((y & 3) << 2) | (x & 3)] + 0.5) / 16) * step;
+const cl = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+const pack = (c: RGB, a = 255) => ((a << 24) | (cl(c[2]) << 16) | (cl(c[1]) << 8) | cl(c[0])) >>> 0;
+const unpack = (v: number): RGB => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
 
-const tileCache = new Map<string, HTMLCanvasElement>();
-function tileArt(kind: number, variant: number, district: number): HTMLCanvasElement {
-  const key = `${kind}:${variant}:${district}`;
-  const hit = tileCache.get(key);
-  if (hit) return hit;
-  const p = new Pix(TILE, TILE);
-  const r = new Rng(kind * 977 + variant * 31 + district * 7 + 1);
-  const speckle = (n: number, colors: Color[]) => { for (let i = 0; i < n; i++) p.set(r.int(TILE), r.int(TILE), r.pick(colors)); };
-  switch (kind) {
-    case T.Road:
-    case T.Parking: {
-      p.rect(0, 0, 16, 16, "#2b2e3b");
-      speckle(26, ["#323645", "#262834", "#363a49", "#24252f"]);
-      if (variant === 1) { p.line(2, 12, 7, 9, "#20212b"); p.line(7, 9, 9, 11, "#20212b"); }
-      if (variant === 2) { p.ellipse(9, 8, 4, 2, "#23242e"); p.ellipse(8, 8, 2, 1, "#2a2537"); }
-      if (variant === 3) { p.rect(3, 3, 10, 10, "#22242e"); p.rect(4, 4, 8, 8, "#3a3d4a"); for (let i = 5; i < 12; i += 2) p.hline(4, i, 8, "#2a2c37"); }
-      break;
-    }
-    case T.Sidewalk: {
-      const base = ["#5d6170", "#585c6b", "#62667a"][variant % 3];
-      p.rect(0, 0, 16, 16, base);
-      p.hline(0, 7, 16, darken(base, 0.25)); p.hline(0, 15, 16, darken(base, 0.25));
-      p.vline(variant % 2 ? 7 : 11, 0, 7, darken(base, 0.25)); p.vline(variant % 2 ? 3 : 5, 8, 7, darken(base, 0.25));
-      p.hline(0, 0, 16, lighten(base, 0.08)); p.hline(0, 8, 16, lighten(base, 0.08));
-      speckle(8, [darken(base, 0.12), lighten(base, 0.1)]);
-      if (variant === 4) { p.ellipse(8, 11, 3, 1, "#4a4e5c"); }
-      break;
-    }
-    case T.Plaza: {
-      const base = district === District.Neon ? "#4b4458" : "#6a5b55";
-      // Large square flagstones on a grid. The old staggered 3 px bricks read as roof shingles from above.
-      p.rect(0, 0, 16, 16, darken(base, 0.35));
-      for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) {
-        const c = mix(base, r.chance(0.5) ? "#7d6a60" : "#5a4e4d", r.next() * 0.35);
-        p.rect(x, y, 7, 7, c);
-        p.hline(x, y, 7, lighten(c, 0.1)); p.vline(x, y, 7, lighten(c, 0.06));
-        if (r.chance(0.3)) p.set(x + 2 + r.int(4), y + 2 + r.int(4), darken(c, 0.15));
-      }
-      break;
-    }
-    case T.Alley:
-    case T.Yard: {
-      const base = kind === T.Yard ? "#4a4e57" : "#3a3c49";
-      p.rect(0, 0, 16, 16, base);
-      speckle(22, [darken(base, 0.15), lighten(base, 0.06), "#34364a"]);
-      if (variant === 1) p.ellipse(8, 9, 5, 2, "#2c3446");
-      if (variant === 2) { p.line(1, 3, 6, 5, darken(base, 0.3)); p.line(6, 5, 10, 4, darken(base, 0.3)); }
-      if (kind === T.Yard && variant === 3) p.rect(0, 7, 16, 2, "#8a7a3a");
-      break;
-    }
-    case T.Grass: {
-      const base = ["#2f4a3b", "#2c4638", "#33503f"][variant % 3];
-      p.rect(0, 0, 16, 16, base);
-      speckle(18, ["#3a5c47", "#28402f", "#3f6449"]);
-      for (let i = 0; i < 3; i++) { const x = r.int(14), y = 3 + r.int(12); p.vline(x, y - 2, 2, "#4a7255"); p.set(x + 1, y - 1, "#4a7255"); }
-      if (variant === 4) { p.set(4, 5, "#d8a0c8"); p.set(11, 10, "#f0e0a0"); p.set(7, 13, "#a0c8f0"); }
-      break;
-    }
-    case T.Path:
-    case T.Gravel: {
-      const base = kind === T.Path ? "#5a4c45" : "#4b4642";
-      p.rect(0, 0, 16, 16, base);
-      speckle(40, [darken(base, 0.18), lighten(base, 0.12), "#625650", "#3e3835"]);
-      break;
-    }
-    case T.Rail: {
-      p.rect(0, 0, 16, 16, "#4b4642");
-      speckle(30, ["#3e3835", "#5a524c"]);
-      for (let x = variant % 2; x < 16; x += 5) p.rect(x, 1, 3, 14, "#4e3b31");
-      p.hline(0, 3, 16, "#8b919c"); p.hline(0, 12, 16, "#8b919c"); p.hline(0, 4, 16, "#4a4e58"); p.hline(0, 13, 16, "#4a4e58");
-      break;
-    }
-    case T.Water: {
-      p.rect(0, 0, 16, 16, "#18303f");
-      speckle(14, ["#1d384a", "#14293a"]);
-      for (let i = 0; i < 2; i++) { const x = r.int(12), y = 2 + r.int(12); p.hline(x, y, 3 + r.int(3), "#2a5068"); }
-      break;
-    }
-    case T.Bridge: {
-      p.rect(0, 0, 16, 16, "#594a42");
-      for (let y = 0; y < 16; y += 4) { p.hline(0, y, 16, "#43372f"); p.hline(0, y + 1, 16, "#6a5a4f"); }
-      break;
-    }
-    case T.Quay: {
-      p.rect(0, 0, 16, 16, "#4d5362");
-      for (let y = 0; y < 16; y += 5) { p.hline(0, y, 16, "#3a3f4c"); p.vline((y * 3) % 11 + 2, y, 5, "#3a3f4c"); }
-      p.hline(0, 1, 16, "#68708a");
-      break;
-    }
-    default:
-      p.rect(0, 0, 16, 16, "#151726");
+function vn(x: number, y: number, s: number, seed: number) {
+  const fx0 = x / s, fy0 = y / s, gx = Math.floor(fx0), gy = Math.floor(fy0), fx = fx0 - gx, fy = fy0 - gy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(gx, gy, seed), b = hash2(gx + 1, gy, seed), c = hash2(gx, gy + 1, seed), d = hash2(gx + 1, gy + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+// Voronoi cells: the nearest and second-nearest jittered point, the cell's id and which way its centre lies.
+const VO = { id: 0, d1: 0, d2: 0, dx: 0, dy: 0 };
+function vor(x: number, y: number, s: number, seed: number) {
+  const gx = Math.floor(x / s), gy = Math.floor(y / s);
+  let d1 = 1e9, d2 = 1e9;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, px = (cx + 0.15 + hash2(cx, cy, seed) * 0.7) * s, py = (cy + 0.15 + hash2(cx, cy, seed + 1) * 0.7) * s;
+    const d = Math.hypot(px - x, py - y);
+    if (d < d1) { d2 = d1; d1 = d; VO.id = hash2(cx, cy, seed + 2); VO.dx = px - x; VO.dy = py - y; } else if (d < d2) d2 = d;
   }
-  const c = p.canvas();
-  tileCache.set(key, c);
-  return c;
+  VO.d1 = d1; VO.d2 = d2;
+}
+const fbm = (x: number, y: number, seed: number) => vn(x, y, 37, seed) * 0.5 + vn(x, y, 13, seed + 1) * 0.3 + vn(x, y, 5, seed + 2) * 0.2;
+
+// A drawing surface over Pix with an optional emission twin.
+class Surf {
+  readonly p: Pix; readonly e: Pix; readonly w: number; readonly h: number; lit = false;
+  constructor(w: number, h: number) { this.p = new Pix(w, h); this.e = new Pix(w, h); this.w = w; this.h = h; }
+  ok(x: number, y: number) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
+  put(x: number, y: number, c: RGB, a = 1) {
+    x = Math.floor(x); y = Math.floor(y);
+    if (!this.ok(x, y)) return;
+    const i = y * this.w + x;
+    if (a >= 1) { this.p.data[i] = pack(c); return; }
+    const o = this.p.data[i];
+    this.p.data[i] = (o >>> 24) === 0 ? pack(c, Math.round(a * 255)) : pack(lerp(unpack(o), c, a));
+  }
+  get(x: number, y: number): RGB { return unpack(this.p.data[Math.floor(y) * this.w + Math.floor(x)] ?? 0); }
+  dim(x: number, y: number, k: number) { x = Math.floor(x); y = Math.floor(y); if (!this.ok(x, y)) return; const o = this.p.data[y * this.w + x]; if (o >>> 24) this.p.data[y * this.w + x] = pack(tone(unpack(o), k)); }
+  rect(x: number, y: number, w: number, h: number, c: RGB, a = 1) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, c, a); }
+  shade(x: number, y: number, w: number, h: number, k: number) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dim(x + i, y + j, k); }
+  hl(x: number, y: number, w: number, c: RGB, a = 1) { for (let i = 0; i < w; i++) this.put(x + i, y, c, a); }
+  vl(x: number, y: number, h: number, c: RGB, a = 1) { for (let j = 0; j < h; j++) this.put(x, y + j, c, a); }
+  glow(x: number, y: number, c: RGB, a = 1) { this.put(x, y, c); x = Math.floor(x); y = Math.floor(y); if (!this.ok(x, y)) return; const i = y * this.w + x; const o = this.e.data[i]; this.e.data[i] = pack(o >>> 24 ? lerp(unpack(o), c, 0.5) : c, Math.round(255 * a)); this.lit = true; }
+  line(x0: number, y0: number, x1: number, y1: number, c: RGB, a = 1) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) this.put(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), c, a);
+  }
+  // A 3/4 box: lit top face, front face in shade, a one-pixel ink edge and a cast shadow to the lower right.
+  box(x: number, y: number, w: number, d: number, h: number, c: RGB, shadow = true) {
+    if (shadow) for (let j = 2; j < d + h + 3; j++) for (let i = 2; i < w + Math.min(4, h) + 1; i++) this.dim(x + i, y + j, -0.32);
+    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, tone(c, dq(0.1 + (i === 0 || j === 0 ? 0.14 : 0) - (j / d) * 0.08, x + i, y + j)));
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + d + j, tone(c, dq(-0.18 - (j / h) * 0.14 + (i === 0 ? 0.06 : 0) - (i === w - 1 ? 0.12 : 0), x + i, y + d + j)));
+    const ink: RGB = tone(c, -0.75);
+    this.hl(x, y - 1, w, ink); this.hl(x, y + d + h, w, ink); this.vl(x - 1, y, d + h, ink); this.vl(x + w, y, d + h, ink);
+  }
+  // Upright cylinder seen from above and in front: elliptical top, body shaded across its width.
+  cyl(cx: number, y: number, r: number, h: number, c: RGB, shadow = true) {
+    const ry = Math.max(1, Math.round(r * 0.5));
+    if (shadow) for (let j = 0; j < ry * 2 + h + 3; j++) for (let i = -r + 2; i <= r + 3; i++) this.dim(cx + i, y + j + 2, -0.3);
+    for (let j = 0; j < h; j++) for (let i = -r; i <= r; i++) { const t = i / r; this.put(cx + i, y + ry + j, tone(c, dq(-0.05 - t * 0.32 - (t < -0.6 ? 0.12 : 0) - j / h * 0.06, cx + i, y + j))); }
+    for (let j = -ry; j <= ry; j++) for (let i = -r; i <= r; i++) if ((i * i) / (r * r) + (j * j) / (ry * ry) <= 1) this.put(cx + i, y + ry + j, tone(c, dq(0.14 - (i + j) / (r * 4), cx + i, y + j)));
+    for (let i = -r; i <= r; i++) { this.put(cx + i, y + ry + h, tone(c, -0.75)); }
+  }
 }
 
-// --- Buildings -----------------------------------------------------------
-const buildingCache = new Map<Building, HTMLCanvasElement>();
-export type SignLight = { x: number; y: number; color: string; r: number };
-export function buildingArt(b: Building, lights?: SignLight[]): HTMLCanvasElement {
-  const hit = buildingCache.get(b);
-  if (hit && !lights) return hit;
-  const w = b.w * TILE, h = b.h * TILE, wallH = b.wall * TILE, roofH = h - wallH;
-  const p = new Pix(w, h);
-  const r = new Rng(b.seed);
-  const pal = PAL[b.district];
-  const roof = pal.roof[b.style % pal.roof.length], wall = pal.wall[(b.style + r.int(3)) % pal.wall.length];
-  // Roof slab with parapet.
-  p.rect(0, 0, w, roofH, darken(roof, 0.25));
-  p.rect(2, 2, w - 4, roofH - 3, roof);
-  for (let i = 0; i < (w * roofH) / 9; i++) p.set(2 + r.int(w - 4), 2 + r.int(roofH - 3), r.chance(0.5) ? lighten(roof, 0.06) : darken(roof, 0.08));
-  p.hline(0, 0, w, lighten(roof, 0.25)); p.vline(0, 0, roofH, lighten(roof, 0.15)); p.vline(w - 1, 0, roofH, darken(roof, 0.4));
-  p.hline(2, 2, w - 4, darken(roof, 0.35)); p.vline(2, 2, roofH - 3, darken(roof, 0.25));
-  const tiled = b.district === District.Market && b.style % 3 === 1;
-  if (tiled) for (let y = 4; y < roofH - 2; y += 3) p.hline(3, y, w - 6, darken(roof, 0.2));
-  // Roof furniture.
-  const furniture = Math.max(1, Math.floor((b.w * (b.h - b.wall)) / 22));
-  for (let n = 0; n < furniture; n++) {
-    const kind = r.int(7), fx = 5 + r.int(Math.max(1, w - 26)), fy = 5 + r.int(Math.max(1, roofH - 22));
-    if (kind === 0 || kind === 1) { // AC unit with fan
-      p.rect(fx, fy, 16, 13, "#20232f"); p.rect(fx + 1, fy, 14, 11, "#8a909c"); p.rect(fx + 1, fy, 14, 2, "#b4b8bf");
-      p.disc(fx + 8, fy + 6, 4, "#3a3e4a"); p.line(fx + 5, fy + 6, fx + 11, fy + 6, "#6a707c"); p.line(fx + 8, fy + 3, fx + 8, fy + 9, "#6a707c");
-    } else if (kind === 2) { // skylight
-      p.rect(fx, fy, 18, 12, "#1c2232"); p.rect(fx + 1, fy + 1, 16, 10, "#2c4a64"); p.line(fx + 2, fy + 9, fx + 9, fy + 2, "#5d86a8"); p.vline(fx + 9, fy + 1, 10, "#1c2232");
-    } else if (kind === 3 && roofH > 40) { // water tower
-      p.rect(fx + 3, fy + 12, 2, 8, "#2a2420"); p.rect(fx + 13, fy + 12, 2, 8, "#2a2420");
-      p.ellipse(fx + 9, fy + 9, 9, 9, "#3b2d26"); p.ellipse(fx + 9, fy + 8, 8, 8, "#6e5140"); p.ellipse(fx + 9, fy + 4, 7, 3, "#8a6750"); p.vline(fx + 5, fy + 6, 8, "#5a4234"); p.vline(fx + 12, fy + 6, 8, "#5a4234");
-    } else if (kind === 4) { // vents
-      for (let i = 0; i < 3; i++) { p.disc(fx + i * 6 + 3, fy + 4, 2, "#2a2d38"); p.disc(fx + i * 6 + 3, fy + 3, 2, "#7d828e"); p.set(fx + i * 6 + 3, fy + 3, "#2a2d38"); }
-    } else if (kind === 5) { // solar panels
-      for (let i = 0; i < 3; i++) { p.rect(fx + i * 7, fy, 6, 10, "#1b2a44"); p.hline(fx + i * 7, fy + 5, 6, "#3a5a88"); p.vline(fx + i * 7 + 3, fy, 10, "#2a3f66"); }
-    } else { // rooftop garden or tarp
-      if (b.district === District.Market) { p.rect(fx, fy, 14, 10, "#4a3a2c"); for (let i = 0; i < 6; i++) p.disc(fx + 2 + r.int(10), fy + 2 + r.int(6), 2, r.pick(["#4f7a4a", "#6a9a55", "#3f6a45"])); }
-      else { p.rect(fx, fy, 14, 9, "#2e3448"); p.line(fx, fy, fx + 13, fy + 8, "#4a5470"); }
-    }
-  }
-  if (b.district === District.Neon && r.chance(0.5)) { // rooftop billboard frame
-    const bx = 4 + r.int(Math.max(1, w - 40)); p.rect(bx, roofH - 18, 34, 12, "#151826"); p.rect(bx + 1, roofH - 17, 32, 9, r.pick(pal.sign)); p.rect(bx + 3, roofH - 15, 28, 5, darken(r.pick(pal.sign), 0.5));
-  }
-  // Facade.
-  const wy = roofH;
-  p.rect(0, wy, w, wallH, wall);
-  const brick = b.style % 2 === 0;
-  if (brick) for (let y = wy + 2; y < h; y += 3) { p.hline(0, y, w, darken(wall, 0.15)); for (let x = (y % 6 ? 0 : 3); x < w; x += 6) p.set(x, y + 1, darken(wall, 0.15)); }
-  else for (let x = 8; x < w; x += 16) p.vline(x, wy, wallH, darken(wall, 0.12));
-  p.hline(0, wy, w, darken(roof, 0.5)); p.hline(0, wy + 1, w, lighten(wall, 0.25)); p.hline(0, wy + 2, w, pal.trim);
-  p.vline(0, wy, wallH, darken(wall, 0.2)); p.vline(w - 1, wy, wallH, darken(wall, 0.45));
-  // Upper floors: windows.
-  const floors = Math.max(0, b.wall - 1);
-  for (let f = 0; f < floors; f++) {
-    const fy = wy + 5 + f * TILE;
-    for (let x = 4; x < w - 8; x += 10) {
-      const lit = r.chance(0.45);
-      const glass = lit ? r.pick(pal.window) : "#1b2233";
-      p.rect(x - 1, fy - 1, 8, 10, darken(wall, 0.45)); p.rect(x, fy, 6, 8, glass);
-      if (lit) { p.rect(x, fy, 6, 2, lighten(glass, 0.3)); if (r.chance(0.4)) p.rect(x + (r.chance(0.5) ? 0 : 3), fy + 2, 3, 6, darken(glass, 0.25)); }
-      else p.set(x + 1, fy + 1, "#3a4866");
-      p.hline(x - 1, fy + 9, 8, lighten(wall, 0.2));
-    }
-  }
-  // Fire escape on taller brick buildings.
-  if (floors >= 2 && r.chance(0.45)) {
-    const fx = 3 + r.int(Math.max(1, w - 24));
-    for (let f = 0; f < floors; f++) { const fy = wy + 13 + f * TILE; p.rect(fx, fy, 20, 2, "#22252f"); p.line(fx + 2, fy, fx + 16, fy - 12, "#3a3e4a"); for (let x = fx; x < fx + 20; x += 3) p.vline(x, fy - 4, 4, "#2a2d38"); }
-  }
-  // Ground floor: shop front or doors.
-  const gy = h - TILE;
-  const shop = (b.district === District.Market || b.district === District.Neon || r.chance(0.3)) && w >= 48;
-  if (shop) {
-    const sx = 6, sw = w - 12;
-    p.rect(sx - 1, gy + 1, sw + 2, 15, darken(wall, 0.5));
-    p.rect(sx, gy + 2, sw, 14, r.pick(pal.window));
-    for (let x = sx + 10; x < sx + sw; x += 12) p.vline(x, gy + 2, 14, darken(wall, 0.4));
-    p.rect(sx, gy + 9, sw, 1, "#00000033");
-    const door = sx + Math.floor(sw / 2) - 4; p.rect(door, gy + 4, 8, 12, "#1e2230"); p.rect(door + 1, gy + 5, 6, 10, "#2c3448"); p.set(door + 5, gy + 10, pal.trim);
-    // Striped awning.
-    const awn = r.pick(pal.sign);
-    for (let x = sx - 2; x < sx + sw + 2; x++) { const c = Math.floor((x - sx) / 4) % 2 ? awn : "#e8dcc4"; p.vline(x, gy - 4, 5, c); p.set(x, gy + 1, darken(c, 0.35)); }
-    p.hline(sx - 2, gy - 5, sw + 4, darken(awn, 0.4));
-    // Sign board above the awning.
-    if (b.sign) {
-      const tw = textWidth(b.sign) + 6, tx = Math.max(2, Math.floor((w - tw) / 2)), ty = gy - 15;
-      const sc = r.pick(pal.sign);
-      p.rect(tx - 1, ty - 1, tw + 2, 11, "#0d0f1a"); p.rect(tx, ty, tw, 9, "#161a2a");
-      text(p, b.sign, tx + 3, ty + 2, sc);
-      lights?.push({ x: tx + tw / 2, y: ty + 4, color: sc, r: 44 });
-    }
-    lights?.push({ x: w / 2, y: gy + 10, color: pal.window[0], r: 40 });
-  } else {
-    for (let x = 6; x < w - 10; x += 22) { p.rect(x, gy + 3, 9, 13, darken(wall, 0.55)); p.rect(x + 1, gy + 4, 7, 12, "#2a2f3e"); p.hline(x - 1, gy + 2, 11, lighten(wall, 0.2)); }
-    if (r.chance(0.5)) { p.rect(w - 26, gy + 4, 18, 12, "#3d404c"); for (let y = gy + 5; y < gy + 16; y += 2) p.hline(w - 25, y, 16, "#555a68"); }
-  }
-  // Graffiti tag.
-  if (r.chance(0.35) && w > 40) {
-    const gx = 4 + r.int(w - 36), gyy = h - 12, c = r.pick(["#ff5cae", "#5cf0ff", "#b6ff5c", "#ffd25c", "#ff7a5c"]);
-    for (let i = 0; i < 26; i += 2) p.line(gx + i, gyy + Math.round(Math.sin(i * 0.9) * 3), gx + i + 2, gyy + Math.round(Math.sin((i + 2) * 0.9) * 3), c);
-  }
-  // Base shadow line.
-  p.hline(0, h - 1, w, "#11131d");
-  const canvas = p.canvas();
-  buildingCache.set(b, canvas);
-  return canvas;
-}
+// --- Ground --------------------------------------------------------------------------------------------------------
+const ROAD: RGB[] = [C("#2f2c35"), C("#272939"), C("#2b2f35"), C("#283037"), C("#2e2b2f")];
+const WALK: RGB[] = [C("#62606a"), C("#555a6e"), C("#646660"), C("#5a6468"), C("#625c5a")];
+const FLAG: RGB[] = [C("#6e5d56"), C("#4c4560"), C("#6a6458"), C("#56606a"), C("#665a50")];
+const GRASS: RGB = C("#33503d"), DIRT: RGB = C("#5a4a42"), GRAVEL: RGB = C("#4e4842"), WOOD: RGB = C("#5a4434");
+const STEEL: RGB = C("#9aa0ac"), WATER: RGB = C("#173048"), SKY: RGB = C("#2e3a5e"), MOSS: RGB = C("#3a5a3a");
+const ALLEY: RGB = C("#3a3b48"), YARD: RGB = C("#4c505a"), QUAY: RGB = C("#535866"), PAINT: RGB = C("#d8c27a"), WHITE: RGB = C("#c8c6bc");
+const FLOWERS = [C("#e8a0c8"), C("#f0e0a0"), C("#a0c8f0"), C("#f08a6a")];
 
-// --- Chunks ----------------------------------------------------------------
-export function paintChunk(map: CityMap, cx: number, cy: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = CHUNK_PX;
-  canvas.height = CHUNK_PX;
-  const c = canvas.getContext("2d")!;
-  c.imageSmoothingEnabled = false;
-  const tx0 = cx * CHUNK, ty0 = cy * CHUNK;
+function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 = CHUNK) {
+  const seed = map.seed | 0, W = P.w, data = P.data;
   const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
-  for (let j = 0; j < CHUNK; j++)
+  const raised = (t: number) => t === T.Sidewalk || t === T.Plaza || t === T.Quay;
+  for (let j = j0; j < j1; j++)
     for (let i = 0; i < CHUNK; i++) {
-      const x = tx0 + i, y = ty0 + j;
-      if (x >= MAP_W || y >= MAP_H) continue;
-      const t = tAt(x, y);
+      const tx = tx0 + i, ty = ty0 + j;
+      if (tx >= MAP_W || ty >= MAP_H) continue;
+      const t = tAt(tx, ty);
       if (t === T.Building) continue;
-      const n = hash2(x, y, map.seed);
-      const variant = n < 0.08 ? 1 : n < 0.13 ? 2 : n < 0.15 && t !== T.Sidewalk ? 3 : n < 0.3 ? 4 : 0;
-      c.drawImage(tileArt(t, t === T.Sidewalk ? Math.floor(n * 5) : variant, map.district[idx(x, y)]), i * TILE, j * TILE);
+      const d = map.district[idx(tx, ty)];
+      const N = tAt(tx, ty - 1), S = tAt(tx, ty + 1), Wt = tAt(tx - 1, ty), E = tAt(tx + 1, ty);
+      const th = hash2(tx, ty, seed + 3);
+      for (let ly = 0; ly < 16; ly++)
+        for (let lx = 0; lx < 16; lx++) {
+          const wx = tx * 16 + lx, wy = ty * 16 + ly, h = hash2(wx, wy, seed + 7);
+          let c: RGB, k = 0;
+          switch (t) {
+            case T.Road:
+            case T.Parking: {
+              c = ROAD[d] ?? ROAD[0];
+              k = (fbm(wx, wy, seed) - 0.5) * 0.42 + (h > 0.95 ? 0.17 : h < 0.05 ? -0.14 : 0);
+              if (Math.abs(vn(wx, wy, 23, seed + 11) - 0.5) < 0.011) k -= 0.32; // hairline cracks
+              const seam = Math.abs(vn(wx + 911, wy, 71, seed + 13) - 0.5);
+              if (seam < 0.009) k = seam < 0.004 ? -0.22 : -0.34; // glossy tar sealing
+              const pd = vn(wx, wy, 27, seed + 17) * 0.7 + vn(wx, wy, 8, seed + 19) * 0.3;
+              if (pd > 0.72) { // a rain puddle: the night sky in it, a bright lip on its far edge
+                const up = vn(wx, wy - 1, 27, seed + 17) * 0.7 + vn(wx, wy - 1, 8, seed + 19) * 0.3;
+                const dn = vn(wx, wy + 1, 27, seed + 17) * 0.7 + vn(wx, wy + 1, 8, seed + 19) * 0.3;
+                c = lerp(c, SKY, 0.32); k = -0.12 + (pd - 0.72) * 0.5;
+                if (up <= 0.72) k = 0.22; else if (dn <= 0.72) k = -0.3;
+                if (vn(wx * 3, wy, 7, seed + 23) > 0.78) k += 0.16;
+              }
+              if (raised(N) && ly < 2) k -= ly === 0 ? 0.34 : 0.16; // the kerb's own shadow
+              if (raised(Wt) && lx < 2) k -= lx === 0 ? 0.3 : 0.12;
+              if (raised(N) && th < 0.08 && lx > 3 && lx < 12 && ly > 0 && ly < 4) { c = C("#1a1a24"); k = lx % 2 ? 0.25 : -0.2; } // storm drain
+              if (t === T.Parking && tx % 3 === 0 && lx === 0 && ly < 12 && h > 0.2) { c = WHITE; k = (fbm(wx, wy, seed + 5) - 0.5) * 0.3 - 0.1; }
+              if (t === T.Parking && th > 0.85 && (lx - 8) ** 2 / 20 + (ly - 9) ** 2 / 8 < 1) { c = C("#1c1a22"); k = hash2(wx >> 1, wy, seed) > 0.8 ? 0.25 : 0; } // oil
+              break;
+            }
+            case T.Sidewalk: {
+              c = WALK[d] ?? WALK[0];
+              const sx = wx >> 3, sy = wy >> 3, ax = wx & 7, ay = wy & 7;
+              k = (hash2(sx, sy, seed + 29) - 0.5) * 0.14 + (h - 0.5) * 0.08 + (fbm(wx, wy, seed + 31) - 0.5) * 0.2;
+              if (ax === 0 || ay === 0) k -= 0.3; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 7 || ay === 7) k -= 0.06;
+              if (h > 0.997) k -= 0.4; // gum
+              if (Math.abs(vn(wx, wy, 9, seed + 37) - 0.5) < 0.01 && hash2(sx, sy, seed + 41) < 0.25) k -= 0.25;
+              if (S === T.Road || S === T.Parking) { if (ly === 13) k = 0.3; else if (ly === 14) k = -0.08; else if (ly === 15) k = -0.42; }
+              if (N === T.Road || N === T.Parking) { if (ly === 0) k = 0.26; else if (ly === 1) k += 0.12; }
+              if (Wt === T.Road || Wt === T.Parking) { if (lx === 0) k = 0.28; else if (lx === 1) k += 0.12; }
+              if (E === T.Road || E === T.Parking) { if (lx === 15) k = -0.38; else if (lx === 14) k = 0.18; }
+              break;
+            }
+            case T.Plaza: {
+              // Crazy paving: irregular flagstones from a Voronoi field, each lit on its upper-left lip, mossy joints.
+              vor(wx, wy, 11, seed + 41);
+              const sh = VO.id, edge = VO.d2 - VO.d1;
+              c = lerp(FLAG[d] ?? FLAG[0], sh > 0.5 ? C("#7a6a62") : C("#55505e"), (sh % 0.5) * 0.55);
+              k = (sh - 0.5) * 0.14 + (h - 0.5) * 0.05 + (fbm(wx, wy, seed + 47) - 0.5) * 0.2;
+              if (edge < 1.3) { k = -0.3; if (hash2(wx, wy, seed + 53) > 0.8) { c = MOSS; k = -0.08; } }
+              else if (edge < 2.6) k += VO.dx + VO.dy > 0 ? 0.11 : -0.1;
+              if (sh > 0.93 && edge > 4) k -= 0.08; // a worn dip
+              { const pw = vn(wx, wy, 23, seed + 57) * 0.75 + vn(wx, wy, 7, seed + 59) * 0.25; // rainwater standing in the hollows
+                if (pw > 0.74) { c = lerp(c, SKY, 0.45); k = (vn(wx, wy - 1, 23, seed + 57) * 0.75 + vn(wx, wy - 1, 7, seed + 59) * 0.25) <= 0.74 ? 0.2 : -0.06 + (edge < 1.3 ? -0.12 : 0); } }
+              break;
+            }
+            case T.Alley:
+            case T.Yard: {
+              if (t === T.Alley) { // wet cobbles
+                const row = Math.floor(wy / 5), off = (row & 1) * 3, col = Math.floor((wx + off) / 6), ax = (wx + off) % 6, ay = wy % 5;
+                c = ALLEY; k = (hash2(col, row, seed + 59) - 0.5) * 0.2 + (fbm(wx, wy, seed + 61) - 0.5) * 0.3;
+                if (ax === 0 || ay === 0 || (ax === 5 && ay === 4)) k -= 0.36; else if (ax === 1 && ay === 1) k += 0.22; else if (ax === 4 || ay === 4) k -= 0.1;
+                if (vn(wx, wy, 19, seed + 67) > 0.7) { c = lerp(c, SKY, 0.35); k += 0.05; }
+              } else {
+                c = YARD; const ax = wx & 31, ay = wy & 31;
+                k = (fbm(wx, wy, seed + 71) - 0.5) * 0.34 + (h - 0.5) * 0.06 + (hash2(wx >> 5, wy >> 5, seed + 73) - 0.5) * 0.08;
+                if (ax === 0 || ay === 0) k -= 0.28; else if (ax === 1 || ay === 1) k += 0.08;
+                if (vn(wx, wy, 13, seed + 79) > 0.74) { c = C("#2a2a30"); k = -0.1; }
+                if (th > 0.8 && ly >= 7 && ly <= 8 && h > 0.25) { c = C("#b89a3a"); k = -0.12; }
+              }
+              break;
+            }
+            case T.Grass:
+            case T.Path: {
+              // Where dirt meets grass the border is ragged, never the shape of a tile.
+              let dirt = t === T.Path;
+              if (dirt) { const dist = Math.min(Wt === T.Grass ? lx : 99, E === T.Grass ? 15 - lx : 99, N === T.Grass ? ly : 99, S === T.Grass ? 15 - ly : 99); if (dist < 1 + vn(wx, wy, 5, seed + 111) * 5) dirt = false; }
+              if (dirt) {
+                c = DIRT; k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
+                if (vn(wx, wy, 11, seed + 109) > 0.73) k -= 0.12; // ruts
+                break;
+              }
+              c = GRASS; k = (fbm(wx, wy, seed + 97) - 0.5) * 0.34;
+              if (vn(wx, wy, 7, seed + 101) > 0.7) k -= 0.14; // clumps
+              // Tufts on a 4 px lattice, each at a random spot in its cell: a lit tip, two lit blades, a shadow under.
+              const gx4 = wx >> 2, gy4 = wy >> 2, tf = hash2(gx4, gy4, seed + 89), ddx = wx - ((gx4 << 2) + Math.floor(tf * 4)), ddy = wy - ((gy4 << 2) + Math.floor(hash2(gx4, gy4, seed + 91) * 4));
+              if (tf > 0.25) { if (ddx === 0 && ddy === 0) k += 0.24; else if (Math.abs(ddx) === 1 && ddy === 1) k += 0.1; else if (ddx === 0 && ddy === 1) k -= 0.14; }
+              if (h > 0.9985) { c = FLOWERS[Math.floor(hash2(wx, wy, seed + 103) * 4)]; k = 0.05; }
+              if (t === T.Grass && N !== T.Grass && N !== T.Path && ly < 3) k -= (3 - ly) * 0.12;
+              if (S === T.Road || S === T.Sidewalk) { if (ly === 15) { c = C("#6a6458"); k = -0.1; } else if (ly === 14) k -= 0.15; }
+              break;
+            }
+            case T.Gravel: {
+              const ax = wx % 3, ay = wy % 3, ph = hash2(Math.floor(wx / 3), Math.floor(wy / 3), seed + 113);
+              c = lerp(GRAVEL, ph > 0.6 ? C("#6a625a") : C("#3e3a3a"), 0.4);
+              k = (ph - 0.5) * 0.3 + (ax === 0 && ay === 0 ? 0.2 : ax === 2 && ay === 2 ? -0.28 : 0) + (fbm(wx, wy, seed + 117) - 0.5) * 0.2;
+              break;
+            }
+            case T.Rail: {
+              const ax = wx % 3, ay = wy % 3, ph = hash2(Math.floor(wx / 3), Math.floor(wy / 3), seed + 113);
+              c = GRAVEL; k = (ph - 0.5) * 0.3 + (ax === 0 && ay === 0 ? 0.15 : ax === 2 && ay === 2 ? -0.25 : 0) - 0.08;
+              const tie = (wx % 6) < 4;
+              if (tie && ly >= 1 && ly <= 14) { c = WOOD; k = (vn(wx * 0.5, wy * 4, 5, seed + 127) - 0.5) * 0.3 + ((wx % 6) === 0 ? 0.12 : (wx % 6) === 3 ? -0.2 : 0) - 0.05; }
+              if (ly === 3 || ly === 11) { c = STEEL; k = 0.25; } else if (ly === 4 || ly === 12) { c = STEEL; k = -0.25; } else if (ly === 5 || ly === 13) k -= 0.3;
+              if (tie && (ly === 2 || ly === 10) && (wx % 6) === 1) { c = STEEL; k = -0.1; }
+              break;
+            }
+            case T.Water: {
+              c = WATER; k = (vn(wx, wy * 3, 17, seed + 131) - 0.5) * 0.24 + (vn(wx, wy, 41, seed + 137) - 0.5) * 0.2;
+              if (vn(wx * 0.35, wy, 4, seed + 139) > 0.82) { c = lerp(WATER, SKY, 0.45); k = 0.08; }
+              if (N !== T.Water && N !== T.Bridge) { if (ly < 4) k -= 0.5 - ly * 0.06; else if (ly === 4) { c = C("#5a8aa0"); k = 0.1; } }
+              if (Wt !== T.Water && Wt !== T.Bridge && lx < 2) k -= 0.4;
+              if (E !== T.Water && E !== T.Bridge && lx > 13) k -= 0.3;
+              if (S !== T.Water && S !== T.Bridge && ly > 13) { c = C("#3a6a84"); k = ly === 15 ? 0.15 : 0; }
+              break;
+            }
+            case T.Bridge: {
+              const across = N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
+              c = WOOD; k = (vn(v, row * 13, 7, seed + 149) - 0.5) * 0.3 + (hash2(Math.floor(v / 24), row, seed + 151) - 0.5) * 0.14;
+              if (ay === 0) k = -0.5; else if (ay === 1) k += 0.14; else if (ay === 3) k -= 0.1;
+              if (ay === 2 && v % 24 === 2) { c = STEEL; k = 0; }
+              if (Wt !== T.Bridge && lx < 3) { c = C("#3a2c24"); k = lx === 1 ? 0.35 : -0.2; }
+              if (E !== T.Bridge && lx > 12) { c = C("#3a2c24"); k = lx === 14 ? 0.25 : -0.3; }
+              break;
+            }
+            case T.Quay: {
+              const row = wy >> 3, off = (row & 1) * 8, ax = (wx + off) & 15, ay = wy & 7, sh = hash2((wx + off) >> 4, row, seed + 157);
+              c = QUAY; k = (sh - 0.5) * 0.16 + (h - 0.5) * 0.06 + (fbm(wx, wy, seed + 163) - 0.5) * 0.2;
+              if (ax === 0 || ay === 0) k = -0.34; else if (ax === 1 || ay === 1) k += 0.1;
+              if (S === T.Water && ly >= 13) { k = ly === 13 ? 0.32 : -0.4; }
+              break;
+            }
+            default:
+              c = C("#0b0c16"); k = 0;
+          }
+          if (N === T.Building && ly < 7) k -= (7 - ly) * 0.065;
+          if (Wt === T.Building && lx < 4) k -= (4 - lx) * 0.06;
+          if (E === T.Building && lx > 13) k -= (lx - 13) * 0.04;
+          data[(j * 16 + ly) * W + i * 16 + lx] = pack(tone(c, dq(k, wx, wy)));
+        }
     }
-  // Edge treatments drawn with plain rects.
-  const px = (x: number, y: number, w: number, h: number, color: string) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
-  for (let j = 0; j < CHUNK; j++)
-    for (let i = 0; i < CHUNK; i++) {
-      const x = tx0 + i, y = ty0 + j, t = tAt(x, y), ox = i * TILE, oy = j * TILE;
-      if (t === T.Sidewalk || t === T.Plaza) {
-        // Kerb stones where the walkway meets the road.
-        if (tAt(x, y + 1) === T.Road) { px(ox, oy + 13, 16, 2, "#868b99"); px(ox, oy + 15, 16, 1, "#1d1f2a"); }
-        if (tAt(x, y - 1) === T.Road) { px(ox, oy, 16, 2, "#7b8090"); }
-        if (tAt(x + 1, y) === T.Road) { px(ox + 14, oy, 2, 16, "#7b8090"); }
-        if (tAt(x - 1, y) === T.Road) { px(ox, oy, 2, 16, "#868b99"); }
-      }
-      if (t === T.Grass) {
-        if (tAt(x, y - 1) !== T.Grass && tAt(x, y - 1) !== T.Path) px(ox, oy, 16, 2, "#22362b");
-        if (tAt(x, y + 1) === T.Road || tAt(x, y + 1) === T.Sidewalk) px(ox, oy + 14, 16, 2, "#4a5a46");
-      }
-      if (t === T.Water) {
-        const up = tAt(x, y - 1);
-        if (up !== T.Water && up !== T.Bridge) { px(ox, oy, 16, 4, "#0e1a26"); px(ox, oy + 4, 16, 1, "#3a6a84"); }
-        if (tAt(x - 1, y) !== T.Water && tAt(x - 1, y) !== T.Bridge) px(ox, oy, 2, 16, "#0e1a26");
-        if (tAt(x + 1, y) !== T.Water && tAt(x + 1, y) !== T.Bridge) px(ox + 14, oy, 2, 16, "#0e1a26");
-        if (tAt(x, y + 1) !== T.Water && tAt(x, y + 1) !== T.Bridge) px(ox, oy + 14, 16, 2, "#3a6a84");
-      }
-      if (t === T.Bridge) {
-        if (tAt(x - 1, y) !== T.Bridge) { px(ox, oy, 3, 16, "#2c2420"); px(ox + 1, oy, 1, 16, "#8a7a6a"); }
-        if (tAt(x + 1, y) !== T.Bridge) { px(ox + 13, oy, 3, 16, "#2c2420"); px(ox + 14, oy, 1, 16, "#8a7a6a"); }
-      }
-      if (t === T.Parking && x % 3 === 0) px(ox, oy, 1, 12, "#c9c7b5");
+}
+
+// --- Buildings -----------------------------------------------------------------------------------------------------
+type Mat = "brick" | "stone" | "plaster" | "panel" | "metal";
+type Roof = "tar" | "tile" | "gravel" | "metal" | "green" | "saw" | "slate";
+type Look = { wall: RGB; roof: RGB; trim: RGB; mat: Mat; rmat: Roof; glass: RGB[]; sign: RGB[]; awn: RGB[] };
+const hexes = (a: string[]) => a.map(C);
+const LOOKS: Record<number, { walls: string[]; mats: Mat[]; roofs: [Roof, string][]; trim: string; glass: string[]; sign: string[]; awn: string[] }> = {
+  [District.Market]: { walls: ["#9a5646", "#a8744e", "#c09a74", "#8a6656", "#b0826a", "#7e5a4c"], mats: ["brick", "brick", "plaster", "stone"], roofs: [["tile", "#a85a3c"], ["tar", "#4a3f3c"], ["tile", "#8a4a36"], ["gravel", "#5a5048"]], trim: "#e2c89a", glass: ["#ffd48a", "#ffb870", "#ffe6a8"], sign: ["#ff7a5c", "#ffc35c", "#ff9eb5", "#8de0c0"], awn: ["#c8443a", "#2e7a5a", "#d89a2a", "#5a4aa0", "#c85a8a"] },
+  [District.Neon]: { walls: ["#352f4e", "#2a3450", "#40345a", "#2c2f46", "#38405a", "#46364e"], mats: ["panel", "panel", "metal", "brick"], roofs: [["tar", "#2a2c3c"], ["metal", "#3a3e52"], ["gravel", "#33333f"]], trim: "#7f86b8", glass: ["#a8e6ff", "#ff9ee6", "#c4b0ff", "#9affd8"], sign: ["#ff4fd8", "#3ff0ff", "#b6ff5c", "#ff5c7a", "#ffe45c"], awn: ["#ff4fd8", "#3ff0ff", "#7a5aff"] },
+  [District.Park]: { walls: ["#8a8070", "#7a7c6e", "#9a8a72", "#86786a", "#a09078"], mats: ["stone", "plaster", "brick"], roofs: [["green", "#46663e"], ["slate", "#4a4f60"], ["slate", "#545866"]], trim: "#d8d0b0", glass: ["#ffe2a0", "#ffd080"], sign: ["#ffd27a", "#9ae0a0"], awn: ["#3a6a4a", "#8a5a3a", "#3a4a7a"] },
+  [District.Spillway]: { walls: ["#4f6a6c", "#6b5a4f", "#466070", "#5e6a5e", "#705a48"], mats: ["metal", "metal", "plaster", "brick"], roofs: [["metal", "#56686a"], ["metal", "#6a5a50"], ["tar", "#3a4448"]], trim: "#a8cac0", glass: ["#b8f0d8", "#ffe2a0", "#8fd8e8"], sign: ["#7af0d0", "#ffd27a"], awn: ["#2e6a7a", "#c8643a"] },
+  [District.TrainYard]: { walls: ["#7a4a3c", "#6a5048", "#7e5e48", "#5e4a44", "#6c5a50"], mats: ["brick", "brick", "metal"], roofs: [["saw", "#4e4a4c"], ["tar", "#403a3a"], ["metal", "#5a5048"]], trim: "#d0a070", glass: ["#ffcf80", "#ffb060"], sign: ["#ffb066", "#ffd25c"], awn: ["#c8783a", "#4a4a5a"] },
+};
+function lookOf(b: Building, r: Rng): Look {
+  const L = LOOKS[b.district] ?? LOOKS[District.Market];
+  const rf = L.roofs[b.style % L.roofs.length];
+  return { wall: C(L.walls[(b.style + r.int(3)) % L.walls.length]), roof: C(rf[1]), rmat: rf[0], trim: C(L.trim), mat: L.mats[r.int(L.mats.length)], glass: hexes(L.glass), sign: hexes(L.sign), awn: hexes(L.awn) };
+}
+
+// What a building shows to the street, decided without painting so the lights can be collected cheaply.
+type Front = { kind: "shop" | "neon" | "garage" | "door"; sign?: { x: number; y: number; w: number; col: string }; lamps: { x: number; y: number }[] };
+function frontOf(b: Building): Front {
+  const r = new Rng(b.seed ^ 0x51ed), w = b.w * TILE, h = b.h * TILE;
+  const L = LOOKS[b.district] ?? LOOKS[District.Market];
+  const wide = w >= 48;
+  const kind: Front["kind"] = !wide ? "door"
+    : b.district === District.Neon ? "neon"
+    : b.district === District.Market ? "shop"
+    : (b.district === District.TrainYard || b.district === District.Spillway) && r.chance(0.55) ? "garage"
+    : r.chance(0.35) ? "shop" : "door";
+  const f: Front = { kind, lamps: [] };
+  if (b.sign && (kind === "shop" || kind === "neon")) { const tw = textWidth(b.sign) + 6; f.sign = { x: Math.max(2, Math.floor((w - tw) / 2)), y: h - TILE - 14, w: tw, col: L.sign[r.int(L.sign.length)] }; }
+  if (kind === "door" || kind === "garage") for (let x = 10; x < w - 10; x += 34 + r.int(20)) f.lamps.push({ x: x + 4, y: h - TILE + 1 });
+  return f;
+}
+
+export type SignLight = { x: number; y: number; color: string; r: number };
+function frontLights(b: Building): SignLight[] {
+  const f = frontOf(b), w = b.w * TILE, h = b.h * TILE, L = LOOKS[b.district] ?? LOOKS[District.Market], out: SignLight[] = [];
+  if (f.sign) out.push({ x: f.sign.x + f.sign.w / 2, y: f.sign.y + 4, color: f.sign.col, r: 44 });
+  if (f.kind === "shop" || f.kind === "neon") out.push({ x: w / 2, y: h - 6, color: L.glass[0], r: 42 });
+  for (const l of f.lamps) out.push({ x: l.x, y: l.y + 4, color: "#ffd690", r: 26 });
+  return out;
+}
+
+type Art = { img: HTMLCanvasElement; emit: HTMLCanvasElement | null };
+const artCache = new Map<Building, Art>();
+const SIGN_WORDS = ["STRAY", "24/7", "NOODLE", "RAMEN", "LOTTO", "BAR", "HOTEL", "VIDEO", "PAWN", "ARCADE"];
+
+function roofPixel(rm: Roof, base: RGB, x: number, y: number, rh: number, s: number): [RGB, number] {
+  const h = hash2(x, y, s), n = fbm(x, y, s + 3);
+  switch (rm) {
+    case "tile": case "slate": {
+      const tall = rm === "tile" ? 4 : 5, row = Math.floor(y / tall), ay = y % tall, off = (row & 1) * (rm === "tile" ? 2 : 3), cw = rm === "tile" ? 4 : 6, ax = (x + off) % cw;
+      const ridge = Math.round(rh * 0.42), th = hash2(Math.floor((x + off) / cw), row, s + 5);
+      let k = (th - 0.5) * 0.16 + (n - 0.5) * 0.14 + (y < ridge ? -0.16 : 0.04);
+      if (ay === tall - 1) k -= 0.32; else if (ay === 0) k += 0.16;
+      if (ax === 0) k -= rm === "tile" ? 0.12 : 0.2;
+      if (rm === "tile" && ax === 1 && ay === 1) k += 0.12;
+      if (Math.abs(y - ridge) <= 1) k = y === ridge - 1 ? 0.34 : y === ridge ? 0.12 : -0.3;
+      if (th > 0.96) k -= 0.2; // a darker replaced tile
+      return [base, k];
     }
-  // Road markings: dashed centre lines and zebra crossings near junctions.
+    case "gravel": return [base, (h - 0.5) * 0.36 + (n - 0.5) * 0.24 + (hash2(x >> 1, y >> 1, s) > 0.85 ? 0.12 : 0)];
+    case "metal": {
+      const ax = x % 4; let k = ax === 0 ? 0.22 : ax === 1 ? 0.06 : ax === 2 ? -0.08 : -0.26; k += (n - 0.5) * 0.18;
+      if (y % 40 === 0) k = -0.35; else if (y % 40 === 1) k += 0.15;
+      if (vn(x, y * 0.15, 6, s + 9) > 0.7) return [lerp(base, C("#8a4a2a"), 0.55), k - 0.05]; // rust runs
+      return [base, k];
+    }
+    case "green": {
+      const ay = (y + Math.floor(hash2(x, 0, s) * 3)) % 3;
+      let k = (n - 0.5) * 0.5 + (ay === 0 ? 0.14 : ay === 2 ? -0.1 : 0) + (h > 0.97 ? 0.2 : 0);
+      if (vn(x, y, 7, s + 11) > 0.7) k -= 0.18;
+      return [base, k];
+    }
+    case "saw": {
+      const band = 14, ay = y % band;
+      if (ay < 4) return [C("#2a3a5a"), ay === 0 ? -0.4 : (x % 6 === 0 ? -0.3 : 0.1 - ay * 0.05)];
+      return [base, 0.2 - ((ay - 4) / (band - 4)) * 0.45 + (n - 0.5) * 0.14 + (x % 12 === 0 ? -0.1 : 0)];
+    }
+    default: { // tar membrane with lapped seams, patches and the odd puddle
+      let k = (n - 0.5) * 0.34 + (h > 0.95 ? 0.12 : h < 0.04 ? -0.12 : 0);
+      if (y % 22 === 0) k += 0.12; else if (y % 22 === 1) k -= 0.16;
+      const pc = hash2(Math.floor(x / 26), Math.floor(y / 18), s + 13);
+      if (pc > 0.86) k += 0.08; else if (pc < 0.1) k -= 0.08;
+      const pd = vn(x, y, 23, s + 17) * 0.8 + hash2(Math.floor(x / 23), Math.floor(y / 23), s + 19) * 0.2;
+      if (pd > 0.8) return [lerp(base, SKY, 0.4), vn(x, y - 1, 23, s + 17) * 0.8 + hash2(Math.floor(x / 23), Math.floor((y - 1) / 23), s + 19) * 0.2 <= 0.8 ? 0.2 : -0.1];
+      return [base, k];
+    }
+  }
+}
+
+function wallPixel(m: Mat, base: RGB, x: number, y: number, s: number): [RGB, number] {
+  const n = fbm(x, y, s + 21), h = hash2(x, y, s + 23);
+  switch (m) {
+    case "brick": {
+      const row = Math.floor(y / 3), off = (row & 1) * 3, bx = (x + off) % 6, by = y % 3, bh = hash2(Math.floor((x + off) / 6), row, s + 25);
+      if (by === 2 || bx === 5) return [lerp(base, C("#8a8274"), 0.45), -0.12 + (n - 0.5) * 0.1];
+      return [base, (bh - 0.5) * 0.22 + (bx === 0 && by === 0 ? 0.08 : 0) + (bh < 0.06 ? -0.2 : 0) + (n - 0.5) * 0.14];
+    }
+    case "stone": {
+      const row = Math.floor(y / 6), off = (row & 1) * 6, bx = (x + off) % 12, by = y % 6, bh = hash2(Math.floor((x + off) / 12), row, s + 27);
+      if (by === 5 || bx === 11) return [base, -0.3];
+      return [base, (bh - 0.5) * 0.14 + (bx === 0 || by === 0 ? 0.12 : 0) + (n - 0.5) * 0.12 + (h - 0.5) * 0.05];
+    }
+    case "plaster": {
+      if (vn(x, y, 9, s + 29) > 0.76) return wallPixel("brick", lerp(base, C("#9a5646"), 0.6), x, y, s); // flaked off
+      return [base, (n - 0.5) * 0.24 + (h - 0.5) * 0.05 + (Math.abs(vn(x, y, 14, s + 31) - 0.5) < 0.01 ? -0.25 : 0)];
+    }
+    case "panel": {
+      const ax = x % 16, ay = y % 12;
+      if (ax === 0 || ay === 0) return [base, -0.34];
+      return [base, 0.12 - (ay / 12) * 0.2 + (ax === 1 || ay === 1 ? 0.12 : 0) + ((ax === 2 || ax === 14) && (ay === 2 || ay === 10) ? 0.25 : 0) + (n - 0.5) * 0.1];
+    }
+    default: { // corrugated metal cladding
+      const ax = x % 4; let k = ax === 0 ? 0.2 : ax === 1 ? 0.05 : ax === 2 ? -0.08 : -0.28; k += (n - 0.5) * 0.16;
+      if (vn(x, y * 0.12, 5, s + 33) > 0.68) return [lerp(base, C("#8a4a2a"), 0.5), k];
+      return [base, k];
+    }
+  }
+}
+
+function paintBuilding(b: Building): Art {
+  const hit = artCache.get(b);
+  if (hit) return hit;
+  const w = b.w * TILE, h = b.h * TILE, wallH = b.wall * TILE, roofH = h - wallH;
+  const S = new Surf(w, h), r = new Rng(b.seed ^ 0x2b9a), look = lookOf(b, new Rng(b.seed)), s = b.seed % 100000;
+  const front = frontOf(b);
+  const pitched = look.rmat === "tile" || look.rmat === "slate";
+
+  // Roof surface.
+  for (let y = 0; y < roofH; y++) for (let x = 0; x < w; x++) {
+    const [c, k0] = roofPixel(look.rmat, look.roof, x, y, roofH, s);
+    let k = k0 + (1 - (x / w + y / roofH) / 2) * 0.08 - 0.04;
+    if (!pitched) { if (y < 7) k -= (7 - y) * 0.045; if (x < 5) k -= (5 - x) * 0.04; } // the parapet's shadow
+    S.put(x, y, tone(c, dq(k, x, y)));
+  }
+  if (!pitched) { // parapet with coping stones
+    const cap = tone(look.wall, 0.1);
+    for (let x = 0; x < w; x++) for (let y = 0; y < 3; y++) { const j = x % 9 === 0; S.put(x, y, tone(cap, j ? -0.3 : y === 0 ? 0.32 : y === 1 ? 0.12 : -0.2)); S.put(x, roofH - 3 + y, tone(cap, j ? -0.3 : y === 0 ? 0.2 : y === 1 ? 0.04 : -0.3)); }
+    for (let y = 0; y < roofH; y++) for (let x = 0; x < 3; x++) { const j = y % 9 === 0; S.put(x, y, tone(cap, j ? -0.3 : x === 0 ? 0.3 : x === 1 ? 0.12 : -0.18)); S.put(w - 3 + x, y, tone(cap, j ? -0.35 : x === 0 ? 0.06 : x === 1 ? -0.12 : -0.42)); }
+    S.hl(3, 3, w - 6, tone(look.wall, -0.15)); S.hl(3, 4, w - 6, tone(look.wall, -0.35)); // inner face of the far parapet
+  } else { // eaves: a rim of tiles and a gutter
+    for (let x = 0; x < w; x++) { S.put(x, 0, tone(look.roof, 0.28)); S.put(x, roofH - 2, tone(look.roof, -0.1)); S.put(x, roofH - 1, C("#2a2a32")); }
+    for (let y = 0; y < roofH; y++) { S.dim(0, y, 0.2); S.dim(w - 1, y, -0.4); }
+  }
+
+  // Rooftop furniture, placed without overlap.
+  const used: number[][] = [];
+  const spot = (bw: number, bh: number) => {
+    for (let t = 0; t < 14; t++) {
+      const x = 6 + r.int(Math.max(1, w - bw - 12)), y = 8 + r.int(Math.max(1, roofH - bh - 14));
+      if (x + bw > w - 4 || y + bh > roofH - 4) continue;
+      if (used.some((u) => x < u[0] + u[2] + 3 && x + bw + 3 > u[0] && y < u[1] + u[3] + 3 && y + bh + 3 > u[1])) continue;
+      used.push([x, y, bw, bh]); return [x, y];
+    }
+    return null;
+  };
+  const metal = C("#8a909c"), dark = C("#2a2d38");
+  const items = Math.min(9, Math.max(1, Math.floor((w * roofH) / 2200)));
+  const pool: string[] = pitched ? ["chimney", "chimney", "dish", "skylight", "antenna"]
+    : b.district === District.Neon ? ["ac", "ac", "billboard", "dish", "vent", "antenna", "pipe", "ac"]
+    : b.district === District.Market ? ["ac", "garden", "laundry", "tank", "vent", "stair", "chimney"]
+    : b.district === District.Park ? ["garden", "garden", "solar", "skylight", "chimney"]
+    : b.district === District.Spillway ? ["vent", "pipe", "tank", "ac", "stair"]
+    : ["tank", "vent", "pipe", "stair", "ac"];
+  if (look.rmat === "saw") pool.splice(0, pool.length, "vent", "tank");
+  const lamps: { x: number; y: number; c: RGB }[] = [];
+  for (let n = 0; n < items; n++) {
+    const kind = pool[r.int(pool.length)];
+    if (kind === "ac") { const p = spot(16, 14); if (!p) continue; const [x, y] = p; S.box(x, y, 16, 9, 5, metal); for (let a = 0; a < 6; a++) { const ang = a * 1.05; S.line(x + 8, y + 4, x + 8 + Math.round(Math.cos(ang) * 3), y + 4 + Math.round(Math.sin(ang) * 2), dark); } S.put(x + 8, y + 4, C("#d0d4dc")); for (let i = 1; i < 15; i += 2) S.vl(x + i, y + 10, 3, tone(metal, -0.4)); }
+    else if (kind === "vent") { const p = spot(10, 10); if (!p) continue; const [x, y] = p; S.cyl(x + 4, y, 3, 4, metal); S.put(x + 4, y + 3, dark); S.put(x + 3, y + 3, dark); S.put(x + 5, y + 3, dark); }
+    else if (kind === "chimney") { const p = spot(8, 16); if (!p) continue; const [x, y] = p; S.box(x, y, 7, 5, 9, pitched ? C("#8a4a3a") : look.wall); S.rect(x + 1, y + 1, 5, 3, C("#141018")); for (let i = 0; i < 7; i++) S.put(x + i, y + 7, tone(C("#8a4a3a"), -0.2 - (i % 3) * 0.1)); }
+    else if (kind === "stair") { const p = spot(20, 22); if (!p) continue; const [x, y] = p; S.box(x, y, 18, 8, 12, tone(look.wall, -0.05)); S.rect(x + 7, y + 11, 6, 9, C("#1e2230")); S.vl(x + 7, y + 11, 9, C("#3a4058")); S.glow(x + 10, y + 9, C("#ffe0a0")); lamps.push({ x: x + 10, y: y + 9, c: C("#ffe0a0") }); }
+    else if (kind === "tank") { const p = spot(20, 30); if (!p) continue; const [x, y] = p; for (const lx of [x + 3, x + 15]) { S.vl(lx, y + 16, 10, C("#2a2420")); S.vl(lx + 1, y + 16, 10, C("#4a3a30")); } S.line(x + 3, y + 25, x + 15, y + 18, C("#2a2420")); S.cyl(x + 9, y + 3, 8, 12, C("#7a5a44")); for (let i = -7; i <= 7; i += 3) S.vl(x + 9 + i, y + 8, 11, tone(C("#7a5a44"), -0.3)); S.hl(x + 1, y + 11, 17, C("#3a3a44")); S.hl(x + 1, y + 16, 17, C("#3a3a44")); for (let j = 0; j < 5; j++) S.hl(x + 9 - (5 - j) * 2, y + j - 1, (5 - j) * 4, tone(C("#5a4a40"), 0.2 - j * 0.08)); }
+    else if (kind === "skylight") { const p = spot(18, 14); if (!p) continue; const [x, y] = p; S.box(x, y, 16, 9, 2, C("#3a3e4a")); const lit = r.chance(0.5); for (let j = 1; j < 9; j++) for (let i = 1; i < 15; i++) { const g = lit ? tone(C("#ffd8a0"), 0.1 - j * 0.04) : tone(C("#2c4a64"), (i - j) % 7 === 0 ? 0.35 : -0.05 - j * 0.03); if (lit) S.glow(x + i, y + j, g, 0.8); else S.put(x + i, y + j, g); } S.vl(x + 8, y, 9, C("#2a2d38")); if (lit) lamps.push({ x: x + 8, y: y + 4, c: C("#ffd8a0") }); }
+    else if (kind === "dish") { const p = spot(12, 12); if (!p) continue; const [x, y] = p; S.vl(x + 6, y + 5, 6, dark); for (let j = -4; j <= 4; j++) for (let i = -5; i <= 5; i++) if ((i * i) / 25 + (j * j) / 16 <= 1) S.put(x + 6 + i, y + 5 + j, tone(C("#c8ccd4"), dq(0.1 - (i + j) * 0.05, i, j))); S.put(x + 6, y + 5, dark); S.dim(x + 9, y + 11, -0.3); }
+    else if (kind === "antenna") { const p = spot(8, 26); if (!p) continue; const [x, y] = p; S.vl(x + 3, y, 24, C("#3a3e4a")); S.vl(x + 4, y + 2, 22, C("#6a707c")); for (let k = 0; k < 3; k++) S.hl(x, y + 5 + k * 5, 8, C("#4a4e5a")); S.glow(x + 3, y - 1, C("#ff3a3a")); lamps.push({ x: x + 3, y: y - 1, c: C("#ff3a3a") }); S.line(x + 5, y + 24, x + 9, y + 25, C("#1a1a22"), 0.5); }
+    else if (kind === "solar") { const p = spot(26, 14); if (!p) continue; const [x, y] = p; for (let k = 0; k < 3; k++) { S.box(x + k * 9, y, 8, 10, 2, C("#1e3050")); for (let j = 1; j < 10; j += 3) S.hl(x + k * 9, y + j, 8, C("#3a5a8a")); S.vl(x + k * 9 + 4, y, 10, C("#2a4066")); S.put(x + k * 9 + 1, y + 1, C("#9ac0ff")); } }
+    else if (kind === "garden") { const p = spot(22, 14); if (!p) continue; const [x, y] = p; S.box(x, y, 20, 8, 4, C("#6a4a34")); for (let k = 0; k < 9; k++) { const gx = x + 2 + r.int(16), gy = y + 1 + r.int(6), rr = 1 + r.int(2); for (let j = -rr; j <= rr; j++) for (let i = -rr - 1; i <= rr + 1; i++) if (i * i + j * j * 2 <= rr * rr + 2) S.put(gx + i, gy + j - 1, tone(C(r.pick(["#4f7a4a", "#6a9a55", "#3f6a45"])), dq(0.15 - (i + j) * 0.12, gx + i, gy + j))); if (r.chance(0.3)) S.put(gx, gy - 2, FLOWERS[r.int(4)]); } }
+    else if (kind === "laundry") { const p = spot(30, 12); if (!p) continue; const [x, y] = p; S.vl(x, y, 10, dark); S.vl(x + 29, y, 10, dark); for (let i = 1; i < 29; i++) { const sag = Math.round(Math.sin((i / 29) * Math.PI) * 2); S.put(x + i, y + 1 + sag, C("#20202a")); if (i % 5 === 2 && i < 27) { const cc = C(r.pick(["#e8e0d0", "#c84a4a", "#4a7ac8", "#e8c84a", "#5a9a6a"])); S.rect(x + i, y + 2 + sag, 3, 4 + r.int(2), tone(cc, -0.05)); S.vl(x + i + 2, y + 2 + sag, 4, tone(cc, -0.3)); S.shade(x + i + 2, y + 7 + sag, 3, 2, -0.25); } } }
+    else if (kind === "pipe") { const p = spot(Math.min(60, w - 20), 6); if (!p) continue; const [x, y] = p, len = Math.min(60, w - 20); for (let i = 0; i < len; i++) { S.put(x + i, y, tone(metal, -0.05)); S.put(x + i, y + 1, tone(metal, -0.25)); S.put(x + i, y + 2, tone(metal, -0.5)); S.dim(x + i + 1, y + 3, -0.3); S.dim(x + i + 2, y + 4, -0.2); if (i % 14 === 0) S.rect(x + i, y - 1, 2, 5, tone(metal, -0.5)); } }
+    else if (kind === "billboard") { const p = spot(Math.min(48, w - 16), 22); if (!p) continue; const [x, y] = p, bw = Math.min(48, w - 16); for (const lx of [x + 6, x + bw - 7]) S.vl(lx, y + 14, 8, dark); S.box(x, y, bw, 2, 14, C("#20202c")); const col = look.sign[r.int(look.sign.length)], word = SIGN_WORDS[r.int(SIGN_WORDS.length)], tw = textWidth(word); for (let j = 4; j < 15; j++) for (let i = 2; i < bw - 2; i++) S.glow(x + i, y + j, tone(lerp(C("#14101c"), col, 0.35), (j % 2) * -0.1), 0.55); const tp = new Pix(tw, 5); text(tp, word, 0, 0, "#ffffff"); for (let j = 0; j < 5; j++) for (let i = 0; i < tw; i++) if (tp.data[j * tw + i] >>> 24) S.glow(x + Math.floor((bw - tw) / 2) + i, y + 7 + j, lerp(col, C("#ffffff"), 0.5)); lamps.push({ x: x + bw / 2, y: y + 9, c: col }); }
+  }
+  // Cables slung between the taller things on the roof.
+  if (used.length >= 2 && !pitched) for (let k = 0; k < Math.min(2, used.length - 1); k++) { const a = used[k], c2 = used[k + 1]; const x0 = a[0] + a[2] / 2, y0 = a[1] + 2, x1 = c2[0] + c2[2] / 2, y1 = c2[1] + 2, n = Math.max(4, Math.abs(x1 - x0)); for (let i = 0; i <= n; i++) { const t = i / n; S.put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 4, C("#12121a"), 0.8); } }
+  if (b.district === District.Neon && !pitched) { const col = look.sign[r.int(look.sign.length)]; for (let x = 3; x < w - 3; x++) S.glow(x, roofH - 2, col, 0.9); }
+
+  // Facade.
+  const wy = roofH, floors = Math.max(0, b.wall - 1), gy = h - TILE;
+  for (let y = wy; y < h; y++) for (let x = 0; x < w; x++) {
+    const [c, k0] = wallPixel(look.mat, look.wall, x, y, s);
+    let k = k0 - 0.06;
+    if (y - wy < 6) k -= (6 - (y - wy)) * 0.05; // under the cornice
+    if (h - y < 8) k -= (8 - (h - y)) * 0.03;
+    if (x < 2) k += 0.06; if (x > w - 3) k -= 0.2;
+    S.put(x, y, tone(c, dq(k, x, y)));
+  }
+  // Grime streaks running down from the roof.
+  for (let x = 2; x < w - 2; x++) if (hash2(x, 7, s + 41) > 0.9) { const len = 6 + Math.floor(hash2(x, 9, s) * wallH * 0.6); for (let j = 0; j < len; j++) S.dim(x, wy + 3 + j, -0.1 * (1 - j / len)); }
+  // Cornice.
+  if (!pitched) { const cc = tone(look.trim, -0.1); S.hl(0, wy, w, tone(cc, 0.3)); S.hl(0, wy + 1, w, tone(cc, 0.05)); S.hl(0, wy + 2, w, tone(cc, -0.4)); for (let x = 0; x < w; x += 6) S.put(x + 2, wy + 2, tone(cc, -0.1)); }
+  else { S.hl(0, wy, w, C("#1a1a22")); S.shade(0, wy + 1, w, 2, -0.3); }
+  // Upper floors.
+  const pitch = look.mat === "panel" ? 12 : b.district === District.TrainYard ? 18 : 14, ww = look.mat === "panel" ? 9 : 7;
+  const cols = Math.max(1, Math.floor((w - 8) / pitch)), mx = Math.floor((w - (cols * pitch - (pitch - ww))) / 2);
+  const litP = b.district === District.Neon ? 0.6 : b.district === District.Market ? 0.5 : 0.42;
+  for (let f = 0; f < floors; f++) {
+    const fy = wy + 4 + f * TILE;
+    if (f > 0) { S.hl(0, fy - 3, w, tone(look.wall, 0.16)); S.hl(0, fy - 2, w, tone(look.wall, -0.3)); }
+    for (let ci = 0; ci < cols; ci++) {
+      const x = mx + ci * pitch, lit = r.chance(litP), gl = r.pick(look.glass), scene = r.int(8), gh = 9;
+      S.rect(x - 1, fy - 1, ww + 2, gh + 2, tone(look.trim, -0.45)); // frame
+      if (look.mat === "brick") for (let i = -1; i <= ww; i++) S.put(x + i, fy - 2, tone(look.trim, i % 2 ? -0.2 : -0.05)); // soldier course
+      for (let j = 0; j < gh; j++) for (let i = 0; i < ww; i++) {
+        let g: RGB;
+        if (lit) {
+          g = tone(gl, 0.12 - j * 0.035);
+          if (scene === 0 && (i === 0 || i === ww - 1)) g = tone(C(r.pick(["#a84a4a", "#4a6aa8", "#c8a04a"])), -0.1 - (j % 2) * 0.1);
+          if (scene === 1 && j % 2 === 1) g = tone(gl, -0.35);
+          if (scene === 2 && j > gh - 4 && i < 4 && (i + j) % 3 !== 0) g = tone(C("#3f6a45"), -0.2 + (j === gh - 4 ? 0.2 : 0));
+          if (scene === 3 && ((j > 3 && i > 1 && i < ww - 2) || (j > 1 && j < 4 && i > 2 && i < ww - 3))) g = tone(gl, -0.62);
+          if (scene === 4) g = tone(C("#7ab0ff"), 0.05 - j * 0.03);
+          if (j === 0 || i === 0) g = tone(g, -0.25);
+          S.glow(x + i, fy + j, g, scene === 3 ? 0.6 : 0.85);
+        } else {
+          g = tone(C("#1c2236"), -0.05 + ((i - j + 20) % 6 === 0 && j < gh - 2 ? 0.28 : 0));
+          if (j === 0 || i === 0) g = tone(g, -0.35);
+          if (scene === 0 && (i === 0 || i === ww - 1)) g = tone(C("#4a3a40"), -0.2);
+          S.put(x + i, fy + j, g);
+        }
+      }
+      if (look.mat !== "panel") { S.hl(x - 2, fy + gh + 1, ww + 4, tone(look.trim, 0.25)); S.hl(x - 1, fy + gh + 2, ww + 2, tone(look.wall, -0.4)); } // sill
+      if ((b.district === District.Market || b.district === District.Park) && r.chance(0.25)) { S.rect(x - 1, fy + gh + 1, ww + 2, 2, C("#6a4a34")); for (let i = 0; i < ww + 2; i += 2) S.put(x - 1 + i, fy + gh, FLOWERS[(i + f) % 4]); for (let i = 0; i < ww + 2; i++) if (i % 2) S.put(x - 1 + i, fy + gh, C("#4f7a4a")); }
+      else if (r.chance(0.12) && fy + gh + 8 < gy) { S.box(x, fy + gh + 2, ww, 2, 4, C("#b8bcc4"), true); }
+      if (b.district === District.Market && look.mat !== "panel" && r.chance(0.3)) for (const sx of [x - 4, x + ww + 1]) for (let j = 0; j < gh + 1; j++) for (let i = 0; i < 3; i++) S.put(sx + i, fy - 1 + j, tone(C("#3a6a5a"), j % 2 ? -0.25 : 0.05 - i * 0.05));
+    }
+  }
+  // Fire escape.
+  if (floors >= 2 && look.mat === "brick" && r.chance(0.55)) {
+    const fx = 3 + r.int(Math.max(1, w - 30)), fw = 26, iron = C("#262a36");
+    for (let f = 1; f < floors; f++) {
+      const py = wy + 4 + f * TILE + 9;
+      for (let i = 0; i < fw; i++) { S.dim(fx + i + 2, py + 2, -0.35); S.dim(fx + i + 2, py + 3, -0.2); S.put(fx + i, py, tone(iron, i % 2 ? 0.2 : 0)); S.put(fx + i, py + 1, tone(iron, -0.3)); S.put(fx + i, py - 5, iron); if (i % 3 === 0) { S.vl(fx + i, py - 5, 5, iron); S.dim(fx + i + 1, py - 3, -0.2); } }
+      for (let i = 0; i < 12; i++) { S.put(fx + 4 + i, py - 1 - Math.round(i * 1.1), tone(iron, 0.1)); S.dim(fx + 5 + i, py - Math.round(i * 1.1) + 1, -0.25); }
+    }
+    for (let j = 0; j < 8; j += 2) S.hl(fx + fw - 5, gy - 8 + j, 4, iron);
+  }
+  // Drainpipe.
+  if (r.chance(0.7)) { const px = r.chance(0.5) ? 1 : w - 4; for (let y = wy; y < h - 1; y++) { S.put(px, y, tone(C("#5a5e6a"), 0.2)); S.put(px + 1, y, tone(C("#5a5e6a"), -0.2)); S.dim(px + 2, y, -0.3); if ((y - wy) % 12 === 4) S.hl(px - 1, y, 4, C("#2a2d38")); } }
+  // Ivy in the park.
+  if (b.district === District.Park && r.chance(0.6)) for (let y = wy + 2; y < h; y++) for (let x = 0; x < w; x++) { const v = vn(x, y, 6, s + 51), reach = vn(x, 0, 23, s + 53) * wallH * 1.3; if (v > 0.56 && h - y < reach) S.put(x, y, tone(C("#3f6a45"), dq((v - 0.6) * 1.4 + (hash2(x, y, s) > 0.8 ? 0.2 : 0) - 0.1, x, y))); }
+
+  // Ground floor.
+  const L = LOOKS[b.district] ?? LOOKS[District.Market];
+  if (front.kind === "shop" || front.kind === "neon") {
+    const sx = 5, sw = w - 10, gl = look.glass[0];
+    S.rect(sx - 1, gy + 1, sw + 2, 15, tone(look.trim, -0.5));
+    for (let j = 0; j < 13; j++) for (let i = 0; i < sw; i++) {
+      let g = tone(gl, 0.08 - j * 0.02);
+      if (j === 5 || j === 9) g = tone(gl, -0.4); // shelves
+      if ((j === 4 || j === 8) && hash2(i, j, s) > 0.45) g = tone(C(["#e85a5a", "#5ae0a0", "#ffd25c", "#5a9aff", "#ffffff"][Math.floor(hash2(i, j + 1, s) * 5)]), -0.05);
+      if (j > 9) g = tone(gl, -0.2);
+      if ((i + 13 - j) % 17 === 0 && j < 11) g = tone(g, 0.3); // a reflection streak across the glass
+      if (j < 2) g = tone(g, -0.45); // under the awning
+      S.glow(sx + i, gy + 3 + j, g, 0.75);
+    }
+    for (let x = sx + 12; x < sx + sw - 4; x += 14) { S.vl(x, gy + 3, 13, tone(look.trim, -0.55)); S.vl(x + 1, gy + 3, 13, tone(look.trim, -0.2)); }
+    const door = sx + Math.floor(sw / 2) - 4;
+    S.rect(door - 1, gy + 4, 10, 12, tone(look.trim, -0.6)); for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) S.glow(door + i, gy + 5 + j, tone(gl, -0.2 - j * 0.02 + ((i + 11 - j) % 9 === 0 ? 0.3 : 0)), 0.6); S.put(door + 6, gy + 10, look.trim);
+    if (front.kind === "shop") { // striped awning, lit on top, scalloped hem, shadow beneath
+      const awn = look.awn[r.int(look.awn.length)];
+      for (let x = sx - 3; x < sx + sw + 3; x++) {
+        const st = Math.floor((x - sx + 3) / 4) % 2 ? awn : C("#ece0c8");
+        for (let j = 0; j < 6; j++) S.put(x, gy - 4 + j, tone(st, 0.18 - j * 0.07 - (x === sx - 3 ? 0 : 0)));
+        if ((x - sx + 3) % 4 !== 3) S.put(x, gy + 2, tone(st, -0.3)); S.dim(x, gy + 3, -0.3);
+      }
+      S.hl(sx - 3, gy - 5, sw + 6, tone(awn, -0.5));
+    } else { const col = look.sign[r.int(look.sign.length)]; for (let x = sx - 1; x < sx + sw + 1; x++) { S.glow(x, gy + 1, col); S.glow(x, gy + 16 - 1, tone(col, -0.2), 0.7); } for (let y = gy + 1; y < h; y++) { S.glow(sx - 1, y, col); S.glow(sx + sw, y, col); } }
+    if (front.sign) { // the shop's name in lit letters on a dark board
+      const { x: tx, y: ty, w: tw, col } = front.sign, sc = C(col);
+      S.rect(tx - 2, ty - 2, tw + 4, 13, C("#0d0f1a")); S.rect(tx - 1, ty - 1, tw + 2, 11, C("#181c2c")); S.hl(tx - 1, ty - 1, tw + 2, C("#2a3048")); S.shade(tx, ty + 11, tw + 4, 2, -0.35);
+      const tp = new Pix(tw, 7); text(tp, b.sign!, 3, 1, "#ffffff");
+      for (let j = 0; j < 7; j++) for (let i = 0; i < tw; i++) {
+        if (tp.data[j * tw + i] >>> 24) S.glow(tx + i, ty + 1 + j, lerp(sc, C("#ffffff"), 0.55));
+        else if ((tp.data[j * tw + i + 1] ?? 0) >>> 24 || (tp.data[j * tw + i - 1] ?? 0) >>> 24 || (tp.data[(j + 1) * tw + i] ?? 0) >>> 24 || (tp.data[(j - 1) * tw + i] ?? 0) >>> 24) S.glow(tx + i, ty + 1 + j, tone(sc, -0.25), 0.55);
+      }
+    }
+  } else if (front.kind === "garage") {
+    const gx = 6, gw = Math.min(w - 20, 40);
+    S.rect(gx - 2, gy - 1, gw + 4, 17, tone(look.wall, -0.5));
+    for (let j = 0; j < 15; j++) for (let i = 0; i < gw; i++) S.put(gx + i, gy + j, tone(C("#5a5e6a"), j % 3 === 0 ? 0.2 : j % 3 === 2 ? -0.3 : -0.05 - (j / 15) * 0.1));
+    for (let i = 0; i < gw; i++) S.put(gx + i, gy + 15, tone(C(i % 6 < 3 ? "#e8c84a" : "#1a1a22"), -0.05));
+    if (w - gw - 14 > 10) { const dx = gx + gw + 6; S.rect(dx, gy + 3, 8, 13, C("#1e2230")); S.vl(dx, gy + 3, 13, C("#3a4058")); S.hl(dx - 1, gy + 2, 10, tone(look.trim, 0.1)); }
+  } else {
+    for (const l of front.lamps) {
+      const dx = l.x - 4;
+      S.rect(dx - 1, gy + 2, 10, 14, tone(look.wall, -0.55)); S.rect(dx, gy + 3, 8, 13, C("#2a2030")); for (let j = 0; j < 13; j++) S.put(dx, gy + 3 + j, C("#3a2e40"));
+      S.rect(dx + 2, gy + 5, 4, 4, tone(C("#ffd690"), -0.3)); S.put(dx + 6, gy + 10, C("#d8c27a"));
+      S.hl(dx - 2, gy + 15, 12, tone(look.trim, 0.2)); // step
+      S.glow(l.x, l.y, C("#fff0c0")); S.glow(l.x - 1, l.y, C("#ffd690"), 0.7); S.glow(l.x + 1, l.y, C("#ffd690"), 0.7);
+    }
+    if (b.district === District.Neon || b.district === District.TrainYard) for (let x = 6; x < w - 14; x += 26) { const lx = x + 12; if (front.lamps.some((l) => Math.abs(l.x - lx) < 12)) continue; S.rect(lx, gy + 4, 9, 7, C("#1c2236")); for (let i = 0; i < 9; i += 2) S.vl(lx + i, gy + 4, 7, C("#4a4e5a")); }
+  }
+  // Paste-ups and tags at street level.
+  if (r.chance(0.4) && w > 40) {
+    const px = 4 + r.int(w - 20), py = gy + 2 + r.int(4), pc = C(r.pick(["#e8d8b0", "#c8e0f0", "#f0c8c8", "#ffe08a"]));
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 7; i++) if (!(j === 8 && i % 3 === 1) && !(i === 6 && j < 2)) S.put(px + i, py + j, tone(pc, -0.15 - (j / 9) * 0.15 + (hash2(i, j, s) > 0.8 ? -0.1 : 0)));
+    S.rect(px + 1, py + 1, 5, 3, tone(C(r.pick(["#c84a4a", "#4a4ac8", "#2a2a2a"])), -0.1)); S.hl(px + 1, py + 5, 5, C("#3a3a3a")); S.hl(px + 1, py + 6, 3, C("#3a3a3a"));
+  }
+  if (r.chance(0.4) && w > 40) {
+    const word = r.pick(["STRAY", "RAT", "NITE", "404", "MEOW", "ZZZ", "OK!"]), tw = textWidth(word), tp = new Pix(tw + 2, 7), col = C(r.pick(["#ff5cae", "#5cf0ff", "#b6ff5c", "#ffd25c", "#ff7a5c"]));
+    text(tp, word, 1, 1, "#ffffff"); const gx = 3 + r.int(Math.max(1, w - tw - 8)), gyy = gy + 4 + r.int(5);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < tw + 2; i++) { const on = tp.data[j * (tw + 2) + i] >>> 24; if (on) { S.put(gx + i, gyy + j, tone(col, j < 3 ? 0.15 : -0.05)); if (hash2(i, j, s + 61) > 0.9) for (let d = 1; d < 3; d++) S.put(gx + i, gyy + j + d, tone(col, -0.2), 0.8); } else if (tp.data[j * (tw + 2) + i + 1] >>> 24 || tp.data[j * (tw + 2) + i - 1] >>> 24 || (tp.data[(j + 1) * (tw + 2) + i] ?? 0) >>> 24) S.put(gx + i, gyy + j, C("#14111f"), 0.85); }
+  }
+  void L;
+  // Base contact shadow.
+  S.hl(0, h - 1, w, C("#0e0f18"));
+  for (const l of lamps) void l;
+  const art: Art = { img: S.p.canvas(), emit: S.lit ? S.e.canvas() : null };
+  artCache.set(b, art);
+  return art;
+}
+
+export function buildingArt(b: Building, lights?: SignLight[]): HTMLCanvasElement {
+  if (lights) lights.push(...frontLights(b));
+  return paintBuilding(b).img;
+}
+
+// --- Chunks --------------------------------------------------------------------------------------------------------
+export type ChunkArt = { base: HTMLCanvasElement; emit: HTMLCanvasElement | null };
+// Painting a chunk takes a while (every pixel is shaded), so it runs as a job the renderer advances a few
+// milliseconds per frame while you walk; a chunk needed right now is simply finished on the spot.
+export function paintChunkArt(map: CityMap, cx: number, cy: number): ChunkArt {
+  const job = chunkJob(map, cx, cy);
+  let r = job.next();
+  while (!r.done) r = job.next();
+  return r.value;
+}
+export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void, ChunkArt, void> {
+  const P = new Pix(CHUNK_PX, CHUNK_PX);
+  const tx0 = cx * CHUNK, ty0 = cy * CHUNK, seed = map.seed | 0;
+  for (let j = 0; j < CHUNK; j += 2) { shadeGround(P, map, tx0, ty0, j, j + 2); yield; }
+  // Road paint, worn and chipped.
+  const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
   const nearV = (x: number) => map.roadsV.some((r) => Math.abs(r - x) <= 2);
   const nearH = (y: number) => map.roadsH.some((r) => Math.abs(r - y) <= 2);
+  const paint = (x: number, y: number, w: number, h: number, col: RGB) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const px = x + i, py = y + j, wx = tx0 * 16 + px, wy = ty0 * 16 + py;
+      if (px < 0 || py < 0 || px >= CHUNK_PX || py >= CHUNK_PX || hash2(wx, wy, seed + 211) < 0.1 || vn(wx, wy, 7, seed + 213) < 0.16) continue;
+      const o = unpack(P.data[py * CHUNK_PX + px]), lum = (o[0] + o[1] + o[2]) / 3 / 60;
+      P.data[py * CHUNK_PX + px] = pack(tone(lerp(o, col, 0.78), (lum - 0.7) * 0.3 + (j === 0 || i === 0 ? 0.06 : 0)));
+    }
+  };
   for (let j = 0; j < CHUNK; j++)
     for (let i = 0; i < CHUNK; i++) {
       const x = tx0 + i, y = ty0 + j;
       if (tAt(x, y) !== T.Road) continue;
       const ox = i * TILE, oy = j * TILE, inV = nearV(x), inH = nearH(y);
-      if (inV && !inH && map.roadsV.includes(x) && y % 2 === 0) px(ox + 7, oy + 2, 2, 10, "#c9b26a");
-      if (inH && !inV && map.roadsH.includes(y) && x % 2 === 0) px(ox + 2, oy + 7, 10, 2, "#c9b26a");
-      if (inV && !inH && (nearH(y - 3) || nearH(y + 3))) for (let k = 1; k < 16; k += 4) px(ox + k, oy + 3, 2, 10, "#b9b8ad");
-      if (inH && !inV && (nearV(x - 3) || nearV(x + 3))) for (let k = 1; k < 16; k += 4) px(ox + 3, oy + k, 10, 2, "#b9b8ad");
+      if (inV && !inH && map.roadsV.includes(x) && y % 2 === 0) paint(ox + 7, oy + 2, 2, 10, PAINT);
+      if (inH && !inV && map.roadsH.includes(y) && x % 2 === 0) paint(ox + 2, oy + 7, 10, 2, PAINT);
+      if (inV && !inH && (nearH(y - 1) || nearH(y + 1)) && !(nearH(y - 1) && nearH(y + 1))) for (let k = 1; k < 16; k += 5) paint(ox + k, oy + 2, 3, 12, WHITE);
+      if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 1; k < 16; k += 5) paint(ox + 2, oy + k, 12, 3, WHITE);
     }
-  // Buildings intersecting this chunk.
+  const base = P.canvas();
+  const c = base.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  let emit: HTMLCanvasElement | null = null, ec: CanvasRenderingContext2D | null = null;
   const x0 = cx * CHUNK_PX, y0 = cy * CHUNK_PX;
   for (const b of map.buildings) {
     const bx = b.x * TILE - x0, by = b.y * TILE - y0;
     if (bx >= CHUNK_PX || by >= CHUNK_PX || bx + b.w * TILE <= 0 || by + b.h * TILE <= 0) continue;
-    c.drawImage(buildingArt(b), bx, by);
+    if (!artCache.has(b)) yield;
+    const art = paintBuilding(b);
+    c.drawImage(art.img, bx, by);
+    if (art.emit) {
+      if (!emit) { emit = document.createElement("canvas"); emit.width = emit.height = CHUNK_PX; ec = emit.getContext("2d")!; ec.imageSmoothingEnabled = false; }
+      ec!.drawImage(art.emit, bx, by);
+    }
   }
-  // Soft ambient-occlusion shadow at the foot of every facade.
-  c.fillStyle = "#0b0c1655";
-  for (const b of map.buildings) {
-    const bx = b.x * TILE - x0, by = (b.y + b.h) * TILE - y0;
-    if (bx >= CHUNK_PX || by >= CHUNK_PX || bx + b.w * TILE <= 0 || by + 6 <= 0) continue;
-    c.fillRect(bx, by, b.w * TILE, 4);
-    c.fillRect(bx + 2, by + 4, b.w * TILE - 2, 2);
-  }
-  return canvas;
+  return { base, emit };
 }
+export function paintChunk(map: CityMap, cx: number, cy: number): HTMLCanvasElement { return paintChunkArt(map, cx, cy).base; }
 
 export function buildingLights(map: CityMap) {
   const out: SignLight[] = [];
-  for (const b of map.buildings) {
-    const local: SignLight[] = [];
-    buildingCache.delete(b);
-    buildingArt(b, local);
-    for (const l of local) out.push({ ...l, x: l.x + b.x * TILE, y: l.y + b.y * TILE });
-  }
+  for (const b of map.buildings) for (const l of frontLights(b)) out.push({ ...l, x: l.x + b.x * TILE, y: l.y + b.y * TILE });
   return out;
 }
 
-// --- Minimap ---------------------------------------------------------------
+// --- Minimap -------------------------------------------------------------------------------------------------------
 export function paintMinimap(map: CityMap) {
   const canvas = document.createElement("canvas");
   canvas.width = MAP_W;
