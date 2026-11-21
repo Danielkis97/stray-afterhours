@@ -5,8 +5,12 @@ import type { Fx } from "./skills";
 
 export type El = Element | null;
 
+export type Affix = "swift" | "volatile" | "splitter" | "mender";
 export type Enemy = {
   id: number;
+  /** Elite trait rolled by the street (game/street): swift, volatile, splitter or mender. */
+  affix?: Affix;
+  t2?: number;
   def: EnemyDef;
   kind: EnemyKind;
   x: number; y: number;

@@ -17,7 +17,8 @@ import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { Weather, skyOf } from "../gfx/weather";
-import { clawObjects, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
+import { Ambience } from "../gfx/ambience";
+import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
@@ -152,6 +153,7 @@ export class RunView {
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private weather = new Weather("clear");
+  private amb = new Ambience();
   private t = 0;
   private fire = new FireRing();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
@@ -468,6 +470,8 @@ export class RunView {
     }
     c.globalAlpha = 1;
     streetGround(c, X, Y, run.street.list, this.t);
+    eliteMarks(c, X, Y, run.street.elites, this.t, false);
+    this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
     // Disco Ball active: a flashing dance floor under the player.
     const disco = run.skills.find((q) => q.id === "neonbeam" && q.data[0] > 0);
     if (disco) {
@@ -1052,6 +1056,8 @@ export class RunView {
       this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     streetGlow(c, X, Y, run.street.list, this.t);
+    eliteMarks(c, X, Y, run.street.elites, this.t, true);
+    if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t);
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) {

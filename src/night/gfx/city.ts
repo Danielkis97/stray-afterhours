@@ -167,7 +167,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               else if (edge < 2.6) k += VO.dx + VO.dy > 0 ? 0.11 : -0.1;
               if (sh > 0.93 && edge > 4) k -= 0.08; // a worn dip
               { const pw = vn(wx, wy, 23, seed + 57) * 0.75 + vn(wx, wy, 7, seed + 59) * 0.25; // rainwater standing in the hollows
-                if (pw > 0.74) { c = lerp(c, SKY, 0.45); k = (vn(wx, wy - 1, 23, seed + 57) * 0.75 + vn(wx, wy - 1, 7, seed + 59) * 0.25) <= 0.74 ? 0.2 : -0.06 + (edge < 1.3 ? -0.12 : 0); } }
+                if (pw > 0.79) { c = lerp(c, SKY, 0.32); k = (vn(wx, wy - 1, 23, seed + 57) * 0.75 + vn(wx, wy - 1, 7, seed + 59) * 0.25) <= 0.79 ? 0.18 : -0.04 + (edge < 1.3 ? -0.12 : 0); } }
               break;
             }
             case T.Alley:
@@ -296,10 +296,10 @@ function frontOf(b: Building): Front {
   return f;
 }
 
-export type SignLight = { x: number; y: number; color: string; r: number };
+export type SignLight = { x: number; y: number; color: string; r: number; flicker?: number };
 function frontLights(b: Building): SignLight[] {
   const f = frontOf(b), w = b.w * TILE, h = b.h * TILE, L = LOOKS[b.district] ?? LOOKS[District.Market], out: SignLight[] = [];
-  if (f.sign) out.push({ x: f.sign.x + f.sign.w / 2, y: f.sign.y + 4, color: f.sign.col, r: 44 });
+  if (f.sign) out.push({ x: f.sign.x + f.sign.w / 2, y: f.sign.y + 4, color: f.sign.col, r: 44, flicker: hash2(b.seed, 3, 1) < 0.18 ? hash2(b.seed, 4, 1) : undefined });
   if (f.kind === "shop" || f.kind === "neon") out.push({ x: w / 2, y: h - 6, color: L.glass[0], r: 42 });
   for (const l of f.lamps) out.push({ x: l.x, y: l.y + 4, color: "#ffd690", r: 26 });
   return out;
@@ -623,8 +623,8 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
       const ox = i * TILE, oy = j * TILE, inV = nearV(x), inH = nearH(y);
       if (inV && !inH && map.roadsV.includes(x) && y % 2 === 0) paint(ox + 7, oy + 2, 2, 10, PAINT);
       if (inH && !inV && map.roadsH.includes(y) && x % 2 === 0) paint(ox + 2, oy + 7, 10, 2, PAINT);
-      if (inV && !inH && (nearH(y - 1) || nearH(y + 1)) && !(nearH(y - 1) && nearH(y + 1))) for (let k = 1; k < 16; k += 5) paint(ox + k, oy + 2, 3, 12, WHITE);
-      if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 1; k < 16; k += 5) paint(ox + 2, oy + k, 12, 3, WHITE);
+      if (inV && !inH && (nearH(y - 1) || nearH(y + 1)) && !(nearH(y - 1) && nearH(y + 1))) for (let k = 2; k < 16; k += 8) paint(ox + k, oy + 2, 4, 12, WHITE);
+      if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 2; k < 16; k += 8) paint(ox + 2, oy + k, 12, 4, WHITE);
     }
   const base = P.canvas();
   const c = base.getContext("2d")!;

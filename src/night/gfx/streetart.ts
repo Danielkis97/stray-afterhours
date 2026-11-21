@@ -4,7 +4,8 @@
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
-import { CLAW_COST, DEALS, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
+import { AFFIX, CLAW_COST, DEALS, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
+import type { Enemy } from "../game/types";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -113,6 +114,10 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
       for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; if (!on && i % 4 === 3) continue; c.fillRect(X(h.x + Math.cos(a) * h.r) - 1, Y(h.y + Math.sin(a) * h.r * 0.8) - 1, 3, 2); }
       if (on) { c.fillStyle = "#ffd25c"; c.globalAlpha = 1; for (let i = 0; i < Math.round(64 * k); i++) { const a = -Math.PI / 2 + (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * (h.r + 3)), Y(h.y + Math.sin(a) * (h.r + 3) * 0.8), 1, 1); } }
       c.globalAlpha = 0.5; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc"; c.fillRect(X(h.x) - 6, Y(h.y), 12, 1); c.fillRect(X(h.x), Y(h.y) - 4, 1, 9);
+    } else if (h.kind === "boom") {
+      const k = Math.min(1, h.t / 0.85); c.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t * 20)); c.strokeStyle = "#ff5a3a"; c.lineWidth = 1;
+      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * k, h.r * 0.62 * k, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r, h.r * 0.62, 0, 0, Math.PI * 2); c.stroke();
     } else if (h.kind === "drop" && !h.landed) {
       const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05060c"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, 0, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); c.fillStyle = "#ff4a3a"; c.fillRect(X(h.x) - 1, Y(h.y) - 1, 2, 2);
@@ -173,6 +178,23 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
         const left = Math.max(0, Math.ceil(6 - h.t));
         if (left > 0) ctxText(c, String(left), X(h.x) - 2, Y(h.y) - 22, left <= 2 ? "#ff5a3a" : "#c8ff8a", 2);
       });
+    }
+  }
+}
+
+// Elite traits: an aura on the ground and the trait's name over the head, so you know what you are dealing with.
+export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean) {
+  for (const e of elites) {
+    if (e.dead || !e.affix) continue;
+    const a = AFFIX[e.affix];
+    if (!after) {
+      c.globalAlpha = 0.35 + 0.2 * Math.sin(t * 5 + e.id); c.fillStyle = a.color;
+      const n = 20, rr = e.r + 5;
+      for (let i = 0; i < n; i++) { const ang = (i / n) * Math.PI * 2 + (e.affix === "swift" ? t * 4 : t * 0.8); if (e.affix === "splitter" && i % 2) continue; c.fillRect(X(e.x + Math.cos(ang) * rr), Y(e.y + Math.sin(ang) * rr * 0.55), 1, 1); }
+      c.globalAlpha = 1;
+    } else {
+      c.globalCompositeOperation = "source-over";
+      ctxText(c, a.name, X(e.x) - a.name.length * 2 + 1, Y(e.y) - 37, "#16121f"); ctxText(c, a.name, X(e.x) - a.name.length * 2, Y(e.y) - 38, a.color);
     }
   }
 }

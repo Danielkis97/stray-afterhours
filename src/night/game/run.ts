@@ -1,5 +1,6 @@
 import { Rng } from "../core/rng";
 import { StreetLife } from "./street";
+import { skyOf } from "../gfx/weather";
 import type { Sound } from "../core/audio";
 import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
@@ -276,6 +277,9 @@ export class Run {
     const old = this.stats?.maxHp ?? 0;
     const elemental = {} as Record<Element, number>;
     for (const el of ELEMENTS) elemental[el] = this.gearStat("elemental", el) + (el === "fire" ? (m.fire ?? 0) + a("coldblood", -0.4, 0) : 0);
+    // The night's weather plays along (gfx/weather): rain makes volt hit harder, mist hides you (crits), a clear sky pays more XP.
+    const sky = skyOf(this.seed);
+    if (sky === "rain") elemental.volt += 0.25;
     this.stats = {
       maxHp: Math.max(10, Math.round((this.cls.hp + p("nine") * 20 + this.gearStat("maxhp") + this.bless.hp - a("secondwind", 25, 0)) * (1 + this.perm.hp) * a("glass", 0.55))),
       speed: 92 * this.cls.speed * (1 + p("sneakers") * 0.08 + this.gearStat("speed") + this.bless.speed + this.perm.speed) * a("static", 0.88),
@@ -286,10 +290,10 @@ export class Run {
       luck: p("luck") * 0.1 + this.gearStat("luck") + this.bless.luck + (m.luck ?? 0),
       armor: p("armor") + this.gearStat("armor") + (m.armor ?? 0) + this.bless.armor,
       regen: this.cls.mods.noRegen || this.has("vampire") ? 0 : p("regen") * 0.4 + this.gearStat("regen"),
-      crit: 0.05 + this.gearStat("crit") + (m.crit ?? 0) + p("luck") * 0.02 + a("lucky", 0.2, 0),
+      crit: 0.05 + this.gearStat("crit") + (m.crit ?? 0) + p("luck") * 0.02 + a("lucky", 0.2, 0) + (sky === "mist" ? 0.05 : 0),
       multi: p("multi") + this.bless.multi,
       duration: 1 + p("duration") * 0.12,
-      xp: (1 + p("greed") * 0.12 + this.gearStat("xp") + (m.xp ?? 0)) * a("rushhour", 1.5),
+      xp: (1 + p("greed") * 0.12 + this.gearStat("xp") + (m.xp ?? 0)) * a("rushhour", 1.5) * (sky === "clear" ? 1.1 : 1),
       dashCd: 2.2 * (1 + (m.dashCd ?? 0)) * (1 - (this.skill("horncharge")?.level ?? 0) * 0.06),
       knock: 1 + (m.knock ?? 0),
       elemental,

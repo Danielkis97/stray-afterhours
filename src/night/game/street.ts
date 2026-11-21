@@ -15,10 +15,11 @@
 import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type Prop } from "../world/map";
 import type { Run } from "./run";
-import type { Enemy } from "./types";
+import type { Affix, Enemy } from "./types";
+import { skyOf } from "../gfx/weather";
 import { ENEMIES, type EnemyKind } from "../data/content";
 
-export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" | "blackout" | "bounty" | "fight" | "dealer";
+export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" | "blackout" | "bounty" | "fight" | "dealer" | "boom";
 export type Happening = {
   id: number; kind: StreetKind; x: number; y: number; t: number; life: number; r: number; tick: number;
   landed?: boolean; zaps: { x: number; y: number; tx: number; ty: number; t: number }[];
@@ -40,6 +41,14 @@ const NAMES: Record<StreetKind, string> = {
   bounty: "WANTED · A BOUNTY IS IN TOWN · 40 SECONDS",
   fight: "STREET FIGHT · STEP IN THE RING AND HOLD IT",
   dealer: "A DEALER IN THE ALLEY · WALK UP TO TAKE THE DEAL",
+  boom: "",
+};
+// Elite traits (Diablo / Risk of Rain elites): every elite rolls one, shown by its aura and name.
+export const AFFIX: Record<Affix, { name: string; color: string }> = {
+  swift: { name: "SWIFT", color: "#5af0ff" },
+  volatile: { name: "VOLATILE", color: "#ff7a3a" },
+  splitter: { name: "SPLITTER", color: "#c84aff" },
+  mender: { name: "MENDER", color: "#7aff6a" },
 };
 // Back-alley deals: what you get and what it costs, as shrine blessings (Run.bless) so they last the whole run.
 export const DEALS: { name: string; give: Partial<Run["bless"]>; take: Partial<Run["bless"]> }[] = [
@@ -66,6 +75,7 @@ export class StreetLife {
   private lamps: Prop[];
   private used = new Set<Prop>();
   private hunts: { e: Enemy; chest: number; caps: number; text: string }[] = [];
+  elites: Enemy[] = [];
   constructor(run: Run) {
     this.rng = new Rng(((run.seed | 0) ^ 0x5f3759df) >>> 0);
     this.nextT = 34 + this.rng.range(0, 16);
@@ -139,7 +149,9 @@ export class StreetLife {
     return true;
   }
 
+  private told = false;
   step(run: Run, dt: number) {
+    if (!this.told && run.time > 2.5) { this.told = true; const sky = skyOf(run.seed); run.onEvent("toast", sky === "rain" ? "RAIN TONIGHT · VOLT HITS 25% HARDER" : sky === "mist" ? "MIST TONIGHT · +5% CRIT, THEY CAN'T SEE YOU COMING" : "CLEAR SKY TONIGHT · +10% XP"); }
     if (this.blackout > 0) this.blackout -= dt;
     // The next happening: never while a boss holds you in its ring.
     if (run.time >= this.nextT) {
@@ -254,6 +266,10 @@ export class StreetLife {
           }
           break;
         }
+        case "boom": { // a volatile elite's last word: a ring that flashes, then a blast that hurts you too
+          if (h.t >= 0.85 && h.tick > -100) { h.tick = -1000; run.explodeFx(h.x, h.y, h.r, "fire", true); if (Math.hypot(run.px - h.x, run.py - h.y) < h.r + 6) run.hurtPlayer(12, { x: h.x, y: h.y }); run.shake = Math.max(run.shake, 0.4); }
+          break;
+        }
         case "dealer": {
           if (!h.done && Math.hypot(run.px - h.x, run.py - h.y) < 16) {
             h.done = true; h.life = h.t + 1.2;
@@ -269,6 +285,7 @@ export class StreetLife {
       }
     }
     this.list = this.list.filter((h) => h.t < h.life);
+    this.affixes(run, dt);
     // Marked enemies (bounties, mimics) pay out when they fall.
     for (const q of this.hunts) if (q.e.dead && q.e.hp <= 0) {
       for (let i = 0; i < q.chest; i++) run.drop("chest", q.e.x + i * 10, q.e.y, 0);
@@ -319,6 +336,28 @@ export class StreetLife {
       run.burst(v.x, v.y - 16, "#9fe3ff", 8, 50, "spark");
       break;
     }
+  }
+  // Elites roll a trait when they arrive and act on it while they live and when they fall.
+  private affixes(run: Run, dt: number) {
+    for (const e of run.enemies) {
+      if (!e.elite || e.affix || e.def.boss || e.def.structure || e.dead) continue;
+      e.affix = run.wave < 1 ? "swift" : this.rng.pick<Affix>(["swift", "volatile", "splitter", "mender"]);
+      this.elites.push(e);
+    }
+    for (const e of this.elites) {
+      if (!e.dead) {
+        if (e.affix === "swift") e.buff = Math.max(e.buff, 0.2);
+        else if (e.affix === "mender") {
+          e.t2 = (e.t2 ?? 0) - dt;
+          if (e.t2 <= 0) { e.t2 = 2.2; run.eachEnemyNear(e.x, e.y, 80, (o) => { if (o !== e && !o.dead && !o.def.boss && Math.hypot(o.x - e.x, o.y - e.y) < 80) o.hp = Math.min(o.max, o.hp + o.max * 0.08); }); run.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#7aff6a", size: 30, kind: "ring" }); }
+        }
+        continue;
+      }
+      if (e.hp > 0) continue; // escaped (a bounty), not killed
+      if (e.affix === "volatile") { this.list.push({ id: this.id++, kind: "boom", x: e.x, y: e.y, t: 0, life: 1, r: 46, tick: 0, zaps: [] }); }
+      else if (e.affix === "splitter") for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; run.addEnemy(e.kind, e.x + Math.cos(a) * 12, e.y + Math.sin(a) * 12, {}); }
+    }
+    this.elites = this.elites.filter((e) => !e.dead);
   }
   isUsed(p: Prop) { return this.used.has(p); }
 }

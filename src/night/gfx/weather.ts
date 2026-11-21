@@ -87,7 +87,7 @@ export class Weather {
     }
     if (this.sky !== "clear" && !lowFx) {
       const m = mist(), ox = Math.round(((-(r.ox * 0.6 + t * 7) % 256) + 256) % 256) - 256, oy = Math.round(((-(r.oy * 0.6 + t * 2) % 256) + 256) % 256) - 256;
-      c.globalCompositeOperation = "screen"; c.globalAlpha = this.sky === "mist" ? 0.42 : 0.24;
+      c.globalCompositeOperation = "screen"; c.globalAlpha = this.sky === "mist" ? 0.32 : 0.2;
       for (let y = oy; y < H; y += 256) for (let x = ox; x < W; x += 256) c.drawImage(m, x, y);
       c.globalCompositeOperation = "source-over";
     }

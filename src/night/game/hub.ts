@@ -4,6 +4,7 @@ import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
 import { Weather } from "../gfx/weather";
+import { Ambience } from "../gfx/ambience";
 import { avatarAtlas, AV_FOOT, AV_W, type Appearance, type View } from "../gfx/avatar";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { CLASSES, type ClassId } from "../data/content";
@@ -46,6 +47,7 @@ export class Hub {
   moving = false;
   t = 0;
   private weather = new Weather("rain");
+  private amb = new Ambience();
   near: Station | null = null;
   arrival = 0;
   // Set by the app: which species can be played, and which one is selected.
@@ -389,6 +391,7 @@ export class Hub {
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
     this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
+    this.amb.glow(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
     // Swirl inside the portal, drawn after lighting so it glows.
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < 3; i++) {
