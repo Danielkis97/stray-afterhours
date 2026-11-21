@@ -359,6 +359,48 @@ export function streetProp(p: Prop): LitSprite | null {
         g.lights.push({ x: 0, y: -20, z: 8, c: "#ffd27a", p: 0.6, r: 20 });
       }, [20, 3]);
     }
+    case "gate": {
+      // The sealed gates: stairs, two cracked pillars with guardian heads (a cat and a dog), an arch of heavy stones with
+      // a glowing paw keystone and banners. The opening (x -26..26, y -80..-8) stays dark: the hub runs its energy veil
+      // inside it and hangs the chains and padlock (variant + 10) over it.
+      const glow = v % 10 === 1 ? "#ff5a3a" : "#8a4aff", glowL = v % 10 === 1 ? "#ffc08a" : "#d8b8ff", cloth = v % 10 === 1 ? "#7a1a1a" : "#3a1a6a";
+      if (v >= 10) return lit(56, 84, 28, 2, (g) => {
+        const iron = g.mat(ramp("#6a6a82", "#0a0a14", "#e8e8ff", 0.8, 0.6), 5), gold = g.mat(ramp("#e0b040", "#1a1008", "#fff4c0", 0.8, 0.6), 6);
+        for (let k = 0; k < 4; k++) for (const dir of [1, -1]) {
+          g.begin(1 + k * 0.1 + (dir > 0 ? 0.05 : 0));
+          for (let i = 0; i <= 13; i++) { const t = i / 13, x = dir * (-25 + t * 50), y = 6 + k * 17 + t * 8 + Math.sin(t * Math.PI) * 3; g.blob(x, y, i % 2 ? 2.2 : 1.6, i % 2 ? 1.4 : 2, iron, 0, 0.8); }
+        }
+        g.begin(3); g.slab([[-8, 34], [8, 34], [8, 48], [-8, 48]], gold, 1.5); g.limb(-5, 34, -5, 27, 1.1, 1.1, gold); g.limb(5, 34, 5, 27, 1.1, 1.1, gold); g.limb(-5, 26, 5, 26, 1.1, 1.1, gold);
+        g.stamp(-3, 38, [".x.x.", "x...x", ".xxx.", ".xxx."], { x: { tone: -0.6 } });
+      }, null);
+      return lit(116, 132, 58, 126, (g) => {
+        const st = g.mat(ramp("#4a4258", "#0a0812", "#d8d0f0", 0.82, 0.45)), st2 = g.mat(ramp("#3e3a4c", "#08060e", "#c8c0e0", 0.82, 0.42)), dark = g.mat(ramp("#0a0812", "#000000", "#1a1426", 0.4, 0.3)), ban = g.mat(ramp(cloth, "#0a0410", "#ffd8e0", 0.82, 0.45)), gold = g.mat(ramp("#c8a04a"), 5);
+        // Stairs.
+        for (let s = 0; s < 3; s++) { g.begin(0.5 + s * 0.1); g.slab([[-44 - s * 4, -4 - s * 3 + s * 3], [44 + s * 4, -4 - s * 3 + s * 3], [44 + s * 4, -10 + s * 3], [-44 - s * 4, -10 + s * 3]], s % 2 ? st2 : st, 1.2); }
+        // The dark opening.
+        g.begin(0.8); g.slab([[-26, -8], [26, -8], [26, -80], [-26, -80]], dark, 0.5);
+        // Pillars with carved bands and glowing cracks.
+        for (const x of [-38, 38]) {
+          g.begin(2); g.slab([[x - 11, -12], [x + 11, -12], [x + 11, -96], [x - 11, -96]], st, 2.5);
+          for (let y = -24; y > -96; y -= 16) g.line(x - 10, y, x + 10, y, { tone: -0.3 });
+          for (let y = -20; y > -96; y -= 16) g.line(x - 10, y, x + 10, y, { tone: 0.12 });
+          g.line(x - 2, -70, x + 2, -58, em(glow)); g.line(x + 2, -58, x - 1, -46, em(glow)); g.px(x, -64, em(glowL)); g.line(x - 4, -36, x + 1, -26, em(glow));
+          g.begin(2.5); g.slab([[x - 14, -96], [x + 14, -96], [x + 14, -102], [x - 14, -102]], st2, 1.5); g.slab([[x - 13, -12], [x + 13, -12], [x + 13, -17], [x - 13, -17]], st2, 1.5);
+        }
+        // Guardian heads: a cat on the left, a dog on the right, eyes lit.
+        g.begin(3); g.blob(-38, -110, 8, 7, st); g.slab([[-45, -112], [-43, -122], [-38, -114]], st, 1); g.slab([[-38, -114], [-33, -122], [-31, -112]], st, 1); g.blob(-38, -106, 3.4, 2.2, st2);
+        g.px(-41, -111, em(glow)); g.px(-40, -111, em(glowL)); g.px(-36, -111, em(glowL)); g.px(-35, -111, em(glow));
+        g.blob(38, -110, 8, 7, st); g.blob(30, -108, 3, 6, st2); g.blob(46, -108, 3, 6, st2); g.blob(38, -105, 4, 3, st2); g.px(38, -107, { tone: -0.5 });
+        g.px(35, -111, em(glow)); g.px(36, -111, em(glowL)); g.px(40, -111, em(glowL)); g.px(41, -111, em(glow));
+        // The arch and its keystone.
+        for (let i = 0; i <= 14; i++) { const a = Math.PI + (i / 14) * Math.PI, x = Math.cos(a) * 31, y = -80 + Math.sin(a) * 22; g.begin(3.2 + (i % 2) * 0.1); g.blob(x, y, 5, 4.6, i % 2 ? st : st2, a, 0.6); }
+        g.begin(4); g.slab([[-8, -96], [8, -96], [7, -112], [-7, -112]], st, 1.5);
+        g.disc(0, -104, 2.6, em(glow)); g.px(0, -104, em(glowL)); for (const [x, y] of [[-4, -108], [-1.5, -110], [1.5, -110], [4, -108]]) g.disc(x, y, 0.9, em(glow));
+        // Banners on the inside of the arch.
+        for (const x of [-20, 20]) { g.begin(4.2); g.slab([[x - 4, -80], [x + 4, -80], [x + 4, -54], [x, -50], [x - 4, -54]], ban, 1); g.line(x, -74, x, -60, em(glow)); g.line(x - 3, -68, x + 3, -68, em(glow)); g.line(x - 4, -80, x + 4, -80, { mat: gold }); }
+        g.lights.push({ x: 0, y: -104, z: 10, c: glow, p: 1, r: 36 }); g.lights.push({ x: -38, y: -60, z: 8, c: glow, p: 0.6, r: 22 }); g.lights.push({ x: 38, y: -60, z: 8, c: glow, p: 0.6, r: 22 });
+      }, [56, 5]);
+    }
     default: return null;
   }
 }

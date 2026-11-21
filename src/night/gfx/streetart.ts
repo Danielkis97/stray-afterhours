@@ -4,7 +4,7 @@
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
-import type { Happening } from "../game/street";
+import { CLAW_COST, DEALS, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -55,6 +55,45 @@ const atm = () => lit("atm", 22, 34, 11, 30, (g) => {
   g.rect(-5, -10, 8, 1, em("#ffd25c")); g.line(-6, -26, 4, -14, { tone: 0.3 });
 });
 
+// Lucky Claw: a glass cabinet full of plush toys under a neon marquee, the claw hanging inside.
+const claw = (lit2: boolean) => lit("claw" + lit2, 26, 44, 13, 40, (g) => {
+  const body = g.mat(ramp("#c83a8a", "#1a0a1a", "#ffe0f0", 0.82, 0.5), 3), glass = g.mat(ramp("#3a4a6a", "#0a0e1a", "#d8f0ff", 0.85, 0.7), 6), dk = g.mat(ramp("#22242e")), steel = g.mat(ramp("#b8c0cc"), 5);
+  g.begin(1); g.slab([[-10, 0], [10, 0], [10, -14], [-10, -14]], body, 1.5);
+  g.slab([[-4, -3], [4, -3], [4, -7], [-4, -7]], dk, 0.6);
+  g.begin(1.2); g.slab([[-10, -14], [10, -14], [10, -32], [-10, -32]], glass, 1);
+  for (let i = 0; i < 7; i++) g.blob(-7 + i * 2.4, -16 - (i % 2) * 2, 1.8, 1.6, g.mat(ramp(["#ff8ac8", "#8ad8ff", "#ffe08a", "#8ae08a", "#c8a0ff"][i % 5])));
+  g.line(1, -32, 1, -24, { make: true, mat: steel }); g.line(-1, -23, 3, -23, { make: true, mat: steel }); g.px(-1, -22, { make: true, mat: steel }); g.px(3, -22, { make: true, mat: steel });
+  g.line(-8, -18, 6, -30, { tone: 0.35 });
+  g.begin(2); g.slab([[-11, -32], [11, -32], [11, -38], [-11, -38]], body, 1.2);
+  g.rect(-9, -37, 18, 4, em(lit2 ? "#ffe08a" : "#ff4fd8"));
+  for (let i = -8; i < 9; i += 2) g.px(i, -35, em("#ffffff"));
+  for (let i = -9; i < 10; i += 3) g.px(i, -39, em(i % 2 ? "#ff4fd8" : "#5af0ff"));
+  g.lights.push({ x: 0, y: -24, z: 8, c: "#ff8ac8", p: 0.7, r: 20 });
+});
+// The back-alley dealer: a hooded figure in a long coat, eyes lit, an open case of glowing goods.
+const dealer = () => lit("dealer", 26, 40, 13, 36, (g) => {
+  const coat = g.mat(ramp("#3a2e48", "#08060e", "#d0c0ff", 0.85, 0.45)), hood = g.mat(ramp("#2a2236")), skin = g.mat(ramp("#6a5a7a")), box = g.mat(ramp("#5a3a2a"), 3);
+  g.begin(1); g.slab([[-6, 0], [6, 0], [5, -18], [-5, -18]], coat, 2); g.line(0, -2, 0, -16, { tone: -0.3 });
+  g.begin(2); g.blob(0, -22, 5.5, 5.5, hood); g.blob(0, -21, 3.4, 3, skin, 0, 0.5); g.px(-1, -22, em("#c84aff")); g.px(2, -22, em("#c84aff"));
+  g.begin(3); g.limb(-4, -15, 4, -10, 1.6, 1.4, coat); g.slab([[1, -11], [12, -11], [12, -7], [1, -7]], box, 1);
+  for (let i = 0; i < 4; i++) g.px(3 + i * 2.5, -12, em(["#c84aff", "#5af0ff", "#ffd25c", "#ff4fd8"][i]));
+  g.lights.push({ x: 6, y: -12, z: 8, c: "#c84aff", p: 0.7, r: 14 });
+});
+export function clawObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, claws: Claw[], px: number, py: number, caps: number, t: number, wave = 0) {
+  for (const k of claws) {
+    if (Math.abs(k.x - px) > 300 || Math.abs(k.y - py) > 220) continue;
+    const s = claw(k.flash > 0 && Math.floor(t * 12) % 2 === 0);
+    push(k.y, () => {
+      c.drawImage(s.img, X(k.x - s.ax), Y(k.y - s.ay));
+      const near = Math.hypot(px - k.x, py - k.y) < 50;
+      if (k.tries >= 5) { if (near) ctxText(c, "EMPTY", X(k.x) - 10, Y(k.y) - 50, "#8a8aa0"); return; }
+      if (near) { const cost = CLAW_COST(k, wave), txt = cost + " CAPS"; ctxText(c, txt, X(k.x) - txt.length * 2, Y(k.y) - 50, caps >= cost ? "#ffd25c" : "#ff6a6a"); }
+      if (k.ch > 0) { c.fillStyle = "#16121f"; c.fillRect(X(k.x) - 9, Y(k.y) + 4, 18, 3); c.fillStyle = "#ffd25c"; c.fillRect(X(k.x) - 8, Y(k.y) + 5, Math.round(16 * Math.min(1, k.ch)), 1); }
+      if (k.flash > 0) ctxText(c, k.last === "win" ? "WIN!" : "NOPE", X(k.x) - 8, Y(k.y) - 58 - Math.round((1 - k.flash) * 8), k.last === "win" ? "#8aff8a" : "#ff6a6a");
+    });
+  }
+}
+
 // Ground marks under the happenings: the gas cloud's edge, the truck's warm circle, the geyser's wet ring.
 export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
   for (const h of list) {
@@ -67,6 +106,13 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
       c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
     } else if (h.kind === "geyser") {
       c.globalAlpha = 0.3; c.fillStyle = "#5ab0ff"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 2), h.r * Math.min(1, h.t * 2), h.r * 0.55 * Math.min(1, h.t * 2), 0, 0, Math.PI * 2); c.fill();
+    } else if (h.kind === "fight") {
+      // A chalk ring; red and pulsing once the fight is on, the clock running round its rim.
+      const on = !!h.on, k = on ? Math.min(1, h.t / FIGHT_SECONDS) : 0;
+      c.globalAlpha = on ? 0.75 + 0.25 * Math.sin(t * 8) : 0.55; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc";
+      for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; if (!on && i % 4 === 3) continue; c.fillRect(X(h.x + Math.cos(a) * h.r) - 1, Y(h.y + Math.sin(a) * h.r * 0.8) - 1, 3, 2); }
+      if (on) { c.fillStyle = "#ffd25c"; c.globalAlpha = 1; for (let i = 0; i < Math.round(64 * k); i++) { const a = -Math.PI / 2 + (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * (h.r + 3)), Y(h.y + Math.sin(a) * (h.r + 3) * 0.8), 1, 1); } }
+      c.globalAlpha = 0.5; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc"; c.fillRect(X(h.x) - 6, Y(h.y), 12, 1); c.fillRect(X(h.x), Y(h.y) - 4, 1, 9);
     } else if (h.kind === "drop" && !h.landed) {
       const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05060c"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, 0, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); c.fillStyle = "#ff4a3a"; c.fillRect(X(h.x) - 1, Y(h.y) - 1, 2, 2);
@@ -103,6 +149,23 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
         for (let i = 0; i < 10; i++) { const q = (t * 1.5 + i / 10) % 1, a = i * 2.4; c.globalAlpha = 0.7 * (1 - q); c.fillRect(X(h.x + Math.cos(a) * q * 26), Y(h.y - 10 - hgt + q * q * (hgt + 10) + Math.sin(a) * q * 8), 1, 2); }
         c.globalAlpha = 1;
       });
+    } else if (h.kind === "dealer") {
+      const s = dealer(), fade = Math.min(1, h.t * 2, (h.life - h.t) * 2);
+      push(h.y, () => {
+        c.globalAlpha = fade; c.drawImage(s.img, X(h.x - s.ax), Y(h.y - s.ay)); c.globalAlpha = 1;
+        if (!h.done) { const txt = DEALS[h.deal ?? 0].name; ctxText(c, txt, X(h.x) - txt.length * 2 + 1, Y(h.y) - 45, "#16121f"); ctxText(c, txt, X(h.x) - txt.length * 2, Y(h.y) - 46, "#d8a8ff"); }
+      });
+    } else if (h.kind === "bounty" && h.target && !h.target.dead) {
+      const e = h.target, left = Math.max(0, Math.ceil(h.life - h.t));
+      push(e.y + 0.5, () => {
+        const bx = X(e.x), by = Y(e.y) - 44 - Math.round(Math.sin(t * 5) * 1.5);
+        c.fillStyle = "#16121f"; c.fillRect(bx - 15, by - 2, 30, 9); c.fillStyle = "#c83a3a"; c.fillRect(bx - 14, by - 1, 28, 7);
+        ctxText(c, "WANTED", bx - 12, by, "#ffe8c8");
+        ctxText(c, left + "S", bx - (left > 9 ? 5 : 3), by + 9, left <= 10 ? "#ff6a6a" : "#ffd25c");
+      });
+    } else if (h.kind === "fight" && h.on && !h.done) {
+      const left = Math.max(0, Math.ceil(FIGHT_SECONDS - h.t));
+      push(h.y - 60, () => ctxText(c, String(left), X(h.x) - (left > 9 ? 4 : 2), Y(h.y) - h.r * 0.8 - 12, "#ffd25c", 2));
     } else if (h.kind === "gas") {
       push(h.y, () => {
         for (let i = 0; i < 14; i++) { const q = (t * 0.35 + i / 14) % 1, a = i * 2.39; c.globalAlpha = 0.28 * Math.sin(q * Math.PI); c.fillStyle = i % 2 ? "#8ad05a" : "#b8f07a"; const s = 4 + Math.round(q * 8); c.fillRect(X(h.x + Math.cos(a) * h.r * 0.6 * q) - s / 2, Y(h.y + Math.sin(a) * h.r * 0.35 * q - q * 14) - s / 2, s, s); }
@@ -118,6 +181,11 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
 export function streetGlow(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
   c.globalCompositeOperation = "lighter";
   for (const h of list) {
+    if (h.kind === "fight") { // the ring glows through the night, brighter once the fight is on
+      c.fillStyle = h.on ? "#ff5a4a" : "#c8c4bc"; c.globalAlpha = h.on ? 0.55 + 0.25 * Math.sin(t * 8) : 0.3;
+      for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * h.r) - 1, Y(h.y + Math.sin(a) * h.r * 0.8) - 1, 2, 2); }
+      continue;
+    }
     if (h.kind !== "surge") continue;
     const sx = X(h.x + 7), sy = Y(h.y - 42);
     for (let i = 0; i < 4; i++) { const a = t * 17 + i * 1.7; c.globalAlpha = 0.8; c.fillStyle = i % 2 ? "#ffffff" : "#8ad8ff"; c.fillRect(sx + Math.round(Math.cos(a) * 4), sy + Math.round(Math.sin(a * 1.3) * 3), 1, 1); }
@@ -137,6 +205,9 @@ export function streetLights(out: { x: number; y: number; r: number; color: stri
     else if (h.kind === "truck") out.push({ x: h.x, y: h.y - 14, r: 80, color: "#ffcf80", a: 0.9 });
     else if (h.kind === "drop" && h.landed) out.push({ x: h.x, y: h.y - 8, r: 60, color: "#ff5a4a", a: 0.6 + 0.3 * Math.sin(t * 9) });
     else if (h.kind === "gas") out.push({ x: h.x, y: h.y, r: h.r * 1.4, color: h.t > 4.5 ? "#ff7a3a" : "#8aff5a", a: 0.45 });
+    else if (h.kind === "dealer") out.push({ x: h.x, y: h.y - 14, r: 50, color: "#c84aff", a: 0.7 });
+    else if (h.kind === "fight") out.push({ x: h.x, y: h.y, r: h.r * 1.6, color: h.on ? "#ff5a4a" : "#e8e4dc", a: h.on ? 0.5 + 0.2 * Math.sin(t * 8) : 0.3 });
+    else if (h.kind === "bounty" && h.target) out.push({ x: h.target.x, y: h.target.y - 12, r: 50, color: "#ff4a4a", a: 0.6 });
     else if (h.kind === "atm") out.push({ x: h.x, y: h.y - 16, r: 50, color: "#5af0a0", a: h.t < 3 ? 0.5 + 0.5 * Math.abs(Math.sin(t * 30)) : 0.6 });
   }
 }

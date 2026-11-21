@@ -24,26 +24,32 @@ const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // Ordered dithering: smooth light falls into hard pixel steps with a Bayer pattern between them.
 const dq = (k: number, x: number, y: number, step = 0.06) => Math.floor(k / step + (B4[((y & 3) << 2) | (x & 3)] + 0.5) / 16) * step;
 const cl = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+// Shade and pack in one go, without building intermediate arrays (the ground runs this a quarter million times).
+const tpack = (c: RGB, k: number) => { const t = k < 0 ? Math.min(1, -k) : Math.min(1, k), T2 = k < 0 ? SHADE : LIGHT; return ((255 << 24) | (cl(c[2] + (T2[2] - c[2]) * t) << 16) | (cl(c[1] + (T2[1] - c[1]) * t) << 8) | cl(c[0] + (T2[0] - c[0]) * t)) >>> 0; };
 const pack = (c: RGB, a = 255) => ((a << 24) | (cl(c[2]) << 16) | (cl(c[1]) << 8) | cl(c[0])) >>> 0;
 const unpack = (v: number): RGB => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
 
+// Value noise from a 256 x 256 lattice of random values (a table lookup instead of a hash per corner: painting a chunk
+// shades a quarter of a million pixels with several octaves each). The seed shifts where in the lattice we read.
+const LAT = (() => { const t = new Float32Array(65536); for (let i = 0; i < 65536; i++) t[i] = hash2(i & 255, i >> 8, 9173); return t; })();
 function vn(x: number, y: number, s: number, seed: number) {
   const fx0 = x / s, fy0 = y / s, gx = Math.floor(fx0), gy = Math.floor(fy0), fx = fx0 - gx, fy = fy0 - gy;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = hash2(gx, gy, seed), b = hash2(gx + 1, gy, seed), c = hash2(gx, gy + 1, seed), d = hash2(gx + 1, gy + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  const ox = gx + ((seed * 37) | 0), oy = gy + ((seed * 59) | 0), r0 = (oy & 255) << 8, r1 = ((oy + 1) & 255) << 8, c0 = ox & 255, c1 = (ox + 1) & 255;
+  const A = LAT[r0 | c0], B = LAT[r0 | c1], Cc = LAT[r1 | c0], D = LAT[r1 | c1];
+  return A + (B - A) * u + (Cc - A) * v + (A - B - Cc + D) * u * v;
 }
 // Voronoi cells: the nearest and second-nearest jittered point, the cell's id and which way its centre lies.
 const VO = { id: 0, d1: 0, d2: 0, dx: 0, dy: 0 };
 function vor(x: number, y: number, s: number, seed: number) {
-  const gx = Math.floor(x / s), gy = Math.floor(y / s);
-  let d1 = 1e9, d2 = 1e9;
+  const gx = Math.floor(x / s), gy = Math.floor(y / s), o = (seed * 37) | 0;
+  let d1 = 1e9, d2 = 1e9, bi = 0, bx = 0, by = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const cx = gx + i, cy = gy + j, px = (cx + 0.15 + hash2(cx, cy, seed) * 0.7) * s, py = (cy + 0.15 + hash2(cx, cy, seed + 1) * 0.7) * s;
-    const d = Math.hypot(px - x, py - y);
-    if (d < d1) { d2 = d1; d1 = d; VO.id = hash2(cx, cy, seed + 2); VO.dx = px - x; VO.dy = py - y; } else if (d < d2) d2 = d;
+    const cx = gx + i, cy = gy + j, k = (((cy + o) & 255) << 8) | ((cx + o) & 255);
+    const px = (cx + 0.15 + LAT[k] * 0.7) * s, py = (cy + 0.15 + LAT[k ^ 0x5a5a] * 0.7) * s, dx = px - x, dy = py - y, d = dx * dx + dy * dy;
+    if (d < d1) { d2 = d1; d1 = d; bi = k; bx = dx; by = dy; } else if (d < d2) d2 = d;
   }
-  VO.d1 = d1; VO.d2 = d2;
+  VO.id = LAT[bi ^ 0x3c3c]; VO.dx = bx; VO.dy = by; VO.d1 = Math.sqrt(d1); VO.d2 = Math.sqrt(d2);
 }
 const fbm = (x: number, y: number, seed: number) => vn(x, y, 37, seed) * 0.5 + vn(x, y, 13, seed + 1) * 0.3 + vn(x, y, 5, seed + 2) * 0.2;
 
@@ -234,9 +240,13 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               break;
             }
             case T.Quay: {
-              const row = wy >> 3, off = (row & 1) * 8, ax = (wx + off) & 15, ay = wy & 7, sh = hash2((wx + off) >> 4, row, seed + 157);
-              c = QUAY; k = (sh - 0.5) * 0.16 + (h - 0.5) * 0.06 + (fbm(wx, wy, seed + 163) - 0.5) * 0.2;
-              if (ax === 0 || ay === 0) k = -0.34; else if (ax === 1 || ay === 1) k += 0.1;
+              // Big granite slabs of the harbour edge: wide and square, soft joints, salt-stained (a running bond of small
+              // blocks read as a brick wall from above).
+              const row = Math.floor(wy / 20), off = 0, ax = wx % 20, ay = wy % 20, sh = hash2(Math.floor(wx / 20), row, seed + 157);
+              c = lerp(QUAY, sh > 0.5 ? C("#5e6270") : C("#4a5060"), 0.5); k = (sh - 0.5) * 0.12 + (h - 0.5) * 0.06 + (fbm(wx, wy, seed + 163) - 0.5) * 0.24;
+              if (ax === 0 || ay === 0) k = -0.22; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 19 || ay === 19) k -= 0.07;
+              void off;
+              if (vn(wx, wy, 9, seed + 167) > 0.78) k += 0.1; // salt bloom
               if (S === T.Water && ly >= 13) { k = ly === 13 ? 0.32 : -0.4; }
               break;
             }
@@ -246,7 +256,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
           if (N === T.Building && ly < 7) k -= (7 - ly) * 0.065;
           if (Wt === T.Building && lx < 4) k -= (4 - lx) * 0.06;
           if (E === T.Building && lx > 13) k -= (lx - 13) * 0.04;
-          data[(j * 16 + ly) * W + i * 16 + lx] = pack(tone(c, dq(k, wx, wy)));
+          data[(j * 16 + ly) * W + i * 16 + lx] = tpack(c, dq(k, wx, wy));
         }
     }
 }
@@ -386,7 +396,7 @@ function paintBuilding(b: Building): Art {
     const [c, k0] = roofPixel(look.rmat, look.roof, x, y, roofH, s);
     let k = k0 + (1 - (x / w + y / roofH) / 2) * 0.08 - 0.04;
     if (!pitched) { if (y < 7) k -= (7 - y) * 0.045; if (x < 5) k -= (5 - x) * 0.04; } // the parapet's shadow
-    S.put(x, y, tone(c, dq(k, x, y)));
+    S.p.data[y * w + x] = tpack(c, dq(k, x, y));
   }
   if (!pitched) { // parapet with coping stones
     const cap = tone(look.wall, 0.1);
@@ -447,7 +457,7 @@ function paintBuilding(b: Building): Art {
     if (y - wy < 6) k -= (6 - (y - wy)) * 0.05; // under the cornice
     if (h - y < 8) k -= (8 - (h - y)) * 0.03;
     if (x < 2) k += 0.06; if (x > w - 3) k -= 0.2;
-    S.put(x, y, tone(c, dq(k, x, y)));
+    S.p.data[y * w + x] = tpack(c, dq(k, x, y));
   }
   // Grime streaks running down from the roof.
   for (let x = 2; x < w - 2; x++) if (hash2(x, 7, s + 41) > 0.9) { const len = 6 + Math.floor(hash2(x, 9, s) * wallH * 0.6); for (let j = 0; j < len; j++) S.dim(x, wy + 3 + j, -0.1 * (1 - j / len)); }

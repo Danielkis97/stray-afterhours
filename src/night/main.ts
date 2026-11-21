@@ -687,6 +687,12 @@ function drawMinimap() {
   }
   for (const p of run.pickups) if ((p.kind === "chest" || p.kind === "jackpot" || p.kind === "key") && run.isRevealed(p.x, p.y)) dot(p.x, p.y, "#7ad8ff", 2);
   for (const p of run.pickups) if (p.kind === "relic") { dot(p.x, p.y, "#ffd25c", 3); pulse(p.x, p.y, "#ffd25c"); }
+  // Street life (game/street): Lucky Claw machines once seen, and the happenings going on right now.
+  for (const k of run.street.claws) if (k.tries < 5 && run.isRevealed(k.x, k.y)) dot(k.x, k.y, "#ff8ac8", 2);
+  for (const h of run.street.list) {
+    const col = h.kind === "bounty" ? "#ff6a3a" : h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : h.kind === "drop" ? "#ff8a5a" : h.kind === "truck" ? "#ffcf80" : "";
+    if (col) { dot(h.x, h.y, col, 3); pulse(h.x, h.y, col); }
+  }
   if (run.exfil) { dot(run.exfil.x, run.exfil.y, "#5af0a0", 4); pulse(run.exfil.x, run.exfil.y, "#5af0a0"); }
   for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") { dot(e.x, e.y, e.kind === "goldrat" ? "#ffd25c" : "#ff3a3a", 4); if (e.def.boss) pulse(e.x, e.y, "#ff3a3a"); }
   // The player: a white arrow in the facing direction with a soft pulse.

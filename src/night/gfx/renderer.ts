@@ -82,11 +82,11 @@ export class Renderer {
   // Pre-paint chunks around a point so walking never hitches.
   // A few milliseconds per frame on the nearest chunk not painted yet, so walking never hitches.
   private job: { key: number; it: Generator<void, ChunkArt, void> } | null = null;
-  warm(x: number, y: number, budget = 2) {
+  warm(x: number, y: number, budget = 2, ms = 5) {
     void budget;
     if (!this.map) return;
     const t0 = performance.now();
-    while (performance.now() - t0 < 5) {
+    while (performance.now() - t0 < ms) {
       if (!this.job) {
         const cx = Math.floor(x / CHUNK_PX), cy = Math.floor(y / CHUNK_PX);
         let next = -1, nx = 0, ny = 0;

@@ -17,7 +17,7 @@ import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { Weather, skyOf } from "../gfx/weather";
-import { streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
+import { clawObjects, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR } from "../data/content";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
@@ -703,6 +703,7 @@ export class RunView {
 
     // Y-sorted world.
     const list: Drawable[] = [];
+    const lightsLate: LightSrc[] = [];
     const propGlow: [HTMLCanvasElement, number, number][] = [];
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
@@ -716,6 +717,8 @@ export class RunView {
         }
       }
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t);
+    clawObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.claws, run.px, run.py, run.caps, this.t, run.wave);
+    for (const k of run.street.claws) if (r.onScreen(k.x, k.y, 40)) lightsLate.push({ x: k.x, y: k.y - 30, r: 46, color: "#ff8ac8", a: 0.65 });
     for (const o of run.objectives)
       if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
@@ -1005,6 +1008,7 @@ export class RunView {
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
     const cityLights = lights.slice();
     streetLights(lights, run.street.list, this.t);
+    lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55 });
     // Every boss lights its surroundings in its own colour, brighter while it winds up (review 11.11.).
     // A posed boss carries its own painted light, so it stands in a neutral warm one (its colours stay true) and only
@@ -1464,6 +1468,7 @@ export class RunView {
     const targets: { x: number; y: number; color: string }[] = [];
     if (run.exfil) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
     for (const p of run.pickups) if (p.kind === "relic") targets.push({ x: p.x, y: p.y, color: "#ffd25c" });
+    for (const h of run.street.list) if (h.kind === "bounty" && h.target && !h.target.dead) targets.push({ x: h.target.x, y: h.target.y, color: "#ff6a3a" }); else if (h.kind === "fight" || h.kind === "drop" || h.kind === "dealer") targets.push({ x: h.x, y: h.y, color: h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : "#ff8a5a" });
     for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
     if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
     for (const t of targets) {
