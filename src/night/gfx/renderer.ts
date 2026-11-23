@@ -45,8 +45,10 @@ export class Renderer {
     if (W / this.scale < 300) this.scale = Math.max(1, Math.floor(W / 300));
     // Boss fights on narrow screens: half a step further out so more of the fire ring fits across.
     if (this.wide && W / this.scale < 480) this.scale = Math.max(1, this.scale - 0.5);
-    this.w = Math.ceil(W / this.scale);
-    this.h = Math.ceil(H / this.scale);
+    // Never zero: a hidden or minimised window reports no size, and a 0 px light canvas makes drawImage throw
+    // (the frame loop died and the game stayed black).
+    this.w = Math.max(1, Math.ceil(W / this.scale));
+    this.h = Math.max(1, Math.ceil(H / this.scale));
     this.buf.width = this.light.width = this.w;
     this.buf.height = this.light.height = this.h;
     this.ctx.imageSmoothingEnabled = false;

@@ -645,9 +645,13 @@ function updateHud(now: number) {
   $("boss").classList.toggle("hidden", !boss);
   if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-title").textContent = boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   const obj = run.objectives;
-  const count = (k: string) => { const all = obj.filter((o) => o.kind === k), found = all.filter((o) => run!.isRevealed(o.x, o.y)).length; return `${all.filter((o) => o.done).length}/${all.length}${found < all.length ? ` · ${all.length - found}?` : ""}`; };
+  // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
+  // on the map, a question mark while it is still hidden somewhere in the city.
+  const pips = (k: string) => obj.filter((o) => o.kind === k).map((o) => (o.done ? `<i class="ok">●</i>` : run!.isRevealed(o.x, o.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join("") || "–";
+  const all = (k: string) => obj.some((o) => o.kind === k) && obj.filter((o) => o.kind === k).every((o) => o.done);
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
-  $("objectives").innerHTML = line("Hideouts", count("hideout"), obj.filter((o) => o.kind === "hideout").every((o) => o.done)) + line("Pirate radios", count("radio"), obj.filter((o) => o.kind === "radio").every((o) => o.done)) + line("Mortars", count("mortar"), false) + line("Shrines used", `${obj.filter((o) => o.kind === "shrine" && o.used).length}`, false) + line("Rerolls", String(run.rerolls), false);
+  $("objectives").innerHTML = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Rerolls", String(run.rerolls), false);
+  $("objectives").title = "● cleared · ○ found · ? not found yet";
   renderSkills();
   const shrine = nearShrine(run);
   const hint = $("interact");
