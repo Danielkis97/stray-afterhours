@@ -212,11 +212,13 @@ function paint(P: Pose, rage: boolean): Pix {
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) g.px(X + 3 + s * (1 + k), Y + 9 + (k < 3 ? 0 : -1), { tone: -0.42 });
   if (P.jaw >= 1) { g.rect(X - 1, Y + 11, 2, 3, { em: "#fffcf0" }); g.rect(X + 7, Y + 11, 2, 3, { em: "#f8dc6c" }); } else g.px(X + 7, Y + 10, { em: "#f8dc6c" }); // a gold tooth
   // eyes: heavy-lidded and smug; wide and red in phase two
+  // set pixel by pixel (owner 17.11.: faces built from shapes never read): almond cat eyes with a slit pupil, the
+  // heavy upper lid cutting them in half until he gets angry
+  const wide = rage || P.jaw > 3;
+  const EYE = wide ? [".oooooo.", "oWYYkYYo", "oYYYkYYo", "oYYYkYYo", ".oyykyo.", "..oooo.."] : ["oooooooo", "oWYYkYYo", ".oyykyo.", "..oooo.."];
+  const EK = { o: { em: "#160a10" }, k: { em: "#160a10" }, W: { em: "#ffffff" }, Y: { em: rage ? "#ff5a36" : "#e0dc48" }, y: { em: rage ? "#c8401e" : "#b0a830" } };
   for (const ex of [X - 9, X + 8]) {
-    const hgt = rage || P.jaw > 3 ? 4 : 2;
-    g.rect(ex - 1, Y - 5, 8, hgt + 2, { em: "#160a10" });
-    g.rect(ex, Y - 4, 6, hgt, { em: rage ? "#ff5a36" : "#e0dc48" });
-    g.rect(ex + 3, Y - 4, 1, hgt, { em: "#160a10" }); g.px(ex + 1, Y - 4, { em: "#ffffff" });
+    g.stamp(ex - 1, Y - (wide ? 6 : 5), EYE, EK);
     g.line(ex - 2, Y - 8 + (ex < X ? (rage ? -2 : 0) : rage ? 2 : 0), ex + 8, Y - 8 + (ex < X ? (rage ? 2 : 0) : rage ? -2 : 0), { tone: -0.34 }, 2);
   }
   for (const s of [-1, 1]) for (const dy of [-2, 1, 4]) for (let k = 3; k < 14; k++) g.px(X + 3 + s * (8 + k), Y + 8 + (dy * k) / 13, { em: "#fff8ec" + hex2(150 - k * 7), air: true });

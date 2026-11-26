@@ -149,8 +149,10 @@ function paint(P: Pose, rage: boolean): Pix {
   // Eye: orange, ringed; it burns in phase two.
   g.begin(8.2);
   { const e = Hd(27, -112);
-    g.disc(e[0] + 0.5, e[1] + 0.5, 3.6, { em: "#16101c" }); g.disc(e[0] + 0.5, e[1] + 0.5, 2.6, { em: blaze > 0 ? "#ff5a9a" : "#ff8a1a" });
-    g.disc(e[0] + 1, e[1] + 1, 1.1, { em: blaze > 0 ? "#fff0a0" : "#16101c" }); g.px(e[0] - 1, e[1] - 1, { em: "#ffffff" });
+    // a pigeon's eye set pixel by pixel (owner 17.11.: faces built from shapes never read): the pale bare ring, an
+    // orange iris, a round pupil and one glint
+    g.stamp(Math.round(e[0]) - 4, Math.round(e[1]) - 4, ["..rrrrr..", ".rooooor.", "roWOOOOor", "roOOkkOor", "roOOkkOor", "roOOOOdor", ".rooooor.", "..rrrrr.."], {
+      r: { em: "#cfc8d8" }, o: { em: "#16101c" }, W: { em: "#ffffff" }, O: { em: blaze > 0 ? "#ff5a9a" : "#ff8a1a" }, d: { em: blaze > 0 ? "#c02a6a" : "#c85a10" }, k: { em: blaze > 0 ? "#fff0a0" : "#16101c" } });
     // the lid: half closed and haughty until she loses her temper
     for (let k = 0; k < 8; k++) g.px(e[0] - 4 + k, e[1] - 4 + (blaze > 0 ? (k > 3 ? 1 : 0) : (k < 3 ? 1 : 0)), { em: "#16101c" });
     if (blaze > 0) { for (let k = 0; k < 6; k++) g.px(e[0] - 3 - k * 1.6 + rnd(P.seed + k) * 2, e[1] - 3 - k * 1.5, { em: (k < 2 ? "#fff0c0" : "#ff5a9a") + hex2(220 - k * 32), air: true }); g.lights.push({ x: e[0], y: e[1], z: 16, c: "#ff5a9a", p: 0.6 * blaze, r: 44 }); }

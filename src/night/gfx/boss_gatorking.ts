@@ -135,8 +135,9 @@ function paint(P: Pose, rage: boolean): Pix {
   blobT(U, 39, -37, 7.4, 6, SC);
   { const e = U(40, -37), bl = Math.max(P.blaze, rage ? 0.7 : 0);
     // The eye: a dark socket, a wide yellow iris with a slit, one white glint; a heavy brow over it.
-    g.rect(e[0] - 4, e[1] - 2, 10, 7, { em: "#0a140c" }); g.rect(e[0] - 3, e[1] - 1, 8, 5, { em: bl > 0 ? "#9aff5a" : "#f4d23a" }); g.rect(e[0] - 3, e[1] + 3, 8, 1, { em: bl > 0 ? "#4ac02a" : "#c89a1c" });
-    g.rect(e[0], e[1] - 1, 2, 5, { em: "#0a140c" }); g.rect(e[0] - 2, e[1] - 1, 2, 2, { em: "#ffffff" });
+    // set pixel by pixel (owner 17.11.: faces built from shapes never read): a reptile's almond eye, slit pupil
+    g.stamp(Math.round(e[0]) - 4, Math.round(e[1]) - 2, ["..oooooo..", ".oWYYkYYo.", "oYYYYkYYYo", "oYYYYkYYyo", ".oyyykyyo.", "..oooooo.."], {
+      o: { em: "#0a140c" }, k: { em: "#0a140c" }, W: { em: "#ffffff" }, Y: { em: bl > 0 ? "#9aff5a" : "#f4d23a" }, y: { em: bl > 0 ? "#4ac02a" : "#c89a1c" } });
     for (let k = 0; k < 11; k++) g.px(e[0] - 5 + k, e[1] - 3 - (k > 2 && k < 9 ? 1 : 0), { mat: DS, make: true });
     if (bl > 0) { for (let k = 0; k < 6; k++) g.px(e[0] - k * 1.5 + rnd(P.seed + k) * 2, e[1] - 2 - k * 1.6, { em: (k < 2 ? "#e8ffb0" : "#7ae040") + hex2(220 - k * 32), air: true }); g.lights.push({ x: e[0] + 2, y: e[1], z: 18, c: "#7ae040", p: 0.6 * bl, r: 46 }); }
   }

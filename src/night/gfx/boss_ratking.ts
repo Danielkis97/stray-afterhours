@@ -180,8 +180,9 @@ function paint(P: Pose, rage: boolean): Pix {
   g.blob(X + 32, Y + 4.5, 3.6, 3.2, PINK); g.px(X + 31, Y + 3, { tone: 0.3 });
   // eye and brow
   const ex = X + 8, ey = Y - 4, bl = Math.max(P.blaze, rage ? 0.6 : 0);
-  g.rect(ex - 1, ey - 1, 8, 6, { em: "#140810" });
-  g.rect(ex, ey, 5, 4, { em: bl > 0 ? "#ffe060" : "#ff3a2a" }); g.rect(ex + 3, ey + 1, 2, 2, { em: bl > 0 ? "#ff6a20" : "#5a0810" }); g.px(ex, ey, { em: "#ffffff" });
+  // a round, glossy rat's eye set pixel by pixel (owner 17.11.: faces built from shapes never read)
+  g.stamp(ex - 1, ey - 1, [".ooooo.", "oWhrrro", "ohrrRro", "orrRRRo", ".orrRo.", "..ooo.."], {
+    o: { em: "#140810" }, W: { em: "#ffffff" }, h: { em: bl > 0 ? "#fff6c0" : "#ff8a80" }, r: { em: bl > 0 ? "#ffe060" : "#d02a2a" }, R: { em: bl > 0 ? "#ff6a20" : "#5a0810" } });
   g.line(ex - 4, ey - 4, ex + 8, ey - 1 + (rage ? 1 : 0), { em: "#1c1626" }, 2);
   if (bl > 0) {
     for (let k = 0; k < 6; k++) g.px(ex + 1 - k * 1.4 + rnd(P.seed + k) * 2, ey - 2 - k * 1.6, { em: (k < 2 ? "#ffe060" : "#ff6a20") + hex2(220 - k * 32), air: true });
