@@ -249,8 +249,8 @@ export const dragon = {
         const t0 = run.nearest(c.px, c.py, 110 * st.area);
         if (!t0) { s.cd = 0.2; return; }
         s.cd = c.def.cooldown * st.haste;
-        const t = k.toward(run, t0), ang = Math.atan2(t.y, t.x), range = (90 + s.level * 6) * st.area, fz = 0.4 + s.level * 0.08;
-        run.face = t.x >= 0 ? 1 : -1;
+        const ang = run.lookFace < 0 ? Math.PI : 0, range = (90 + s.level * 6) * st.area, fz = 0.4 + s.level * 0.08;
+        run.face = run.lookFace;
         run.castT = 0.25;
         k.junk(run, "dragon-mint", run.px + run.face * 10, run.py - 22, 0, 0, 0, null, { inert: true, ghost: true, life: 0.25, spin: 0 });
         k.quip(run, run.px, run.py - 38, "*crunch*", "#bff8e8", 0.6);

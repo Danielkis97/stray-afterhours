@@ -44,13 +44,19 @@ export class Collision {
   // Axis-separated slide so entities glide along walls instead of sticking.
   move(e: { x: number; y: number }, dx: number, dy: number, r: number) {
     let hit = false;
-    if (dx) {
-      if (!this.circleBlocked(e.x + dx, e.y, r)) e.x += dx;
-      else hit = true;
-    }
-    if (dy) {
-      if (!this.circleBlocked(e.x, e.y + dy, r)) e.y += dy;
-      else hit = true;
+    // Check long dashes, knockbacks and teleports along the way too; testing only the destination
+    // lets fast movement skip an entire solid tile.
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (CELL / 2)));
+    const sx = dx / steps, sy = dy / steps;
+    for (let i = 0; i < steps; i++) {
+      if (sx) {
+        if (!this.circleBlocked(e.x + sx, e.y, r)) e.x += sx;
+        else hit = true;
+      }
+      if (sy) {
+        if (!this.circleBlocked(e.x, e.y + sy, r)) e.y += sy;
+        else hit = true;
+      }
     }
     return hit;
   }

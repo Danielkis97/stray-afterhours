@@ -1172,8 +1172,8 @@ export function updateSkills(run: Run, dt: number) {
         const target = run.nearest(px, py, range + 16);
         if (!target || s.cd > 0) break;
         s.cd = def.cooldown * st.haste;
-        const t = toward(run, target), ang = Math.atan2(t.y, t.x);
-        run.face = t.x >= 0 ? 1 : -1;
+        const ang = run.lookFace < 0 ? Math.PI : 0;
+        run.face = run.lookFace;
         run.castT = 0.15;
         const arc = (evo ? 1.1 : 0.75) + s.level * 0.04;
         breathCone(run, ang, range, arc, dmg, evo);
@@ -2513,8 +2513,8 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const target = run.nearest(px, py, range + 16);
       if (!target || s.cd > 0) return true;
       s.cd = 0.12 * st.haste;
-      const t = toward(run, target), ang = Math.atan2(t.y, t.x);
-      run.face = t.x >= 0 ? 1 : -1;
+      const ang = run.lookFace < 0 ? Math.PI : 0;
+      run.face = run.lookFace;
       run.castT = 0.15;
       for (const off of [-0.75, 0, 0.75]) breathCone(run, ang + off, range, 1.0, dmg, true);
       s.data[0] = ang; s.data[1] = run.time; s.data[2] = range; s.data[3] = 1.0;

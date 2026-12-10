@@ -34,7 +34,7 @@ const NAMES: Record<StreetKind, string> = {
   drop: "SUPPLY DROP INBOUND · GRAB THE CRATE",
   surge: "A TRANSFORMER SPARKS · LURE THEM IN",
   geyser: "A HYDRANT BURSTS · THE WATER SHOVES THEM BACK",
-  truck: "FOOD TRUCK STOPS · STAND CLOSE TO EAT",
+  truck: "TACO TRUCK STOPS · STAND CLOSE TO EAT",
   atm: "AN ATM GLITCHES · FREE CAPS",
   gas: "GAS LEAK · IT BLOWS IN 6 SECONDS",
   blackout: "BLACKOUT · THEY CAN'T SEE YOU EITHER",
@@ -128,9 +128,9 @@ export class StreetLife {
     else if (kind === "fight") { if (run.wave < 2) return false; at = this.spot(run, 120, 200); life = 25; r = 64; }
     else if (kind === "dealer") { at = this.spot(run, 100, 180); life = 22; r = 14; }
     else {
-      at = this.spot(run, kind === "gas" ? 90 : 110, kind === "gas" ? 170 : 220);
-      life = kind === "drop" ? 34 : kind === "truck" ? 14 : kind === "atm" ? 30 : 6.5;
-      r = kind === "gas" ? 72 : kind === "truck" ? 44 : 20;
+      at = this.spot(run, kind === "gas" ? 90 : kind === "truck" ? 80 : 110, kind === "gas" ? 170 : kind === "truck" ? 160 : 220);
+      life = kind === "drop" ? 34 : kind === "truck" ? 18 : kind === "atm" ? 30 : 6.5;
+      r = kind === "gas" ? 72 : kind === "truck" ? 58 : 20;
     }
     if (!at) return false;
     const h: Happening = { id: this.id++, kind, x: at.x, y: at.y, t: 0, life, r, tick: 0, zaps: [] };
@@ -212,7 +212,12 @@ export class StreetLife {
           break;
         }
         case "truck": {
-          if (h.tick <= 0) { h.tick = 0.5; if (Math.hypot(run.px - h.x, run.py - h.y) < h.r) run.heal(run.stats.maxHp * 0.02); }
+          h.on = Math.hypot(run.px - h.x, run.py - h.y) < h.r;
+          if (h.on && !h.done) {
+            h.done = true;
+            run.onEvent("toast", run.hp < run.stats.maxHp ? "TACO TRUCK · STAY CLOSE TO HEAL" : "TACO TRUCK · YOU'RE ALREADY FULL");
+          }
+          if (h.tick <= 0) { h.tick = 0.5; if (h.on && run.hp < run.stats.maxHp) run.heal(run.stats.maxHp * 0.02); }
           break;
         }
         case "gas": {

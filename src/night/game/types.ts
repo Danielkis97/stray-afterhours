@@ -98,7 +98,7 @@ export type Zone = {
   src?: string;
 };
 
-export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean; src?: string };
+export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean; bossScale?: number; src?: string };
 
 export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void; src?: string };
 

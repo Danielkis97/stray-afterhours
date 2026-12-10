@@ -100,7 +100,7 @@ const BASE_SKILLS: Record<Exclude<SkillId, StraySkillId>, SkillDef> = {
     evo: { name: "Grandma's Wrath", text: "Stinking slippers ricochet from enemy to enemy and never stop." } },
   // Alien (Graviton).
   singularity: { id: "singularity", name: "Singularity", element: "volt", cooldown: 1.9, damage: 9, icon: 40, signature: "alien",
-    describe: (n) => `Hurl ${1 + Math.floor((n - 1) / 2)} gravity well${n >= 3 ? "s" : ""} that drag enemies together, then collapse for ${lv(n, 9, 3)} damage plus 20% per enemy caught.`,
+    describe: (n) => `Hurl ${1 + Math.floor((n - 1) / 2)} gravity well${n >= 3 ? "s" : ""} that drag enemies together, then collapse for ${lv(n, 9, 3)} damage plus 20% per enemy caught. Bosses take 25% damage and resist the pull.`,
     evo: { name: "Twin Wells", text: "Wells come in pairs, pull harder and are joined by a crushing tether." } },
   abduction: { id: "abduction", name: "Abduction Beam", element: "volt", cooldown: 3.2, damage: 14, icon: 41, only: ["alien"],
     describe: (n) => `A saucer lifts the ${n >= 3 ? "two biggest enemies" : "biggest enemy"} nearby, probes it for ${lv(n, 14, 4)} damage and slams it into the crowd.`,

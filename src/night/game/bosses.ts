@@ -6,7 +6,7 @@ import type { Enemy, Shot } from "./types";
 // Every boss from wave 10 on runs here, built to the Rat King's standard: two phases with three attacks each,
 // variants rolled per attack, weighted by distance, never the same attack three times running, windups of varying
 // length and the odd held swing. Everything is marked on the ground first and can be dodged by a player who reads
-// it ("skill based, not a dice roll"). Phase 2 at half health: a roar, a short invulnerable beat, then 45 % harder
+// it ("skill based, not a dice roll"). Phase 2 at half health: a roar, a six-second invulnerable cinematic, then 45 % harder
 // hits, shorter breaks, faster on foot and 25 % less damage taken. Few minions: the fight is about the boss.
 // Hits are a share of the player's max health, so a boss is never a one-shot but always hurts.
 
@@ -22,6 +22,10 @@ export type Move = {
   go: (c: Ctx) => number; // fires the attack; returns the recovery time
 };
 export type BossDef = { color: string; phase2: string; moves: Move[]; shift?: (c: Ctx) => void };
+export const BOSS_CUT_SECONDS = 6;
+export const BOSS_BANNER_DELAY_SECONDS = 2.4;
+export const BOSS_BANNER_SECONDS = 2.2;
+export const BOSS_INTRO_SECONDS = BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS + BOSS_BANNER_SECONDS;
 
 export function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: number, color = "#ff5a4a") {
   run.telegraphs.push({ x, y, r, t: 0, max: delay, color, onDone: () => run.explode(x, y, r, dmg, null, true) });
@@ -103,8 +107,8 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
   if (b.phase === 0 && e.hp < e.max * 0.5) {
-    b.phase = 1; b.inv = 1.8; b.z = 0; b.mk = 0; b.held = false;
-    e.state = 9; e.t = 1.8; e.tell = true;
+    b.phase = 1; b.inv = BOSS_CUT_SECONDS; b.z = 0; b.mk = 0; b.held = false;
+    e.state = 9; e.t = BOSS_CUT_SECONDS; e.tell = true;
     run.onEvent("phase2", def.phase2, e.kind);
     run.shake = 1; run.sound?.play("boss");
     wave({ ...c, p2: true }, 0.12, def.color);

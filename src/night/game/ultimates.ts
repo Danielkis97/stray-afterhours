@@ -17,7 +17,7 @@ export const ULTIMATES: Record<ClassId, UltDef> = {
   dragon: { name: "Inferno Dive", color: "#ff8a3a", duration: 1.6, blurb: "Take to the sky, then crash down in a firestorm that leaves the street burning." },
   zombie: { name: "Night of the Dead", color: "#8cf05a", duration: 3, blurb: "Two dozen of tonight's dead claw out of the street and fight for you." },
   bull: { name: "Frenzy", color: "#ff3a3a", duration: 6, blurb: "Six seconds unstoppable: full rage, faster feet, and every punch is a shockwave." },
-  alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes." },
+  alien: { name: "Event Horizon", color: "#8a4aff", duration: 3.2, blurb: "A black hole opens on you and drags the whole street into it, then implodes. Bosses resist its pull and take 25% damage." },
 };
 
 // Ultimate levels (run.ultLevel, raised every second boss): +25% damage and +10% duration per level; at ULT_MAX it

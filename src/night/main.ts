@@ -16,6 +16,7 @@ import { Hub, emoteIcon } from "./game/hub";
 import { Input } from "./core/input";
 import { Sound } from "./core/audio";
 import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
+import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
@@ -472,7 +473,9 @@ function onEvent(kind: string, text: string, data?: unknown) {
 
 // ---------------------------------------------------------------- HUD
 // Big slanted name cards for ultimates and boss entrances.
-let cardTimer = 0, bossTimer = 0;
+let cardTimer = 0;
+let bossBannerStartsAt = Number.POSITIVE_INFINITY, bossBannerEndsAt = Number.POSITIVE_INFINITY;
+let bossCutEndsAt = Number.POSITIVE_INFINITY, bossCutHushed = false;
 // Ultimates fire with a fighting-game cut-in (owner 26.10.: "epic, a great feel"): a colour flash, cinema bars,
 // and a slanted band that slams across the screen with the Stray in its ultimate pose and the move's name.
 const ultArt = new Map<string, string>();
@@ -498,21 +501,22 @@ function bossCard(name: string) {
   $("boss-card-name").textContent = name.toUpperCase();
   $("boss-card-title").textContent = def?.title ?? "";
   $("boss-card-blurb").textContent = "The fire closes in. There is no way out.";
+  bossBannerStartsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS;
+  bossBannerEndsAt = bossBannerStartsAt + BOSS_BANNER_SECONDS;
+  bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
+  el.classList.add("hidden"); el.classList.remove("play", "paused");
   // The entrance plays as a red cut-in from the right with the boss itself in the band.
   const cut = $("boss-cut");
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   $("boss-cut-name").textContent = name.toUpperCase();
   $("boss-cut-title").textContent = def?.title ?? "";
-  if (def) { ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL(); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], 3400); }
+  if (def) { ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL(); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], BOSS_CUT_SECONDS * 1000); }
   // Behind the band, a glimpse of the boss's lair (owner 13.11.: mood pictures where they make sense). Only for the
   // first moment of the cut-in, because the fight is already running underneath.
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play");
-  clearTimeout(bossTimer);
-  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 3500);
-  void el;
 }
 // The boss in the cut-in moves (owner 17.11.: "a short cinematic, 3-5 seconds"): its posed figure plays the given
 // animations one after the other across the cut-in. Frames are painted once and kept as pictures.
@@ -540,17 +544,18 @@ function playArt(kind: string, v: number, anims: string[], ms: number) {
 // Phase two gets its own cut-in: the screen shakes, the band comes in black and burning in the boss's colour, and the
 // boss transforms in it (its phase-change animation), with the line of the moment under its name.
 function phaseCut(line: string, kind: string) {
+  bossBannerStartsAt = bossBannerEndsAt = Number.POSITIVE_INFINITY;
+  bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
+  $("boss-card").classList.add("hidden"); $("boss-card").classList.remove("play", "paused");
   const def = ENEMIES[kind as keyof typeof ENEMIES], cut = $("boss-cut");
   $("boss-cut-wave").textContent = "PHASE 2";
   $("boss-cut-name").textContent = (def?.name ?? "").toUpperCase();
   $("boss-cut-title").textContent = line;
   ($("boss-art") as HTMLImageElement).src = foeSprite(kind as never, false, 1).frames[0].toDataURL();
-  playArt(kind, 1, ["shift", "idle"], 3000);
+  playArt(kind, 1, ["shift", "idle"], BOSS_CUT_SECONDS * 1000);
   cut.style.setProperty("--scene", "none");
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
-  clearTimeout(bossTimer);
-  bossTimer = window.setTimeout(() => { cut.classList.add("hidden"); cut.classList.remove("p2"); for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); }, 3100);
 }
 function toast(text: string, big = false) {
   const el = document.createElement("div");
@@ -600,6 +605,16 @@ let hudHp = 0, hudLv = 0;
 let lastBeat = 0;
 function updateHud(now: number) {
   if (!run) return;
+  const banner = $("boss-card"), showBanner = run.time >= bossBannerStartsAt && run.time < bossBannerEndsAt;
+  if (showBanner && banner.classList.contains("hidden")) { banner.classList.remove("hidden", "play"); void banner.offsetWidth; banner.classList.add("play"); }
+  else if (!showBanner) { banner.classList.add("hidden"); banner.classList.remove("play"); }
+  const cut = $("boss-cut");
+  if (run.time >= bossCutEndsAt) {
+    cut.classList.add("hidden"); cut.classList.remove("play", "p2"); bossCutEndsAt = Number.POSITIVE_INFINITY;
+    if (bossCutHushed) { for (const id of ["toasts", "intel", "loot"]) $(id).classList.remove("hush"); bossCutHushed = false; }
+  }
+  banner.classList.toggle("paused", run.phase === "paused");
+  cut.classList.toggle("paused", run.phase === "paused");
   if (run.phase === "play" && run.hp / run.stats.maxHp < 0.3 && now - lastBeat > 850) { lastBeat = now; sound.play("heart"); }
   if (now - lastHud < 80) return;
   lastHud = now;
@@ -642,7 +657,7 @@ function updateHud(now: number) {
   $("combo-n").textContent = String(run.combo);
   $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
   const boss = run.boss && !run.boss.dead ? run.boss : null;
-  $("boss").classList.toggle("hidden", !boss);
+  $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-title").textContent = boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   const obj = run.objectives;
   // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
@@ -847,7 +862,7 @@ function resume() {
   closeOverlay();
 }
 function openShrine() {
-  if (!run || run.phase !== "play") return;
+  if (!run || run.phase !== "play" || run.bossIntro > 0) return;
   const o = nearShrine(run);
   if (!o || run.keys <= 0) return;
   run.phase = "paused";
@@ -1119,16 +1134,19 @@ $("hub-chat-btn").onclick = () => openChat();
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0, dashQueued = false;
-// Auto quality: weak phones that stay under ~45 fps for 3 s drop decorative particles and most lights;
-// a steady 60+ for 12 s brings them back. Rendering only, the simulation is untouched.
+// Auto quality: sustained slow frames quickly trim effects/lights; restore only after stable 60-ish fps.
+// The 60 Hz simulation remains unchanged; 60 fps is a target, not a guarantee on every device.
 let frameEma = 16, slowT = 0, fastT = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (run && view) {
     frameEma += (dt * 1000 - frameEma) * 0.05;
-    if (frameEma > 22) { slowT += dt; fastT = 0; if (slowT > 3) view.lowFx = true; }
-    else if (frameEma < 15) { fastT += dt; slowT = 0; if (fastT > 12) view.lowFx = false; }
+    if (frameEma > 19) { slowT += dt; fastT = 0; if (slowT > 1.25) view.lowFx = true; }
+    else if (frameEma < 17.2) { fastT += dt; slowT = 0; if (fastT > 8) view.lowFx = false; }
+    else { slowT = 0; fastT = 0; }
+    const particleCap = view.lowFx ? 700 : 1300;
+    if (run.particleCap !== particleCap) run.setParticleCap(particleCap);
     acc += dt;
     // On screens above 60 Hz many frames run no simulation step; a dash press is held until the next step
     // instead of being cleared with the frame. Shift dashes too (some keyboards drop Space with two arrows held).

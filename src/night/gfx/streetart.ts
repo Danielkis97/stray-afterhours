@@ -104,7 +104,7 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
       c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r, h.r * 0.62, 0, 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 0.16 + k * 0.12; c.fillStyle = "#7ad04a"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * Math.min(1, k * 1.6), h.r * 0.62 * Math.min(1, k * 1.6), 0, 0, Math.PI * 2); c.fill();
     } else if (h.kind === "truck") {
-      c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = h.on ? "#7ee08a" : "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
     } else if (h.kind === "geyser") {
       c.globalAlpha = 0.3; c.fillStyle = "#5ab0ff"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 2), h.r * Math.min(1, h.t * 2), h.r * 0.55 * Math.min(1, h.t * 2), 0, 0, Math.PI * 2); c.fill();
     } else if (h.kind === "fight") {
@@ -142,7 +142,11 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
       });
     } else if (h.kind === "truck") {
       const s = truck(), arrive = Math.min(1, h.t / 1.2), leave = Math.max(0, (h.t - (h.life - 1.2)) / 1.2), dx = Math.round((1 - arrive) * -90 + leave * 90);
-      push(h.y, () => c.drawImage(s.img, X(h.x - s.ax + dx), Y(h.y - s.ay)));
+      push(h.y, () => {
+        c.drawImage(s.img, X(h.x - s.ax + dx), Y(h.y - s.ay));
+        const text = h.on ? "EATING" : "TACO HERE";
+        ctxText(c, text, X(h.x) - text.length * 2, Y(h.y) - 48, h.on ? "#7ee08a" : "#ffd25c");
+      });
     } else if (h.kind === "atm") {
       const s = atm(), jit = h.t < 3 ? Math.round(Math.sin(t * 40) * 1) : 0;
       push(h.y, () => c.drawImage(s.img, X(h.x - s.ax + jit), Y(h.y - s.ay)));
@@ -224,7 +228,7 @@ export function streetGlow(c: CanvasRenderingContext2D, X: (x: number) => number
 export function streetLights(out: { x: number; y: number; r: number; color: string; a?: number }[], list: Happening[], t: number) {
   for (const h of list) {
     if (h.kind === "surge") out.push({ x: h.x + 7, y: h.y - 42, r: 90, color: "#8ad8ff", a: 0.5 + 0.5 * Math.abs(Math.sin(t * 23)) });
-    else if (h.kind === "truck") out.push({ x: h.x, y: h.y - 14, r: 80, color: "#ffcf80", a: 0.9 });
+    else if (h.kind === "truck") out.push({ x: h.x, y: h.y - 14, r: 80, color: h.on ? "#7ee08a" : "#ffcf80", a: 0.9 });
     else if (h.kind === "drop" && h.landed) out.push({ x: h.x, y: h.y - 8, r: 60, color: "#ff5a4a", a: 0.6 + 0.3 * Math.sin(t * 9) });
     else if (h.kind === "gas") out.push({ x: h.x, y: h.y, r: h.r * 1.4, color: h.t > 4.5 ? "#ff7a3a" : "#8aff5a", a: 0.45 });
     else if (h.kind === "dealer") out.push({ x: h.x, y: h.y - 14, r: 50, color: "#c84aff", a: 0.7 });

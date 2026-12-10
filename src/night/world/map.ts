@@ -323,15 +323,17 @@ export function generateCity(seed: number): CityMap {
     for (let x = p.x + 1; x < p.x + p.w - 1; x += 6) lights.push({ x: x * TILE, y: (p.y + p.h - 2) * TILE, r: 40, color: rng.chance(0.5) ? "#ff9f7a" : "#ffd27a", flicker: rng.next() });
   }
 
-  // Remove props that ended up on top of buildings or water.
+  const spawn = { x: (centerBlock.x + centerBlock.w / 2) * TILE, y: (centerBlock.y + centerBlock.h / 2) * TILE };
+  // Keep the plaza's starting spot clear. Plaza stalls and planters are solid collision objects, so a
+  // randomly placed one here could pin the player inside its footprint at the start of a run.
   const kept = props.filter((p) => {
     const tx = Math.floor(p.x / TILE), ty = Math.floor((p.y - 2) / TILE);
-    return free(tx, ty) || p.kind === "wagon";
+    if (!(free(tx, ty) || p.kind === "wagon")) return false;
+    return Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 40;
   });
 
   for (const p of kept) if (p.light) lights.push({ x: p.x, y: p.y + p.light.y, r: p.light.radius, color: p.light.color, flicker: p.kind === "lamp" && rng.chance(0.08) ? rng.next() : undefined });
 
-  const spawn = { x: (centerBlock.x + centerBlock.w / 2) * TILE, y: (centerBlock.y + centerBlock.h / 2) * TILE };
   return { seed, tiles, district, buildings, props: kept, lights, spawn, plazas, lots, roadsV: vx, roadsH: hy };
 }
 

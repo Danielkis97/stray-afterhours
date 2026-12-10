@@ -12,6 +12,7 @@ import {
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower } from "./loot";
 import { impact, updateSkills } from "./skills";
+import { BOSS_INTRO_SECONDS } from "./bosses";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
@@ -32,7 +33,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.36.0";
+export const CONTENT_VERSION = "ns-0.36.3";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -94,6 +95,8 @@ export class Run {
   // Player.
   px: number; py: number;
   face = 1;
+  // Player-selected horizontal direction, kept separate from auto-aiming skills that also update `face`.
+  lookFace = 1;
   aimX = 1; aimY = 0;
   moving = false;
   hp = 100;
@@ -130,6 +133,7 @@ export class Run {
   zones: Zone[] = [];
   pickups: Pickup[] = [];
   particles: Particle[] = [];
+  particleCap = 1300;
   beams: Beam[] = [];
   telegraphs: Telegraph[] = [];
   rings: Ring[] = [];
@@ -151,6 +155,7 @@ export class Run {
   // The skills this run can offer (data/kits drawDeck): a hand of the Stray's own skills and of the street skills.
   deck: Set<SkillId>;
   boss: Enemy | null = null;
+  bossIntro = 0;
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
   arena: { x: number; y: number; r: number; t: number } | null = null;
   waveDef: WaveDef = waveDef(0);
@@ -244,8 +249,9 @@ export class Run {
     this.gear = { ...gear };
     this.startGear = { ...gear };
     this.heat = heat;
-    this.px = this.map.spawn.x;
-    this.py = this.map.spawn.y;
+    const start = this.safePlayerSpawn();
+    this.px = start.x;
+    this.py = start.y;
     this.breakables = this.map.props.filter((p) => p.hp);
     for (const b of this.breakables) {
       const k = this.bucketKey(b.x, b.y);
@@ -257,6 +263,19 @@ export class Run {
     this.objectives = setupObjectives(this);
     this.startWave(0);
     this.flow.update(this.px, this.py);
+  }
+  private safePlayerSpawn() {
+    const s = this.map.spawn;
+    if (!this.col.circleBlocked(s.x, s.y, 6)) return s;
+    // Props can change independently of the plaza layout. If one blocks the authored start, find the
+    // nearest open point in the same connected streets before initializing the player.
+    for (let r = 8; r <= 256; r += 8) {
+      for (let d = -r; d <= r; d += 8) {
+        const candidates = [[s.x + d, s.y - r], [s.x + d, s.y + r], [s.x - r, s.y + d], [s.x + r, s.y + d]];
+        for (const [x, y] of candidates) if (!this.col.circleBlocked(x, y, 6)) return { x, y };
+      }
+    }
+    return s;
   }
 
   // ------------------------------------------------------------ stats
@@ -305,9 +324,8 @@ export class Run {
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
-  // Playtest 26.10.: level 40 came far too early and the screen drowned in effects. About twice the XP per level,
-  // rising faster late: level 10 needs 114 (was 66), level 30 needs 628 (was 295), level 40 about 1,000 (was 450).
-  needed(level = this.level) { return Math.floor(6 + level * 4.5 + Math.pow(level, 1.85) * 0.9); }
+  // Keep level-ups spread across the full night: next levels require 185 XP at 10, 1,195 at 30 and 4,360 at 60.
+  needed(level = this.level) { return Math.floor(10 + level * 6.5 + level * level * 1.1); }
 
   // ------------------------------------------------------------ waves
   startWave(i: number) {
@@ -354,10 +372,15 @@ export class Run {
     }
     const e = this.addEnemy(kind, p.x, p.y);
     e.boss = { phase: 0, pattern: 0 };
+    // Freeze the whole fight through the intro, the pause, and the boss name banner.
+    this.bossIntro = BOSS_INTRO_SECONDS;
+    e.state = 9; e.t = this.bossIntro; e.tell = true; e.boss.inv = this.bossIntro;
     e.tier = tier;
-    // Owner 26.10.: bosses have to last; three times the old health on top of the wave growth.
-    e.max = e.hp = e.hp * 3 * (1 + tier * 1.6);
+    // Boss health grows faster than the old linear wave curve, so late-run builds don't erase the fight.
+    const bossStamina = 1.35 + this.wave * 0.02;
+    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6);
     this.boss = e;
+    this.clampBossInArena();
     this.sound?.play("boss");
     this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
   }
@@ -373,8 +396,17 @@ export class Run {
       if (this.flow.at(x, y) > 44) continue;
       return { x, y };
     }
-    const a = this.rng.range(0, Math.PI * 2);
-    return { x: this.px + Math.cos(a) * 200, y: this.py + Math.sin(a) * 200 };
+    const a = this.rng.range(0, Math.PI * 2), origin = { x: this.px + Math.cos(a) * 200, y: this.py + Math.sin(a) * 200 };
+    // The old random fallback skipped every safety check and could put a wave inside a building.
+    for (let r = 0; r <= 320; r += 8) {
+      for (let dy = -r; dy <= r; dy += 16) {
+        for (const [x, y] of [[origin.x + dy, origin.y - r], [origin.x + dy, origin.y + r], [origin.x - r, origin.y + dy], [origin.x + r, origin.y + dy]]) {
+          if (x < 180 || y < 180 || x > MAP_W * TILE - 180 || y > MAP_H * TILE - 180) continue;
+          if (!this.col.circleBlocked(x, y, 8) && this.flow.at(x, y) <= 44) return { x, y };
+        }
+      }
+    }
+    return { x: this.px, y: this.py };
   }
   addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective; tier?: number } = {}): Enemy {
     const def = ENEMIES[kind];
@@ -429,8 +461,16 @@ export class Run {
       // Owner 26.10.: the flames take 20 % of max health, through dash and armor.
       if (this.iframes <= 0) { this.src = "flames"; this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); this.src = ""; }
     }
-    const b = this.boss;
-    if (b && !b.dead) { const bx = b.x - a.x, by = b.y - a.y, bd = Math.hypot(bx, by) || 1; if (bd > rr - b.r) { b.x = a.x + (bx / bd) * (rr - b.r); b.y = a.y + (by / bd) * (rr - b.r); } }
+    this.clampBossInArena();
+  }
+  private clampBossInArena() {
+    const a = this.arena, b = this.boss;
+    if (!a || !b || b.dead) return;
+    // Dogcatcher's animated rig is much wider than its hit radius. Keep the full figure behind the fire wall.
+    const pad = Math.max(b.r, b.kind === "dogcatcher" ? 128 : b.r);
+    const limit = Math.max(12, this.arenaRadius() - pad);
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d > limit) { b.x = a.x + (dx / d) * limit; b.y = a.y + (dy / d) * limit; }
   }
   // Centre and radius for the fire ring: candidates on a grid around the player; for each the largest radius
   // (300 down to 180, owner 26.10.: "bigger") whose rim stays clear of walls and whose inside is mostly open. Bigger wins, then nearer.
@@ -470,15 +510,17 @@ export class Run {
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
     const def = this.waveDef;
-    const alive = this.enemies.length;
+    let alive = this.enemies.length;
+    // Keep the visible midgame readable: wave is zero-based (wave 9 is shown as wave 10).
+    const crowdScale = this.wave >= 9 && this.wave < 30 ? 0.85 : 1;
     // During a boss fight only a trickle of its retinue, growing a little with the damage it has taken
     // (owner 26.10.: the focus is the boss; skill shots aim themselves, so crowds would soak them all).
     const lost = this.boss ? 1 - this.boss.hp / this.boss.max : 0;
     const crew = this.boss ? BOSS_MINIONS[this.boss.kind] : undefined;
-    const cap = this.boss ? Math.min(def.cap, 6 + Math.round(lost * 8)) : def.cap;
+    const cap = this.boss ? Math.min(def.cap, 6 + Math.round(lost * 8)) : Math.floor(def.cap * crowdScale);
     this.retinueWaves(lost);
     if (this.boss && !crew) return; // a duel: nothing else comes
-    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? (crew?.flow ?? 0.25) * (1 + lost) : 1) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
+    this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? (crew?.flow ?? 0.25) * (1 + lost) : crowdScale) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
       // During a boss fight only its own retinue comes, out of the flames at the ring's edge.
@@ -489,10 +531,11 @@ export class Run {
       let at = this.spawnPoint();
       if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * this.arena!.r * 0.85, y: this.arena!.y + Math.sin(a) * this.arena!.r * 0.85 }; }
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
-      for (let i = 0; i < pack; i++) {
+      for (let i = 0; i < pack && alive < cap; i++) {
         const elite = this.rng.chance(def.elite);
         const shield = this.rng.chance(shieldChance) ? this.rng.pick(this.affinity) : null;
         this.addEnemy(kind, at.x + this.rng.range(-14, 14), at.y + this.rng.range(-14, 14), { elite, shield });
+        alive++;
       }
     }
     if (this.spawnAcc > 3) this.spawnAcc = 3;
@@ -500,28 +543,30 @@ export class Run {
   // Scripted swarms that make endless runs feel alive.
   private swarmEvent() {
     const w = this.wave;
+    const crowdScale = !this.boss && w >= 9 && w < 30 ? 0.85 : 1;
+    const count = (n: number) => Math.max(1, Math.floor(n * crowdScale));
     const kind = this.rng.weighted<string>([["ring", 3], ["stampede", w >= 8 ? 2 : 0], ["flock", 2], ["ambush", w >= 18 ? 1.2 : 0]]);
     if (kind === "ring") {
-      const n = 24 + w * 2, foe: EnemyKind = w > 12 && this.rng.chance(0.5) ? "roach" : w > 6 && this.rng.chance(0.5) ? "plaguerat" : "rat";
+      const n = count(24 + w * 2), foe: EnemyKind = w > 12 && this.rng.chance(0.5) ? "roach" : w > 6 && this.rng.chance(0.5) ? "plaguerat" : "rat";
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x = this.px + Math.cos(a) * 300, y = this.py + Math.sin(a) * 210;
         if (!this.col.circleBlocked(x, y, 6)) this.addEnemy(foe, x, y);
       }
       this.onEvent("toast", "SURROUNDED!");
     } else if (kind === "stampede") {
-      const dir = this.rng.chance(0.5) ? 1 : -1, n = 8 + Math.floor(w / 2);
+      const dir = this.rng.chance(0.5) ? 1 : -1, n = count(8 + Math.floor(w / 2));
       for (let i = 0; i < n; i++) {
         const e = this.addEnemy(this.rng.chance(0.3) ? "bulldog" : "hound", this.px - dir * 380, this.py + (i - n / 2) * 18);
         e.state = 2; e.t = 3.2; e.dx = dir; e.dy = 0;
       }
       this.onEvent("toast", "STAMPEDE!");
     } else if (kind === "flock") {
-      const foe: EnemyKind = w >= 12 ? "moth" : w >= 4 ? "seagull" : "pigeon", n = 20 + w * 2;
+      const foe: EnemyKind = w >= 12 ? "moth" : w >= 4 ? "seagull" : "pigeon", n = count(20 + w * 2);
       const a = this.rng.range(0, Math.PI * 2);
       for (let i = 0; i < n; i++) this.addEnemy(foe, this.px + Math.cos(a) * 340 + this.rng.range(-40, 40), this.py + Math.sin(a) * 240 + this.rng.range(-40, 40));
       this.onEvent("toast", "INCOMING FLOCK!");
     } else {
-      for (let i = 0; i < 4 + Math.floor(w / 6); i++) { const p = this.spawnPoint(-120); this.addEnemy("mimic", p.x, p.y); }
+      for (let i = 0; i < count(4 + Math.floor(w / 6)); i++) { const p = this.spawnPoint(-120); this.addEnemy("mimic", p.x, p.y); }
       this.onEvent("toast", "SOMETHING IN THE TRASH...");
     }
   }
@@ -533,6 +578,7 @@ export class Run {
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
     let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
+    if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
     const far = this.passive("highnoon") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > 120 * 120 ? this.passive("highnoon") * 0.04 : 0;
     if (!opts.noCrit && (this.critT > 0 || this.rng.chance(this.stats.crit + far))) { dmg *= (this.has("lucky") ? 3 : this.classId === "human" ? 2.5 : 2) + this.passive("sharpeye") * 0.15; crit = true; }
@@ -713,7 +759,13 @@ export class Run {
     if (sp?.evo && e.poisonT > 0) this.zones.push({ kind: "cloud", x: e.x, y: e.y, r: 18 * this.stats.area, dps: SKILLS.spraycan.damage * (1 + sp.level * 0.4), el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });
     // Drops.
     const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
-    for (let i = 0; i < gems; i++) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), Math.max(1, Math.round((e.def.xp * (e.elite ? 2 : 1)) / (e.def.boss ? 3 : 1))));
+    const bossXp = e.def.boss ? this.needed() : 0;
+    for (let i = 0; i < gems; i++) {
+      const xp = e.def.boss
+        ? Math.floor(bossXp / gems) + (i < bossXp % gems ? 1 : 0)
+        : Math.max(1, Math.round(e.def.xp * (e.elite ? 2 : 1)));
+      if (xp > 0) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), xp);
+    }
     const luck = this.stats.luck;
     // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
     if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
@@ -800,7 +852,9 @@ export class Run {
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
-  devKillBoss() { this.log.events.push([this.tick, 11, 0]); if (this.boss) { this.boss.hp = 0; this.kill(this.boss); } }
+  // The intro freezes the fight (timers included); a boss killed by this dev hook mid-intro ends it, as no player
+  // hit can land before the intro is over.
+  devKillBoss() { this.log.events.push([this.tick, 11, 0]); if (this.boss) { this.boss.hp = 0; this.kill(this.boss); } this.bossIntro = 0; }
   devBossPhase() { this.log.events.push([this.tick, 13, 0]); if (this.boss) this.boss.hp = this.boss.max * 0.45; }
   devSetPassive(id: PassiveId, level: number) {
     const ids = Object.keys(PASSIVES) as PassiveId[];
@@ -819,7 +873,7 @@ export class Run {
   }
   // Called between steps like choose(); recorded so replays fire it on the same tick.
   triggerUltimate() {
-    if (this.phase !== "play" || this.ult < 1 || this.ultT > 0) return false;
+    if (this.phase !== "play" || this.bossIntro > 0 || this.ult < 1 || this.ultT > 0) return false;
     this.log.events.push([this.tick, 5, 0]);
     this.ult = 0;
     this.rebuildHash();
@@ -1178,11 +1232,19 @@ export class Run {
     mx = qx / 127; my = qy / 127;
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.15; }
     this.time += dt;
-    this.waveT += dt;
     this.animT += dt;
+    if (this.bossIntro > 0) {
+      this.tickBossIntro(dt);
+      if (this.bossIntro > 0) return;
+    }
+    this.waveT += dt;
     this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE));
     this.explore();
     if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
+    if (this.bossIntro > 0) {
+      this.tickBossIntro(dt);
+      if (this.bossIntro > 0) return;
+    }
     if (this.eventT > 0 && this.waveT >= this.eventT) { this.eventT = -1; this.swarmEvent(); }
     if (this.goldT > 0 && this.waveT >= this.goldT) {
       this.goldT = -1;
@@ -1224,7 +1286,7 @@ export class Run {
     if (eh) { const R = 40 + eh * 6; this.eachEnemyNear(this.px, this.py, R + 10, (e) => { if (!e.def.boss && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < R * R) { e.slow = Math.max(e.slow, eh * 0.05); e.slowT = Math.max(e.slowT, 0.2); } }); }
     const l = Math.hypot(mx, my);
     this.moving = l > 0.1;
-    if (this.moving) { this.aimX = mx / l; this.aimY = my / l; if (Math.abs(mx) > 0.15) this.face = mx > 0 ? 1 : -1; }
+    if (this.moving) { this.aimX = mx / l; this.aimY = my / l; if (Math.abs(mx) > 0.15) this.face = this.lookFace = mx > 0 ? 1 : -1; }
     this.dashBuf = dash ? 0.25 : this.dashBuf - dt;
     if (this.dashBuf > 0 && this.dashCd <= 0 && this.root <= 0) {
       this.dashBuf = 0;
@@ -1281,6 +1343,7 @@ export class Run {
     this.updateZones(dt);
     this.updateTelegraphs(dt);
     this.updateRings(dt);
+    this.clampBossInArena();
     for (const t of this.timers) { t.t -= dt; if (t.t <= 0) { this.src = t.src; this.srcMark(); t.fn(); this.srcTag(t.src); } }
     this.src = "";
     this.timers = this.timers.filter((t) => t.t > 0);
@@ -1291,6 +1354,13 @@ export class Run {
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.sound) this.sound.intensity = Math.min(1, this.enemies.length / 160 + (this.boss ? 0.5 : 0));
+  }
+
+  private tickBossIntro(dt: number) {
+    this.bossIntro = Math.max(0, this.bossIntro - dt);
+    if (this.arena) this.arena.t = Math.min(1, this.arena.t + dt);
+    if (this.boss && this.boss.boss) { this.boss.boss.inv = this.bossIntro; this.boss.t = this.bossIntro; }
+    this.clampBossInArena();
   }
 
   // Crowd separation. Hot path at 400+ enemies (half of a late-wave step on phones): late crowds stack 15-30 deep
@@ -1742,21 +1812,25 @@ export class Run {
       if (e.def.structure) return;
       const dx = z.x - e.x, dy = z.y - e.y, d = Math.hypot(dx, dy);
       if (d > z.r + e.r || d < 2) return;
-      held++;
-      const k = (e.def.boss ? 0.15 : 1) * z.pull! * dt * (0.5 + 0.5 * (d / z.r));
+      if (!e.def.boss) held++;
+      const k = (e.def.boss ? 0.1 : 1) * z.pull! * dt * (0.5 + 0.5 * (d / z.r));
       this.col.move(e, (dx / d) * k, (dy / d) * k, e.r * 0.6);
     });
     z.caught = Math.max(z.caught ?? 0, held);
     if (z.tick <= 0) {
       z.tick = 0.33;
-      this.eachEnemyNear(z.x, z.y, z.r + 30, (e) => { if (Math.hypot(e.x - z.x, e.y - z.y) < z.r * 0.5 + (e.def.boss ? e.r : 0)) this.dealDamage(e, z.dps * 0.25, "volt", { noCrit: true, quiet: true, slow: 0.4, slowT: 0.5 }); });
+      this.eachEnemyNear(z.x, z.y, z.r + 30, (e) => {
+        if (Math.hypot(e.x - z.x, e.y - z.y) < z.r * 0.5 + (e.def.boss ? e.r : 0))
+          this.dealDamage(e, z.dps * 0.25 * (e.def.boss ? 0.25 : 1), "volt", { noCrit: true, quiet: true, slow: e.def.boss ? 0.16 : 0.4, slowT: 0.5 });
+      });
       // Twin wells: a tether between the pair crushes whatever crosses it.
       const m = z.mate;
       if (m && m.t < m.life) {
         const len = Math.hypot(m.x - z.x, m.y - z.y) || 1, ux = (m.x - z.x) / len, uy = (m.y - z.y) / len;
         this.eachEnemyNear((z.x + m.x) / 2, (z.y + m.y) / 2, len / 2 + 16, (e) => {
           const along = Math.max(0, Math.min(len, (e.x - z.x) * ux + (e.y - z.y) * uy));
-          if (Math.hypot(e.x - z.x - ux * along, e.y - z.y - uy * along) < 8 + e.r) this.dealDamage(e, z.dps * 0.6, "volt", { noCrit: true, stun: 0.2 });
+          if (Math.hypot(e.x - z.x - ux * along, e.y - z.y - uy * along) < 8 + e.r)
+            this.dealDamage(e, z.dps * 0.6 * (e.def.boss ? 0.25 : 1), "volt", { noCrit: true, stun: e.def.boss ? 0 : 0.2 });
         });
         this.beams.push({ pts: [{ x: z.x, y: z.y - 6 }, { x: m.x, y: m.y - 6 }], life: 0.34, max: 0.34, color: "#8a4aff", width: 3, jag: 3 });
       }
@@ -1768,10 +1842,10 @@ export class Run {
       this.eachEnemyNear(z.x, z.y, r + 16, (e) => {
         const d = Math.hypot(e.x - z.x, e.y - z.y);
         if (d > r + e.r) return;
-        // Bosses barely move into a well, so the collapse hits them hard instead (bot runs 27.10.: Alien took 2-5x longer on bosses).
-        this.dealDamage(e, e.def.boss ? z.dps * 2.5 : dmg, "volt", { knock: z.nova ? 260 : 60, kx: (e.x - z.x) / (d || 1), ky: (e.y - z.y) / (d || 1), stun: 0.4 });
+        // Bosses resist gravity: capped boss share prevents stacked wells from skipping the boss fight.
+        this.dealDamage(e, e.def.boss ? z.dps * 2.5 * 0.25 : dmg, "volt", { knock: z.nova ? 260 : 60, kx: (e.x - z.x) / (d || 1), ky: (e.y - z.y) / (d || 1), stun: e.def.boss ? 0 : 0.4 });
       });
-      if (z.nova) { this.ring(z.x, z.y - 4, r * 2, 380, dmg * 0.6, "volt", "#e8d8ff", { knock: 240, width: 10, big: true }); this.shake = 1; }
+      if (z.nova) { this.ring(z.x, z.y - 4, r * 2, 380, dmg * 0.6, "volt", "#e8d8ff", { knock: 240, width: 10, big: true, bossScale: 0.25 }); this.shake = 1; }
       if (n >= 8) this.hitStop = Math.max(this.hitStop, 0.05);
     }
   }
@@ -1798,7 +1872,7 @@ export class Run {
         const d = Math.hypot(e.x - g.x, (e.y - g.y) * 1.3);
         if (d > g.r + e.r || d < g.r - g.width * 3 - e.r) return;
         g.hit.add(e.id);
-        this.dealDamage(e, g.damage, g.el, { knock: g.knock, kx: (e.x - g.x) / (d || 1), ky: (e.y - g.y) / (d || 1), stun: g.stun, poison: g.poison ? g.damage * 0.3 : 0, slow: g.slow ?? 0, slowT: 1 });
+        this.dealDamage(e, g.damage * (e.def.boss ? g.bossScale ?? 1 : 1), g.el, { knock: g.knock, kx: (e.x - g.x) / (d || 1), ky: (e.y - g.y) / (d || 1), stun: g.stun, poison: g.poison ? g.damage * 0.3 : 0, slow: g.slow ?? 0, slowT: 1 });
       });
       if (g.smash) this.smash(g.x + g.r * Math.cos(this.time * 7), g.y + g.r * Math.sin(this.time * 7) * 0.7, 10);
     }
@@ -1864,10 +1938,34 @@ export class Run {
     }
   }
   textCount = 0;
+  setParticleCap(cap: number) {
+    const next = Math.max(120, Math.floor(cap));
+    if (next === this.particleCap) return;
+    this.particleCap = next;
+    this.trimParticles();
+  }
+  private trimParticles() {
+    const cap = this.particleCap;
+    if (this.particles.length <= cap) return;
+    const kept: Particle[] = [];
+    const textCap = Math.min(180, Math.floor(cap * 0.28));
+    let texts = 0;
+    // Walk backward so a sudden burst sheds old debris first and keeps recent hit text readable.
+    for (let i = this.particles.length - 1; i >= 0 && kept.length < cap; i--) {
+      const p = this.particles[i];
+      if (p.kind === "text" && texts >= textCap) continue;
+      if (p.kind === "text") texts++;
+      kept.push(p);
+    }
+    kept.reverse();
+    this.particles = kept;
+  }
   private updateParticles(dt: number) {
     this.textCount = 0;
     for (const p of this.particles) if (p.kind === "text") this.textCount++;
-    for (const p of this.particles) {
+    let write = 0;
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -1875,10 +1973,10 @@ export class Run {
       if (p.kind === "text") p.vy *= 0.9;
       else if (p.kind === "smoke") { p.vx *= 0.96; p.size += dt * 6; }
       else { p.vx *= 0.94; if (!p.grav) p.vy *= 0.94; }
+      if (p.life > 0) this.particles[write++] = p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
-    // Hard cap for phones: late waves reached 2000+ particles; the oldest go first (text stays readable).
-    if (this.particles.length > 1300) { let cut = this.particles.length - 1300; this.particles = this.particles.filter((p) => cut <= 0 || p.kind === "text" || (cut--, false)); }
+    this.particles.length = write;
+    this.trimParticles();
   }
 
   // Cosmetic only: particles keep drifting in slow motion behind the death screen.
