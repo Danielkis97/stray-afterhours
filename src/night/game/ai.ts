@@ -504,6 +504,15 @@ function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: num
 //   Sewer Burst: bursts that chase you, a ring closing in, or a cross; phase 2 adds a cascade with one gap.
 //   Belly Flop: one leap, a feint hop, or a flop that throws wheels on landing; phase 2 chains three.
 // At 50 %: a roar, 1.8 s invulnerable, a shockwave and four rats.
+// Where Plague Breath's clouds land: rows of 1, 2, 3 and 3 along his aim (e.dx, e.dy), widening with distance.
+function plagueBreath(e: Enemy) {
+  const base = Math.atan2(e.dy, e.dx), pts: [number, number][] = [];
+  [[60, 1], [120, 2], [180, 3], [240, 3]].forEach(([d, n]) => {
+    for (let i = 0; i < n; i++) { const a = base + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 0.62); pts.push([e.x + Math.cos(a) * d, e.y + Math.sin(a) * d]); }
+  });
+  return pts;
+}
+
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
   const b = e.boss!, p2 = b.phase > 0;
   const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.45 : 1);
@@ -525,6 +534,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     if (e.cd <= 0) {
       // Weighted by distance; a third repeat in a row is ruled out.
       const w = dist > 170 ? [3, 1.5, 1] : dist < 100 ? [0.7, 2, 3] : [1.2, 1.5, 1.4];
+      if (p2) w.push(dist < 220 ? 1.4 : 0.6); // 4: Plague Breath, phase two only (owner 17.11.: new moves, not the old ones harder)
       const last = b.last ?? [];
       if (last.length >= 2 && last[0] === last[1]) w[last[0] - 1] = 0;
       e.state = 1 + run.rng.weighted(w.map((x, i) => [i, x] as const));
@@ -542,6 +552,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
           run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: full ? 460 : 110, w: 30 } });
         }
       }
+      if (e.state === 4) { e.t = 1.05; for (const [x, y] of plagueBreath(e)) run.telegraphs.push({ x, y, r: 30, t: 0, max: e.t, color: "#8ad83a" }); }
       // Playtest 26.10.: three leaps in a row could not be dodged; phase two chains two, with a real pause between.
       if (e.state === 3) { b.pattern = p2 ? 2 : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
     }
@@ -549,7 +560,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
   }
   // Delayed release now and then: hold the swing a moment longer, so mashing dash early whiffs; reading it works.
   const feint = p2 ? 0.25 : 0.15;
-  if (e.t <= 0 && !b.held && e.state !== 3 && run.rng.chance(feint)) { b.held = true; e.t = run.rng.range(0.25, 0.5); return; }
+  if (e.t <= 0 && !b.held && e.state < 3 && run.rng.chance(feint)) { b.held = true; e.t = run.rng.range(0.25, 0.5); return; }
 
   if (e.state === 1) {
     if (e.t > 0) return;
@@ -595,6 +606,15 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
       });
     }
     e.state = 0; e.cd = (p2 ? 2 : 3.2) * run.rng.range(0.8, 1.2); e.tell = false;
+    return;
+  }
+  // 4: Plague Breath (phase two). A cone of plague clouds rolls out from him and lingers, taking the ground near him
+  // away for a few seconds: get out to the side, not back. Marked for the whole windup.
+  if (e.state === 4) {
+    if (e.t > 0) return;
+    plagueBreath(e).forEach(([x, y], k) => run.later(Math.floor(k / 3) * 0.12, () => run.zones.push({ kind: "acid", x, y, r: 30, dps: hit(0.05), el: "toxic", t: 0, life: 4, tick: 0, hostile: true })));
+    run.sound?.play("throw"); run.shake = Math.max(run.shake, 0.5);
+    e.state = 0; e.cd = 2.1 * run.rng.range(0.85, 1.2); e.tell = false;
     return;
   }
   // 3: Belly Flop. Phase 1 variant 1 crouches long (the feint), variant 2 throws two wheels on landing.
