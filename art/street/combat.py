@@ -33,18 +33,18 @@ def lookout(v):
     # Ladder at the side, a flag of the gang.
     for x in (-5.6, -1.6): cyl((x, -2.6, 0), (x, -1.4, 41), .45, .45, D, 6)
     for i in range(11): cyl((-5.6, -2.5 + i * .1, 2 + i * 3.7), (-1.6, -2.5 + i * .1, 2 + i * 3.7), .35, .35, X, 6)
-    rat(0, 5.6, 46, 1.05, (0, 1, 0, -1)[f % 4], angry=a > 0)
+    rat(0, 2.6, 46, 1.15, (0, 1, 0, -1)[f % 4], angry=a > 0)
     if a:
-        b = 48.6 + a * 1.2; cyl((2.6, 2.4, 47), (7.4, .6, b), .9, .8, plain('#9a92a4', .8), 8); tube([(7.4, .6, b - 1.5), (7.4, .6, b + 1.8), (5.8, .6, b + 4.4)], .5, D, 6); tube([(7.4, .6, b + 1.8), (9., .6, b + 4.4)], .5, D, 6)
+        b = 48.6 + a * 1.2; cyl((2.8, .4, 47), (7.4, -.6, b), .9, .8, plain('#9a92a4', .8), 8); tube([(7.4, .6, b - 1.5), (7.4, .6, b + 1.8), (5.8, .6, b + 4.4)], .5, D, 6); tube([(7.4, .6, b + 1.8), (9., .6, b + 4.4)], .5, D, 6)
         tube([(5.8, .6, b + 4.2), (4.6 - a, 2.2, b + 2), (9., .6, b + 4.2)], .25, plain('#f0e0b0', .6), 5); ball((4.6 - a, 2.2, b + 2), 1., glow('#ffb04a', 1.1), 2)
     for x in (-15, -9, 9, 15): box(x - .6, x + .6, -1.4, -.4, 41.8, 48, W, .1)
     box(-16, 16, -1.8, -.6, 47.4, 49, X, .2); box(-16, 16, -1.5, -.7, 44.4, 45.4, X, .1)
     for x in (-14.6, 14.6):
-        for y in (0, 13.6): cyl((x, y, 42), (x, y, 60), .8, .8, D, 6)
-    frustum((-18.6, 18.6, -4, 17.6), 59, (-4, 4, 6, 8), 67.4, T, .2)
-    for i in range(9): x = -16 + i * 4; cyl((x, -3.8, 59.5), (x * .24, 6, 67.5), .3, .3, T, 6)
-    cyl((0, 7, 67), (0, 7, 75), .4, .35, K, 6); w = sin(f * pi / 2) * .8
-    bm = bmesh.new(); g = [[bm.verts.new((i * 1.5, 7 + sin(i * 1.2 + f * pi / 2) * .7, 74.6 - j * 4.6)) for i in range(6)] for j in range(2)]
+        for y in (0, 13.6): cyl((x, y, 42), (x, y, 63 + y * .18), .8, .8, D, 6)
+    frustum((-18.6, 18.6, 2, 17.6), 64, (-9, 9, 9, 11), 70, T, .2)
+    for i in range(9): x = -16 + i * 4; cyl((x, 2, 64.4), (x * .5, 9, 70.2), .3, .3, T, 6)
+    cyl((0, 10, 69), (0, 10, 78), .4, .35, K, 6); w = sin(f * pi / 2) * .8
+    bm = bmesh.new(); g = [[bm.verts.new((i * 1.5, 10 + sin(i * 1.2 + f * pi / 2) * .7, 77.6 - j * 4.6)) for i in range(6)] for j in range(2)]
     for i in range(5): bm.faces.new((g[0][i], g[0][i + 1], g[1][i + 1], g[1][i]))
     o = obj('flag', bm, R, smooth=True); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .3
     # The searchlight on the corner turns through the idle loop; it goes red when it has seen you.
@@ -142,12 +142,12 @@ def shrine(v):
 
 def van(v):
     """The getaway van, side on, siren bar flashing."""
-    P = painted('#f2f4fa', rust=.06, grime=.45, gloss=.25, coat=.6, wear=.2, seed=350); G = painted('#2f9c74', grime=.3, gloss=.25, coat=.6, wear=.2, seed=351); K = plain('#101119', .6); W = glass('#16243c'); S = plain('#b8bece', .3, .8)
+    P = plain('#f2f4fa', .25); G = plain('#2f9c74', .25); K = plain('#101119', .6); W = glass('#16243c'); S = plain('#b8bece', .3, .8)
     for x in (-13, 13):
-        for y in (1.4, 15.6): cyl((x, y - 1, 3.8), (x, y + 1, 3.8), 3.8, 3.8, K, 24); cyl((x, y - 1.2, 3.8), (x, y + 1.2, 3.8), 2, 2, S, 14)
+        for y in (.4, 15.6): cyl((x, y - 1, 3.8), (x, y + 1, 3.8), 4, 4, K, 24); cyl((x, y - 1.2, 3.8), (x, y + 1.2, 3.8), 2.1, 2.1, S, 14)
     prism([(-21, 3), (21, 3), (21.4, 9), (20, 13), (14, 20), (12, 21), (-20, 21), (-21, 19.6)], .8, 16.2, P, .9); box(-21.2, 13, .4, 16.6, 8.4, 12.4, G, .2)
     prism([(13.4, 13), (19, 13), (14.4, 19), (13.4, 19)], .3, 1.2, W, .1); box(5, 12, .3, 1.2, 13.2, 19, W, .3); bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((20.2, 2, 13.2), (20.2, 15, 13.2), (14.6, 14.4, 20), (14.6, 2.6, 20))]); obj('ws', bm, W)
-    paw(-8, .2, 14.6, 1.3, G); label('EXIT', -8.4, .1, 6, 4.6, plain('#1c5a44', .5), bold=.05)
+    paw(-8, .2, 15, 1.3, G); label('EXIT', -.4, .2, 6, 4.8, plain('#1c5a44', .5), bold=.05)
     for x in (3.8, 12.6): box(x - .2, x + .2, .5, 1, 4, 20, K, 0)
     box(19.6, 21.8, .8, 3.4, 8, 10.4, glow('#fff4c8', 1.4), .2); box(-21.8, -20.4, .8, 2.6, 8, 11, glow('#ff3a3a', 1.2), .2); box(-21.8, 21.8, .2, 16.8, 2.6, 4.2, K, .3)
     box(-6, 8, 4.4, 12.6, 21, 22, K, .2); c = (('#ff3a4a', '#28407a'), ('#7a2430', '#4a8aff'))[v]

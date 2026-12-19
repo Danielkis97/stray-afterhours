@@ -5,6 +5,7 @@
 import { Pix, mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import type { CritterSprite } from "./critters";
+import { atlasFrame } from "./streetatlas";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -108,6 +109,35 @@ const STR: Record<string, Str> = {
   },
 };
 
+// The Blender-made structures (art/street/combat.py): four idle frames and three of the wind-up. Elites get the same
+// dark red outline and gold rim as every other elite; the hit flash is the plain silhouette without the shadow.
+function rendered(kind: string, elite: boolean): CritterSprite | null {
+  const base = atlasFrame(kind, 0);
+  if (!base) return null;
+  const w = base.img.width, h = base.img.height;
+  const edit = (v: number, fn: (px: Uint32Array) => void) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d")!; x.drawImage(atlasFrame(kind, v)!.img, 0, 0);
+    const d = x.getImageData(0, 0, w, h); fn(new Uint32Array(d.data.buffer)); x.putImageData(d, 0, 0);
+    return c;
+  };
+  const INK = 0xff1f1114, RED = 0xff20105a, GOLD = [0xff, 0xd2, 0x7a];
+  const dress = (px: Uint32Array) => {
+    if (!elite) return;
+    const src = px.slice();
+    for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) {
+      const i = y * w + x, v = src[i];
+      if (v === INK) { px[i] = RED; continue; }
+      if (v >>> 24 !== 255 || (src[i - 1] !== INK && src[i - w] !== INK)) continue;
+      const m = (s: number, g: number) => Math.round(((v >>> s) & 255) * 0.55 + g * 0.45);
+      px[i] = ((255 << 24) | (m(16, GOLD[2]) << 16) | (m(8, GOLD[1]) << 8) | m(0, GOLD[0])) >>> 0;
+    }
+  };
+  const atk = [4, 5, 6, 6].map((v) => edit(v, dress));
+  const flash = edit(0, (px) => { for (let i = 0; i < px.length; i++) px[i] = px[i] >>> 24 === 255 ? 0xffeaf6ff : 0; });
+  return { frames: [0, 1, 2, 3].map((v) => edit(v, dress)), atk, tell: atk[0], flash, w, h, ax: base.ax, ay: base.ay };
+}
+
 const cache = new Map<string, CritterSprite>();
 export function structure(kind: string, elite = false): CritterSprite | null {
   const o = STR[kind];
@@ -115,6 +145,8 @@ export function structure(kind: string, elite = false): CritterSprite | null {
   const key = kind + (elite ? ":e" : "");
   const hit = cache.get(key);
   if (hit) return hit;
+  const art = rendered(kind, elite);
+  if (art) { cache.set(key, art); return art; }
   const make = (f: number, atk: number, shadow = true) => { const g = new Rig(o.w, o.h); g.ox = Math.round(o.w / 2); g.oy = o.ay; g.ink = 0.16; o.paint(g, f, atk); const body = g.render("#7a98ff", 0.4); body.outline(elite ? "#5a1020" : "#14111f"); if (elite) body.rim("#ffd27a", "#3a1a40", 0.45, 0.2); const p = new Pix(o.w, o.h); if (shadow) for (let y = -2; y <= 2; y++) for (let x = -o.w * 0.4; x <= o.w * 0.4; x++) if ((x * x) / (o.w * o.w * 0.16) + (y * y) / 4 <= 1) p.set(g.ox + x, o.ay + y, "#05060c66"); p.draw(body, 0, 0); return p; };
   const frames = [0, 1, 2, 3].map((f) => make(f, 0).canvas());
   const atk = [1, 2, 3, 3].map((a, i) => make(i, a).canvas());

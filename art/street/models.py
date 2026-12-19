@@ -6,6 +6,7 @@ from kit import *
 from vehicles import car, car_up, wagon, container, TYRE
 from roof import *
 from combat import lookout, mortar, radio, stash, shrine, van, ufo, chest, boat
+from events import supply, chute, truck, atm, claw, dealer, tub, clowncar, cow, scooter, fridge, disco, coffin, cardbox
 from plaza import portal, gate, chains, fountain, statue, locker, mirror, board, workshop, merchant, lantern_string, neon, billboard
 
 
@@ -233,7 +234,7 @@ PROPS = {
     'cone': (cone, range(1), 14, 20, 7, 16),
     'bollard': (bollard, range(1), 12, 18, 6, 14),
     # What the gangs build and what the night drops
-    'lookout': (lookout, range(7), 52, 80, 26, 72),
+    'lookout': (lookout, range(7), 52, 84, 26, 77),
     'mortar': (mortar, range(7), 50, 48, 25, 38),
     'radio': (radio, range(7), 44, 92, 22, 84),
     'stash': (stash, range(7), 52, 44, 26, 37),
@@ -242,6 +243,22 @@ PROPS = {
     'ufo': (ufo, range(3), 30, 24, 15, 16),
     'chest': (chest, range(2), 24, 24, 12, 21),
     'boat': (boat, range(1), 48, 36, 24, 30),
+    # What happens on the street
+    'supply': (supply, range(1), 30, 30, 13, 24),
+    'chute': (chute, range(1), 44, 50, 22, 39),
+    'truck': (truck, range(1), 74, 60, 34, 53),
+    'atm': (atm, range(1), 28, 42, 11, 36),
+    'claw': (claw, range(2), 36, 50, 15, 44),
+    'dealer': (dealer, range(1), 36, 44, 13, 38),
+    # Thrown and summoned, drawn by their middle
+    'tub': (tub, range(2), 32, 26, 16, 22),
+    'clowncar': (clowncar, range(2), 30, 32, 15, 27),
+    'cow': (cow, range(2), 30, 28, 14, 23),
+    'scooter': (scooter, range(2), 24, 26, 13, 22),
+    'fridge': (fridge, range(2), 30, 40, 12, 33),
+    'disco': (disco, range(4), 24, 34, 12, 24),
+    'coffin': (coffin, range(2), 36, 30, 18, 23),
+    'cardbox': (cardbox, range(2), 24, 22, 12, 19),
     # Rooftops
     'roof_ac': (roof_ac, range(3), 36, 28, 17, 24),
     'roof_vent': (roof_vent, range(2), 16, 22, 7, 18),

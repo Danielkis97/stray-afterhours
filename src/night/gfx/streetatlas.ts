@@ -51,6 +51,17 @@ function cut(img: HTMLImageElement, b: Box) {
   return c;
 }
 
+// One frame of an animated or loose sprite (structures, shrine, van, chests).
+export type AtlasFrame = { img: HTMLCanvasElement; ax: number; ay: number };
+const frames = new Map<string, AtlasFrame>();
+export function atlasFrame(name: string, v = 0): AtlasFrame | null {
+  const key = `${name}:${v}`, b = BOX[key], hit = frames.get(key);
+  if (hit) return hit;
+  if (!art || !b) return null;
+  const f = { img: cut(art, b), ax: b[4], ay: b[5] };
+  frames.set(key, f);
+  return f;
+}
 const SOFT = new Set(["neon", "billboard", "portal", "gate", "fountain", "lantern_string", "merchant", "mirror", "locker"]);
 export function atlasProp(p: Prop): LitSprite | null {
   if (!art || !glow) return null;

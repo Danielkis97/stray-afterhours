@@ -1,4 +1,5 @@
 import { Pix } from "./pixel";
+import { atlasFrame, type AtlasFrame } from "./streetatlas";
 
 const INK = "#16121f";
 const cache = new Map<string, HTMLCanvasElement>();
@@ -24,7 +25,19 @@ export function gem(v: number) {
   });
 }
 
+// Chests come from the Blender atlas; cropped at the feet because pickups are placed by their picture's lower edge.
+function chestArt(v: number) {
+  const key = `bchest${v}`, hit = cache.get(key), f = hit ? null : atlasFrame("chest", v);
+  if (hit || !f) return hit ?? null;
+  const c = document.createElement("canvas"); c.width = f.img.width; c.height = f.ay + 2;
+  c.getContext("2d")!.drawImage(f.img, 0, 0);
+  cache.set(key, c);
+  return c;
+}
+
 export function pickupSprite(kind: string): HTMLCanvasElement {
+  const art = kind === "chest" ? chestArt(0) : kind === "jackpot" ? chestArt(1) : null;
+  if (art) return art;
   switch (kind) {
     case "heal": return make("heal", 16, 10, (p) => { p.ellipse(6, 5, 5, 3, "#f0a0a0"); p.poly([[10, 5], [15, 1], [15, 9]], "#e08a8a"); p.set(4, 4, "#1a1a1a"); p.hline(3, 6, 4, "#ffd0d0"); });
     case "caps": return make("caps", 9, 9, (p) => { p.disc(4, 4, 4, "#e8c040"); p.disc(4, 4, 2, "#c89a20"); p.set(3, 3, "#fff0a0"); });
@@ -84,8 +97,8 @@ export function droneSprite(f: number) {
 }
 
 // Lucky Cat shrine: a waving maneki-neko on a stone plinth.
-export function shrineSprite(used: boolean, f: number) {
-  return make(`shrine${used}${f % 2}`, 30, 44, (p) => {
+export function shrineSprite(used: boolean, f: number): AtlasFrame {
+  return atlasFrame("shrine", (used ? 2 : 0) + (f % 2)) ?? { ax: 15, ay: 42, img: make(`shrine${used}${f % 2}`, 30, 44, (p) => {
     p.rect(3, 30, 24, 12, "#5a5468"); p.hline(3, 30, 24, "#8a8498"); p.rect(5, 34, 20, 2, "#3a3448");
     const body = used ? "#9a9488" : "#f4eee0", red = used ? "#6a5a5a" : "#e84a4a", gold = used ? "#8a8070" : "#f0c040";
     p.ball(15, 22, 9, 8, body, "#ffffff", "#c8c0b0");
@@ -97,12 +110,12 @@ export function shrineSprite(used: boolean, f: number) {
     const wave = f % 2 ? -2 : 0;
     p.ball(24, 8 + wave, 3, 4, body, "#ffffff", "#c8c0b0");
     p.disc(15, 25, 4, gold); p.set(14, 24, "#fff0a0");
-  });
+  }) };
 }
 
 // Extraction van, seen from above at three-quarter angle.
-export function vanSprite(frame: number) {
-  return make(`van${frame % 2}`, 44, 34, (p) => {
+export function vanSprite(frame: number): AtlasFrame {
+  return atlasFrame("van", frame % 2) ?? { ax: 22, ay: 31, img: make(`van${frame % 2}`, 44, 34, (p) => {
     p.ellipse(22, 31, 20, 3, "#00000066");
     p.rect(2, 8, 40, 20, "#d8dce4"); p.rect(2, 6, 40, 4, "#f0f2f6"); p.hline(2, 6, 40, "#ffffff");
     p.rect(30, 10, 11, 8, "#2a3a52"); p.hline(30, 10, 11, "#5a7aa0");
@@ -110,13 +123,15 @@ export function vanSprite(frame: number) {
     p.rect(8, 15, 3, 3, "#ffffff"); p.rect(13, 15, 3, 3, "#ffffff"); p.rect(18, 15, 3, 3, "#ffffff");
     p.disc(10, 28, 4, "#1a1c24"); p.disc(34, 28, 4, "#1a1c24"); p.set(10, 28, "#6a6e7a"); p.set(34, 28, "#6a6e7a");
     p.rect(16, 2, 12, 4, "#2a2e3a"); p.rect(17, 3, 4, 2, frame % 2 ? "#ff4a5a" : "#5a8aff"); p.rect(23, 3, 4, 2, frame % 2 ? "#5a8aff" : "#ff4a5a");
-  });
+  }) };
 }
-export function ufoSprite(frame: number) {
-  return make(`ufo${frame % 3}`, 26, 14, (p) => {
+// Placed by its middle.
+export function ufoSprite(frame: number): AtlasFrame {
+  const a = atlasFrame("ufo", frame % 3);
+  return a ? { img: a.img, ax: a.ax, ay: a.ay - 3 } : { ax: 13, ay: 8, img: make(`ufo${frame % 3}`, 26, 14, (p) => {
     p.ellipse(13, 9, 12, 4, "#8a92a6"); p.ellipse(13, 8, 11, 3, "#c8d0e0"); p.ellipse(13, 5, 6, 4, "#5af0a0"); p.ellipse(12, 4, 3, 2, "#c8ffe8");
     for (let i = 0; i < 5; i++) p.set(4 + i * 4, 10, (i + frame) % 3 === 0 ? "#ffd25c" : "#5a6274");
-  });
+  }) };
 }
 export function handSprite(frame: number) {
   return make(`hand${frame % 2}`, 8, 14, (p) => {
@@ -126,12 +141,12 @@ export function handSprite(frame: number) {
   });
 }
 
-// A little canal gondola with a paper lantern.
-export function boatSprite() {
-  return make("boat", 40, 20, (p) => {
+// A little canal gondola with a paper lantern. Placed by its keel.
+export function boatSprite(): AtlasFrame {
+  return atlasFrame("boat") ?? { ax: 20, ay: 18, img: make("boat", 40, 20, (p) => {
     p.poly([[0, 12], [39, 12], [34, 18], [5, 18]], "#5a3a2a"); p.hline(0, 12, 40, "#8a5a3a"); p.hline(5, 17, 30, "#3a2418");
     p.rect(18, 2, 2, 10, "#3a2418"); p.hline(18, 2, 8, "#3a2418"); p.vline(25, 2, 2, "#3a2418");
     p.ellipse(25, 6, 2, 3, "#ff9a4a"); p.set(25, 5, "#fff0c0");
     p.rect(8, 8, 6, 4, "#3a6a8a"); p.rect(28, 9, 5, 3, "#8a3a5a");
-  });
+  }) };
 }

@@ -340,7 +340,7 @@ export class Hub {
         }
         c.rect(from, 0, Math.max(0, X(boatX + 40) - from), c.canvas.height);
         c.clip();
-        c.drawImage(b, X(boatX - 20), Y(boatY - 14 + Math.round(Math.sin(this.t * 2) * 1)));
+        c.drawImage(b.img, X(boatX - b.ax), Y(boatY + 4 - b.ay + Math.round(Math.sin(this.t * 2) * 1)));
         c.restore();
       } });
     }

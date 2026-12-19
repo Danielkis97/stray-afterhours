@@ -10,7 +10,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, 'cache'); OUT = os.environ.get('STREET_OUT') or os.path.join(HERE, '..', '..', 'src', 'night', 'gfx', 'street')
 INK = np.array([0x14, 0x11, 0x1f], float)
 TUNE = dict(tree=dict(colors=18, sharp=.35, dark=.5), bush=dict(colors=16, sharp=.4), lamp=dict(reach=9), neon=dict(reach=10), roof_mast=dict(reach=8), billboard=dict(colors=32), gate=dict(colors=40), merchant=dict(colors=40), workshop=dict(colors=34),
-            lookout=dict(colors=32, reach=24), radio=dict(colors=32, reach=20), mortar=dict(reach=25), stash=dict(colors=32, reach=26), shrine=dict(colors=30), ufo=dict(dark=0), chest=dict(dark=0), boat=dict(dark=0))
+            lookout=dict(colors=32, reach=24), radio=dict(colors=32, reach=20), mortar=dict(reach=25), stash=dict(colors=32, reach=26), shrine=dict(colors=30), ufo=dict(dark=0), chest=dict(dark=0), boat=dict(dark=0),
+            truck=dict(colors=40), claw=dict(colors=40), dealer=dict(colors=30), atm=dict(reach=22), chute=dict(dark=0), **{k: dict(dark=0, colors=24) for k in ('tub', 'clowncar', 'cow', 'scooter', 'fridge', 'disco', 'coffin', 'cardbox')})
 
 
 def raw(path):

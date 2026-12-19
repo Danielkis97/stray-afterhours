@@ -726,7 +726,7 @@ export class RunView {
     for (const o of run.objectives)
       if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
-        list.push({ y: o.y, draw: () => c.drawImage(s, X(o.x - 15), Y(o.y - 42)) });
+        list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) });
       }
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
@@ -743,7 +743,7 @@ export class RunView {
     }
     if (run.exfil) {
       const v = run.exfil, img = vanSprite(Math.floor(this.t * 4));
-      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img, X(v.x - 22), Y(v.y - EXFIL_RADIUS * 0.55 - 31)) });
+      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img.img, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay)) });
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
@@ -941,7 +941,7 @@ export class RunView {
           c.beginPath(); c.moveTo(X(ux + 13), Y(uy + 10)); c.lineTo(X(e.x), Y(e.y - lift)); c.stroke();
           c.globalAlpha = 1;
         }
-        c.drawImage(ufoSprite(Math.floor(this.t * 6)), X(ux), Y(uy));
+        { const u = ufoSprite(Math.floor(this.t * 6)); c.drawImage(u.img, X(ux + 13 - u.ax), Y(uy + 8 - u.ay)); }
       }
       if (sk.id === "breath") this.drawBreath(sk, dt);
       // Fine Print: a signed contract floats over every enemy that has one, smouldering faster as it runs out.
