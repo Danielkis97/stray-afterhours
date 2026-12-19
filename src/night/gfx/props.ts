@@ -2,6 +2,7 @@ import { Rng } from "../core/rng";
 import { Pix, darken, lighten, type Color } from "./pixel";
 import type { Prop, PropKind } from "../world/map";
 import { streetProp } from "./streetprops";
+import { atlasProp } from "./streetatlas";
 
 export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean; emit?: HTMLCanvasElement };
 const cache = new Map<string, Sprite>();
@@ -13,8 +14,8 @@ export function propSprite(p: Prop): Sprite {
   const key = `${p.kind}:${p.variant}:${p.kind === "lamp" ? p.light?.color ?? "" : ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  // City furniture on the lit painter (gfx/streetprops); hub fixtures keep their own drawings below.
-  const s = streetProp(p) ?? paint(p.kind, p.variant);
+  // City furniture: Blender renders first (gfx/streetatlas), then the lit painter (gfx/streetprops), then the old drawings.
+  const s = atlasProp(p) ?? streetProp(p) ?? paint(p.kind, p.variant);
   cache.set(key, s);
   return s;
 }

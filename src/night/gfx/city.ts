@@ -8,6 +8,7 @@
 import { hash2, Rng } from "../core/rng";
 import { Pix, rgba } from "./pixel";
 import { text, textWidth } from "./font";
+import { GROUND, TILE_PX } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
 export const CHUNK = 32; // tiles per chunk side
@@ -102,6 +103,9 @@ const FLAG: RGB[] = [C("#6e5d56"), C("#4c4560"), C("#6a6458"), C("#56606a"), C("
 const GRASS: RGB = C("#33503d"), DIRT: RGB = C("#5a4a42"), GRAVEL: RGB = C("#4e4842"), WOOD: RGB = C("#5a4434");
 const STEEL: RGB = C("#9aa0ac"), WATER: RGB = C("#173048"), SKY: RGB = C("#2e3a5e"), MOSS: RGB = C("#3a5a3a");
 const ALLEY: RGB = C("#3a3b48"), YARD: RGB = C("#4c505a"), QUAY: RGB = C("#535866"), PAINT: RGB = C("#d8c27a"), WHITE: RGB = C("#c8c6bc");
+// Blender-made stones (art/street/ground.py); the noise laid over them hides that the tile repeats.
+const stoneAt = (t: Float32Array, wx: number, wy: number) => t[(((wy % TILE_PX) + TILE_PX) % TILE_PX) * TILE_PX + (((wx % TILE_PX) + TILE_PX) % TILE_PX)];
+const RUSTY: RGB = C("#6a5a50"), ASH: RGB = C("#46444c");
 const FLOWERS = [C("#e8a0c8"), C("#f0e0a0"), C("#a0c8f0"), C("#f08a6a")];
 
 function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 = CHUNK) {
@@ -175,7 +179,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               if (t === T.Alley) { // wet cobbles
                 const row = Math.floor(wy / 5), off = (row & 1) * 3, col = Math.floor((wx + off) / 6), ax = (wx + off) % 6, ay = wy % 5;
                 c = ALLEY; k = (hash2(col, row, seed + 59) - 0.5) * 0.2 + (fbm(wx, wy, seed + 61) - 0.5) * 0.3;
-                if (ax === 0 || ay === 0 || (ax === 5 && ay === 4)) k -= 0.36; else if (ax === 1 && ay === 1) k += 0.22; else if (ax === 4 || ay === 4) k -= 0.1;
+                if (GROUND.cobble) k = stoneAt(GROUND.cobble, wx, wy) * 0.42 + (fbm(wx, wy, seed + 61) - 0.5) * 0.3 - 0.04;
+                else if (ax === 0 || ay === 0 || (ax === 5 && ay === 4)) k -= 0.36; else if (ax === 1 && ay === 1) k += 0.22; else if (ax === 4 || ay === 4) k -= 0.1;
                 if (vn(wx, wy, 19, seed + 67) > 0.7) { c = lerp(c, SKY, 0.35); k += 0.05; }
               } else {
                 c = YARD; const ax = wx & 31, ay = wy & 31;
@@ -210,11 +215,16 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               const ax = wx % 3, ay = wy % 3, ph = hash2(Math.floor(wx / 3), Math.floor(wy / 3), seed + 113);
               c = lerp(GRAVEL, ph > 0.6 ? C("#6a625a") : C("#3e3a3a"), 0.4);
               k = (ph - 0.5) * 0.3 + (ax === 0 && ay === 0 ? 0.2 : ax === 2 && ay === 2 ? -0.28 : 0) + (fbm(wx, wy, seed + 117) - 0.5) * 0.2;
+              if (GROUND.gravel) { // real stones, with patches of rust dust and oil between the tracks
+                const big = fbm(wx, wy, seed + 117), v = stoneAt(GROUND.gravel, wx, wy);
+                c = lerp(GRAVEL, big > 0.5 ? RUSTY : ASH, Math.min(0.7, Math.abs(big - 0.5) * 3));
+                k = v * 0.5 + (big - 0.5) * 0.16;
+              }
               break;
             }
             case T.Rail: {
               const ax = wx % 3, ay = wy % 3, ph = hash2(Math.floor(wx / 3), Math.floor(wy / 3), seed + 113);
-              c = GRAVEL; k = (ph - 0.5) * 0.3 + (ax === 0 && ay === 0 ? 0.15 : ax === 2 && ay === 2 ? -0.25 : 0) - 0.08;
+              c = GRAVEL; k = GROUND.gravel ? stoneAt(GROUND.gravel, wx, wy) * 0.46 - 0.1 : (ph - 0.5) * 0.3 + (ax === 0 && ay === 0 ? 0.15 : ax === 2 && ay === 2 ? -0.25 : 0) - 0.08;
               const tie = (wx % 6) < 4;
               if (tie && ly >= 1 && ly <= 14) { c = WOOD; k = (vn(wx * 0.5, wy * 4, 5, seed + 127) - 0.5) * 0.3 + ((wx % 6) === 0 ? 0.12 : (wx % 6) === 3 ? -0.2 : 0) - 0.05; }
               if (ly === 3 || ly === 11) { c = STEEL; k = 0.25; } else if (ly === 4 || ly === 12) { c = STEEL; k = -0.25; } else if (ly === 5 || ly === 13) k -= 0.3;

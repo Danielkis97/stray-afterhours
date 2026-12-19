@@ -9,6 +9,7 @@ import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilT
 import { speciesAtlas, SP_KEY, type SpeciesId } from "./gfx/species";
 import { foeSprite } from "./gfx/enemies";
 import { bossRig } from "./gfx/bossrig";
+import { loadStreet } from "./gfx/streetatlas";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
@@ -1193,6 +1194,7 @@ function frame(now: number) {
 
 (async () => {
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
+  await loadStreet();
   renderPicks();
   renderClass();
   renderDaily();
