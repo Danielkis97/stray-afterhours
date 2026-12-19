@@ -374,7 +374,7 @@ export class Hub {
       if (this.named.some((n) => n.npc.station === s.id)) continue;
       const text = (s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.species! : s.label).toUpperCase() + (s.soon ? " - SOON" : "");
       const w = text.length * 4;
-      const y = Y(s.y) - (s.id === "portal" ? 66 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "statue" ? 54 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
+      const y = Y(s.y) - (s.id === "portal" ? 76 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "statue" ? 54 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
       ctxText(c, text, X(s.x) - w / 2, y, near ? "#ffd25c" : s.soon ? "#8a8aa0" : "#c8c0d8");
     }

@@ -8,7 +8,7 @@
 import { hash2, Rng } from "../core/rng";
 import { Pix, rgba } from "./pixel";
 import { text, textWidth } from "./font";
-import { GROUND, TILE_PX } from "./streetatlas";
+import { GROUND, TILE_PX, roofArt, type Stamp } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
 export const CHUNK = 32; // tiles per chunk side
@@ -77,6 +77,16 @@ class Surf {
   line(x0: number, y0: number, x1: number, y1: number, c: RGB, a = 1) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let i = 0; i <= n; i++) this.put(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), c, a);
+  }
+  // A rendered sprite, its baked shadow and its glow.
+  stamp(s: Stamp, x: number, y: number) {
+    for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+      const v = s.px[j * s.w + i], a = v >>> 24, X = x - s.ax + i, Y = y - s.ay + j;
+      if (!a || !this.ok(X, Y)) continue;
+      this.put(X, Y, unpack(v), a / 255);
+      const g = s.glow?.[j * s.w + i] ?? 0;
+      if (g >>> 24) this.glow(X, Y, unpack(g), 0.8);
+    }
   }
   // A 3/4 box: lit top face, front face in shade, a one-pixel ink edge and a cast shadow to the lower right.
   box(x: number, y: number, w: number, d: number, h: number, c: RGB, shadow = true) {
@@ -393,6 +403,11 @@ function wallPixel(m: Mat, base: RGB, x: number, y: number, s: number): [RGB, nu
   }
 }
 
+// Footprint on the roof (width, height in pixels) and the model's name where it differs.
+const ROOF_ART: Record<string, [number, number, string?]> = {
+  ac: [28, 20], vent: [11, 14], chimney: [13, 25], stair: [24, 27], tank: [26, 44], skylight: [22, 19, "sky"], dish: [15, 18], antenna: [12, 34, "mast"],
+  solar: [31, 21], garden: [25, 18], laundry: [36, 17], pipe: [62, 11],
+};
 function paintBuilding(b: Building): Art {
   const hit = artCache.get(b);
   if (hit) return hit;
@@ -441,6 +456,22 @@ function paintBuilding(b: Building): Art {
   const lamps: { x: number; y: number; c: RGB }[] = [];
   for (let n = 0; n < items; n++) {
     const kind = pool[r.int(pool.length)];
+    // Blender-made furniture (art/street/roof.py); the drawings below stand in when the atlas did not load.
+    const foot = ROOF_ART[kind];
+    if (foot) {
+      let v = r.int(6), bw = foot[0];
+      if (kind === "chimney" && pitched) v = r.chance(0.7) ? 0 : 2;
+      if (kind === "pipe") { v = w >= 84 ? r.int(2) : 1; bw = v ? 38 : 62; }
+      const art = roofArt(foot[2] ?? kind, v);
+      if (art) {
+        if (bw > w - 12 || foot[1] > roofH - 12) continue;
+        const p = spot(bw, foot[1]); if (!p) continue;
+        S.stamp(art, p[0] + (bw >> 1), p[1] + foot[1] - 1);
+        if (kind === "stair") lamps.push({ x: p[0] + (bw >> 1) + 1, y: p[1] + foot[1] - 10, c: C("#ffe0a0") });
+        if (kind === "antenna") lamps.push({ x: p[0] + (bw >> 1), y: p[1] + 2, c: C("#ff3a3a") });
+        continue;
+      }
+    }
     if (kind === "ac") { const p = spot(16, 14); if (!p) continue; const [x, y] = p; S.box(x, y, 16, 9, 5, metal); for (let a = 0; a < 6; a++) { const ang = a * 1.05; S.line(x + 8, y + 4, x + 8 + Math.round(Math.cos(ang) * 3), y + 4 + Math.round(Math.sin(ang) * 2), dark); } S.put(x + 8, y + 4, C("#d0d4dc")); for (let i = 1; i < 15; i += 2) S.vl(x + i, y + 10, 3, tone(metal, -0.4)); }
     else if (kind === "vent") { const p = spot(10, 10); if (!p) continue; const [x, y] = p; S.cyl(x + 4, y, 3, 4, metal); S.put(x + 4, y + 3, dark); S.put(x + 3, y + 3, dark); S.put(x + 5, y + 3, dark); }
     else if (kind === "chimney") { const p = spot(8, 16); if (!p) continue; const [x, y] = p; S.box(x, y, 7, 5, 9, pitched ? C("#8a4a3a") : look.wall); S.rect(x + 1, y + 1, 5, 3, C("#141018")); for (let i = 0; i < 7; i++) S.put(x + i, y + 7, tone(C("#8a4a3a"), -0.2 - (i % 3) * 0.1)); }

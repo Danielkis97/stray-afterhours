@@ -4,6 +4,9 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import *
 from vehicles import car, car_up, wagon, container, TYRE
+from roof import *
+from combat import lookout, mortar, radio, stash, shrine, van, ufo, chest, boat
+from plaza import portal, gate, chains, fountain, statue, locker, mirror, board, workshop, merchant, lantern_string, neon, billboard
 
 
 # --- Alley clutter -----------------------------------------------------------------------------------------------------
@@ -229,4 +232,41 @@ PROPS = {
     'planter': (planter, range(4), 32, 32, 16, 27),
     'cone': (cone, range(1), 14, 20, 7, 16),
     'bollard': (bollard, range(1), 12, 18, 6, 14),
+    # What the gangs build and what the night drops
+    'lookout': (lookout, range(7), 52, 80, 26, 72),
+    'mortar': (mortar, range(7), 50, 48, 25, 38),
+    'radio': (radio, range(7), 44, 92, 22, 84),
+    'stash': (stash, range(7), 52, 44, 26, 37),
+    'shrine': (shrine, range(4), 42, 58, 18, 53),
+    'van': (van, range(2), 58, 46, 25, 41),
+    'ufo': (ufo, range(3), 30, 24, 15, 16),
+    'chest': (chest, range(2), 24, 24, 12, 21),
+    'boat': (boat, range(1), 48, 36, 24, 30),
+    # Rooftops
+    'roof_ac': (roof_ac, range(3), 36, 28, 17, 24),
+    'roof_vent': (roof_vent, range(2), 16, 22, 7, 18),
+    'roof_chimney': (roof_chimney, range(3), 22, 34, 9, 30),
+    'roof_stair': (roof_stair, range(2), 34, 38, 14, 33),
+    'roof_tank': (roof_tank, range(2), 40, 52, 14, 47),
+    'roof_sky': (roof_sky, range(2), 28, 26, 12, 22),
+    'roof_dish': (roof_dish, range(2), 24, 26, 11, 22),
+    'roof_mast': (roof_mast, range(2), 18, 42, 8, 37),
+    'roof_solar': (roof_solar, range(1), 40, 28, 17, 24),
+    'roof_garden': (roof_garden, range(3), 32, 28, 14, 24),
+    'roof_laundry': (roof_laundry, range(2), 44, 24, 20, 19),
+    'roof_pipe': (roof_pipe, range(2), 68, 18, 32, 14),
+    # Night Plaza
+    'portal': (portal, range(1), 72, 86, 32, 76),
+    'gate': (gate, range(2), 132, 148, 58, 136),
+    'chains': (chains, range(1), 60, 84, 30, 2),
+    'fountain': (fountain, range(1), 64, 54, 30, 48),
+    'statue': (statue, range(1), 40, 32, 17, 26),
+    'locker': (locker, range(1), 46, 56, 20, 50),
+    'mirror': (mirror, range(1), 34, 56, 14, 50),
+    'board': (board, range(1), 54, 56, 23, 50),
+    'workshop': (workshop, range(1), 50, 56, 21, 50),
+    'merchant': (merchant, range(1), 60, 66, 25, 58),
+    'lantern_string': (lantern_string, range(5), 62, 48, 28, 42),
+    'neon': (neon, range(4), 40, 56, 17, 51),
+    'billboard': (billboard, range(4), 54, 60, 24, 54),
 }

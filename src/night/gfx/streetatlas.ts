@@ -14,6 +14,19 @@ const COUNT: Record<string, number> = {};
 for (const k in BOX) { const kind = k.split(":")[0]; COUNT[kind] = (COUNT[kind] ?? 0) + 1; }
 
 let art: HTMLImageElement | null = null, glow: HTMLImageElement | null = null;
+// Rooftop furniture as raw pixels: the city painter works on pixel buffers, not on canvases.
+export type Stamp = { w: number; h: number; ax: number; ay: number; px: Uint32Array; glow: Uint32Array | null };
+const stamps = new Map<string, Stamp>();
+export const roofArt = (kind: string, variant: number): Stamp | null => stamps.get(`roof_${kind}:${variant % (COUNT[`roof_${kind}`] || 1)}`) ?? null;
+function readRoofs(a: HTMLImageElement, g: HTMLImageElement) {
+  const pixels = (img: HTMLImageElement, b: Box) => new Uint32Array(cut(img, b).getContext("2d")!.getImageData(0, 0, b[2], b[3]).data.buffer);
+  for (const k in BOX) if (k.startsWith("roof_")) { const b = BOX[k]; stamps.set(k, { w: b[2], h: b[3], ax: b[4], ay: b[5], px: pixels(a, b), glow: b[6] ? pixels(g, b) : null }); }
+}
+// The district's lamp light as glass colour: the light itself is pale, so on the glass it is pushed towards full colour.
+function glassTint(hex: string) {
+  const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255], g = (c[0] + c[1] + c[2]) / 3, v = c.map((x) => g + (x - g) * 1.9), m = Math.max(...v);
+  return `rgb(${v.map((x) => Math.max(0, Math.round((x / m) * 255))).join(",")})`;
+}
 // Stone by stone ground (art/street/ground.py): light and shade of one seamless tile, -1 to 1, read by the city painter.
 export const TILE_PX = 120;
 export const GROUND: { gravel: Float32Array | null; cobble: Float32Array | null } = { gravel: null, cobble: null };
@@ -28,7 +41,7 @@ function readGround(img: HTMLImageElement) {
 }
 export async function loadStreet() {
   const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); art = a; glow = g; readGround(gr); }
+  try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); art = a; glow = g; readGround(gr); readRoofs(a, g); }
   catch (e) { console.warn("street atlas not loaded, using painted props", e); }
 }
 
@@ -38,10 +51,11 @@ function cut(img: HTMLImageElement, b: Box) {
   return c;
 }
 
+const SOFT = new Set(["neon", "billboard", "portal", "gate", "fountain", "lantern_string", "merchant", "mirror", "locker"]);
 export function atlasProp(p: Prop): LitSprite | null {
   if (!art || !glow) return null;
   const v = p.variant;
-  const kind = p.kind === "car" && v >= 100 ? "carup" : p.kind, n = COUNT[kind];
+  const kind = p.kind === "car" && v >= 100 ? "carup" : p.kind === "gate" && v >= 10 ? "chains" : p.kind, n = COUNT[kind];
   if (!n) return null;
   const pick = p.kind === "lamp" ? (v % 3 === 1 ? 1 : 0) : (v >= 100 ? v - 100 : v) % n;
   const b = BOX[`${kind}:${pick}`];
@@ -50,9 +64,11 @@ export function atlasProp(p: Prop): LitSprite | null {
   // Lamps are rendered with white light; the district's colour goes on here.
   if (p.kind === "lamp" && emit) {
     const e = emit.getContext("2d")!;
-    e.globalCompositeOperation = "source-atop"; e.globalAlpha = 0.85; e.fillStyle = p.light?.color ?? "#ffd690"; e.fillRect(0, 0, b[2], b[3]);
+    e.globalCompositeOperation = "source-atop"; e.globalAlpha = 0.9; e.fillStyle = glassTint(p.light?.color ?? "#ffd690"); e.fillRect(0, 0, b[2], b[3]);
     img.getContext("2d")!.drawImage(emit, 0, 0);
-    e.globalAlpha = 0.45; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); // added on top of the lit sprite: at full strength it would burn out to white
+    e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); // added on top of the lit sprite: at full strength it would burn out to white
   }
+  // Signs and fixtures glow in large areas: added at full strength their colours would burn out to white too.
+  if (emit && SOFT.has(kind)) { const e = emit.getContext("2d")!; e.globalCompositeOperation = "source-atop"; e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); }
   return { img, ax: b[4], ay: b[5], emit };
 }
