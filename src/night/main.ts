@@ -7,7 +7,7 @@ import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, SP_KEY, type SpeciesId } from "./gfx/species";
-import { foeSprite } from "./gfx/enemies";
+import { foeFace, foeSprite } from "./gfx/enemies";
 import { bossRig } from "./gfx/bossrig";
 import { loadStreet } from "./gfx/streetatlas";
 import { dashFor } from "./game/dashes";
@@ -572,7 +572,7 @@ function foeCard(kind: keyof typeof ENEMIES) {
   if (!d) return;
   const el = document.createElement("div");
   el.className = "intel-card frame";
-  el.innerHTML = `<img src="${foeSprite(kind, false, 0).frames[0].toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
+  el.innerHTML = `<img src="${foeFace(kind).toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
   $("intel").appendChild(el);
   setTimeout(() => el.remove(), 3500);
   while ($("intel").children.length > 2) $("intel").firstElementChild!.remove();
@@ -748,7 +748,7 @@ function epicCardHtml(o: EpicCard) {
   const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
   let art = layer(L.sky, -1) + layer(L.mid, 0.6) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>`;
   if (o.hero) {
-    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[SP_KEY.attack ?? 3], f.frames[0], f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
+    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[SP_KEY.attack ?? 3], f.face ?? f.frames[0], f.faceFlash ?? f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
     art += layer(act.actors, 2) + layer(act.fx, 3);
   } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
   const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";
@@ -908,7 +908,7 @@ function caughtBy(r: Run) {
   if (!k) return "";
   const def = ENEMIES[k as keyof typeof ENEMIES];
   const name = def ? (def.boss ? `${def.title ?? def.name}` : def.name) : SRC_NAME[k] ?? k;
-  const art = def ? `<img class="px" src="${foeSprite(def.kind, false, 0).frames[0].toDataURL()}" alt=""/>` : "";
+  const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
   return `<div class="caught">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b></div></div>`;
 }
 // Pause: the build so far, one card per skill (level pips, element, evolution state, its share of the damage) and

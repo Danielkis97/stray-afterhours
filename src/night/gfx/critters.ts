@@ -4,12 +4,13 @@
 // its build, its colours and its own attack, played while the enemy winds up (e.tell). Drawing only: the fight, the
 // hit circles and the AI are unchanged, the figures are only drawn larger and better.
 import { Pix, mix } from "./pixel";
+import { figureSprite } from "./figatlas";
 import { Rig, bend, type Brush } from "./rig";
 
 const TAU = Math.PI * 2;
 type Pt = [number, number];
 type Mats = Record<string, number>;
-export type CritterSprite = { frames: HTMLCanvasElement[]; atk: HTMLCanvasElement[]; tell: HTMLCanvasElement; flash: HTMLCanvasElement; w: number; h: number; ax: number; ay: number };
+export type CritterSprite = { frames: HTMLCanvasElement[]; atk: HTMLCanvasElement[]; tell: HTMLCanvasElement; flash: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; top?: number; wide?: number; face?: HTMLCanvasElement; faceFlash?: HTMLCanvasElement };
 
 // A six-step ramp around one colour, shadows drifting to violet and lights to cream, as for the Strays.
 const ramp = (c: string, dark = "#140e26", light = "#fff1cc", d = 0.82, l = 0.5) => [mix(c, dark, d), mix(c, dark, d * 0.6), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
@@ -33,7 +34,7 @@ type Quad = {
 };
 type QParts = { hip: Pt; sh: Pt; head: Pt; snout: Pt; jawTip: Pt; tailRoot: Pt };
 
-function quad(q: Quad, p: QPose, elite: boolean): Pix {
+function quad(q: Quad, p: QPose, elite: boolean, fxOnly = false): Pix {
   // Heads a fifth larger than life: at this size the face is what reads.
   q = { ...q, rh: q.rh * 1.22, snout: q.snout * 1.1 };
   const g = new Rig(q.w, q.h);
@@ -90,6 +91,11 @@ function quad(q: Quad, p: QPose, elite: boolean): Pix {
   const snout: Pt = [head[0] + dir[0] * (q.rh * 0.7 + q.snout * 0.5), head[1] + dir[1] * q.snout * 0.5 + q.rh * 0.2];
   const jawA = 0.25 + p.jaw * 0.9, jawTip: Pt = [head[0] + Math.cos(jawA) * (q.rh * 0.5 + q.snout), head[1] + q.rh * 0.35 + Math.sin(jawA) * (q.rh * 0.5 + q.snout) * 0.55];
   const P: QParts = { hip, sh, head, snout, jawTip, tailRoot };
+  if (fxOnly) { // only what the move throws, to go on top of the rendered figure
+    const f = new Rig(q.w, q.h); f.ox = g.ox; f.oy = g.oy;
+    q.atkFx?.(f, P, p, q.mats(f), p.fx);
+    return f.render("#7a98ff", 0.4);
+  }
   g.begin(3);
   q.deco?.(g, P, p, M);
   // far ear
@@ -231,6 +237,10 @@ export function critter(kind: string, elite = false): CritterSprite | null {
   const hit = SCALE_KEY.get(key);
   if (hit) return hit;
   const pose = (o: Partial<QPose>) => ({ ...Q0, ...o });
+  // The figure from Blender, if there is one; the light on the K9's back is part of the model.
+  const fx = !!q.atkFx && kind !== "k9";
+  const fig = figureSprite(kind, 6, elite, fx ? 8 : 0, fx ? (p, i) => { if (i >= 0) p.draw(quad(q, pose({ ...q.atk(i), fx: i }), false, true), p.ox - Math.round(q.w * 0.5), p.oy - (q.h - 3)); } : undefined);
+  if (fig) { SCALE_KEY.set(key, fig); return fig; }
   const frames = Array.from({ length: 6 }, (_, i) => quad(q, pose({ u: i / 6, tail: Math.sin((i / 6) * TAU) }), elite).canvas());
   const atk = Array.from({ length: 4 }, (_, i) => quad(q, pose({ ...q.atk(i), fx: i }), elite).canvas());
   const fl = quad(q, pose({ crouch: 0.3 }), false);

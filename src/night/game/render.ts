@@ -4,6 +4,7 @@ import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
 import { BOSSES } from "./bossdefs";
+import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
@@ -1272,7 +1273,7 @@ export class RunView {
       if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0 || (e.kind === "mimic" && e.state === 0) || (e.kind === "gator" && e.state === 1)) continue;
       if (e.kind === "ghostcat" && Math.hypot(e.x - run.px, e.y - run.py) > 110) continue;
       const s = foeSprite(e.kind, e.elite);
-      const top = Y(e.y - s.ay - (e.def.flying ? 14 : 0)) + 4;
+      const top = Y(e.y - (s.top ?? s.ay) - (e.def.flying ? 14 : 0)) + 4;
       const recent = run.time - e.numT < 2.2;
       // Review 11.11.: in a crowd every rat carried a bar and the bars hid the fight. Above 60 enemies only elites,
       // structures and shields keep theirs; a shield still shows which element breaks it.
@@ -1435,7 +1436,7 @@ export class RunView {
   // Grave Shift ghosts: the enemy they used to be, see-through and glowing green, fading at the end.
   private drawGhost(a: Ally) {
     const { r } = this;
-    const c = r.ctx, s = foeSprite(a.kind, false);
+    const c = r.ctx, s = foeSprite(a.kind, false), hi = s.top ?? s.ay;
     const x = Math.round(a.x - r.ox), y = Math.round(a.y - r.oy - 2 - Math.abs(Math.sin(a.t * 4)) * 2);
     const fade = Math.min(1, a.life / 1.2, a.t * 4);
     c.save(); c.translate(x, y); if (a.face < 0) c.scale(-1, 1);
@@ -1450,23 +1451,23 @@ export class RunView {
     if (a.charm) {
       // Mind Control puppets: the enemy itself, tinted violet, a hypno spiral turning over its head.
       c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);
-      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.35 * fade; c.drawImage(r.glow("#c39bff", 14), -14, -s.ay / 2 - 14);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.35 * fade; c.drawImage(r.glow("#c39bff", 14), -14, -hi / 2 - 14);
       c.restore(); c.globalAlpha = fade; c.globalCompositeOperation = "source-over";
       c.strokeStyle = "#c39bff"; c.lineWidth = 1; c.beginPath();
-      for (let i = 0; i < 14; i++) { const ang = i * 0.7 + a.t * 8, d = i * 0.35; c.lineTo(x + Math.cos(ang) * d, y - s.ay - 6 + Math.sin(ang) * d * 0.6); }
+      for (let i = 0; i < 14; i++) { const ang = i * 0.7 + a.t * 8, d = i * 0.35; c.lineTo(x + Math.cos(ang) * d, y - hi - 6 + Math.sin(ang) * d * 0.6); }
       c.stroke(); c.globalAlpha = 1;
       return;
     }
     if (a.pet) {
       // Good Boy hounds: solid, with a gold collar so they read as friendly.
       c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);
-      c.fillStyle = "#ffd25c"; c.fillRect(2, -s.ay + 6, 4, 2);
+      c.fillStyle = "#ffd25c"; c.fillRect(2, -hi + 6, 4, 2);
       c.restore(); c.globalAlpha = 1;
-      c.fillStyle = "#ffd25c"; c.fillRect(x - 1, y - s.ay - 6, 3, 3);
+      c.fillStyle = "#ffd25c"; c.fillRect(x - 1, y - hi - 6, 3, 3);
       return;
     }
     c.globalAlpha = 0.7 * fade; c.drawImage(ghostFrame(a.kind, fr, s.frames[fr]), -s.ax, -s.ay, s.w, s.h);
-    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25 * fade; c.drawImage(r.glow("#8cf05a", 14), -14, -s.ay / 2 - 14);
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25 * fade; c.drawImage(r.glow("#8cf05a", 14), -14, -hi / 2 - 14);
     c.restore();
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
   }
@@ -1823,8 +1824,9 @@ export class RunView {
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
     if (p2) c.scale(1.125, 1.125);
     if (e.boss) this.bossAura(e, bs);
-    if (e.kind === "possum" && e.state === 9) { c.translate(0, -s.ay / 2); c.rotate(Math.PI); c.translate(0, s.ay / 2 - 4); }
+    if (e.kind === "possum" && e.state === 9) { c.translate(0, -(s.top ?? s.ay) / 2); c.rotate(Math.PI); c.translate(0, (s.top ?? s.ay) / 2 - 4); }
     if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }
+    if (e.freeze > 0) img = iced(img, bs.ax, bs.ay, e.def.flying ? 0 : (s.wide ?? s.w * 0.6) * 0.85);
     if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
     if (e.flash > 0) {
       // Brief white flash on top; bosses only tint so they stay readable.
@@ -1836,22 +1838,22 @@ export class RunView {
     if (e.def.structure) { const g = glowOf(img); if (g) this.shine.push([g, x - s.ax, y - s.ay]); }
     if (e.boss) this.bossFx(e, s, x, y - lift);
     void img;
-    if (e.freeze > 0) { c.globalAlpha = 0.45; c.fillStyle = "#9ae8ff"; c.fillRect(x - s.ax + 3, y - s.ay + 6 - lift, s.w - 6, s.h - 10); c.globalAlpha = 1; }
-    if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - s.ay + 4 + Math.sin(a) * 2 - lift), 2, 2); }
+    const hi = s.top ?? s.ay, wd = s.wide ?? s.w;
+    if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - hi + 4 + Math.sin(a) * 2 - lift), 2, 2); }
     if (e.shield) {
       const col = ELEMENT_COLOR[e.shield.el];
       c.globalAlpha = 0.35 + Math.sin(this.t * 5 + e.id) * 0.1;
       c.strokeStyle = col;
       c.lineWidth = 1;
       c.beginPath();
-      c.ellipse(x, y - s.ay / 2 - lift, s.w / 2 + 1, s.ay / 2 + 3, 0, 0, Math.PI * 2);
+      c.ellipse(x, y - hi / 2 - lift, wd / 2 + 1, hi / 2 + 3, 0, 0, Math.PI * 2);
       c.stroke();
       c.globalAlpha = 0.12;
       c.fillStyle = col;
       c.fill();
       c.globalAlpha = 1;
     }
-    if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - s.ay - lift - 2, 2, 2); }
+    if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - hi - lift - 2, 2, 2); }
     if (e.kind === "hypeman") {
       c.globalAlpha = 0.12 + Math.sin(this.t * 6) * 0.05;
       c.strokeStyle = "#ff4fd8";

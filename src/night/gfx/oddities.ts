@@ -3,6 +3,7 @@
 import { Pix, mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import type { CritterSprite } from "./critters";
+import { figureSprite } from "./figatlas";
 
 const TAU = Math.PI * 2;
 const ramp = (c: string, dark = "#140e26", light = "#fff1cc", d = 0.82, l = 0.5) => [mix(c, dark, d), mix(c, dark, d * 0.6), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
@@ -106,6 +107,17 @@ export function oddity(kind: string, elite = false): CritterSprite | null {
   const key = kind + (elite ? ":e" : "");
   const hit = cache.get(key);
   if (hit) return hit;
+  // The figure from Blender; the searchlight's beam and the gator's water go on top. The wisp is pure light and stays painted.
+  const fig = figureSprite(kind, o.walk, elite, 6, (p, i) => {
+    if (kind === "spotlight") {
+      const on = i >= 0;
+      for (let j = 0; j < 15; j++) { const w = Math.round(4 + j * 0.3); for (let x = -w; x <= w; x++) if (on || (x + j) % 2 === 0) p.set(x, j - 14, "#fff6c8" + Math.round(255 * (on ? 0.6 : 0.3) * (1 - j / 22)).toString(16).padStart(2, "0")); }
+      if (on) for (let x = -9; x <= 9; x++) { p.set(x, 0, "#fff6c8"); if (Math.abs(x) < 8) { p.set(x, 1, "#fff6c8aa"); p.set(x, -1, "#fff6c8aa"); } }
+    }
+    if (kind === "gator" && i === 0) for (let x = -16; x <= 16; x += 2) p.set(x, (x & 2) - 1, "#6ad8a0");
+    if (kind === "gator" && i > 0) for (let k = 0; k < 14; k++) p.set(-18 + k * 3, 1 - (k % 3) * 2 - (k % 2), k % 4 ? "#9af0c8" : "#ffffff");
+  });
+  if (fig) { cache.set(key, fig); return fig; }
   const make = (f: number, atk: number) => { const g = new Rig(o.w, o.h); g.ox = Math.round(o.w / 2); g.oy = o.ay; g.ink = 0.18; o.paint(g, f, atk); const p = g.render("#7a98ff", 0.4); p.outline(elite ? "#5a1020" : "#14111f"); if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2); return p; };
   const frames = Array.from({ length: o.walk }, (_, f) => make(f, 0).canvas());
   const atk = [1, 2, 3, 3].map((a, i) => make(i, a).canvas());

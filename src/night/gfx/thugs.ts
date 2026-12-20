@@ -2,10 +2,12 @@
 // knees, elbows, a head that tilts, cloth that swings. Each has its own outfit, its own weapon and its own move,
 // played while it winds up. Drawing only; their behaviour lives in the AI and is unchanged.
 import type { Pix } from "./pixel";
-import { type Hero, type Ctx, type HPose, type Pt, tones, eye, glow, hand, tri, panel, seam, band, rings, alpha, TAU } from "./hero";
+import { type Hero, type Ctx, type HPose, type Pt, tones, eye, glow, hand, tri, panel, seam, band, rings, alpha, TAU, HBASE, solve } from "./hero";
 import { heroPose } from "./heroes";
 import { paintHero } from "./hero";
 import type { CritterSprite } from "./critters";
+import { Rig } from "./rig";
+import { figureSprite } from "./figatlas";
 
 type Head = { fur: string; snout: number; ear: "round" | "point" | "none"; eye: string; nose?: string; human?: boolean };
 // A head for a street animal (or a person): skull, snout, nose, eye, ears. Hats and masks are drawn by the caller.
@@ -30,7 +32,7 @@ function beast(c: Ctx, o: Head) {
 const line = (c: Ctx, a: Pt, b: Pt, col: string, k = 1) => { const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let i = 0; i <= n; i++) c.g.px(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, { air: true, make: true, em: alpha(col, k) }); };
 const S = (o: HPose) => o;
 
-const THUGS: Record<string, Hero & { size?: number }> = {
+export const THUGS: Record<string, Hero & { size?: number }> = {
   // Gutter Slinger: a rat in a stained green hoodie, a bottle in each paw; an overhand lob at your feet.
   slinger: {
     build: { leg: 10, torso: 9.6, hip: 4.6, chest: 5.2, arm: 10.4, armR: 2, legR: 2, hrx: 7.4, hry: 6.6, neck: 5, shW: 4.6, hipW: 2 },
@@ -139,6 +141,18 @@ const THUGS: Record<string, Hero & { size?: number }> = {
   },
 };
 
+// What a move throws, painted over the figures from Blender (the bottle, the board, the gear are part of the models).
+const FX: Partial<Record<string, (c: Ctx) => void>> = {
+  skater: (c) => { if (c.p.e > 0) for (let k = 0; k < 4; k++) line(c, [-14 - k * 2, -6 - k * 4], [-24 - k * 3, -6 - k * 4], "#ffffff", 0.7 - k * 0.1); },
+  tagger: (c) => { const { g, HA, p } = c; if (p.e > 0) for (let k = 0; k < 26; k++) { const d = 3 + k * 0.9, s = (k % 5 - 2) * k * 0.1; g.px(HA[0] + 1 + d, HA[1] - 7 + s, { air: true, em: alpha(k % 2 ? "#ff6ab0" : "#ffb0d8", 1 - k * 0.025) }); } },
+  hypeman: (c) => { if (c.p.e > 0) rings(c, c.HA[0], c.HA[1] - 6, -Math.PI / 2, c.p.e, ["#ffffff", "#ffd23a", "#e83a8a"], 3, Math.PI, 18); },
+  bruiser: (c) => { THUGS.bruiser.front!(c); },
+  catcher: (c) => { THUGS.catcher.front!(c); },
+  shaman: (c) => { const { HA, p } = c, d: Pt = [Math.cos(p.wa), Math.sin(p.wa)]; glow(c, HA[0] + d[0] * 12, HA[1] + d[1] * 12, 3 + Math.round(p.e * 3), "#8cf05a", 0.4 + p.e * 0.6); THUGS.shaman.front!(c); },
+  sniper: (c) => { const { HA, p } = c, d: Pt = [Math.cos(p.wa), Math.sin(p.wa)], m: Pt = [HA[0] + d[0] * 19, HA[1] + d[1] * 19]; if (p.e > 0) line(c, m, [m[0] + d[0] * 40, m[1] + d[1] * 40], "#ff2a2a", p.fl > 0 ? 1 : 0.7); if (p.fl > 0) glow(c, m[0], m[1], 5, "#ffd25c", 1); },
+  officer: (c) => { const { HA, p } = c; if (p.e <= 0) return; const x0 = HA[0] + 7, y0 = HA[1] - 2; let x = x0, y = y0; for (let k = 0; k < 8; k++) { const nx = x + 2.6, ny = y0 + ((k * 7) % 5) - 2; line(c, [x, y], [nx, ny], k % 2 ? "#5af0ff" : "#ffffff"); x = nx; y = ny; } glow(c, x0 + 4, y0, 4, "#5af0ff", 0.8); },
+};
+
 const cache = new Map<string, CritterSprite>();
 export function thug(kind: string, elite = false): CritterSprite | null {
   const h = THUGS[kind];
@@ -146,6 +160,12 @@ export function thug(kind: string, elite = false): CritterSprite | null {
   const key = kind + (elite ? ":e" : "");
   const hit = cache.get(key);
   if (hit) return hit;
+  const fx = FX[kind], fig = figureSprite(kind, 8, elite, fx ? 18 : 0, fx && ((p, i, f) => {
+    const g = new Rig(100, 80); g.ox = 46; g.oy = 72;
+    fx(solve({ ...HBASE, ...heroPose(h, i < 0 ? "run" : "attack", i < 0 ? f : i) }, h.build, g, h.mats(g)));
+    p.draw(g.render(h.rim ?? "#6a9cff", 0.42), p.ox - 46, p.oy - 72);
+  }));
+  if (fig) { cache.set(key, fig); return fig; }
   const fin = (p: Pix) => { if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2); return p.canvas(); };
   const frames = Array.from({ length: 8 }, (_, i) => fin(paintHero(h, heroPose(h, "run", i))));
   const atk = Array.from({ length: h.attack.n }, (_, i) => fin(paintHero(h, heroPose(h, "attack", i))));

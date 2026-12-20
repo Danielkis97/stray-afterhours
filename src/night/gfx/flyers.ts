@@ -4,6 +4,7 @@
 import { Pix, mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import type { CritterSprite } from "./critters";
+import { figureSprite } from "./figatlas";
 
 const TAU = Math.PI * 2;
 type Mats = Record<string, number>;
@@ -150,6 +151,12 @@ export function flyer(kind: string, elite = false): CritterSprite | null {
   const key = kind + (elite ? ":e" : "");
   const hit = cache.get(key);
   if (hit) return hit;
+  // The figure from Blender, with what it throws around: the crow's caw, the moth's dust.
+  const fig = figureSprite(kind, b ? 6 : 4, elite, 8, (p, i) => {
+    if (kind === "crow" && (i === 0 || i === 1)) for (const [dx, dy] of [[0, -4], [2, -1], [1, 2]]) p.line(11 + dx, -19 + dy, 14 + dx, -19 + Math.round(dy * 1.6), "#ff8a8a");
+    if (kind === "moth" && i >= 0) for (let k = 0; k < 12; k++) p.set(-10 + k * 2, -6 + ((k * 5 + i * 3) % 7), k % 3 ? "#fff0c8c0" : "#ffd98a");
+  });
+  if (fig) { cache.set(key, fig); return fig; }
   const fin = (g: Rig) => { const o = g.render("#7a98ff", 0.4); o.outline(elite ? "#5a1020" : "#14111f"); if (elite) o.rim("#ffd27a", "#3a1a40", 0.45, 0.2); return o; };
   const bug = (f: number, atk: number) => { const g = new Rig(u.w, u.h); g.ox = Math.round(u.w / 2); g.oy = u.h - 2; g.ink = 0.18; u.paint(g, u.mats(g), f, atk); return fin(g); };
   const w = b ? b.w : u.w, h = b ? b.h : u.h;

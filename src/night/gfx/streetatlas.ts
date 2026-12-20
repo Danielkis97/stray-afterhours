@@ -5,6 +5,7 @@ import atlasUrl from "./street/atlas.png?inline";
 import glowUrl from "./street/glow.png?inline";
 import groundUrl from "./street/ground.png?inline";
 import boxes from "./street/atlas.json";
+import { loadFigures } from "./figatlas";
 import type { Prop } from "../world/map";
 import type { LitSprite } from "./streetprops";
 
@@ -47,9 +48,11 @@ function readGround(img: HTMLImageElement) {
   });
 }
 export async function loadStreet() {
+  const figures = loadFigures().catch((e) => console.warn("figures not loaded, using painted enemies", e));
   const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); art = a; glow = g; readGround(gr); readRoofs(a, g); }
   catch (e) { console.warn("street atlas not loaded, using painted props", e); }
+  await figures;
 }
 
 function cut(img: HTMLImageElement, b: Box) {

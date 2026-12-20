@@ -6,7 +6,7 @@ Status: working design for the `feat/night-shift-overhaul` branch. Reference gam
 
 A browser bullet-heaven roguelite with Tollan's depth and Vampire Survivors' screen energy, set in the Stray Society city at night. Players connect a wallet, pick an owned Stray (or a test Stray), and fight 15 waves plus a Champion arena on a large city map.
 
-Visual target: low-res pixel art. Figures are painted in code; since 2026-12-19 (owner: "highest Blender und beste Texturen") the street props, rooftop furniture, house fronts, wall and roof surfaces, gang structures, street events, lobby fixtures and stone ground are Blender renders brought down to the same pixel grid (see `art/street`). Chibi Strays about 28-32 art pixels tall, rendered to a low-resolution buffer and scaled up with nearest-neighbour. Dark night streets with point lights, glowing additive effects, white hit flashes, knockback, damage numbers and an HP bar over every enemy.
+Visual target: low-res pixel art. Figures are painted in code; since 2026-12-19 (owner: "highest Blender und beste Texturen") the street props, rooftop furniture, house fronts, wall and roof surfaces, gang structures, street events, lobby fixtures and stone ground are Blender renders brought down to the same pixel grid (see `art/street`). Since 2026-12-20 the ordinary enemies are too (see `art/figures`); bosses and playable Strays are still painted. Chibi Strays about 28-32 art pixels tall, rendered to a low-resolution buffer and scaled up with nearest-neighbour. Dark night streets with point lights, glowing additive effects, white hit flashes, knockback, damage numbers and an HP bar over every enemy.
 
 ## 2. What Tollan has and how we map it
 
@@ -31,6 +31,7 @@ Visual target: low-res pixel art. Figures are painted in code; since 2026-12-19 
 - **Data-driven content.** Skills, enemies, classes, items and waves live in `src/night/data/*` so balancing does not touch engine code.
 - **Generated sprites in code.** Sprites are painted procedurally with a small pixel-painting library (parts, palettes, automatic outlines and shading) and cached into atlases at load. Animation frames come from posed parts, not from 3D renders.
 - **Street props from Blender.** `art/street` models them with procedural materials, renders them in Cycles from the game's angle and lets `pack.py` reduce them to clean tones with an ink outline. One unit is one art pixel. The atlas is inlined into the bundle so the private playtest exposes no art files. Colliders stay in `world/map.ts`; without the atlas the painted props in `gfx/streetprops.ts` stand in.
+- **Enemies from Blender.** `art/figures` models every ordinary enemy (four legs, two legs, wings, machines) with real fur, cloth and metal and renders each frame of its walk and its move in Cycles. The poses are the painted ones: `quads.py` ports their joints, `joints.cjs` exports those of the two-legged gang to `thugs.json` (run it again after changing a pose in `gfx/thugs.ts`). Eyes are still set pixel by pixel. `gfx/figatlas.ts` cuts the sheet into sprites and adds the elite rim; what a move throws (spray, lasers, sparks, rings) is painted on top at run time. Hit circles and numbers are untouched. The wisp is pure light and stays painted; without the sheet every painted enemy stands in.
 
 ## 4. Roadmap
 

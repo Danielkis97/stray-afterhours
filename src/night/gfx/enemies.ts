@@ -9,7 +9,9 @@ import type { EnemyKind } from "../data/content";
 
 const INK = "#16121f";
 // atk: the enemy's own move, played frame by frame while it winds up (rigged street enemies, gfx/critters and gfx/flyers).
-export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement; tell: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; atk?: HTMLCanvasElement[] };
+export type FoeSprite = { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement; tell: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; atk?: HTMLCanvasElement[];
+  // The body itself, for sprites whose picture has room for what they throw: height above the foot point, width, and the trimmed portrait.
+  top?: number; wide?: number; face?: HTMLCanvasElement; faceFlash?: HTMLCanvasElement };
 const cache = new Map<string, FoeSprite>();
 
 type Paint = (p: Pix, f: number, tell: boolean, v?: number) => void; // v: variant, e.g. a boss's second phase
@@ -418,6 +420,8 @@ const SPECS: Record<EnemyKind, Spec> = {
   } },
 };
 
+/** The portrait of an enemy, without the room its sprite keeps for effects. */
+export const foeFace = (kind: EnemyKind) => { const s = foeSprite(kind); return s.face ?? s.frames[0]; };
 export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
   const key = `${kind}:${elite}:${v}`;
   const hit = cache.get(key);
