@@ -6,7 +6,7 @@ Status: working design for the `feat/night-shift-overhaul` branch. Reference gam
 
 A browser bullet-heaven roguelite with Tollan's depth and Vampire Survivors' screen energy, set in the Stray Society city at night. Players connect a wallet, pick an owned Stray (or a test Stray), and fight 15 waves plus a Champion arena on a large city map.
 
-Visual target: low-res pixel art. Figures are painted in code; since 2026-12-19 (owner: "highest Blender und beste Texturen") the street props, rooftop furniture, lobby fixtures and stone ground are Blender renders brought down to the same pixel grid (see `art/street`). Chibi Strays about 28-32 art pixels tall, rendered to a low-resolution buffer and scaled up with nearest-neighbour. Dark night streets with point lights, glowing additive effects, white hit flashes, knockback, damage numbers and an HP bar over every enemy.
+Visual target: low-res pixel art. Figures are painted in code; since 2026-12-19 (owner: "highest Blender und beste Texturen") the street props, rooftop furniture, house fronts, wall and roof surfaces, gang structures, street events, lobby fixtures and stone ground are Blender renders brought down to the same pixel grid (see `art/street`). Chibi Strays about 28-32 art pixels tall, rendered to a low-resolution buffer and scaled up with nearest-neighbour. Dark night streets with point lights, glowing additive effects, white hit flashes, knockback, damage numbers and an HP bar over every enemy.
 
 ## 2. What Tollan has and how we map it
 

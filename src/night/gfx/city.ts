@@ -8,7 +8,7 @@
 import { hash2, Rng } from "../core/rng";
 import { Pix, rgba } from "./pixel";
 import { text, textWidth } from "./font";
-import { GROUND, TILE_PX, roofArt, type Stamp } from "./streetatlas";
+import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
 export const CHUNK = 32; // tiles per chunk side
@@ -63,7 +63,7 @@ class Surf {
     x = Math.floor(x); y = Math.floor(y);
     if (!this.ok(x, y)) return;
     const i = y * this.w + x;
-    if (a >= 1) { this.p.data[i] = pack(c); return; }
+    if (a >= 1) { this.p.data[i] = pack(c); this.e.data[i] = 0; return; } // whatever is put in front of a light hides it
     const o = this.p.data[i];
     this.p.data[i] = (o >>> 24) === 0 ? pack(c, Math.round(a * 255)) : pack(lerp(unpack(o), c, a));
   }
@@ -86,6 +86,18 @@ class Surf {
       this.put(X, Y, unpack(v), a / 255);
       const g = s.glow?.[j * s.w + i] ?? 0;
       if (g >>> 24) this.glow(X, Y, unpack(g), 0.8);
+    }
+  }
+  // A part of a house front: grey takes the trim colour, white light the window's colour, and it throws a short shadow.
+  front(s: Stamp, x: number, y: number, trim: RGB, glass: RGB) {
+    const solid = (i: number, j: number) => i >= 0 && j >= 0 && i < s.w && j < s.h && s.px[j * s.w + i] >>> 24 > 128;
+    for (let j = 0; j < s.h + 2; j++) for (let i = 0; i < s.w + 2; i++) if (!solid(i, j)) { const k = solid(i - 1, j - 1) ? -0.34 : solid(i - 2, j - 2) ? -0.18 : 0; if (k) this.dim(x - s.ax + i, y - s.ay + j, k); }
+    for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+      if (!solid(i, j)) continue;
+      const X = x - s.ax + i, Y = y - s.ay + j, g = s.glow?.[j * s.w + i] ?? 0, on = g >>> 24 > 0, c = unpack(on ? g : s.px[j * s.w + i]);
+      const hi = Math.max(...c), plain = hi - Math.min(...c) < hi * (on ? 0.2 : 0.24), l = (c[0] + c[1] + c[2]) / 3, by = on ? glass : trim, m = l / (on ? 225 : 185);
+      const q: RGB = plain ? [by[0] * m, by[1] * m, by[2] * m] : c;
+      if (on) this.glow(X, Y, q, 0.8); else this.put(X, Y, q);
     }
   }
   // A 3/4 box: lit top face, front face in shade, a one-pixel ink edge and a cast shadow to the lower right.
@@ -331,6 +343,23 @@ const SIGN_WORDS = ["STRAY", "24/7", "NOODLE", "RAMEN", "LOTTO", "BAR", "HOTEL",
 
 function roofPixel(rm: Roof, base: RGB, x: number, y: number, rh: number, s: number): [RGB, number] {
   const h = hash2(x, y, s), n = fbm(x, y, s + 3);
+  // Real surfaces from Blender (art/street/walls.py); the patterns below stand in when the pictures did not load.
+  const tex = rm === "tile" ? GROUND.rtile : rm === "slate" ? GROUND.slate : rm === "metal" ? GROUND.seam : rm === "green" ? GROUND.sedum : rm === "tar" ? GROUND.tar : rm === "gravel" ? GROUND.gravel : null;
+  if (tex) {
+    const v = stoneAt(tex, x + (s % 15) * 8, y + (s % 5) * 24), soft = (n - 0.5) * 0.26;
+    if (rm === "tile" || rm === "slate") {
+      const ridge = Math.round(rh * 0.42), d = y - ridge;
+      if (Math.abs(d) <= 2) return [base, (d === -2 ? 0.34 : d === -1 ? 0.22 : d === 0 ? 0.06 : d === 1 ? -0.16 : -0.42) - (x % 7 === 0 ? 0.16 : 0)]; // ridge tiles
+      return [base, v * 0.4 + soft + (d < 0 ? -0.16 : 0.04)];
+    }
+    if (rm === "metal" && vn(x, y * 0.15, 6, s + 9) > 0.7) return [lerp(base, C("#8a4a2a"), 0.55), v * 0.34 - 0.05]; // rust runs
+    if (rm === "green") return [vn(x, y, 11, s + 11) > 0.66 ? lerp(base, C("#8a7a44"), 0.45) : base, v * 0.42 + soft];
+    if (rm === "tar") {
+      const wet = vn(x, y, 23, s + 17);
+      if (wet > 0.74) return [lerp(base, SKY, 0.4), v * 0.05 + (vn(x, y - 1, 23, s + 17) <= 0.74 ? 0.2 : -0.06)]; // a puddle
+    }
+    return [base, v * (rm === "gravel" ? 0.32 : 0.3) + soft];
+  }
   switch (rm) {
     case "tile": case "slate": {
       const tall = rm === "tile" ? 4 : 5, row = Math.floor(y / tall), ay = y % tall, off = (row & 1) * (rm === "tile" ? 2 : 3), cw = rm === "tile" ? 4 : 6, ax = (x + off) % cw;
@@ -375,6 +404,18 @@ function roofPixel(rm: Roof, base: RGB, x: number, y: number, rh: number, s: num
 
 function wallPixel(m: Mat, base: RGB, x: number, y: number, s: number): [RGB, number] {
   const n = fbm(x, y, s + 21), h = hash2(x, y, s + 23);
+  const tex = m === "brick" ? GROUND.brick : m === "stone" ? GROUND.block : m === "plaster" ? GROUND.stucco : m === "panel" ? GROUND.panel : GROUND.corr;
+  if (tex && MORTAR) {
+    const tx = x + (s % 10) * 24, ty = y + (s % 7) * 8, v = stoneAt(tex, tx, ty), soft = (n - 0.5) * 0.2;
+    if (m === "brick") return MORTAR[(ty % TILE_PX) * TILE_PX + (tx % TILE_PX)] ? [lerp(base, C("#8a8274"), 0.4), v * 0.16 - 0.1 + soft] : [base, v * 0.34 + 0.03 + soft];
+    if (m === "plaster") {
+      const bare = (a: number, b: number) => vn(a, b, 9, s + 29) > 0.78; // flaked off down to the brick
+      if (bare(x, y)) { const q = wallPixel("brick", lerp(base, C("#9a5646"), 0.6), x, y, s); return [q[0], q[1] - (bare(x, y - 1) && bare(x - 1, y) ? 0.06 : 0.36)]; }
+      return [base, v * 0.2 + soft + (bare(x, y + 1) || bare(x + 1, y) ? 0.16 : 0)];
+    }
+    if (m === "metal" && vn(x, y * 0.12, 5, s + 33) > 0.68) return [lerp(base, C("#8a4a2a"), 0.5), v * 0.34];
+    return [base, v * 0.32 + 0.02 + soft];
+  }
   switch (m) {
     case "brick": {
       const row = Math.floor(y / 3), off = (row & 1) * 3, bx = (x + off) % 6, by = y % 3, bh = hash2(Math.floor((x + off) / 6), row, s + 25);
@@ -503,17 +544,29 @@ function paintBuilding(b: Building): Art {
   // Grime streaks running down from the roof.
   for (let x = 2; x < w - 2; x++) if (hash2(x, 7, s + 41) > 0.9) { const len = 6 + Math.floor(hash2(x, 9, s) * wallH * 0.6); for (let j = 0; j < len; j++) S.dim(x, wy + 3 + j, -0.1 * (1 - j / len)); }
   // Cornice.
-  if (!pitched) { const cc = tone(look.trim, -0.1); S.hl(0, wy, w, tone(cc, 0.3)); S.hl(0, wy + 1, w, tone(cc, 0.05)); S.hl(0, wy + 2, w, tone(cc, -0.4)); for (let x = 0; x < w; x += 6) S.put(x + 2, wy + 2, tone(cc, -0.1)); }
+  const cor = frontArt("cor"), kit = !!cor;
+  if (cor && !pitched) for (let x = 6; x < w + 6; x += 12) S.front(cor, x, wy + 3, look.trim, look.trim);
+  else if (!pitched) { const cc = tone(look.trim, -0.1); S.hl(0, wy, w, tone(cc, 0.3)); S.hl(0, wy + 1, w, tone(cc, 0.05)); S.hl(0, wy + 2, w, tone(cc, -0.4)); for (let x = 0; x < w; x += 6) S.put(x + 2, wy + 2, tone(cc, -0.1)); }
   else { S.hl(0, wy, w, C("#1a1a22")); S.shade(0, wy + 1, w, 2, -0.3); }
   // Upper floors.
-  const pitch = look.mat === "panel" ? 12 : b.district === District.TrainYard ? 18 : 14, ww = look.mat === "panel" ? 9 : 7;
+  const shutters = kit && look.mat !== "panel" && (b.district === District.Market || b.district === District.Park) && r.chance(0.4), shutCol = tone(C(r.pick(["#4a8a72", "#5a7ab0", "#a85a4a", "#8a9a5a"])), 0.1);
+  const pitch = look.mat === "panel" ? 12 : shutters ? 20 : b.district === District.TrainYard ? 18 : 14, ww = look.mat === "panel" ? 9 : 7;
   const cols = Math.max(1, Math.floor((w - 8) / pitch)), mx = Math.floor((w - (cols * pitch - (pitch - ww))) / 2);
   const litP = b.district === District.Neon ? 0.6 : b.district === District.Market ? 0.5 : 0.42;
   for (let f = 0; f < floors; f++) {
     const fy = wy + 4 + f * TILE;
-    if (f > 0) { S.hl(0, fy - 3, w, tone(look.wall, 0.16)); S.hl(0, fy - 2, w, tone(look.wall, -0.3)); }
+    if (f > 0) { const up = kit ? 1 : 0; S.hl(0, fy - 3 + up, w, tone(look.wall, 0.16)); S.hl(0, fy - 2 + up, w, tone(look.wall, -0.3)); }
     for (let ci = 0; ci < cols; ci++) {
       const x = mx + ci * pitch, lit = r.chance(litP), gl = r.pick(look.glass), scene = r.int(8), gh = 9;
+      const win = frontArt(look.mat === "panel" ? "pan" : "win", lit ? [2, 2, 3, 4, 5, 6, 7, 2][scene] : scene & 1);
+      if (win) {
+        const cx = x + (ww >> 1) + 1, sy = fy + gh + 1, shut = shutters ? frontArt("shut") : null, flowers = look.mat !== "panel" && (b.district === District.Market || b.district === District.Park) && r.chance(0.25), ac = !flowers && r.chance(0.12);
+        if (shut) S.front(shut, cx, sy, shutCol, gl);
+        S.front(win, cx, sy, look.trim, gl);
+        const extra = flowers ? frontArt("box", r.int(3)) : ac ? frontArt("ac") : null;
+        if (extra) S.front(extra, cx, sy + 1, C("#c8ccd4"), gl);
+        continue;
+      }
       S.rect(x - 1, fy - 1, ww + 2, gh + 2, tone(look.trim, -0.45)); // frame
       if (look.mat === "brick") for (let i = -1; i <= ww; i++) S.put(x + i, fy - 2, tone(look.trim, i % 2 ? -0.2 : -0.05)); // soldier course
       for (let j = 0; j < gh; j++) for (let i = 0; i < ww; i++) {
@@ -542,8 +595,9 @@ function paintBuilding(b: Building): Art {
   }
   // Fire escape.
   if (floors >= 2 && look.mat === "brick" && r.chance(0.55)) {
-    const fx = 3 + r.int(Math.max(1, w - 30)), fw = 26, iron = C("#262a36");
-    for (let f = 1; f < floors; f++) {
+    const fx = 3 + r.int(Math.max(1, w - 30)), fw = 26, iron = C("#262a36"), esc = frontArt("esc");
+    if (esc) for (let f = front.kind === "shop" ? 0 : 1; f < floors - (front.kind === "shop" ? 1 : 0); f++) S.front(esc, fx + 14, wy + 4 + f * TILE + 11, C("#4a5268"), look.trim);
+    else for (let f = 1; f < floors; f++) {
       const py = wy + 4 + f * TILE + 9;
       for (let i = 0; i < fw; i++) { S.dim(fx + i + 2, py + 2, -0.35); S.dim(fx + i + 2, py + 3, -0.2); S.put(fx + i, py, tone(iron, i % 2 ? 0.2 : 0)); S.put(fx + i, py + 1, tone(iron, -0.3)); S.put(fx + i, py - 5, iron); if (i % 3 === 0) { S.vl(fx + i, py - 5, 5, iron); S.dim(fx + i + 1, py - 3, -0.2); } }
       for (let i = 0; i < 12; i++) { S.put(fx + 4 + i, py - 1 - Math.round(i * 1.1), tone(iron, 0.1)); S.dim(fx + 5 + i, py - Math.round(i * 1.1) + 1, -0.25); }
@@ -551,14 +605,22 @@ function paintBuilding(b: Building): Art {
     for (let j = 0; j < 8; j += 2) S.hl(fx + fw - 5, gy - 8 + j, 4, iron);
   }
   // Drainpipe.
-  if (r.chance(0.7)) { const px = r.chance(0.5) ? 1 : w - 4; for (let y = wy; y < h - 1; y++) { S.put(px, y, tone(C("#5a5e6a"), 0.2)); S.put(px + 1, y, tone(C("#5a5e6a"), -0.2)); S.dim(px + 2, y, -0.3); if ((y - wy) % 12 === 4) S.hl(px - 1, y, 4, C("#2a2d38")); } }
+  const pipe = frontArt("pipe");
+  if (pipe) { if (r.chance(0.7)) { const px = r.chance(0.5) ? 2 : w - 3; for (let y = wy + 10; y < h + 4; y += 12) S.front(pipe, px, y, C("#8a92a4"), look.trim); } }
+  else if (r.chance(0.7)) { const px = r.chance(0.5) ? 1 : w - 4; for (let y = wy; y < h - 1; y++) { S.put(px, y, tone(C("#5a5e6a"), 0.2)); S.put(px + 1, y, tone(C("#5a5e6a"), -0.2)); S.dim(px + 2, y, -0.3); if ((y - wy) % 12 === 4) S.hl(px - 1, y, 4, C("#2a2d38")); } }
   // Ivy in the park.
   if (b.district === District.Park && r.chance(0.6)) for (let y = wy + 2; y < h; y++) for (let x = 0; x < w; x++) { const v = vn(x, y, 6, s + 51), reach = vn(x, 0, 23, s + 53) * wallH * 1.3; if (v > 0.56 && h - y < reach) S.put(x, y, tone(C("#3f6a45"), dq((v - 0.6) * 1.4 + (hash2(x, y, s) > 0.8 ? 0.2 : 0) - 0.1, x, y))); }
 
   // Ground floor.
   const L = LOOKS[b.district] ?? LOOKS[District.Market];
   if (front.kind === "shop" || front.kind === "neon") {
-    const sx = 5, sw = w - 10, gl = look.glass[0];
+    const gl = look.glass[0], sdoor = frontArt("sdoor"), n = Math.floor((w - 24) / 24);
+    const sx = sdoor ? (w >> 1) - 7 - n * 12 : 5, sw = sdoor ? 14 + n * 24 : w - 10;
+    if (sdoor) { // shop windows left and right of the door, each shop with its own range of goods
+      const a = r.int(6), z = (a + 1 + r.int(5)) % 6, mid = w >> 1;
+      for (let i = 0; i < n; i++) for (const q of [-1, 1]) S.front(frontArt("shop", (i + (q > 0 ? 1 : 0)) % 2 ? z : a)!, mid + q * (13 + i * 12), h - 1, look.trim, gl);
+      S.front(sdoor, mid, h - 1, look.trim, gl);
+    } else {
     S.rect(sx - 1, gy + 1, sw + 2, 15, tone(look.trim, -0.5));
     for (let j = 0; j < 13; j++) for (let i = 0; i < sw; i++) {
       let g = tone(gl, 0.08 - j * 0.02);
@@ -572,14 +634,25 @@ function paintBuilding(b: Building): Art {
     for (let x = sx + 12; x < sx + sw - 4; x += 14) { S.vl(x, gy + 3, 13, tone(look.trim, -0.55)); S.vl(x + 1, gy + 3, 13, tone(look.trim, -0.2)); }
     const door = sx + Math.floor(sw / 2) - 4;
     S.rect(door - 1, gy + 4, 10, 12, tone(look.trim, -0.6)); for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) S.glow(door + i, gy + 5 + j, tone(gl, -0.2 - j * 0.02 + ((i + 11 - j) % 9 === 0 ? 0.3 : 0)), 0.6); S.put(door + 6, gy + 10, look.trim);
+    }
     if (front.kind === "shop") { // striped awning, lit on top, scalloped hem, shadow beneath
-      const awn = look.awn[r.int(look.awn.length)];
+      const awn = look.awn[r.int(look.awn.length)], cloth = frontArt("awn");
+      if (cloth) for (let x = sx - 3; x < sx + sw + 3; x++) {
+        const st = Math.floor((x - sx + 3) / 4) % 2 ? awn : C("#ece0c8"), i = (x - sx + 3) % cloth.w;
+        let low = 0;
+        for (let j = 0; j < cloth.h; j++) {
+          const v = cloth.px[j * cloth.w + i]; if (v >>> 24 < 128) continue;
+          const c = unpack(v), m = (c[0] + c[1] + c[2]) / 3 / 190; S.put(x, gy - 4 + j, [st[0] * m, st[1] * m, st[2] * m]); low = j;
+        }
+        S.dim(x, gy - 3 + low, -0.45); S.dim(x, gy - 2 + low, -0.25);
+      } else {
       for (let x = sx - 3; x < sx + sw + 3; x++) {
         const st = Math.floor((x - sx + 3) / 4) % 2 ? awn : C("#ece0c8");
         for (let j = 0; j < 6; j++) S.put(x, gy - 4 + j, tone(st, 0.18 - j * 0.07 - (x === sx - 3 ? 0 : 0)));
         if ((x - sx + 3) % 4 !== 3) S.put(x, gy + 2, tone(st, -0.3)); S.dim(x, gy + 3, -0.3);
       }
       S.hl(sx - 3, gy - 5, sw + 6, tone(awn, -0.5));
+      }
     } else { const col = look.sign[r.int(look.sign.length)]; for (let x = sx - 1; x < sx + sw + 1; x++) { S.glow(x, gy + 1, col); S.glow(x, gy + 16 - 1, tone(col, -0.2), 0.7); } for (let y = gy + 1; y < h; y++) { S.glow(sx - 1, y, col); S.glow(sx + sw, y, col); } }
     if (front.sign) { // the shop's name in lit letters on a dark board
       const { x: tx, y: ty, w: tw, col } = front.sign, sc = C(col);
@@ -591,28 +664,35 @@ function paintBuilding(b: Building): Art {
       }
     }
   } else if (front.kind === "garage") {
-    const gx = 6, gw = Math.min(w - 20, 40);
+    const gx = 6, gw = Math.min(w - 20, 40), roller = frontArt("gar", gw < 40 ? 1 : 0);
+    if (roller) { S.front(roller, gx + (gw >> 1), h - 1, look.trim, look.glass[0]); if (w - gw - 14 > 12) S.front(frontArt("door", 1)!, gx + gw + 11, h - 1, look.trim, look.glass[0]); }
+    else {
     S.rect(gx - 2, gy - 1, gw + 4, 17, tone(look.wall, -0.5));
     for (let j = 0; j < 15; j++) for (let i = 0; i < gw; i++) S.put(gx + i, gy + j, tone(C("#5a5e6a"), j % 3 === 0 ? 0.2 : j % 3 === 2 ? -0.3 : -0.05 - (j / 15) * 0.1));
     for (let i = 0; i < gw; i++) S.put(gx + i, gy + 15, tone(C(i % 6 < 3 ? "#e8c84a" : "#1a1a22"), -0.05));
     if (w - gw - 14 > 10) { const dx = gx + gw + 6; S.rect(dx, gy + 3, 8, 13, C("#1e2230")); S.vl(dx, gy + 3, 13, C("#3a4058")); S.hl(dx - 1, gy + 2, 10, tone(look.trim, 0.1)); }
+    }
   } else {
+    const look3 = r.int(3);
     for (const l of front.lamps) {
+      const leaf = frontArt("door", (look3 + front.lamps.indexOf(l)) % 3);
+      if (leaf) { S.front(leaf, l.x, h - 1, look.trim, look.glass[0]); continue; }
       const dx = l.x - 4;
       S.rect(dx - 1, gy + 2, 10, 14, tone(look.wall, -0.55)); S.rect(dx, gy + 3, 8, 13, C("#2a2030")); for (let j = 0; j < 13; j++) S.put(dx, gy + 3 + j, C("#3a2e40"));
       S.rect(dx + 2, gy + 5, 4, 4, tone(C("#ffd690"), -0.3)); S.put(dx + 6, gy + 10, C("#d8c27a"));
       S.hl(dx - 2, gy + 15, 12, tone(look.trim, 0.2)); // step
       S.glow(l.x, l.y, C("#fff0c0")); S.glow(l.x - 1, l.y, C("#ffd690"), 0.7); S.glow(l.x + 1, l.y, C("#ffd690"), 0.7);
     }
-    if (b.district === District.Neon || b.district === District.TrainYard) for (let x = 6; x < w - 14; x += 26) { const lx = x + 12; if (front.lamps.some((l) => Math.abs(l.x - lx) < 12)) continue; S.rect(lx, gy + 4, 9, 7, C("#1c2236")); for (let i = 0; i < 9; i += 2) S.vl(lx + i, gy + 4, 7, C("#4a4e5a")); }
+    if (b.district === District.Neon || b.district === District.TrainYard) for (let x = 6; x < w - 14; x += 26) { const lx = x + 12; if (front.lamps.some((l) => Math.abs(l.x - lx) < (kit ? 16 : 12))) continue; const low = frontArt("pan", r.chance(0.3) ? 4 : r.int(2)); if (low) { S.front(low, lx + 4, gy + 12, look.trim, r.pick(look.glass)); continue; } S.rect(lx, gy + 4, 9, 7, C("#1c2236")); for (let i = 0; i < 9; i += 2) S.vl(lx + i, gy + 4, 7, C("#4a4e5a")); }
   }
   // Paste-ups and tags at street level.
-  if (r.chance(0.4) && w > 40) {
+  const clean = kit && (front.kind === "shop" || front.kind === "neon"); // nothing pasted over the shop windows
+  if (r.chance(0.4) && w > 40 && !clean) {
     const px = 4 + r.int(w - 20), py = gy + 2 + r.int(4), pc = C(r.pick(["#e8d8b0", "#c8e0f0", "#f0c8c8", "#ffe08a"]));
     for (let j = 0; j < 9; j++) for (let i = 0; i < 7; i++) if (!(j === 8 && i % 3 === 1) && !(i === 6 && j < 2)) S.put(px + i, py + j, tone(pc, -0.15 - (j / 9) * 0.15 + (hash2(i, j, s) > 0.8 ? -0.1 : 0)));
     S.rect(px + 1, py + 1, 5, 3, tone(C(r.pick(["#c84a4a", "#4a4ac8", "#2a2a2a"])), -0.1)); S.hl(px + 1, py + 5, 5, C("#3a3a3a")); S.hl(px + 1, py + 6, 3, C("#3a3a3a"));
   }
-  if (r.chance(0.4) && w > 40) {
+  if (r.chance(0.4) && w > 40 && !clean) {
     const word = r.pick(["STRAY", "RAT", "NITE", "404", "MEOW", "ZZZ", "OK!"]), tw = textWidth(word), tp = new Pix(tw + 2, 7), col = C(r.pick(["#ff5cae", "#5cf0ff", "#b6ff5c", "#ffd25c", "#ff7a5c"]));
     text(tp, word, 1, 1, "#ffffff"); const gx = 3 + r.int(Math.max(1, w - tw - 8)), gyy = gy + 4 + r.int(5);
     for (let j = 0; j < 7; j++) for (let i = 0; i < tw + 2; i++) { const on = tp.data[j * (tw + 2) + i] >>> 24; if (on) { S.put(gx + i, gyy + j, tone(col, j < 3 ? 0.15 : -0.05)); if (hash2(i, j, s + 61) > 0.9) for (let d = 1; d < 3; d++) S.put(gx + i, gyy + j + d, tone(col, -0.2), 0.8); } else if (tp.data[j * (tw + 2) + i + 1] >>> 24 || tp.data[j * (tw + 2) + i - 1] >>> 24 || (tp.data[(j + 1) * (tw + 2) + i] ?? 0) >>> 24) S.put(gx + i, gyy + j, C("#14111f"), 0.85); }

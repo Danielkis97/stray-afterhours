@@ -1,4 +1,4 @@
-"""Wall and roof surfaces as real geometry, seen straight on, seamless over 120 art pixels.
+"""Wall, roof and ground surfaces as real geometry, seen straight on, seamless over 120 art pixels.
 
     blender --background --factory-startup --python art/street/walls.py [-- brick slate ...]
     py art/street/pack.py
@@ -122,7 +122,75 @@ def tar():
     sheet(f, mat('p', .5, .5, .75, .5, 1.5), 480)
 
 
-ALL = dict(brick=brick, block=block, stucco=stucco, panel=panel, corr=corr, rtile=rtile, slate=slate, seam=seam, sedum=sedum, tar=tar)
+# --- Ground ----------------------------------------------------------------------------------------------------------
+def island(name, lo, hi, rough=.8):
+    g = kit.N(name); g.set('Base Color', g.mix(g.n('ShaderNodeNewGeometry').outputs['Random Per Island'], (lo,) * 3, (hi,) * 3)); g.set('Roughness', rough); return g.m
+
+
+def mesh(name, V, F, m, smooth=True):
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.materials.append(m); me.polygons.foreach_set('use_smooth', [smooth] * len(me.polygons)); bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
+
+
+def pebbles(n, sizes, top, m, seed):
+    """Little stones bedded into the surface."""
+    rnd = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1); bm.verts.ensure_lookup_table(); P = [v.co.copy() for v in bm.verts]; Q = [[v.index for v in f.verts] for f in bm.faces]; bm.free(); V, F = [], []
+    for i in range(n):
+        x, y, r = rnd.uniform(0, T), rnd.uniform(0, T), rnd.choice(sizes) * rnd.uniform(.8, 1.25); a = rnd.uniform(0, tau); e = rnd.uniform(.7, 1); z = top(x, y) - r * rnd.uniform(.2, .75)
+        for dx in (-T, 0, T):
+            for dy in (-T, 0, T):
+                if -3 < x + dx < T + 3 and -3 < y + dy < T + 3: k = len(V); V += [(x + dx + (p.x * cos(a) - p.y * sin(a) * e) * r, y + dy + (p.x * sin(a) + p.y * cos(a) * e) * r, z + p.z * r) for p in P]; F += [[q + k for q in f] for f in Q]
+    mesh('pebbles', V, F, m)
+
+
+def asphalt():
+    top = lambda x, y: wrap(x, y, .04, 1) * .9 + wrap(x, y, .35, 2) * .3
+    sheet(top, mat('tar', .3, .3, .7, .4, 2), 480); pebbles(5200, (.45, .6, .75, 1.), top, island('agg', .2, .6), 5)
+
+
+def slab():
+    M = (mat('s', .42, .6, .8, .5, 1.6), mat('s2', .3, .42, .8, .5, 1.6))
+    for i in range(-1, 16):
+        for j in range(-1, 16):
+            rr = random.Random((i % 15) * 31 + (j % 15) * 7 + 3); o = kit.box(i * 8 + 1, i * 8 + 8, j * 8, j * 8 + 7, -2, 1 + rr.uniform(-.2, .2), M[rr.random() < .12], .45); m = Matrix.Translation((i * 8 + 4, j * 8 + 4, 0)); o.matrix_world = m @ Matrix.Rotation(rr.uniform(-.05, .05), 4, 'X') @ Matrix.Rotation(rr.uniform(-.05, .05), 4, 'Y') @ m.inverted()
+            if rr.random() < .07: k = kit.box(-.22, .22, -7, 7, -1, 3, M[0], 0); k.matrix_world = Matrix.Translation((i * 8 + 4, j * 8 + 4, 0)) @ Matrix.Rotation(rr.uniform(.3, 2.8), 4, 'Z'); kit.cut(o, k)
+    sheet(lambda x, y: -.2 + wrap(x, y, .5, 4) * .3, mat('j', .12, .12, .95), 180)
+
+
+def grass():
+    rnd = random.Random(8); V, F = [], []; sheet(lambda x, y: wrap(x, y, .06, 5) * 1.6 - .9, mat('e', .1, .1, .95, .5), 160)
+    for i in range(6500):
+        x, y = rnd.uniform(0, T), rnd.uniform(0, T); d = wrap(x, y, .07, 2)
+        if d < -.36 and rnd.random() < .75: continue
+        a = pi / 2 + rnd.gauss(0, .75) + wrap(x, y, .05, 7) * 1.4; l = rnd.uniform(3, 5.6) * (1 + d * .5); w = rnd.uniform(.45, .75); z = wrap(x, y, .06, 5) * 1.6 - .9; ux, uy = cos(a), sin(a)
+        for dx in (-T, 0, T):
+            for dy in (-T, 0, T):
+                if not (-5 < x + dx < T + 5 and -5 < y + dy < T + 5): continue
+                k = len(V); X, Y = x + dx, y + dy
+                for t, h, ww in ((0, 0, 1), (.4, .75, .9), (.75, 1.05, .6)): V += [(X + ux * l * t - uy * w * ww, Y + uy * l * t + ux * w * ww, z + h * l * .55), (X + ux * l * t + uy * w * ww, Y + uy * l * t - ux * w * ww, z + h * l * .55)]
+                V.append((X + ux * l, Y + uy * l, z + l * .5)); F += [(k, k + 1, k + 3, k + 2), (k + 2, k + 3, k + 5, k + 4), (k + 4, k + 5, k + 6)]
+    mesh('blades', V, F, island('blade', .26, .7, .6), False)
+
+
+def dirt():
+    top = lambda x, y: wrap(x, y, .05, 1) * 2 + wrap(x, y, .22, 2) * .9 + wrap(x, y, .8, 3) * .5
+    sheet(top, mat('d', .4, .4, .95, .6, 1.5), 480); pebbles(650, (.5, .8, 1.2, 1.7), top, island('p', .35, .9), 9)
+
+
+def conc():
+    sheet(lambda x, y: wrap(x, y, .04, 1) * .9 + wrap(x, y, .5, 2) * .22 + wrap(x, y, 1.7, 3) * .3, mat('c', .5, .5, .85, .35, 1.2), 480)
+
+
+def plank():
+    W = [kit.wood(c, 'x', seed=80 + i) for i, c in enumerate(('#9a9a9a', '#7c7c7c', '#b4b4b4'))]; S = mat('n', .75, .75, .3, 0)
+    for j in range(-1, 31):
+        o = (j % 30) * 7 % 24
+        for i in range(-2, 6):
+            rr = random.Random((i % 5) * 41 + (j % 30) * 3); x = i * 24 + o; kit.box(x + .25, x + 23.75, j * 4, j * 4 + 3.1, -2, 1 + rr.uniform(-.25, .25), W[rr.randrange(3)], .35)
+            for q in (1.8, 22.2): kit.ball((x + q, j * 4 + 1.6, 1.1), .42, S, 1)
+    kit.box(-9, T + 9, -9, T + 9, -3, -1.5, mat('k', .03, .03, .9), 0)
+
+
+ALL = dict(brick=brick, block=block, stucco=stucco, panel=panel, corr=corr, rtile=rtile, slate=slate, seam=seam, sedum=sedum, tar=tar, asphalt=asphalt, slab=slab, grass=grass, dirt=dirt, conc=conc, plank=plank)
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     s = kit.setup(); cam = s.camera; cam.rotation_euler = (0, 0, 0); cam.location = (T / 2, T / 2, 300); cam.data.ortho_scale = T

@@ -18,9 +18,11 @@ let art: HTMLImageElement | null = null, glow: HTMLImageElement | null = null;
 export type Stamp = { w: number; h: number; ax: number; ay: number; px: Uint32Array; glow: Uint32Array | null };
 const stamps = new Map<string, Stamp>();
 export const roofArt = (kind: string, variant: number): Stamp | null => stamps.get(`roof_${kind}:${variant % (COUNT[`roof_${kind}`] || 1)}`) ?? null;
+// Parts of house fronts (art/street/fronts.py).
+export const frontArt = (kind: string, variant = 0): Stamp | null => stamps.get(`f_${kind}:${variant}`) ?? null;
 function readRoofs(a: HTMLImageElement, g: HTMLImageElement) {
   const pixels = (img: HTMLImageElement, b: Box) => new Uint32Array(cut(img, b).getContext("2d")!.getImageData(0, 0, b[2], b[3]).data.buffer);
-  for (const k in BOX) if (k.startsWith("roof_")) { const b = BOX[k]; stamps.set(k, { w: b[2], h: b[3], ax: b[4], ay: b[5], px: pixels(a, b), glow: b[6] ? pixels(g, b) : null }); }
+  for (const k in BOX) if (k.startsWith("roof_") || k.startsWith("f_")) { const b = BOX[k]; stamps.set(k, { w: b[2], h: b[3], ax: b[4], ay: b[5], px: pixels(a, b), glow: b[6] ? pixels(g, b) : null }); }
 }
 // The district's lamp light as glass colour: the light itself is pale, so on the glass it is pushed towards full colour.
 function glassTint(hex: string) {
@@ -29,14 +31,19 @@ function glassTint(hex: string) {
 }
 // Stone by stone ground (art/street/ground.py): light and shade of one seamless tile, -1 to 1, read by the city painter.
 export const TILE_PX = 120;
-export const GROUND: { gravel: Float32Array | null; cobble: Float32Array | null } = { gravel: null, cobble: null };
+const SURFACES = ["gravel", "cobble", "brick", "block", "stucco", "panel", "corr", "rtile", "slate", "seam", "sedum", "tar"] as const;
+export const GROUND: Partial<Record<(typeof SURFACES)[number], Float32Array>> = {};
+// Where the brick wall shows mortar.
+export let MORTAR: Uint8Array | null = null;
 function readGround(img: HTMLImageElement) {
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
   const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(img, 0, 0);
-  (["gravel", "cobble"] as const).forEach((n, i) => {
+  SURFACES.forEach((n, i) => {
+    if ((i + 1) * TILE_PX > img.width) return;
     const d = x.getImageData(i * TILE_PX, 0, TILE_PX, TILE_PX).data, out = new Float32Array(TILE_PX * TILE_PX);
     for (let k = 0; k < out.length; k++) out[k] = (d[k * 4] - 128) / 127;
     GROUND[n] = out;
+    if (n === "brick") { MORTAR = new Uint8Array(out.length); for (let k = 0; k < out.length; k++) MORTAR[k] = d[k * 4 + 1] > 128 ? 1 : 0; }
   });
 }
 export async function loadStreet() {

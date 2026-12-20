@@ -96,7 +96,7 @@ if __name__ == '__main__':
         png(p + '-hd.png', hd(b, s)); items.append((f"{m['name']}:{m['v']}", spr, em, m['ax'], m['ay']))
     tiles = []
     # Light and shade only, spread evenly around the middle grey; mortar (modelled in blue) is marked in the green channel.
-    for n in ('gravel', 'cobble', 'brick', 'block', 'stucco', 'panel', 'corr', 'rtile', 'slate', 'seam', 'sedum', 'tar'):
+    for n in ('gravel', 'cobble', 'brick', 'block', 'stucco', 'panel', 'corr', 'rtile', 'slate', 'seam', 'sedum', 'tar', 'asphalt', 'slab', 'grass', 'dirt', 'conc', 'plank'):
         f = os.path.join(CACHE, f'ground-{n}.raw'); r = raw(f)[..., :3]; ground = n in ('gravel', 'cobble')
         g = srgb(area(r, 120, 120) @ (np.array([.3, .59, .11]) if ground else np.full(3, 1 / 3)))
         if not ground: q = np.pad(g, 1, mode='wrap'); g = g + (g - (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4) * .5
