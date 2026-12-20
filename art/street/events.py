@@ -55,7 +55,7 @@ def truck(v):
     for i, c in enumerate(('#e85a4a', '#7cc85a', '#f2a0c4', '#f4f0e4')): x = -11 + i * 3.1 + (12 if i > 1 else 0); cyl((x - 1.3, -2, 12.2), (x + 1.3, -2, 12.2), 1.5, 1.5, plain('#f0b850', .7), 14); box(x - 1.1, x + 1.1, -2.6, -1.4, 13, 14.2, plain(c, .7), .3)
     n = 9; w = 37 / n    # striped awning
     for i in range(n): x = -14.5 + i * w; prism_awn(x, x + w, R if i % 2 == 0 else C)
-    box(-11, 21, 4, 5.2, 28, 38, K, .5); label('TACOS', 5, 3.8, 33, 7.4, glow('#ff4fd8', 1.6), bold=.05)
+    box(-11, 21, 4, 5.2, 28, 38, K, .5); label('TACO', 5, 3.8, 33, 8.6, glow('#ff4fd8', 1.3), bold=.0)
     for x in (-9, 19): cyl((x, 5, 26.6), (x, 5, 29), .6, .6, S, 8)
     cyl((24, 10, 26.6), (24, 10, 30), 1.6, 1.6, S, 12); cyl((24, 10, 30), (24, 10, 30.8), 2.4, 2, S, 12); ball((-24.4, 7, 22), .1, K, 1)
 
@@ -178,6 +178,7 @@ def disco(v):
             bm = bmesh.new(); bm.faces.new([bm.verts.new((cos(t) * cos(q) * r, sin(t) * cos(q) * r, cz + sin(q) * r)) for t, q in ((t0, q0 + e), (t1, q0 + e), (t1, q1 - e), (t0, q1 - e))])
             k = rnd.random(); obj('m', bm, C[(i + j + v) % 4] if k < .1 else W if k < .16 else D if k < .5 else S)
     cyl((0, 0, cz + r - .4), (0, 0, cz + r + 1.6), 2.2, 1.8, K, 16); cyl((0, 0, cz + r + 1), (0, 0, cz + r + 9), .5, .5, K, 8)
+    scale(1, .766, .766)    # the camera stretches balls upwards; this one has to be round
 
 
 def coffin(v):
@@ -191,9 +192,18 @@ def coffin(v):
         tube([(x + 2.2, y, 8.8 + u), (x + 3.4, y, 11 + u), (x + 2.6, y + .4, 13.2)], .7, K, 6)
 
 
+def scale(x, y, z):
+    M = Matrix.Diagonal((x, y, z, 1))
+    for o in bpy.data.objects:
+        if o.type in ('MESH', 'FONT'): o.matrix_world = M @ o.matrix_world
+
+
 def cardbox(v):
+    """0, 1: thrown size, 1 peeking; 2, 3: the same box big enough to hide in."""
+    big, v = v > 1, v % 2
     C = plain('#cf9450', .95); C2 = plain('#b47c3c', .95); D = plain('#8a5a28', .95); T = plain('#ecdcae', .4); K = plain('#16121f')
     box(-9.4, 9.4, 0, 7, 0, 12, C, .3); box(-9.4, 9.4, 0, 7, 11.8, 12.3, C2, .1); box(-1.6, 1.6, -.2, 7.2, 11.9, 12.6, T, .1); box(-1.6, 1.6, -.2, .4, 7, 12.5, T, .1)
     box(-7.4, -2.4, -.3, .4, 4.4, 8, D if not v else K, .5); label('FISH', 5, -.2, 3.6, 4., D, bold=.04); paw(5.4, -.1, 8, .7, D)
     if v:
         for x in (-6, -3.8): ball((x, -.5, 6.4), (.95, .4, 1), glow('#fff6c0', 1.5), 2); ball((x + .2, -.9, 6.3), (.35, .2, .7), K, 2)
+    if big: bpy.context.view_layer.update(); scale(1.5, 1.4, 1.4)

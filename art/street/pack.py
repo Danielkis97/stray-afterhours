@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, 'c
 INK = np.array([0x14, 0x11, 0x1f], float)
 TUNE = dict(tree=dict(colors=18, sharp=.35, dark=.5), bush=dict(colors=16, sharp=.4), lamp=dict(reach=9), neon=dict(reach=10), roof_mast=dict(reach=8), billboard=dict(colors=32), gate=dict(colors=40), merchant=dict(colors=40), workshop=dict(colors=34),
             lookout=dict(colors=32, reach=24), radio=dict(colors=32, reach=20), mortar=dict(reach=25), stash=dict(colors=32, reach=26), shrine=dict(colors=30), ufo=dict(dark=0), chest=dict(dark=0), boat=dict(dark=0),
-            truck=dict(colors=40), claw=dict(colors=40), dealer=dict(colors=30), atm=dict(reach=22), chute=dict(dark=0), **{k: dict(dark=0, colors=24) for k in ('tub', 'clowncar', 'cow', 'scooter', 'fridge', 'disco', 'coffin', 'cardbox')})
+            truck=dict(colors=40), claw=dict(colors=40), dealer=dict(colors=30), atm=dict(reach=22), chute=dict(dark=0), **{k: dict(dark=0, colors=24) for k in ('tub', 'clowncar', 'cow', 'scooter', 'fridge', 'disco', 'coffin', 'cardbox')},
+            **{'f_' + k: dict(dark=0, outline=False, colors=20) for k in ('win', 'pan', 'box', 'ac', 'shut', 'door', 'gar', 'shop', 'sdoor', 'awn', 'cor', 'esc', 'pipe')})
 
 
 def raw(path):
@@ -94,13 +95,16 @@ if __name__ == '__main__':
         spr, em = pixelate(b, e, s, m['w'], m['h'], anchor=(m['ax'], m['ay']), **TUNE.get(m['name'], {}))
         png(p + '-hd.png', hd(b, s)); items.append((f"{m['name']}:{m['v']}", spr, em, m['ax'], m['ay']))
     tiles = []
-    for n in ('gravel', 'cobble'):    # light and shade only, spread evenly around the middle grey
-        f = os.path.join(CACHE, f'ground-{n}.raw')
-        if not os.path.exists(f): continue
-        g = srgb(area(raw(f), 120, 120)[..., :3] @ np.array([.3, .59, .11])); g = (g - g.mean()) / g.std()
-        tiles.append(np.clip(128 + g * 42, 0, 255).astype(np.uint8))
-    if tiles:
-        t = np.concatenate(tiles, 1); t = np.dstack([t, t, t, np.full_like(t, 255)]); png(os.path.join(OUT, 'ground.png'), t)
+    # Light and shade only, spread evenly around the middle grey; mortar (modelled in blue) is marked in the green channel.
+    for n in ('gravel', 'cobble', 'brick', 'block', 'stucco', 'panel', 'corr', 'rtile', 'slate', 'seam', 'sedum', 'tar'):
+        f = os.path.join(CACHE, f'ground-{n}.raw'); r = raw(f)[..., :3]; ground = n in ('gravel', 'cobble')
+        g = srgb(area(r, 120, 120) @ (np.array([.3, .59, .11]) if ground else np.full(3, 1 / 3)))
+        if not ground: q = np.pad(g, 1, mode='wrap'); g = g + (g - (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4) * .5
+        g = (g - g.mean()) / g.std(); v = np.clip(128 + g * 42, 0, 255)
+        mask = area((r[..., 2] > 3.2 * r[..., 0]).astype(float)[..., None], 120, 120)[..., 0] > .5 if n == 'brick' else np.zeros((120, 120), bool)
+        if not ground: v = np.round(v / 6) * 6
+        tiles.append(np.dstack([v, np.where(mask, 255, 0), v * 0, v * 0 + 255]).clip(0, 255).astype(np.uint8))
+    png(os.path.join(OUT, 'ground.png'), np.concatenate(tiles, 1))
     items.sort(key=lambda i: (-i[1].shape[0], i[0]))
     W = 512; x = y = row = 0; pos = {}
     for k, s, e, ax, ay in items:    # shelves, tallest first

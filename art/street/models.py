@@ -7,6 +7,7 @@ from vehicles import car, car_up, wagon, container, TYRE
 from roof import *
 from combat import lookout, mortar, radio, stash, shrine, van, ufo, chest, boat
 from events import supply, chute, truck, atm, claw, dealer, tub, clowncar, cow, scooter, fridge, disco, coffin, cardbox
+from fronts import f_win, f_pan, f_box, f_ac, f_shut, f_door, f_gar, f_shop, f_sdoor, f_awn, f_cor, f_esc, f_pipe
 from plaza import portal, gate, chains, fountain, statue, locker, mirror, board, workshop, merchant, lantern_string, neon, billboard
 
 
@@ -255,10 +256,24 @@ PROPS = {
     'clowncar': (clowncar, range(2), 30, 32, 15, 27),
     'cow': (cow, range(2), 30, 28, 14, 23),
     'scooter': (scooter, range(2), 24, 26, 13, 22),
-    'fridge': (fridge, range(2), 30, 40, 12, 33),
+    'fridge': (fridge, range(2), 30, 46, 12, 35),
     'disco': (disco, range(4), 24, 34, 12, 24),
-    'coffin': (coffin, range(2), 36, 30, 18, 23),
-    'cardbox': (cardbox, range(2), 24, 22, 12, 19),
+    'coffin': (coffin, range(2), 38, 36, 19, 28),
+    'cardbox': (cardbox, range(4), 34, 32, 17, 28),
+    # House fronts, put together by gfx/city
+    'f_win': (f_win, range(8), 13, 16, 6, 13),
+    'f_pan': (f_pan, range(8), 13, 14, 6, 11),
+    'f_box': (f_box, range(3), 14, 10, 7, 6),
+    'f_ac': (f_ac, range(1), 10, 11, 5, 5),
+    'f_shut': (f_shut, range(1), 18, 13, 9, 11),
+    'f_door': (f_door, range(3), 14, 19, 7, 16),
+    'f_gar': (f_gar, range(2), 46, 21, 23, 18),
+    'f_shop': (f_shop, range(6), 12, 18, 6, 16),
+    'f_sdoor': (f_sdoor, range(1), 14, 19, 7, 16),
+    'f_awn': (f_awn, range(1), 8, 10, 4, 18),
+    'f_cor': (f_cor, range(1), 12, 7, 6, 5),
+    'f_esc': (f_esc, range(1), 32, 29, 16, 17),
+    'f_pipe': (f_pipe, range(1), 5, 12, 2, 6),
     # Rooftops
     'roof_ac': (roof_ac, range(3), 36, 28, 17, 24),
     'roof_vent': (roof_vent, range(2), 16, 22, 7, 18),

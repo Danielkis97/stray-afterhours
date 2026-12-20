@@ -59,8 +59,38 @@ export function atlasFrame(name: string, v = 0): AtlasFrame | null {
   if (hit) return hit;
   if (!art || !b) return null;
   const f = { img: cut(art, b), ax: b[4], ay: b[5] };
+  if (glow && b[6]) glows.set(f.img, dimmed(cut(glow, b)));
   frames.set(key, f);
   return f;
+}
+// The part of a sprite that shines by itself, to be added on top of the night (gfx passes in game/render).
+const glows = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+export const glowOf = (img: HTMLCanvasElement) => glows.get(img) ?? null;
+export const shareGlow = (from: HTMLCanvasElement, to: HTMLCanvasElement) => { const g = glows.get(from); if (g) glows.set(to, g); };
+// Added at full strength, signs would burn out to white.
+function dimmed(c: HTMLCanvasElement) {
+  const e = c.getContext("2d")!;
+  e.globalCompositeOperation = "source-atop"; e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+// Thrown and summoned things are drawn by their middle: all frames cut to the same tight box.
+const crops = new Map<string, HTMLCanvasElement>();
+export function atlasCrop(name: string, v = 0, from = 0, n = COUNT[name] ?? 0): HTMLCanvasElement | null {
+  const key = `${name}:${v}`, hit = crops.get(key);
+  if (hit) return hit;
+  if (!art || !BOX[key]) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  const all = Array.from({ length: n }, (_, i) => atlasFrame(name, from + i)!.img);
+  for (const c of all) {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 200) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  all.forEach((c, i) => {
+    const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext("2d")!.drawImage(c, -x0, -y0);
+    crops.set(`${name}:${from + i}`, o);
+  });
+  return crops.get(key) ?? null;
 }
 const SOFT = new Set(["neon", "billboard", "portal", "gate", "fountain", "lantern_string", "merchant", "mirror", "locker"]);
 export function atlasProp(p: Prop): LitSprite | null {
@@ -80,6 +110,6 @@ export function atlasProp(p: Prop): LitSprite | null {
     e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); // added on top of the lit sprite: at full strength it would burn out to white
   }
   // Signs and fixtures glow in large areas: added at full strength their colours would burn out to white too.
-  if (emit && SOFT.has(kind)) { const e = emit.getContext("2d")!; e.globalCompositeOperation = "source-atop"; e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); }
+  if (emit && SOFT.has(kind)) dimmed(emit);
   return { img, ax: b[4], ay: b[5], emit };
 }

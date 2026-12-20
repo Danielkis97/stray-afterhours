@@ -4,6 +4,7 @@
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
+import { atlasFrame, glowOf } from "./streetatlas";
 import { AFFIX, CLAW_COST, DEALS, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
 import type { Enemy } from "../game/types";
 
@@ -22,19 +23,19 @@ function lit(key: string, w: number, h: number, ax: number, ay: number, paint: (
   return s;
 }
 
-const crate = () => lit("crate", 20, 20, 10, 17, (g) => {
+const crate = () => atlasFrame("supply") ?? lit("crate", 20, 20, 10, 17, (g) => {
   const wd = g.mat(ramp("#9a7050")), band = g.mat(ramp("#3a6a3a"), 2);
   g.begin(1); g.slab([[-8, 0], [8, 0], [8, -9], [-8, -9]], wd, 1.2); g.begin(1.5); g.slab([[-8, -9], [8, -9], [7, -14], [-7, -14]], wd, 1.2);
   g.line(-8, -4, 8, -4, { mat: band }); g.line(-7, -11, 7, -11, { mat: band }); g.line(0, -14, 0, 0, { mat: band });
   g.stamp(-6, -8, ["xx.x"], { x: { tone: 0.4 } });
 });
-const chute = () => lit("chute", 40, 34, 20, 32, (g) => {
+const chute = () => atlasFrame("chute") ?? lit("chute", 40, 34, 20, 32, (g) => {
   const cloth = g.mat(ramp("#e8e0d0", "#1a1830", "#ffffff", 0.7, 0.4)), red = g.mat(ramp("#c84a3a")), cord = g.mat(ramp("#3a3a44"));
   g.begin(2); g.blob(0, -24, 17, 7, cloth, 0, 0.8);
   for (let i = -2; i <= 2; i++) g.slab([[i * 7 - 3.5, -18], [i * 7 + 3.5, -18], [i * 7 + 3, -30], [i * 7 - 3, -30]], i % 2 ? red : cloth, 1);
   g.begin(1); for (const x of [-15, -7, 7, 15]) g.line(x, -18, Math.sign(x) * 3, 0, { make: true, mat: cord });
 });
-const truck = () => lit("truck", 64, 44, 32, 38, (g) => {
+const truck = () => atlasFrame("truck") ?? lit("truck", 64, 44, 32, 38, (g) => {
   const body = g.mat(ramp("#e8c84a", "#1a1408", "#fff8e0", 0.8, 0.45), 3), dk = g.mat(ramp("#2a2a34")), glass = g.mat(ramp("#3a5a80", "#0a0e1a", "#d8f0ff", 0.85, 0.7), 6), aw = g.mat(ramp("#c84a3a"));
   g.begin(1); for (const x of [-18, 16]) g.blob(x, -3, 4, 4, dk);
   g.begin(2); g.slab([[-28, -3], [28, -3], [28, -26], [-22, -26], [-28, -18]], body, 2);
@@ -48,7 +49,7 @@ const truck = () => lit("truck", 64, 44, 32, 38, (g) => {
   g.stamp(-3, -33, ["xxx..x...xx..x...xx", ".x..x.x.x...x.x.x..", ".x..xxx.x...x.x..x.", ".x..x.x.x...x.x...x", ".x..x.x..xx..x..xx."], { x: em("#ff4fd8") });
   g.rect(26, -10, 2, 2, em("#fff0c0"));
 });
-const atm = () => lit("atm", 22, 34, 11, 30, (g) => {
+const atm = () => atlasFrame("atm") ?? lit("atm", 22, 34, 11, 30, (g) => {
   const shell = g.mat(ramp("#5a6070", "#0a0a16", "#e0e8ff", 0.8, 0.55), 3), side = g.mat(ramp("#3a3e4a"));
   g.begin(1); g.slab([[5, 0], [8, -2], [8, -28], [5, -26]], side, 0.8);
   g.begin(2); g.slab([[-7, 0], [5, 0], [5, -26], [-7, -26]], shell, 1.2);
@@ -57,7 +58,7 @@ const atm = () => lit("atm", 22, 34, 11, 30, (g) => {
 });
 
 // Lucky Claw: a glass cabinet full of plush toys under a neon marquee, the claw hanging inside.
-const claw = (lit2: boolean) => lit("claw" + lit2, 26, 44, 13, 40, (g) => {
+const claw = (lit2: boolean) => atlasFrame("claw", lit2 ? 1 : 0) ?? lit("claw" + lit2, 26, 44, 13, 40, (g) => {
   const body = g.mat(ramp("#c83a8a", "#1a0a1a", "#ffe0f0", 0.82, 0.5), 3), glass = g.mat(ramp("#3a4a6a", "#0a0e1a", "#d8f0ff", 0.85, 0.7), 6), dk = g.mat(ramp("#22242e")), steel = g.mat(ramp("#b8c0cc"), 5);
   g.begin(1); g.slab([[-10, 0], [10, 0], [10, -14], [-10, -14]], body, 1.5);
   g.slab([[-4, -3], [4, -3], [4, -7], [-4, -7]], dk, 0.6);
@@ -72,7 +73,7 @@ const claw = (lit2: boolean) => lit("claw" + lit2, 26, 44, 13, 40, (g) => {
   g.lights.push({ x: 0, y: -24, z: 8, c: "#ff8ac8", p: 0.7, r: 20 });
 });
 // The back-alley dealer: a hooded figure in a long coat, eyes lit, an open case of glowing goods.
-const dealer = () => lit("dealer", 26, 40, 13, 36, (g) => {
+const dealer = () => atlasFrame("dealer") ?? lit("dealer", 26, 40, 13, 36, (g) => {
   const coat = g.mat(ramp("#3a2e48", "#08060e", "#d0c0ff", 0.85, 0.45)), hood = g.mat(ramp("#2a2236")), skin = g.mat(ramp("#6a5a7a")), box = g.mat(ramp("#5a3a2a"), 3);
   g.begin(1); g.slab([[-6, 0], [6, 0], [5, -18], [-5, -18]], coat, 2); g.line(0, -2, 0, -16, { tone: -0.3 });
   g.begin(2); g.blob(0, -22, 5.5, 5.5, hood); g.blob(0, -21, 3.4, 3, skin, 0, 0.5); g.px(-1, -22, em("#c84aff")); g.px(2, -22, em("#c84aff"));
@@ -80,12 +81,15 @@ const dealer = () => lit("dealer", 26, 40, 13, 36, (g) => {
   for (let i = 0; i < 4; i++) g.px(3 + i * 2.5, -12, em(["#c84aff", "#5af0ff", "#ffd25c", "#ff4fd8"][i]));
   g.lights.push({ x: 6, y: -12, z: 8, c: "#c84aff", p: 0.7, r: 14 });
 });
-export function clawObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, claws: Claw[], px: number, py: number, caps: number, t: number, wave = 0) {
+// Lit parts (signs, screens, goods) are handed back to be drawn over the night.
+export type Shine = (img: HTMLCanvasElement, x: number, y: number) => void;
+const shineOf = (s: Spr, x: number, y: number, shine?: Shine) => { const g = shine && glowOf(s.img); if (g) shine!(g, x, y); };
+export function clawObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, claws: Claw[], px: number, py: number, caps: number, t: number, wave = 0, shine?: Shine) {
   for (const k of claws) {
     if (Math.abs(k.x - px) > 300 || Math.abs(k.y - py) > 220) continue;
     const s = claw(k.flash > 0 && Math.floor(t * 12) % 2 === 0);
     push(k.y, () => {
-      c.drawImage(s.img, X(k.x - s.ax), Y(k.y - s.ay));
+      c.drawImage(s.img, X(k.x - s.ax), Y(k.y - s.ay)); shineOf(s, X(k.x - s.ax), Y(k.y - s.ay), shine);
       const near = Math.hypot(px - k.x, py - k.y) < 50;
       if (k.tries >= 5) { if (near) ctxText(c, "EMPTY", X(k.x) - 10, Y(k.y) - 50, "#8a8aa0"); return; }
       if (near) { const cost = CLAW_COST(k, wave), txt = cost + " CAPS"; ctxText(c, txt, X(k.x) - txt.length * 2, Y(k.y) - 50, caps >= cost ? "#ffd25c" : "#ff6a6a"); }
@@ -127,7 +131,7 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
 }
 
 // Standing things, sorted with the rest of the world.
-export function streetObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
+export function streetObjects(push: (y: number, draw: () => void) => void, c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number, shine?: Shine) {
   for (const h of list) {
     if (h.kind === "drop") {
       const k = Math.min(1, h.t / 4), alt = h.landed ? 0 : Math.round((1 - k) * 130), sway = h.landed ? 0 : Math.round(Math.sin(t * 2 + h.id) * 3), cr = crate(), ch = chute();
@@ -143,13 +147,13 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
     } else if (h.kind === "truck") {
       const s = truck(), arrive = Math.min(1, h.t / 1.2), leave = Math.max(0, (h.t - (h.life - 1.2)) / 1.2), dx = Math.round((1 - arrive) * -90 + leave * 90);
       push(h.y, () => {
-        c.drawImage(s.img, X(h.x - s.ax + dx), Y(h.y - s.ay));
+        c.drawImage(s.img, X(h.x - s.ax + dx), Y(h.y - s.ay)); shineOf(s, X(h.x - s.ax + dx), Y(h.y - s.ay), shine);
         const text = h.on ? "EATING" : "TACO HERE";
         ctxText(c, text, X(h.x) - text.length * 2, Y(h.y) - 48, h.on ? "#7ee08a" : "#ffd25c");
       });
     } else if (h.kind === "atm") {
       const s = atm(), jit = h.t < 3 ? Math.round(Math.sin(t * 40) * 1) : 0;
-      push(h.y, () => c.drawImage(s.img, X(h.x - s.ax + jit), Y(h.y - s.ay)));
+      push(h.y, () => { c.drawImage(s.img, X(h.x - s.ax + jit), Y(h.y - s.ay)); shineOf(s, X(h.x - s.ax + jit), Y(h.y - s.ay), shine); });
     } else if (h.kind === "geyser") {
       push(h.y + 1, () => {
         const hgt = Math.round(Math.min(1, h.t * 3) * (34 + Math.sin(t * 14) * 4) * Math.min(1, (h.life - h.t) * 2));
@@ -161,7 +165,7 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
     } else if (h.kind === "dealer") {
       const s = dealer(), fade = Math.min(1, h.t * 2, (h.life - h.t) * 2);
       push(h.y, () => {
-        c.globalAlpha = fade; c.drawImage(s.img, X(h.x - s.ax), Y(h.y - s.ay)); c.globalAlpha = 1;
+        c.globalAlpha = fade; c.drawImage(s.img, X(h.x - s.ax), Y(h.y - s.ay)); c.globalAlpha = 1; if (fade === 1) shineOf(s, X(h.x - s.ax), Y(h.y - s.ay), shine);
         if (!h.done) { const txt = DEALS[h.deal ?? 0].name; ctxText(c, txt, X(h.x) - txt.length * 2 + 1, Y(h.y) - 45, "#16121f"); ctxText(c, txt, X(h.x) - txt.length * 2, Y(h.y) - 46, "#d8a8ff"); }
       });
     } else if (h.kind === "bounty" && h.target && !h.target.dead) {

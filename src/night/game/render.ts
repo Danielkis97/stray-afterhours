@@ -7,6 +7,7 @@ import { BOSSES } from "./bossdefs";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
+import { glowOf } from "../gfx/streetatlas";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
@@ -159,6 +160,7 @@ export class RunView {
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
+  private shine: [HTMLCanvasElement, number, number][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
@@ -708,7 +710,8 @@ export class RunView {
     // Y-sorted world.
     const list: Drawable[] = [];
     const lightsLate: LightSrc[] = [];
-    const propGlow: [HTMLCanvasElement, number, number][] = [];
+    const propGlow = this.shine; propGlow.length = 0;
+    const shine = (img: HTMLCanvasElement, x: number, y: number) => propGlow.push([img, x, y]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
@@ -720,13 +723,13 @@ export class RunView {
           list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
         }
       }
-    streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t);
-    clawObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.claws, run.px, run.py, run.caps, this.t, run.wave);
+    streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
+    clawObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.claws, run.px, run.py, run.caps, this.t, run.wave, shine);
     for (const k of run.street.claws) if (r.onScreen(k.x, k.y, 40)) lightsLate.push({ x: k.x, y: k.y - 30, r: 46, color: "#ff8ac8", a: 0.65 });
     for (const o of run.objectives)
       if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
-        list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) });
+        list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) }); const g = glowOf(s.img); if (g) shine(g, X(o.x - s.ax), Y(o.y - s.ay));
       }
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
@@ -743,7 +746,7 @@ export class RunView {
     }
     if (run.exfil) {
       const v = run.exfil, img = vanSprite(Math.floor(this.t * 4));
-      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img.img, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay)) });
+      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img.img, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay)) }); const g = glowOf(img.img); if (g) shine(g, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay));
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
@@ -899,7 +902,7 @@ export class RunView {
       if (sk.id === "neonbeam" && sk.data[0] > 0 && this.showPlayer) {
         // The disco ball hangs over the player while the lasers sweep, turning (gfx/fun).
         const img = discoBall(Math.floor(this.t * 10));
-        c.drawImage(img, X(run.px) - 11, Y(run.py - 40) - 16 + Math.round(Math.sin(this.t * 4)));
+        c.drawImage(img, X(run.px) - Math.round(img.width / 2), Y(run.py - 40) - img.height + 10 + Math.round(Math.sin(this.t * 4)));
       }
       if (sk.id === "spraycan" && sk.evo) for (let i = 0; i < 6; i++) {
         // Operation Breadcrumb: the flock circling overhead.
@@ -954,8 +957,8 @@ export class RunView {
       }
       // Cardboard Box: the player is a box now, peeking out now and then.
       if (sk.id === "cardboardbox" && sk.data[0] > 0 && this.showPlayer) {
-        const img = cardboardBox(Math.floor(this.t * 2) % 3 === 0);
-        c.drawImage(img, X(run.px) - 15, Y(run.py) - 25, 31, 25);
+        const img = cardboardBox(Math.floor(this.t * 2) % 3 === 0, true), k = img.width < 25 ? 1.4 : 1, w = Math.round(img.width * k), h = Math.round(img.height * k);
+        c.drawImage(img, X(run.px) - Math.round(w / 2), Y(run.py) - h, w, h);
       }
       // Hairspray Torch: the can and lighter held out toward the flame.
       if (sk.id === "hairspray" && sk.data[0] > 0 && this.showPlayer) {
@@ -979,13 +982,13 @@ export class RunView {
         const sx = sk.data[i], sy = sk.data[i + 1], dir = Math.sin(Math.atan2((sy - run.py) / 18, (sx - run.px) / 38)) > 0 ? -1 : 1;
         const img = scooter(Math.floor(this.t * 14));
         c.fillStyle = "#0006"; c.fillRect(X(sx) - 8, Y(sy) + 1, 16, 2);
-        c.save(); c.translate(X(sx), Y(sy)); if (dir < 0) c.scale(-1, 1); c.drawImage(img, -11, -21); c.restore();
+        c.save(); c.translate(X(sx), Y(sy)); if (dir < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(img.width / 2), 1 - img.height); c.restore();
         if (Math.random() < 0.3 && run.particles.length < 850) run.particles.push({ x: sx - dir * 8, y: sy - 1, vx: -dir * 30, vy: -10, life: 0.25, max: 0.25, color: "#c39bff", size: 1, kind: "spark" });
       }
       if (sk.id === "coldshoulder" && sk.data[0]) {
         const rad = sk.data[0];
         // Open Fridge: the fridge floats behind the player, door open, cold light pouring out.
-        if (this.showPlayer) { const fimg = fridge(Math.floor(this.t * 3)), fx = run.px - run.face * 22; c.save(); c.translate(X(fx), Y(run.py - 30 + Math.round(Math.sin(this.t * 2.5)))); if (run.face < 0) c.scale(-1, 1); c.drawImage(fimg, -11, 0); c.restore(); }
+        if (this.showPlayer) { const fimg = fridge(Math.floor(this.t * 3)), fx = run.px - run.face * 22; c.save(); c.translate(X(fx), Y(run.py - 30 + Math.round(Math.sin(this.t * 2.5)))); if (run.face < 0) c.scale(-1, 1); c.drawImage(fimg, -11, 24 - fimg.height); c.restore(); }
         c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
         c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
         ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);
@@ -1830,6 +1833,7 @@ export class RunView {
     }
     c.restore();
     c.globalAlpha = 1;
+    if (e.def.structure) { const g = glowOf(img); if (g) this.shine.push([g, x - s.ax, y - s.ay]); }
     if (e.boss) this.bossFx(e, s, x, y - lift);
     void img;
     if (e.freeze > 0) { c.globalAlpha = 0.45; c.fillStyle = "#9ae8ff"; c.fillRect(x - s.ax + 3, y - s.ay + 6 - lift, s.w - 6, s.h - 10); c.globalAlpha = 1; }

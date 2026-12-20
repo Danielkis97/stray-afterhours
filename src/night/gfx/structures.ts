@@ -5,7 +5,7 @@
 import { Pix, mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import type { CritterSprite } from "./critters";
-import { atlasFrame } from "./streetatlas";
+import { atlasFrame, shareGlow } from "./streetatlas";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -117,7 +117,7 @@ function rendered(kind: string, elite: boolean): CritterSprite | null {
   const w = base.img.width, h = base.img.height;
   const edit = (v: number, fn: (px: Uint32Array) => void) => {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
-    const x = c.getContext("2d")!; x.drawImage(atlasFrame(kind, v)!.img, 0, 0);
+    const x = c.getContext("2d")!, src = atlasFrame(kind, v)!.img; x.drawImage(src, 0, 0); shareGlow(src, c);
     const d = x.getImageData(0, 0, w, h); fn(new Uint32Array(d.data.buffer)); x.putImageData(d, 0, 0);
     return c;
   };

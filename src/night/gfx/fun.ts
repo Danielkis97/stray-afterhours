@@ -1,3 +1,4 @@
+import { atlasCrop } from "./streetatlas";
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
 import { STRAY_ART } from "../strays";
@@ -116,6 +117,8 @@ export function slipper(stink = false) {
 // ---------------------------------------------------------------- disco ball
 // A mirror ball on a short chain: facets in a grid whose highlights travel around it (4 frames).
 export function discoBall(frame: number) {
+  const art = atlasCrop("disco", ((frame % 4) + 4) % 4);
+  if (art) return art;
   const f = ((frame % 4) + 4) % 4;
   return make(`disco:${f}`, 22, 28, (p) => {
     p.vline(11, 0, 6, "#8a8ea8");
@@ -138,6 +141,8 @@ export function discoBall(frame: number) {
 // ---------------------------------------------------------------- e-scooter
 // A rental e-scooter rolling to the right: green deck, grey stem, handlebar, glowing headlight and spinning wheels.
 export function scooter(frame: number) {
+  const art = atlasCrop("scooter", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`scooter:${f}`, 22, 22, (p) => {
     // Stem and handlebar.
@@ -218,6 +223,8 @@ export function iceCube() {
 }
 // A fridge carried along with its door hanging open: cold light spilling out, shelves, a milk carton (2 frames of mist).
 export function fridge(frame: number) {
+  const art = atlasCrop("fridge", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`fridge:${f}`, 22, 26, (p) => {
     p.rect(1, 1, 13, 24, "#e8ecf4"); p.vline(1, 1, 24, "#ffffff"); p.vline(13, 1, 24, "#b8c0d0");
@@ -305,6 +312,8 @@ export function carrot() {
 }
 // A bathtub on clawed feet, full of foam, a rubber duck riding the bubbles.
 export function bathtub(frame: number) {
+  const art = atlasCrop("tub", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`tub:${f}`, 30, 18, (p) => {
     p.rect(2, 6, 26, 8, "#f0f0f6"); p.hline(1, 6, 28, "#ffffff"); p.hline(3, 13, 24, "#c8ccd8");
@@ -345,6 +354,8 @@ export function fly(frame: number) {
 }
 // A tiny clown car rolling right: red body with polka dots, a clown head poking out, wobbling wheels (2 frames).
 export function clownCar(frame: number) {
+  const art = atlasCrop("clowncar", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`clowncar:${f}`, 28, 22, (p) => {
     p.ball(13, 14, 11, 5, "#e84a5a", "#ff9aa8", "#a81a2a");
@@ -373,6 +384,8 @@ export function daisy() {
 }
 // A falling cow: black and white, pink nose, legs out in panic, little horns.
 export function cow(frame: number) {
+  const art = atlasCrop("cow", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`cow:${f}`, 26, 20, (p) => {
     for (const [x, y] of [[6, 14], [10, 15], [17, 15], [21, 14]]) p.line(x, y, x + (f ? -2 : 2), y + 4, "#f6f0e0", 2);
@@ -418,7 +431,10 @@ export function bananaPeel() {
   });
 }
 // A cardboard box with a taped flap and an eye slit (the eyes show when you peek).
-export function cardboardBox(peek: boolean) {
+// "big" is the one the player hides in.
+export function cardboardBox(peek: boolean, big = false) {
+  const art = atlasCrop("cardbox", (big ? 2 : 0) + (peek ? 1 : 0), big ? 2 : 0, 2);
+  if (art) return art;
   return make(`box:${peek ? 1 : 0}`, 22, 18, (p) => {
     p.rect(1, 4, 20, 13, "#c8904a"); p.hline(1, 4, 20, "#e8b070"); p.vline(20, 5, 12, "#9a6a2a");
     p.poly([[1, 4], [5, 0], [17, 0], [21, 4]], "#d8a060"); p.hline(5, 0, 12, "#f0c890");
@@ -457,6 +473,8 @@ export function babyDragon(frame: number) {
 }
 // Four tiny pallbearers in suits carrying a coffin on their shoulders, dancing (2 frames).
 export function coffinCrew(frame: number) {
+  const art = atlasCrop("coffin", frame & 1);
+  if (art) return art;
   const f = frame & 1;
   return make(`coffin:${f}`, 34, 22, (p) => {
     p.poly([[2, 4], [8, 1], [30, 1], [33, 4], [30, 8], [8, 8]], "#6a3a2a"); p.hline(8, 1, 22, "#9a5a3a"); p.hline(8, 8, 22, "#3a1a10");
