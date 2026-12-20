@@ -31,7 +31,7 @@ function glassTint(hex: string) {
 }
 // Stone by stone ground (art/street/ground.py): light and shade of one seamless tile, -1 to 1, read by the city painter.
 export const TILE_PX = 120;
-const SURFACES = ["gravel", "cobble", "brick", "block", "stucco", "panel", "corr", "rtile", "slate", "seam", "sedum", "tar"] as const;
+const SURFACES = ["gravel", "cobble", "brick", "block", "stucco", "panel", "corr", "rtile", "slate", "seam", "sedum", "tar", "asphalt", "slab", "grass", "dirt", "conc", "plank"] as const;
 export const GROUND: Partial<Record<(typeof SURFACES)[number], Float32Array>> = {};
 // Where the brick wall shows mortar.
 export let MORTAR: Uint8Array | null = null;

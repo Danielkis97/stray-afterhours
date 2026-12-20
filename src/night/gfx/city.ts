@@ -127,6 +127,8 @@ const STEEL: RGB = C("#9aa0ac"), WATER: RGB = C("#173048"), SKY: RGB = C("#2e3a5
 const ALLEY: RGB = C("#3a3b48"), YARD: RGB = C("#4c505a"), QUAY: RGB = C("#535866"), PAINT: RGB = C("#d8c27a"), WHITE: RGB = C("#c8c6bc");
 // Blender-made stones (art/street/ground.py); the noise laid over them hides that the tile repeats.
 const stoneAt = (t: Float32Array, wx: number, wy: number) => t[(((wy % TILE_PX) + TILE_PX) % TILE_PX) * TILE_PX + (((wx % TILE_PX) + TILE_PX) % TILE_PX)];
+// The same, but jumping to another part of the tile from patch to patch, so that the eye finds no repeat.
+const wild = (t: Float32Array, wx: number, wy: number, seed: number, grid = 1) => { const q = Math.floor(vn(wx, wy, 43, seed) * 6); return stoneAt(t, wx + q * 40 * grid, wy + q * 24 * grid); };
 const RUSTY: RGB = C("#6a5a50"), ASH: RGB = C("#46444c");
 const FLOWERS = [C("#e8a0c8"), C("#f0e0a0"), C("#a0c8f0"), C("#f08a6a")];
 
@@ -151,7 +153,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             case T.Road:
             case T.Parking: {
               c = ROAD[d] ?? ROAD[0];
-              k = (fbm(wx, wy, seed) - 0.5) * 0.42 + (h > 0.95 ? 0.17 : h < 0.05 ? -0.14 : 0);
+              k = (fbm(wx, wy, seed) - 0.5) * 0.42 + (GROUND.asphalt ? wild(GROUND.asphalt, wx, wy, seed + 201) * 0.2 : h > 0.95 ? 0.17 : h < 0.05 ? -0.14 : 0);
               if (Math.abs(vn(wx, wy, 23, seed + 11) - 0.5) < 0.011) k -= 0.32; // hairline cracks
               const seam = Math.abs(vn(wx + 911, wy, 71, seed + 13) - 0.5);
               if (seam < 0.009) k = seam < 0.004 ? -0.22 : -0.34; // glossy tar sealing
@@ -174,7 +176,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               c = WALK[d] ?? WALK[0];
               const sx = wx >> 3, sy = wy >> 3, ax = wx & 7, ay = wy & 7;
               k = (hash2(sx, sy, seed + 29) - 0.5) * 0.14 + (h - 0.5) * 0.08 + (fbm(wx, wy, seed + 31) - 0.5) * 0.2;
-              if (ax === 0 || ay === 0) k -= 0.3; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 7 || ay === 7) k -= 0.06;
+              if (GROUND.slab) k = stoneAt(GROUND.slab, wx, wy) * 0.3 + (hash2(sx, sy, seed + 29) - 0.5) * 0.12 + (fbm(wx, wy, seed + 31) - 0.5) * 0.24;
+              else if (ax === 0 || ay === 0) k -= 0.3; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 7 || ay === 7) k -= 0.06;
               if (h > 0.997) k -= 0.4; // gum
               if (Math.abs(vn(wx, wy, 9, seed + 37) - 0.5) < 0.01 && hash2(sx, sy, seed + 41) < 0.25) k -= 0.25;
               if (S === T.Road || S === T.Parking) { if (ly === 13) k = 0.3; else if (ly === 14) k = -0.08; else if (ly === 15) k = -0.42; }
@@ -206,7 +209,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
                 if (vn(wx, wy, 19, seed + 67) > 0.7) { c = lerp(c, SKY, 0.35); k += 0.05; }
               } else {
                 c = YARD; const ax = wx & 31, ay = wy & 31;
-                k = (fbm(wx, wy, seed + 71) - 0.5) * 0.34 + (h - 0.5) * 0.06 + (hash2(wx >> 5, wy >> 5, seed + 73) - 0.5) * 0.08;
+                k = (fbm(wx, wy, seed + 71) - 0.5) * 0.34 + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 205) * 0.11 : (h - 0.5) * 0.06) + (hash2(wx >> 5, wy >> 5, seed + 73) - 0.5) * 0.08;
                 if (ax === 0 || ay === 0) k -= 0.28; else if (ax === 1 || ay === 1) k += 0.08;
                 if (vn(wx, wy, 13, seed + 79) > 0.74) { c = C("#2a2a30"); k = -0.1; }
                 if (th > 0.8 && ly >= 7 && ly <= 8 && h > 0.25) { c = C("#b89a3a"); k = -0.12; }
@@ -219,7 +222,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               let dirt = t === T.Path;
               if (dirt) { const dist = Math.min(Wt === T.Grass ? lx : 99, E === T.Grass ? 15 - lx : 99, N === T.Grass ? ly : 99, S === T.Grass ? 15 - ly : 99); if (dist < 1 + vn(wx, wy, 5, seed + 111) * 5) dirt = false; }
               if (dirt) {
-                c = DIRT; k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
+                c = DIRT; k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 207) * 0.26 : h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
                 if (vn(wx, wy, 11, seed + 109) > 0.73) k -= 0.12; // ruts
                 break;
               }
@@ -227,7 +230,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               if (vn(wx, wy, 7, seed + 101) > 0.7) k -= 0.14; // clumps
               // Tufts on a 4 px lattice, each at a random spot in its cell: a lit tip, two lit blades, a shadow under.
               const gx4 = wx >> 2, gy4 = wy >> 2, tf = hash2(gx4, gy4, seed + 89), ddx = wx - ((gx4 << 2) + Math.floor(tf * 4)), ddy = wy - ((gy4 << 2) + Math.floor(hash2(gx4, gy4, seed + 91) * 4));
-              if (tf > 0.25) { if (ddx === 0 && ddy === 0) k += 0.24; else if (Math.abs(ddx) === 1 && ddy === 1) k += 0.1; else if (ddx === 0 && ddy === 1) k -= 0.14; }
+              if (GROUND.grass) k += wild(GROUND.grass, wx, wy, seed + 209) * 0.3;
+              else if (tf > 0.25) { if (ddx === 0 && ddy === 0) k += 0.24; else if (Math.abs(ddx) === 1 && ddy === 1) k += 0.1; else if (ddx === 0 && ddy === 1) k -= 0.14; }
               if (h > 0.9985) { c = FLOWERS[Math.floor(hash2(wx, wy, seed + 103) * 4)]; k = 0.05; }
               if (t === T.Grass && N !== T.Grass && N !== T.Path && ly < 3) k -= (3 - ly) * 0.12;
               if (S === T.Road || S === T.Sidewalk) { if (ly === 15) { c = C("#6a6458"); k = -0.1; } else if (ly === 14) k -= 0.15; }
@@ -265,8 +269,9 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             case T.Bridge: {
               const across = N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
               c = WOOD; k = (vn(v, row * 13, 7, seed + 149) - 0.5) * 0.3 + (hash2(Math.floor(v / 24), row, seed + 151) - 0.5) * 0.14;
-              if (ay === 0) k = -0.5; else if (ay === 1) k += 0.14; else if (ay === 3) k -= 0.1;
-              if (ay === 2 && v % 24 === 2) { c = STEEL; k = 0; }
+              if (GROUND.plank) k = stoneAt(GROUND.plank, v, u) * 0.34 + (fbm(wx, wy, seed + 211) - 0.5) * 0.24;
+              else if (ay === 0) k = -0.5; else if (ay === 1) k += 0.14; else if (ay === 3) k -= 0.1;
+              if (!GROUND.plank && ay === 2 && v % 24 === 2) { c = STEEL; k = 0; }
               if (Wt !== T.Bridge && lx < 3) { c = C("#3a2c24"); k = lx === 1 ? 0.35 : -0.2; }
               if (E !== T.Bridge && lx > 12) { c = C("#3a2c24"); k = lx === 14 ? 0.25 : -0.3; }
               break;
@@ -275,7 +280,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               // Big granite slabs of the harbour edge: wide and square, soft joints, salt-stained (a running bond of small
               // blocks read as a brick wall from above).
               const row = Math.floor(wy / 20), off = 0, ax = wx % 20, ay = wy % 20, sh = hash2(Math.floor(wx / 20), row, seed + 157);
-              c = lerp(QUAY, sh > 0.5 ? C("#5e6270") : C("#4a5060"), 0.5); k = (sh - 0.5) * 0.12 + (h - 0.5) * 0.06 + (fbm(wx, wy, seed + 163) - 0.5) * 0.24;
+              c = lerp(QUAY, sh > 0.5 ? C("#5e6270") : C("#4a5060"), 0.5); k = (sh - 0.5) * 0.12 + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 213) * 0.12 : (h - 0.5) * 0.06) + (fbm(wx, wy, seed + 163) - 0.5) * 0.24;
               if (ax === 0 || ay === 0) k = -0.22; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 19 || ay === 19) k -= 0.07;
               void off;
               if (vn(wx, wy, 9, seed + 167) > 0.78) k += 0.1; // salt bloom
