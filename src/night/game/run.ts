@@ -43,6 +43,8 @@ export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
   // Own skills still locked when the run started: they shape the deck, so a replay needs them (since ns-0.36.0).
   locked?: SkillId[];
+  // Night Orders: arcana the run started with (the weekly run); a replay needs them too.
+  orders?: ArcanaId[];
   outcome: "extracted" | "died" | "abandoned" | "in_progress";
   wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
 };
@@ -118,6 +120,8 @@ export class Run {
   skills: OwnedSkill[] = [];
   passives = new Map<PassiveId, number>();
   evos = 0;
+  goldRats = 0; // Golden Rats caught this run (achievements only)
+  killsBy: Record<string, number> = {}; // kills per enemy kind, for the bestiary (no effect on play)
   gear: Partial<Record<Slot, Item>>;
   found: Item[] = [];
   // Crafting materials picked up this run; secured only by extraction.
@@ -184,6 +188,7 @@ export class Run {
   ultHit = new Set<number>();
   // Arcana: run rule cards and their bookkeeping.
   arcana: ArcanaId[] = [];
+  readonly orders: ArcanaId[]; // the arcana the run started with (Night Orders), not picked in the run
   arcanaChoices: ArcanaId[] = [];
   secondWindUsed = false;
   feedKills = 0;
@@ -235,8 +240,10 @@ export class Run {
 
   // Own skills not unlocked yet (data/codex). Part of the run's setup, so a replay passes the same list.
   readonly locked: readonly SkillId[];
-  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = []) {
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = []) {
     this.locked = locked;
+    this.orders = [...orders];
+    this.arcana.push(...orders);
     this.seed = seed;
     this.rng = new Rng(seed);
     this.map = generateCity(seed);
@@ -730,6 +737,7 @@ export class Run {
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
+    this.killsBy[e.kind] = (this.killsBy[e.kind] ?? 0) + 1;
     if (!e.def.boss && !e.def.structure) { this.recentKills.push(e.kind); if (this.recentKills.length > 40) this.recentKills.shift(); }
     if (e.soul !== undefined && this.time - e.soul < 2.5 && !e.def.boss && !e.def.structure) {
       const sig = this.skill("lantern");
@@ -781,7 +789,7 @@ export class Run {
         if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
       } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
     }
-    if (e.kind === "goldrat") { this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
+    if (e.kind === "goldrat") { this.goldRats++; this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
     // Cement Shoes: frozen enemies shatter into ice shards.
     const cement = this.skill("cementshoes");
     if (cement && e.freeze > 0) {
@@ -1983,15 +1991,24 @@ export class Run {
   afterlife(dt: number) { this.updateParticles(dt * 0.3); this.shake = Math.max(0, this.shake - dt); }
   districtName() { return DISTRICT_NAMES[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
-    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
-  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = []): Run {
-    const r = new Run(classId, gear, seed, heat, locked);
+  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = []): Run {
+    const it = Run.replaySteps(classId, gear, seed, heat, log, hooks, locked, orders);
+    let n = it.next();
+    while (!n.done) n = it.next();
+    return n.value;
+  }
+  // The same replay in slices: yields the share done every `slice` ticks, so a long run can be restored (Save & quit)
+  // without freezing the page. Returns the replayed Run.
+  static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], slice = 2400): Generator<number, Run> {
+    const r = new Run(classId, gear, seed, heat, locked, orders);
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;
     for (let t = 0; t <= ticks; t++) {
+      if (t % slice === 0 && t) yield t / ticks;
       while (ev < log.events.length && log.events[ev][0] === t) {
         const [, type, value] = log.events[ev++];
         if (type === 1) r.choose(value);

@@ -1,18 +1,25 @@
-// Keyboard, mouse and touch-stick input folded into one movement vector.
+// Keyboard, mouse, touch-stick and gamepad input folded into one movement vector.
+import { Pad } from "./pad";
+import { translate } from "./keys";
+// Real key presses go through the player's bindings; synthetic ones (pad, touch buttons, tests) already use the
+// canonical keys.
+export const gameKey = (e: KeyboardEvent) => (e.isTrusted ? translate(e.key.toLowerCase()) : e.key.toLowerCase());
 export class Input {
   private keys = new Set<string>();
   stick = { x: 0, y: 0 };
   mouse = { x: 0, y: 0, active: 0 };
   pressed = new Set<string>();
+  pad = new Pad();
   constructor(target: HTMLElement) {
     addEventListener("keydown", (e) => {
       if ((e.target as HTMLElement)?.closest?.("input,textarea")) return;
-      const k = e.key.toLowerCase();
+      const k = gameKey(e);
+      if (!k) return;
       if (!this.keys.has(k)) this.pressed.add(k);
       this.keys.add(k);
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
     });
-    addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
+    addEventListener("keyup", (e) => this.keys.delete(gameKey(e)));
     addEventListener("blur", () => this.keys.clear());
     target.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
@@ -35,8 +42,8 @@ export class Input {
     if (this.down("d") || this.down("arrowright")) x += 1;
     if (this.down("w") || this.down("arrowup")) y -= 1;
     if (this.down("s") || this.down("arrowdown")) y += 1;
-    x += this.stick.x;
-    y += this.stick.y;
+    x += this.stick.x + this.pad.vec.x;
+    y += this.stick.y + this.pad.vec.y;
     const l = Math.hypot(x, y);
     return l > 1 ? { x: x / l, y: y / l } : { x, y };
   }

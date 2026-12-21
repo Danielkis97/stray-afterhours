@@ -14,13 +14,15 @@ import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
 import { Hub, emoteIcon } from "./game/hub";
-import { Input } from "./core/input";
+import { Input, gameKey } from "./core/input";
+import { PAD, focusables, stepFocus, focusEl } from "./core/pad";
 import { Sound } from "./core/audio";
-import { Run, SECTIONS, EXFIL_WINDOW } from "./game/run";
+import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
+import { ordersFor, weekEnds, type Orders } from "./data/orders";
 import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
@@ -28,16 +30,21 @@ import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvage
 import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, type Slot, type ClassId, type SkillId } from "./data/content";
+import { classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
+import { settings, saveSettings } from "./core/settings";
+import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
+import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const KEY_E = TOUCH ? "TAP" : "E";
+// The key hints follow the player's bindings (core/keys).
+const keyOf = (id: string) => keyLabel(keyFor(KEY_ACTIONS.find((a) => a.id === id)!));
+const KEY_E = { toString: () => (TOUCH ? "TAP" : keyOf("use")) };
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -55,7 +62,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="lobby">
   <header class="top">
     <div class="brand"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span>AFTERHOURS · NIGHT SHIFT</span></div>
-    <nav><button id="back-hub">← Undercity</button><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-wallet">Connect wallet</button></nav>
+    <nav><button id="back-hub">← Undercity</button><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-settings">Settings</button><button id="open-wallet">Connect wallet</button></nav>
   </header>
   <div class="lobby-grid">
     <section class="hero">
@@ -89,7 +96,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-skills" id="skills"></div>
-  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd>SPACE</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd>Q</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd>ESC</kbd></button></div>
+  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="ult-cut boss hidden" id="boss-cut"><i class="scene"></i><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
@@ -97,18 +104,19 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
   <div class="toasts" id="toasts"></div>
+  <div class="coach hidden" id="coach"></div>
   <div class="loot-feed" id="loot"></div>
   <div class="intel-feed" id="intel"></div>
   <div class="joystick" id="stick"><span id="knob"></span></div>
 </section>
 <section id="hubhud" class="hidden" aria-label="Undercity">
   <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small id="hub-net">THE UNDERCITY · LOCAL</small></span></div>
-  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button></div>
+  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
   <div class="hub-social hidden" id="hub-social"><div class="hub-emotes" id="hub-emotes"></div><button class="btn" id="hub-chat-btn">Chat <kbd>Enter</kbd></button></div>
   <form class="hub-chat frame hidden" id="hub-chat"><input id="hub-chat-in" maxlength="80" autocomplete="off" placeholder="Say something to everyone here..."/></form>
   <div class="hub-map frame"><canvas id="hub-map" width="180" height="132"></canvas><b id="hub-quarter"></b></div>
-  <div class="hub-help">${TOUCH ? "Stick to walk · tap the prompt to use a station" : "<kbd>WASD</kbd> walk · <kbd>E</kbd> use station"}</div>
+  <div class="hub-help">${TOUCH ? "Stick to walk · tap the prompt to use a station" : `<kbd data-btn='L'>WASD</kbd> walk · <kbd data-btn='A'>${keyOf("use")}</kbd> use station`}</div>
   <div class="joystick" id="hub-stick"><span id="hub-knob"></span></div>
 </section>
 <div class="overlay hidden" id="overlay"></div>`;
@@ -126,7 +134,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 // Scenes: the Undercity hub, expedition prep (the class/loadout screen) and the run itself.
@@ -247,17 +255,28 @@ function startShowcase() {
 }
 
 // ---------------------------------------------------------------- run lifecycle
-function startRun() {
+let ordersRun: Orders | null = null; // set while a Night Orders run is being played
+function startRun(orders: Orders | null = null) {
   if (run) return;
   if (!isUnlocked(profile, classId, nftSpecies())) { renderClass(); return; }
   if (!spendRun(profile)) { renderDaily(); return; }
   saveProfile(profile);
   sound.unlock();
-  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  clearSuspend();
+  const seed = orders ? orders.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  // Night Orders: the same for everyone, so no gear and 1x heat.
+  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId)), orders);
+  toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+}
+// Puts a new or restored Run on screen.
+function attachRun(r: Run, orders: Orders | null) {
+  ordersRun = orders;
+  classId = r.classId;
   scene = "run";
   net?.pause();
   $("hubhud").classList.add("hidden");
-  run = new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId));
+  run = r;
+  lastSuspend = r.time;
   run.sound = sound;
   run.onEvent = onEvent;
   view = new RunView(run, renderer);
@@ -269,13 +288,82 @@ function startRun() {
   $<HTMLImageElement>("hud-portrait").src = nft?.image ?? portrait(classId);
   closeOverlay();
   $("btn-dash").querySelector("span")!.textContent = dashFor(classId).name.toUpperCase();
-  toast("SURVIVE THE NIGHT", true);
   renderSkills();
+}
+
+// ---------------------------------------------------------------- save & quit
+// Steam plan: a run can be left and continued later. The simulation is deterministic, so the save is only what
+// the run started from plus its input log; continuing replays the log to the same moment. Saved every 30 seconds
+// of play, on Save & quit, and when the page goes away. A finished or abandoned run removes the save.
+const SUSPEND = "stray-night-suspend";
+type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null;
+  inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number };
+let lastSuspend = 0;
+function packInputs(a: number[]) {
+  const b = new Uint8Array(Int8Array.from(a).buffer); let out = "";
+  for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+function unpackInputs(t: string) { const s = atob(t), b = new Int8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = (s.charCodeAt(i) << 24) >> 24; return Array.from(b); }
+function saveSuspend() {
+  if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return;
+  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun,
+    inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
+  try { localStorage.setItem(SUSPEND, JSON.stringify(st)); lastSuspend = run.time; } catch { /* storage full: the run just is not saved */ }
+}
+function loadSuspend(): Suspend | null { try { const s = JSON.parse(localStorage.getItem(SUSPEND) ?? "null"); return s?.v === 1 ? s : null; } catch { return null; } }
+function clearSuspend() { try { localStorage.removeItem(SUSPEND); } catch { /* nothing to clear */ } }
+function saveAndQuit() {
+  saveSuspend();
+  $("world").classList.remove("dying");
+  renderer.setWide(false);
+  run = null; view = null; ordersRun = null;
+  $("hud").classList.add("hidden");
+  closeOverlay();
+  toast("NIGHT SAVED · CONTINUE IT FROM THE TOWN", true);
+  enterHub(true);
+}
+function offerResume() {
+  const st = loadSuspend();
+  if (!st || run || overlayMode) return;
+  const fresh = st.content === CONTENT_VERSION;
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · wave ${st.wave}</h2>
+    <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
+    <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
+  if (fresh) $("resume-run").onclick = () => resumeRun(st);
+  $("drop-run").onclick = () => {
+    if (fresh && $("drop-run").dataset.sure !== "1") { $("drop-run").dataset.sure = "1"; $("drop-run").textContent = "Click again: lose its loot"; return; }
+    clearSuspend(); closeOverlay();
+  };
+}
+function resumeRun(st: Suspend) {
+  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to wave ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div></div>`, "help");
+  let blessingsR: Blessing[] = [];
+  const it = Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
+    openShrine: (r) => { blessingsR = rollBlessings(r); },
+    pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
+  }, st.locked, st.orders?.arcana ?? []);
+  const slice = () => {
+    const t0 = performance.now();
+    let n = it.next();
+    while (!n.done && performance.now() - t0 < 40) n = it.next();
+    if (!n.done) { const bar = document.getElementById("resume-bar"); if (bar) bar.style.width = `${Math.round(n.value * 100)}%`; setTimeout(slice, 0); return; }
+    const r = n.value;
+    closeOverlay();
+    $("overlay").classList.remove("scene");
+    attachRun(r, st.orders);
+    if (r.phase === "levelup") openLevelUp();
+    else if (r.phase === "arcana") openArcana();
+    else { r.phase = "play"; openPause(); }
+    toast("WELCOME BACK", true);
+  };
+  setTimeout(slice, 30);
 }
 // Ends the expedition. Only an extraction secures the run bag; death or abandoning loses it.
 // Progress (best wave, bosses, kills, unlocks) and score pay always count.
 function endRun() {
   if (!run) return { secured: false, pay: 0, carried: 0 };
+  clearSuspend();
   profile = loadProfile();
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
@@ -301,6 +389,16 @@ function endRun() {
   recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
+  recordFeats(profile, { killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, extracted: secured,
+    legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
+  if (ordersRun) {
+    const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
+    o.tries++;
+    if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600); }
+    profile.orders = o;
+  }
+  freshFeats = checkAchievements(profile);
+  announceFeats(freshFeats, 900);
   saveProfile(profile);
   return { secured, pay, carried };
 }
@@ -334,6 +432,7 @@ function enterHub(arrive = false) {
 // Expedition prep: the class and loadout screen, opened from the portal.
 function enterPrep() {
   if (!hub) return;
+  if (loadSuspend()) { offerResume(); return; } // an open night comes first
   scene = "prep";
   $("hubhud").classList.add("hidden");
   $("lobby").classList.remove("hidden");
@@ -381,7 +480,7 @@ function openContracts() {
     <div class="contracts">${list.map((c, i) => `<div class="contract ${c.claimed ? "claimed" : c.done ? "done" : ""}"><span>${esc(c.text)}</span><b>${c.reward} caps</b><button class="btn ${c.done && !c.claimed ? "primary" : ""}" data-claim="${i}" ${c.done && !c.claimed ? "" : "disabled"}>${c.claimed ? "Claimed" : c.done ? "Claim" : "Open"}</button></div>`).join("")}</div>
     <p class="fine">Contracts complete at the end of a run, whether you extract or not (except the extraction contract).</p>
     <div class="modal-actions"><button class="btn" id="contracts-close">Leave</button></div></div>`, "stash");
-  document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
+  document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { const f = feats(profile); f.contracts = (f.contracts ?? 0) + 1; announceFeats(checkAchievements(profile), 400); saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
   $("contracts-close").onclick = closeOverlay;
 }
 // ---------------------------------------------------------------- workshop
@@ -558,6 +657,68 @@ function phaseCut(line: string, kind: string) {
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
 }
+// ---------------------------------------------------------------- first-time tips
+// Steam plan 4: the first time a system shows up in a run, a short line explains it, once per profile.
+const TIPS_KEY = "stray-night-tips";
+const seenTips = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? "[]") as string[]; } catch { return []; } })());
+const saveTips = () => { try { localStorage.setItem(TIPS_KEY, JSON.stringify([...seenTips])); } catch { /* private mode */ } };
+let coachT = 0;
+function btn(key: string, pad: string) { return input.pad.active ? `<kbd data-btn='${pad}'>${pad}</kbd>` : TOUCH ? "" : `<kbd>${key}</kbd>`; }
+function tip(id: string, html: string) {
+  if (!settings.tips || seenTips.has(id) || coachT > 0) return;
+  seenTips.add(id); saveTips();
+  const el = $("coach"); el.innerHTML = `<b>TIP</b><span>${html}</span>`; el.classList.remove("hidden"); coachT = 9;
+}
+function coachStep(r: Run, dt: number) {
+  if (coachT > 0) { coachT -= dt; if (coachT <= 0) $("coach").classList.add("hidden"); }
+  if (r.phase !== "play" || overlayMode) return;
+  if (r.time > 1.5) tip("move", `Move with ${input.pad.active ? "the stick" : TOUCH ? "the stick" : "<kbd>WASD</kbd>"}. Your skills fire on their own. ${btn("SPACE", "A")} dashes you through enemies.`);
+  if (r.time > 3 && r.enemies.some((e) => e.shield && !e.def.boss)) tip("shield", "Some enemies carry an element shield. Hit them with the <b>matching element</b> and it shatters; other elements barely scratch it.");
+  if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn(String(KEY_E), "X")} for a blessing.`);
+  if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
+  if (r.enemies.some((e) => e.def.boss)) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
+  if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
+  if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("Q", "Y")} unleashes it.`);
+}
+
+// ---------------------------------------------------------------- Night Orders (weekly run)
+function openOrders() {
+  const o = ordersFor(), rec = profile.orders?.week === o.week ? profile.orders : null;
+  const left = Math.max(0, weekEnds().getTime() - Date.now()), d = Math.floor(left / 864e5), h = Math.floor((left % 864e5) / 36e5);
+  overlay(`<div class="orders" style="max-width:720px"><div class="eyebrow">NIGHT ORDERS · ${o.week} · ENDS IN ${d}D ${h}H</div><h2>One city. Same for everyone.</h2>
+    <p class="lede">This week every Stray runs the same city with the same two arcana from the first second. No gear, 1x heat. Pick your Stray and beat your best before Monday.</p>
+    <div class="cards">${o.arcana.map((id) => { const a = ARCANA[id]; return `<div class="card frame arcana" style="min-height:0;--ac:${a.color}"><img src="${icon(a.icon)}" alt=""/><h3>${a.numeral} · ${esc(a.name)}</h3><p>${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p></div>`; }).join("")}</div>
+    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString() : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>STRAY</small><b>${esc(CLASSES[classId].title)}</b></div></div>
+    <div class="modal-actions"><button class="btn primary" id="orders-go">Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>`, "help");
+  $("orders-go").onclick = () => { closeOverlay(); startRun(o); };
+  $("close").onclick = closeOverlay;
+}
+
+// ---------------------------------------------------------------- achievements
+let freshFeats: Achievement[] = [];
+function announceFeats(list: Achievement[], delay: number) {
+  list.forEach((a, i) => setTimeout(() => { toast(`🏆 ACHIEVEMENT · ${a.name.toUpperCase()}`, true); sound.play("level"); }, delay + i * 1400));
+}
+function lifetimeStats() {
+  const f = feats(profile);
+  const fav = CLASS_IDS.map((c) => [c, classRecord(profile, c as SpeciesId).runs ?? 0] as const).sort((a, b) => b[1] - a[1])[0];
+  const cell = (k: string, v: string | number) => `<div><small>${k}</small><b>${typeof v === "number" ? v.toLocaleString("en") : esc(v)}</b></div>`;
+  return `<div class="report tro-stats">${cell("RUNS", profile.runs)}${cell("KILLS", profile.kills)}${cell("BEST WAVE", profile.bestWave)}${cell("BEST SCORE", profile.best)}${cell("GOT OUT", f.extracted ?? 0)}${cell("BOSSES", profile.bosses.length)}${cell("GOLDEN RATS", f.goldRats ?? 0)}${cell("FAVOURITE", fav && fav[1] ? CLASSES[fav[0]].title : "-")}</div>`;
+}
+function openTrophies() {
+  const f = feats(profile), have = ACHIEVEMENTS.filter((a) => f.got[a.id]).length;
+  const groups = [...new Set(ACHIEVEMENTS.map((a) => a.group))];
+  overlay(`<div class="trophies" style="max-width:860px"><div class="eyebrow">ACHIEVEMENTS · ${have} / ${ACHIEVEMENTS.length}</div><h2>Trophy wall</h2>
+    <div class="tro-bar"><i style="width:${Math.round((have / ACHIEVEMENTS.length) * 100)}%"></i></div>
+    ${lifetimeStats()}
+    ${groups.map((g) => `<h3>${esc(g)}</h3><div class="tro-grid">${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
+      const got = !!f.got[a.id], n = Math.min(a.need, a.have(profile, f));
+      return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><b>${got ? "🏆" : "🔒"} ${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div>`;
+    }).join("")}</div>`).join("")}
+    <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+}
+
 function toast(text: string, big = false) {
   const el = document.createElement("div");
   el.className = `toast${big ? " big" : ""}`;
@@ -672,7 +833,7 @@ function updateHud(now: number) {
   const shrine = nearShrine(run);
   const hint = $("interact");
   hint.classList.toggle("hidden", !shrine);
-  if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd>${KEY_E}</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
+  if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd data-btn='X'>${KEY_E}</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
   drawMinimap();
 }
 function drawMinimap() {
@@ -729,6 +890,7 @@ function overlay(html: string, mode: typeof overlayMode) {
   overlayMode = mode;
   $("overlay").innerHTML = html;
   $("overlay").classList.remove("hidden");
+  if (input.pad.active) requestAnimationFrame(() => { const l = focusables($("overlay")); if (l[0]) focusEl(l[0]); });
 }
 function closeOverlay() {
   $("overlay").classList.remove("scene");
@@ -809,7 +971,7 @@ function openLevelUp() {
     }
     return card(i, { accent: "#7ee08a", tier: "steel", ic: c.type === "heal" ? 23 : 31, title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", text: c.type === "heal" ? "Recover 50 health." : "+25 caps." });
   }).join("");
-  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : " <kbd>R</kbd>"}</button></div></div>`, "levelup");
+  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   tiltCards();
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
@@ -821,7 +983,7 @@ function openArcana() {
     return epicCardHtml({ attr: `data-arcana="${i}"`, accent: a.color, rarity: "epic", ic: a.icon, scene: "volt", title: a.name, tag: `ARCANA ${a.numeral}`, gem: a.numeral, delay: i * 130,
       body: `<p class="gain">${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p>` });
   }).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : " <kbd>R</kbd>"}</button></div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
   tiltCards();
@@ -846,12 +1008,14 @@ function openPause() {
     <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
     ${buildPanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
-    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
+    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
     <div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div>`, "pause");
   $("resume").onclick = resume;
   $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
+  $("settings").onclick = () => openSettings(() => { run!.phase = "play"; openPause(); });
+  $("save-quit").onclick = saveAndQuit;
   $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
   $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
   $("btn-ult").onclick = () => { run?.triggerUltimate(); };
@@ -897,7 +1061,7 @@ function openEnd() {
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to the Undercity</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
     <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. Extraction vans arrive after every fifth wave.`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
-  $("again").onclick = () => { leaveRun(); startRun(); };
+  $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
 }
@@ -985,14 +1149,117 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER STRAY</div><h2>Every Stray, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Stray.</span></div>
-    <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
+  $("to-bestiary").onclick = () => openBestiary();
   wireArsenal("codex-tip", ".codex");
 }
+// ---------------------------------------------------------------- bestiary
+// Every enemy the night has: met ones with their picture, kill count and story, unmet ones as a silhouette with the
+// wave they turn up from. The pull of the empty slots keeps people curious.
+const foeImgs = new Map<string, { lit: string; dark: string }>();
+function foeImg(kind: EnemyKind) {
+  let hit = foeImgs.get(kind);
+  if (hit) return hit;
+  const s = foeSprite(kind), f = s.face ?? s.frames[0];
+  const lit = f.toDataURL();
+  const cv = document.createElement("canvas"); cv.width = f.width; cv.height = f.height;
+  const x = cv.getContext("2d")!; x.drawImage(f, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#05060b"; x.fillRect(0, 0, cv.width, cv.height);
+  hit = { lit, dark: cv.toDataURL() }; foeImgs.set(kind, hit);
+  return hit;
+}
+function openBestiary() {
+  const kills = feats(profile).bestiary ?? {};
+  const all = Object.values(ENEMIES);
+  const groups: [string, typeof all][] = [
+    ["Street", all.filter((e) => !e.boss && !e.structure)],
+    ["Bosses", BOSS_CYCLE.map((k) => ENEMIES[k])],
+    ["Landmarks", all.filter((e) => e.structure)],
+  ];
+  const met = all.filter((e) => (kills[e.kind] ?? 0) > 0 || (e.boss && profile.bosses.includes(e.kind))).length;
+  const card = (e: (typeof all)[number]) => {
+    const n = kills[e.kind] ?? 0, seen = n > 0 || (e.boss && profile.bosses.includes(e.kind));
+    const when = e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
+    const img = foeImg(e.kind);
+    return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
+      <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
+      <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}</div>`;
+  };
+  overlay(`<div class="bestiary" style="max-width:900px"><div class="eyebrow">BESTIARY · ${met} / ${all.length} MET</div><h2>Know the night.</h2>
+    ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid">${list.map(card).join("")}</div>`).join("")}
+    <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  $("to-codex").onclick = () => openCodex();
+}
+
+// ---------------------------------------------------------------- settings (how it looks and feels, never the simulation)
+let settingsBack = () => closeOverlay();
+function refreshHudKeys() {
+  const d = document.querySelector("#btn-dash kbd"), u = document.querySelector("#btn-ult kbd"), h = document.querySelector(".hub-help kbd[data-btn='A']");
+  if (d) d.textContent = keyOf("dash"); if (u) u.textContent = keyOf("ult"); if (h) h.textContent = keyOf("use");
+}
+let keyCapture = ""; // the action waiting for its new key in the settings
+let importArmed = false; // importing replaces all progress, so it takes a second click
+function openSettings(back?: () => void) {
+  settingsBack = back ?? (() => closeOverlay());
+  const opt = (id: string, label: string, on: boolean) => `<button class="btn${on ? " primary" : ""}" data-set="${id}" aria-pressed="${on}">${label}</button>`;
+  overlay(`<div class="settings" style="max-width:640px"><div class="eyebrow">SETTINGS</div><h2>Make it yours.</h2>
+    <div class="set-row"><b>Sound</b><div class="vols"><label>EFFECTS <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="set-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
+    <div class="set-row"><b>Screen shake</b><div class="vols"><label>${Math.round(settings.shake * 100)}% <input type="range" id="set-shake" min="0" max="1" step="0.1" value="${settings.shake}"/></label></div></div>
+    <div class="set-row"><b>Damage numbers</b><div class="set-opts">${opt("num-all", "All hits", settings.numbers === "all")}${opt("num-crits", "Crits only", settings.numbers === "crits")}${opt("num-off", "Off", settings.numbers === "off")}</div></div>
+    <div class="set-row"><b>Screen flashes</b><div class="set-opts">${opt("flash-full", "Full", !settings.calmFlash)}${opt("flash-calm", "Soft", settings.calmFlash)}</div></div>
+    <div class="set-row"><b>Shield marks</b><div class="set-opts">${opt("marks-on", "Shapes + colour", settings.marks)}${opt("marks-off", "Colour only", !settings.marks)}</div></div>
+    <div class="set-row"><b>Tips</b><div class="set-opts">${opt("tips-on", "On", settings.tips)}${opt("tips-off", "Off", !settings.tips)}<button class="btn" data-set="tips-reset">Show all again</button></div></div>
+    <div class="set-row"><b>Pad rumble</b><div class="set-opts">${opt("rumble-on", "On", settings.rumble)}${opt("rumble-off", "Off", !settings.rumble)}</div></div>
+    <div class="set-row"><b>Save data</b><div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div></div>
+    <div class="set-row"><b>Keys</b><div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div></div>
+    <div class="set-row"><b>Display</b><div class="set-opts"><button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button></div></div>
+    <p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>
+    <div class="modal-actions"><button class="btn primary" id="set-done">Done</button></div></div>`, "settings");
+  const again = () => { saveSettings(); openSettings(settingsBack); const b = document.querySelector<HTMLElement>(`[data-set="${last}"]`) ?? $("set-done"); b.focus(); };
+  let last = "";
+  $<HTMLInputElement>("set-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
+  $<HTMLInputElement>("set-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
+  $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = +(ev.target as HTMLInputElement).value; saveSettings(); const l = (ev.target as HTMLElement).parentElement; if (l?.firstChild) l.firstChild.textContent = `${Math.round(settings.shake * 100)}% `; };
+  document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.set!; last = k;
+    if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
+    else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
+    else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
+    else if (k === "tips-on" || k === "tips-off") settings.tips = k === "tips-on";
+    else if (k === "marks-on" || k === "marks-off") settings.marks = k === "marks-on";
+    else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
+    else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
+    else if (k === "export") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportProfile()], { type: "application/json" })); a.download = `night-shift-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+    else if (k === "import") { if (!importArmed) { importArmed = true; again(); return; } importArmed = false; $<HTMLInputElement>("set-file").click(); return; }
+    else if (k === "fullscreen") { const done = () => again(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(done, done); return; }
+    again();
+  }));
+  $<HTMLInputElement>("set-file").onchange = async (ev) => {
+    const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return;
+    if (importProfile(await f.text())) { profile = loadProfile(); toast("SAVE IMPORTED", true); location.reload(); } else toast("THAT FILE IS NOT A NIGHT SHIFT SAVE", true);
+  };
+  document.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach((b) => (b.onclick = () => {
+    keyCapture = b.dataset.bind!; last = ""; openSettings(settingsBack);
+    const btn = document.querySelector<HTMLElement>(`[data-bind="${keyCapture}"]`); btn?.focus();
+    const grab = (ev: KeyboardEvent) => {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      removeEventListener("keydown", grab, true);
+      const act = KEY_ACTIONS.find((a) => a.id === keyCapture);
+      const key = ev.key.toLowerCase();
+      if (act && key !== "escape" && key !== "enter" && key !== "tab") { bindKey(act, key); refreshHudKeys(); }
+      const id = keyCapture; keyCapture = "";
+      openSettings(settingsBack); document.querySelector<HTMLElement>(`[data-bind="${id}"]`)?.focus();
+    };
+    addEventListener("keydown", grab, true);
+  }));
+  $("set-done").onclick = () => { importArmed = false; settingsBack(); };
+}
+
 function openHelp() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
     <div class="cards">
-      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : "<kbd>WASD</kbd> or arrows to move, <kbd>SPACE</kbd> to dash through danger."} Skills fire on their own.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>WASD</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.</p></div>
       <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
       <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
       <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
@@ -1027,8 +1294,8 @@ function openWallet() {
 }
 wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textContent = "Connect wallet"; renderPicks(); renderClass(); };
 
-$("start").onclick = startRun;
-$("start-m").onclick = startRun;
+$("start").onclick = () => startRun();
+$("start-m").onclick = () => startRun();
 $("open-stash").onclick = () => openStash();
 $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();
@@ -1037,6 +1304,10 @@ $("hub-locker").onclick = () => openStash();
 function renderLockerBadge() { $("hub-locker").textContent = profile.unseen ? `Locker (${profile.unseen} new)` : "Locker"; }
 $("hub-mirror").onclick = () => openCharacter(false);
 $("hub-codex").onclick = () => openCodex();
+$("hub-settings").onclick = () => openSettings();
+$("hub-trophies").onclick = () => openTrophies();
+$("hub-orders").onclick = () => openOrders();
+$("open-settings").onclick = () => openSettings();
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
@@ -1063,19 +1334,23 @@ $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = () => { if (scene !== "hub" || overlayMode || !hub) return; if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk(); };
 
 addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement)?.closest?.("input,textarea")) return;
-  const k = e.key.toLowerCase();
+  if ((e.target as HTMLElement)?.closest?.("input,textarea") || keyCapture) return;
+  const k = gameKey(e);
   if (k === "enter" && scene === "hub" && !overlayMode && net?.state === "online") { e.preventDefault(); openChat(); return; }
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
-  if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
+  if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (overlayMode === "settings") settingsBack(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
   if (k === "e" && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near);
   else if (k === "e" && scene === "hub" && !overlayMode && hub?.nearNpc) hub.talk();
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
+addEventListener("pagehide", () => saveSuspend());
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveSuspend(); });
+// A pad that drops out mid-run (battery, cable) pauses the game, as consoles do.
+addEventListener("gamepaddisconnected", () => { if (run?.phase === "play") { openPause(); toast("CONTROLLER DISCONNECTED", true); } });
 
 // Dev check: replays the current run from its recorded inputs and compares the outcome.
 function replayCheck() {
@@ -1085,7 +1360,7 @@ function replayCheck() {
   const rep = Run.replay(run.classId, run.startGear, run.seed, run.heat, live.log, {
     openShrine: (r) => { shrineChoices = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
-  }, run.locked).result("in_progress");
+  }, run.locked, run.orders).result("in_progress");
   const keys = ["wave", "kills", "score", "level", "ticks"] as const;
   return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
 }
@@ -1137,11 +1412,54 @@ const STEP = 1 / 60;
 let last = performance.now(), acc = 0, dashQueued = false;
 // Auto quality: sustained slow frames quickly trim effects/lights; restore only after stable 60-ish fps.
 // The 60 Hz simulation remains unchanged; 60 fps is a target, not a guarantee on every device.
+// ---------------------------------------------------------------- gamepad
+// Menus: the stick or d-pad moves between buttons, A presses, B goes back, Y rerolls. In a run: A or a bumper
+// dashes, X uses a shrine, Y fires the ultimate, Menu pauses. In town: A or X talks or uses, View reaches the
+// town's own buttons. The keys it stands in for run through the same keyboard handler.
+function padStep(dt: number) {
+  const p = input.pad;
+  p.poll(dt);
+  document.body.classList.toggle("pad", p.active);
+  if (!p.pressed.size && !p.nav) return;
+  const key = (k: string) => dispatchEvent(new KeyboardEvent("keydown", { key: k }));
+  const ovl = !$("overlay").classList.contains("hidden");
+  const playing = !!run && run.phase === "play" && !overlayMode && scene === "run";
+  const walking = scene === "hub" && !overlayMode && $("hub-chat").classList.contains("hidden");
+  const cur = document.activeElement as HTMLElement | null;
+  const menu = ovl || scene === "intro" || scene === "prep" || (!playing && !walking) || (walking && !!cur && cur !== document.body && focusables().includes(cur));
+  if (menu) {
+    p.vec.x = p.vec.y = 0; // the stick picks buttons now, it does not walk
+    const list = focusables(ovl ? $("overlay") : document);
+    const slider = cur instanceof HTMLInputElement && cur.type === "range" ? cur : null;
+    if (slider && (p.nav === "left" || p.nav === "right")) { slider.value = String(+slider.value + (p.nav === "right" ? 1 : -1) * (+slider.step || 0.05)); slider.dispatchEvent(new Event("input")); slider.dispatchEvent(new Event("change")); }
+    else if (p.nav) stepFocus(list, p.nav);
+    if (p.take(PAD.A)) { if (cur && list.includes(cur)) cur.click(); else if (list[0]) focusEl(list[0]); }
+    if (p.take(PAD.B)) { if (walking) cur?.blur(); else key("escape"); }
+    if (p.take(PAD.MENU)) key("escape");
+    if (p.take(PAD.Y)) key("r");
+    return;
+  }
+  if (playing) {
+    if (p.take(PAD.A) || p.take(PAD.RB) || p.take(PAD.LB) || p.take(PAD.RT)) input.pressed.add(" ");
+    if (p.take(PAD.X)) key("e");
+    if (p.take(PAD.Y) || p.take(PAD.LT)) key("q");
+    if (p.take(PAD.MENU) || p.take(PAD.B)) key("escape");
+    return;
+  }
+  if (walking) {
+    if (p.take(PAD.A) || p.take(PAD.X)) key("e");
+    if (p.take(PAD.VIEW) || p.take(PAD.MENU)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
+  }
+}
+
 let frameEma = 16, slowT = 0, fastT = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  padStep(dt);
   if (run && view) {
+    coachStep(run, dt);
+    if (run.phase === "play" && run.time - lastSuspend > 30) saveSuspend();
     frameEma += (dt * 1000 - frameEma) * 0.05;
     if (frameEma > 19) { slowT += dt; fastT = 0; if (slowT > 1.25) view.lowFx = true; }
     else if (frameEma < 17.2) { fastT += dt; slowT = 0; if (fastT > 8) view.lowFx = false; }
@@ -1173,10 +1491,10 @@ function frame(now: number) {
     renderNet();
     const pr = $("hub-prompt");
     pr.classList.toggle("hidden", !(hub.near || hub.nearNpc) || scene !== "hub");
-    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
+    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd data-btn='X'>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
     if (hub.near) {
       const s = hub.near, sp = s.species as ClassId;
-      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd>${KEY_E}</kbd> ${s.prompt}`;
+      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd data-btn='X'>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd data-btn='X'>${KEY_E}</kbd> ${s.prompt}`;
     }
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {
@@ -1201,6 +1519,7 @@ function frame(now: number) {
   enterHub();
   requestAnimationFrame(frame);
   if (!activeCharacter(profile)) openCharacter(true);
+  else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
   if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter };
 })();

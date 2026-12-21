@@ -1,4 +1,6 @@
 import { Rng } from "../core/rng";
+import type { OrdersRecord } from "../data/orders";
+import type { Feats } from "../data/achievements";
 import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Slot, type Stat } from "../data/content";
 import type { Item } from "./types";
 import { ITEM_DEF_VERSION, defIdFor, guessDefId } from "../data/items";
@@ -83,6 +85,8 @@ export type Profile = {
   town?: TownState; // today's merchant purchases and contracts
   materials?: Mats; // crafting materials in the bank
   perClass?: Partial<Record<Species, ClassRecord>>; // records per playable Stray, for the unlock chain
+  feats?: Feats; // achievements and the lifetime counters behind them (data/achievements)
+  orders?: OrdersRecord; // this week's Night Orders best (data/orders)
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number };
@@ -158,7 +162,11 @@ export function migrateProfile(raw: Record<string, unknown>): Profile {
 export function loadProfile(): Profile {
   try {
     const cur = store.read(KEY);
-    if (cur) { const p = JSON.parse(cur); if (p?.version === 3) return { ...empty(), ...p }; }
+    if (cur) {
+      const p = parseSave(cur) ?? parseSave(store.read(BACKUP) ?? "");
+      if (p) return p;
+      store.write(KEY + ".broken", cur); // keep what could not be read; never overwrite it silently
+    }
     for (const k of LEGACY_KEYS) {
       const old = store.read(k);
       if (old) { const p = migrateProfile(JSON.parse(old)); saveProfile(p); return p; }
@@ -168,7 +176,25 @@ export function loadProfile(): Profile {
   }
   return empty();
 }
+// Save safety (Steam plan 8): once a day the last good save is copied aside, a save that cannot be read falls back to
+// that copy, and the player can export and import the whole profile from the settings.
+const BACKUP = KEY + ".bak";
+function parseSave(text: string): Profile | null {
+  try { const p = JSON.parse(text); return p?.version === 3 && Array.isArray(p.stash) && typeof p.caps === "number" ? { ...empty(), ...p } : null; } catch { return null; }
+}
+export function exportProfile(): string { return store.read(KEY) ?? JSON.stringify(empty()); }
+/** Replaces the profile with an exported one; the current one is kept as the backup. False if the file is not a save. */
+export function importProfile(text: string): boolean {
+  const p = parseSave(text);
+  if (!p) return false;
+  const cur = store.read(KEY);
+  if (cur) store.write(BACKUP, cur);
+  store.write(KEY, JSON.stringify(p));
+  return true;
+}
 export function saveProfile(p: Profile) {
+  const cur = store.read(KEY), day = new Date().toISOString().slice(0, 10);
+  if (cur && store.read(BACKUP + ".day") !== day && parseSave(cur)) { store.write(BACKUP, cur); store.write(BACKUP + ".day", day); }
   p.stash = p.stash.slice(-400);
   for (const i of p.stash) i.state = Object.values(p.equipped).includes(i.id) ? "equipped" : "stash";
   store.write(KEY, JSON.stringify(p));

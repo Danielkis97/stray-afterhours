@@ -26,9 +26,9 @@ The current plan is `docs/ECOSYSTEM_PLAN_V2.md` (milestones M0-M8). This file ke
 4. **Arcana every 10 waves**: pick one run-changing rule card (all projectiles bounce, crits explode, kills drop mini bombs, ...).
 5. **Juice layer**: kill-streak combo counter with announcer callouts, hit-stop tiers, boss intro name cards, level-up shockwave, slow-motion on death, gem vacuum animation.
 6. **WebGL renderer** (PixiJS) before the endgame push: Canvas 2D holds 380 enemies at 110-140 fps today, but "everything on screen" with max-level effects needs GPU batching and real glow shaders.
-7. **Meta progression**: permanent upgrade shop for caps, achievements that unlock skills, characters and stages.
+7. **Meta progression**: permanent upgrade shop for caps, achievements that unlock skills, characters and stages. *21.12.: 49 achievements, trophy wall and bestiary built (see STEAM_PLAN.md); gear, workshop and the unlock chain stay the power meta, no separate stat shop.*
 8. **More stages**: Rooftops, Sewers, Subway, Casino, each with its own enemies and boss.
-9. **Weekly seeded challenges and leaderboards** (Tollan weekly reset), then server replay validation.
+9. **Weekly seeded challenges and leaderboards** (Tollan weekly reset), then server replay validation. *21.12.: Night Orders built (one seed and two arcana per week, local best); the leaderboard waits for a server.*
 10. **Economy, after a legal review**: on-chain items, $STRAY, prize pools (see DESIGN.md section 5).
 
 ## Art

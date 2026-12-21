@@ -1,4 +1,5 @@
 import type { Renderer } from "../gfx/renderer";
+import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
@@ -152,6 +153,8 @@ function pixelShadow(rx: number) {
 
 export class RunView {
   lowFx = false; // set by the frame loop on slow devices
+  private lastHurt = 0;
+  private lastUlt = 0;
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private weather = new Weather("clear");
@@ -456,8 +459,12 @@ export class RunView {
   draw(dt: number) {
     const { run, r } = this;
     this.t += dt;
-    r.shakeX = run.shake > 0 ? (Math.random() - 0.5) * run.shake * 6 : 0;
-    r.shakeY = run.shake > 0 ? (Math.random() - 0.5) * run.shake * 6 : 0;
+    const sh = run.shake * settings.shake; // the player's shake setting scales the picture only
+    r.shakeX = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
+    r.shakeY = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
+    if (run.hurtT > this.lastHurt + 0.05) rumble(0.5, 0.3, 120);
+    if (run.ultFlash > this.lastUlt + 0.3) rumble(1, 0.8, 380);
+    this.lastHurt = run.hurtT; this.lastUlt = run.ultFlash;
     r.follow(run.px, run.py - 12);
     r.warm(run.px, run.py, 1);
     r.ground();
@@ -1279,6 +1286,8 @@ export class RunView {
       // structures and shields keep theirs; a shield still shows which element breaks it.
       const plain = !e.elite && !e.def.structure;
       if (crowded && plain && !e.shield) continue;
+      // Colour-blind safety (Steam plan 5): every element shield also shows its own shape, above the lighting.
+      if (e.shield && settings.marks) elementMark(c, e.shield.el, Math.round(X(e.x)), Math.round(top - 10), ELEMENT_COLOR[e.shield.el]);
       if ((e.hp < e.max && recent) || (e.shield && (recent || e.shield.hp < e.shield.max)) || e.def.structure || (e.elite && e.hp < e.max)) {
         const w = e.def.structure ? 28 : Math.max(12, Math.min(26, e.r * 2.2));
         if (!(crowded && plain)) {
@@ -1299,7 +1308,7 @@ export class RunView {
     // its box: crits and callouts first, then the freshest plain hits; a plain number that would cover another is
     // left out, a crit moves up a line instead. Drawing only, the simulation is untouched.
     const texts = this.texts; texts.length = 0;
-    for (const p of run.particles) if (p.kind === "text" && r.onScreen(p.x, p.y, 30)) texts.push(p);
+    if (settings.numbers !== "off") for (const p of run.particles) if (p.kind === "text" && (p.big || settings.numbers === "all") && r.onScreen(p.x, p.y, 30)) texts.push(p);
     texts.sort((p, q) => (q.big ? 1 : 0) - (p.big ? 1 : 0) || q.life / q.max - p.life / p.max);
     const boxes = this.textBoxes; let nb = 0;
     for (const p of texts) {
@@ -1365,7 +1374,7 @@ export class RunView {
       }
     }
     if (run.hurtT > 0) {
-      c.fillStyle = `rgba(255,40,40,${run.hurtT * 0.5})`;
+      c.fillStyle = `rgba(255,40,40,${run.hurtT * (settings.calmFlash ? 0.15 : 0.5)})`;
       c.fillRect(0, 0, r.w, r.h);
     }
     this.cinematics();
@@ -1379,7 +1388,7 @@ export class RunView {
     const c = r.ctx;
     const ult = ULTIMATES[run.classId];
     if (run.ultFlash > 0) {
-      c.globalAlpha = Math.min(1, run.ultFlash) * 0.75;
+      c.globalAlpha = Math.min(1, run.ultFlash) * (settings.calmFlash ? 0.18 : 0.75);
       c.fillStyle = run.classId === "cat" ? "#ffffff" : ult.color;
       c.fillRect(0, 0, r.w, r.h);
       c.globalAlpha = 1;
@@ -1865,6 +1874,22 @@ export class RunView {
   }
 }
 
+// 5x5 pixel marks, one shape per element: flame, snowflake, bolt, drop, coin. Drawn with a black outline.
+const MARKS: Record<string, string[]> = {
+  fire: ["..#..", ".##..", ".###.", "#####", ".###."],
+  frost: ["#.#.#", ".###.", "##.##", ".###.", "#.#.#"],
+  volt: ["..##.", ".##..", "####.", "..##.", ".##.."],
+  toxic: ["..#..", ".###.", "#####", "#####", ".###."],
+  cash: [".###.", "#.#.#", ".###.", "#.#.#", ".###."],
+};
+function elementMark(c: CanvasRenderingContext2D, el: string, cx: number, cy: number, col: string) {
+  const rows = MARKS[el]; if (!rows) return;
+  const x0 = cx - 5, y0 = cy - 5; // drawn at 2x so the shape reads at a glance
+  c.fillStyle = "#000";
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === "#") c.fillRect(x0 + i * 2 - 1, y0 + j * 2 - 1, 4, 4);
+  c.fillStyle = col;
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === "#") c.fillRect(x0 + i * 2, y0 + j * 2, 2, 2);
+}
 function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
   c.beginPath();
   c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);

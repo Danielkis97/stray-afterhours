@@ -1,0 +1,94 @@
+// Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
+// feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
+import { ENEMIES } from "./content";
+import { SPECIES_IDS } from "../gfx/species";
+import type { Profile } from "../game/loot";
+
+/** Lifetime counters the profile does not keep elsewhere. */
+export type Feats = {
+  got: Record<string, number>; // achievement id -> when it was earned (ms)
+  goldRats?: number; // Golden Rats caught
+  contracts?: number; // contracts claimed at the board
+  legendaries?: number; // legendary items carried out
+  topLevel?: number; // highest level reached in one run
+  topEvos?: number; // most evolutions in one run
+  topKills?: number; // most kills in one run
+  heat?: Record<string, number>; // best wave per heat
+  extracted?: number; // runs that got their loot out
+  fullGear?: boolean; // ever ran with all six slots filled
+  bestiary?: Record<string, number>; // kills per enemy kind, all runs
+};
+export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
+
+export type Achievement = { id: string; name: string; text: string; need: number; have: (p: Profile, f: Feats) => number; group: string };
+
+const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss).map((e) => e.kind as string);
+const bossName = (k: string) => ENEMIES[k as keyof typeof ENEMIES]?.name ?? k;
+const heatWave = (f: Feats, h: number) => f.heat?.[String(h)] ?? 0;
+const strays = (p: Profile) => SPECIES_IDS.filter((s) => p.unlocked?.includes(s)).length;
+const straysAt = (p: Profile, w: number) => SPECIES_IDS.filter((s) => (p.perClass?.[s]?.bestWave ?? 0) >= w).length;
+
+const A: Achievement[] = [];
+const add = (group: string, id: string, name: string, text: string, need: number, have: Achievement["have"]) => A.push({ id, name, text, need, have, group });
+
+// the night
+const finished = (p: Profile) => SPECIES_IDS.reduce((n, s) => n + (p.perClass?.[s]?.runs ?? 0), 0); // runs played to their end
+add("The night", "first-night", "Clocked In", "Finish your first Night Shift.", 1, (p) => finished(p));
+const WAVE_NAMES: Record<number, string> = { 5: "Warming Up", 10: "Night Owl", 15: "Past Midnight", 20: "Night Veteran", 25: "Still Standing", 30: "Dawn Patrol", 40: "Endless Night" };
+for (const w of [5, 10, 15, 20, 25, 30, 40]) add("The night", `wave-${w}`, WAVE_NAMES[w], `Reach wave ${w}.`, w, (p) => p.bestWave);
+add("The night", "extract-1", "Out with the Goods", "Get your loot out of the city once.", 1, (_, f) => f.extracted ?? 0);
+add("The night", "extract-25", "Regular", "Get your loot out 25 times.", 25, (_, f) => f.extracted ?? 0);
+add("The night", "runs-100", "Lifer", "Finish 100 Night Shifts.", 100, (p) => finished(p));
+// fighting
+for (const [n, name] of [[1000, "Pest Control"], [10000, "Street Sweeper"], [50000, "Citywide Cleanup"], [250000, "Nobody Left"]] as const) add("Fighting", `kills-${n}`, name, `Take down ${n.toLocaleString("en")} enemies in total.`, n, (p) => p.kills);
+add("Fighting", "kills-run-1500", "Crowd Control", "Take down 1,500 enemies in a single run.", 1500, (_, f) => f.topKills ?? 0);
+const FOES = Object.values(ENEMIES).filter((e) => !e.boss && !e.structure && e.kind !== "goldrat").map((e) => e.kind as string);
+add("Fighting", "bestiary", "Know Your Enemy", "Take down every kind of street enemy at least once.", FOES.length, (_, f) => FOES.filter((k) => (f.bestiary?.[k] ?? 0) > 0).length);
+add("Fighting", "goldrat", "Jackpot", "Catch the Golden Rat.", 1, (_, f) => f.goldRats ?? 0);
+add("Fighting", "goldrat-10", "Rat Catcher", "Catch the Golden Rat 10 times.", 10, (_, f) => f.goldRats ?? 0);
+// bosses
+add("Bosses", "boss-1", "Giant Slayer", "Defeat a boss.", 1, (p) => p.bosses.length);
+for (const k of BOSS_KINDS) add("Bosses", `boss-${k}`, `Down Goes ${bossName(k)}`, `Defeat ${bossName(k)}.`, 1, (p) => (p.bosses.includes(k) ? 1 : 0));
+add("Bosses", "boss-all", "The City Is Ours", "Defeat every boss at least once.", BOSS_KINDS.length, (p) => BOSS_KINDS.filter((k) => p.bosses.includes(k)).length);
+// builds
+add("Builds", "evo-1", "Evolution", "Evolve a skill.", 1, (_, f) => f.topEvos ?? 0);
+add("Builds", "evo-2", "Fully Evolved", "Evolve two skills in one run.", 2, (_, f) => f.topEvos ?? 0);
+add("Builds", "level-20", "Seasoned", "Reach level 20 in a run.", 20, (_, f) => f.topLevel ?? 0);
+add("Builds", "level-40", "Maxed Out", "Reach the level cap of 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
+// strays
+add("Strays", "strays-4", "Gang of Four", "Unlock 4 Strays.", 4, (p) => strays(p));
+add("Strays", "strays-8", "Full Crew", "Unlock 8 Strays.", 8, (p) => strays(p));
+add("Strays", "strays-12", "The Whole Society", "Unlock all 12 Strays.", 12, (p) => strays(p));
+add("Strays", "versatile", "Versatile", "Reach wave 10 with 6 different Strays.", 6, (p) => straysAt(p, 10));
+add("Strays", "master-of-all", "Master of All", "Reach wave 20 with all 12 Strays.", 12, (p) => straysAt(p, 20));
+// heat
+for (const [h, name] of [[1.5, "Turning Up"], [2, "Hot Night"], [3, "Inferno"]] as const) add("Heat", `heat-${h}`, name, `Reach wave 15 on ${h}x heat.`, 15, (_, f) => heatWave(f, h));
+// loot and town
+add("Loot & town", "full-gear", "Dressed to Kill", "Run with all six gear slots filled.", 1, (_, f) => (f.fullGear ? 1 : 0));
+add("Loot & town", "legendary", "Legend Found", "Carry a legendary item out of the city.", 1, (_, f) => f.legendaries ?? 0);
+add("Loot & town", "legendary-10", "Collector", "Carry out 10 legendary items.", 10, (_, f) => f.legendaries ?? 0);
+add("Loot & town", "contract-1", "Fixer's Friend", "Claim a contract at the board.", 1, (_, f) => f.contracts ?? 0);
+add("Loot & town", "contract-30", "On the Payroll", "Claim 30 contracts.", 30, (_, f) => f.contracts ?? 0);
+add("Loot & town", "caps-10000", "Fat Wallet", "Hold 10,000 caps at once.", 10000, (p) => p.caps);
+export const ACHIEVEMENTS = A;
+
+/** Marks every newly reached achievement as earned and returns them. */
+export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
+  const f = feats(p), fresh: Achievement[] = [];
+  for (const a of A) if (!f.got[a.id] && a.have(p, f) >= a.need) { f.got[a.id] = now; fresh.push(a); }
+  return fresh;
+}
+
+/** What a finished run adds to the lifetime counters. */
+export type RunFeats = { killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export function recordFeats(p: Profile, r: RunFeats) {
+  const f = feats(p);
+  f.topLevel = Math.max(f.topLevel ?? 0, r.level);
+  f.topEvos = Math.max(f.topEvos ?? 0, r.evos);
+  f.topKills = Math.max(f.topKills ?? 0, r.kills);
+  f.goldRats = (f.goldRats ?? 0) + r.goldRats;
+  if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
+  if (r.fullGear) f.fullGear = true;
+  if (r.killsBy) { const b = (f.bestiary ??= {}); for (const [k, n] of Object.entries(r.killsBy)) b[k] = (b[k] ?? 0) + n; }
+  f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
+}
