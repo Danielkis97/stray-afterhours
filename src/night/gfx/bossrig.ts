@@ -5,6 +5,7 @@
 // Drawing only: nothing in here is read by the simulation.
 import { Pix } from "./pixel";
 import { Rig, bend } from "./rig";
+import { bossArt } from "./bossatlas";
 import type { Figure, Pose as AnyPose } from "./figure";
 import { RATKING } from "./boss_ratking";
 import { FATCAT } from "./boss_fatcat";
@@ -339,7 +340,7 @@ function paintDogcatcher(P: Pose, rage: boolean): Pix {
 }
 
 // ---- Registry --------------------------------------------------------------------------------------------------
-const FIGURES: Record<string, Figure> = {
+export const FIGURES: Record<string, Figure> = {
   ratking: RATKING,
   fatcat: FATCAT,
   gatorking: GATORKING,
@@ -378,7 +379,9 @@ export function bossRig(kind: string, v = 0): BossRig | null {
     if (!p) {
       const pose: AnyPose = { ...fig.base, ...fig.anims[anim].at(k) };
       if (v > 0 && anim !== "shift") Object.assign(pose, fig.rage); // what phase two changed stays changed
-      p = fig.paint(pose, v > 0); pixes.set(id, p);
+      const art = bossArt(kind, v, anim, k);
+      if (art && fig.fx) art.draw(fig.fx(pose, v > 0), 0, 0);
+      p = art ?? fig.paint(pose, v > 0); pixes.set(id, p);
     }
     return p;
   };

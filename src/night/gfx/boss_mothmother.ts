@@ -225,4 +225,73 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const MOTHMOTHER: Figure = { base: BASE, anims: ANIMS, paint, scheme: "moves", rage: { eye: 1 } };
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX + 2; g.oy = FGY - 4;
+  const WING = g.mat(["#1e160e", "#342618", "#4e3a24", "#6a5034", "#8a6c48", "#ac8e66", "#d0b48e"]);
+  const DARKW = g.mat(["#140e0a", "#22180e", "#342416", "#483420", "#5e462c", "#78603e", "#98805a"]);
+  const PALEW = g.mat(["#4a3e2c", "#64563e", "#807054", "#9e8e6e", "#bcac8a", "#d8caa8", "#f2e8cc"]);
+  const FUR = g.mat(["#3a2c1c", "#54402a", "#705838", "#8e744c", "#ae9266", "#ccb28a", "#e8d4b0"]);
+  const ROSE = g.mat(["#2a1010", "#46201a", "#683226", "#8a4a34", "#ac6648", "#cc8a64", "#eab48e"]);
+  const RUFF = g.mat(["#6a6254", "#8a8270", "#aaa28e", "#c6c0ac", "#dedac8", "#f0ecde", "#ffffff"]);
+  const EYE = g.mat(["#06040a", "#0c0a12", "#16121c", "#201a28", "#2e2638", "#40364e", "#8a7ea0"], 3);
+  const C = [0, -84], ct = Math.cos(P.lean), st = Math.sin(P.lean);
+  // She is drawn a third bigger than her sketch coordinates, round the middle of her body.
+  const S = 1.32, CY = -76;
+  const F = (x: number, y: number) => { const dx = (x - C[0]) * S, dy = (y - C[1]) * S; return [C[0] + dx * ct - dy * st, CY + dx * st + dy * ct + P.bob]; };
+  const blobT = (x: number, y: number, rx: number, ry: number, m: number, round = 1) => { const a = F(x, y); g.blob(a[0], a[1], rx * S, ry * S, m, P.lean, round); };
+  const eye = Math.max(P.eye, rage ? 1 : 0);
+
+  const d = [-Math.sin(P.wa), -Math.cos(P.wa)], n = [d[1], -d[0]], root = F(0, -92);
+  const Wn = (u: number, v: number) => [root[0] + (d[0] * u * P.ws + n[0] * v) * S, root[1] + (d[1] * u * P.ws + n[1] * v) * S];
+  const segs: number[][] = [];
+  for (let i = 0; i < 6; i++) { const t = i / 5, ang = 2.0 - P.cu * 0.9 * t, r = 8 + i * 6.4; segs.push([-6 + Math.cos(ang) * r * 0.9 - 2, -78 + Math.sin(ang) * r]); }
+  // the lamp: brighter as it flares
+  for (let i = 1; i < 6; i++) { const [x, y] = segs[i], a = F(x, y - 5 + i * 0.6); for (let j = Math.round((-7 + i) * S); j <= Math.round((7 - i) * S); j++) g.px(a[0] + j, a[1], { em: "#ffe8a0" + hex2(Math.max(0, P.lamp - 0.35) * 300), air: true }); }
+  { const a = F(segs[2][0], segs[2][1]); g.lights.push({ x: a[0], y: a[1], z: 16, c: "#ffe08a", p: 0.3 + P.lamp * 0.7, r: 40 + P.lamp * 30 }); }
+  if (P.scales > 0) for (let k = 0; k < 14; k++) {
+    // wing dust drifting down
+    const q = Wn(10 + rnd(k * 3) * 50, -6 + rnd(k * 7) * 30), fall = ((P.seed * 3 + k * 5) % 16) * P.scales;
+    g.px(q[0] + Math.sin(k + P.seed) * 2, q[1] + fall, { em: (k % 3 ? "#d8c098" : "#fff0c8") + hex2(200 * P.scales * (1 - fall / 20)), air: true });
+  }
+  if (P.ring > 0) for (let k = 0; k < 2; k++) {
+    // Dust Rings: rings of glittering dust rolling out along the ground
+    const r = 20 + P.ring * 70 - k * 22; if (r < 8) continue;
+    for (let j = 0; j < 60; j++) { const a = (j / 60) * Math.PI * 2; g.px(Math.cos(a) * r, -4 + Math.sin(a) * r * 0.3, { em: (j % 3 ? "#d8c098" : "#fff0c8") + hex2(220 * (1 - P.ring * 0.7)), air: true }); }
+  }
+  if (P.lance > 0) for (let k = 0; k < 3; k++) {
+    // Lamp Lances: shafts of lamp light out of the belly
+    const s = F(segs[2][0], segs[2][1]), a = 0.25 + (k - 1) * 0.35, len = 150;
+    for (let j = 8; j < len; j++) for (let w = -1; w <= 1; w++) g.px(s[0] + Math.cos(a) * j - Math.sin(a) * w, s[1] + Math.sin(a) * j + Math.cos(a) * w, { em: (w === 0 ? "#fffbe8" : "#ffd25c") + hex2(255 * P.lance * (1 - j / len * 0.6)), air: true });
+  }
+  if (P.gust > 0) for (let k = 0; k < 8; k++) {
+    // Wing Gust: arcs of beaten air with scales in them
+    const r0 = 34 + (1 - P.gust) * 60 + k * 7, y0 = -120 + k * 10;
+    for (let j = 0; j < 22; j++) { const a = -0.55 + (j / 21) * 1.1; g.px(24 + Math.cos(a) * r0, y0 + Math.sin(a) * r0 * 0.5 + 18, { em: (k % 2 ? "#fff0c8" : "#d8c098") + hex2(170 * P.gust * (1 - Math.abs(j - 10.5) / 11)), air: true }); }
+  }
+  if (P.moon > 0) {
+    // Moonfall: a pale moon swelling over her
+    const cx = 10, cy = -150 - P.bob * 0.3, r = 6 + P.moon * 9;
+    g.disc(cx, cy, r + 3, { em: "#fff0c840", air: true }); g.disc(cx, cy, r, { em: "#fff6dc", air: true }); g.disc(cx + 3, cy - 2, r * 0.3, { em: "#e8dcc0", air: true }); g.disc(cx - 4, cy + 3, r * 0.2, { em: "#e8dcc0", air: true });
+    g.lights.push({ x: cx, y: cy, z: 30, c: "#fff0c8", p: 0.6 * P.moon, r: 90 });
+  }
+  if (P.fall > 0) for (let k = 0; k < 6; k++) {
+    const x = -60 + k * 24 + rnd(k) * 10, y = -150 + ((P.seed * 18 + k * 23) % 150);
+    g.disc(x, y, 3, { em: "#fff6dc", air: true }); for (let j = 1; j < 10; j++) g.px(x, y - j * 1.5, { em: "#fff0c8" + hex2(200 - j * 20), air: true });
+  }
+  if (P.swarm > 0) for (let k = 0; k < 12; k++) {
+    // Swarm: little moths spiralling off her
+    const a = P.seed * 0.9 + k * 0.52, r = 20 + k * 6 * P.swarm + P.swarm * 20, x = Math.cos(a) * r + 4, y = -84 + Math.sin(a) * r * 0.6 + P.bob;
+    const fl = (P.seed + k) % 2 ? 2 : 1;
+    g.px(x, y, { em: "#5a4430", air: true }); g.px(x - fl, y - 1, { em: "#c8a878", air: true }); g.px(x + fl, y - 1, { em: "#c8a878", air: true }); g.px(x - 1, y - fl, { em: "#d8c098", air: true }); g.px(x + 1, y - fl, { em: "#d8c098", air: true });
+  }
+  if (P.rays > 0) for (const [u, v] of [[34, 2], [20, 21]]) {
+    // Eyes Open: rays out of the staring eyespots
+    const c = Wn(u, v);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + P.seed * 0.15; for (let j = 4; j < 10 + P.rays * 40; j++) g.px(c[0] + Math.cos(a) * j, c[1] + Math.sin(a) * j, { em: (j % 4 ? "#ffd25c" : "#fff6d0") + hex2(230 * P.rays * (1 - j / 52)), air: true }); }
+  }
+  void eye; void blobT; void ct; void st;
+  return g.render("#ffd25c", 0.2);
+}
+
+export const MOTHMOTHER: Figure = { base: BASE, anims: ANIMS, paint, fx, scheme: "moves", rage: { eye: 1 } };

@@ -13,6 +13,8 @@ export type Figure = {
   switches?: string[];
   anims: Record<string, Anim>;
   paint: (p: Pose, rage: boolean) => Pix;
+  /** What a move throws (muzzle flash, coins, smoke), painted over the rendered figure of gfx/bossatlas. */
+  fx?: (p: Pose, rage: boolean) => Pix;
   /**
    * How the boss's states map to animations. "moves" (the bosses in game/bossdefs): wind<n>, go<n>, rel<n> for the
    * move it picked. "states" (the Rat King's own state machine): windA/windB/crouch+air for states 1/2/3 and
@@ -26,6 +28,9 @@ export type Figure = {
 export const ease = (t: number) => t * t * (3 - 2 * t);
 export const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const hex2 = (a: number) => Math.round(Math.max(0, Math.min(255, a))).toString(16).padStart(2, "0");
+
+// The rendered bosses are seen from 14 degrees above: where a point of a pose shows, `near` pixels in front of the middle.
+export const seen = (y: number, near = 0) => y * 0.97 + near * 0.242;
 
 // Blend two (partial) poses of a figure.
 export function blender(base: Pose, switches: string[] = []) {

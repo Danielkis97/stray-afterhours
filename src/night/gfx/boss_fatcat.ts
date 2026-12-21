@@ -3,7 +3,7 @@
 // white shirt and braces, a tommy gun in both paws, the cigar burning red. Drawing only.
 import type { Pix } from "./pixel";
 import { Rig, bend } from "./rig";
-import { FW, FH, FCX, FGY, blender, ease, rnd, hex2, type Figure, type Pose } from "./figure";
+import { FW, FH, FCX, FGY, blender, ease, rnd, hex2, seen, type Figure, type Pose } from "./figure";
 
 const BASE: Pose = {
   bob: 0, lean: 0, hx: 0, hy: 0, jaw: 0,
@@ -283,4 +283,62 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const FATCAT: Figure = { base: BASE, switches: ["two", "gun", "kind", "spin"], anims: ANIMS, paint, scheme: "moves" };
+// What his moves throw, over the rendered figure: the flash and the spent cases, coins and notes, the whirl of the cane,
+// the jacket on its way off, cigar smoke and the lines of the charge. The joints are the ones from paint().
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX; g.oy = FGY;
+  const SUIT = g.mat(["#0e0e1c", "#1a1a30", "#2a2a4c", "#3c3c66", "#55558a", "#7878a8", "#a0a0cc"]);
+  const GOLD = g.mat(["#3a1e10", "#6a3a14", "#9a5e18", "#c88a22", "#e8b83a", "#f8dc6c", "#fff6b8"], 2.5);
+  const GREEN = g.mat(["#0c2a14", "#144220", "#1e5e2c", "#2c7e3c", "#44a454", "#6cc878", "#a8e8a8"]);
+  const { bob, lean } = P, two = rage && P.two > 0.5, td = [Math.cos(P.ta), Math.sin(P.ta)];
+  const nS = [-29 + lean, -62 + bob], fS = [29 + lean, -62 + bob], nT = rage ? [P.tx, P.ty] : [P.nx, P.ny], nH = bend(nS[0], nS[1], nT[0], nT[1], 18, 18, 1);
+  const fT = two ? [nH[2] + td[0] * 22 - td[1] * 4, nH[3] + td[1] * 22 + td[0] * 4] : [P.fx, P.fy], fH = bend(fS[0], fS[1], fT[0], fT[1], 18, 18, fT[1] < fS[1] - 12 ? -1 : 1);
+  const star = (x: number, y: number, a: number, pw: number) => {
+    const len = 8 + pw * 15;
+    for (let k = 0; k < 9; k++) { const an = a + (k - 4) * 0.32, l = len * (k % 2 ? 0.55 : 1) * (1 - Math.abs(k - 4) * 0.12); g.line(x, y, x + Math.cos(an) * l, y + Math.sin(an) * l, { em: k % 2 ? "#ffb040" : "#fff6c8", make: true, mat: GOLD }, k === 4 ? 3 : 2); }
+    g.disc(x, y, 2.5 + pw * 3.5, { em: "#ffffff", make: true, mat: GOLD });
+  };
+  // cigar smoke
+  const X = 6 + lean * 1.1 + P.hx, Y = -90 + bob + P.hy, sx = X + 27, sy = seen(Y + 8 + P.jaw * 0.5, 35), hot = Math.max(P.puff, rage ? 0.7 : 0);
+  for (let j = 0; j < 12; j++) g.disc(sx + Math.sin(j * 0.7 + P.tw) * (2 + j * 0.3) + j * 0.5, sy - 3 - j * 2.6, hot > 0.4 ? 1.6 + j * 0.12 : j % 3 ? 0.6 : 1.1, { em: "#c8c8d8" + hex2(120 - j * 9), air: true });
+  // the muzzle, of the golden gun or the tommy gun
+  if (P.fl > 0 || P.mg > 0) {
+    const a = rage ? P.ta : P.ga, d = [Math.cos(a), Math.sin(a)], len = rage ? 46 : 20, hx = rage ? nH[2] : fH[2], hy = rage ? nH[3] - 0.6 : fH[3] - 5.8;
+    const mx = hx + d[0] * (len - P.rc), my = seen(hy + d[1] * (len - P.rc), rage ? 31 : 20);
+    if (P.mg > 0 && !(P.fl > 0)) {
+      const l = 3 + P.mg * 5;
+      for (const [ux, uy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) g.line(mx, my, mx + ux * l, my + uy * l, { em: "#fff6c8e6", air: true });
+      g.px(mx, my, { em: "#ffffff", make: true, mat: GOLD });
+    }
+    if (P.fl > 0) {
+      star(mx + d[0] * 5, my + d[1] * 5, a, P.fl);
+      if (rage) for (let k = 0; k < 4; k++) { g.begin(12); g.rect(hx + d[0] * 6 - k * 4 - rnd(P.seed + k) * 5, my - d[1] * 40 - 9 - k * 4 - rnd(P.seed * 3 + k) * 8, 3, 2, { mat: GOLD, make: true }); }
+    }
+  }
+  // a handful thrown at the sky
+  if (P.toss > 0) for (let k = 0; k < 16; k++) {
+    const a = -Math.PI * (0.1 + 0.8 * rnd(k * 3 + 1)), d = 5 + P.toss * (10 + rnd(k * 7 + P.seed) * 30), x = fH[2] + Math.cos(a) * d * 1.2, y = seen(fH[3] - 8, 14) + Math.sin(a) * d + (P.toss > 0.8 ? rnd(k + P.seed * 2) * 10 : 0);
+    g.begin(12 + k * 0.01);
+    if (P.kind > 0.5) g.blob(x, y, 2.4, k % 2 ? 2.4 : 1.2, GOLD);
+    else { const r = rnd(k + P.seed) * 3; g.slab([[x - 3.6, y - 1.8 + r * 0.3], [x + 3.6, y - 2.4 - r * 0.3], [x + 4, y + 1.4], [x - 3, y + 2.2]], GREEN, 0.8); g.px(x, y, { tone: 0.24 }); }
+  }
+  // the cane's whirl, throwing coins
+  if (!rage && P.spin >= 0) {
+    const hx = nH[2], hy = seen(nH[3] - 5, 20), e = (a: number, k = 1) => [hx + Math.cos(a) * 30 * k, hy + Math.sin(a) * 11 * k];
+    for (let s = 1; s <= 12; s++) for (const side of [0, Math.PI]) { const a = P.spin + side - s * 0.08, al = hex2(170 * (1 - s / 13)); for (const k of [1.05, 0.95, 0.85]) { const p = e(a, k); g.rect(p[0], p[1], 2, 1, { em: "#ffe890" + al, air: true }); } }
+    for (let k = 0; k < 10; k++) { const a = rnd(k * 5 + P.seed) * Math.PI * 2, p = e(a, 0.9 + rnd(k + P.seed * 3) * 0.9); g.begin(11.5 + k * 0.01); g.blob(p[0], p[1] - rnd(k * 9 + P.seed) * 8, 2.4, k % 2 ? 2.4 : 1.2, GOLD); }
+  }
+  if (P.jk > 0.01 && P.jk < 1) {
+    const k = P.jk, jx = -30 - k * 44, jy = -70 - k * 60 + k * k * 64;
+    g.begin(13); g.blob(jx, jy, 17, 10, SUIT, k * 3, 0.8); g.blob(jx + Math.cos(k * 3) * 15, jy + Math.sin(k * 3) * 13, 8, 5, SUIT, k * 3 + 1);
+    for (let x = -14; x <= 14; x += 5) for (let y = -8; y <= 8; y++) g.px(jx + x, jy + y, { tone: 0.1 });
+  }
+  if (P.rush > 0) for (let k = 0; k < 9; k++) {
+    const y = -14 - k * 11 + Math.round(rnd(k + P.seed * 5) * 6), x0 = -46 + lean * 0.5 - rnd(k * 3 + P.seed) * 22, len = 12 + rnd(k * 7 + P.seed) * 26;
+    for (let i = 0; i < len; i++) g.px(x0 - i, y, { em: (k % 3 ? "#ffd25c" : "#fff6dc") + hex2(150 * (1 - i / len)), air: true });
+  }
+  return g.render("#6a8cff", 0.3);
+}
+
+export const FATCAT: Figure = { base: BASE, switches: ["two", "gun", "kind", "spin"], anims: ANIMS, paint, fx, scheme: "moves" };

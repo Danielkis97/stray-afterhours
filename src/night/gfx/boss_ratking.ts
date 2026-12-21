@@ -257,4 +257,37 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const RATKING: Figure = { base: BASE, anims: ANIMS, paint, scheme: "states", rage: { ct: 0.34, blaze: 0.6 } };
+// What his moves throw, over the rendered figure (it stands exactly where paint() puts it): the sour green glow of the
+// sceptre, the shock where it strikes, the dust of the belly flop, the fire in his eye.
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX; g.oy = FGY;
+  const GOLD = g.mat(["#3a1e10", "#6a3a14", "#9a5e18", "#c88a22", "#e8b83a", "#f8dc6c", "#fff6b8"], 2.5);
+  const ry = 27 * P.sq, top = -10 - 2 * ry + P.bob, nH = bend(-23 + P.lean, top + 15, P.nx, P.ny, 19, 19, 1);
+  const u = [Math.sin(P.sa), -Math.cos(P.sa)], LEN = 56, butt = [nH[2] - u[0] * P.sg, nH[3] - u[1] * P.sg], wc = [butt[0] + u[0] * (LEN + 9), butt[1] + u[1] * (LEN + 9)];
+  if (P.glow > 0) {
+    g.disc(wc[0], wc[1], 13, { em: "#9af03a" + hex2(P.glow * 120), air: true });
+    g.disc(wc[0], wc[1], 8, { em: "#e8ffb0" + hex2(P.glow * 110), air: true });
+    for (let k = 0; k < 18; k++) { const a = rnd(k * 3 + P.seed) * Math.PI * 2, d = 12 + rnd(k + P.seed * 5) * 12 * P.glow; g.rect(wc[0] + Math.cos(a) * d, wc[1] + Math.sin(a) * d - rnd(k * 7 + P.seed) * 6, k % 4 ? 1 : 2, k % 4 ? 1 : 2, { em: (k % 3 ? "#8ad83a" : "#e8ffb0") + hex2(230 - d * 5), air: true }); }
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 10; j++) g.rect(wc[0] - 6 + k * 6 + Math.sin(j * 0.9 + P.seed + k) * 2, wc[1] - 13 - j * 2, 2, 2, { em: "#8ad83a" + hex2(150 - j * 14), air: true });
+  }
+  if (P.hit > 0) for (let k = 0; k < 12; k++) {
+    const a = -Math.PI * (0.06 + 0.88 * (k / 11)), l0 = 4 + (1 - P.hit) * 12, l1 = l0 + 6 + P.hit * 11 * (k % 2 ? 0.6 : 1);
+    g.line(butt[0] + Math.cos(a) * l0 * 1.6, butt[1] - 1 + Math.sin(a) * l0 * 0.7, butt[0] + Math.cos(a) * l1 * 1.6, butt[1] - 1 + Math.sin(a) * l1 * 0.7, { em: k % 2 ? "#8ad83a" : "#f0ffd0", make: true, mat: GOLD }, 2);
+  }
+  const bl = Math.max(P.blaze, rage ? 0.6 : 0);
+  if (bl > 0) {
+    const ex = 10 + P.lean * 1.2 + P.hx + 9, ey = top - 6 + P.hy - 5;
+    for (let k = 0; k < 8; k++) g.rect(ex - k * 1.8 + rnd(P.seed + k) * 2, ey - 2 - k * 1.5, k < 4 ? 2 : 1, 1, { em: (k < 3 ? "#ffe060" : "#ff6a20") + hex2((240 - k * 26) * Math.min(1, bl + 0.3)), air: true });
+  }
+  if (P.dust > 0) {
+    for (let k = 0; k < 22; k++) {
+      const side = k % 2 ? 1 : -1, d = 26 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 24, hgt = rnd(k * 5 + P.seed) * 18 * P.dust + 1;
+      g.disc(side * d, -hgt, 1.2 + rnd(k * 9) * 2.8 * P.dust, { em: (k % 3 ? "#b8b0a8" : "#e8e0d4") + hex2(Math.min(170, 150 * P.dust + 50)), air: true });
+    }
+    for (let k = 0; k < 8; k++) { const side = k % 2 ? 1 : -1, d = 34 + (1 - P.dust) * 26 + k * 3; g.line(side * d, -1, side * (d + 8 * P.dust), -1 - (k % 3), { em: "#f4eee0a0", air: true }); }
+  }
+  return g.render("#8ad83a", 0.2);
+}
+
+export const RATKING: Figure = { base: BASE, anims: ANIMS, paint, fx, scheme: "states", rage: { ct: 0.34, blaze: 0.6 } };

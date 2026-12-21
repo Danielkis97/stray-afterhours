@@ -189,4 +189,43 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const GATORKING: Figure = { base: BASE, switches: ["roll"], anims: ANIMS, paint, scheme: "moves" };
+// What his moves throw, over the rendered figure (it stands exactly where paint() puts it): the green glob behind his
+// teeth, the slime of phase two, the sweep of the tail, the piece of iron that flies off, dust, flood and rush.
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX + 4; g.oy = FGY;
+  const STEEL = g.mat(["#10121d", "#202537", "#384056", "#545f76", "#7c889e", "#a8b4c6", "#e2ecf4"], 2.5);
+  const ra = -P.rear * 0.55, rot = (x: number, y: number, cx: number, cy: number, a: number) => { const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; };
+  const T = (x: number, y: number) => { if (P.roll > 0.5) y = -46 - y; const q = rot(x, y, -24, -14, ra); return [q[0], q[1] + (y > -10 ? 0 : P.bob)]; };
+  const Hd = (x: number, y: number) => { const q = rot(x, y, 26, -26, -P.hp); return T(q[0], q[1]); };
+  const U = (x: number, y: number) => { const q = rot(x, y, 30, -25, -P.jaw * 0.34); return Hd(q[0], q[1]); };
+  const Lw = (x: number, y: number) => { const q = rot(x, y, 30, -22, P.jaw * 0.42); return Hd(q[0], q[1]); };
+  if (P.whip > 0) {
+    const c0 = T(-30, -20);
+    for (let k = 0; k < 46; k++) { const a = Math.PI * (0.95 + k * 0.022), d = 52 + (k % 3) * 4; for (let j = 0; j < 4; j++) g.px(c0[0] + Math.cos(a) * (d - j) * 1.2, c0[1] + Math.sin(a) * (d - j) * 0.55 + 16, { em: (j < 2 ? "#e0fff0" : "#6ad8a0") + hex2((170 - j * 24) * P.whip * (k / 46)), air: true }); }
+  }
+  const bl = Math.max(P.blaze, rage ? 0.7 : 0);
+  if (bl > 0) { const e = U(41, -37); for (let k = 0; k < 7; k++) g.rect(e[0] - k * 1.6 + rnd(P.seed + k) * 2, e[1] - 4 - k * 1.6, k < 3 ? 2 : 1, 1, { em: (k < 2 ? "#e8ffb0" : "#7ae040") + hex2((230 - k * 28) * Math.min(1, bl + 0.2)), air: true }); }
+  if (rage) for (let k = 0; k < 4; k++) { const a = Lw(40 + k * 5, -13); for (let j = 0; j < 4 + ((k + Math.round(P.seed)) % 3) * 2; j++) g.px(a[0], a[1] + j, { em: "#9af03a" + hex2(230 - j * 22), air: true }); }
+  if (P.spit > 0) {
+    const m = Hd(50, -21 + P.jaw * 2);
+    g.disc(m[0], m[1], 4.5 + P.spit * 3.5, { em: "#4a9a1c", air: true }); g.disc(m[0], m[1], 3 + P.spit * 3.2, { em: "#a8ec48", air: true }); g.disc(m[0] - 1.5, m[1] - 1.5, 1.4 + P.spit, { em: "#f4ffd8", air: true });
+    for (let k = 0; k < 12; k++) { const a = rnd(k * 3 + P.seed) * Math.PI * 2, d = 8 + rnd(k + P.seed * 5) * 9 * P.spit; g.rect(m[0] + Math.cos(a) * d, m[1] + Math.sin(a) * d, k % 3 ? 1 : 2, k % 3 ? 1 : 2, { em: (k % 2 ? "#9af03a" : "#e8ffb0") + hex2(220), air: true }); }
+  }
+  if (P.brk > 0.01 && P.brk < 1) { const k = P.brk, o = U(34, -50), x = o[0] - k * 30, y = o[1] - k * 40 + k * k * 36, an = k * 5, c = Math.cos(an), s = Math.sin(an); g.begin(12); g.slab([[x - c * 5 - s * 2.5, y - s * 5 + c * 2.5], [x + c * 6, y + s * 6], [x - c * 5 + s * 2.5, y - s * 5 - c * 2.5]], STEEL, 1); }
+  if (P.dust > 0) for (let k = 0; k < 24; k++) {
+    const side = k % 2 ? 1 : -1, d = 20 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 34, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1;
+    g.disc(-6 + side * d, -hgt, 1 + rnd(k * 9) * 2.6 * P.dust, { em: (k % 3 ? "#b8b0a8" : "#e8e0d4") + hex2(Math.min(160, 140 * P.dust + 40)), air: true });
+  }
+  if (P.flood > 0) for (let k = 0; k < 26; k++) {
+    const a = -Math.PI * (0.04 + 0.92 * (k / 25)), l0 = 14 + (1 - P.flood) * 26, l1 = l0 + 6 + P.flood * 16 * (k % 2 ? 0.6 : 1), x0 = 14;
+    g.line(x0 + Math.cos(a) * l0 * 2, -1 + Math.sin(a) * l0 * 0.8, x0 + Math.cos(a) * l1 * 2, -1 + Math.sin(a) * l1 * 0.8, { em: k % 2 ? "#6ad8a0" : "#e0fff0", air: true }, k % 2 ? 1 : 2);
+  }
+  if (P.rush > 0) for (let k = 0; k < 9; k++) {
+    const y = -6 - k * 6 + Math.round(rnd(k + P.seed * 5) * 4), x0 = -70 - rnd(k * 3 + P.seed) * 22, len = 12 + rnd(k * 7 + P.seed) * 22;
+    for (let i = 0; i < len; i++) g.px(x0 - i, y, { em: (k % 3 ? "#6ad8a0" : "#e0fff0") + hex2(150 * (1 - i / len)), air: true });
+  }
+  return g.render("#6ad8a0", 0.2);
+}
+
+export const GATORKING: Figure = { base: BASE, switches: ["roll"], anims: ANIMS, paint, fx, scheme: "moves" };

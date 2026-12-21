@@ -3,7 +3,8 @@ import glob, json, os, sys, importlib.util
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, 'cache')
 sp = importlib.util.spec_from_file_location('streetpack', os.path.join(HERE, '..', 'street', 'pack.py')); sp_ = importlib.util.module_from_spec(sp); sp.loader.exec_module(sp_); S = sp_
-TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), fatcat=dict(colors=56, sharp=.5, sat=1.15, gain=1.45))
+TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), ratking=dict(colors=56, sharp=.5, sat=1.15, gain=1.7))
+BOSS = dict(colors=56, sharp=.5, sat=1.15, gain=1.45)
 K = {'o': '14101c', 'W': 'ffffff'}
 STAMPS = dict(eye=(["oooo", "oIIW", ".ooo"], {'I': 'ffd23a'}), lit=(["oooo", "oIIW", ".oIo"], {'I': 'ff5a3a'}))
 
@@ -12,7 +13,7 @@ def hexc(h): return [int(h[i:i + 2], 16) for i in (0, 2, 4)] + [255]
 
 
 def sprite(meta):
-    m = json.load(open(meta, encoding='utf-8')); p = meta[:-5]; b, e = S.raw(p + '.a.raw'), S.raw(p + '.e.raw'); t = dict(TUNE.get(m['name'], {})); b[..., :3] *= t.pop('gain', 1.2); s, g = S.pixelate(b, e, None, m['w'], m['h'], **t)
+    m = json.load(open(meta, encoding='utf-8')); p = meta[:-5]; b, e = S.raw(p + '.a.raw'), S.raw(p + '.e.raw'); t = dict(TUNE.get(m['name'], BOSS if m['w'] == 208 else {})); b[..., :3] *= t.pop('gain', 1.2); s, g = S.pixelate(b, e, None, m['w'], m['h'], **t)
     for x, y, st in m['marks']:
         rows, pal = STAMPS[st] if isinstance(st, str) else (st['rows'], st['pal']); pal = {**K, **pal}; x0, y0 = round(x - len(rows[0]) / 2), round(y - len(rows) / 2)
         for j, r in enumerate(rows):

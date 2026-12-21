@@ -215,4 +215,49 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const PIGEONQUEEN: Figure = { base: BASE, switches: ["sx"], anims: ANIMS, paint, scheme: "moves" };
+// What she throws, over the rendered figure: feathers, the gust, the twister, droppings, dive streaks, dust, and the
+// fire in her eye (phase two).
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX + 6; g.oy = FGY - 8;
+  const rot = (x: number, y: number, cx: number, cy: number, a: number) => { const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; };
+  const blaze = Math.max(P.blaze, rage ? 0.7 : 0);
+  if (blaze > 0 && P.sx === 1) {
+    const h = rot(27, -112, 20, -100, P.hp), e = rot(h[0], h[1], 0, -70, P.tilt); e[1] += P.bob;
+    for (let k = 0; k < 7; k++) g.rect(e[0] - 4 - k * 1.7 + rnd(P.seed + k) * 2, e[1] - 3 - k * 1.5, k < 3 ? 2 : 1, 1, { em: (k < 2 ? "#fff0c0" : "#ff5a9a") + hex2((230 - k * 28) * Math.min(1, blaze + 0.2)), air: true });
+  }
+  if (P.fb > 0) for (let k = 0; k < 12; k++) {
+    // Feather Storm: flight feathers leaving the wings in a fan.
+    const a = (k / 11 - 0.5) * 1.3, d = 34 + (1 - P.fb) * 70 + rnd(k + P.seed * 3) * 14, x = 22 + Math.cos(a) * d, y = -84 + Math.sin(a) * d * 0.8;
+    for (let j = 0; j < 10; j++) g.rect(x - Math.cos(a) * j, y - Math.sin(a) * j * 0.8 - (j > 2 && j < 8 ? 1 : 0), 1, j > 2 && j < 8 ? 3 : 1, { em: (j < 3 ? "#f4f0ff" : k % 2 ? "#c8b0ff" : "#9a8ad8") + hex2(Math.min(255, 255 * P.fb + 60) * (1 - j / 12)), air: true });
+  }
+  if (P.gust > 0) for (let k = 0; k < 9; k++) {
+    // Royal Gust: arcs of beaten air rolling off the wings.
+    const r0 = 30 + (1 - P.gust) * 60 + k * 7, y0 = -112 + k * 9;
+    for (let j = 0; j < 22; j++) { const a = -0.55 + (j / 21) * 1.1; g.rect(26 + Math.cos(a) * r0, y0 + Math.sin(a) * r0 * 0.5 + 20, 2, 1, { em: (k % 2 ? "#e8dcff" : "#c8b0ff") + hex2(210 * P.gust * (1 - Math.abs(j - 10.5) / 11)), air: true }); }
+  }
+  if (P.whirl > 0) {
+    // Tornado: rings of wind and loose feathers winding up round her.
+    for (let k = 0; k < 7; k++) {
+      const y0 = -36 - k * 14, rx = (20 + k * 6) * (0.6 + 0.4 * P.whirl), ph = P.seed * 1.3 + k * 0.9;
+      for (let j = 0; j < 30; j++) { const a = ph + (j / 30) * Math.PI * 1.5; if (Math.sin(a) < -0.2) continue; g.rect(Math.cos(a) * rx, y0 + Math.sin(a) * rx * 0.24 + P.bob, 2, 1, { em: (j % 5 === 0 ? "#f4f0ff" : "#c8b0ff") + hex2(190 * P.whirl * (j / 30)), air: true }); }
+    }
+    for (let k = 0; k < 8; k++) { const a = P.seed * 0.9 + k * 0.8, r0 = 26 + rnd(k * 3) * 30, x = Math.cos(a) * r0, y = -40 - rnd(k * 9) * 90 + Math.sin(a) * 6; for (let j = 0; j < 5; j++) g.px(x + j, y + j * 0.5, { em: "#e8dcff" + hex2(200 * P.whirl), air: true }); }
+  }
+  if (P.drop > 0) for (let k = 0; k < 7; k++) {
+    // Droppings: white, and falling.
+    const x = -30 + k * 9 + rnd(k * 3) * 5, y = -40 + (1 - P.drop) * 34 + rnd(k * 7 + P.seed) * 16;
+    g.disc(x, y, 2.2, { em: "#f6f2fa", air: true }); g.disc(x, y, 1, { em: "#b8b4c8", air: true }); g.px(x, y - 3, { em: "#f6f2fa" + hex2(180), air: true }); g.px(x, y - 5, { em: "#f6f2fa" + hex2(110), air: true });
+  }
+  if (P.rush > 0) for (let k = 0; k < 10; k++) {
+    const x0 = -30 - rnd(k * 3 + P.seed) * 30 - k * 3, y0 = -118 - k * 5 + rnd(k + P.seed * 5) * 6, len = 12 + rnd(k * 7 + P.seed) * 20;
+    for (let i = 0; i < len; i++) g.px(x0 - i * 0.8, y0 - i * 0.7, { em: (k % 3 ? "#c8b0ff" : "#f4f0ff") + hex2(130 * (1 - i / len)), air: true });
+  }
+  if (P.dust > 0) for (let k = 0; k < 18; k++) {
+    const side = k % 2 ? 1 : -1, d = 14 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 30, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.4 * P.dust;
+    g.disc(side * d, 6 - hgt, r0, { em: (k % 3 ? "#b8b0c0" : "#e8e0f0") + hex2(Math.min(128, 120 * P.dust + 40)), air: true });
+  }
+  return g.render("#c8b0ff", 0.2);
+}
+
+export const PIGEONQUEEN: Figure = { base: BASE, switches: ["sx"], anims: ANIMS, paint, fx, scheme: "moves" };

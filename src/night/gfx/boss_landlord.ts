@@ -244,4 +244,81 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const LANDLORD: Figure = { base: BASE, anims: ANIMS, paint, scheme: "moves", rage: { coat: 1 } };
+// What he throws and gives off, over the rendered figure: cigar smoke, the red-hot rod, notices, coins, the wrecking
+// ball in flight, cracks, padlocks, the coat flung away, dust.
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX - 2; g.oy = FGY - 2;
+  const PIG = g.mat(["#3a1420", "#5a2030", "#7e3242", "#a44a58", "#c66a74", "#e09098", "#f6bcc0"]);
+  const SUIT = g.mat(["#4a4640", "#6a665e", "#8e8a80", "#b2aea2", "#d2cec2", "#ebe8de", "#ffffff"]);
+  const SHIRT = g.mat(["#2e3a4e", "#44526a", "#5e6e8a", "#7c8eaa", "#9cb0c8", "#c0d2e4", "#e8f2fc"]);
+  const RED = g.mat(["#2a0408", "#480a10", "#6e121a", "#961c24", "#bc2c32", "#dc4a4a", "#f47a72"]);
+  const HAT = g.mat(["#06060a", "#0c0c12", "#14141c", "#1e1e28", "#2a2a36", "#3c3c4a", "#5a5a6c"], 1.5);
+  const GOLD = g.mat(["#3a1e10", "#6a3a14", "#9a5e18", "#c88a22", "#e8b83a", "#f8dc6c", "#fff6b8"], 2.5);
+  const WOOD = g.mat(["#120806", "#20100a", "#321a10", "#462616", "#5c341e", "#784a2c", "#9a6844"], 1);
+  const IRON = g.mat(["#0c0c10", "#16161c", "#22222a", "#30303a", "#44444e", "#60606c", "#8a8a98"], 2);
+  const SPAT = g.mat(["#3a3a3a", "#5a5a58", "#7e7e7a", "#a2a29c", "#c4c4bc", "#e2e2da", "#fafaf2"]);
+  const coat = Math.max(P.coat, rage ? 1 : 0), hot = rage || P.coat > 0.7;
+  const C = [0, -40], ct = Math.cos(P.lean), st = Math.sin(P.lean);
+  const F = (x: number, y: number) => { const dx = x - C[0], dy = y - C[1]; return [C[0] + dx * ct - dy * st, C[1] + dx * st + dy * ct + P.bob]; };
+  const Hd = (x: number, y: number) => { const c = Math.cos(P.hp), s = Math.sin(P.hp), dx = x - 14, dy = y + 88; return F(14 + dx * c - dy * s, -88 + dx * s + dy * c); };
+  const blobT = (T: (x: number, y: number) => number[], x: number, y: number, rx: number, ry: number, m: number, round = 1) => { const a = T(x, y); g.blob(a[0], a[1], rx, ry, m, P.lean + (T === Hd ? P.hp : 0), round); };
+  const slabT = (T: (x: number, y: number) => number[], pts: number[][], m: number, bevel = 1.6) => g.slab(pts.map(([x, y]) => T(x, y)), m, bevel);
+
+  // the cigar: where the painter puts it, its ember and its smoke
+  { const m = Hd(28, -88), jw = Math.round(P.jaw * 5), c1 = [m[0] + 13, m[1] + 4 - jw * 0.5];
+    g.px(c1[0] + 1, c1[1], { em: "#ff7a2a" }); g.px(c1[0] + 1, c1[1] - 1, { em: "#ffd25c" });
+    if (P.smoke > 0) for (let k = 0; k < 7; k++) { const up = ((P.seed * 3 + k * 4) % 22), x = c1[0] + 2 + Math.sin(k + P.seed * 0.5 + up * 0.2) * 3, y = c1[1] - 2 - up; g.disc(x, y, 1 + up * 0.08, { em: "#d8d4dc" + hex2(150 * P.smoke * (1 - up / 24)), air: true }); } }
+  const hand = [P.nx, P.ny + P.bob], cd = [Math.sin(P.ca), Math.cos(P.ca)], tip = [hand[0] + cd[0] * 40, hand[1] + cd[1] * 40];
+  if (hot) for (let k = 4; k < 40; k += 1) for (const w of [-1, 0, 1]) { const x = hand[0] + cd[0] * k + cd[1] * w, y = hand[1] + cd[1] * k - cd[0] * w; g.px(x, y, { em: (k > 28 ? "#fff0a0" : k > 14 ? "#ffb03a" : "#ff5a1a") + hex2(120 + k * 3) }); }
+  void coat; void blobT; void slabT; void SPAT; void WOOD; void GOLD; void HAT; void RED; void PIG;
+  // ---- what he throws at the city.
+  if (P.notes > 0) for (let k = 0; k < 3; k++) {
+    // Eviction Notice: three red-stamped papers flying out
+    const a = -0.45 + k * 0.45, d = 30 + P.notes * 80, x = 30 + Math.cos(a) * d, y = -70 + Math.sin(a) * d * 0.6, w = 8, h = 10;
+    g.begin(11 + k * 0.1); g.slab([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2 + 1], [x + w / 2 - 1, y + h / 2], [x - w / 2 - 1, y + h / 2 - 1]], SHIRT, 0.8);
+    for (let j = 0; j < 3; j++) g.line(x - 3, y - 2 + j * 2, x + 2, y - 2 + j * 2, { tone: -0.25, own: true });
+    g.rect(x - 1, y + 2, 3, 2, { em: "#d8303a" });
+    for (let j = 0; j < 8; j++) g.px(x - Math.cos(a) * (6 + j * 2), y - Math.sin(a) * (6 + j * 2) * 0.6, { em: "#ffd0d4" + hex2(150 - j * 18), air: true });
+  }
+  if (P.coins > 0) {
+    // Rent Due: a fat money bag held high, coins pouring out of it
+    const b = [P.fx, P.fy + P.bob - 10];
+    g.begin(11); g.blob(b[0], b[1], 10, 9, SUIT); g.blob(b[0], b[1] - 9, 4, 3, SUIT); g.px(b[0] - 2, b[1], { em: "#3a8a3a" }); g.px(b[0] + 1, b[1], { em: "#3a8a3a" });
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2 + P.seed * 0.3, d = 10 + P.coins * 50 * (0.5 + rnd(k) * 0.5), x = b[0] + Math.cos(a) * d, y = b[1] + Math.sin(a) * d * 0.7 + P.coins * 20; g.disc(x, y, 1.8, { mat: GOLD, make: true }); g.px(x - 1, y - 1, { em: "#fff6b8" }); }
+  }
+  if (P.fly > 0) {
+    // the wrecking ball flying off after the swing
+    const x = 70 + P.fly * 50, y = -62 + P.fly * 6;
+    g.begin(11); g.blob(x, y, 9, 9, IRON); for (let j = 0; j < 14; j++) g.px(x - 10 - j * 2, y + Math.sin(j * 0.6) * 2, { em: "#c8c8d8" + hex2(150 - j * 10), air: true });
+  }
+  if (P.smash > 0) for (let k = 0; k < 18; k++) {
+    // Demolition: the street cracks open where the rod hits, sparks and chunks fly
+    const a = -Math.PI + (k / 17) * Math.PI, d = 10 + (1 - P.smash) * 40 + rnd(k) * 16, x = tip[0] + Math.cos(a) * d, y = tip[1] + Math.sin(a) * d * 0.7;
+    g.px(x, y, { em: (k % 3 ? "#ffb03a" : "#fff0a0") + hex2(255 * P.smash), air: true }); if (k % 3 === 0) g.rect(x, y + 4, 2, 2, { em: "#5a5048" + hex2(220 * P.smash), air: true });
+  }
+  if (P.smash > 0) for (let k = 0; k < 4; k++) { const a = k * 0.8 - 1.2; let x = tip[0], y = tip[1] + 2; for (let j = 0; j < 16 * P.smash + 4; j++) { x += Math.cos(a + Math.sin(j) * 0.4) * 1.4; y += Math.sin(a) * 0.3 + 0.1; g.px(x, y, { em: "#ff5a1a" + hex2(220 * P.smash), air: true }); } }
+  if (P.locks > 0) for (let k = 0; k < 8; k++) {
+    // Foreclosure: padlocks of light in a ring
+    const a = (k / 8) * Math.PI * 2 + P.seed * 0.1, r = 70 - P.locks * 20, x = Math.cos(a) * r + 6, y = -10 + Math.sin(a) * r * 0.32, A = 255 * Math.min(1, P.locks * 1.4);
+    g.rect(x - 3, y - 2, 7, 5, { em: "#ffd25c" + hex2(A), air: true }); g.px(x, y, { em: "#3a1e10" + hex2(A), air: true });
+    for (const dx of [-2, 2]) { g.px(x + dx, y - 3, { em: "#ff4a6a" + hex2(A), air: true }); g.px(x + dx, y - 4, { em: "#ff4a6a" + hex2(A), air: true }); }
+    g.px(x - 1, y - 5, { em: "#ff4a6a" + hex2(A), air: true }); g.px(x + 1, y - 5, { em: "#ff4a6a" + hex2(A), air: true }); g.px(x, y - 5, { em: "#ff4a6a" + hex2(A), air: true });
+  }
+  if (P.rush > 0) for (let k = 0; k < 10; k++) {
+    const x0 = -36 - rnd(k * 3 + P.seed) * 30, y0 = -100 + k * 9 + rnd(k + P.seed * 5) * 4, len = 14 + rnd(k * 7 + P.seed) * 22;
+    for (let i = 0; i < len; i++) g.px(x0 - i, y0, { em: (k % 3 ? "#ff8a9a" : "#ffffff") + hex2(140 * (1 - i / len)), air: true });
+  }
+  if (P.coat > 0 && P.coat < 1) {
+    // the jacket being thrown away behind him
+    const x = -30 - P.coat * 40, y = -90 - P.coat * 20;
+    g.begin(0.5); g.slab([[x - 12, y - 8], [x + 10, y - 10], [x + 14, y + 12], [x - 10, y + 16]], SUIT, 2);
+  }
+  if (P.dust > 0) for (let k = 0; k < 18; k++) {
+    const side = k % 2 ? 1 : -1, d = 14 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 30, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.6 * P.dust;
+    g.disc(side * d, 4 - hgt, r0, { em: (k % 3 ? "#8a7a68" : "#c8b8a0") + hex2(Math.min(150, 130 * P.dust + 40)), air: true });
+  }
+  return g.render("#ff8aa0", 0.2);
+}
+
+export const LANDLORD: Figure = { base: BASE, anims: ANIMS, paint, fx, scheme: "moves", rage: { coat: 1 } };

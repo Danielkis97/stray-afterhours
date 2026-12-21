@@ -256,4 +256,74 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const SCRAPJAW: Figure = { base: BASE, anims: ANIMS, paint, scheme: "moves", rage: { open: 1 } };
+// What he throws and puts into the air, over the rendered figure: boot flames, rockets, sparks off the saw, the
+// thrown blade, the headlight beam, molten bolts, steam and dust.
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH);
+  g.ox = FCX - 4; g.oy = FGY - 2;
+  const STEEL = g.mat(["#121520", "#1e2230", "#2e3446", "#444c62", "#626c84", "#8a94ac", "#c4ccdc"], 1);
+  const CHROME = g.mat(["#1a1e2a", "#343a4c", "#58607a", "#8890aa", "#b4bcd2", "#dce2ee", "#ffffff"], 3);
+  const RUST = g.mat(["#1a0c08", "#2e160c", "#4a2412", "#683418", "#884822", "#a86434", "#c88c5a"]);
+  const heat = Math.max(P.heat, rage ? 0.6 : 0);
+  const HIP = [-2, -46 + P.bob], ct = Math.cos(P.lean), st = Math.sin(P.lean);
+  const F = (x: number, y: number) => { const dx = x, dy = (y + 46) * (1 - P.sq * 0.08); return [HIP[0] + dx * ct - dy * st, HIP[1] + dx * st + dy * ct]; };
+  // boot flames
+  if (P.thrust > 0) for (const fx0 of [P.rx, P.lx]) {
+    const t = P.thrust, fy = -6 - (fx0 === P.lx ? P.ly : P.ry) + (P.bob < -6 ? P.bob + 6 : 0), n = 6 + t * 16;
+    for (let j = 0; j < n; j++) { const w = Math.round((1 - j / n) * (2 + t * 2.5)); for (let q = -w; q <= w; q++) g.px(fx0 + 2 + q + Math.sin(P.seed * 2 + j) * 0.8, fy + 8 + j, { em: (Math.abs(q) < w * 0.4 ? "#fff6c8" : j > 8 ? "#ff5a1a" : "#ffb03a") + hex2(255 * (1 - j / n)), air: true }); }
+    g.lights.push({ x: fx0 + 2, y: fy + 12, z: 10, c: "#ff8a3a", p: 0.5 * t, r: 50 });
+  }
+  // rockets leaving the drum in a fan, each on a smoke trail
+  if (P.fire > 0) { const pa = -P.pod * 0.9, pv = (x: number, y: number) => { const c = Math.cos(pa), s = Math.sin(pa), dx = x + 24, dy = y + 104; return F(-24 + dx * c - dy * s, -104 + dx * s + dy * c); };
+    for (let k = 0; k < 6; k++) {
+      const m = pv(-42 + (k % 4) * 8, -114), d = (1 - P.fire) * 70 + 10 + k * 6, a = -Math.PI / 2 + (k - 2.5) * 0.18, x = m[0] + Math.cos(a) * d, y = m[1] + Math.sin(a) * d;
+      g.limb(x, y, x - Math.cos(a) * 6, y - Math.sin(a) * 6, 1.6, 1.6, STEEL); g.px(x + Math.cos(a), y + Math.sin(a), { em: "#ff3a3a" });
+      for (let j = 0; j < d * 0.8; j += 1) { const tx = x - Math.cos(a) * (8 + j), ty = y - Math.sin(a) * (8 + j); g.px(tx + Math.sin(j * 0.5 + k) * (j / 12), ty, { em: (j < 4 ? "#ffd25c" : "#c8c0b8") + hex2(Math.max(0, 200 - j * 4)), air: true }); }
+    } }
+  // sparks off the screaming saw
+  if (P.saw > 0.5 && P.spin > 3) { const s = F(10, -94), [ex, ey] = bend(s[0], s[1], P.sx, P.sy + P.bob, 24, 24, -1), hx = P.sx, hy = P.sy + P.bob, l = Math.hypot(hx - ex, hy - ey) || 1, sc = [hx + ((hx - ex) / l) * 8, hy + ((hy - ey) / l) * 8];
+    for (let k = 0; k < 10; k++) { const a = P.seed + k * 0.5 - 0.6, d = 17 + rnd(k + P.seed) * 14; g.rect(sc[0] + Math.cos(a) * d, sc[1] + Math.sin(a) * d, k % 3 ? 1 : 2, 1, { em: k % 2 ? "#fff0a0" : "#ffb03a", air: true }); } }
+  // the thrown blade
+  if (P.fly > 0) {
+    const x = 60 + P.fly * 50, y = -70 + Math.sin(P.fly * Math.PI) * -14;
+    g.begin(11); g.blob(x, y, 13, 13, CHROME, 0, 0.35);
+    for (let k = 0; k < 16; k++) { const a = P.seed * 1.3 + (k / 16) * Math.PI * 2; g.line(x + Math.cos(a) * 13, y + Math.sin(a) * 13, x + Math.cos(a + 0.2) * 16, y + Math.sin(a + 0.2) * 16, { mat: CHROME, make: true }); }
+    g.disc(x, y, 3, { mat: RUST, own: true });
+    for (let j = 0; j < 3; j++) for (let k = 0; k < 18; k++) { const a = -Math.PI * 0.2 - k * 0.12, r = 18 + j * 2; g.px(x + Math.cos(a + Math.PI) * r * 0.9 - k * 1.2, y + Math.sin(a) * r * 0.5, { em: "#e8ecff" + hex2(120 - k * 6), air: true }); }
+  }
+  // the headlights: where they are on the car-front head
+  const HX = 27, HY = -100, ch = Math.cos(P.hp), sh = Math.sin(P.hp);
+  const Hd = (x: number, y: number) => { x = HX + (x - HX) * 1.3; y = HY + (y - HY) * 1.3; const dx = x - 14, dy = y - (-100); return F(14 + dx * ch - dy * sh, -100 + dx * sh + dy * ch); };
+  const eyes = [Hd(HX + 10, HY - 4), Hd(HX - 1, HY - 5)];
+  for (const e of eyes) g.lights.push({ x: e[0], y: e[1], z: 20, c: P.laser > 0 || rage ? "#ff3a3a" : "#ffe08a", p: 0.35 + P.laser * 0.6, r: 34 });
+  { const c = F(4, -74), open = Math.max(P.open, rage ? 1 : 0); g.lights.push({ x: c[0], y: c[1], z: 24, c: rage ? "#ffd25c" : "#ff7a2a", p: (open >= 1 ? 0.7 : 0.25) + heat * 0.5, r: 60 + heat * 30 }); }
+  // ---- what he puts into the air.
+  if (P.laser > 0.5) {
+    // the beam from the headlights, raking across the street
+    for (const [k, e] of eyes.entries()) {
+      const a = 0.35 + P.la, len = 140;
+      for (let j = 6; j < len; j++) { const x = e[0] + Math.cos(a) * j, y = e[1] + Math.sin(a) * j * 0.9; for (let w = -1; w <= 1; w++) g.px(x, y + w, { em: (w === 0 ? "#fff0f0" : "#ff3a3a") + hex2(k ? 160 : 255), air: true }); }
+      const end = [e[0] + Math.cos(a) * len, e[1] + Math.sin(a) * len * 0.9];
+      for (let s = 0; s < 6; s++) g.px(end[0] + (rnd(s + P.seed) - 0.5) * 12, end[1] + (rnd(s * 3 + P.seed) - 0.5) * 8, { em: "#ffd25c", air: true });
+    }
+  } else if (P.laser > 0) for (const e of eyes) for (let k = 0; k < 6; k++) { const a = P.seed + k; g.px(e[0] + Math.cos(a) * 6 * (1 - P.laser), e[1] + Math.sin(a) * 6 * (1 - P.laser), { em: "#ff8a8a", air: true }); }
+  if (P.vent > 0) for (let k = 0; k < 16; k++) {
+    // Meltdown: molten bolts flung out of the core in every direction
+    const c = F(4, -74), a = (k / 16) * Math.PI * 2 + P.seed * 0.1, d = 16 + (1 - P.vent) * 70;
+    const x = c[0] + Math.cos(a) * d, y = c[1] + Math.sin(a) * d * 0.8;
+    g.disc(x, y, 2.2, { em: "#ffd25c" + hex2(255 * P.vent + 60), air: true }); for (let j = 1; j < 8; j++) g.px(x - Math.cos(a) * j, y - Math.sin(a) * j * 0.8, { em: "#ff5a1a" + hex2(200 * P.vent * (1 - j / 8)), air: true });
+  }
+  if (P.steam > 0 || heat > 0.5) for (let k = 0; k < 10; k++) {
+    // steam out of the stacks and the joints
+    const s = Math.max(P.steam, heat > 0.5 ? 0.4 : 0), base = k < 6 ? F(-30 - (k % 2) * 8, -126 + (k % 2) * 6) : F(-24 + (k - 6) * 18, -60);
+    const up = ((P.seed * 5 + k * 7) % 20), x = base[0] + Math.sin(k + P.seed) * 4, y = base[1] - up;
+    g.disc(x, y, 2 + up * 0.15, { em: "#d8d4e0" + hex2(140 * s * (1 - up / 22)), air: true });
+  }
+  if (P.dust > 0) for (let k = 0; k < 22; k++) {
+    const side = k % 2 ? 1 : -1, d = 18 + (1 - P.dust) * 40 + rnd(k + P.seed * 3) * 36, hgt = rnd(k * 5 + P.seed) * 16 * P.dust + 1, r0 = 1 + rnd(k * 9) * 3 * P.dust;
+    g.disc(side * d + 6, 4 - hgt, r0, { em: (k % 3 ? "#8a7a68" : "#c8b8a0") + hex2(Math.min(150, 130 * P.dust + 40)), air: true });
+  }
+  return g.render("#ffb04a", 0.2);
+}
+
+export const SCRAPJAW: Figure = { base: BASE, anims: ANIMS, paint, fx, scheme: "moves", rage: { open: 1 } };

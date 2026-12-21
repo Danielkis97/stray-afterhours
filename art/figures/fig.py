@@ -125,6 +125,22 @@ def front(o):
     return at
 
 
+def at(x, y, d=0):
+    """The place that shows at (x, y) in the picture, d behind the middle plane (negative: towards the viewer)."""
+    return V((x, d, (-y - d * math.sin(EL)) / math.cos(EL)))
+
+
+def show(v): return -(v.z * math.cos(EL) + v.y * math.sin(EL))     # and back: where a point shows
+
+
+def skin(o):
+    """Like front, but for places in the picture: depth of the skin that shows at (x, y)."""
+    b = BVHTree.FromPolygons([v.co for v in o.data.vertices], [list(f.vertices) for f in o.data.polygons]); ray = V((0, math.cos(EL), -math.sin(EL)))
+    def f(x, y, lift=0):
+        h = b.ray_cast(at(x, y, 0) - ray * 300, ray)[0]; return (h.y if h else 0) - lift
+    return f
+
+
 def mark(p, stamp, dx=0, dy=0): MARKS.append((V(p), stamp, dx, dy))
 
 
