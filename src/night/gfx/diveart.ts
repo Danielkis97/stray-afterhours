@@ -5,8 +5,9 @@ import { mix, Pix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText, textWidth } from "./font";
 import { pickupSprite } from "./fx";
-import { flame } from "./vfx";
-import { REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
+import { blaze, flame } from "./vfx";
+import { dressed } from "./divedress";
+import { FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
 import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
 import type { Run } from "../game/run";
@@ -90,6 +91,8 @@ const ICON: Record<string, [string, (p: Pix) => void]> = {
   flood: ["#4ad8e8", (p) => { p.poly([[7, 0], [12, 9], [7, 14], [2, 9]], "#3ab0e0"); p.disc(7, 9, 4, "#3ab0e0"); p.disc(6, 9, 2, "#b0f4ff"); }],
   nest: ["#ffb84a", (p) => { p.ellipse(4, 9, 3, 4, "#e8b85a"); p.ellipse(10, 9, 3, 4, "#e8b85a"); p.ellipse(7, 5, 3, 4, "#ffdc8a"); p.set(6, 4, "#fff8e0"); p.set(7, 7, "#8a2a1a"); p.set(4, 10, "#8a2a1a"); p.set(10, 10, "#8a2a1a"); }],
   vault: ["#ffd25c", (p) => { p.disc(7, 5, 4, "#c8ccd8"); p.disc(7, 5, 2, "#1a1626"); p.rect(2, 6, 10, 8, "#ffd25c"); p.rect(6, 8, 2, 4, "#5a3a10"); p.hline(2, 6, 10, "#fff4c0"); }],
+  altar: ["#c39bff", (p) => { p.rect(2, 11, 10, 3, "#8a84a0"); p.rect(3, 10, 8, 1, "#c8c2dc"); p.disc(7, 6, 4, "#8a84a0"); p.poly([[3, 1], [6, 4], [3, 6]], "#8a84a0"); p.poly([[11, 1], [8, 4], [11, 6]], "#8a84a0"); p.rect(4, 5, 2, 2, "#5affc8"); p.rect(8, 5, 2, 2, "#5affc8"); p.set(7, 8, "#3a3450"); }],
+  dark: ["#8f9ad8", (p) => { p.disc(7, 7, 6, "#1c2248"); p.disc(7, 7, 5, "#0a0c1e"); p.rect(3, 6, 3, 2, "#ffe05a"); p.rect(8, 6, 3, 2, "#ffe05a"); p.set(4, 6, "#ffffff"); p.set(9, 6, "#ffffff"); p.set(5, 7, "#c8601a"); p.set(8, 7, "#c8601a"); }],
   boss: ["#ff3a5a", (p) => { p.poly([[1, 4], [4, 7], [7, 1], [10, 7], [13, 4], [12, 12], [2, 12]], "#ffd25c"); p.rect(2, 11, 10, 2, "#c8801a"); p.disc(7, 9, 1, "#ff3a5a"); p.set(1, 3, "#ffffff"); p.set(7, 0, "#ffffff"); p.set(13, 3, "#ffffff"); }],
 };
 const REW_COL: Record<Reward, string> = { none: "#c8c4b8", skill: "#5ad8ff", arcana: "#c39bff", gear: "#ffb84a", pearl: "#a8f0e0", caps: "#ffd25c", heal: "#ff8a9a" };
@@ -175,6 +178,16 @@ export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: numb
   };
   if (dive.state === "fight" && dive.cur.channel) for (const v of dive.cur.valves) if (dive.valveCd <= 0 && !dive.surge) ring(v.x, v.y, 15, "#ff8a5a", Math.hypot(run.px - v.x, (run.py - v.y) * 1.3) < 15 ? dive.valveHold / 0.45 : 0);
   for (const o of dive.offers) if (!o.sold) ring(o.x, o.y, 17, run.caps >= o.cost ? "#ffd25c" : "#6a6070", o.hold / 0.8);
+  for (const f of dive.fires) if (!f.lit && dive.state === "fight") ring(f.x, f.y, 24, "#ffb03a", f.hold / FIRE_HOLD);
+  for (const f of dive.fires) if (f.lit) { c.globalAlpha = 0.35; c.strokeStyle = "#ff8a3a"; c.beginPath(); c.ellipse(X(f.x), Y(f.y), 56 + Math.sin(t * 5) * 1.5, 43 + Math.sin(t * 5), 0, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; }
+  // The idol's bargains: a rune circle for each, its gift burning above it.
+  for (const s of dive.stones) {
+    const x = X(s.x), y = Y(s.y), k = s.hold / PACT_HOLD;
+    c.fillStyle = "#17132a"; for (let j = -15; j <= 15; j++) { const q = Math.round(Math.sqrt(225 - j * j) * 1.32); c.fillRect(x - q, y + j, q * 2, 1); }
+    c.fillStyle = mix(s.pact.color, "#17132a", 0.72); for (let j = -12; j <= 12; j++) { const q = Math.round(Math.sqrt(144 - j * j) * 1.32); c.fillRect(x - q, y + j, q * 2, 1); }
+    c.fillStyle = s.pact.color; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + t * (0.25 + k * 3); c.fillRect(x + Math.round(Math.cos(a) * 17.5) - 1, y + Math.round(Math.sin(a) * 13) - 1, i % 3 ? 2 : 3, i % 3 ? 2 : 3); }
+    ring(s.x, s.y, 21, s.pact.color, k);
+  }
   if (dive.shaft) {
     const s = dive.shaft, k = s.k, x = X(s.x), y = Y(s.y), R = Math.round(26 * k);
     for (let j = -R; j <= R; j++) {
@@ -210,9 +223,9 @@ export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run:
     list(v.y, () => { c.globalAlpha = ready || r !== dive.cur ? 1 : 0.75; c.drawImage(s.img, X(v.x) - s.ax, Y(v.y) - s.ay); c.globalAlpha = 1; });
   }
   const camp = dive.rooms[0], fx = (camp.x + camp.w / 2) * TILE - 44, fy = (camp.y + camp.h * 0.5) * TILE + 6;
-  if (on(fx, fy, 50)) list(fy, () => {
+  if (!dressed() && on(fx, fy, 50)) list(fy, () => {
     for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; c.fillStyle = "#3a3644"; c.fillRect(X(fx) + Math.round(Math.cos(a) * 11) - 2, Y(fy) + Math.round(Math.sin(a) * 5) - 2, 5, 4); c.fillStyle = "#6a6478"; c.fillRect(X(fx) + Math.round(Math.cos(a) * 11) - 2, Y(fy) + Math.round(Math.sin(a) * 5) - 2, 5, 1); }
-    for (const [dx, k] of [[-4, 0], [4, 1], [0, 2]]) { const f = flame(Math.floor(t * 11 + k * 1.7)); c.drawImage(f, X(fx) + dx - (k === 2 ? 10 : 7), Y(fy) - (k === 2 ? 30 : 21), k === 2 ? 20 : 14, k === 2 ? 32 : 22); }
+    for (const [dx, k] of [[0, 2], [-5, 0], [5, 1]]) { const n = Math.floor(t * 12 + k * 5), f = k === 2 ? blaze(n) : flame(n); c.drawImage(f, X(fx) + dx - (f.width >> 1), Y(fy) - f.height + 3); }
   });
   for (const o of dive.offers) if (on(o.x, o.y, 50)) {
     const s = stall(), img = o.kind === "soup" ? soup().img : o.kind === "chest" ? pickupSprite("chest") : icon("reroll"), y = o.y - 16;
@@ -233,19 +246,32 @@ export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
     if (!g.exit || g.from !== dive.cur.id || !g.open) continue;
     const r = dive.rooms[g.to], x = gx(g), y = (g.y + 1) * TILE - 66 + Math.sin(t * 2.4 + g.x) * 2;
     if (!on(x, y, 60)) continue;
-    const d = danger(r), rew = r.reward !== "none" && r.kind !== "vault" ? r.reward : null, main = r.kind === "boss" ? ICON.boss[0] : rew ? REW_COL[rew] : "#ffd25c";
+    const d = danger(r), rew = r.reward !== "none" && r.kind !== "vault" ? r.reward : null, main = r.kind === "boss" || r.kind === "altar" ? ICON[r.kind][0] : rew ? REW_COL[rew] : "#ffd25c";
     const w = d && rew ? 46 : 26, px = X(x) - (w >> 1), py = Y(y) - 12, img = icon(rew ?? r.kind);
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.22 + 0.08 * Math.sin(t * 4); c.fillStyle = main; for (let i = 1; i < 4; i++) c.fillRect(px - i * 2, py - i * 2, w + i * 4, 24 + i * 4); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     c.drawImage(plate(w, main), px, py);
     c.drawImage(img, px + 13 - (img.width >> 1), py + 12 - (img.height >> 1));
     if (d && rew) { const k = icon(d); c.fillStyle = mix(main, "#0c0a1c", 0.45); c.fillRect(px + 25, py + 4, 1, 16); c.drawImage(k, px + 35 - (k.width >> 1), py + 12 - (k.height >> 1)); }
-    if (Math.hypot(run.px - x, run.py - (g.y + 1) * TILE) < 110) { label(r.kind === "boss" ? "THE BOSS" : r.kind === "vault" ? "THE VAULT" : REWARD_NAME[r.reward].toUpperCase(), x, y + 15, main); if (d && rew) label(ROOM_NAME[r.kind], x, y + 24, ICON[d][0]); }
+    if (Math.hypot(run.px - x, run.py - (g.y + 1) * TILE) < 110) { label(r.kind === "boss" ? "THE BOSS" : r.kind === "vault" || r.kind === "altar" ? ROOM_NAME[r.kind] : REWARD_NAME[r.reward].toUpperCase(), x, y + 15, main); if (d && rew) label(ROOM_NAME[r.kind], x, y + 24, ICON[d][0]); }
   }
   for (const o of dive.offers) if (!o.sold && on(o.x, o.y, 40)) {
     label(`${o.cost}`, o.x, o.y - 24, run.caps >= o.cost ? "#ffd25c" : "#ff6a6a");
     if (Math.hypot(run.px - o.x, run.py - o.y) < 46) label(o.label.toUpperCase(), o.x, o.y - 60, "#ffffff");
   }
   if (run.exfil && on(run.exfil.x, run.exfil.y, 60)) label("LIFT UP: KEEP EVERYTHING", run.exfil.x, run.exfil.y - 96, "#5af0a0");
+  for (const s of dive.stones) if (on(s.x, s.y, 80)) {
+    const near = Math.hypot(run.px - s.x, run.py - s.y) < 40, y = s.y + 22, x = X(s.x), k = s.hold / PACT_HOLD;
+    // A flame in the colour of the bargain, and what it says.
+    c.globalCompositeOperation = "lighter"; for (let i = 0; i < 9; i++) { const q = (t * 0.9 + i * 0.111) % 1, w = Math.round((1 - q) * (5 + k * 4)); c.globalAlpha = (1 - q) * 0.75; c.fillStyle = i % 3 ? s.pact.color : "#ffffff"; c.fillRect(x - (w >> 1) + Math.round(Math.sin(i * 2.1 + t * 5) * 2), Y(s.y) - 2 - Math.round(q * (20 + k * 16)), w, 3); }
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    label(s.pact.name.toUpperCase(), s.x, y, near ? "#ffffff" : s.pact.color); label(s.pact.give.toUpperCase(), s.x, y + 10, "#8cf07a"); label(s.pact.take.toUpperCase(), s.x, y + 20, "#ff7a6a");
+  }
+  // Pitch black: all that shows of them is their eyes.
+  if (dive.gloom > 0.05) for (const e of run.enemies) {
+    if (e.dead || e.spawn > 0 || e.def.structure || !on(e.x, e.y, 10) || (e.life * 0.7 + e.id * 0.37) % 1 < 0.05) continue;
+    const s = Math.max(1, Math.round(e.r / 7)), y = Y(e.y) - Math.round(e.r * 1.7), x = X(e.x) + (e.face >= 0 ? 1 : -1) * Math.round(e.r * 0.3);
+    c.globalAlpha = Math.min(1, dive.gloom * 1.4); c.fillStyle = e.elite ? "#ff5a3a" : "#ffe05a"; c.fillRect(x - s - 1, y, s, s); c.fillRect(x + 1, y, s, s); c.globalAlpha = 1;
+  }
   if (dive.shaft && dive.shaft.k > 0.9) label(`DOWN TO FLOOR ${dive.floor + 2}`, dive.shaft.x, dive.shaft.y - 44, "#8affc8");
 }
 
@@ -258,6 +284,8 @@ export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
     if (q.open) lights.push({ x: (q.x + q.w / 2) * TILE, y: (q.y + 1) * TILE, r: 96, color: q.loot === "spring" ? "#7affc8" : q.loot === "pearls" ? "#a8e8ff" : "#ffc86a", a: q.k });
     else lights.push({ x: (q.gx + 0.5 - q.side) * TILE, y: (q.gy + 1.5) * TILE, r: 34, color: "#ffd890", a: 0.5 + Math.sin(t * 2.2 + q.gy) * 0.15 });
   }
+  for (const f of dive.fires) lights.push(f.lit ? { x: f.x, y: f.y - 26, r: 150 + Math.sin(t * 11 + f.x) * 7, color: "#ff9a4a", a: 1 } : { x: f.x, y: f.y - 18, r: 34 + (f.hold / FIRE_HOLD) * 60, color: "#ff6a2a", a: 0.55 + Math.sin(t * 2 + f.x) * 0.12 });
+  for (const q of dive.stones) lights.push({ x: q.x, y: q.y - 8, r: 58 + (q.hold / PACT_HOLD) * 50, color: q.pact.color, a: 0.9 });
   const s = dive.surge;
   if (s) { const n = 7; for (let i = 0; i < n; i++) lights.push({ x: s.x + (s.dx ? (i + 0.5) / n : 0.5) * s.w, y: s.y + (s.dy ? (i + 0.5) / n : 0.5) * s.h, r: 90, color: "#4ae0ff", a: s.t < 0 ? 0.35 + 0.25 * Math.sin(t * 16) : 0.75 }); }
   if (dive.cur.channel && dive.state === "fight" && dive.valveCd <= 0) for (const v of dive.cur.valves) lights.push({ x: v.x, y: v.y - 16, r: 40, color: "#ff7a4a", a: 0.7 });
@@ -267,6 +295,6 @@ export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
 /** One picture for a room on the floor plan: its reward, or what it is when that matters more. */
 export function signIcon(r: Room): HTMLCanvasElement | null {
   if (r.kind === "camp") return flame(0);
-  if (r.kind === "boss" || r.kind === "vault") return icon(r.kind);
+  if (r.kind === "boss" || r.kind === "vault" || r.kind === "altar") return icon(r.kind);
   return r.reward === "none" ? null : icon(r.reward);
 }

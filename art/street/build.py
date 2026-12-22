@@ -12,7 +12,8 @@ import kit, models
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 fast = '--fast' in args; want = [a for a in args if not a.startswith('--')]
 CACHE = os.path.join(HERE, 'cache'); os.makedirs(CACHE, exist_ok=True)
-kit.setup()
+s = kit.setup()
+if os.environ.get('FIG_CPU'): s.cycles.device = 'CPU'   # beside a game the graphics card stays free
 for name, (fn, variants, w, h, ax, ay) in models.PROPS.items():
     if want and name not in want: continue
     for v in variants:

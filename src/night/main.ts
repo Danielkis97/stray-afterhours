@@ -993,6 +993,7 @@ function drawMinimap() {
 
 const ROOM_HINT: Partial<Record<Room["kind"], string>> = {
   flood: "THE CHANNEL FLOODS · STEP ON A VALVE TO FLOOD IT YOURSELF", nest: "BREAK THE NESTS OR IT NEVER ENDS", elite: "FEW OF THEM, ALL OF THEM HARD", vault: "THAT CHEST IS ALL YOURS",
+  altar: "IT GIVES. IT TAKES. ONE BARGAIN, OR WALK ON", dark: "FOUR COLD BRAZIERS · STAND BY THEM TO LIGHT THEM",
 };
 // The floor as a plan: rooms as tiles from the camp down to the boss, the way taken in gold, the doors open now blinking.
 function drawFloorPlan(c: CanvasRenderingContext2D, d: Dive, r: Run, t: number) {
@@ -1199,7 +1200,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", brazier: "Braziers" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";

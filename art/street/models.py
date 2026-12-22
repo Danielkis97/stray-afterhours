@@ -302,3 +302,5 @@ PROPS = {
     'neon': (neon, range(4), 40, 56, 17, 51),
     'billboard': (billboard, range(4), 54, 60, 24, 54),
 }
+import depths  # noqa: E402  the rooms below the city
+PROPS.update(depths.PROPS)

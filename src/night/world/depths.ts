@@ -4,7 +4,7 @@
 import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type CityMap, type Light, type Prop, type PropKind } from "./map";
 
-export type RoomKind = "camp" | "fight" | "elite" | "flood" | "nest" | "vault" | "boss";
+export type RoomKind = "camp" | "fight" | "elite" | "flood" | "nest" | "vault" | "altar" | "dark" | "boss";
 export type Reward = "none" | "skill" | "arcana" | "gear" | "pearl" | "caps" | "heal";
 /** Tiles. `from` is the room above it, `to` the one below; `exit` gates hang at the bottom of `from`, the others at the top of `to`. */
 export type Gate = { x: number; y: number; w: number; h: number; from: number; to: number; exit: boolean };
@@ -14,6 +14,7 @@ export type Room = {
   x: number; y: number; w: number; h: number; // walkable floor, in tiles
   kind: RoomKind; reward: Reward; next: number[];
   channel?: Channel; valves: { x: number; y: number }[]; // valves in pixels
+  fires?: { x: number; y: number }[]; // a dark room's four cold braziers, in pixels
 };
 /** A walled-off cell beside a room: `x,y,w,h` its floor, the cracked piece of wall is one tile thick at `gx`, three tall from `gy`. */
 export type Secret = { room: number; side: 1 | -1; x: number; y: number; w: number; h: number; gx: number; gy: number; loot: "stash" | "pearls" | "spring" };
@@ -36,18 +37,19 @@ export function generateDepths(seed: number, floor = 0): CityMap {
 
   // ---- the rooms
   const rooms: Room[] = [], grid: Room[][] = [];
-  let vault = false;
+  let vault = false, altar = false;
   for (let row = 0; row < ROWS; row++) {
     const line: Room[] = [], used = new Set<Reward>();
     for (const col of COLS[row]) {
       const boss = row === ROWS - 1, camp = row === 0;
       const w = boss ? 40 : camp ? 24 : rng.between(13, 17) * 2, h = boss ? 30 : camp ? 14 : rng.between(17, 22);
       const cx = ORG + col * CELL_W + CELL_W / 2, cy = ORG + row * CELL_H + CELL_H / 2 - (boss ? -1 : 0);
-      let kind: RoomKind = boss ? "boss" : camp ? "camp" : rng.weighted<RoomKind>([["fight", 4], ["flood", 2.2], ["elite", row > 1 ? 2 : 0], ["nest", row > 1 ? 2 : 0], ["vault", row > 1 && !vault ? 1.1 : 0]]);
+      let kind: RoomKind = boss ? "boss" : camp ? "camp" : rng.weighted<RoomKind>([["fight", 4], ["flood", 2.2], ["elite", row > 1 ? 2 : 0], ["nest", row > 1 ? 2 : 0], ["vault", row > 1 && !vault ? 1.1 : 0], ["dark", 1.7], ["altar", row > 1 && !altar ? 1.2 : 0]]);
       if (kind === "vault") vault = true;
+      if (kind === "altar") altar = true;
       // Two doors side by side should promise different things.
       let reward: Reward = "none";
-      if (!boss && !camp && kind !== "vault") {
+      if (!boss && !camp && kind !== "vault" && kind !== "altar") {
         const pool = ([["skill", 3], ["gear", 2.4], ["pearl", 2], ["caps", 1.6], ["heal", 1.8], ["arcana", row > 1 ? 1 : 0]] as [Reward, number][]).filter(([r]) => !used.has(r));
         reward = rng.weighted(pool); used.add(reward);
       }
@@ -61,7 +63,7 @@ export function generateDepths(seed: number, floor = 0): CityMap {
   // ---- floors, with their corners cut, then what stands in them
   for (const r of rooms) {
     fill(r.x, r.y, r.w, r.h, T.Tunnel);
-    const tiled = r.kind === "camp" || r.kind === "boss" || r.kind === "vault" || rng.chance(0.55);
+    const tiled = r.kind === "camp" || r.kind === "boss" || r.kind === "vault" || r.kind === "altar" || rng.chance(0.55);
     if (tiled) fill(r.x + 2, r.y + 2, r.w - 4, r.h - 4, T.Chamber);
     const cut = r.kind === "camp" ? 2 : rng.between(2, 4);
     for (let j = 0; j < cut; j++) for (let i = 0; i < cut - j; i++) for (const [x, y] of [[r.x + i, r.y + j], [r.x + r.w - 1 - i, r.y + j], [r.x + i, r.y + r.h - 1 - j], [r.x + r.w - 1 - i, r.y + r.h - 1 - j]]) set(x, y, T.Rock);
@@ -82,7 +84,10 @@ export function generateDepths(seed: number, floor = 0): CityMap {
         r.channel = { x, y: r.y, w: 3, h: r.h, dx: 0, dy: dir };
         r.valves = [{ x: (x - 3) * TILE + 8, y: cy * TILE }, { x: (x + 6) * TILE, y: (cy + 1) * TILE }];
       }
-    } else if (r.kind !== "camp" && r.kind !== "boss" && r.kind !== "vault") {
+    } else if (r.kind === "dark") {
+      r.fires = [[5.5, 4.5], [r.w - 5.5, 4.5], [5.5, r.h - 4.5], [r.w - 5.5, r.h - 4.5]].map(([x, y]) => ({ x: (r.x + x) * TILE, y: (r.y + y) * TILE }));
+      for (const x of [cx - 5, cx + 3]) fill(Math.round(x), cy - 1, 2, 3, T.Rock);
+    } else if (r.kind !== "camp" && r.kind !== "boss" && r.kind !== "vault" && r.kind !== "altar") {
       // Pillars hold the vault up and break the lines of fire. Never in front of a door.
       const px = rng.between(5, 7), py = rng.between(4, 5), form = rng.int(3);
       const spots = form === 0 ? [[r.x + px, r.y + py], [r.x + r.w - px - 2, r.y + py], [r.x + px, r.y + r.h - py - 3], [r.x + r.w - px - 2, r.y + r.h - py - 3]]

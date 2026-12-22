@@ -36,7 +36,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.39.0";
+export const CONTENT_VERSION = "ns-0.40.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -48,7 +48,7 @@ export type RunResult = {
   locked?: SkillId[];
   // Night Orders: arcana the run started with (the weekly run); a replay needs them too.
   orders?: ArcanaId[];
-  // Street Cred talents in use (since ns-0.39.0).
+  // Street Cred talents in use (since ns-0.40.0).
   talents?: TalentId[];
   // The place the run is in (since ns-0.37.0); the city when missing.
   stage?: StageId;

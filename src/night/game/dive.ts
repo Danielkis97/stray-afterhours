@@ -11,11 +11,26 @@ import type { Enemy, Pickup } from "./types";
 // Who guards which floor. Their health follows the city's boss ladder by place, not by name, so the curve is the same.
 export const DEPTHS_BOSSES: EnemyKind[] = ["gatorking", "ratking", "mothmother", "scrapjaw", "madamenine", "dogcatcher", "fatcat", "silverback", "pigeonqueen", "landlord"];
 export const ROOMS_PER_FLOOR = 5;
-export const ROOM_NAME: Record<Room["kind"], string> = { camp: "CAMP", fight: "AMBUSH", elite: "THE DEN", flood: "OVERFLOW", nest: "NESTS", vault: "THE VAULT", boss: "BOSS HALL" };
+export const ROOM_NAME: Record<Room["kind"], string> = { camp: "CAMP", fight: "AMBUSH", elite: "THE DEN", flood: "OVERFLOW", nest: "NESTS", vault: "THE VAULT", altar: "THE IDOL", dark: "BLACKOUT", boss: "BOSS HALL" };
 export const REWARD_NAME: Record<Reward, string> = { none: "", skill: "Level up", arcana: "Arcana", gear: "Gear", pearl: "Sewer Pearls", caps: "Caps", heal: "Healing" };
 
 export type Surge = { x: number; y: number; w: number; h: number; dx: number; dy: number; t: number; tick: number; hitPlayer: boolean }; // pixels; t < 0 is the warning
 export type Offer = { kind: "soup" | "chest" | "reroll"; label: string; cost: number; x: number; y: number; hold: number; sold: boolean };
+/** A bargain with the stone cat: something for the whole run, paid for the whole run. One per idol. */
+export type Pact = { id: string; name: string; give: string; take: string; color: string; hp?: number; apply: (r: Run, d: Dive) => void };
+export const PACTS: Pact[] = [
+  { id: "fangs", name: "Blood Fangs", give: "+30% damage", take: "-25 max health", color: "#ff5a5a", hp: 25, apply: (r) => { r.bless.damage += 0.3; r.bless.hp -= 25; } },
+  { id: "paws", name: "Too Many Paws", give: "+1 projectile", take: "skills recharge 12% slower", color: "#ffb84a", apply: (r) => { r.bless.multi += 1; r.bless.haste -= 0.12; } },
+  { id: "eyes", name: "Hollow Eyes", give: "+35% area", take: "-3 armor", color: "#5ad8ff", apply: (r) => { r.bless.area += 0.35; r.bless.armor -= 3; } },
+  { id: "bones", name: "Feather Bones", give: "+20% speed", take: "-20 max health", color: "#a8f0e0", hp: 20, apply: (r) => { r.bless.speed += 0.2; r.bless.hp -= 20; } },
+  { id: "stomach", name: "Stone Stomach", give: "+60 max health", take: "-10% speed", color: "#7ee08a", apply: (r) => { r.bless.hp += 60; r.bless.speed -= 0.1; r.recompute(); r.heal(60); } },
+  { id: "hunger", name: "The Hunger", give: "2 level-ups", take: "-20 max health", color: "#c39bff", hp: 20, apply: (r) => { r.bless.hp -= 20; for (const t of [0.6, 1.2]) r.later(t, () => r.gainXp((r.needed() * 1.02) / r.stats.xp)); } },
+  { id: "hoard", name: "Cursed Hoard", give: "an epic chest", take: "-10% damage", color: "#ffd25c", apply: (r, d) => { r.bless.damage -= 0.1; d.gift("epic"); } },
+  { id: "pearls", name: "Drowned Gold", give: "Sewer Pearls", take: "half your health, now", color: "#e8f4ff", apply: (r, d) => { r.hp = Math.max(1, r.hp * 0.5); d.gift("pearls"); } },
+];
+export type Stone = { pact: Pact; x: number; y: number; hold: number };
+export type Fire = { x: number; y: number; lit: boolean; hold: number; tick: number };
+export const PACT_HOLD = 1.1, FIRE_HOLD = 0.55;
 export const SURGE_WARN = 1.5, SURGE_FLOW = 2.3;
 const HOLD = 0.8, VALVE_HOLD = 0.45, VALVE_CD = 9;
 
@@ -37,6 +52,9 @@ export class Dive {
   valveCd = 0;
   valveHold = 0;
   offers: Offer[] = [];
+  stones: Stone[] = []; // the idol's three bargains
+  fires: Fire[] = []; // the braziers of a dark room
+  gloom = 0; // 0 lamps on .. 1 pitch black, for the picture
   shaft: { x: number; y: number; k: number } | null = null; // the way to the next floor, once the boss is down
   private bait: Pickup | null = null; // the vault's chest: lifting it springs the trap
 
@@ -58,7 +76,7 @@ export class Dive {
     this.secrets = m.secrets.map((s) => ({ ...s, open: false, k: 0 }));
     this.cur = this.rooms[0]; this.path = [0]; this.cleared.clear();
     this.state = "calm"; this.pulses = []; this.surge = null; this.shaft = null; this.bait = null;
-    this.offers = [];
+    this.offers = []; this.stones = []; this.fires = []; this.gloom = 0;
     this.openExits();
     if (this.floor > 0) this.pitchCamp();
   }
@@ -117,13 +135,20 @@ export class Dive {
     const run = this.run;
     // The grates fall behind the player; the doors not taken stay shut for good.
     for (const g of this.gates) if (g.open) { g.open = false; this.shut(g, true); }
-    run.exfil = null; this.offers = [];
+    run.exfil = null; this.offers = []; this.stones = []; this.fires = (r.fires ?? []).map((f) => ({ ...f, lit: false, hold: 0, tick: 0 }));
     this.cur = r; this.path.push(r.id); this.roomT = 0; this.surge = null; this.surgeT = 5; this.valveCd = 0;
     this.state = "fight";
     run.startWave(this.floor * ROOMS_PER_FLOOR + r.row - 1);
     run.shake = Math.max(run.shake, 0.5); run.sound?.play("boss");
     if (r.kind === "boss") return; // startWave brought the boss
     run.onEvent("room", ROOM_NAME[r.kind], r);
+    if (r.kind === "altar") {
+      // Nobody fights in front of the idol: the doors stay open, and three stones wait for a paw.
+      this.state = "clear"; this.cleared.add(r.id); this.openExits();
+      const cx = (r.x + r.w / 2) * TILE, y = (r.y + r.h / 2) * TILE + 14;
+      this.stones = run.rng.shuffle(PACTS.filter((p) => !p.hp || run.stats.maxHp > p.hp + 40)).slice(0, 3).map((pact, i) => ({ pact, x: cx + (i - 1) * 104, y: y + (i === 1 ? 16 : 0), hold: 0 }));
+      return;
+    }
     const w = run.wave;
     let n = Math.min(110, Math.round((15 + w * 3.4) * (0.85 + run.heat * 0.15)));
     if (r.kind === "elite") {
@@ -143,6 +168,48 @@ export class Dive {
     const k = 3 + (w >= 5 ? 1 : 0) + (w >= 11 ? 1 : 0);
     this.pulses = Array.from({ length: k }, () => Math.max(2, Math.round(n / k)));
     this.pulseT = 0.8;
+  }
+  /** What a bargain pays out on the spot. */
+  gift(what: "epic" | "pearls") {
+    const run = this.run;
+    if (what === "epic") this.chest(run.px, run.py - 24, "epic");
+    else { run.dropMat("pearl", run.px, run.py - 12, 4 + this.floor * 2); run.pickups[run.pickups.length - 1].pulled = true; }
+  }
+  private bargain(dt: number) {
+    const run = this.run;
+    for (const s of this.stones) {
+      const on = Math.hypot(run.px - s.x, (run.py - s.y) * 1.3) < 19;
+      s.hold = on ? s.hold + dt : Math.max(0, s.hold - dt * 3);
+      if (s.hold < PACT_HOLD) continue;
+      this.stones = [];
+      s.pact.apply(run, this); run.recompute(); run.hp = Math.min(run.hp, run.stats.maxHp); run.blessings.push(s.pact.name);
+      run.sound?.play("boss"); run.shake = Math.max(run.shake, 0.6);
+      run.particles.push({ x: s.x, y: s.y - 10, vx: 0, vy: 0, life: 0.7, max: 0.7, color: s.pact.color, size: 170, kind: "ring" }, { x: s.x, y: s.y - 14, vx: 0, vy: 0, life: 0.35, max: 0.35, color: s.pact.color, size: 60, kind: "flash" });
+      run.onEvent("toast", `${s.pact.name.toUpperCase()} · ${s.pact.give.toUpperCase()}`);
+      return;
+    }
+  }
+  // Pitch black. A brazier catches when the player stands by it: a burst of fire, then a ring of light that burns
+  // whatever comes close. With all four lit the lamps come back and everything in the room is dazzled.
+  private torches(dt: number) {
+    const run = this.run, S = run.waveScale();
+    for (const f of this.fires) {
+      if (!f.lit) {
+        const on = Math.hypot(run.px - f.x, (run.py - f.y) * 1.3) < 24;
+        f.hold = on ? f.hold + dt : Math.max(0, f.hold - dt * 2);
+        if (f.hold < FIRE_HOLD) continue;
+        f.lit = true; f.tick = 0.5; run.sound?.play("chest"); run.shake = Math.max(run.shake, 0.35);
+        run.src = "brazier"; run.explode(f.x, f.y - 6, 78, 30 * S, "fire", false); run.src = "";
+        if (this.fires.some((q) => !q.lit)) continue;
+        run.src = "brazier"; for (const e of run.enemies) if (!e.dead) run.dealDamage(e, 40 * S, null, { stun: 2, noCrit: true }); run.src = "";
+        run.particles.push({ x: run.px, y: run.py - 10, vx: 0, vy: 0, life: 0.8, max: 0.8, color: "#ffe0a0", size: 420, kind: "ring" });
+        run.shake = 1; run.onEvent("toast", "LET THERE BE LIGHT"); this.chest(f.x, f.y + 20, run.wave >= 7 ? "rare" : "uncommon");
+      } else if ((f.tick -= dt) <= 0) {
+        f.tick = 0.5; run.src = "brazier";
+        run.eachEnemyNear(f.x, f.y, 60, (e) => { if (Math.hypot(e.x - f.x, e.y - f.y) < 56 + e.r) run.dealDamage(e, 8 * S, "fire", { noCrit: true, quiet: true }); });
+        run.src = "";
+      }
+    }
   }
   private nestSpot() {
     let p = this.spot(120);
@@ -203,12 +270,14 @@ export class Dive {
   step(dt: number) {
     const run = this.run;
     this.roomT += dt; this.valveCd -= dt;
+    const night = this.state === "fight" && this.fires.length ? 1 - this.fires.filter((f) => f.lit).length / this.fires.length : 0;
+    this.gloom += (night - this.gloom) * Math.min(1, dt * 3);
     for (const s of this.secrets) if (s.open && s.k < 1) s.k = Math.min(1, s.k + dt * 3);
     for (const g of this.gates) g.k += ((g.open ? 1 : 0) - g.k) * Math.min(1, dt * (g.open ? 5 : 14));
     // Through a door: the room beyond takes over as soon as the player stands in it.
     if (this.state !== "fight") {
       for (const id of this.cur.next) if (this.inside(this.rooms[id])) { this.enter(this.rooms[id]); return; }
-      this.camp(dt); if (this.shaft) this.fall(dt);
+      this.camp(dt); this.bargain(dt); if (this.shaft) this.fall(dt);
       return;
     }
     const r = this.cur;
@@ -237,7 +306,7 @@ export class Dive {
     this.pulseT -= dt;
     if (this.pulses.length && (this.pulseT <= 0 || (alive <= 3 && this.pulseT < 14))) { this.push(this.pulses.shift()!); this.pulseT = 16; }
     else if (!this.pulses.length && !alive && !nests && this.roomT > 1.2) this.clear();
-    this.surges(dt);
+    this.surges(dt); if (this.state === "fight") this.torches(dt);
   }
 
   // Flood water: a warning along the banks, then a wall of it that sweeps everyone off their feet, enemies most of all.

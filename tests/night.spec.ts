@@ -726,6 +726,23 @@ test("street cred opens talent slots, picks stick, and runs with talents replay 
   expect(errors).toEqual([]);
 });
 
+test("the idol takes one bargain, and a dark room wakes when its four braziers burn", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts");
+    const into = (kind: string) => { for (let s = 1; s < 80; s++) { const r = new Run("cat", {}, s * 131, 1, [], [], "depths"), q = r.dive.rooms.find((x: { kind: string }) => x.kind === kind); if (q) { r.px = (q.x + q.w / 2) * 16; r.py = (q.y + q.h - 4) * 16; r.dive.enter(q); return r; } } throw new Error("no " + kind); };
+    const wait = (r: InstanceType<typeof Run>, sec: number) => { for (let i = 0; i < sec * 60; i++) { r.iframes = 9; r.step(1 / 60, 0, 0, false); if (r.phase === "levelup") r.choose(0); } };
+    const a = into("altar"), stones = a.dive.stones.length, calm = a.dive.state === "clear" && a.dive.gates.some((g: { open: boolean; from: number }) => g.open && g.from === a.dive.cur.id);
+    const s = a.dive.stones[1], name = s.pact.name; a.px = s.x; a.py = s.y; wait(a, 0.5); const early = a.blessings.length; wait(a, 0.8);
+    const d = into("dark"), toasts: string[] = []; d.onEvent = (k: string, text: string) => { if (k === "toast") toasts.push(text); };
+    wait(d, 1.5); const black = d.dive.gloom;
+    for (const f of d.dive.fires) { d.px = f.x; d.py = f.y + 4; wait(d, 0.7); }
+    const lit = d.dive.fires.filter((f: { lit: boolean }) => f.lit).length; wait(d, 1.5);
+    return { stones, calm, early, taken: a.blessings.includes(name), left: a.dive.stones.length, black: black > 0.9, lit, light: d.dive.gloom < 0.1, toast: toasts.includes("LET THERE BE LIGHT") };
+  });
+  expect(res).toEqual({ stones: 3, calm: true, early: 0, taken: true, left: 0, black: true, lit: 4, light: true, toast: true });
+});
+
 test("the depths hide walled-off cells that open to a blast", async ({ page }) => {
   await startRun(page, "cat");
   const res = await page.evaluate(async () => {

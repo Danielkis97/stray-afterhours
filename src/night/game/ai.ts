@@ -17,13 +17,18 @@ function moveToward(run: Run, e: Enemy, tx: number, ty: number, speed: number, d
   let dx = tx - e.x, dy = ty - e.y;
   const d = Math.hypot(dx, dy) || 1;
   dx /= d; dy /= d;
+  let straight = false;
   if (!e.def.flying && d > 40) {
     const f = run.flow.dir(e.x, e.y);
-    if (f && !run.col.clearLine(e.x, e.y - 4, tx, ty - 4)) { dx = f.x; dy = f.y; }
+    if (f && !run.col.clearLine(e.x, e.y - 4, tx, ty - 4)) { dx = f.x; dy = f.y; } else straight = !!f;
   }
   const sx = dx * speed * dt, sy = dy * speed * dt;
   if (e.def.flying) { e.x += sx; e.y += sy; }
-  else run.col.move(e, sx, sy, e.r * 0.6);
+  else if (run.col.move(e, sx, sy, e.r * 0.6) && straight) {
+    // Sees the player but its body hangs on a corner: go round it the way the flow field says.
+    const f = run.flow.dir(e.x, e.y);
+    if (f) run.col.move(e, f.x * speed * dt, f.y * speed * dt, e.r * 0.6);
+  }
   if (Math.abs(dx) > 0.2) e.face = dx > 0 ? 1 : -1;
 }
 

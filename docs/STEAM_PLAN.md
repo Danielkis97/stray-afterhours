@@ -49,6 +49,11 @@ Behind the left gate in town. Not a wave run: a dive goes room by room (`world/d
   the lift brings the loot home, a stall sells soup, rerolls and a chest, the shaft goes on down.
 - **Rooms:** Ambush, The Den (elites), Overflow (flood water), Nests, The Vault (a trapped chest).
   Red valves let the player flood a channel. Own enemies: Sludge, Lamprey, Nest.
+- **The Idol:** four bargains on four stones, one of them can be taken: a gift and a price for the rest of the dive
+  (`PACTS` in dive.ts). **Blackout:** a dark room with four braziers; a lit one bursts and burns what stands near it,
+  all four stun the room and pay a chest.
+- **Furnished rooms:** every kind of room has its own things in it (`gfx/divedress.ts`, 26 props from
+  `art/street/depths.py`); drawing only. Sludge, Lamprey and Nest are rendered in Blender (`art/figures/sewer.py`).
 - **Walled-off cells:** cracked side walls that a dash or blast brings down; at least one per floor, holding a stash,
   pearls or a spring.
 - **Own records:** deepest room, trophies, Sewer Pearls for the Workshop's Reforge tab. City records and contracts are

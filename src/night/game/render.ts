@@ -23,6 +23,8 @@ import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
+import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
+import { mix } from "../gfx/pixel";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR } from "../data/content";
@@ -745,7 +747,11 @@ export class RunView {
         }
       }
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
-    if (run.dive) diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.dive) {
+      diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+      fireObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive.fires, this.t, (x, y, m) => r.onScreen(x, y, m));
+      dressObjects((y, draw) => list.push({ y, draw }), shine, c, X, Y, run.map, this.t, (x, y, m) => r.onScreen(x, y, m));
+    }
     clawObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.claws, run.px, run.py, run.caps, this.t, run.wave, shine);
     for (const k of run.street.claws) if (r.onScreen(k.x, k.y, 40)) lightsLate.push({ x: k.x, y: k.y - 30, r: 46, color: "#ff8ac8", a: 0.65 });
     for (const o of run.objectives)
@@ -1037,8 +1043,15 @@ export class RunView {
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = run.street.blackout > 0;
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
+    // A dark room of the dive: its lamps are out, the player carries a lantern.
+    const gloom = run.dive?.gloom ?? 0;
+    if (gloom > 0.02) {
+      const q = run.dive!.cur;
+      for (let i = 0; i < lights.length; i++) { const l = lights[i]; if (l.x > (q.x - 1) * 16 && l.x < (q.x + q.w + 1) * 16 && l.y > (q.y - 2) * 16 && l.y < (q.y + q.h + 1) * 16) lights[i] = { ...l, a: (l.a ?? 1) * (1 - gloom * (Math.sin(this.t * 27 + i * 5) > 0.985 ? 0.5 : 0.97)) }; }
+      lights.push({ x: run.px, y: run.py - 14, r: 118 + Math.sin(this.t * 9) * 3, color: "#ffd8a0", a: 0.85 * gloom, own: true });
+    }
     const cityLights = lights.slice();
-    if (run.dive) diveLights(lights, run.dive, run, this.t);
+    if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     streetLights(lights, run.street.list, this.t);
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
@@ -1077,9 +1090,9 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8, own: true });
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
-    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : AMBIENT[run.district] ?? "#5a6290", lights);
+    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : AMBIENT[run.district] ?? "#5a6290", lights);
     if (!(run.classId === "human" && run.ultT > 0)) {
-      r.emissive(dark ? 0.1 : 0.7);
+      r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
       for (const [img, gx, gy] of propGlow) c.drawImage(img, gx, gy);
