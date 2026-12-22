@@ -797,6 +797,36 @@ test("Mother Murk guards the second hall: every move, nests that burst, a breath
   expect(res.back, JSON.stringify(res)).toBe(0);
 });
 
+test("lower floors have toys of their own: burrows carry, vents scald, the plughole gathers", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts");
+    const enter = (floor: number) => {
+      const r = new Run("cat", {}, 77, 1, [], [], "depths"); let q: any; r.dive.floor = floor;
+      for (let s = 1; s < 80 && !q; s++) { const m = generateDepths(s * 91, floor); if (!m.dive.rooms.some((x: any) => x.kind === "fight" && !x.channel)) continue; r.setMap(m); r.dive.setup(); q = r.dive.rooms.find((x: any) => x.kind === "fight" && !x.channel); }
+      r.dive.enter(q); r.skills.length = 0; r.dive.pulses = []; r.enemies.length = 0; return r;
+    };
+    const step = (r: any, sec: number, each?: () => void) => { for (let i = 0; i < sec * 60; i++) { each?.(); r.step(1 / 60, 0, 0, false); if (r.phase === "levelup") r.choose(0); } };
+    // Burrow: in at one, out at the other, and the way back is shut for a moment.
+    const b = enter(1), [one, two] = b.dive.toys; b.addEnemy("bruiser", two.x + 200, two.y); b.px = one.x; b.py = one.y; step(b, 0.05);
+    const out = Math.round(Math.hypot(b.px - two.x, b.py - two.y)); step(b, 0.4); const stay = Math.hypot(b.px - two.x, b.py - two.y) < 40;
+    // Vent: the player on the plate is hurt once and an enemy on it too.
+    const v = enter(2), vent = v.dive.toys[0]; v.px = vent.x + 12; v.py = vent.y; const foe = v.addEnemy("bruiser", vent.x - 14, vent.y), hp = v.hp, was = foe.hp; vent.t = 0.3; for (const q of v.dive.toys) if (q !== vent) q.t = 50;
+    v.iframes = 0; // a new map shields the player for a second
+    let low = hp; step(v, 0.6, () => { foe.spawn = 0; foe.x = vent.x - 14; foe.y = vent.y; foe.cd = 9; foe.state = 0; low = Math.min(low, v.hp); });
+    // The same plate again, this time in the middle of a dash: nothing happens.
+    v.hp = hp; v.iframes = 0; v.px = vent.x + 12; v.py = vent.y; vent.hot = 0; vent.t = 0.01; v.dashT = 0.2; v.dashX = v.dashY = 0; v.step(1 / 60, 0, 0, false); const dashed = v.hp >= hp && vent.hot > 0;
+    // Plughole: a crowd spread over the room ends up in a heap.
+    const p = enter(3), plug = p.dive.toys[0], crowd = Array.from({ length: 8 }, (_, i) => p.addEnemy("rat", plug.x + Math.cos(i * 0.785) * 110, plug.y + Math.sin(i * 0.785) * 70)); p.px = plug.x + 230; p.py = plug.y; plug.t = 0.05;
+    const spread = () => { const l = crowd.filter((e: any) => !e.dead); return l.length ? l.reduce((n: number, e: any) => n + Math.hypot(e.x - plug.x, e.y - plug.y), 0) / l.length : 0; }, before = spread(); step(p, 2, () => { for (const e of crowd) e.spawn = 0; p.iframes = 1; });
+    return { toys: [0, 1, 2, 3, 4].map((f) => enter(f).dive.toys.map((q: any) => q.kind).join()), out, stay, player: (hp - low) / v.stats.maxHp, dashed, foe: foe.hp < was, before, after: spread(), dead: crowd.filter((e: any) => e.dead).length };
+  });
+  expect(res.toys).toEqual(["", "burrow,burrow", "vent,vent,vent,vent", "plug", ""]);
+  expect(res.out, JSON.stringify(res)).toBeLessThan(12); expect(res.stay).toBe(true);
+  expect(res.player, JSON.stringify(res)).toBeGreaterThan(0); expect(res.player).toBeLessThan(0.13); expect(res.dashed).toBe(true); expect(res.foe).toBe(true);
+  expect(res.after, JSON.stringify(res)).toBeLessThan(res.before * 0.6);
+});
+
 test("a walled-off cell holds a note, the floor's own first, and the Codex keeps it", async ({ page }) => {
   await page.goto("/night.html?depths&all"); await page.waitForFunction(() => !!(window as any).__night); await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction(() => !!(window as any).__night.run);
   const res = await page.evaluate(async () => {

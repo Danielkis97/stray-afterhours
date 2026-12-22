@@ -5,6 +5,7 @@
 import { BOSS_CYCLE, waveDef, type EnemyKind, type Rarity } from "../data/content";
 import { generateDepths, type Gate, type Reward, type Room, type Secret } from "../world/depths";
 import { T, TILE, idx } from "../world/map";
+import { Rng } from "../core/rng";
 import type { Run } from "./run";
 import type { Enemy, Pickup } from "./types";
 
@@ -34,6 +35,12 @@ export const PACT_HOLD = 1.1, FIRE_HOLD = 0.55;
 export const SURGE_WARN = 1.5, SURGE_FLOW = 2.3;
 const HOLD = 0.8, VALVE_HOLD = 0.45, VALVE_CD = 9;
 
+// Every lower floor has a thing of its own that serves whoever understands it, the player or the crowd.
+// Burrows (Rat Warrens): in at one, out at the other, and nobody follows. Vents (Old Mains): they hiss, then scald.
+// The plughole (The Outfall): opens now and then and drags everything on foot into one heap.
+export type Toy = { kind: "burrow" | "vent" | "plug"; x: number; y: number; t: number; hot: number };
+export const VENT_WARN = 1, VENT_BLOW = 0.8, VENT_R = 40, PLUG_WARN = 1.1, PLUG_OPEN = 3, PLUG_R = 170, BURROW_CD = 2.5;
+const VENT_EVERY = 6.4, PLUG_EVERY = 12;
 export class Dive {
   floor = 0;
   rooms: Room[] = [];
@@ -55,6 +62,7 @@ export class Dive {
   offers: Offer[] = [];
   stones: Stone[] = []; // the idol's three bargains
   fires: Fire[] = []; // the braziers of a dark room
+  toys: Toy[] = []; // what this floor plays with; t counts to the next time, hot is the time left of it (a burrow: until it opens again)
   gloom = 0; // 0 lamps on .. 1 pitch black, for the picture
   shaft: { x: number; y: number; k: number } | null = null; // the way to the next floor, once the boss is down
   private bait: Pickup | null = null; // the vault's chest: lifting it springs the trap
@@ -77,7 +85,7 @@ export class Dive {
     this.secrets = m.secrets.map((s) => ({ ...s, open: false, k: 0 }));
     this.cur = this.rooms[0]; this.path = [0]; this.cleared.clear();
     this.state = "calm"; this.pulses = []; this.surge = null; this.shaft = null; this.bait = null;
-    this.offers = []; this.stones = []; this.fires = []; this.gloom = 0;
+    this.offers = []; this.stones = []; this.fires = []; this.toys = []; this.gloom = 0;
     this.openExits();
     if (this.floor > 0) this.pitchCamp();
   }
@@ -139,7 +147,7 @@ export class Dive {
     for (const g of this.gates) if (g.open) { g.open = false; this.shut(g, true); }
     run.exfil = null; this.offers = []; this.stones = []; this.fires = (r.fires ?? []).map((f) => ({ ...f, lit: false, hold: 0, tick: 0 }));
     this.cur = r; this.path.push(r.id); this.roomT = 0; this.surge = null; this.surgeT = 5; this.valveCd = 0;
-    this.state = "fight";
+    this.state = "fight"; this.toys = this.layToys(r);
     run.startWave(this.floor * ROOMS_PER_FLOOR + r.row - 1);
     run.shake = Math.max(run.shake, 0.5); run.sound?.play("boss");
     if (r.kind === "boss") return; // startWave brought the boss
@@ -238,7 +246,7 @@ export class Dive {
 
   private clear() {
     const run = this.run, r = this.cur;
-    this.state = "clear"; this.cleared.add(r.id); this.surge = null;
+    this.state = "clear"; this.cleared.add(r.id); this.surge = null; for (const q of this.toys) if (q.kind !== "burrow") { q.t = 99; q.hot = 0; }
     if (r.kind !== "boss") for (const q of run.pickups) q.pulled = true;
     for (const s of run.shots) if (s.hostile) s.life = 0;
     run.telegraphs = [];
@@ -308,7 +316,72 @@ export class Dive {
     this.pulseT -= dt;
     if (this.pulses.length && (this.pulseT <= 0 || (alive <= 3 && this.pulseT < 14))) { this.push(this.pulses.shift()!); this.pulseT = 16; }
     else if (!this.pulses.length && !alive && !nests && this.roomT > 1.2) this.clear();
-    this.surges(dt); if (this.state === "fight") this.torches(dt);
+    this.surges(dt); if (this.state === "fight") { this.torches(dt); this.play(dt); }
+  }
+
+  // Laid out with dice of their own, so nothing else in the room changes because of them.
+  private layToys(r: Room): Toy[] {
+    const kind = ([null, "burrow", "vent", "plug", null] as const)[this.floor % 5], run = this.run;
+    if (!kind || r.channel || (r.kind !== "fight" && r.kind !== "elite" && r.kind !== "nest")) return [];
+    const dice = new Rng((Math.imul(run.seed ^ 0x70f5, r.id * 2 + 3) ^ (this.floor * 0x9e37)) >>> 0), out: Toy[] = [];
+    const lay = (x: number, y: number, apart: number) => {
+      if (out.some((q) => Math.hypot(q.x - x, q.y - y) < apart) || run.col.circleBlocked(x, y, 18)) return false;
+      for (const g of this.gates) if (Math.hypot((g.x + 2) * TILE - x, g.y * TILE - y) < 70) return false;
+      out.push({ kind, x: Math.round(x), y: Math.round(y), t: 0, hot: 0 }); return true;
+    };
+    const want = kind === "burrow" ? 2 : kind === "vent" ? 4 : 1, wide = r.w * TILE, high = r.h * TILE;
+    for (let i = 0; i < 90 && out.length < want; i++) {
+      if (kind === "plug") lay((r.x + r.w / 2) * TILE + dice.range(-40 - i, 40 + i), (r.y + r.h / 2) * TILE + dice.range(-24 - i, 24 + i), 0);
+      else if (kind === "burrow") lay(r.x * TILE + wide * (out.length ? dice.range(0.7, 0.86) : dice.range(0.14, 0.3)), r.y * TILE + high * dice.range(0.26, 0.76), wide * 0.36);
+      else lay(r.x * TILE + wide * dice.range(0.16, 0.84), r.y * TILE + high * dice.range(0.26, 0.78), 100);
+    }
+    if (kind === "burrow" && out.length < 2) return [];
+    out.forEach((q, i) => { q.t = kind === "vent" ? 3 + (i * VENT_EVERY) / out.length : 5; });
+    return out;
+  }
+  private play(dt: number) {
+    const run = this.run, S = run.waveScale();
+    /** What the floor does to the player: always a part of the whole, and never through a dash. */
+    const hurt = (src: string, from: Toy) => { if (run.dashT > 0) return; run.src = src; run.hurtPlayer((run.stats.maxHp * 0.1) / (1 + run.wave * 0.035), { x: from.x, y: from.y }); run.src = ""; };
+    for (const q of this.toys) {
+      if (q.kind === "burrow") {
+        q.hot = Math.max(0, q.hot - dt);
+        if (q.hot > 0 || Math.hypot(run.px - q.x, (run.py - q.y) * 1.3) > 11) continue;
+        const to = this.toys.find((o) => o !== q)!; q.hot = to.hot = BURROW_CD;
+        run.burst(q.x, q.y - 4, "#8a6a44", 14, 80, "smoke"); run.px = to.x; run.py = to.y + 6; run.iframes = Math.max(run.iframes, 0.5);
+        run.src = "burrow"; run.eachEnemyNear(to.x, to.y, 60, (e) => { if (!e.def.structure && Math.hypot(e.x - to.x, e.y - to.y) < 52 + e.r) run.dealDamage(e, 16 * S, null, { noCrit: true, stun: 0.6 }); }); run.src = "";
+        run.burst(to.x, to.y - 4, "#b08a5a", 18, 120, "shard"); run.burst(to.x, to.y - 4, "#8a6a44", 14, 90, "smoke");
+        run.particles.push({ x: to.x, y: to.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#ffd08a", size: 110, kind: "ring" });
+        run.shake = Math.max(run.shake, 0.4); run.sound?.play("thud"); return;
+      }
+      const was = q.t; q.t -= dt;
+      if (q.kind === "vent") {
+        if (was > VENT_WARN && q.t <= VENT_WARN && Math.hypot(run.px - q.x, run.py - q.y) < 260) run.sound?.play("puff");
+        if (q.t > 0) continue;
+        if (was > 0) {
+          q.hot = VENT_BLOW; run.shake = Math.max(run.shake, 0.25); run.sound?.play("spray");
+          run.src = "vent"; run.eachEnemyNear(q.x, q.y, VENT_R + 20, (e) => { const d = Math.hypot(e.x - q.x, (e.y - q.y) * 1.25); if (e.def.structure || d > VENT_R + e.r * 0.5) return; if (!e.def.boss) { const k = 210 / Math.sqrt(e.def.mass) / (d || 1); e.vx += (e.x - q.x) * k; e.vy += (e.y - q.y) * k; } run.dealDamage(e, 26 * S, null, { noCrit: true }); }); run.src = "";
+          if (Math.hypot(run.px - q.x, (run.py - q.y) * 1.25) < VENT_R - 2) hurt("vent", q);
+        }
+        if ((q.hot -= dt) <= 0) { q.hot = 0; q.t = VENT_EVERY - VENT_BLOW; }
+        continue;
+      }
+      if (was > PLUG_WARN && q.t <= PLUG_WARN) run.sound?.play("glug");
+      if (q.t > 0) continue;
+      if (was > 0) { q.hot = PLUG_OPEN; run.sound?.play("inhale"); }
+      // Everyone on foot goes round and in; the middle grinds.
+      const bite = Math.floor(q.hot / 0.4) !== Math.floor((q.hot - dt) / 0.4), pull = (x: number, y: number, v: number) => { const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy) || 1, near = 1 - d / PLUG_R; return d > PLUG_R ? null : { d, x: (dx / d - (dy / d) * 0.7) * v * (0.5 + near), y: (dy / d + (dx / d) * 0.7) * v * (0.5 + near) }; };
+      run.src = "plug";
+      run.eachEnemyNear(q.x, q.y, PLUG_R, (e) => {
+        if (e.def.flying || e.def.structure || e.def.phasing || e.def.boss) return;
+        const f = pull(e.x, e.y, 900 / Math.sqrt(e.def.mass)); if (!f) return;
+        e.vx += f.x * dt; e.vy += f.y * dt; if (bite && f.d < 30 + e.r * 0.5) run.dealDamage(e, 7 * S, null, { noCrit: true, quiet: true });
+      });
+      run.src = "";
+      const f = run.dashT > 0 ? null : pull(run.px, run.py, 58);
+      if (f) { const p = { x: run.px, y: run.py }; run.col.move(p, f.x * dt, f.y * dt, 6); run.px = p.x; run.py = p.y; if (bite && f.d < 20) hurt("plug", q); }
+      if ((q.hot -= dt) <= 0) { q.hot = 0; q.t = PLUG_EVERY - PLUG_OPEN; }
+    }
   }
 
   // Flood water: a warning along the banks, then a wall of it that sweeps everyone off their feet, enemies most of all.

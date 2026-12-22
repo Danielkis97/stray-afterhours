@@ -147,6 +147,40 @@ def rubble(v):
     if v: cyl((-9, 3, 1), (7, -2, 11), 1, 1, plain('#7a4a34', .7, .3), 8); cyl((-3, 5, 0), (4, 3, 13), .8, .8, plain('#7a4a34', .7, .3), 8)
 
 
-PROPS = {'d_fire': (fire, range(1), 36, 30, 18, 20), 'd_tent': (tent, range(2), 74, 62, 33, 44), 'd_bed': (bed, range(3), 40, 24, 20, 14), 'd_crates': (crates, range(2), 52, 40, 20, 31), 'd_bones': (bones, range(2), 46, 34, 21, 22),
+def ringof(R, k, r, mat, z=0., n=44):
+    """A ring lying on the floor, squashed like everything round down here."""
+    p = [V((cos(i / n * tau) * R, sin(i / n * tau) * R * k, z)) for i in range(n + 1)]; tube(p, r, mat, 9)
+
+
+def burrow(v):
+    """The way the rats go: a hole in heaped earth, shored up with stolen boards."""
+    rnd = random.Random(v + 70); E = [plain(c, .95) for c in ('#6a4e34', '#553c28', '#7e6040')]; W = wood('#9a7448', seed=v); K = glow('#030204', 0)
+    cyl((0, 0, .2), (0, 0, .9), 12.6, 12.2, K, 40).scale = (1, .72, 1); ball((0, 2.4, .3), (11, 6, 1.4), plain('#1c120c', 1), 3)
+    for i in range(120): t = rnd.random() * tau; q = 12.8 + abs(rnd.gauss(0, 1)) * 3.4; r = max(.8, 3.4 - (q - 13) * .3) * rnd.uniform(.6, 1.1); ball((cos(t) * q, sin(t) * q * .74, r * .4), (r, r * .9, r * .8), E[i % 3], 2)
+    for t, l in ((.5, 13), (2.3, 15), (3.6, 11), (5.4, 12)): x, y = cos(t) * 12.4, sin(t) * 9.4; o = box(-l / 2, l / 2, -1.7, 1.7, 0, 1.3, W, .3); o.matrix_world = Matrix.Translation((x, y, 3.2)) @ Matrix.Rotation(t + pi / 2 + rnd.uniform(-.25, .25), 4, 'Z') @ Matrix.Rotation(rnd.uniform(-.2, .2), 4, 'Y')
+    for x, y in ((-3.2, 1), (2, .4)): ball((x, y, 1.6), (.9, .6, .5), glow('#ffd23a', 1.6), 2)
+    skull(16, -8, 2.6, .8, .5); bone(V((-19, -7, 1)), V((-12, -11, 1)), .8)
+
+
+def vent(v):
+    """A manhole of the old mains: a riveted ring, bars, and the heat under them."""
+    I = painted('#5c6674', .5, .7, .4, .5, seed=4); C = painted('#b0683c', .3, .6, .35, .6, seed=6); cyl((0, 0, -.4), (0, 0, .3), 17, 17, glow('#ff5a1a', .55), 48).scale = (1, .76, 1)
+    ringof(18.6, .76, 2.5, I, .8); ringof(15.6, .76, 1., C, 1.6)
+    for x in range(-14, 15, 4): h = math.sqrt(max(0, 1 - (x / 16.4) ** 2)) * 16.4 * .76; box(x - 1.1, x + 1.1, -h, h, .4, 1.9, I, .4)
+    box(-15.6, 15.6, -1.4, 1.4, 1.2, 2.5, I, .4)
+    for i in range(12): t = i / 12 * tau; ball((cos(t) * 18.6, sin(t) * 18.6 * .76, 3), (1.1, 1, .8), plain('#aab2be', .3, .8), 2)
+
+
+def plug(v):
+    """The plughole of the bath house: brass, a cross, and the dark that everything runs into."""
+    B = plain('#c89a4a', .22, .9); T = plain('#5c9a8c', .15); W = plain('#d8e8dc', .2); cyl((0, 0, -.2), (0, 0, .2), 21, 21, glow('#020a0a', 0), 56).scale = (1, .76, 1)
+    for i in range(40): t = i / 40 * tau; o = box(-1.7, 1.7, -2.4, 2.4, 0, 1.2, T if i % 2 else W, .4); o.matrix_world = Matrix.Translation((cos(t) * 25.4, sin(t) * 25.4 * .76, 0)) @ Matrix.Rotation(math.atan2(sin(t) * .76, cos(t)) + pi / 2, 4, 'Z')
+    ringof(21, .76, 2.4, B, .9); ringof(9, .76, 1.3, B, .5)
+    for t in (.4, .4 + pi / 2, .4 + pi, .4 + 1.5 * pi): cyl((cos(t) * 9, sin(t) * 9 * .76, .6), (cos(t) * 20, sin(t) * 20 * .76, .9), 1.4, 1.6, B, 12)
+    for i in range(12): t = i / 12 * tau + .1; ball((cos(t) * 21, sin(t) * 21 * .76, 3), .9, plain('#fff0c8', .2, .6), 2)
+
+
+PROPS = {'t_burrow': (burrow, range(1), 60, 46, 30, 24), 't_vent': (vent, range(1), 48, 40, 24, 21), 't_plug': (plug, range(1), 62, 50, 31, 25),
+         'd_fire': (fire, range(1), 36, 30, 18, 20), 'd_tent': (tent, range(2), 74, 62, 33, 44), 'd_bed': (bed, range(3), 40, 24, 20, 14), 'd_crates': (crates, range(2), 52, 40, 20, 31), 'd_bones': (bones, range(2), 46, 34, 21, 22),
          'd_totem': (totem, range(2), 72, 58, 19, 49), 'd_gold': (gold, range(2), 42, 36, 21, 24), 'd_brood': (brood, range(2), 44, 34, 22, 22), 'd_shroom': (shroom, range(3), 46, 34, 18, 26), 'd_pipe': (pipe, range(2), 50, 48, 17, 28),
          'd_idol': (idol, range(2), 86, 74, 22, 58), 'd_brazier': (brazier, range(1), 44, 40, 14, 31), 'd_rubble': (rubble, range(2), 36, 32, 18, 22)}

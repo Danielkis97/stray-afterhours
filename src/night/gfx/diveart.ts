@@ -8,7 +8,7 @@ import { pickupSprite } from "./fx";
 import { blaze, flame } from "./vfx";
 import { dressed } from "./divedress";
 import { atlasFrame, glowOf } from "./streetatlas";
-import { FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
+import { BURROW_CD, PLUG_OPEN, PLUG_R, PLUG_WARN, VENT_BLOW, VENT_R, VENT_WARN, FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
 import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
 import type { Run } from "../game/run";
@@ -208,9 +208,48 @@ function train(list: List, c: Ctx, X: Num, Y: Num, s: Surge) {
   }
 }
 
+/** Burrows, vents and the plughole, flat on the floor with what they are about to do drawn round them. */
+function toyGround(c: Ctx, X: Num, Y: Num, dive: Dive, t: number) {
+  const disc = (x: number, y: number, r: number) => { for (let j = -Math.round(r * 0.78); j <= r * 0.78; j++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - (j / 0.78) ** 2))); c.fillRect(x - w, y + j, w * 2, 1); } };
+  for (const q of dive.toys) {
+    const x = X(q.x), y = Y(q.y), f = atlasFrame(`t_${q.kind}`, 0), g = f && glowOf(f.img);
+    if (q.kind === "vent" && q.hot <= 0 && q.t < VENT_WARN) { // the plate glows up and the scald grows to its full reach
+      const k = 1 - q.t / VENT_WARN; c.globalAlpha = 0.16 + 0.16 * k; c.fillStyle = "#ff6a2a"; disc(x, y, VENT_R); c.globalAlpha = 0.3 + 0.2 * k; disc(x, y, VENT_R * k);
+      c.globalAlpha = 1; c.fillStyle = Math.floor(t * 14) & 1 ? "#ffd8a0" : "#ff8a4a"; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; c.fillRect(x + Math.round(Math.cos(a) * VENT_R) - 1, y + Math.round(Math.sin(a) * VENT_R * 0.78) - 1, 2, 2); }
+    }
+    const pull = q.kind === "plug" ? (q.hot > 0 ? Math.min(1, (PLUG_OPEN - q.hot) * 4, q.hot * 3) : q.t < PLUG_WARN ? 0.3 * (1 - q.t / PLUG_WARN) : 0) : 0;
+    if (pull > 0) { // water runs round and down in five arms
+      c.globalAlpha = 0.2 * pull; c.fillStyle = "#0a4a48"; disc(x, y, PLUG_R * 0.82); c.globalAlpha = 0.28 * pull; disc(x, y, PLUG_R * 0.5);
+      for (let arm = 0; arm < 6; arm++) for (let i = 0; i < 74; i++) {
+        const u = i / 74, r = 16 + u * PLUG_R * 0.86, a = arm * 1.047 + u * 3.1 - t * 6.2, foam = Math.sin(i * 1.7 + arm * 2 + t * 9), w = Math.round((9 - u * 5) * (0.7 + 0.3 * foam) * pull) + 2;
+        const px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r * 0.78);
+        c.globalAlpha = pull * (1 - u * 0.7) * 0.85; c.fillStyle = "#16907c"; c.fillRect(px - w, py - 2, w * 2, 5); c.fillStyle = "#4ae8c8"; c.fillRect(px - w + 1, py - 1, w * 2 - 2, 2);
+        if (foam > 0.1) { c.globalAlpha = pull * (1 - u * 0.6); c.fillStyle = "#f0fff8"; c.fillRect(px - (w >> 1), py - 1, w, 1); }
+      }
+    }
+    c.globalAlpha = 1;
+    if (f) { c.drawImage(f.img, x - f.ax, y - f.ay); if (g && (q.kind !== "burrow" || q.hot <= 0)) { c.globalCompositeOperation = "lighter"; c.globalAlpha = q.kind === "vent" ? (q.hot > 0 ? 1 : q.t < VENT_WARN ? 0.5 + 0.5 * Math.sin(t * 30) : 0.45) : 1; c.drawImage(g, x - f.ax, y - f.ay); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; } }
+    if (q.kind === "burrow" && dive.state === "fight") { const ready = q.hot <= 0, n = ready ? 24 : Math.round(24 * (1 - q.hot / BURROW_CD)); c.fillStyle = ready ? "#ffd08a" : "#8a7a64"; for (let i = 0; i < n; i++) { const a = (i / 24) * Math.PI * 2 + (ready ? t * 0.8 : -Math.PI / 2), r = ready ? 23 + Math.sin(t * 4) : 23; if (ready && i % 3 === 2) continue; c.fillRect(x + Math.round(Math.cos(a) * r) - 1, y + Math.round(Math.sin(a) * r * 0.76) - 1, 2, 2); } }
+    if (pull > 0) { c.fillStyle = "#010606"; disc(x, y, 7 + pull * 3 + Math.sin(t * 20)); }
+  }
+}
+/** A column of scalding steam, standing up from the plate. */
+function steam(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, t: number) {
+  for (const q of dive.toys) if (q.kind === "vent" && (q.hot > 0 || q.t < VENT_WARN)) list(q.y + 8, () => {
+    const x = X(q.x), y = Y(q.y), on = q.hot > 0, k = on ? Math.min(1, (VENT_BLOW - q.hot) * 9, q.hot * 5) : 0.12, n = on ? 64 : 8;
+    const blob = (bx: number, by: number, r: number) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); c.fillRect(Math.round(bx) - w, Math.round(by) + j, w * 2 + 1, 1); } };
+    for (let i = 0; i < n; i++) {
+      const u = (t * (2.1 + (i % 4) * 0.3) + i * 0.217) % 1, a = i * 2.4, sp = (on ? 20 + u * 26 : 6 + u * 20) * (0.3 + (i % 5) * 0.17), r = Math.round((on ? 5 + u * 12 : 2 + u * 4));
+      c.globalAlpha = (1 - u) * (on ? 0.62 : 0.5) * Math.min(1, k * 3); c.fillStyle = u < 0.16 ? "#ffd8a0" : i % 4 === 0 ? "#a8bccc" : i % 3 === 0 ? "#d8e8f4" : "#ffffff"; blob(x + Math.cos(a) * sp, y - u * (on ? 108 : 34) * (0.6 + (i % 3) * 0.25) + Math.sin(a) * sp * 0.4, r);
+    }
+    c.globalAlpha = 1;
+  });
+}
+
 /** Flat things: water, the shaft, the rings of the stall and the valves. */
 export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number) {
   if (dive.surge) water(c, X, Y, dive.surge, t, dive.floor % 5);
+  if (dive.toys.length) toyGround(c, X, Y, dive, t);
   // Cracked wall in front of a walled-off cell: loose bricks, a zigzag of cracks with light behind it, falling dust.
   for (const s of dive.secrets) {
     if (s.open || s.room !== dive.cur.id) continue;
@@ -260,6 +299,7 @@ export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: numb
 
 /** Standing things, sorted into the picture by their feet. */
 export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
+  if (dive.toys.length) steam(list, c, X, Y, dive, t);
   if (dive.surge && dive.floor % 5 === 4) train(list, c, X, Y, dive.surge);
   for (const g of dive.gates) {
     const x = gx(g), y = (g.y + 1) * TILE;
@@ -341,6 +381,11 @@ export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
   }
   for (const f of dive.fires) lights.push(f.lit ? { x: f.x, y: f.y - 26, r: 150 + Math.sin(t * 11 + f.x) * 7, color: "#ff9a4a", a: 1 } : { x: f.x, y: f.y - 18, r: 34 + (f.hold / FIRE_HOLD) * 60, color: "#ff6a2a", a: 0.55 + Math.sin(t * 2 + f.x) * 0.12 });
   for (const q of dive.stones) lights.push({ x: q.x, y: q.y - 8, r: 58 + (q.hold / PACT_HOLD) * 50, color: q.pact.color, a: 0.9 });
+  for (const q of dive.toys) {
+    if (q.kind === "burrow") lights.push({ x: q.x, y: q.y, r: 44, color: "#ffc070", a: q.hot > 0 ? 0.3 : 0.75 });
+    if (q.kind === "vent") lights.push({ x: q.x, y: q.y - 6, r: q.hot > 0 ? 120 : 38 + (q.t < VENT_WARN ? 40 * (1 - q.t / VENT_WARN) : 0), color: q.hot > 0 ? "#fff0e0" : "#ff7a3a", a: q.hot > 0 ? 1 : 0.75 });
+    if (q.kind === "plug") lights.push({ x: q.x, y: q.y, r: q.hot > 0 ? 170 : 56, color: "#4affd0", a: q.hot > 0 ? 0.6 : 0.55 });
+  }
   const s = dive.surge;
   if (s) { const n = 7; for (let i = 0; i < n; i++) lights.push({ x: s.x + (s.dx ? (i + 0.5) / n : 0.5) * s.w, y: s.y + (s.dy ? (i + 0.5) / n : 0.5) * s.h, r: 90, color: TIDES[dive.floor % 5].light, a: s.t < 0 ? 0.35 + 0.25 * Math.sin(t * 16) : 0.75 }); }
   if (dive.cur.channel && dive.state === "fight" && dive.valveCd <= 0) for (const v of dive.cur.valves) lights.push({ x: v.x, y: v.y - 16, r: 40, color: "#ff7a4a", a: 0.7 });

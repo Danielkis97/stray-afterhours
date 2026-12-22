@@ -55,6 +55,9 @@ Behind the left gate in town. Not a wave run: a dive goes room by room (`world/d
 - **Five places, not one:** each floor has its own ground, walls and water (`DEEP` in `gfx/city.ts`): the tiled Cistern, the
   Rat Warrens of earth and stolen planks, the riveted steel of the Old Mains, the drowned bath house of The Outfall and the
   metro station of the Lost Line, where no water comes down the channel but the last train (same rules, `art/street/metro.py`).
+- **Toys of the floor** (`Toy` in dive.ts): burrows in the Warrens (in at one, out at the other), vents in the Mains that hiss
+  and scald, the plughole in The Outfall that drags everyone on foot into one heap, the train on the Lost Line. Each helps or
+  hurts whoever stands there. They take 10 % at most, like the flood.
 - **Mother Murk, the First Nest** guards the second hall: egg rain, bile, nests that burst, a breath that pulls only in front
   of her (`boss_broodmother.ts`, `art/figures/broodmother.py`). She is met nowhere else.
 - **Furnished rooms:** every kind of room has its own things in it (`gfx/divedress.ts`, 26 props from

@@ -792,6 +792,12 @@ function coachStep(r: Run, dt: number) {
   if (r.dive) {
     if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
     if (r.dive.state === "clear" && r.dive.secrets.some((s) => !s.open && s.room === r.dive!.cur.id)) tip("crack", "There is a draught in here. Look for a <b>cracked wall</b> at the side and dash into it.");
+    if (r.dive.state === "fight" && r.dive.toys.length && r.dive.roomT > 1.5) {
+      const kind = r.dive.toys[0].kind;
+      tip(kind, kind === "burrow" ? "Step into a <b>burrow</b> and you come out of the other one, right through what stands there. Nobody follows."
+        : kind === "vent" ? "The <b>vents</b> hiss before they blow. Steam scalds everyone on the plate, so lure them there and step off."
+        : "When the <b>plughole</b> opens it drags everyone on foot into one heap. Stay out of the middle, or dash.");
+    }
     if (r.dive.state === "fight" && r.dive.cur.channel) tip(r.dive.rails ? "rails" : "valve", r.dive.rails ? "Step on a <b>red valve</b> to call the last train. It takes enemies with it, and you too, unless you dash." : "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
@@ -1230,7 +1236,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", brazier: "Braziers" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", brazier: "Braziers" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
