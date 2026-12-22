@@ -316,6 +316,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       break;
     }
     case "nest": updateNest(run, e); break;
+    case "rival": run.rivals.think(run, e, dt, dist, speed); break;
     case "bomber": {
       // Circles over the player and drops a bomb on the spot it marks.
       const a = e.life * 1.3 + e.id;

@@ -119,7 +119,8 @@ def quad(kind, pose):
         for s in (-1, 1): Z.blob(P(sp[0] - rh * .05, sp[1] + rh * .3, s * rh * .42), (rh * .42, rh * .34, rh * .46), Lt, .2)
         Z.blob(P(sp[0] + rh * .05, sp[1] + rh * .62), (rh * .42, rh * .5, rh * .24), Lt, .2); Z.build(.25, 200, .2, var=.2)
         for s in (-1, 1): c = P(sp[0] + rh * .3, sp[1] + rh * .55, s * rh * .34); kit.cyl(c, c + V((.1, 0, 1.7)), .5, .08, kit.plain('#fff6e0', .3), 8)
-    e = V((hd[0] + rh * .56, -rh * .72, -(hd[1] - rh * .22))); fig.mark(e, dict(rows=['oooo', 'oIIW', '.oIo' if p['glow'] else '.ooo'] if rh > 4.4 else ['ooo', 'oIW', '.oo'], pal=dict(I=(q['eye'] if not p['glow'] else '#ff5a3a')[1:])))
+    if q.get('extra'): q['extra'](P, hd, rh, sh, rc, hip, rb, p)
+    e = V((hd[0] + rh * .56, -rh * .72, -(hd[1] - rh * .22))); fig.mark(e, dict(rows=['oWoo', 'oIIo', '.oo.'] if rh > 4.4 else ['oWo', 'oIo', '.o.'], pal=dict(I=q['eye'][1:])) if q.get('extra') else dict(rows=['oooo', 'oIIW', '.oIo' if p['glow'] else '.ooo'] if rh > 4.4 else ['ooo', 'oIW', '.oo'], pal=dict(I=(q['eye'] if not p['glow'] else '#ff5a3a')[1:])))
     turn = Matrix.Rotation(-.36, 4, 'Z'); fig.EMIT = 0
     for i, (v, *r) in enumerate(fig.MARKS): fig.MARKS[i] = (turn @ v, *r)
     kit.turn(-.36)

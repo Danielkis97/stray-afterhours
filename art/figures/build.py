@@ -1,8 +1,8 @@
 """Renders the figures (long jobs: quiet.ps1): blender --background --factory-startup --python art/figures/build.py -- <figure>:<frame,frame..> ... [--fast]"""
 import sys, os, json, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import fig, kit, quads, flyers, thugs, bosses, sewer, dwellers
-ALL = {**flyers.FIGS, **thugs.FIGS, **sewer.FIGS, **dwellers.FIGS}; args = sys.argv[sys.argv.index('--') + 1:]; fast = '--fast' in args; CACHE = os.path.join(HERE, 'cache'); os.makedirs(CACHE, exist_ok=True); s0 = fig.setup()
+import fig, kit, quads, flyers, thugs, bosses, sewer, dwellers, pals
+ALL = {**flyers.FIGS, **thugs.FIGS, **sewer.FIGS, **dwellers.FIGS, **pals.FIGS}; args = sys.argv[sys.argv.index('--') + 1:]; fast = '--fast' in args; CACHE = os.path.join(HERE, 'cache'); os.makedirs(CACHE, exist_ok=True); s0 = fig.setup()
 if os.environ.get("FIG_CPU"): s0.cycles.device = "CPU"   # beside a game the graphics card stays free
 for a in args:
     if a.startswith('--'): continue

@@ -8,6 +8,9 @@
 import { hash2, Rng } from "../core/rng";
 import { Pix, rgba } from "./pixel";
 import { text, textWidth } from "./font";
+import { VO, fbm, vn, vor } from "./noise";
+import { Borders, isNatural, isSoft } from "./borders";
+import { dress } from "./dressing";
 import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
@@ -29,30 +32,6 @@ const cl = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 const tpack = (c: RGB, k: number) => { const t = k < 0 ? Math.min(1, -k) : Math.min(1, k), T2 = k < 0 ? SHADE : LIGHT; return ((255 << 24) | (cl(c[2] + (T2[2] - c[2]) * t) << 16) | (cl(c[1] + (T2[1] - c[1]) * t) << 8) | cl(c[0] + (T2[0] - c[0]) * t)) >>> 0; };
 const pack = (c: RGB, a = 255) => ((a << 24) | (cl(c[2]) << 16) | (cl(c[1]) << 8) | cl(c[0])) >>> 0;
 const unpack = (v: number): RGB => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
-
-// Value noise from a 256 x 256 lattice of random values (a table lookup instead of a hash per corner: painting a chunk
-// shades a quarter of a million pixels with several octaves each). The seed shifts where in the lattice we read.
-const LAT = (() => { const t = new Float32Array(65536); for (let i = 0; i < 65536; i++) t[i] = hash2(i & 255, i >> 8, 9173); return t; })();
-function vn(x: number, y: number, s: number, seed: number) {
-  const fx0 = x / s, fy0 = y / s, gx = Math.floor(fx0), gy = Math.floor(fy0), fx = fx0 - gx, fy = fy0 - gy;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const ox = gx + ((seed * 37) | 0), oy = gy + ((seed * 59) | 0), r0 = (oy & 255) << 8, r1 = ((oy + 1) & 255) << 8, c0 = ox & 255, c1 = (ox + 1) & 255;
-  const A = LAT[r0 | c0], B = LAT[r0 | c1], Cc = LAT[r1 | c0], D = LAT[r1 | c1];
-  return A + (B - A) * u + (Cc - A) * v + (A - B - Cc + D) * u * v;
-}
-// Voronoi cells: the nearest and second-nearest jittered point, the cell's id and which way its centre lies.
-const VO = { id: 0, d1: 0, d2: 0, dx: 0, dy: 0 };
-function vor(x: number, y: number, s: number, seed: number) {
-  const gx = Math.floor(x / s), gy = Math.floor(y / s), o = (seed * 37) | 0;
-  let d1 = 1e9, d2 = 1e9, bi = 0, bx = 0, by = 0;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const cx = gx + i, cy = gy + j, k = (((cy + o) & 255) << 8) | ((cx + o) & 255);
-    const px = (cx + 0.15 + LAT[k] * 0.7) * s, py = (cy + 0.15 + LAT[k ^ 0x5a5a] * 0.7) * s, dx = px - x, dy = py - y, d = dx * dx + dy * dy;
-    if (d < d1) { d2 = d1; d1 = d; bi = k; bx = dx; by = dy; } else if (d < d2) d2 = d;
-  }
-  VO.id = LAT[bi ^ 0x3c3c]; VO.dx = bx; VO.dy = by; VO.d1 = Math.sqrt(d1); VO.d2 = Math.sqrt(d2);
-}
-const fbm = (x: number, y: number, seed: number) => vn(x, y, 37, seed) * 0.5 + vn(x, y, 13, seed + 1) * 0.3 + vn(x, y, 5, seed + 2) * 0.2;
 
 // A drawing surface over Pix with an optional emission twin.
 class Surf {
@@ -242,7 +221,7 @@ function deepWall(f: number, wx: number, wy: number, ly: number, tx: number, ty:
   else if (vn(wx, wy * 0.5, 7, seed + 429) > 0.82) { c = D.slime; k = -0.1; }
   void tx; return [c, k];
 }
-function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 = CHUNK) {
+function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders, mat: Uint8Array, j0 = 0, j1 = CHUNK) {
   const seed = map.seed | 0, W = P.w, data = P.data;
   const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
   const raised = (t: number) => t === T.Sidewalk || t === T.Plaza || t === T.Quay;
@@ -252,7 +231,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
       if (tx >= MAP_W || ty >= MAP_H) continue;
       const t = tAt(tx, ty);
       if (t === T.Building) continue;
-      const d = map.district[idx(tx, ty)];
+      const mix = B.mixed(tx, ty), own = map.district[idx(tx, ty)];
       const N = tAt(tx, ty - 1), S = tAt(tx, ty + 1), Wt = tAt(tx - 1, ty), E = tAt(tx + 1, ty);
       const th = hash2(tx, ty, seed + 3);
       // Which way a channel of The Depths runs here, and how many tiles in from its first bank this one lies.
@@ -265,11 +244,18 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
       for (let ly = 0; ly < 16; ly++)
         for (let lx = 0; lx < 16; lx++) {
           const wx = tx * 16 + lx, wy = ty * 16 + ly, h = hash2(wx, wy, seed + 7);
-          let c: RGB, k = 0;
-          switch (t) {
+          let c: RGB, k = 0, m = t, d = own, q = 0, g = 1;
+          if (mix) { B.at(wx, wy); m = B.t; d = B.d; q = B.q; g = B.grass; }
+          mat[(j * 16 + ly) * W + i * 16 + lx] = m;
+          // Inside a mixed tile the borders are drawn already: open neighbours count as more of the same.
+          const wat = m === T.Water, NN = mix && (wat ? isNatural(N) : isSoft(N)) ? m : N, SS = mix && (wat ? isNatural(S) : isSoft(S)) ? m : S, WW = mix && (wat ? isNatural(Wt) : isSoft(Wt)) ? m : Wt, EE = mix && (wat ? isNatural(E) : isSoft(E)) ? m : E;
+          const pal = (p: RGB[]) => (mix ? B.tint(p) : p[d] ?? p[0]);
+          if (mix && B.edge) { // a kerb or an edging stone
+            c = lerp(pal(WALK), C("#8a8894"), 0.22); k = B.k + (h - 0.5) * 0.07 + (fbm(wx, wy, seed + 31) - 0.5) * 0.16;
+          } else switch (m) {
             case T.Road:
             case T.Parking: {
-              c = ROAD[d] ?? ROAD[0];
+              c = pal(ROAD);
               k = (fbm(wx, wy, seed) - 0.5) * 0.42 + (GROUND.asphalt ? wild(GROUND.asphalt, wx, wy, seed + 201) * 0.2 : h > 0.95 ? 0.17 : h < 0.05 ? -0.14 : 0);
               if (Math.abs(vn(wx, wy, 23, seed + 11) - 0.5) < 0.011) k -= 0.32; // hairline cracks
               const seam = Math.abs(vn(wx + 911, wy, 71, seed + 13) - 0.5);
@@ -282,36 +268,35 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
                 if (up <= 0.72) k = 0.22; else if (dn <= 0.72) k = -0.3;
                 if (vn(wx * 3, wy, 7, seed + 23) > 0.78) k += 0.16;
               }
-              if (raised(N) && ly < 2) k -= ly === 0 ? 0.34 : 0.16; // the kerb's own shadow
-              if (raised(Wt) && lx < 2) k -= lx === 0 ? 0.3 : 0.12;
+              if (raised(NN) && ly < 2) k -= ly === 0 ? 0.34 : 0.16; // the kerb's own shadow
+              if (raised(WW) && lx < 2) k -= lx === 0 ? 0.3 : 0.12;
+              if (q > 0.02) { c = lerp(c, DIRT, Math.min(0.5, q * 0.9)); k -= q * 0.16; } // dust and grit blown over the edge
               if (raised(N) && th < 0.08 && lx > 3 && lx < 12 && ly > 0 && ly < 4) { c = C("#1a1a24"); k = lx % 2 ? 0.25 : -0.2; } // storm drain
               if (t === T.Parking && tx % 3 === 0 && lx === 0 && ly < 12 && h > 0.2) { c = WHITE; k = (fbm(wx, wy, seed + 5) - 0.5) * 0.3 - 0.1; }
               if (t === T.Parking && th > 0.85 && (lx - 8) ** 2 / 20 + (ly - 9) ** 2 / 8 < 1) { c = C("#1c1a22"); k = hash2(wx >> 1, wy, seed) > 0.8 ? 0.25 : 0; } // oil
               break;
             }
             case T.Sidewalk: {
-              c = WALK[d] ?? WALK[0];
+              c = pal(WALK);
               const sx = wx >> 3, sy = wy >> 3, ax = wx & 7, ay = wy & 7;
               k = (hash2(sx, sy, seed + 29) - 0.5) * 0.14 + (h - 0.5) * 0.08 + (fbm(wx, wy, seed + 31) - 0.5) * 0.2;
               if (GROUND.slab) k = stoneAt(GROUND.slab, wx, wy) * 0.3 + (hash2(sx, sy, seed + 29) - 0.5) * 0.12 + (fbm(wx, wy, seed + 31) - 0.5) * 0.24;
               else if (ax === 0 || ay === 0) k -= 0.3; else if (ax === 1 || ay === 1) k += 0.08; else if (ax === 7 || ay === 7) k -= 0.06;
               if (h > 0.997) k -= 0.4; // gum
               if (Math.abs(vn(wx, wy, 9, seed + 37) - 0.5) < 0.01 && hash2(sx, sy, seed + 41) < 0.25) k -= 0.25;
-              if (S === T.Road || S === T.Parking) { if (ly === 13) k = 0.3; else if (ly === 14) k = -0.08; else if (ly === 15) k = -0.42; }
-              if (N === T.Road || N === T.Parking) { if (ly === 0) k = 0.26; else if (ly === 1) k += 0.12; }
-              if (Wt === T.Road || Wt === T.Parking) { if (lx === 0) k = 0.28; else if (lx === 1) k += 0.12; }
-              if (E === T.Road || E === T.Parking) { if (lx === 15) k = -0.38; else if (lx === 14) k = 0.18; }
+              if (q > 0.02) { c = lerp(c, MOSS, Math.min(0.45, q * 0.7)); k -= q * 0.1; }
               break;
             }
             case T.Plaza: {
               // Crazy paving: irregular flagstones from a Voronoi field, each lit on its upper-left lip, mossy joints.
               vor(wx, wy, 11, seed + 41);
               const sh = VO.id, edge = VO.d2 - VO.d1;
-              c = lerp(FLAG[d] ?? FLAG[0], sh > 0.5 ? C("#7a6a62") : C("#55505e"), (sh % 0.5) * 0.55);
+              c = lerp(pal(FLAG), sh > 0.5 ? C("#7a6a62") : C("#55505e"), (sh % 0.5) * 0.55);
               k = (sh - 0.5) * 0.14 + (h - 0.5) * 0.05 + (fbm(wx, wy, seed + 47) - 0.5) * 0.2;
-              if (edge < 1.3) { k = -0.3; if (hash2(wx, wy, seed + 53) > 0.8) { c = MOSS; k = -0.08; } }
+              if (edge < 1.3) { k = -0.3; if (hash2(wx, wy, seed + 53) > 0.8 - q * 1.3) { c = MOSS; k = -0.08; } }
               else if (edge < 2.6) k += VO.dx + VO.dy > 0 ? 0.11 : -0.1;
               if (sh > 0.93 && edge > 4) k -= 0.08; // a worn dip
+              if (q > 0.02) { c = lerp(c, MOSS, Math.min(0.4, q * 0.55)); k += 0.03; }
               { const pw = vn(wx, wy, 23, seed + 57) * 0.75 + vn(wx, wy, 7, seed + 59) * 0.25; // rainwater standing in the hollows
                 if (pw > 0.79) { c = lerp(c, SKY, 0.32); k = (vn(wx, wy - 1, 23, seed + 57) * 0.75 + vn(wx, wy - 1, 7, seed + 59) * 0.25) <= 0.79 ? 0.18 : -0.04 + (edge < 1.3 ? -0.12 : 0); } }
               break;
@@ -335,23 +320,20 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             }
             case T.Grass:
             case T.Path: {
-              // Where dirt meets grass the border is ragged, never the shape of a tile.
-              let dirt = t === T.Path;
-              if (dirt) { const dist = Math.min(Wt === T.Grass ? lx : 99, E === T.Grass ? 15 - lx : 99, N === T.Grass ? ly : 99, S === T.Grass ? 15 - ly : 99); if (dist < 1 + vn(wx, wy, 5, seed + 111) * 5) dirt = false; }
-              if (dirt) {
+              if (m === T.Path) {
                 c = DIRT; k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 207) * 0.26 : h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
                 if (vn(wx, wy, 11, seed + 109) > 0.73) k -= 0.12; // ruts
                 break;
               }
-              c = GRASS; k = (fbm(wx, wy, seed + 97) - 0.5) * 0.34;
+              c = lerp(GRASS, vn(wx, wy, 71, seed + 95) > 0.5 ? C("#4a6238") : C("#28503f"), Math.abs(vn(wx, wy, 71, seed + 95) - 0.5) * 1.3); k = (fbm(wx, wy, seed + 97) - 0.5) * 0.34;
+              { const worn = (1 - g) * 0.8 + (1 - q) * 0.35 * (mix ? 1 : 0); if (worn > 0.02) c = lerp(c, C("#5c6138"), Math.min(0.6, worn)); }
               if (vn(wx, wy, 7, seed + 101) > 0.7) k -= 0.14; // clumps
               // Tufts on a 4 px lattice, each at a random spot in its cell: a lit tip, two lit blades, a shadow under.
               const gx4 = wx >> 2, gy4 = wy >> 2, tf = hash2(gx4, gy4, seed + 89), ddx = wx - ((gx4 << 2) + Math.floor(tf * 4)), ddy = wy - ((gy4 << 2) + Math.floor(hash2(gx4, gy4, seed + 91) * 4));
               if (GROUND.grass) k += wild(GROUND.grass, wx, wy, seed + 209) * 0.3;
               else if (tf > 0.25) { if (ddx === 0 && ddy === 0) k += 0.24; else if (Math.abs(ddx) === 1 && ddy === 1) k += 0.1; else if (ddx === 0 && ddy === 1) k -= 0.14; }
               if (h > 0.9985) { c = FLOWERS[Math.floor(hash2(wx, wy, seed + 103) * 4)]; k = 0.05; }
-              if (t === T.Grass && N !== T.Grass && N !== T.Path && ly < 3) k -= (3 - ly) * 0.12;
-              if (S === T.Road || S === T.Sidewalk) { if (ly === 15) { c = C("#6a6458"); k = -0.1; } else if (ly === 14) k -= 0.15; }
+              if (!isSoft(NN) && NN !== T.Water && ly < 3) k -= (3 - ly) * 0.12;
               break;
             }
             case T.Gravel: {
@@ -377,10 +359,11 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             case T.Water: {
               c = WATER; k = (vn(wx, wy * 3, 17, seed + 131) - 0.5) * 0.24 + (vn(wx, wy, 41, seed + 137) - 0.5) * 0.2;
               if (vn(wx * 0.35, wy, 4, seed + 139) > 0.82) { c = lerp(WATER, SKY, 0.45); k = 0.08; }
-              if (N !== T.Water && N !== T.Bridge) { if (ly < 4) k -= 0.5 - ly * 0.06; else if (ly === 4) { c = C("#5a8aa0"); k = 0.1; } }
-              if (Wt !== T.Water && Wt !== T.Bridge && lx < 2) k -= 0.4;
-              if (E !== T.Water && E !== T.Bridge && lx > 13) k -= 0.3;
-              if (S !== T.Water && S !== T.Bridge && ly > 13) { c = C("#3a6a84"); k = ly === 15 ? 0.15 : 0; }
+              if (NN !== T.Water && NN !== T.Bridge) { if (ly < 4) k -= 0.5 - ly * 0.06; else if (ly === 4) { c = C("#5a8aa0"); k = 0.1; } }
+              if (WW !== T.Water && WW !== T.Bridge && lx < 2) k -= 0.4;
+              if (EE !== T.Water && EE !== T.Bridge && lx > 13) k -= 0.3;
+              if (mix && B.mud < 0.8 && (isNatural(N) || isNatural(S) || isNatural(Wt) || isNatural(E))) { const z = (0.8 - B.mud) / 0.18; c = lerp(c, C("#35584c"), z * 0.6); k += z * 0.06; if (B.mud < 0.645) { c = C("#7fa8a8"); k = 0; } } // shallow by the bank, and where it laps
+              if (SS !== T.Water && SS !== T.Bridge && ly > 13) { c = C("#3a6a84"); k = ly === 15 ? 0.15 : 0; }
               break;
             }
             case T.Bridge: {
@@ -488,6 +471,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             default:
               c = C("#0b0c16"); k = 0;
           }
+          if (mix && !B.edge) k += B.k;
+          if (m !== T.Water && mix && B.mud > 0.22 && isNatural(m)) { c = lerp(c, C("#2c2a22"), Math.min(0.6, (B.mud - 0.22) * 1.6)); } // wet earth by the water
           if ((N === T.Building || (N === T.Rock && t !== T.Rock)) && ly < 7) k -= (7 - ly) * 0.065;
           if ((Wt === T.Building || Wt === T.Rock) && lx < 4 && t !== T.Rock) k -= (4 - lx) * 0.06;
           if (E === T.Building && lx > 13) k -= (lx - 13) * 0.04;
@@ -927,7 +912,8 @@ export function paintChunkArt(map: CityMap, cx: number, cy: number): ChunkArt {
 export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void, ChunkArt, void> {
   const P = new Pix(CHUNK_PX, CHUNK_PX);
   const tx0 = cx * CHUNK, ty0 = cy * CHUNK, seed = map.seed | 0;
-  for (let j = 0; j < CHUNK; j += 2) { shadeGround(P, map, tx0, ty0, j, j + 2); yield; }
+  const B = new Borders(map, tx0, ty0, CHUNK), mat = new Uint8Array(CHUNK_PX * CHUNK_PX); yield;
+  for (let j = 0; j < CHUNK; j += 2) { shadeGround(P, map, tx0, ty0, B, mat, j, j + 2); yield; }
   // Road paint, worn and chipped.
   const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
   const nearV = (x: number) => map.roadsV.some((r) => Math.abs(r - x) <= 2);
@@ -950,6 +936,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
       if (inV && !inH && (nearH(y - 1) || nearH(y + 1)) && !(nearH(y - 1) && nearH(y + 1))) for (let k = 2; k < 16; k += 8) paint(ox + k, oy + 2, 4, 12, WHITE);
       if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 2; k < 16; k += 8) paint(ox + 2, oy + k, 12, 4, WHITE);
     }
+  if (!map.dive) yield* dress(P, map, tx0, ty0, mat, B);
   const base = P.canvas();
   const c = base.getContext("2d")!;
   c.imageSmoothingEnabled = false;

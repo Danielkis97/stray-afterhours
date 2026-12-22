@@ -55,7 +55,7 @@ const OF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out ve
 
 const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N;uniform vec3 amb;uniform float air;
 void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb,l=texture(A,uv).rgb,t=amb*(1.+b*.55)+l;
- vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b));
+ vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
  vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
  o=vec4(x,1);}`;

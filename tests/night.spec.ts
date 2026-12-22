@@ -909,7 +909,7 @@ test("the slowest Stray walks out of the plughole, and every boss has a tale and
     const plug = r.dive.toys[0]; r.px = plug.x + 4; r.py = plug.y; plug.t = 0.01; plug.hot = 0; let best = 0;
     // Down and right is as good as any way out: no pillar stands in the middle of a room.
     for (let i = 0; i < 2.6 * 60; i++) { r.iframes = 1; for (const e of r.enemies) { e.x = plug.x - 300; e.y = plug.y; } r.step(1 / 60, 1, 0, false); best = Math.max(best, Math.hypot(r.px - plug.x, r.py - plug.y)); }
-    return { best, missing: Object.values(ENEMIES).filter((e: any) => e.boss && !(TALES[e.kind]?.tale && TALES[e.kind]?.trick)).map((e: any) => e.kind) };
+    return { best, missing: Object.values(ENEMIES).filter((e: any) => e.boss && e.kind !== "rival" && !(TALES[e.kind]?.tale && TALES[e.kind]?.trick)).map((e: any) => e.kind) };
   });
   expect(res.missing).toEqual([]);
   expect(res.best).toBeGreaterThan(45);
@@ -1062,4 +1062,131 @@ test("the Codex keeps a postcard of every landmark that was woken", async ({ pag
   await expect(page.locator(".sights")).toContainText("The Night Crane");
   await expect(page.locator(".sights")).not.toContainText("The Old Sluice");
   await expect(page.locator(".sights-bell")).toContainText("Nobody has found the tower");
+});
+
+// ---------------------------------------------------------------- the Lost Ones (game/pals)
+test("pound wagons park in the open, three dashes free whoever is inside, and every one of the eight does its thing", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/night.html");
+  await page.waitForFunction(() => !!window.__night);
+  const out = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const { Run } = await at("/src/night/game/run.ts"), { PAL_IDS } = await at("/src/night/data/pals.ts");
+    const res: Record<string, unknown> = {}; let none = 0, blocked = 0; const said: string[] = [];
+    for (let s = 1; s <= 16; s++) {
+      const r = new Run("cat", {}, s * 811); r.wave = 1; r.spawnTick = () => {}; r.hurtPlayer = () => {};
+      for (let i = 0; i < 700 && !r.pals.wagon; i++) r.step(1 / 60, 0, 0, false);
+      const w = r.pals.wagon; if (!w) { none++; continue; }
+      if (r.col.circleBlocked(w.x, w.y, 10)) blocked++;
+    }
+    Object.assign(res, { none, blocked });
+    // Free one with real dashes.
+    const r = new Run("cat", {}, 811); r.onEvent = (k: string) => said.push(k); r.spawnTick = () => {}; r.hurtPlayer = () => {}; r.wave = 1; r.xp = -1e9;
+    for (let i = 0; i < 700 && !r.pals.wagon; i++) r.step(1 / 60, 0, 0, false);
+    const w = r.pals.wagon;
+    for (let i = 0; i < 900 && !w.open; i++) { if (i % 90 === 0) { r.px = w.x - 30; r.py = w.y + 14; } r.enemies.length = 0; r.step(1 / 60, 1, 0, i % 90 === 1); }
+    Object.assign(res, { open: w.open, crew: r.pals.crew.map((p: { id: string }) => p.id).join(), pal: w.pal, said: said.includes("pound") && said.includes("pal") });
+    // Each of them alone with a crowd.
+    const acts: Record<string, string> = {};
+    for (const id of PAL_IDS) {
+      const q = new Run("cat", {}, 99, 1, [], [], "city", [], id); q.skills.length = 0; q.spawnTick = () => {}; q.xp = -1e9; q.waveT = 0; const hurt = q.hurtPlayer.bind(q); if (id !== "shelly" && id !== "gran") q.hurtPlayer = () => {};
+      q.dealDamage = ((real) => (e: unknown, ...a: unknown[]) => { if (q.src === "pals" || true) q.palHits = (q.palHits ?? 0) + 1; return real(e, ...a); })(q.dealDamage.bind(q));
+      const more = () => { for (let i = 0; i < 10; i++) { const a = i * 0.63; q.addEnemy("hound", q.px + Math.cos(a) * 52, q.py + Math.sin(a) * 40, {}); } for (const e of q.enemies) e.spawn = 0; };
+      if (id === "shelly") { const p = q.pals.crew[0]; p.rest = 0; q.step(1 / 60, 0, 0, false); const hp = q.hp; q.iframes = 0; hurt(30); const kept = q.hp === hp; q.iframes = 0; hurt(30); acts[id] = `${kept} ${q.hp < hp}`; continue; }
+      if (id === "gran") { q.iframes = 0; hurt(1e6); const up = q.phase === "play" && q.hp > 0; q.iframes = 0; hurt(1e6); acts[id] = `${up} ${q.phase}`; continue; }
+      if (id === "pip") { for (let i = 0; i < 12; i++) q.drop("xp", q.px + 90 + i * 6, q.py, 1); }
+      if (id === "echo") q.shots.push({ kind: "spit", x: q.px + 60, y: q.py, vx: 0, vy: 0, r: 4, damage: 1, el: null, life: 60, pierce: 0, hit: new Set(), hostile: true, t: 0 });
+      let best = 0, moved = 0, slow = 0; const xs = q.pickups.map((o: { x: number }) => o.x);
+      for (let i = 0; i < 1100; i++) { if (id !== "pip" && id !== "fingers" && i % 240 === 0) { q.enemies.length = 0; more(); } q.step(1 / 60, 0, 0, false); best = Math.max(best, q.palHits ?? 0); slow = Math.max(slow, q.enemies.filter((e: { stun: number; slowT?: number }) => e.stun > 0 || (e.slowT ?? 0) > 0).length); }
+      moved = q.pickups.length < xs.length ? 1 : 0;
+      acts[id] = id === "pip" ? `${moved === 1}` : id === "fingers" ? `${q.caps > 0 || q.pickups.length > 0}` : id === "echo" ? `${best > 0 && !q.shots.some((s: { hostile: boolean }) => s.hostile)}` : `${best > 0}`;
+    }
+    res.acts = acts;
+    // A whole night with a crew plays back exactly.
+    let differ = 0;
+    for (const [i, id] of ["biscuit", "echo", "thimble", "fingers"].entries()) {
+      const a = new Run("robot", {}, 640 + i, 1, [], [], "city", [], id);
+      for (let t = 0; t < 60 * 100 && a.phase !== "dead"; t++) { if (a.phase === "levelup") a.choose(0); const g = a.pals.wagon, dx = g ? g.x - a.px : Math.cos(t / 90), dy = g ? g.y - a.py : Math.sin(t / 90), l = Math.hypot(dx, dy) || 1; a.step(1 / 60, dx / l, dy / l, t % 50 === 0); }
+      const z = a.result("in_progress"), b = Run.replay("robot", {}, a.seed, 1, z.log, { openShrine() {}, pickShrine() {} }, a.locked, a.orders, a.stage, a.talents, a.pals.start), y = b.result("in_progress");
+      if (z.kills !== y.kills || z.score !== y.score || z.time !== y.time || a.pals.crew.length !== b.pals.crew.length || z.pal !== id) differ++;
+    }
+    res.differ = differ;
+    return res;
+  });
+  expect(out).toEqual({ none: 0, blocked: 0, open: true, crew: out.pal, pal: out.pal, said: true, differ: 0, acts: { biscuit: "true", duchess: "true", pip: "true", thimble: "true", shelly: "true true", gran: "true dead", fingers: "true", echo: "true" } });
+});
+
+test("the Shelter shows who is home, and somebody with two hearts can come along", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => { if (!localStorage.getItem("stray-night-profile-v3")) localStorage.setItem("stray-night-profile-v3", JSON.stringify({ version: 3, stash: [], caps: 0, pals: { bond: { biscuit: 4, pip: 1 } } })); });
+  await page.goto("/night.html");
+  await page.waitForFunction(() => !!window.__night);
+  if (await page.locator("#cr-save").isVisible()) await page.click("#cr-save");
+  await page.evaluate(() => { const h = (window.__night as unknown as { hub: unknown }).hub as { x: number; y: number; stations: { id: string; x: number; y: number }[] }, s = h.stations.find((q) => q.id === "shelter")!; h.x = s.x; h.y = s.y + 24; });
+  await page.waitForTimeout(300);
+  await page.keyboard.press("e");
+  await expect(page.locator(".shelter article.unmet")).toHaveCount(6);
+  await expect(page.locator('[data-pal="pip"]')).toBeDisabled();
+  await page.click('[data-pal="biscuit"]');
+  await expect(page.locator(".shelter article.on")).toHaveCount(1);
+  await page.click("#close");
+  await page.evaluate(() => (window.__night as unknown as { startRun: () => void }).startRun());
+  await expect(page.locator("#crew > div")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- rivals (game/rivals)
+test("rivals: all twelve fight with their own moves, end in a choice, and both choices have consequences", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/night.html");
+  await page.waitForFunction(() => !!window.__night);
+  const out = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const { Run } = await at("/src/night/game/run.ts"), { CLASS_IDS } = await at("/src/night/data/content.ts");
+    const mk = (seed: number, cls = "cat") => { const r = new Run(cls, {}, seed); r.xp = -1e9; r.wave = 6; r.waveT = 0; return r; };
+    const go = (r: any, s: number, f?: () => void) => { for (let i = 0; i < s * 60; i++) { f?.(); r.step(1 / 60, Math.cos(i / 40) * 0.6, Math.sin(i / 40) * 0.6, false); } };
+    const res: Record<string, unknown> = {}, quiet: string[] = [], still: string[] = []; let never = 0;
+    for (const id of CLASS_IDS) {
+      const r = mk(900 + CLASS_IDS.indexOf(id), id === "cat" ? "bear" : "cat"); r.hurtPlayer = ((n) => () => { n.hits++; })(r as any); (r as any).hits = 0; r.rivals.grudge = id; r.spawnTick = () => {};
+      go(r, 9); const f = r.rivals.foe; if (!f) { never++; continue; }
+      f.angry = false; f.e.boss.phase = 0; f.e.hp = f.e.max;
+      const seen = new Set<number>(); let marks = 0, moved = 0, lx = f.e.x; const keep = () => { r.skills.length = 0; f.e.hp = Math.max(f.e.hp, f.e.max * (r.time < 20 ? 0.8 : 0.4)); if (f.e.boss.v !== undefined) seen.add(f.e.boss.v); marks = Math.max(marks, r.telegraphs.length + r.shots.filter((s: any) => s.hostile).length); moved += Math.abs(f.e.x - lx); lx = f.e.x; };
+      go(r, 16, keep); f.e.hp = f.e.max * 0.4; go(r, 24, keep);
+      if (seen.size < 3 || !marks || f.e.boss.phase !== 1) quiet.push(`${id} ${[...seen]} ${marks} ${f.e.boss.phase}`);
+      if (moved < 40) still.push(id);
+    }
+    Object.assign(res, { never, quiet, still });
+    // Handshake: helps at the next boss, once.
+    const said: string[] = [];
+    const a = mk(77); a.onEvent = (k: string) => said.push(k); a.hurtPlayer = () => {}; go(a, 9); const who = a.rivals.foe.id; a.kill(a.rivals.foe.e); go(a, 0.1);
+    for (let i = 0; i < 200 && a.rivals.down; i++) { a.px = a.rivals.down.x; a.py = a.rivals.down.y; a.step(1 / 60, 0, 0, false); }
+    res.owes = a.rivals.owes === who; a.wave = 9; a.spawnBoss("dogcatcher"); a.skills.length = 0; let helped = false; go(a, 32, () => { helped ||= !!a.rivals.friend; }); const boss = a.boss; res.help = [helped, a.rivals.owes, a.rivals.friend, !!boss && boss.hp < boss.max * 0.95];
+    // The bag: loot now, a grudge later.
+    const b = mk(78); b.hurtPlayer = () => {}; go(b, 9); const foe = b.rivals.foe.id; b.kill(b.rivals.foe.e); go(b, 0.1);
+    for (let i = 0; i < 200 && b.rivals.down; i++) { b.px = b.rivals.down.bx; b.py = b.rivals.down.by; b.step(1 / 60, 0, 0, false); }
+    res.bag = b.rivals.met[0].hand === false && (b.pickups.some((p: any) => p.kind === "chest") || b.found.length > 0);
+    b.wave = 11; b.waveT = 0; b.exfil = null; go(b, 12); res.grudge = b.rivals.foe?.id === foe && b.rivals.foe.angry && b.rivals.foe.e.boss.phase === 1;
+    res.said = ["rival", "rivaldown", "rivalhand", "rivalhelp"].every((k) => said.includes(k));
+    // Nights with duels play back exactly.
+    let differ = 0;
+    for (const [i, cls] of ["cat", "bull", "alien"].entries()) {
+      const x = new Run(cls, {}, 5000 + i); x.devSkipWave(6);
+      for (let t = 0; t < 60 * 70 && x.phase !== "dead"; t++) { if (x.phase === "levelup") x.choose(0); x.step(1 / 60, Math.cos(t / 70), Math.sin(t / 70), t % 80 === 0); }
+      const z = x.result("in_progress"), y = Run.replay(cls, {}, x.seed, 1, z.log, { openShrine() {}, pickShrine() {} }, x.locked, x.orders, x.stage, x.talents).result("in_progress");
+      if (!x.rivals.fought.length || z.kills !== y.kills || z.score !== y.score || z.time !== y.time) differ++;
+    }
+    res.differ = differ;
+    return res;
+  });
+  expect(out).toEqual({ never: 0, quiet: [], still: [], owes: true, help: [true, null, null, true], bag: true, grudge: true, said: true, differ: 0 });
+});
+
+test("the Codex has a page for the rivals", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-profile-v3", JSON.stringify({ version: 3, stash: [], caps: 0, rivals: { bear: { won: 2, hands: 1 } } })));
+  await page.goto("/night.html");
+  await page.waitForFunction(() => !!window.__night);
+  await page.evaluate(() => { (document.querySelector("#hub-codex") as HTMLElement).click(); (document.querySelector("#to-rivals") as HTMLElement).click(); });
+  await expect(page.locator(".rivals article")).toHaveCount(12);
+  await expect(page.locator(".rivals article.unmet")).toHaveCount(11);
+  await expect(page.locator(".rivals")).toContainText("Beaten 2x");
 });

@@ -89,8 +89,11 @@ def hd(beauty, shadow, bg=(52, 54, 70)):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); items = []
+    only = [o for o in os.environ.get('ONLY', '').split(',') if o]    # ONLY=w_oak,w_fir with STREET_OUT=somewhere: a quick look at a few props
     for meta in sorted(glob.glob(os.path.join(CACHE, '*.json'))):
-        m = json.load(open(meta)); p = meta[:-5]; b, e, s = (raw(p + x) for x in ('.a.raw', '.e.raw', '.s.raw'))
+        m = json.load(open(meta))
+        if only and not any(m['name'].startswith(o) for o in only): continue
+        p = meta[:-5]; b, e, s = (raw(p + x) for x in ('.a.raw', '.e.raw', '.s.raw'))
         s = s[..., 3]
         spr, em = pixelate(b, e, s, m['w'], m['h'], anchor=(m['ax'], m['ay']), **TUNE.get(m['name'], {}))
         png(p + '-hd.png', hd(b, s)); items.append((f"{m['name']}:{m['v']}", spr, em, m['ax'], m['ay']))
@@ -118,5 +121,5 @@ if __name__ == '__main__':
     json.dump(pos, open(os.path.join(OUT, 'atlas.json'), 'w'), separators=(',', ':'))
     bg = np.full((H, W, 3), (52, 54, 70), float); al = A[..., 3:] / 255
     flat = np.dstack([bg * (1 - al) + A[..., :3] * al, np.full((H, W, 1), 255.)]).astype(np.uint8)
-    png(os.path.join(CACHE, 'sheet.png'), np.repeat(np.repeat(flat, 3, 0), 3, 1))
+    png(os.path.join(OUT if os.environ.get('STREET_OUT') else CACHE, 'sheet.png'), np.repeat(np.repeat(flat, 3, 0), 3, 1))
     print('ATLAS', W, H, len(items))

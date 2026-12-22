@@ -308,3 +308,11 @@ import depths  # noqa: E402  the rooms below the city
 PROPS.update(depths.PROPS)
 import marks  # noqa: E402  the landmarks of the city
 PROPS.update(marks.PROPS)
+import pound  # noqa: E402  Animal Control's trailer and the Shelter
+PROPS.update(pound.PROPS)
+import importlib, traceback  # noqa: E402
+for _m in ('trees', 'plants', 'homely', 'outland', 'sights'):    # the open world: what grows there, and what people left there
+    try: PROPS.update(importlib.import_module(_m).PROPS)
+    except ModuleNotFoundError as e:
+        if e.name != _m: raise
+    except Exception: traceback.print_exc()

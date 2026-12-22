@@ -19,6 +19,9 @@ import { Rng } from "../core/rng";
 import { QUARTERS, HUB_X0, HUB_Y0 } from "../world/hub";
 import { TILE } from "../world/map";
 import type { Presence } from "../net/presence";
+import { drawPal } from "../gfx/palart";
+import { PAL_FLIES } from "./pals";
+import type { PalId } from "../data/pals";
 
 // Townsfolk: NPC Strays that wander between walk points. They are scenery, never fake players.
 type Npc = { look: Appearance; name: string; role: TownRole; line: number; x: number; y: number; tx: number; ty: number; wait: number; t: number; flip: boolean; moving: boolean; barkCd: number; say: { text: string; life: number } | null };
@@ -55,6 +58,21 @@ export class Hub {
   unlocked = new Set<string>();
   // Shown on the plaza records screen; set by the app.
   records = { wave: 0, score: 0, kills: 0, runs: 0 };
+  /** The freed ones that live around the Shelter; set by the app. */
+  private yard: { id: PalId; x: number; y: number; tx: number; ty: number; wait: number; t: number; face: number; moving: boolean }[] = [];
+  setYard(ids: PalId[]) {
+    const s = this.stations.find((q) => q.id === "shelter")!;
+    this.yard = ids.map((id, i) => this.yard.find((q) => q.id === id) ?? { id, x: s.x - 60 + i * 17, y: s.y + 16 + (i % 3) * 9, tx: s.x - 60 + i * 17, ty: s.y + 16 + (i % 3) * 9, wait: 1 + i, t: i, face: i % 2 ? 1 : -1, moving: false });
+  }
+  private stepYard(dt: number) {
+    const s = this.stations.find((q) => q.id === "shelter")!;
+    for (const p of this.yard) {
+      p.t += dt; const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy); p.moving = d > 2;
+      if (p.moving) { const v = Math.min(d, 34 * dt); p.x += (dx / d) * v; p.y += (dy / d) * v; p.face = dx > 0 ? 1 : -1; continue; }
+      if ((p.wait -= dt) > 0) continue;
+      p.wait = 1.5 + Math.random() * 5; p.tx = s.x + (Math.random() - 0.5) * 170; p.ty = s.y + 14 + Math.random() * 42;
+    }
+  }
   private fireworks: { x: number; y: number; vy: number; t: number; boom: number; hue: number }[] = [];
   private fwT = 6;
   selected: string = "cat";
@@ -94,7 +112,7 @@ export class Hub {
     this.travel = { x, y };
   }
   step(dt: number, mx: number, my: number) {
-    this.t += dt;
+    this.t += dt; this.stepYard(dt);
     this.arrival = Math.max(0, this.arrival - dt);
     if (Math.hypot(mx, my) > 0.1) this.travel = null;
     else if (this.travel && this.flow) {
@@ -317,6 +335,10 @@ export class Hub {
         if (n.role.music) for (let k = 0; k < 3; k++) { const ph = (this.t * 0.6 + k / 3) % 1; c.globalAlpha = 1 - ph; ctxText(c, k % 2 ? "#" : "*", X(n.x) + 6 + Math.round(Math.sin(this.t * 3 + k) * 4), Y(n.y) - 40 - Math.round(ph * 24), ["#ffd25c", "#5af0ff", "#ff4fd8"][k]); c.globalAlpha = 1; }
       } });
     }
+    for (const p of this.yard) if (r.onScreen(p.x, p.y, 40)) list.push({ y: p.y, draw: () => {
+      c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(p.x), Y(p.y), 9, 3.5, 0, 0, Math.PI * 2); c.fill();
+      const fly = PAL_FLIES[p.id]; drawPal(c, X(p.x), Y(p.y), p.id, p.moving || fly ? Math.floor(p.t * (fly ? 10 : 8)) % 6 : 0, p.face, fly ? 14 + Math.sin(p.t * 3) * 2 : 0);
+    } });
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 40)) continue;
       const frames = speciesAtlas(n.npc.species).frames.idle, img = frames[Math.floor(n.t * 7) % frames.length];
@@ -381,7 +403,7 @@ export class Hub {
       if (this.named.some((n) => n.npc.station === s.id)) continue;
       const text = (s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.species! : s.label).toUpperCase() + (s.soon ? " - SOON" : "");
       const w = text.length * 4;
-      const y = Y(s.y) - (s.id === "portal" ? 76 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "statue" ? 54 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
+      const y = Y(s.y) - (s.id === "portal" ? 76 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "statue" ? 54 : s.id === "shelter" ? 78 : 46) + (near ? Math.round(Math.sin(this.t * 6)) : 0);
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
       ctxText(c, text, X(s.x) - w / 2, y, near ? "#ffd25c" : s.soon ? "#8a8aa0" : "#c8c0d8");
     }

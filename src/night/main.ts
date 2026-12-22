@@ -49,6 +49,12 @@ import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
 import { DEPTHS_NAMES } from "./world/map";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
+import { BOND_STEPS, PALS, PAL_IDS, bondLevel, palPick, palsOf, payBond, pickPal, type PalId } from "./data/pals";
+import { CREW_MAX, LOCK_HITS } from "./game/pals";
+import { palPicture, palReady } from "./gfx/palart";
+import { RIVALS, payRivals } from "./data/rivals";
+import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
+import { rivalPicture } from "./gfx/rivalart";
 import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
@@ -111,10 +117,12 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
+  <div class="hud-crew" id="crew"></div>
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
+  <div class="versus hidden" id="versus" aria-hidden="true"></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
   <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><img id="boss-art" alt=""/></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
@@ -331,7 +339,7 @@ function startRun(orders: Orders | null = null) {
   const seed = orders ? orders.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   // Night Orders: the same for everyone, so no gear and 1x heat.
   const where: StageId = orders || !depthsOpen() ? "city" : place;
-  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId))), orders);
+  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile)), orders);
   if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
 // Puts a new or restored Run on screen.
@@ -366,9 +374,10 @@ function attachRun(r: Run, orders: Orders | null) {
 // the run started from plus its input log; continuing replays the log to the same moment. Saved every 30 seconds
 // of play, on Save & quit, and when the page goes away. A finished or abandoned run removes the save.
 const SUSPEND = "stray-night-suspend";
-type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null; stage?: StageId; talents?: TalentId[];
+type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null; stage?: StageId; talents?: TalentId[]; pal?: PalId | null;
   inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number };
 let lastSuspend = 0;
+let freshBond: ReturnType<typeof payBond> = [];
 let freshCred: ReturnType<typeof payCred> | null = null;
 function packInputs(a: number[]) {
   const b = new Uint8Array(Int8Array.from(a).buffer); let out = "";
@@ -378,7 +387,7 @@ function packInputs(a: number[]) {
 function unpackInputs(t: string) { const s = atob(t), b = new Int8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = (s.charCodeAt(i) << 24) >> 24; return Array.from(b); }
 function saveSuspend() {
   if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return;
-  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents],
+  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
     inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
   try { localStorage.setItem(SUSPEND, JSON.stringify(st)); lastSuspend = run.time; } catch { /* storage full: the run just is not saved */ }
 }
@@ -413,7 +422,7 @@ function resumeRun(st: Suspend) {
   const it = Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
     openShrine: (r) => { blessingsR = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
-  }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? []);
+  }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? [], st.pal ?? null);
   const slice = () => {
     const t0 = performance.now();
     let n = it.next();
@@ -463,6 +472,8 @@ function endRun() {
   recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
+  freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id));
+  payRivals(profile, run.rivals.met);
   recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
   if (ordersRun) {
@@ -523,6 +534,7 @@ function useStation(s: Station) {
   else if (s.id === "mirror") openCharacter(false);
   else if (s.id === "merchant") openShop();
   else if (s.id === "board") openContracts();
+  else if (s.id === "shelter") openShelter();
   else if (s.id === "statue") pickStatue(s.species as ClassId);
   else if (s.id === "workshop") openWorkshop("upgrade");
   else toast(`${s.label.toUpperCase()} OPENS SOON`);
@@ -539,6 +551,7 @@ function syncHub() {
   if (!hub) return;
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c, nftSpecies())));
   hub.selected = classId;
+  hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
   hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
   // The left gate leads down into The Depths once a Stray has lasted to wave 10.
   const g = hub.stations.find((s) => s.id === "depths");
@@ -654,6 +667,16 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
+  if (kind === "rival") versus(text as ClassId, !!data);
+  if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], rivalPicture(text as ClassId, "strike", true));
+  if (kind === "rivaldown") introduce(RIVAL_COLOR[text as ClassId], "DUEL WON · WALK TO YOUR CHOICE", CLASSES[text as ClassId].title, `"${RIVALS[text as ClassId].beaten}"`);
+  if (kind === "rivalhand") { introduce(RIVAL_COLOR[text as ClassId], "THEY WILL TURN UP AT THE NEXT BOSS", "Handshake", `"${RIVALS[text as ClassId].hand}"`); crewKey = "-"; }
+  if (kind === "rivalbag") introduce("#ffcf4a", "THEY WILL BE BACK FOR IT", "The bag is yours", `"${RIVALS[text as ClassId].bag}"`);
+  if (kind === "rivalhelp") { toast(`${CLASSES[text as ClassId].title.toUpperCase()} IS HERE TO HELP`, true); crewKey = "-"; }
+  if (kind === "pound") { toast("LOCKED UP NEARBY · FOLLOW THE PAW", true); sound.play("bark"); }
+  if (kind === "pal") { const d = PALS[text as PalId]; introduce(d.color, `${d.kind.toUpperCase()} · FREE`, `${d.name} tags along`, d.hello); sound.play(PAL_VOICE[text as PalId]); if ($("coach").dataset.tip === "pound") coachT = Math.min(coachT, 0.01); }
+  if (kind === "palrank") { const d = PALS[text as PalId], n = Number(data); toast(`${d.name.toUpperCase()} TRUSTS YOU MORE · ${d.ranks[n - 2].toUpperCase()}`, true); sound.play("level"); }
+  if (kind === "palrise") introduce(PALS.gran.color, "GRAN PLAYS DEAD WITH YOU", "Nobody was dead", "\"See? Works every time.\"");
   if (kind === "bell") introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
@@ -693,6 +716,17 @@ function placeCard(floor: number, name: string) {
   const [color, line, again] = PLACES[floor % PLACES.length];
   introduce(color, `THE DEPTHS · FLOOR ${floor + 1}`, name, floor < PLACES.length ? line : again);
 }
+// A duel starts with the two of them face to face: halves slam in from both sides, the word in the middle, then the street.
+let versusTimer = 0;
+function versus(id: ClassId, angry: boolean) {
+  if (!run) return;
+  const el = $("versus"), me = run.classId, up = (view?.waking?.rank ?? 0) >= 3;
+  el.style.setProperty("--a", RIVAL_COLOR[me]); el.style.setProperty("--b", RIVAL_COLOR[id]);
+  el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
+  $("place").classList.remove("play"); $("toasts").classList.add("hush");
+  el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
+  clearTimeout(versusTimer); versusTimer = window.setTimeout(() => { el.classList.add("hidden"); $("toasts").classList.remove("hush"); }, VERSUS_SECONDS * 1000 + 150);
+}
 function introduce(color: string, over: string, name: string, line: string) {
   const el = $("place"); el.style.setProperty("--c", color);
   el.querySelector("small")!.textContent = over; el.querySelector("b")!.textContent = name; el.querySelector("em")!.textContent = line;
@@ -710,7 +744,7 @@ const ultArt = new Map<string, string>();
 // Evolutions and fusions reuse the band in gold with the skill's icon instead of the Stray.
 function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color, iconArt?: string) {
   const el = $("ult-cut");
-  el.classList.toggle("evo", !!iconArt);
+  el.classList.toggle("evo", !!iconArt && label !== "RIVAL");
   el.style.setProperty("--ult", color);
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
@@ -836,7 +870,7 @@ function btn(key: string, pad: string) { return input.pad.active ? `<kbd data-bt
 function tip(id: string, html: string) {
   if (!settings.tips || seenTips.has(id) || coachT > 0) return;
   seenTips.add(id); saveTips();
-  const el = $("coach"); el.innerHTML = `<b>TIP</b><span>${html}</span>`; el.classList.remove("hidden"); coachT = 9;
+  const el = $("coach"); el.dataset.tip = id; el.innerHTML = `<b>TIP</b><span>${html}</span>`; el.classList.remove("hidden"); coachT = 9;
 }
 const MARK_TIP: Record<MarkKind, string> = {
   gong: "The <b>Big Gong</b>. Dash into it: its sound knocks everyone around you off their feet.",
@@ -863,8 +897,11 @@ function coachStep(r: Run, dt: number) {
     if (r.dive.state === "fight" && r.dive.cur.channel) tip(r.dive.rails ? "rails" : "valve", r.dive.rails ? "Step on a <b>red valve</b> to call the last train. It takes enemies with it, and you too, unless you dash." : "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
+  if (r.pals.wagon && !r.pals.wagon.open && r.pals.wagon.seen) tip("pound", `Somebody is locked up in there. <b>Dash into the lock</b> ${LOCK_HITS} times. Whoever comes out tags along for the night, up to ${CREW_MAX} at once.`);
   if (!r.dive) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
-  if (r.enemies.some((e) => e.def.boss)) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
+  if (r.rivals.foe) tip("rival", "A <b>rival</b> wants a duel. Red lines and circles show the next attack. Win, and you choose how it ends.");
+  if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back angrier.");
+  if (r.boss) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("Q", "Y")} unleashes it.`);
 }
@@ -1021,9 +1058,9 @@ function updateHud(now: number) {
   $("combo").classList.toggle("hidden", run.combo < 10);
   $("combo-n").textContent = String(run.combo);
   $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
-  const boss = run.boss && !run.boss.dead ? run.boss : null;
+  const foe = run.rivals.foe, boss = run.boss && !run.boss.dead ? run.boss : foe ? foe.e : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
-  if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-title").textContent = boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive);
   const obj = run.objectives;
   // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
@@ -1033,7 +1070,7 @@ function updateHud(now: number) {
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
   $("objectives").innerHTML = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Landmarks", run.marks.list.map((m) => (m.woken ? `<i class="ok">●</i>` : run!.isRevealed(m.x, m.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join(""), run.marks.woken === 5) + line("Rerolls", String(run.rerolls), false);
   $("objectives").title = "● cleared · ○ found · ? not found yet";
-  renderSkills();
+  renderSkills(); renderCrew();
   const shrine = nearShrine(run);
   const hint = $("interact");
   hint.classList.toggle("hidden", !shrine);
@@ -1082,6 +1119,7 @@ function drawMinimap() {
     for (const [r, col] of [[5, "#000"], [4, MARK_COLOR[m.kind]], ...(m.rest > 0 ? [[2, "#000"]] : [])] as [number, string][]) { c.fillStyle = col; c.beginPath(); c.moveTo(X, Y - r); c.lineTo(X + r, Y); c.lineTo(X, Y + r); c.lineTo(X - r, Y); c.closePath(); c.fill(); }
     if (!m.woken && m.rest <= 0) pulse(m.x, m.y, MARK_COLOR[m.kind]);
   }
+  const pw = run.pals.wagon; if (pw && !pw.open) { dot(pw.x, pw.y, "#ffcf4a", 3.5); pulse(pw.x, pw.y, "#ffcf4a"); }
   for (const h of run.street.list) {
     const col = h.kind === "bounty" ? "#ff6a3a" : h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : h.kind === "drop" ? "#ff8a5a" : h.kind === "truck" ? "#ffcf80" : "";
     if (col) { dot(h.x, h.y, col, 3); pulse(h.x, h.y, col); }
@@ -1316,6 +1354,34 @@ function chooseBlessing(i: number) {
   run.phase = "play";
   closeOverlay();
 }
+// ---------------------------------------------------------------- the Lost Ones (data/pals)
+const PAL_VOICE: Record<PalId, Parameters<typeof sound.play>[0]> = { biscuit: "bark", duchess: "meow", pip: "coo", thimble: "squeak", shelly: "croak", gran: "scratch", fingers: "rattle", echo: "squeak" };
+const hearts = (nights: number) => `<span class="hearts">${BOND_STEPS.map((n) => `<i class="${nights >= n ? "on" : ""}"></i>`).join("")}</span>`;
+function bondReport() {
+  if (!freshBond.length) return "";
+  return `<div class="bond">${freshBond.map((b) => { const d = PALS[b.id]; return `<div style="--c:${d.color}"><img src="${palPicture(b.id)}" alt=""/><span><b>${esc(d.name)}</b>${hearts(b.nights)}<small>${b.isNew ? "Lives in the Shelter now." : b.up ? (bondLevel(b.nights) === 2 ? "Trusts you. Can come along from the start." : "Would follow you anywhere.") : `${b.nights} nights together`}</small></span></div>`; }).join("")}</div>`;
+}
+function openShelter() {
+  profile = loadProfile();
+  const s = palsOf(profile), met = PAL_IDS.filter((id) => s.bond[id]), pick = palPick(profile);
+  overlay(`<div class="shelter"><div class="eyebrow">THE SHELTER · ${met.length} / ${PAL_IDS.length} HOME</div><h2>${met.length ? "Nobody here is lost anymore." : "The beds are made."}</h2>
+    <p class="lede">${met.length ? "Every night together builds trust. From the second heart on, one of them may come along from the start." : "Animal Control parks its wagons in the city from wave 2 on. Follow the paw, dash into the lock three times and bring somebody home."}</p>
+    <div class="shelter-list">${[...met, ...PAL_IDS.filter((id) => !s.bond[id])].map((id) => { const d = PALS[id], n = s.bond[id] ?? 0, l = bondLevel(n), next = BOND_STEPS.find((q) => q > n);
+      return n ? `<article style="--c:${d.color}" class="${pick === id ? "on" : ""}" data-pad tabindex="0"><div class="pic"><img src="${palPicture(id)}" alt=""/>${hearts(n)}</div><b>${esc(d.name)}</b><small>${esc(d.kind)} · ${n} night${n === 1 ? "" : "s"}</small><p class="does">${esc(d.does)}</p><button class="btn${pick === id ? " primary" : ""}" data-pal="${id}" ${l < 2 ? "disabled" : ""}>${pick === id ? "Comes along tonight" : l < 2 ? "Needs two hearts" : "Take along"}</button>${d.tale.slice(0, l).map((t) => `<p>${esc(t)}</p>`).join("")}${next ? `<p class="next">${next - n} more night${next - n === 1 ? "" : "s"} for the next heart</p>` : ""}</article>`
+        : `<article class="unmet"><div class="pic"><img src="${palPicture(id, false)}" alt=""/></div><b>???</b><small>Still in a wagon somewhere</small></article>`; }).join("")}</div>
+    <div class="modal-actions"><button class="btn primary" id="close">Leave</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  document.querySelectorAll<HTMLButtonElement>("[data-pal]").forEach((b) => (b.onclick = () => { const id = b.dataset.pal as PalId; pickPal(profile, pick === id ? null : id); saveProfile(profile); sound.play("shield"); openShelter(); document.querySelector<HTMLElement>(`[data-pal="${id}"]`)?.focus(); }));
+}
+// The crew in the HUD: who is with you, how much they trust you and when they act again.
+let crewKey = "";
+function renderCrew() {
+  if (!run) return;
+  const crew = run.pals.crew, key = crew.map((p) => `${p.id}${p.rank}`).join() + (run.rivals.owes ?? "");
+  const owes = run.rivals.owes;
+  if (key !== crewKey) { crewKey = key; $("crew").innerHTML = crew.map((p) => `<div style="--c:${PALS[p.id].color}" title="${esc(PALS[p.id].name)}: ${esc(PALS[p.id].does)}"><img src="${palPicture(p.id)}" alt=""/><i></i><b>${"★".repeat(p.rank)}</b></div>`).join("") + (owes ? `<div class="owes" style="--c:${RIVAL_COLOR[owes]}" title="${esc(CLASSES[owes].title)} turns up at the next boss"><img src="${rivalPicture(owes)}" alt=""/></div>` : ""); }
+  crew.forEach((p, i) => { const el = $("crew").children[i] as HTMLElement | undefined; if (!el) return; const k = palReady(p); (el.children[1] as HTMLElement).style.transform = `scaleX(${k.toFixed(2)})`; el.classList.toggle("ready", k >= 1 || p.act >= 0); });
+}
 function openEnd() {
   if (!run || overlayMode === "end") return;
   const r = run;
@@ -1329,7 +1395,7 @@ function openEnd() {
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    ${credReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}
+    ${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip">${sign("trophy")}${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -1340,7 +1406,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1362,7 +1428,7 @@ function buildPanel(r: Run) {
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
   return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane" };
+const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw" };
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
   if (!rows.length) return "";
@@ -1425,11 +1491,12 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER STRAY</div><h2>Every Stray, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Stray.</span></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-bestiary").onclick = () => openBestiary();
   $("to-notes").onclick = () => openNotes();
   $("to-sights").onclick = () => openSights();
+  $("to-rivals").onclick = () => openRivals();
   wireArsenal("codex-tip", ".codex");
 }
 // ---------------------------------------------------------------- notes from below
@@ -1475,6 +1542,16 @@ function openSights() {
   $("close").onclick = closeOverlay;
   $("to-codex").onclick = () => openCodex();
 }
+// ---------------------------------------------------------------- the other Strays, as rivals
+function openRivals() {
+  const s = profile.rivals ?? {}, met = CLASS_IDS.filter((id) => s[id]?.won);
+  overlay(`<div class="rivals"><div class="eyebrow">RIVALS · ${met.length} / ${CLASS_IDS.length} BEATEN</div><h2>Everybody out there thinks it is their street.</h2>
+    <p class="lede">From wave 7 on another Stray may ask you for a duel. Beat them, then walk to your choice: shake hands and they help at the next boss, or take the bag and they come back angrier.</p>
+    <div class="rivals-list">${CLASS_IDS.map((id) => { const r = s[id]; return `<article class="${r?.won ? "" : "unmet"}" style="--c:${RIVAL_COLOR[id]}" data-pad tabindex="0"><div class="pic"><img src="${rivalPicture(id, r?.won ? "strike" : "dark")}" alt=""/></div><b>${r?.won ? esc(CLASSES[id].title) : "???"}</b>${r?.won ? `<small>Beaten ${r.won}x · ${r.hands ? `${r.hands} handshake${r.hands > 1 ? "s" : ""}` : "no handshake yet"}</small><p>"${esc(r.hands ? RIVALS[id].hand : RIVALS[id].beaten)}"</p>` : `<small>Not met in a duel</small>`}</article>`; }).join("")}</div>
+    <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  $("to-codex").onclick = () => openCodex();
+}
 // ---------------------------------------------------------------- bestiary
 // Every enemy the night has: met ones with their picture, kill count and story, unmet ones as a silhouette with the
 // wave they turn up from. The pull of the empty slots keeps people curious.
@@ -1491,7 +1568,7 @@ function foeImg(kind: EnemyKind) {
 }
 function openBestiary() {
   const kills = feats(profile).bestiary ?? {};
-  const all = Object.values(ENEMIES);
+  const all = Object.values(ENEMIES).filter((e) => e.kind !== "rival"); // they have their own page
   const groups: [string, typeof all][] = [
     ["Street", all.filter((e) => !e.boss && !e.structure)],
     ["Bosses", [...BOSS_CYCLE, ...DEPTHS_ONLY].map((k) => ENEMIES[k])],
@@ -1692,7 +1769,7 @@ function replayCheck() {
   const rep = Run.replay(run.classId, run.startGear, run.seed, run.heat, live.log, {
     openShrine: (r) => { shrineChoices = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
-  }, run.locked, run.orders, run.stage, run.talents).result("in_progress");
+  }, run.locked, run.orders, run.stage, run.talents, run.pals.start).result("in_progress");
   const keys = ["wave", "kills", "score", "level", "ticks"] as const;
   return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
 }

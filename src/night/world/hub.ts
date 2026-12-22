@@ -9,7 +9,7 @@ import { SPECIES_IDS, type SpeciesId } from "../gfx/species";
 //   Lantern Market (west)    the merchant and the bank (your locker)
 //   Workshop Row (east)      workshop, barber (avatar mirror), contract board
 //   The Canal (south)        the gates to future modes
-export type StationId = "portal" | "locker" | "mirror" | "board" | "workshop" | "merchant" | "depths" | "arena" | "statue";
+export type StationId = "portal" | "locker" | "mirror" | "board" | "workshop" | "merchant" | "depths" | "arena" | "statue" | "shelter";
 export type Station = { id: StationId; x: number; y: number; label: string; prompt: string; species?: SpeciesId; soon?: boolean };
 export type Quarter = { name: string; x: number; y: number; w: number; h: number; color: string };
 
@@ -47,7 +47,7 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
   fill(18, 65, 6, 6, T.Bridge); fill(57, 65, 6, 6, T.Bridge); fill(96, 65, 6, 6, T.Bridge);
   fill(57, 60, 6, 2, T.Sidewalk); fill(18, 60, 6, 2, T.Sidewalk); fill(96, 60, 6, 2, T.Sidewalk);
   // Park corner with grass beside the plaza fountain.
-  fill(44, 52, 8, 6, T.Grass, District.Park); fill(68, 52, 8, 6, T.Grass, District.Park);
+  fill(44, 52, 8, 6, T.Grass, District.Park); fill(66, 51, 12, 8, T.Grass, District.Park);
 
   // Facades: a ring of buildings with shop signs facing the streets.
   const buildings: Building[] = [];
@@ -69,6 +69,7 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
     { id: "board", x: px(90), y: py(38), label: "Contracts", prompt: "Read the contract board" },
     { id: "workshop", x: px(104), y: py(38), label: "Workshop", prompt: "Upgrade, salvage and craft gear" },
     { id: "mirror", x: px(106), y: py(52), label: "Barber", prompt: "Change your look" },
+    { id: "shelter", x: px(72), y: py(55), label: "Shelter", prompt: "Visit the Lost Ones" },
     { id: "depths", x: px(61), y: py(84), label: "Sealed Gate", prompt: "Sealed. Something stirs on the other side.", soon: true },
     { id: "arena", x: px(97), y: py(84), label: "Sealed Gate", prompt: "Sealed. The chains are still warm.", soon: true },
   ];
@@ -77,15 +78,15 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
 
   const props: Prop[] = stations.map((st) => ({
     kind: (st.id === "depths" || st.id === "arena" ? "gate" : st.id) as Prop["kind"], x: st.x, y: st.y, r: 0,
-    w: st.id === "portal" ? 40 : st.id === "statue" ? 22 : st.id === "depths" || st.id === "arena" ? 96 : 24, h: st.id === "portal" ? 12 : 10,
+    w: st.id === "portal" ? 40 : st.id === "statue" ? 22 : st.id === "depths" || st.id === "arena" ? 96 : st.id === "shelter" ? 88 : 24, h: st.id === "portal" ? 12 : st.id === "shelter" ? 16 : 10,
     variant: st.id === "arena" ? 1 : st.id === "statue" ? SPECIES_IDS.indexOf(st.species!) : 0,
     light: { color: st.id === "portal" ? "#c39bff" : st.id === "statue" ? "#ffe8a0" : st.id === "mirror" ? "#9ae8ff" : st.soon ? "#6a7290" : "#ffd27a", radius: st.id === "portal" ? 120 : st.id === "statue" ? 44 : 64, y: -20 },
   }));
   // Fountain, market stalls, benches, trees, lamps and neon.
   props.push({ kind: "fountain", x: px(60), y: py(48), r: 0, w: 44, h: 18, variant: 0, light: { color: "#7ad8ff", radius: 90, y: -10 } });
   for (const [tx, ty] of [[14, 46], [24, 46], [28, 36], [12, 58], [26, 56]]) props.push({ kind: "stall", x: px(tx), y: py(ty), r: 0, w: 30, h: 8, variant: rng.int(4), light: { color: "#ffbf73", radius: 50, y: -18 } });
-  for (const [tx, ty] of [[46, 40], [74, 40], [50, 58], [70, 58], [92, 56], [114, 44]]) props.push({ kind: "bench", x: px(tx), y: py(ty), r: 0, w: 22, h: 8, variant: rng.int(4) });
-  for (const [tx, ty] of [[46, 54], [74, 54], [48, 56], [72, 56]]) props.push({ kind: "tree", x: px(tx), y: py(ty), r: 6, variant: rng.int(4) });
+  for (const [tx, ty] of [[46, 40], [74, 40], [50, 58], [92, 56], [114, 44]]) props.push({ kind: "bench", x: px(tx), y: py(ty), r: 0, w: 22, h: 8, variant: rng.int(4) });
+  for (const [tx, ty] of [[46, 54], [48, 56]]) props.push({ kind: "tree", x: px(tx), y: py(ty), r: 6, variant: rng.int(4) });
   for (const [tx, ty] of [[6, 34], [34, 34], [6, 60], [34, 60], [86, 34], [114, 34], [86, 60], [114, 60], [42, 30], [78, 30], [42, 58], [78, 58], [28, 8], [92, 8], [28, 22], [92, 22], [10, 74], [50, 74], [70, 74], [110, 74]])
     props.push({ kind: "lamp", x: px(tx), y: py(ty), r: 3, variant: 0, light: { color: ty > 62 ? "#7ad8ff" : "#ff9ee6", radius: 76, y: -38 } });
   for (const [tx, ty] of [[88, 46], [110, 58], [84, 52]]) props.push({ kind: "crate", x: px(tx), y: py(ty), r: 5, variant: rng.int(4) });
@@ -94,7 +95,7 @@ export function generateHub(): { map: CityMap; stations: Station[]; walk: { x: n
   // Dressing so every quarter feels lived in.
   const deco = (kind: Prop["kind"], tx: number, ty: number, r = 0, light?: Prop["light"]) => props.push({ kind, x: px(tx), y: py(ty), r, variant: rng.int(4), light });
   for (let tx = 44; tx <= 76; tx += 8) { deco("planter", tx, 30); deco("planter", tx, 60); }
-  for (const tx of [45, 75]) for (let ty = 34; ty <= 56; ty += 7) deco("planter", tx, ty);
+  for (const tx of [45, 75]) for (let ty = 34; ty <= (tx > 60 ? 48 : 56); ty += 7) deco("planter", tx, ty);
   for (const [tx, ty] of [[50, 31], [70, 31]]) deco("neon", tx, ty, 0, { color: "#ff4fd8", radius: 60, y: -26 });
   deco("phone_booth", 77, 36, 4); deco("billboard", 43, 33); deco("hydrant", 52, 46, 3); deco("trash", 68, 46, 3);
   for (let tx = 8; tx <= 32; tx += 6) deco("lantern_string", tx, 32, 0, { color: "#ffbf73", radius: 40, y: -30 });

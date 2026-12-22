@@ -1,3 +1,5 @@
+import type { PalSave } from "../data/pals";
+import type { RivalSave } from "../data/rivals";
 import { CRED_CAPS, TIERS, credFor, credLevel, credOf, type TalentId } from "../data/mastery";
 import { Rng } from "../core/rng";
 import type { OrdersRecord } from "../data/orders";
@@ -68,6 +70,8 @@ export function formatStat(stat: Stat, value: number) {
 // ---------------------------------------------------------------- profile
 export type Profile = {
   version: 3;
+  rivals?: RivalSave; // duels with the other Strays (data/rivals)
+  pals?: PalSave; // the Lost Ones: nights together and who comes along (data/pals)
   accountId: string; // local profile id; not an authenticated account
   stash: Item[];
   equipped: Partial<Record<Slot, string>>;

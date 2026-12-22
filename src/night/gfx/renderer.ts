@@ -135,7 +135,7 @@ export class Renderer {
   // glow at their own colour instead of being dimmed like the walls around them.
   emissive(a = 0.7) {
     const c = this.ctx, ox = this.ox, oy = this.oy;
-    c.globalCompositeOperation = "lighter";
+    c.globalCompositeOperation = "lighten";
     c.globalAlpha = a;
     for (let cy = Math.floor(oy / CHUNK_PX); cy <= Math.floor((oy + this.h) / CHUNK_PX); cy++)
       for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {

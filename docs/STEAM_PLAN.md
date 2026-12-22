@@ -128,6 +128,29 @@ played without talents. Talents are part of a run's record, so replays and saved
   is short and leaves the ring in sight. The red band is gone.
 - Crowds: enemies push each other apart about twice as hard, those on the same spot part, one shield or elite sign per spot.
 
+## The Lost Ones (22.12.)
+
+- `game/pals.ts`, `data/pals.ts`, `gfx/palart.ts`, figures in `art/figures/pals.py`, wagon and Shelter in `art/street/pound.py`.
+  From wave 2 on Animal Control parks a pound wagon in the city, watched by dogs. Three dashes break the lock and one of
+  eight strays tags along for the night, up to three at once. They cannot be hurt, gain two ranks over the waves and all
+  act at once with the ultimate. Their own random stream; damage follows the wave, not the build. Not in The Depths.
+- Every night together counts towards three hearts (1, 3, 6 nights). From the second heart on, one of them can be picked in
+  the Shelter on the plaza and comes along from the start. Night Orders always start without one. Three achievements.
+- Readability: the own figure is always on top of crowds and blasts with a light outline, damage numbers keep off it, and
+  shop windows no longer burn out to white.
+
+## Rivals (22.12.)
+
+- `data/rivals.ts`, `game/rivals.ts`, `gfx/rivalart.ts`: another Stray waits in the city with a bag, fights with its own kit and
+  ultimate, and gives up when beaten. Help it up or take the bag: a handshake brings it back once in need, theft makes the
+  next meeting a grudge. Record in the profile, three achievements, own random stream, no new strength outside the run.
+
+## Ground that belongs together (22.12.)
+
+- `gfx/borders.ts`, `gfx/noise.ts`, `gfx/dressing.ts`: borders between grounds are decided per pixel (stones come loose one by one,
+  asphalt crumbles, rounded kerbs, pond banks), and everything standing in the street leaves its mark on the ground.
+- Next: the open world, see `docs/WORLD.md`.
+
 ## Checklist, next
 
 - Blender pictures for Sludge, Lamprey and Nest, only if clearly better; judge the Landlord render the same way.

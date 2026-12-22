@@ -1,6 +1,6 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 import { STRAY_SOUNDS } from "../strays";
-export type Cue = "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
+export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
   | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle" | "gong"
@@ -176,6 +176,9 @@ export class Sound {
       case "scratch": this.tone(900 * r, 300, 0.09, 0.03, "sawtooth"); this.tone(300, 1100, 0.09, 0.03, "sawtooth", 0.1); this.hiss(0.2, 0.05, 2500); break;
       case "tock": this.tone(900 * r, 800, 0.04, 0.04, "square"); this.tone(700 * r, 620, 0.04, 0.03, "square", 0.08); break;
       case "squirt": this.hiss(0.16, 0.09, 4500); this.tone(1200 * r, 700, 0.12, 0.015, "sine"); break;
+      case "bark": [0, 0.15].forEach((d) => { this.tone(330 * r, 150, 0.08, 0.06, "sawtooth", d); this.hiss(0.05, 0.05, 1100, d); }); break;
+      case "meow": this.tone(620 * r, 980, 0.14, 0.03, "sawtooth"); this.tone(980 * r, 520, 0.26, 0.03, "sawtooth", 0.13); break;
+      case "croak": [0, 0.07, 0.14].forEach((d, i) => this.tone((150 + i * 18) * r, 120, 0.06, 0.05, "square", d)); break;
       case "moo": this.tone(160 * r, 140, 0.55, 0.07, "sawtooth"); this.tone(320 * r, 260, 0.5, 0.02, "sine", 0.05); break;
       case "warble": for (let i = 0; i < 6; i++) this.tone((i % 2 ? 700 : 1100) * r, (i % 2 ? 1100 : 700) * r, 0.07, 0.02, "sine", i * 0.07); break;
       case "hum": this.tone(110 * r, 112, 0.6, 0.05, "sawtooth"); this.tone(220 * r, 224, 0.6, 0.02, "sine"); break;

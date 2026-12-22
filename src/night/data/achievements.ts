@@ -30,7 +30,7 @@ export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
 
 export type Achievement = { id: string; name: string; text: string; need: number; have: (p: Profile, f: Feats) => number; group: string };
 
-const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss).map((e) => e.kind as string);
+const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss && e.kind !== "rival").map((e) => e.kind as string);
 const bossName = (k: string) => ENEMIES[k as keyof typeof ENEMIES]?.name ?? k;
 const heatWave = (f: Feats, h: number) => f.heat?.[String(h)] ?? 0;
 const strays = (p: Profile) => SPECIES_IDS.filter((s) => p.unlocked?.includes(s)).length;
@@ -49,6 +49,12 @@ add("The night", "extract-25", "Regular", "Get your loot out 25 times.", 25, (_,
 add("The night", "runs-100", "Lifer", "Finish 100 Night Shifts.", 100, (p) => finished(p));
 add("The night", "marks-all", "Sightseeing", "Wake all five landmarks of the city, one night or many.", 5, (_, f) => f.marks?.length ?? 0);
 add("The night", "dance", "Last One Standing", "Finish the dance on Neon Row.", 1, (_, f) => f.dances ?? 0);
+add("The night", "pal-1", "Not My Department", "Free somebody from a pound wagon.", 1, (p) => Object.keys(p.pals?.bond ?? {}).length);
+add("The night", "pal-8", "Full House", "Bring all eight Lost Ones to the Shelter.", 8, (p) => Object.keys(p.pals?.bond ?? {}).length);
+add("The night", "pal-bond", "Family", "Win the full trust of one of the Lost Ones.", 6, (p) => Math.max(0, ...Object.values(p.pals?.bond ?? {})));
+add("The night", "rival-1", "Whose Block?", "Beat a rival Stray in a duel.", 1, (p) => Object.values(p.rivals ?? {}).reduce((s, r) => s + r!.won, 0));
+add("The night", "rival-hands", "Good Hands", "Shake hands with five different rivals.", 5, (p) => Object.values(p.rivals ?? {}).filter((r) => r!.hands > 0).length);
+add("The night", "rival-all", "Nobody Left to Ask", "Beat eleven of the twelve Strays in a duel.", 11, (p) => Object.values(p.rivals ?? {}).filter((r) => r!.won > 0).length);
 add("The night", "bell", "The Thirteenth Bell", "Wake all five landmarks in a single night.", 1, (_, f) => f.bells ?? 0);
 // fighting
 for (const [n, name] of [[1000, "Pest Control"], [10000, "Street Sweeper"], [50000, "Citywide Cleanup"], [250000, "Nobody Left"]] as const) add("Fighting", `kills-${n}`, name, `Take down ${n.toLocaleString("en")} enemies in total.`, n, (p) => p.kills);

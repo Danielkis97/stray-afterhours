@@ -8,6 +8,9 @@ import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
 import { Landmarks } from "./landmarks";
+import { Pals } from "./pals";
+import { Rivals } from "./rivals";
+import type { PalId } from "../data/pals";
 import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
@@ -37,7 +40,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.44.0";
+export const CONTENT_VERSION = "ns-0.45.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -51,6 +54,8 @@ export type RunResult = {
   orders?: ArcanaId[];
   // Street Cred talents in use (since ns-0.40.0).
   talents?: TalentId[];
+  // The Lost One that came along from the start (since ns-0.45.0).
+  pal?: PalId;
   // The place the run is in (since ns-0.37.0); the city when missing.
   stage?: StageId;
   outcome: "extracted" | "died" | "abandoned" | "in_progress";
@@ -159,6 +164,8 @@ export class Run {
   // The city doing things on its own: supply drops, sparks, bursts, food trucks (game/street).
   street!: StreetLife;
   readonly marks: Landmarks;
+  readonly pals: Pals;
+  readonly rivals: Rivals;
   private breakBuckets = new Map<number, Prop[]>();
   nextId = 1;
 
@@ -254,7 +261,7 @@ export class Run {
 
   // Own skills not unlocked yet (data/codex). Part of the run's setup, so a replay passes the same list.
   readonly locked: readonly SkillId[];
-  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", readonly talents: readonly TalentId[] = []) {
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", readonly talents: readonly TalentId[] = [], pal: PalId | null = null) {
     this.stage = stage;
     if (this.talent("newtricks")) this.rerolls += 2;
     if (this.talent("nightowl")) this.pendingLevels = 1;
@@ -282,6 +289,8 @@ export class Run {
     this.recompute();
     this.hp = this.stats.maxHp;
     if (stage === "depths") this.dive = new Dive(this); else this.objectives = setupObjectives(this);
+    this.pals = new Pals(this, pal);
+    this.rivals = new Rivals(this);
     this.startWave(0);
     this.flow.update(this.px, this.py);
   }
@@ -302,6 +311,7 @@ export class Run {
     this.revealed.fill(0);
     const at = this.safePlayerSpawn(); this.px = at.x; this.py = at.y;
     for (const a of this.allies) { a.x = at.x + this.rng.range(-20, 20); a.y = at.y + this.rng.range(-8, 20); }
+    this.pals.regroup(this);
     this.dashT = 0; this.iframes = Math.max(this.iframes, 1); this.flowT = 0;
   }
   private safePlayerSpawn() {
@@ -579,7 +589,7 @@ export class Run {
     const def = this.waveDef;
     let alive = this.enemies.length;
     // Keep the visible midgame readable: wave is zero-based (wave 9 is shown as wave 10).
-    const crowdScale = this.wave >= 9 && this.wave < 30 ? 0.85 : 1;
+    const crowdScale = (this.wave >= 9 && this.wave < 30 ? 0.85 : 1) * (this.rivals.foe ? 0.3 : 1); // a duel: the street mostly watches
     // During a boss fight only a trickle of its retinue, growing a little with the damage it has taken
     // (owner 26.10.: the focus is the boss; skill shots aim themselves, so crowds would soak them all).
     const lost = this.boss ? 1 - this.boss.hp / this.boss.max : 0;
@@ -789,6 +799,7 @@ export class Run {
   }
   kill(e: Enemy) {
     if (e.dead) return;
+    if (e.kind === "rival") { this.rivals.yield(this, e); return; }
     if (e.kind === "possum" && e.state < 9) {
       // Plays dead once, then gets back up.
       e.state = 9; e.t = 2.2; e.hp = e.max * 0.5; e.shield = null; e.burnT = e.poisonT = 0;
@@ -1013,6 +1024,7 @@ export class Run {
       this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.7, max: 0.7, color: "#d8f040", size: 1, kind: "text", text: "GOOD BOY!", big: true });
       return;
     }
+    if (!pure && this.pals.block(this)) return;
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.35 : 1);
     const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
@@ -1057,6 +1069,7 @@ export class Run {
       }
       this.onEvent("toast", "SECOND WIND!");
     }
+    if (this.hp <= 0 && this.pals.rise(this)) return;
     if (this.hp <= 0) {
       this.hp = 0;
       this.phase = "dead";
@@ -1345,6 +1358,8 @@ export class Run {
     if (this.dive) { if (this.boss) this.spawnTick(dt); } else this.spawnTick(dt);
     this.street.step(this, dt);
     this.marks.step(this, dt);
+    this.pals.step(this, dt);
+    this.rivals.step(this, dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
@@ -2087,19 +2102,19 @@ export class Run {
   get sky() { return this.stage === "depths" ? "mist" as const : skyOf(this.seed); }
   districtName() { return (this.stage === "depths" ? DEPTHS_NAMES : DISTRICT_NAMES)[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
-    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), ...(this.stage !== "city" ? { stage: this.stage } : {}), ...(this.talents.length ? { talents: [...this.talents] } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), ...(this.stage !== "city" ? { stage: this.stage } : {}), ...(this.talents.length ? { talents: [...this.talents] } : {}), ...(this.pals.start ? { pal: this.pals.start } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
-  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = []): Run {
-    const it = Run.replaySteps(classId, gear, seed, heat, log, hooks, locked, orders, stage, talents);
+  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], pal: PalId | null = null): Run {
+    const it = Run.replaySteps(classId, gear, seed, heat, log, hooks, locked, orders, stage, talents, pal);
     let n = it.next();
     while (!n.done) n = it.next();
     return n.value;
   }
   // The same replay in slices: yields the share done every `slice` ticks, so a long run can be restored (Save & quit)
   // without freezing the page. Returns the replayed Run.
-  static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], slice = 2400): Generator<number, Run> {
-    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents);
+  static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], pal: PalId | null = null, slice = 2400): Generator<number, Run> {
+    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents, pal);
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;

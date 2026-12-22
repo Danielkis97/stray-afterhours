@@ -25,6 +25,8 @@ import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { mix } from "../gfx/pixel";
+import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
+import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
@@ -504,6 +506,8 @@ export class RunView {
       diveGround(c, X, Y, run.dive, run, this.t);
     }
     streetGround(c, X, Y, run.street.list, this.t);
+    rivalGround(c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
+    palGround(c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
     this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
@@ -757,6 +761,8 @@ export class RunView {
         }
       }
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
+    rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
+    palObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
       diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -798,7 +804,6 @@ export class RunView {
     list.sort((a, b) => a.y - b.y);
     r.under();
     for (const d of list) d.draw();
-    this.playerXray();
     if (r.full) this.standing();
 
     // Projectiles and orbiters above the world.
@@ -1064,6 +1069,7 @@ export class RunView {
     const cityLights = lights.slice();
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     streetLights(lights, run.street.list, this.t);
+    palLights(lights, run.pals, this.t); rivalLights(lights, run.rivals);
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
@@ -1073,7 +1079,7 @@ export class RunView {
     // Every boss lights its surroundings in its own colour, brighter while it winds up (review 11.11.).
     // A posed boss carries its own painted light, so it stands in a neutral warm one (its colours stay true) and only
     // the street round its feet takes the boss colour.
-    for (const e of run.enemies) if (e.boss && e.spawn <= 0) {
+    for (const e of run.enemies) if (e.boss && e.kind !== "rival" && e.spawn <= 0) {
       const col = e.boss.phase > 0 && !e.tell ? "#ff5a3a" : this.bossCol(e);
       if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
       else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
@@ -1106,7 +1112,8 @@ export class RunView {
     if (!(run.classId === "human" && run.ultT > 0)) {
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
-      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
+      // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
+      c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
       for (const [img, gx, gy] of propGlow) c.drawImage(img, gx, gy);
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       this.weather.reflections(c, r, run.map, cityLights, this.t);
@@ -1358,25 +1365,33 @@ export class RunView {
         }
       }
     }
+    this.playerOnTop(dt);
+    if (this.showPlayer) rivalWords(c, X, Y, run.rivals, run, this.t);
+    if (this.showPlayer) palGlow(c, X, Y, run.pals, run, this.t, r.w, r.h);
     // Review 11.11.: in a crowd the numbers piled into one unreadable block over the fight. Each number now claims
     // its box: crits and callouts first, then the freshest plain hits; a plain number that would cover another is
     // left out, a crit moves up a line instead. Drawing only, the simulation is untouched.
     const texts = this.texts; texts.length = 0;
     if (settings.numbers !== "off") for (const p of run.particles) if (p.kind === "text" && (p.big || settings.numbers === "all") && r.onScreen(p.x, p.y, 30)) texts.push(p);
     texts.sort((p, q) => (q.big ? 1 : 0) - (p.big ? 1 : 0) || q.life / q.max - p.life / p.max);
-    const boxes = this.textBoxes; let nb = 0;
+    const boxes = this.textBoxes; let nb = 0, told = 0;
+    // The own Stray's box is taken from the start: numbers step up over its head instead of covering it.
+    if (this.showPlayer && this.pImg) { boxes[nb++] = this.pX - 11; boxes[nb++] = Y(run.py) - Math.round(run.lift * 80) - 32; boxes[nb++] = this.pX + 11; boxes[nb++] = Y(run.py) + 8; }
+    const most = crowded ? 12 : 40;
     for (const p of texts) {
+      if (told >= most && /^\d/.test(p.text!)) continue; // callouts always speak
       const a = Math.min(1, (p.life / p.max) * 2.5), age = p.max - p.life;
       // Crits pop in at triple size and settle to double.
       const s = p.big ? (age < 0.07 ? 3 : 2) : 1;
       const w = p.text!.length * 4 * s, h = 6 * s;
       const x0 = X(p.x) - w / 2; let y0 = Y(p.y), free = false;
-      for (let tries = p.big ? 3 : 1; tries > 0 && !free; tries--) {
+      for (let tries = p.big ? 5 : 1; tries > 0 && !free; tries--) {
         free = true;
         for (let i = 0; i < nb; i += 4) if (x0 < boxes[i + 2] && x0 + w > boxes[i] && y0 < boxes[i + 3] && y0 + h > boxes[i + 1]) { free = false; break; }
         if (!free) y0 -= h + 1;
       }
       if (!free) continue;
+      told++;
       boxes[nb++] = x0 - 1; boxes[nb++] = y0 - 1; boxes[nb++] = x0 + w + 1; boxes[nb++] = y0 + h + 1;
       c.globalAlpha = a;
       ctxText(c, p.text!, x0 + s, y0 + s, "#16121f", s);
@@ -1682,17 +1697,23 @@ export class RunView {
     c.globalAlpha = 1;
     this.pImg = img; this.pX = x; this.pY = y - SP_FOOT; this.pDir = dir < 0 ? -1 : 1;
   }
-  // Enemies standing in front of the player cover it: with three or more there, the player shows through them as a
-  // silhouette in the class colour, so the eye finds it again at once.
-  private playerXray() {
+  // The own Stray is never lost: with enemies in front of it, or in the middle of blasts, it is drawn once more on top
+  // of everything, with a bright pixel outline. Eased in and out so it does not flicker (22.12.).
+  private seen = 0;
+  private playerOnTop(dt: number) {
     const { run, r } = this, img = this.pImg;
-    if (!img || !this.showPlayer || run.phase !== "play") return;
+    if (!img || !this.showPlayer || run.phase === "dead") { this.seen = 0; return; }
     let n = 0;
-    for (const e of run.enemies) { if (e.def.structure || e.spawn > 0) continue; const dx = e.x - run.px, dy = e.y - run.py; if (dy > -2 && dy < 34 && dx > -20 && dx < 20 && ++n >= 3) break; }
-    if (n < 3) return;
-    const c = r.ctx, ghost = tinted(img, TRAIL[run.classId] ?? "#ffffff");
-    c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
-    c.globalAlpha = 0.5; c.drawImage(ghost, -ghost.width / 2, 0); c.restore(); c.globalAlpha = 1;
+    for (const e of run.enemies) { if (e.def.structure || e.spawn > 0) continue; const dx = Math.abs(e.x - run.px), dy = e.y - run.py, w = 14 + e.r; if (dy > -3 && dy < 30 + e.r && dx < w && ++n >= 2) break; }
+    if (n < 2) for (const p of run.particles) if ((p.kind === "boom" || p.kind === "fx") && p.size >= 14 && p.text !== "dust" && Math.hypot(p.x - run.px, p.y - (run.py - 16)) < p.size + 8 && ++n >= 2) break;
+    this.seen = Math.max(0, Math.min(1, this.seen + (n >= 2 ? dt * 7 : -dt * 3)));
+    if (this.seen <= 0) return;
+    const c = r.ctx, w = -img.width / 2, dark = tinted(img, "#0d0a16"), rim = tinted(img, mix(TRAIL[run.classId] ?? "#ffffff", "#ffffff", 0.55));
+    c.save(); c.globalCompositeOperation = "source-over"; c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
+    c.globalAlpha = this.seen;
+    for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) c.drawImage(dark, w + x, y);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(rim, w + x, y);
+    c.drawImage(img, w, 0); c.restore(); c.globalAlpha = 1;
   }
 
   // ---- Boss presentation (review 11.11., owner: the bosses should look alive and their attacks should read).
@@ -1914,6 +1935,7 @@ export class RunView {
   private drawEnemy(e: Enemy) {
     const { r } = this;
     const c = r.ctx;
+    if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }
     const s = foeSprite(e.kind, e.elite, e.boss?.phase ?? 0);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
     const lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0);

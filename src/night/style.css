@@ -949,3 +949,57 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .sights .unmet { border-top-color: #2f3350; } .sights .unmet b, .sights .unmet p { color: #6a6e8c; }
 .sights-bell { margin: 14px 0 0; color: var(--muted); } .sights-bell.rung { color: #c8d8ff; }
 @media (max-width: 900px) { .sights-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+
+/* The Lost Ones: crew in the HUD, the end screen and the Shelter */
+.hud-crew { position: absolute; left: 14px; bottom: 98px; display: flex; gap: 6px; }
+.hud-crew > div { position: relative; width: 58px; height: 46px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 26%, #171a2c), #0b0c16); border: 2px solid color-mix(in srgb, var(--c) 45%, #1c1f34); border-radius: 4px; }
+.hud-crew > div.ready { border-color: var(--c); }
+.hud-crew img { width: 54px; height: 42px; image-rendering: pixelated; display: block; }
+.hud-crew i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c); transform-origin: left; transform: scaleX(0); }
+.hud-crew b { position: absolute; right: 3px; top: 0; font-size: 11px; color: var(--gold); text-shadow: 0 1px 0 #000, 1px 0 0 #000; }
+.hearts { display: inline-flex; gap: 3px; } .hearts i { width: 14px; height: 13px; background: #2c3050; clip-path: polygon(50% 100%, 0 45%, 0 18%, 22% 0, 50% 18%, 78% 0, 100% 18%, 100% 45%); } .hearts i.on { background: #ff6a9a; }
+.bond { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+.bond > div { display: flex; gap: 10px; align-items: center; text-align: left; background: #11131f; border-left: 3px solid var(--c); padding: 6px 14px 6px 8px; }
+.bond img { width: 84px; height: 66px; image-rendering: pixelated; } .bond > div > span { display: grid; gap: 3px; } .bond b { font-family: var(--display); font-size: 20px; line-height: 1; color: var(--c); } .bond small { color: var(--muted); }
+.overlay:has(.shelter) { background: #05060cf0; }
+.shelter { width: min(1080px, 94vw); }
+.shelter-list { display: grid; align-items: start; grid-template-columns: repeat(4, 1fr); gap: 12px; max-height: 64vh; overflow: auto; text-align: left; padding: 2px; }
+.shelter article { background: #11131f; border: 1px solid #23263a; border-top: 3px solid var(--c); padding: 0 12px 12px; display: flex; flex-direction: column; }
+.shelter article.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+.shelter .pic { margin: 0 -12px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--c, #23263a) 22%, #0e1020), #0e1020); position: relative; text-align: center; }
+.shelter .pic img { width: 112px; height: 88px; image-rendering: pixelated; } .shelter .pic .hearts { position: absolute; right: 8px; top: 8px; }
+.shelter article b { font-family: var(--display); font-size: 23px; line-height: 1.1; color: var(--c); } .shelter small { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.shelter article p { font-size: 13px; line-height: 1.45; margin-top: 8px; color: #a9adc6; } .shelter article .does { color: #f0ece2; } .shelter article .next { color: #ff8ab0; }
+.shelter article .btn { margin-top: 12px; align-self: stretch; }
+.shelter .unmet { border-top-color: #2f3350; } .shelter .unmet b { color: #6a6e8c; }
+@media (max-width: 900px) { .shelter-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .hud-crew { bottom: auto; top: 128px; gap: 4px; } .hud-crew > div { width: 44px; height: 36px; } .hud-crew img { width: 40px; height: 32px; } }
+@media (max-width: 700px) and (orientation: portrait) { .hud-crew { top: 164px; left: 156px; } }
+@media (max-height: 480px) { .shelter-list { max-height: 44vh; } .shelter h2 { font-size: 24px; margin: 2px 0; } }
+
+/* Rivals: the two halves before a duel, the page in the Codex, the one who owes you in the HUD */
+.versus { position: absolute; inset: 0; z-index: 7; overflow: hidden; pointer-events: none; }
+.versus .half { position: absolute; top: -6%; bottom: -6%; width: 62%; display: flex; align-items: center; }
+.versus .half::before { content: ""; position: absolute; inset: 0; opacity: .94; }
+.versus .a { left: 0; justify-content: flex-start; padding-left: 9%; } .versus .b { right: 0; justify-content: flex-end; padding-right: 9%; }
+.versus .a::before { clip-path: polygon(0 0, 88% 0, 72% 100%, 0 100%); background: repeating-linear-gradient(100deg, #0000 0 34px, #ffffff0e 34px 38px), linear-gradient(100deg, #06060c 6%, color-mix(in srgb, var(--a) 46%, #0a0a14) 78%, var(--a)); }
+.versus .b::before { clip-path: polygon(28% 0, 100% 0, 100% 100%, 12% 100%); background: repeating-linear-gradient(100deg, #0000 0 34px, #ffffff0e 34px 38px), linear-gradient(280deg, #06060c 6%, color-mix(in srgb, var(--b) 46%, #0a0a14) 78%, var(--b)); }
+.versus img { position: relative; height: 62vh; max-width: 84%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(8px 8px 0 #05050acc); } .versus .b img { transform: scaleX(-1); }
+.versus .half b { position: absolute; bottom: 17%; font-family: var(--display); font-weight: 400; font-size: clamp(30px, 6.4vw, 92px); line-height: 1; color: #fff6e0; text-shadow: 5px 5px 0 #05050a; } .versus .a b { left: 9%; } .versus .b b { right: 9%; }
+.versus strong { position: absolute; left: 50%; top: 42%; font-family: var(--display); font-weight: 400; font-size: clamp(70px, 14vw, 200px); line-height: 1; color: #fff; text-shadow: 6px 6px 0 #05050a, -3px -3px 0 #05050a; translate: -50% -50%; }
+.versus p { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font-size: clamp(15px, 1.7vw, 24px); color: #fff; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
+.versus.play .a { animation: vs-a 2.45s cubic-bezier(.15, .9, .2, 1) both; } .versus.play .b { animation: vs-b 2.45s cubic-bezier(.15, .9, .2, 1) both; }
+.versus.play strong { animation: vs-w 2.45s linear both; } .versus.play p { animation: vs-p 2.45s linear both; }
+@keyframes vs-a { 0% { transform: translateX(-110%); } 13% { transform: none; } 86% { transform: translateX(1.5%); } 100% { transform: translateX(-120%); } }
+@keyframes vs-b { 0% { transform: translateX(110%); } 13% { transform: none; } 86% { transform: translateX(-1.5%); } 100% { transform: translateX(120%); } }
+@keyframes vs-w { 0%, 11% { opacity: 0; scale: 4; } 17% { opacity: 1; scale: .92; } 21%, 84% { opacity: 1; scale: 1; } 94%, 100% { opacity: 0; scale: 1.7; } }
+@keyframes vs-p { 0%, 22% { opacity: 0; } 30%, 84% { opacity: 1; } 92%, 100% { opacity: 0; } }
+.overlay:has(.rivals) { background: #05060cf0; }
+.rivals { width: min(1080px, 94vw); }
+.rivals-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; max-height: 60vh; overflow: auto; text-align: left; padding: 2px; }
+.rivals article { background: #11131f; border: 1px solid #23263a; border-top: 3px solid var(--c); padding: 0 10px 12px; }
+.rivals .pic { margin: 0 -10px 8px; height: 132px; display: grid; place-items: end center; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 24%, #0e1020), #0e1020); }
+.rivals .pic img { height: 116px; max-width: 96%; object-fit: contain; image-rendering: pixelated; }
+.rivals b { display: block; font-family: var(--display); font-size: 20px; line-height: 1.1; color: var(--c); } .rivals small { font-family: var(--mono); font-size: 11px; color: var(--muted); } .rivals article p { font-size: 13px; line-height: 1.4; margin-top: 6px; }
+.rivals .unmet { border-top-color: #2f3350; } .rivals .unmet .pic { background: #0e1020; } .rivals .unmet b { color: #6a6e8c; }
+.hud-crew > div.owes { border-color: var(--c); } .hud-crew .owes img { object-fit: contain; }
+@media (max-width: 900px) { .rivals-list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } .versus img { height: 38vh; } }

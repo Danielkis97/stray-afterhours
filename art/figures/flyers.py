@@ -70,6 +70,7 @@ def bird(kind, pose):
         c = P(-.3, y + B * 1.05 + 2.6 + (6 if p['fx'] else 0)); ball(c, 2.7, kit.painted('#34364a', 0, .2, .25, coat=.6)); cyl(c + V((0, 0, 2.4)), c + V((.2, 0, 3.5)), .8, .8, fig.metal('#c8ccd8'), 12); ball(c + V((.5, 0, 4.1)), .7, glow('#ffb03a', 3), 2)
         if not p['fx']: cyl(c + V((0, -2.6, 1)), P(-.3, y, -B * .8), .3, .3, plain('#5a3420'), 6)
     else: eye(P(hx + H * .34, hy - H * .22, -H * .86), b['eye'], p['glow'])
+    if b.get('extra'): b['extra'](P, hx, hy, H, y, B)
     if p['pitch']: pitched(p['pitch'], C)
     turned(-.42)
 

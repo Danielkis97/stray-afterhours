@@ -108,7 +108,7 @@ export function atlasCrop(name: string, v = 0, from = 0, n = COUNT[name] ?? 0): 
   });
   return crops.get(key) ?? null;
 }
-const SOFT = new Set(["neon", "billboard", "portal", "gate", "fountain", "lantern_string", "merchant", "mirror", "locker"]);
+const SOFT = new Set(["neon", "billboard", "portal", "gate", "fountain", "lantern_string", "merchant", "mirror", "locker", "shelter"]);
 export function atlasProp(p: Prop): LitSprite | null {
   if (!art || !glow) return null;
   const v = p.variant;
