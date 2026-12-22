@@ -119,6 +119,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .interact-hint { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 14px; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .interact-hint { bottom: 230px; max-width: 92vw; text-align: center; } }
 .toasts { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none !important; }
+/* never on top of the boss's health */
+.boss-bar:not(.hidden) ~ .toasts { top: 186px; }
 .toast { font-family: var(--display); font-size: 18px; letter-spacing: .05em; color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 12px #000; animation: toast 2.6s ease forwards; }
 .toast.big { font-size: 30px; color: #fff; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(10px) scale(.9); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
@@ -488,6 +490,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
   .toast { font-size: 14px; }
   .toast.big { font-size: 20px; }
   .toasts { top: 250px; width: 92vw; }
+  .boss-bar:not(.hidden) ~ .toasts { top: 262px; }
   .combo { top: 160px; left: auto; right: 14px; justify-items: end; }
   .combo b { font-size: 24px; }
   .ult-card b, .boss-card b { font-size: 40px; }
@@ -589,6 +592,7 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .hud-map { top: 6px; right: 8px; width: auto; padding: 5px; } .hud-map canvas { width: 92px; height: 92px; } .objectives { display: none; }
   .boss-bar { top: 74px; width: min(420px, 44vw); padding: 3px 10px 6px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 10px; margin-top: 3px; }
   .toasts { top: 112px; } .toast { font-size: 13px; } .toast.big { font-size: 18px; }
+  .boss-bar:not(.hidden) ~ .toasts { top: 126px; }
   .combo { top: 118px; left: 10px; } .combo b { font-size: 22px; }
   .hud-buttons { bottom: 30px; right: 8px; } .hud-buttons button { height: 42px; min-width: 60px; }
   .hud-xp { left: 8px; right: 8px; bottom: 4px; height: 20px; } .hud-xp span { font-size: 12px; } .hud-xp .lv-badge { width: 26px; height: 26px; font-size: 13px; }

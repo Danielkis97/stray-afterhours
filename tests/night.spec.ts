@@ -169,7 +169,7 @@ test("brawler rage builds from hits and horn charge replays exactly", async ({ p
 test("grave shift raises ghosts that fight and replays exactly", async ({ page }) => {
   const errors = await startRun(page, "zombie");
   await drive(page, 3);
-  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(4); r.devSetSkill("lantern", 6); r.devSetSkill("gravehands", 6); });
+  await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devSetSkill: (id: string, l: number) => void; devSkipWave: (i: number) => void }; r.phase = "play"; r.devSkipWave(3); r.devSetSkill("lantern", 6); r.devSetSkill("gravehands", 6); });
   await drive(page, 18);
   const st = await page.evaluate(() => { const r = window.__night.run as unknown as { allies: unknown[]; recentKills: unknown[] }; return { allies: r.allies.length, recent: r.recentKills.length }; });
   expect(st.recent).toBeGreaterThan(0);
