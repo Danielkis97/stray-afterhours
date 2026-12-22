@@ -1088,7 +1088,8 @@ export class Run {
     this.sound?.play("level");
     this.onEvent("levelup", "");
   }
-  rollChoices(): Choice[] {
+  /** Everything the next level-up could offer, with its weight. Rolls nothing, so the interface may look ahead. */
+  choicePool(): [Choice, number][] {
     const pool: [Choice, number][] = [];
     for (const s of this.skills) {
       if (s.level < 5) pool.push([{ type: "skill", id: s.id, level: s.level + 1, evo: false }, this.talent("specialist") ? 6 : 3]);
@@ -1109,6 +1110,10 @@ export class Run {
       if (!n && this.passives.size >= MAX_PASSIVES) continue;
       pool.push([{ type: "passive", id, level: n + 1 }, n ? 1.6 : 1]);
     }
+    return pool;
+  }
+  rollChoices(): Choice[] {
+    const pool = this.choicePool();
     const count = 3 + (this.stats.luck >= 0.3 ? 1 : 0);
     const out: Choice[] = [];
     while (out.length < count && pool.length) {

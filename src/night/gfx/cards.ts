@@ -159,8 +159,8 @@ export function epicCard(accent: string, rarity: Rarity): string {
   p.outline(M[0], false);
   const metal = new Set(M.slice(1).map((c) => rgba(c))), m = new Pix(CARD_W, CARD_H);
   for (let k = 0; k < p.data.length; k++) if (metal.has(p.data[k])) m.data[k] = rgba("#ffffff");
-  maskCache.set(key, m.canvas().toDataURL());
-  const url = p.canvas().toDataURL();
+  maskCache.set(key, m.url());
+  const url = p.url();
   cache.set(key, url);
   return url;
 }
@@ -188,7 +188,7 @@ export function cardBack(): string {
   p.poly(inner, M[3]);
   p.set(cx - 3, cy - 4, M[4]); p.set(cx - 2, cy - 4, M[4]);
   p.outline(M[0], false);
-  back = p.canvas().toDataURL();
+  back = p.url();
   return back;
 }
 
@@ -216,13 +216,16 @@ export type SceneLayers = { sky: string; mid: string; vig: string };
 const layerCache = new Map<string, SceneLayers>();
 // Layers are painted 8 px larger than the window (4 px margin all round) so they can slide for parallax.
 export const LAYER_PAD = 4;
+let vigUrl = "";
+const skyCache = new Map<Scene, string>();
 function vignette() {
+  if (vigUrl) return vigUrl;
   const vw = WINDOW.w, vh = WINDOW.h, vig = new Pix(vw, vh);
   for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
     const e = Math.max(Math.abs(x - vw / 2) / (vw / 2), Math.abs(y - vh / 2) / (vh / 2));
     if (e > 0.84 && bay(x, y) < (e - 0.84) * 5) vig.set(x, y, "#07080f");
   }
-  return vig.canvas().toDataURL();
+  return (vigUrl = vig.url());
 }
 export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   const key = `${scene}:${rarity}`;
@@ -242,7 +245,9 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
       const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground);
       mid.set(x, y, "#ffffff"); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) mid.set(x + dx, y + dy, C[8]);
     }
-    const out = { sky: place.toDataURL(), mid: mid.canvas().toDataURL(), vig: vignette() };
+    let far = skyCache.get(scene); // the same place behind every rarity
+    if (!far) skyCache.set(scene, far = place.toDataURL());
+    const out = { sky: far, mid: mid.url(), vig: vignette() };
     layerCache.set(key, out);
     return out;
   }
@@ -310,7 +315,7 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   }
   // Rarity sparkles in the sky; the vignette is its own layer that stays put with the frame.
   if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); sky.set(x, y, "#ffffff"); sky.set(x - 1, y, C[8]); sky.set(x + 1, y, C[8]); sky.set(x, y - 1, C[8]); sky.set(x, y + 1, C[8]); }
-  const out = { sky: sky.canvas().toDataURL(), mid: mid.canvas().toDataURL(), vig: vignette() };
+  const out = { sky: sky.url(), mid: mid.url(), vig: vignette() };
   layerCache.set(key, out);
   return out;
 }
@@ -323,7 +328,7 @@ export function cardSubject(icon: HTMLCanvasElement, key: string, accent: string
   if (hit) return hit;
   const S = 56, cv = document.createElement("canvas");
   cv.width = cv.height = S;
-  const c = cv.getContext("2d")!;
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
   c.imageSmoothingEnabled = false;
   c.fillStyle = "#05060ccc";
   for (let x = -16; x <= 16; x++) { const h = Math.round(3 * Math.sqrt(1 - (x / 17) ** 2)); c.fillRect(28 + x, 52 - h, 1, h * 2); }
@@ -352,7 +357,7 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   const hit = actionCache.get(key);
   if (hit) return hit;
   const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 70;
-  const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d")!; c.imageSmoothingEnabled = false; return { cv, c }; };
+  const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d", { willReadFrequently: true })!; c.imageSmoothingEnabled = false; return { cv, c }; };
   const A = mk(), F = mk(), c = A.c;
   const shadow = (cx: number, rw: number) => { c.fillStyle = "#05060ccc"; for (let x = -rw; x <= rw; x++) { const h = Math.max(1, Math.round(2.5 * Math.sqrt(1 - (x / (rw + 1)) ** 2))); c.fillRect(cx + x, ground - h + 1, 1, h * 2 - 1); } };
   // Enemy: flipped to face left, lifted off the ground by the hit, flashing white.
@@ -362,7 +367,7 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   // green; neutral and gold cards keep the plain white hit flash.
   const TINT: Partial<Record<Scene, [string, number]>> = { fire: ["#3a1408", 0.35], frost: ["#5ab8ff", 0.45], volt: ["#c39bff", 0.4], toxic: ["#5ad83a", 0.4] };
   const body = document.createElement("canvas"); body.width = foe.width; body.height = foe.height;
-  const bc = body.getContext("2d")!; bc.imageSmoothingEnabled = false;
+  const bc = body.getContext("2d", { willReadFrequently: true })!; bc.imageSmoothingEnabled = false;
   bc.drawImage(foe, 0, 0);
   const tint = TINT[scene];
   if (tint) { bc.globalCompositeOperation = "source-atop"; bc.globalAlpha = tint[1]; bc.fillStyle = tint[0]; bc.fillRect(0, 0, foe.width, foe.height); bc.globalAlpha = 1; bc.globalCompositeOperation = "source-over"; }
@@ -401,7 +406,7 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;
   for (let i = 0; i < 5; i++) { const y = sy + 14 + i * 6, len = 10 + ((i * 7) % 9); c.fillStyle = i % 2 ? light : "#ffffff"; for (let x = 0; x < len; x += 3) c.fillRect(sx - 4 - len + x, y, 2, 1); }
   const sub = document.createElement("canvas"); sub.width = sub.height = 48;
-  const sc = sub.getContext("2d")!; sc.imageSmoothingEnabled = false; sc.drawImage(icon, 0, 0, 48, 48);
+  const sc = sub.getContext("2d", { willReadFrequently: true })!; sc.imageSmoothingEnabled = false; sc.drawImage(icon, 0, 0, 48, 48);
   const d = sc.getImageData(0, 0, 48, 48), src = new Uint8ClampedArray(d.data), a = d.data;
   const on = (x: number, y: number) => x >= 0 && y >= 0 && x < 48 && y < 48 && src[(y * 48 + x) * 4 + 3] > 200;
   for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const i = (y * 48 + x) * 4; if (!on(x, y) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1))) { a[i] = n >> 16; a[i + 1] = (n >> 8) & 255; a[i + 2] = n & 255; a[i + 3] = 255; } }
@@ -427,7 +432,7 @@ export function foilTile(): string {
     if (b % 4 < 2) p.set(x, y, cols[Math.floor(b / 4) % cols.length]);
   }
   for (let i = 0; i < 10; i++) { const x = Math.floor(hsh(i, 1, 21) * 62) + 1, y = Math.floor(hsh(i, 2, 21) * 62) + 1; p.set(x, y, "#ffffff"); p.set(x - 1, y, "#ffffff"); p.set(x + 1, y, "#ffffff"); p.set(x, y - 1, "#ffffff"); p.set(x, y + 1, "#ffffff"); }
-  foil = p.canvas().toDataURL();
+  foil = p.url();
   return foil;
 }
 
@@ -460,7 +465,7 @@ export function cardAnim(scene: Scene): string {
     // Volt: one frame in four a bolt cracks down the sky.
     if (scene === "volt" && f === 2) { let x = W * 0.22; for (let y = 0; y < 44; y++) { x += (hsh(y, 9, 3) - 0.5) * 3; set(x, y, "#ffffff"); set(x + 1, y, C[8]); if (y === 18) for (let k = 0; k < 7; k++) set(x - k, y + k, C[8]); } }
   }
-  const url = p.canvas().toDataURL();
+  const url = p.url();
   animCache.set(scene, url);
   return url;
 }

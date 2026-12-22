@@ -861,6 +861,44 @@ test("dwellers of the lower floors: a kettle takes its neighbours along, a towel
   expect(res.crowd).toEqual(["", "", "kettle", "guest", "conductor"]); expect(res.cityFree).toBe(true);
 });
 
+test("level-up cards are painted ahead, and looking ahead changes nothing in the run", async ({ page }) => {
+  await startRun(page, "bear");
+  const peek = await page.evaluate(() => {
+    const r = (window as any).__night.run, before = JSON.stringify(r.rng); // whatever the generator keeps
+    const pool = r.choicePool(); r.choicePool();
+    return { same: JSON.stringify(r.rng) === before, n: pool.length, sum: pool.every((x: [unknown, number]) => x[1] > 0) };
+  });
+  expect(peek.same).toBe(true); expect(peek.n).toBeGreaterThan(8); expect(peek.sum).toBe(true);
+  // Count pictures packed while a level-up opens: once the pieces are painted ahead there are none left to pack.
+  await page.evaluate(() => {
+    const w = window as any, real = HTMLCanvasElement.prototype.toDataURL; w.__packed = 0; w.__last = performance.now();
+    HTMLCanvasElement.prototype.toDataURL = function (...a: any) { w.__packed++; w.__last = performance.now(); return real.apply(this, a); };
+    const r = w.__night.run; setInterval(() => { r.hp = r.stats.maxHp; r.xp = 0; }, 50);
+  });
+  await page.waitForFunction(() => performance.now() - (window as any).__last > 1500, undefined, { timeout: 40_000 });
+  const packed = await page.evaluate(() => { const w = window as any, r = w.__night.run; r.phase = "play"; w.__packed = 0; r.pendingLevels = 1; r.openLevelUp(); return w.__packed; });
+  await expect(page.locator(".ecard").first()).toBeVisible();
+  expect(packed).toBeLessThanOrEqual(1);
+});
+
+test("a long end screen keeps its buttons in reach and puts what is new before the numbers", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await startRun(page, "cat");
+  await page.evaluate(() => {
+    const r = (window as any).__night.run; r.kills = 1500; r.wave = 11; r.bossKills = 2;
+    r.dmgBy = { ult: 9000, dash: 7000, burn: 6500, poison: 6000, bomb: 5000, pet: 4200, thorns: 4000 };
+    for (let i = 0; i < 9 && r.phase === "play"; i++) { r.iframes = 0; r.dashT = 0; r.src = "flames"; r.hurtPlayer(99999, undefined, true); }
+  });
+  await expect(page.locator("#home")).toBeVisible({ timeout: 10_000 });
+  const box = (await page.locator("#home").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(720);
+  expect(await page.locator(".end-screen").evaluate((e) => e.scrollHeight)).toBeGreaterThan(720);
+  await expect(page.locator(".caught p")).toContainText("fire burns through");
+  const order = await page.locator(".end-screen").evaluate((e) => { const at = (q: string) => e.querySelector(q)?.getBoundingClientRect().top ?? -1; return [at(".unlocked-banner"), at(".dmeter")]; });
+  expect(order[0]).toBeGreaterThan(0); expect(order[0]).toBeLessThan(order[1]);
+  await page.click("#home"); await expect(page.locator(".end-screen")).toHaveCount(0);
+});
+
 test("the slowest Stray walks out of the plughole, and every boss has a tale and a trick", async ({ page }) => {
   await startRun(page, "cat");
   const res = await page.evaluate(async () => {

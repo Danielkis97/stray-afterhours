@@ -183,11 +183,14 @@ export class Pix {
         this.data[ty * this.w + tx] = v >>> 24 === 255 ? v : blend(this.data[ty * this.w + tx], v);
       }
   }
-  canvas(): HTMLCanvasElement {
+  /** As a picture address for the interface. Painted in main memory: reading a canvas back from a busy graphics card
+   *  can stall the game for a quarter of a second. */
+  url(): string { return this.canvas(true).toDataURL(); }
+  canvas(read = false): HTMLCanvasElement {
     const c = document.createElement("canvas");
     c.width = this.w;
     c.height = this.h;
-    const ctx = c.getContext("2d")!;
+    const ctx = c.getContext("2d", read ? { willReadFrequently: true } : undefined)!;
     const img = ctx.createImageData(this.w, this.h);
     new Uint32Array(img.data.buffer).set(this.data);
     ctx.putImageData(img, 0, 0);

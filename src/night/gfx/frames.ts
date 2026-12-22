@@ -34,7 +34,7 @@ export function cardFrame(accent: string, tier: "steel" | "element" | "gold"): s
   for (const x of [16, 24, 32]) { p.rect(x - 1, 1, 2, 2, hi); p.rect(x - 1, 45, 2, 2, hi); }
   for (const y of [16, 24, 32]) { p.rect(1, y - 1, 2, 2, hi); p.rect(45, y - 1, 2, 2, hi); }
   if (tier !== "steel") { p.rect(20, 0, 8, 4, metal); p.rect(22, 0, 4, 3, accent); p.set(22, 0, "#ffffff"); }
-  const url = p.canvas().toDataURL();
+  const url = p.url();
   cache.set(key, url);
   return url;
 }

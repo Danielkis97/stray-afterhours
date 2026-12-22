@@ -191,7 +191,16 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
 }
 
 // Elite traits: an aura on the ground and the trait's name over the head, so you know what you are dealing with.
-export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean) {
+// In a crowd the names buried each other: the three nearest are named, all others carry their trait as a small sign.
+const TRAIT: Record<string, string[]> = {
+  swift: ["x..x...", ".x..x..", "..x..x.", ".x..x..", "x..x..."],
+  volatile: ["x..x..x", ".xxxxx.", "xxxxxxx", ".xxxxx.", "x..x..x"],
+  splitter: [".x...x.", "xx...xx", ".x.x.x.", "xx...xx", ".x...x."],
+  mender: ["..xxx..", "..xxx..", "xxxxxxx", "..xxx..", "..xxx.."],
+};
+export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0) {
+  const far = (e: Enemy) => (e.x - px) ** 2 + (e.y - py) ** 2;
+  const named = after ? new Set(elites.filter((e) => !e.dead && e.affix && far(e) < 170 * 170).sort((a, b) => far(a) - far(b)).slice(0, 3)) : null;
   for (const e of elites) {
     if (e.dead || !e.affix) continue;
     const a = AFFIX[e.affix];
@@ -202,6 +211,11 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
       c.globalAlpha = 1;
     } else {
       c.globalCompositeOperation = "source-over";
+      if (!named!.has(e)) {
+        const rows = TRAIT[e.affix], x0 = X(e.x) - 3, y0 = Y(e.y) - 38;
+        for (const [d, col] of [[1, "#16121f"], [0, a.color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); }
+        continue;
+      }
       ctxText(c, a.name, X(e.x) - a.name.length * 2 + 1, Y(e.y) - 37, "#16121f"); ctxText(c, a.name, X(e.x) - a.name.length * 2, Y(e.y) - 38, a.color);
     }
   }

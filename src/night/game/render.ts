@@ -1109,7 +1109,7 @@ export class RunView {
     }
     streetGlow(c, X, Y, run.street.list, this.t);
     if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
-    eliteMarks(c, X, Y, run.street.elites, this.t, true);
+    eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py);
     if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.

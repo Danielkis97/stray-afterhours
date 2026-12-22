@@ -9,7 +9,7 @@ const cache = new Map<string, string>();
 
 function done(p: Pix, key: string) {
   p.outline(INK);
-  const url = p.canvas().toDataURL();
+  const url = p.url();
   cache.set(key, url);
   return url;
 }
@@ -85,7 +85,7 @@ export function icon(index: number): string {
   return url;
 }
 function polish(src: HTMLCanvasElement): HTMLCanvasElement {
-  const W = src.width, H = src.height, d = src.getContext("2d")!.getImageData(0, 0, W, H), a = d.data;
+  const W = src.width, H = src.height, d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H), a = d.data;
   const luma = (i: number) => a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
   for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 0;
@@ -106,14 +106,14 @@ function polish(src: HTMLCanvasElement): HTMLCanvasElement {
   }
   const res = document.createElement("canvas");
   res.width = W; res.height = H;
-  const c = res.getContext("2d")!, body = document.createElement("canvas");
+  const c = res.getContext("2d", { willReadFrequently: true })!, body = document.createElement("canvas");
   body.width = W; body.height = H;
-  body.getContext("2d")!.putImageData(new ImageData(out, W, H), 0, 0);
+  body.getContext("2d", { willReadFrequently: true })!.putImageData(new ImageData(out, W, H), 0, 0);
   // Drop shadow: the silhouette in deep ink, one pixel right and down.
   const sh = new Uint8ClampedArray(out.length);
   for (let i = 0; i < out.length; i += 4) if (out[i + 3]) { sh[i] = 5; sh[i + 1] = 6; sh[i + 2] = 12; sh[i + 3] = 150; }
   const shc = document.createElement("canvas");
-  shc.width = W; shc.height = H; shc.getContext("2d")!.putImageData(new ImageData(sh, W, H), 0, 0);
+  shc.width = W; shc.height = H; shc.getContext("2d", { willReadFrequently: true })!.putImageData(new ImageData(sh, W, H), 0, 0);
   c.drawImage(shc, 1, 1);
   c.drawImage(body, 0, 0);
   return res;
@@ -123,7 +123,7 @@ function rawIcon(index: number): HTMLCanvasElement {
   if (fun) {
     const [img, x, y] = fun(), cv = document.createElement("canvas");
     cv.width = cv.height = 24;
-    const c = cv.getContext("2d")!;
+    const c = cv.getContext("2d", { willReadFrequently: true })!;
     c.imageSmoothingEnabled = false;
     c.drawImage(img, x, y);
     if (index === 60) c.drawImage(img, 12, 2);
@@ -417,11 +417,11 @@ function rawIcon(index: number): HTMLCanvasElement {
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   p.outline(INK);
-  return p.canvas();
+  return p.canvas(true);
 }
 
 /** Small signs for the interface, in the game's own pixels instead of the system's emoji. */
-export type Sign = "trophy" | "lock" | "key";
+export type Sign = "trophy" | "lock" | "key" | "star" | "bomb" | "dash" | "paw" | "spike" | "steam" | "swirl" | "wagon" | "card";
 export function pixelSign(which: Sign): string {
   const key = `sign${which}`, hit = cache.get(key);
   if (hit) return hit;
@@ -432,6 +432,24 @@ export function pixelSign(which: Sign): string {
     p.rect(7, 10, 2, 2, D); p.rect(5, 12, 6, 1, G); p.rect(4, 13, 8, 2, D); p.hline(4, 13, 8, G);
   } else if (which === "lock") {
     p.rect(4, 2, 8, 1, "#c8d0e4"); p.rect(4, 2, 2, 6, "#c8d0e4"); p.rect(10, 2, 2, 6, "#7a84a0"); p.rect(2, 7, 12, 7, G); p.hline(2, 7, 12, L); p.vline(2, 7, 7, L); p.hline(2, 13, 12, D); p.vline(13, 8, 6, D); p.rect(7, 9, 2, 2, "#3a2210"); p.vline(7, 10, 3, "#3a2210"); p.vline(8, 10, 3, "#3a2210");
+  } else if (which === "star") {
+    p.poly([[8, 0], [10, 6], [16, 6], [11, 9.5], [13, 16], [8, 12], [3, 16], [5, 9.5], [0, 6], [6, 6]], "#c39bff"); p.poly([[8, 3], [9, 7], [12, 7.4], [8, 10]], "#ffffff");
+  } else if (which === "bomb") {
+    p.ball(7, 10, 5.5, 5.5, "#4a5266", "#c8d8ff", "#1a1e30"); p.rect(8, 3, 3, 2, "#8a94ac"); p.line(10, 3, 13, 1, "#c89a5a", 1); p.set(13, 0, "#ffffff"); p.set(14, 1, "#ffb04a"); p.set(14, 2, "#ff5a3a"); p.set(15, 0, "#ffd86a");
+  } else if (which === "dash") {
+    for (const [x, c] of [[1, "#2a6a9a"], [5, "#4aa8d8"], [9, "#c8f4ff"]] as const) p.poly([[x, 2], [x + 2.5, 2], [x + 6, 8], [x + 2.5, 14], [x, 14], [x + 3.4, 8]], c);
+  } else if (which === "paw") {
+    p.ball(8, 11, 4.4, 3.6, "#ffb07a", "#fff0d8", "#c8683a"); for (const [x, y] of [[3, 6], [6.4, 3.4], [10, 3.4], [13, 6]] as const) p.ball(x, y, 1.7, 2.1, "#ffb07a", "#fff0d8", "#c8683a");
+  } else if (which === "spike") {
+    p.ellipse(8, 9, 6.6, 4.2, "#c8344a"); p.ellipse(8, 9, 4, 2, "#1a1424"); for (const [x, y] of [[2, 6], [6, 3], [10, 3], [14, 6]] as const) { p.poly([[x - 1.6, y + 3], [x + 1.6, y + 3], [x, y - 3]], "#dfe6f6"); }
+  } else if (which === "steam") {
+    p.rect(2, 13, 12, 2, "#c8683a"); p.hline(2, 13, 12, "#ffb07a"); for (const [x, y, r] of [[5, 10, 2.4], [10, 9, 2.8], [6, 5, 2.6], [11, 4, 2.2]] as const) p.ball(x, y, r, r, "#dce8f6", "#ffffff", "#8a9cbe");
+  } else if (which === "swirl") {
+    for (let i = 0; i < 44; i++) { const a = i * 0.3, r = 0.8 + i * 0.155; p.rect(Math.round(8 + Math.cos(a) * r) - 1, Math.round(8 + Math.sin(a) * r) - 1, 2, 2, i % 5 ? "#4ae8c8" : "#f0fff8"); } p.disc(8, 8, 1.4, "#0a2a30");
+  } else if (which === "wagon") {
+    p.rect(0, 4, 16, 9, "#3a6ac8"); p.hline(0, 4, 16, "#c8e8ff"); p.hline(0, 12, 16, "#1a2a6a"); for (const x of [2, 6, 10]) p.rect(x, 6, 3, 3, "#e8f6ff"); p.rect(14, 8, 2, 2, "#fff6c8"); p.rect(2, 13, 3, 2, "#8a94ac"); p.rect(10, 13, 3, 2, "#8a94ac");
+  } else if (which === "card") {
+    p.poly([[1, 4], [9, 1], [12, 11], [4, 14]], "#5a4ab8"); p.rect(6, 3, 8, 12, "#f4ecd8"); p.rect(7, 4, 6, 10, "#8a5ae0"); p.poly([[10, 5], [12, 9], [10, 13], [8, 9]], "#ffd86a");
   } else {
     p.disc(5, 5, 4, G); p.disc(5, 5, 1.4, "#3a2210"); p.set(3, 3, L); p.set(4, 2, L); p.line(8, 8, 14, 14, G, 2); p.rect(11, 14, 2, 1, G); p.rect(14, 10, 1, 2, G); p.set(9, 8, L);
   }
