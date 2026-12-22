@@ -11,6 +11,7 @@ import { atlasFrame, glowOf } from "./streetatlas";
 import { BURROW_CD, PLUG_OPEN, PLUG_R, PLUG_WARN, VENT_BLOW, VENT_R, VENT_WARN, FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
 import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
+import { CAR_RUN, CAR_TIME, KETTLE_R, TOWEL } from "../game/ai";
 import type { Run } from "../game/run";
 
 const ramp = (c: string, dark = "#0c0a1c", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
@@ -297,9 +298,63 @@ export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: numb
   }
 }
 
+/** What the dwellers throw: the towel, the car that is long gone, a kettle's steam. */
+function dwellers(list: List, c: Ctx, X: Num, Y: Num, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
+  for (const e of run.enemies) {
+    if (e.dead) continue;
+    if (e.kind === "kettle" && (e.state === 1 || e.state === 3) && on(e.x, e.y, 60)) list(e.y + 1, () => {
+      const hot = e.state === 1, n = hot ? 16 : 9;
+      for (let i = 0; i < n; i++) { const u = (t * (hot ? 2.6 : 1.1) + i / n) % 1, r = Math.round(1 + u * (hot ? 4 : 6)), x = X(e.x + Math.sin(i * 2.4 + t * 3) * (3 + u * 10)), y = Y(e.y) - 34 - Math.round(u * (hot ? 38 : 22)); c.globalAlpha = (1 - u) * 0.75; c.fillStyle = i % 3 ? "#ffffff" : "#ffd8b0"; c.fillRect(x - r, y - r, r * 2, r * 2); c.fillRect(x - r - 1, y - r + 1, r * 2 + 2, Math.max(1, r * 2 - 2)); }
+      c.globalAlpha = 1;
+    });
+    // Boiled over: a dome of scalding steam exactly as wide as it hurts, rolling outward and up.
+    if (e.kind === "kettle" && e.state === 3 && e.t > 0.95 && on(e.x, e.y, 90)) list(e.y + 14, () => {
+      const u = (1.5 - e.t) / 0.55, x0 = X(e.x), y0 = Y(e.y) - 6, R = KETTLE_R * Math.min(1, 0.35 + u * 1.6), k = 1 - Math.max(0, u - 0.35) / 0.65;
+      const puff = (x: number, y: number, r: number) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); c.fillRect(Math.round(x) - w, Math.round(y) + j, w * 2 + 1, 1); } };
+      for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 26; i++) {
+        const a = i * 2.4 + 0.3, d = R * (0.35 + 0.6 * ((i * 7) % 11) / 10), r = Math.max(1, Math.round((8 + (i % 4) * 2.4) * (0.55 + 0.45 * k)) - pass * 3), x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d * 0.74 + 4 - u * (6 + (i % 5) * 4);
+        c.globalAlpha = k * [0.5, 0.75, 0.9][pass]; c.fillStyle = pass === 0 ? "#7a8cae" : pass === 1 ? "#dce8f6" : u < 0.3 ? "#ffd8a0" : "#ffffff"; puff(x - pass, y - pass * 2, r);
+      }
+      c.globalAlpha = k; c.fillStyle = "#ffffff"; for (let i = 0; i < 56; i++) { const a = (i / 56) * Math.PI * 2; c.fillRect(Math.round(x0 + Math.cos(a) * R) - 1, Math.round(y0 + 6 + Math.sin(a) * R * 0.78) - 1, 3, 2); }
+      c.globalAlpha = 1;
+    });
+    if (e.kind === "guest" && (e.state === 2 || (e.state === 3 && e.t > 0.55))) list(Math.max(e.y, run.py) + 2, () => {
+      const hx = X(e.x) + e.face * 13, hy = Y(e.y) - 24, far = e.state === 3 ? Math.max(0, (e.t - 0.55) / 0.35) : 1;
+      const tx = e.state === 2 ? X(run.px) : Math.round(hx + e.dx * TOWEL * far), ty = e.state === 2 ? Y(run.py) - 10 : Math.round(hy + 14 + e.dy * TOWEL * far), len = Math.hypot(tx - hx, ty - hy) || 1, nx = -(ty - hy) / len, ny = (tx - hx) / len;
+      for (let pass = 0; pass < 2; pass++) for (let d = 0; d <= len; d += 1) {
+        const u = d / len, w = Math.sin(u * 9 - t * 22) * 5 * Math.sin(u * Math.PI), x = Math.round(hx + (tx - hx) * u + nx * w), y = Math.round(hy + (ty - hy) * u + ny * w + Math.sin(u * Math.PI) * 5), h = 5 + Math.round(u * 2);
+        if (!pass) { c.fillStyle = "#14202c"; c.fillRect(x - 1, y - 1, 3, h + 2); } else { c.fillStyle = Math.floor(d / 7) % 4 === 0 ? "#e84a6a" : "#eef8f2"; c.fillRect(x, y, 1, h); c.fillStyle = "#9cc8c4"; c.fillRect(x, y + h - 2, 1, 2); }
+      }
+      c.fillStyle = "#8affdc"; for (let i = 0; i < 12; i++) { const u = (i * 0.37 + t * 1.7) % 1; c.fillRect(Math.round(hx + (tx - hx) * (i / 12)), Math.round(hy + (ty - hy) * (i / 12) + 6 + u * 16), 1, 3); }
+    });
+    if (e.kind === "conductor" && e.state === 2) {
+      const at = CAR_RUN * (1 - e.t / CAR_TIME), wx = e.ax! + e.dx * at, wy = e.ay! + e.dy * at;
+      list(wy + (e.dx ? 14 : 30), () => ghostCar(c, X(wx), Y(wy), e.dx, e.dy, t, Math.min(1, e.t * 14, (CAR_TIME - e.t) * 14)));
+    }
+  }
+}
+/** A car of the Lost Line made of nothing but light: one that runs along the picture, one that runs up or down it. */
+function ghostCar(c: Ctx, x: number, y: number, dx: number, dy: number, t: number, k: number) {
+  const box = (a: number, b: number, w: number, h: number, col: string, o = 1) => { c.globalAlpha = o * k; c.fillStyle = col; c.fillRect(Math.round(a), Math.round(b), w, h); };
+  if (dx) {
+    for (let i = 0; i < 9; i++) box(dx > 0 ? x - 62 - i * 13 : x + 52 + i * 13, y - 28 + ((i * 7) % 30), 14, 2, i % 2 ? "#8ac8ff" : "#e8f6ff", 0.7 - i * 0.07);
+    const L = dx > 0 ? x - 62 : x - 14; box(L - 1, y - 37, 78, 46, "#0a1230", 0.75); box(L, y - 36, 76, 44, "#3a6ac8", 0.75); box(L, y - 36, 76, 4, "#c8e8ff"); box(L, y - 12, 76, 3, "#e8f6ff", 0.8); box(L, y + 2, 76, 6, "#1a2a6a", 0.85);
+    for (let i = 0; i < 5; i++) { box(L + 5 + i * 14, y - 28, 10, 13, "#d8f4ff", 0.95); if ((i * 3) % 5 !== 1) { box(L + 8 + i * 14, y - 24, 4, 4, "#14224a", 0.9); box(L + 7 + i * 14, y - 20, 6, 5, "#14224a", 0.9); } }
+    for (let i = 0; i < 4; i++) box(L + 6 + i * 19, y + 7, 7, 4, Math.floor(t * 30 + i) & 1 ? "#ffffff" : "#5a9aff");
+    const n = dx > 0 ? L + 74 : L - 2; box(n, y - 10, 5, 7, "#fffbe0"); for (let i = 0; i < 26; i++) box(dx > 0 ? n + 4 + i * 2 : n - 2 - i * 2, y - 8 - i * 0.4, 2, 4 + Math.round(i * 0.8), "#fff6c8", 0.5 * (1 - i / 26));
+  } else {
+    for (let i = 0; i < 9; i++) box(x - 15 + ((i * 11) % 30), dy > 0 ? y - 70 - i * 10 : y + 24 + i * 10, 2, 12, i % 2 ? "#8ac8ff" : "#e8f6ff", 0.7 - i * 0.07);
+    box(x - 19, y - 53, 38, 74, "#0a1230", 0.75); box(x - 18, y - 52, 36, 40, "#2a4aa0", 0.75); for (let i = 0; i < 4; i++) box(x - 14, y - 48 + i * 9, 28, 3, "#8ac8ff", 0.6); box(x - 18, y - 14, 36, 34, "#3a6ac8", 0.85); box(x - 18, y - 14, 36, 3, "#e8f6ff");
+    if (dy > 0) { box(x - 13, y - 8, 26, 12, "#d8f4ff", 0.95); box(x - 3, y - 6, 6, 5, "#14224a"); box(x - 5, y - 2, 10, 6, "#14224a"); for (const s of [-13, 8]) { box(x + s, y + 9, 6, 6, "#fffbe0"); for (let i = 0; i < 14; i++) box(x + s - i * 0.3, y + 16 + i * 2, 6 + Math.round(i * 0.6), 2, "#fff6c8", 0.5 * (1 - i / 14)); } }
+    else { box(x - 6, y - 10, 12, 24, "#14224a", 0.8); for (const s of [-13, 8]) box(x + s, y + 9, 6, 5, "#ff4a5a"); }
+  }
+  c.globalAlpha = 1;
+}
+
 /** Standing things, sorted into the picture by their feet. */
 export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
   if (dive.toys.length) steam(list, c, X, Y, dive, t);
+  dwellers(list, c, X, Y, run, t, on);
   if (dive.surge && dive.floor % 5 === 4) train(list, c, X, Y, dive.surge);
   for (const g of dive.gates) {
     const x = gx(g), y = (g.y + 1) * TILE;
@@ -390,6 +445,8 @@ export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
   if (s) { const n = 7; for (let i = 0; i < n; i++) lights.push({ x: s.x + (s.dx ? (i + 0.5) / n : 0.5) * s.w, y: s.y + (s.dy ? (i + 0.5) / n : 0.5) * s.h, r: 90, color: TIDES[dive.floor % 5].light, a: s.t < 0 ? 0.35 + 0.25 * Math.sin(t * 16) : 0.75 }); }
   if (dive.cur.channel && dive.state === "fight" && dive.valveCd <= 0) for (const v of dive.cur.valves) lights.push({ x: v.x, y: v.y - 16, r: 40, color: "#ff7a4a", a: 0.7 });
   for (const e of run.enemies) if (e.kind === "nest") lights.push({ x: e.x, y: e.y - 14, r: 66, color: "#ffb04a", a: 0.8 }); else if (e.kind === "sludge") lights.push({ x: e.x, y: e.y - 6, r: 30, color: "#a8ff5a", a: 0.5 });
+  else if (e.kind === "kettle") lights.push({ x: e.x, y: e.y - 14, r: e.state === 1 ? 64 : 32, color: "#ff8a3a", a: e.state === 1 ? 0.6 : 0.45 });
+  else if (e.kind === "conductor") { lights.push({ x: e.x, y: e.y - 16, r: 38, color: "#8ac8ff", a: 0.7 }); if (e.state === 2) { const at = CAR_RUN * (1 - e.t / CAR_TIME); lights.push({ x: e.ax! + e.dx * (at + 30), y: e.ay! + e.dy * (at + 30) - 8, r: 130, color: "#a8d8ff", a: 1 }); } }
 }
 
 /** One picture for a room on the floor plan: its reward, or what it is when that matters more. */

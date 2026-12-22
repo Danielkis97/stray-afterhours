@@ -4,6 +4,8 @@ import type { Enemy, Shot } from "./types";
 import { runBoss } from "./bosses";
 import { BOSSES } from "./bossdefs";
 import { updateNest } from "./dive";
+// The dwellers of the lower floors: how far a kettle boils over, a towel flies, a ghost car runs, and for how long.
+export const KETTLE_R = 46, TOWEL = 180, CAR_RUN = 380, CAR_TIME = 0.42;
 
 const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin" | "feather" | "dart" | "sniper", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
   run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
@@ -256,6 +258,61 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         contact();
         if (stuck || e.t <= 0) { e.state = 3; e.t = 1.3; e.tell = false; }
       } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 2.4; } }
+      break;
+    }
+    case "kettle": {
+      // Waddles up, plants its feet and whistles; then it boils over. Whoever breaks it before that sets it off (run.kill).
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt); contact();
+        if (e.cd <= 0 && dist < 74) { e.state = 1; e.t = 1.05; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: KETTLE_R, t: 0, max: 1.05, color: "#ff9a4a", own: e.id }); if (run.inView(e.x, e.y)) run.sound?.play("kettle"); }
+      } else if (e.state === 1) {
+        e.t -= dt;
+        if (e.t <= 0) { e.state = 3; e.t = 1.5; e.tell = false; run.explode(e.x, e.y - 4, KETTLE_R, e.def.damage * (e.elite ? 1.6 : 1) * Math.max(1, run.waveScale() * 0.35), null, true, false); run.shake = Math.max(run.shake, 0.3); if (run.inView(e.x, e.y)) run.sound?.play("spray"); }
+      } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 2.6; } } // cooling down: open for double damage
+      break;
+    }
+    case "guest": {
+      // Throws a wet towel down a marked line and hauls in whoever it catches. A dash tears loose.
+      if (e.state === 0) {
+        moveToward(run, e, px, py, speed, dt); contact();
+        if (e.cd <= 0 && dist > 46 && dist < TOWEL - 15 && run.col.clearLine(e.x, e.y - 4, px, py - 4)) {
+          e.state = 1; e.t = 0.85; e.tell = true; e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist; e.face = e.dx > 0 ? 1 : -1;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.85, color: "#7affd8", line: { dx: e.dx, dy: e.dy, len: TOWEL, w: 16 }, own: e.id });
+        }
+      } else if (e.state === 1) {
+        if ((e.t -= dt) <= 0) {
+          const rx = px - e.x, ry = py - e.y, along = rx * e.dx + ry * e.dy, off = Math.abs(rx * e.dy - ry * e.dx);
+          const got = along > 0 && along < TOWEL && off < 14 && run.dashT <= 0 && run.iframes <= 0;
+          if (run.inView(e.x, e.y)) run.sound?.play("whoosh");
+          if (got) { run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1), e); e.state = 2; e.t = 0.55; } else { e.state = 3; e.t = 0.9; e.tell = false; }
+        }
+      } else if (e.state === 2) {
+        e.t -= dt;
+        if (run.dashT > 0 || dist < e.r + 16 || e.t <= 0) { e.state = 3; e.t = 0.7; e.tell = false; break; }
+        const p = { x: px, y: py }; run.col.move(p, ((e.x - px) / dist) * 215 * dt, ((e.y - py) / dist) * 215 * dt, 6); run.px = p.x; run.py = p.y;
+        if (Math.random() < 0.6) run.particles.push({ x: px, y: py - 6, vx: (Math.random() - 0.5) * 40, vy: -30, life: 0.3, max: 0.3, color: "#8affdc", size: 1, kind: "shard" });
+      } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 3.4; } }
+      break;
+    }
+    case "conductor": {
+      // Stays away, blows the whistle, and a car that is long gone runs over the marked line: Strays and crowd alike.
+      if (e.state === 0) {
+        moveToward(run, e, px, py, dist < 120 ? -speed : dist > 175 ? speed : speed * 0.25, dt);
+        if (e.cd <= 0 && dist < 250) {
+          e.state = 1; e.t = 1.05; e.tell = true; const flat = run.rng.chance(0.5), way = run.rng.chance(0.5) ? 1 : -1;
+          e.dx = flat ? way : 0; e.dy = flat ? 0 : way; e.ax = px - e.dx * CAR_RUN * 0.5; e.ay = py - e.dy * CAR_RUN * 0.5; e.face = px > e.x ? 1 : -1;
+          run.telegraphs.push({ x: e.ax, y: e.ay, r: 4, t: 0, max: 1.05, color: "#8ac8ff", line: { dx: e.dx, dy: e.dy, len: CAR_RUN, w: 30 }, own: e.id }); if (run.inView(e.x, e.y)) run.sound?.play("whistle");
+        }
+      } else if (e.state === 1) { if ((e.t -= dt) <= 0) { e.state = 2; e.t = CAR_TIME; e.tell = false; run.shake = Math.max(run.shake, 0.3); if (run.inView(px, py)) run.sound?.play("whoosh"); } }
+      else if (e.state === 2) {
+        const was = 1 - e.t / CAR_TIME; e.t -= dt; const u = 1 - Math.max(0, e.t) / CAR_TIME, at = CAR_RUN * u, from = CAR_RUN * was, S = run.waveScale();
+        const cut = (x: number, y: number, r: number) => { const a = (x - e.ax!) * e.dx + (y - e.ay!) * e.dy, o = Math.abs((x - e.ax!) * e.dy - (y - e.ay!) * e.dx); return a > from - 26 && a < at + 8 && o < 15 + r; };
+        if (run.dashT <= 0 && cut(px, py, 3)) run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1), e);
+        const old = run.src; run.src = "car";
+        run.eachEnemyNear(e.ax! + e.dx * at, e.ay! + e.dy * at, 60, (o) => { if (o !== e && !o.def.structure && !o.def.boss && cut(o.x, o.y, o.r * 0.5)) run.dealDamage(o, 9 * S, null, { noCrit: true, quiet: true }); });
+        run.src = old;
+        if (e.t <= 0) { e.state = 3; e.t = 0.5; }
+      } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 4; } }
       break;
     }
     case "nest": updateNest(run, e); break;

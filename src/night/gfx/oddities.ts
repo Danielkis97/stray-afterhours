@@ -115,6 +115,43 @@ const ODD: Record<string, Odd> = {
       if (flat) for (let k = 0; k < 9; k++) air(g, -24 + k * 3, -1 - (k % 3) * 3, "#9af0e8");
     },
   },
+  // Kettle Crab: a dented boiler on six legs, a valve for a hat; it glows and rattles before it boils over.
+  kettle: {
+    w: 48, h: 40, ay: 35, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { tin: g.mat(ramp("#c8743a", "#2a0e14", "#ffe0a8", 0.84, 0.65), 5), leg: g.mat(ramp("#5a6476", "#0c1020", "#d0e0ff", 0.8, 0.5), 3), dark: g.mat(ramp("#2a1a20")) }, hot = atk > 0;
+      shadow(g, 14);
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const st = Math.sin(f * 1.57 + k * 2 + s) * 1.6; g.begin(1 + k * 0.1); g.limb(s * 7, -9, s * (13 + k), -12 + k * 3, 1.6, 1.3, M.leg); g.limb(s * (13 + k), -12 + k * 3, s * (15 + k * 0.6), st * 0.4, 1.3, 0.8, M.leg); }
+      g.begin(2); g.blob(0, -14 - (hot ? f % 2 : 0), 11, 9.5, M.tin); g.begin(3); g.blob(0, -23, 5, 2.4, M.leg); g.limb(0, -24, 0, -28, 1.2, 1, M.leg);
+      g.begin(4); g.blob(3, -13, 4.4, 4, M.dark); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j < 6) g.px(3 + i, -13 + j, { em: hot ? "#fff0a0" : "#ff7a2a" });
+      g.lights.push({ x: 3, y: -13, z: 10, c: "#ff8a3a", p: hot ? 0.9 : 0.4, r: 22 });
+    },
+  },
+  // Drowned Guest: a soaked bather in cap and goggles who never found the door; the towel is still wet.
+  guest: {
+    w: 48, h: 50, ay: 45, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { skin: g.mat(ramp("#8ac0b8", "#0c2434", "#f0fff8", 0.82, 0.6), 4), suit: g.mat(ramp("#c83a5a", "#2a0a24", "#ffc0c8")), cap: g.mat(ramp("#f0c84a", "#4a2010", "#fffbd0", 0.8, 0.6), 4), towel: g.mat(ramp("#e8f0ea", "#3a5a6a", "#ffffff")) }, s = Math.sin(f * 1.57) * 2.4, hot = atk > 0;
+      shadow(g, 8);
+      g.begin(1); g.limb(-3, -14, -3 + s, -1, 2.4, 2, M.skin); g.limb(3, -14, 3 - s, -1, 2.4, 2, M.skin);
+      g.begin(2); g.blob(0, -20, 7, 8, M.suit); g.begin(2.4); g.blob(0, -25, 6.4, 4, M.skin); g.begin(3); g.blob(1, -33, 5.6, 5.4, M.skin); g.begin(3.4); g.blob(0.6, -36, 6, 3.6, M.cap);
+      g.begin(4); g.limb(-6, -25, -9, -16, 2, 1.7, M.skin); g.limb(6, -25, hot ? 15 : 9, hot ? -27 : -16, 2, 1.7, M.skin); g.limb(hot ? 15 : 9, hot ? -27 : -16, hot ? 19 : 10, hot ? -18 : -5, 1.8, 2.6, M.towel);
+      g.stamp(0, -33, ["ooo.ooo", "oCo.oCo"], { o: { em: "#14202c" }, C: { em: hot ? "#ff5a4a" : "#8affdc" } });
+    },
+  },
+  // The Conductor: cap, long coat, lantern; the face under the peak is only two lamps.
+  conductor: {
+    w: 48, h: 56, ay: 51, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { coat: g.mat(ramp("#3a4a7a", "#0a0c24", "#b8c8ff", 0.84, 0.55), 4), cap: g.mat(ramp("#28325a", "#080a1c", "#b8c8ff")), gold: g.mat(ramp("#e8b83a", "#4a2410", "#fff4b0")), dark: g.mat(ramp("#141828")) }, s = Math.sin(f * 1.57) * 1.6, hot = atk > 0;
+      shadow(g, 8);
+      g.begin(1); g.limb(-3, -12, -3 + s, -1, 2, 1.8, M.dark); g.limb(3, -12, 3 - s, -1, 2, 1.8, M.dark);
+      g.begin(2); g.slab([[-6, -30], [6, -30], [9, -5], [-9, -5]], M.coat, 0.8); g.begin(3); g.blob(0, -36, 4.8, 5, M.dark); g.begin(3.4); g.blob(0, -41, 6.4, 2.8, M.cap); g.limb(-6, -39, 7, -39, 1, 1, M.gold);
+      g.begin(4); g.limb(-6, -28, -10, -17, 2.2, 1.8, M.coat); g.limb(6, -28, hot ? 8 : 11, hot ? -36 : -18, 2.2, 1.8, M.coat); g.blob(-11, -13, 2.6, 3.2, M.gold);
+      g.stamp(1, -36, ["o.o"], { o: { em: hot ? "#ff5a5a" : "#a8e0ff" } }); for (let k = 0; k < 4; k++) g.px(0, -27 + k * 5, { em: "#ffd86a" });
+      g.lights.push({ x: -11, y: -13, z: 10, c: "#8ac8ff", p: 0.6, r: 20 });
+    },
+  },
   // Brood Nest: an egg sac of slime and rubbish glued to the floor; it swells, glows and hatches.
   nest: {
     w: 52, h: 50, ay: 44, walk: 4,

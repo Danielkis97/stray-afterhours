@@ -164,6 +164,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .caught img { width: 56px; height: 56px; background: none; filter: drop-shadow(2px 2px 0 #000); }
 .caught small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: #ff9a8a; }
 .caught b { font-family: var(--display); font-size: 26px; color: #fff; text-shadow: 0 2px 0 #000; }
+.caught.wise { text-align: left; }
+.caught em { margin-left: 8px; font-style: normal; font-size: 13px; color: #ffb45a; }
+.caught p { margin: 3px 0 0; max-width: 42ch; font-size: 13px; line-height: 1.4; color: #ffd9c8; text-wrap: pretty; }
 .dmeter { max-width: 560px; margin: 0 auto 14px; padding: 8px 10px; background: #0b0c16; border: 1px solid var(--line); }
 .dm-head { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--muted); margin-bottom: 6px; }
 .dm-row { display: grid; grid-template-columns: 22px minmax(90px, 150px) 1fr 52px 34px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
@@ -814,6 +817,10 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .foe.unmet .foe-pic img { opacity: .9; filter: drop-shadow(0 0 1px #ffffff40); }
 .foe b { font-size: 13px; } .foe small { font-size: 10px; color: #8a8fa3; } .foe .foe-title { color: #e8b83a; }
 .foe p { margin: 4px 0 0; font-size: 10.5px; line-height: 1.35; color: #b8bccb; }
+.foe-grid.bosses { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.foe-grid.bosses .foe p { font-size: 12px; text-wrap: pretty; }
+@media (max-width: 520px) { .foe-grid.bosses { grid-template-columns: 1fr 1fr; } }
+.foe .foe-trick { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff1a; color: #ffd98a; }
 .foe:focus-visible { outline: 3px solid #ffd25c; outline-offset: 2px; }
 
 .settings .set-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }

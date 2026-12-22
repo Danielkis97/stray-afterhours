@@ -43,6 +43,7 @@ export type Enemy = {
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits
+  ax?: number; ay?: number; // where a dweller's move starts: the head of the ghost car's line
   numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
   soul?: number; // time a Grave Shift soul last touched it; dying soon after raises a ghost
   mark?: number; // time an Alley Shade knife marked it; marked enemies take more damage
@@ -100,7 +101,7 @@ export type Zone = {
 
 export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean; bossScale?: number; src?: string };
 
-export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void; src?: string };
+export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void; src?: string; own?: number }; // own: the enemy whose move this marks; it goes when that enemy does
 
 export type Pickup = {
   kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic" | "mat";

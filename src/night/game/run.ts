@@ -36,7 +36,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.42.0";
+export const CONTENT_VERSION = "ns-0.43.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -641,7 +641,8 @@ export class Run {
     if ((e.boss?.inv ?? 0) > 0 || (e.boss?.z ?? 0) > 12) return 0;
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
-    let dmg = base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
+    const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : 1; // gasping, cooling down: the moment to strike
+    let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
     const far = this.passive("highnoon") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > 120 * 120 ? this.passive("highnoon") * 0.04 : 0;
@@ -793,6 +794,11 @@ export class Run {
     }
     e.dead = true;
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
+    // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
+    if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
+      this.telegraphs = this.telegraphs.filter((t) => t.own !== e.id);
+      if (e.kind === "kettle" && e.state === 1) { const was = this.src; this.src = "kettle"; this.explode(e.x, e.y - 6, 62, 32 * this.waveScale(), null, false); this.src = was; }
+    }
     // Sludge comes apart in two smaller lumps.
     if (e.kind === "sludge" && !e.tier) for (let i = 0; i < 2; i++) { const x = e.x + (i ? 9 : -9), ok = !this.col.circleBlocked(x, e.y, 5); this.addEnemy("sludge", ok ? x : e.x, e.y, { tier: 1 }); }
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });

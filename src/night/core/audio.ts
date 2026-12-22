@@ -3,7 +3,7 @@ import { STRAY_SOUNDS } from "../strays";
 export type Cue = "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
-  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train"
+  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle"
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
 const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
@@ -188,6 +188,8 @@ export class Sound {
       case "hatch": this.tone(600 * r, 150, 0.05, 0.04, "square"); this.tone(1800 * r, 2600, 0.08, 0.02, "sine", 0.08); this.tone(2000 * r, 2900, 0.08, 0.02, "sine", 0.18); break;
       case "dun": [196, 196, 233, 175].forEach((f, i) => this.tone(f, f, 0.16, 0.05, "square", i * 0.17)); break;
       case "train": [311, 370, 466].forEach((f) => { this.tone(f, f * 0.985, 0.7, 0.05, "sawtooth"); this.tone(f, f * 0.94, 0.95, 0.04, "square", 0.18); }); for (let i = 0; i < 12; i++) { this.tone(74, 46, 0.09, 0.09, "square", i * 0.15); this.hiss(0.1, 0.05, i & 1 ? 900 : 600, i * 0.15 + 0.05); } this.hiss(2, 0.05, 260); break;
+      case "kettle": this.tone(620 * r, 1480 * r, 0.95, 0.028, "triangle"); this.tone(628 * r, 1520 * r, 0.95, 0.018, "sine", 0.03); this.hiss(0.9, 0.03, 6000); break; // the lid begins to sing
+      case "whistle": for (const at of [0, 0.2]) { this.tone(2050 * r, 2110 * r, at ? 0.42 : 0.14, 0.03, "square", at); this.tone(2160 * r, 2070 * r, at ? 0.42 : 0.14, 0.022, "sine", at); } break;
       case "rumble": this.tone(70 * r, 55, 0.5, 0.08, "sawtooth"); this.hiss(0.5, 0.06, 300); break;
       case "smash": this.hiss(0.3, 0.14, 5000); [2200, 3100, 1700, 2700].forEach((f, i) => this.tone(f * r, f * 0.6, 0.1, 0.015, "triangle", i * 0.03)); break;
       case "ole": [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.22, 0.04, "sawtooth", i * 0.12)); break;

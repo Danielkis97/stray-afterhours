@@ -1,0 +1,26 @@
+import type { EnemyKind } from "./content";
+
+// What the street tells about the bosses, and the one thing worth knowing before the next try. Read in the bestiary once
+// beaten; the trick also shows on the end screen of the night they won. Every trick is taken from the moves in
+// game/bossdefs.ts and ai.ts: change a move, check its line here. Words only, a run never reads this file.
+export const TALES: Partial<Record<EnemyKind, { tale: string; trick: string }>> = {
+  ratking: { tale: "Won the crown in a dice game and has not taken it off since, not even to sleep.", trick: "He likes to hold the swing a moment longer. Dash when the wheel leaves his paw, not when he winds up." },
+  dogcatcher: { tale: "The city stopped paying him years ago. He never came for the money.", trick: "The kennel drops around you, not on you. Stand still in the middle until it has landed." },
+  fatcat: { tale: "Owns nine casinos, one for each life. He is on his last casino.", trick: "The golden gun and the limo both follow a marked line. Step sideways, never back." },
+  gatorking: { tale: "Somebody flushed him down as a pet. He remembers the address.", trick: "In the air he still follows you for a moment. Wait for the landing mark, then step off it." },
+  pigeonqueen: { tale: "Every statue in the city is hers. She has signed them all.", trick: "Her feathers can bend to either side. Do not commit early: wait for the curve, then slip through a gap." },
+  silverback: { tale: "Thirty years riot squad. Has never once asked what the riot was about.", trick: "The gas stays on the ground for three seconds after it lands. Fight him on the clean side." },
+  madamenine: { tale: "Eight funerals, all well attended. She sent flowers to each.", trick: "She steps out beside you and claws an X through your spot. Leave between the arms, never along them." },
+  scrapjaw: { tale: "The junkyard needed a guard, so it built one out of everything that had been thrown away.", trick: "His buzzsaws come back the way they went. Stay out of their line until they have passed twice." },
+  mothmother: { tale: "Ate the first street lamp in 1961. The city has been getting darker ever since.", trick: "When her eyes open, six beams strike, then six more in the gaps. Step into a beam that has just gone out." },
+  landlord: { tale: "Holds the deed to every door in the city, and to a few that are not on any plan.", trick: "Foreclosure closes twice, a wide ring and then a tight one. The middle stays free both times." },
+  broodmother: { tale: "She was here before the pipes. They were laid around her.", trick: "Break her nests quickly: those still standing burst when she calls again. Her breath only pulls from the front." },
+};
+/** The same for whatever the floor itself does to a Stray. */
+export const FLOOR_TRICKS: Record<string, string> = {
+  flames: "The fire burns through armor and dash alike. Fight in the middle and let the boss have the edge.",
+  flood: "The channel is marked before the water comes. Step out of it, or dash right through the wave.",
+  train: "The rails are marked before the last train comes. Get off them, or dash right through it.",
+  vent: "A vent glows and hisses for a second before it blows. Be gone by then, and leave somebody else on the plate.",
+  plug: "The pull is strongest in the middle. Walk out early, or dash: no whirl holds a dash.",
+};

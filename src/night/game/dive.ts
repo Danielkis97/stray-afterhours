@@ -2,7 +2,7 @@
 // floors. Step into a room and the grates fall; clear it, take what its door promised, pick the next door. Every
 // fifth room is a boss hall, and under it waits a camp with a lift: ride up with the loot, or go deeper.
 // All of it runs inside Run.step on the run's own dice, so replays and saves work like in the city.
-import { BOSS_CYCLE, waveDef, type EnemyKind, type Rarity } from "../data/content";
+import { BOSS_CYCLE, DWELLERS, waveDef, type EnemyKind, type Rarity } from "../data/content";
 import { generateDepths, type Gate, type Reward, type Room, type Secret } from "../world/depths";
 import { T, TILE, idx } from "../world/map";
 import { Rng } from "../core/rng";
@@ -228,7 +228,9 @@ export class Dive {
   }
   // The crowd down here is a few waves ahead of the city's in kinds (not in strength): variety from the first room.
   private pickKind(big = false): EnemyKind {
-    const pool = waveDef(this.run.wave + 4, "depths").pool;
+    const pool = waveDef(this.run.wave + 4, "depths").pool, own = DWELLERS[this.floor % 5];
+    // Every sixth or so is at home here; never more than four of them at once, so their moves stay readable.
+    if (own && this.run.enemies.reduce((n, e) => n + (e.kind === own && !e.dead ? 1 : 0), 0) < 4) pool.push([own, pool.reduce((a, [, w]) => a + w, 0) * 0.2]);
     if (!big) return this.run.rng.weighted(pool);
     const strong = pool.filter(([k]) => !["rat", "roach", "moth", "chihuahua", "skunk", "bandit"].includes(k));
     return strong.length ? this.run.rng.weighted(strong) : "hound";
@@ -378,7 +380,8 @@ export class Dive {
         e.vx += f.x * dt; e.vy += f.y * dt; if (bite && f.d < 30 + e.r * 0.5) run.dealDamage(e, 7 * S, null, { noCrit: true, quiet: true });
       });
       run.src = "";
-      const f = run.dashT > 0 ? null : pull(run.px, run.py, 58);
+      // Pull and swirl together stay below the slowest Stray's walk (83), so any straight line leads out.
+      const f = run.dashT > 0 ? null : pull(run.px, run.py, 34);
       if (f) { const p = { x: run.px, y: run.py }; run.col.move(p, f.x * dt, f.y * dt, 6); run.px = p.x; run.py = p.y; if (bite && f.d < 20) hurt("plug", q); }
       if ((q.hot -= dt) <= 0) { q.hot = 0; q.t = PLUG_EVERY - PLUG_OPEN; }
     }

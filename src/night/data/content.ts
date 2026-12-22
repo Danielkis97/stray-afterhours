@@ -503,7 +503,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 // ---------------------------------------------------------------- enemies
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
-  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "nest"
+  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "kettle" | "guest" | "conductor" | "nest"
   | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "broodmother" | "lookout" | "mortar" | "radio" | "stash";
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
@@ -544,6 +544,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   mimic: { kind: "mimic", name: "Bin Mimic", hp: 150, speed: 80, damage: 20, radius: 9, xp: 12, mass: 4, from: 18, weight: 0.3, blurb: "That trash can has teeth." },
   // Only in The Depths (DEEP_ONLY below).
   sludge: { kind: "sludge", name: "Sludge", hp: 55, speed: 30, damage: 9, radius: 9, xp: 4, mass: 3, from: 4, weight: 1.6, blurb: "Leaves slime behind and splits in two." },
+  // One dweller for each of the lower floors; they come through DWELLERS below, never through a wave's pool.
+  kettle: { kind: "kettle", name: "Kettle Crab", hp: 95, speed: 34, damage: 14, radius: 10, xp: 7, mass: 5, blurb: "Whistles, then boils over. Break it while it whistles and it takes its neighbours along." },
+  guest: { kind: "guest", name: "Drowned Guest", hp: 80, speed: 32, damage: 12, radius: 9, xp: 7, mass: 3, blurb: "Throws a wet towel and pulls you in. A dash tears you loose." },
+  conductor: { kind: "conductor", name: "The Conductor", hp: 105, speed: 42, damage: 15, radius: 9, xp: 9, mass: 3, blurb: "Keeps his distance and calls a car that is no longer there. It runs over everyone on the line." },
   lamprey: { kind: "lamprey", name: "Drain Lamprey", hp: 70, speed: 46, damage: 15, radius: 8, xp: 6, mass: 3, from: 6, weight: 1, blurb: "Marks a line, shoots down it all teeth, then lies there gasping. That is your moment." },
   nest: { kind: "nest", name: "Brood Nest", hp: 240, speed: 0, damage: 0, radius: 12, xp: 14, structure: true, mass: 999, blurb: "Keeps hatching vermin until you break it." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
@@ -588,6 +592,8 @@ export const WAVE_SECONDS = 60;
 // The wave curve (rate, cap, elites, bosses) is the city's own.
 const SKY_ONLY = new Set<string>(["pigeon", "seagull", "bomber", "crow", "drone", "spotlight", "skater"]);
 const DEEP_ONLY = new Set<string>(["sludge", "lamprey"]);
+/** Who lives on which floor of The Depths (floor % 5), on top of the usual crowd. */
+export const DWELLERS: (EnemyKind | null)[] = [null, null, "kettle", "guest", "conductor"];
 const SEWER_KIN = new Set<string>(["rat", "roach", "plaguerat", "gator", "moth", "wisp", "ghostcat", "possum", "mimic"]);
 export function waveDef(w: number, stage: "city" | "depths" = "city"): WaveDef {
   const pool: [EnemyKind, number][] = [];

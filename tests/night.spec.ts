@@ -827,6 +827,57 @@ test("lower floors have toys of their own: burrows carry, vents scald, the plugh
   expect(res.after, JSON.stringify(res)).toBeLessThan(res.before * 0.6);
 });
 
+test("dwellers of the lower floors: a kettle takes its neighbours along, a towel hauls, a ghost car runs over everyone", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts"), { waveDef, DWELLERS } = await import(/* @vite-ignore */ path + "data/content.ts");
+    const enter = (floor: number) => {
+      const r = new Run("cat", {}, 77, 1, [], [], "depths"); let q: any; r.dive.floor = floor;
+      for (let s = 1; s < 80 && !q; s++) { const m = generateDepths(s * 91, floor); if (!m.dive.rooms.some((x: any) => x.kind === "fight" && !x.channel)) continue; r.setMap(m); r.dive.setup(); q = r.dive.rooms.find((x: any) => x.kind === "fight" && !x.channel); }
+      r.dive.enter(q); r.skills.length = 0; r.dive.toys = []; r.dive.pulses = []; r.enemies.length = 0;
+      let at = { x: (q.x + q.w / 2) * 16, y: (q.y + q.h / 2) * 16 };
+      // A free stretch of floor: 130 to either side.
+      for (let y = q.y + 4; y < q.y + q.h - 3; y++) { const p = { x: at.x, y: y * 16 + 8 }; let ok = true; for (let d = -130; d <= 130; d += 6) if (r.col.circleBlocked(p.x + d, p.y, 14)) ok = false; if (ok) { at = p; break; } }
+      r.px = at.x; r.py = at.y; return { r, at };
+    };
+    const step = (r: any, sec: number, each?: () => void) => { for (let i = 0; i < sec * 60; i++) { each?.(); r.step(1 / 60, 0, 0, false); } };
+    const put = (r: any, kind: string, x: number, y: number) => { const e = r.addEnemy(kind, x, y); e.spawn = 0; e.cd = 0; return e; };
+    // Kettle: left alone it scalds the Stray beside it; broken while it whistles it goes off among its own instead.
+    let k = enter(2), ket = put(k.r, "kettle", k.at.x + 40, k.at.y); let low = k.r.hp; step(k.r, 1.4, () => { k.r.iframes = ket.state === 1 && ket.t > 0.1 ? 1 : 0; low = Math.min(low, k.r.hp); }); const boiled = low < k.r.stats.maxHp;
+    k = enter(2); ket = put(k.r, "kettle", k.at.x + 40, k.at.y); const pal = put(k.r, "bruiser", ket.x + 36, ket.y), had = pal.hp; step(k.r, 0.3, () => { k.r.iframes = 1; pal.x = ket.x + 36; pal.y = ket.y; }); k.r.iframes = 0; const mine = k.r.hp; k.r.kill(ket);
+    const chain = pal.hp < had && k.r.hp === mine && !k.r.telegraphs.some((t: any) => t.own === ket.id);
+    // Guest: hauls the Stray in, and a dash tears the towel.
+    const haul = (dash: boolean) => { const g = enter(3), e = put(g.r, "guest", g.at.x + 120, g.at.y); let far = 0; step(g.r, 1.7, () => { if (e.state < 2) g.r.iframes = 0; if (dash && e.state === 2) { g.r.dashT = 0.1; g.r.dashX = g.r.dashY = 0; } far = Math.max(far, g.r.px - g.at.x); }); return far; };
+    // Conductor: the car hits the Stray and whoever stands on the line with them.
+    const c = enter(4), con = put(c.r, "conductor", c.at.x + 125, c.at.y), rat = put(c.r, "bruiser", c.at.x, c.at.y + 4), hp0 = rat.hp; let clow = c.r.hp; step(c.r, 1.7, () => { rat.x = c.at.x; rat.y = c.at.y + 4; rat.cd = 9; c.r.iframes = con.state === 2 && clow === c.r.stats.maxHp ? 0 : 1; clow = Math.min(clow, c.r.hp); });
+    // They come with their floor and with no other.
+    const crowd = [0, 1, 2, 3, 4].map((f) => { const { r } = enter(f); const seen = new Set<string>(); for (let i = 0; i < 400; i++) seen.add((r.dive as any).pickKind()); return DWELLERS.filter((d: any) => d && seen.has(d)).join(); });
+    const cityFree = Array.from({ length: 50 }, (_, w) => waveDef(w).pool).flat().every(([kind]: any) => !DWELLERS.includes(kind));
+    return { boiled, chain, haul: haul(false), torn: haul(true), car: clow < c.r.stats.maxHp, crowdHit: rat.hp < hp0, crowd, cityFree };
+  });
+  expect(res.boiled, JSON.stringify(res)).toBe(true); expect(res.chain, JSON.stringify(res)).toBe(true);
+  expect(res.haul, JSON.stringify(res)).toBeGreaterThan(50); expect(res.torn).toBeLessThan(res.haul * 0.4);
+  expect(res.car, JSON.stringify(res)).toBe(true); expect(res.crowdHit).toBe(true);
+  expect(res.crowd).toEqual(["", "", "kettle", "guest", "conductor"]); expect(res.cityFree).toBe(true);
+});
+
+test("the slowest Stray walks out of the plughole, and every boss has a tale and a trick", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts");
+    const { ENEMIES } = await import(/* @vite-ignore */ path + "data/content.ts"), { TALES } = await import(/* @vite-ignore */ path + "data/tales.ts");
+    const r = new Run("zombie", {}, 77, 1, [], [], "depths"); let q: any; r.dive.floor = 3;
+    for (let s = 1; s < 80 && !q; s++) { const m = generateDepths(s * 91, 3); if (!m.dive.rooms.some((x: any) => x.kind === "fight" && !x.channel)) continue; r.setMap(m); r.dive.setup(); q = r.dive.rooms.find((x: any) => x.kind === "fight" && !x.channel); }
+    r.dive.enter(q); r.skills.length = 0; r.dive.pulses = []; r.enemies.length = 0; r.addEnemy("bruiser", r.dive.toys[0].x - 100, r.dive.toys[0].y);
+    const plug = r.dive.toys[0]; r.px = plug.x + 4; r.py = plug.y; plug.t = 0.01; plug.hot = 0; let best = 0;
+    // Down and right is as good as any way out: no pillar stands in the middle of a room.
+    for (let i = 0; i < 2.6 * 60; i++) { r.iframes = 1; for (const e of r.enemies) { e.x = plug.x - 300; e.y = plug.y; } r.step(1 / 60, 1, 0, false); best = Math.max(best, Math.hypot(r.px - plug.x, r.py - plug.y)); }
+    return { best, missing: Object.values(ENEMIES).filter((e: any) => e.boss && !(TALES[e.kind]?.tale && TALES[e.kind]?.trick)).map((e: any) => e.kind) };
+  });
+  expect(res.missing).toEqual([]);
+  expect(res.best).toBeGreaterThan(45);
+});
+
 test("a walled-off cell holds a note, the floor's own first, and the Codex keeps it", async ({ page }) => {
   await page.goto("/night.html?depths&all"); await page.waitForFunction(() => !!(window as any).__night); await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction(() => !!(window as any).__night.run);
   const res = await page.evaluate(async () => {

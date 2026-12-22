@@ -25,7 +25,7 @@ Strong already: 12 playable Strays with their own signatures, 13 element skills 
 | 2 | Settings: sound, screen shake, damage numbers, soft flashes, rumble, full screen | **done 21.12.** (`core/settings.ts`) |
 | 2c | Interface size 90-130% for menus, HUD and town (Steam Deck, big screens) | **done 21.12.** |
 | 2b | Key rebinding for every action (Escape stays fixed); key hints follow the bindings | **done 21.12.** (`core/keys.ts`) |
-| 3 | Achievements with a trophy wall and toasts (48) | **done 21.12.** (`data/achievements.ts`) |
+| 3 | Achievements with a trophy wall and toasts (59) | **done 21.12.** (`data/achievements.ts`) |
 | 3b | Meta progression | already there: gear with workshop upgrades, the Stray unlock chain, skill unlocks in the codex, contracts. A separate stat shop would add a second power currency, which the research warns about; not built |
 | 3c | Bestiary: every enemy, boss and landmark; met ones with picture, kills and story, unmet ones as a silhouette with their wave | **done 21.12.** (Codex ▶ Bestiary) |
 | 3d | Save & quit: a run is saved every 30 s, on Save & quit and when the page closes; continuing replays its input log to the same moment (tested exact). Pausing when the pad disconnects | **done 21.12.** (`saveSuspend` / `resumeRun` in main.ts, `Run.replaySteps`) |
@@ -58,6 +58,10 @@ Behind the left gate in town. Not a wave run: a dive goes room by room (`world/d
 - **Toys of the floor** (`Toy` in dive.ts): burrows in the Warrens (in at one, out at the other), vents in the Mains that hiss
   and scald, the plughole in The Outfall that drags everyone on foot into one heap, the train on the Lost Line. Each helps or
   hurts whoever stands there. They take 10 % at most, like the flood.
+- **Dwellers** (`DWELLERS` in content.ts, `art/figures/dwellers.py`): the Kettle Crab of the Mains boils over, and broken while
+  it whistles it goes off among its own; the Drowned Guest of The Outfall hauls you in with a wet towel, a dash tears it;
+  the Conductor of the Lost Line calls a car that runs over everyone on the marked line. Lampreys and kettles take double
+  damage while they gasp or cool down.
 - **Mother Murk, the First Nest** guards the second hall: egg rain, bile, nests that burst, a breath that pulls only in front
   of her (`boss_broodmother.ts`, `art/figures/broodmother.py`). She is met nowhere else.
 - **Furnished rooms:** every kind of room has its own things in it (`gfx/divedress.ts`, 26 props from
@@ -83,6 +87,8 @@ played without talents. Talents are part of a run's record, so replays and saved
 - Fixed: since the boss engine every boss froze after its first leap or charge, for good in phase two. All leaps, charges and
   breaths now end; a test drives every move of every boss. Numbers were not touched, so bosses hit about twice as often as
   players are used to. Whether they should be softened is the owner's call.
+- Every boss has a story and one trick (`data/tales.ts`): in the bestiary once beaten, and on the end screen of the night it
+  won. The floor's own dangers explain themselves there too.
 - Every boss has a voice of its own on wind-up and release.
 
 ## Interface (22.12.)
