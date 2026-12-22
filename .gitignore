@@ -15,3 +15,5 @@ dist-private/
 dist-bench/
 art/street/cache/
 art/figures/cache/
+art/fx/cache/
+art/cards/cache/

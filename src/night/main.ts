@@ -6,7 +6,8 @@ import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
-import { speciesAtlas, SP_KEY, type SpeciesId } from "./gfx/species";
+import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
+import { credRank, lookFor } from "./gfx/look";
 import { foeFace, foeSprite } from "./gfx/enemies";
 import { bossRig } from "./gfx/bossrig";
 import { loadStreet } from "./gfx/streetatlas";
@@ -142,6 +143,7 @@ let minimapBase: HTMLCanvasElement | null = null;
 let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
+const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
 // Scenes: the Undercity hub, expedition prep (the class/loadout screen) and the run itself.
 let scene: "intro" | "hub" | "prep" | "run" = "intro";
 let hub: Hub | null = null;
@@ -293,9 +295,9 @@ function drawStage(dt: number) {
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
   // Prep shows the species character you will play, not the avatar.
-  const f = speciesAtlas(classId as SpeciesId).frames.idle;
+  const f = speciesAtlas(classId as SpeciesId, lookFor(classId, credRank(credLevel(credOf(classRecord(profile, classId as SpeciesId)))))).frames.idle;
   c.filter = isUnlocked(profile, classId, nftSpecies()) ? "none" : "brightness(0.25) saturate(0)";
-  c.drawImage(f[Math.floor(stageT * 7) % f.length], 5, 1, 54, 60, 0, 0, FRAME_W * 6, FRAME_H * 6); // 54x60 of the frame, four times
+  c.drawImage(f[Math.floor(stageT * 7) % f.length], (SP_W - 54) / 2, SP_FOOT + 4 - 60, 54, 60, 0, 0, FRAME_W * 6, FRAME_H * 6); // 54x60 of the frame, four times
 }
 
 function startShowcase() {
@@ -332,6 +334,7 @@ function attachRun(r: Run, orders: Orders | null) {
   run.sound = sound;
   run.onEvent = onEvent;
   view = new RunView(run, renderer);
+  view.baseRank = credRank(credLevel(credOf(classRecord(profile, run.classId as SpeciesId))));
   view.look = activeCharacter(profile)?.appearance ?? null;
   showcase = null;
   minimapBase = paintMinimap(run.map);
@@ -666,8 +669,10 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
   el.style.setProperty("--ult", color);
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
   $("ult-name").textContent = name;
-  let art = ultArt.get(cls);
-  if (!art) { const f = speciesAtlas(cls as SpeciesId).frames.ult; art = f[Math.min(SP_KEY.ult ?? 3, f.length - 1)].toDataURL(); ultArt.set(cls, art); }
+  // The band shows the Stray as awakened as it is right now.
+  const look = view?.waking, key = `${cls}:${look?.rank ?? 0}:${look?.el ?? ""}`;
+  let art = ultArt.get(key);
+  if (!art) { const f = speciesAtlas(cls as SpeciesId, look).frames.ult; art = f[Math.min(SP_KEY.ult ?? 3, f.length - 1)].toDataURL(); ultArt.set(key, art); }
   ($("ult-art") as HTMLImageElement).src = iconArt ?? art;
   $("toasts").classList.add("hush");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
@@ -1035,7 +1040,7 @@ function epicCardHtml(o: EpicCard) {
   const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
   let art = layer(L.sky, -1) + layer(L.mid, 0.6) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>`;
   if (o.hero) {
-    const f = foeSprite(o.foe ?? "rat"), act = cardAction(speciesAtlas(o.hero as SpeciesId).frames.attack[SP_KEY.attack ?? 3], f.face ?? f.frames[0], f.faceFlash ?? f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
+    const f = foeSprite(o.foe ?? "rat"), wake = o.rarity === "legendary" ? lookFor(o.hero, 3, o.scene === "gold" ? "cash" : o.scene) : undefined, act = cardAction(speciesAtlas(o.hero as SpeciesId, wake).frames.attack[SP_KEY.attack ?? 3], f.face ?? f.frames[0], f.faceFlash ?? f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
     art += layer(act.actors, 2) + layer(act.fx, 3);
   } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
   const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";
@@ -1073,7 +1078,7 @@ function openLevelUp() {
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
   const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }) =>
     epicCardHtml({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", hero: o.hero, foe: o.foe, title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
-      body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
+      body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : o.text.length < 46 ? "short" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   const cards = run.choices.map((c, i) => {
     if (c.type === "skill") {
       const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
@@ -1157,7 +1162,9 @@ function openShrine() {
   if (!o || run.keys <= 0) return;
   run.phase = "paused";
   blessings = rollBlessings(run);
-  overlay(`<div><div class="eyebrow">LUCKY CAT SHRINE · ${run.keys} KEY${run.keys === 1 ? "" : "S"}</div><h2>The cat waves back.</h2><div class="cards">${blessings.map((b, i) => `<button class="card frame" data-bless="${i}" style="--accent:#ffd25c;min-height:180px"><h3>${b.name}</h3><span class="tag evo">BLESSING</span><p>${b.text}</p><span class="key">${i + 1}</span></button>`).join("")}</div><div class="modal-actions"><button class="btn" id="leave-shrine">Not now</button></div></div>`, "shrine");
+  const cards = blessings.map((b, i) => epicCardHtml({ attr: `data-bless="${i}"`, accent: "#ffd25c", rarity: "legendary", ic: BLESS_ICON[b.id] ?? 26, scene: "gold", title: b.name, tag: "BLESSING", gem: String(i + 1), delay: i * 110, body: `<p class="short">${esc(b.text)}</p>` })).join("");
+  overlay(`<div class="levelup"><div class="eyebrow">LUCKY CAT SHRINE · ${run.keys} KEY${run.keys === 1 ? "" : "S"}</div><h2 class="lvtitle">THE CAT WAVES BACK</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn" id="leave-shrine">Not now</button></div></div>`, "shrine");
+  tiltCards();
   document.querySelectorAll<HTMLButtonElement>("[data-bless]").forEach((b) => (b.onclick = () => chooseBlessing(Number(b.dataset.bless))));
   $("leave-shrine").onclick = () => { run!.phase = "play"; closeOverlay(); };
 }

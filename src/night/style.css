@@ -189,7 +189,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .lobby-grid { display: grid; grid-template-columns: minmax(290px, .8fr) minmax(220px, .9fr) minmax(460px, 1.3fr); gap: clamp(12px, 1.35vw, 22px); padding: 10px clamp(18px, 2vw, 34px) 32px; align-items: start; }
 .hero h1 { font-family: var(--display); font-size: clamp(64px, 9vw, 128px); line-height: .82; margin: 18px 0 14px; letter-spacing: .01em; text-shadow: 0 5px 0 #000; }
 .hero h1 em { font-style: normal; color: var(--gold); }
-.hero p { font-size: 16px; line-height: 1.5; color: #d8d2e4; max-width: 440px; }
+.hero p { font-size: 16px; line-height: 1.5; color: #d8d2e4; max-width: min(440px, calc(100vw - 40px)); }
 .hero .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: var(--gold); }
 .start-row { display: flex; gap: 12px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
 .start-row .btn.primary { font-size: 26px; padding: 14px 34px; }
@@ -623,9 +623,9 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 @media (max-height: 500px) and (min-width: 641px) { .intel-feed { top: 100px; left: 8px; width: 180px; } .intel-card span { display: none; } }
 
 /* ---------------------------------------------------------------- epic pick cards (gfx/cards)
-   Hearthstone-style: painted 128x176 frame at --s scale over an animated art window; dealt face down, flipped. */
+   Hearthstone-style: painted 128x196 frame at --s scale over an animated art window; dealt face down, flipped. */
 .levelup .cards { gap: 26px; perspective: 1100px; align-items: flex-start; }
-.ecard { --s: 2; position: relative; width: calc(128px * var(--s)); height: calc(176px * var(--s)); padding: 0; border: 0; background: none; cursor: pointer; flex: none;
+.ecard { --s: 2; position: relative; width: calc(128px * var(--s)); height: calc(196px * var(--s)); padding: 0; border: 0; background: none; cursor: pointer; flex: none;
   transform-style: preserve-3d; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px)); transition: transform .14s ease-out; color: var(--text); }
 .ecard:hover, .ecard:focus-visible { --lift: -12px; outline: none; z-index: 2; }
 .ec-inner { position: absolute; inset: 0; transform-style: preserve-3d; animation: ecdeal .8s cubic-bezier(.2, .85, .3, 1.15) both; animation-delay: var(--delay); }
@@ -636,12 +636,12 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .ec-frame { z-index: 2; filter: drop-shadow(0 calc(3px * var(--s)) 0 #05060c) drop-shadow(0 0 12px #000a); }
 /* Art window (gfx/cards cardScene/cardSubject): a painted pixel scene, the subject at 2x on it, bobbing on the spot
    with its shadow staying on the ground, and square motes drifting up. */
-.ec-art { position: absolute; z-index: 1; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(58px * var(--s)); overflow: hidden;
+.ec-art { position: absolute; z-index: 1; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(78px * var(--s)); overflow: hidden;
   border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0; background: #07080f; }
 /* Parallax: each layer slides by its depth (--dp) as the card tilts (--tx/--ty from tiltCards), snapped to whole art pixels. */
 .ec-l, .ec-sub { position: absolute; image-rendering: pixelated; translate: round(calc(var(--tx, 0) * var(--dp) * 1.5px * var(--s)), var(--s) * 1px) round(calc(var(--ty, 0) * var(--dp) * 1px * var(--s)), var(--s) * 1px); transition: translate .15s steps(3); }
-.ec-l { left: calc(-4px * var(--s)); top: calc(-4px * var(--s)); width: calc(100px * var(--s)); height: calc(66px * var(--s)); }
-.ec-sub { left: calc(18px * var(--s)); top: calc(1px * var(--s)); width: calc(56px * var(--s)); height: calc(56px * var(--s)); animation: ecbob 2.2s steps(6) infinite; }
+.ec-l { left: calc(-4px * var(--s)); top: calc(-4px * var(--s)); width: calc(100px * var(--s)); height: calc(86px * var(--s)); }
+.ec-sub { left: calc(18px * var(--s)); top: calc(20px * var(--s)); width: calc(56px * var(--s)); height: calc(56px * var(--s)); animation: ecbob 2.2s steps(6) infinite; }
 .ec-anim { background-size: 400% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: ecanim .7s steps(4) infinite; }
 @keyframes ecanim { from { background-position: 0 0; } to { background-position: calc(-400px * var(--s)) 0; } }
 .ec-vig { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
@@ -655,12 +655,12 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 @keyframes ecmote { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-36px * var(--s))); } }
 /* Corner crystal, type tag, name on the ribbon, rules on the plate. */
 .ec-gem { position: absolute; z-index: 3; left: calc(17px * var(--s)); top: calc(23px * var(--s)); translate: -50% -50%; font-family: var(--display); font-size: calc(10px * var(--s)); line-height: 1; color: #fff; text-shadow: 0 2px 0 #05060c, 0 0 6px #000, -1px 0 0 #05060c, 1px 0 0 #05060c; }
-.ec-tag { position: absolute; z-index: 3; left: 50%; top: calc(70px * var(--s)); translate: -50% 0; white-space: nowrap; padding: 1px 7px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .16em; color: #fff; background: #05060ccc; border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); }
+.ec-tag { position: absolute; z-index: 3; left: 50%; top: calc(90px * var(--s)); translate: -50% 0; white-space: nowrap; padding: 1px 7px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .16em; color: #fff; background: #05060ccc; border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); }
 .r-legendary .ec-tag { color: #2a1a04; background: linear-gradient(90deg, #c8902a, #ffe08a, #c8902a); border-color: #fff0b0; }
 .r-epic .ec-tag { border-color: #d8b0ff; color: #f0dcff; }
-.ec-name { position: absolute; z-index: 3; left: calc(10px * var(--s)); right: calc(10px * var(--s)); top: calc(79px * var(--s)); height: calc(15px * var(--s)); display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: calc(8.4px * var(--s)); letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.ec-name { position: absolute; z-index: 3; left: calc(10px * var(--s)); right: calc(10px * var(--s)); top: calc(99px * var(--s)); height: calc(15px * var(--s)); display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: calc(8.4px * var(--s)); letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
-.ec-text { position: absolute; z-index: 3; left: calc(19px * var(--s)); width: calc(90px * var(--s)); top: calc(107px * var(--s)); height: calc(50px * var(--s)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5px * var(--s)); text-align: center; overflow: hidden; font-size: calc(5.4px * var(--s)); line-height: 1.32; color: #e4def2; }
+.ec-text { position: absolute; z-index: 3; left: calc(19px * var(--s)); width: calc(90px * var(--s)); top: calc(127px * var(--s)); height: calc(50px * var(--s)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5px * var(--s)); text-align: center; overflow: hidden; font-size: calc(5.4px * var(--s)); line-height: 1.32; color: #e4def2; }
 .ec-text p { margin: 0; }
 /* Skill codex and locked skill chips. */
 .chip.locked img { filter: grayscale(1) brightness(.45); }
@@ -676,7 +676,7 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .unlocked-banner.skill { font-size: 20px; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; } .unlocked-banner.skill img { width: 24px; height: 24px; image-rendering: pixelated; }
 @media (max-width: 700px) { .codex-row { grid-template-columns: 1fr; } .codex-next { grid-column: 1; } }
 /* Long skill texts shrink so the element line and the evolve note always fit on the plate. */
-.ec-text p.mid { font-size: .88em; line-height: 1.25; } .ec-text p.long { font-size: .76em; line-height: 1.2; }
+.ec-text p.short { font-size: 1.45em; line-height: 1.25; } .ec-text p.mid { font-size: .88em; line-height: 1.25; } .ec-text p.long { font-size: .76em; line-height: 1.2; }
 .ec-text .el { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .1em; color: var(--muted); }
 .ec-text .el b { color: var(--gold); font-weight: 400; } .ec-text .el img { width: calc(6px * var(--s)); height: calc(6px * var(--s)); image-rendering: pixelated; }
 .ec-text .evo-note { font-family: var(--mono); font-size: calc(3.5px * var(--s)); color: var(--gold); opacity: .9; }
@@ -684,7 +684,7 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .ec-text .pips { display: flex; gap: 3px; } .ec-text .pips i { width: calc(6px * var(--s)); height: calc(2.5px * var(--s)); background: #2a2e48; border: 1px solid #0b0c16; }
 .ec-text .pips i.on { background: var(--accent); } .ec-text .pips i.new { background: #fff; animation: blink .5s infinite alternate; } .ec-text .pips i.evo { width: calc(9px * var(--s)); background: var(--gold); }
 /* Light sweeping across the window every few seconds. */
-.ec-shine { position: absolute; z-index: 4; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(58px * var(--s)); pointer-events: none; overflow: hidden;
+.ec-shine { position: absolute; z-index: 4; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(78px * var(--s)); pointer-events: none; overflow: hidden;
   border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0; }
 .ec-shine::before { content: ""; position: absolute; top: -20%; bottom: -20%; width: 35%; left: -60%; background: linear-gradient(100deg, transparent, #ffffff55 45%, #ffffffaa 50%, #ffffff55 55%, transparent); animation: ecshine 3.6s ease-in-out infinite; animation-delay: calc(var(--delay) + .8s); }
 @keyframes ecshine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
@@ -706,7 +706,9 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .ecard { --s: 2; scroll-snap-align: center; }
   .ecard:hover { --lift: 0px; }
 }
-@media (max-height: 500px) and (min-width: 641px) { .ecard { --s: 1.5; } .levelup .cards { gap: 22px; } }
+/* the tall cards need the room: a smaller headline on low windows */
+@media (max-height: 800px) and (min-height: 501px) { .levelup .lvtitle { font-size: 46px; margin: 0; } .levelup .eyebrow { margin: 0; } .levelup .modal-actions { margin-top: 6px; } }
+@media (max-height: 500px) and (min-width: 641px) { .ecard { --s: 1.35; } .levelup .cards { gap: 22px; } }
 .swipe-hint { display: none; font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--muted); margin: -4px 0 6px; }
 @media (max-width: 640px) { .swipe-hint { display: block; } }
 

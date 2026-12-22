@@ -4,10 +4,10 @@
 // numbers, an animation a function from frame to pose, and each Stray brings a painter that dresses the skeleton
 // through the lit-sprite painter (gfx/rig), so light, cast shadow and rim light come out the same for all twelve.
 // Drawing only; the game never reads any of this.
-import { Pix, mix } from "./pixel";
+import { Pix, mix, rgba } from "./pixel";
 import { Rig, bend } from "./rig";
 
-export const HW = 64, HH = 62, HCX = 32, HGY = 57;
+export const HW = 84, HH = 80, HCX = 42, HGY = 71;
 export type Pt = [number, number];
 export type HPose = Record<string, number>;
 export const TAU = Math.PI * 2;
@@ -40,10 +40,16 @@ export type Build = {
   leg: number; torso: number; hip: number; chest: number; arm: number; armR: number; legR: number;
   hrx: number; hry: number; neck: number; stoop?: number; foot?: number; hipW?: number; shW?: number;
 };
+/**
+ * How far the Stray has awakened in this run (owner 22.12.: "a glow that changes with the build"): rank 0 to 3 and the
+ * colours of the element the build leans on. 1 lights eyes and weapon, 2 the ends of hair and coat, 3 brings the ring of
+ * the element and the Stray's own awakened form.
+ */
+export type Look = { rank: number; el: string; cols: [string, string, string] };
 export type HAnim = { n: number; at: (i: number) => HPose };
 export type Ctx = {
   g: Rig; p: HPose; B: Build; M: Record<string, number>;
-  P: Pt; C: Pt; N: Pt; H: Pt; u: Pt; f: Pt;
+  P: Pt; C: Pt; N: Pt; H: Pt; u: Pt; f: Pt; look?: Look;
   SA: Pt; EA: Pt; HA: Pt; SB: Pt; EB: Pt; HB: Pt;
   LA: Pt; KA: Pt; FA: Pt; LB: Pt; KB: Pt; FB: Pt;
   /** A point on the head, dx to the front and dy down from its centre; tilts with the head. */
@@ -71,6 +77,11 @@ export type Hero = {
   farHand?: (c: Ctx) => boolean | void;
   nearHand?: (c: Ctx) => boolean | void;
   front?: (c: Ctx) => void;
+  /** The awakened form (rank 3): what appears behind the figure, and in front of it. */
+  wake?: (c: Ctx) => void;
+  wakeFront?: (c: Ctx) => void;
+  /** Awakened: copies of the figure behind it, by their distance. */
+  echo?: number[];
   attack: HAnim;
   idle2?: HAnim;
   /** Changes on top of the shared ultimate / victory pose. */
@@ -169,13 +180,15 @@ export function spark(c: Ctx, x: number, y: number, r: number, core: string, mid
   g.px(x, y, { ...B, em: core });
 }
 
-export function paintHero(h: Hero, pose: HPose): Pix {
+export function paintHero(h: Hero, pose: HPose, look?: Look): Pix {
   const p = { ...HBASE, ...pose }, g = new Rig(HW, HH), lie = Math.abs(Math.sin(p.rot));
   g.ox = HCX + lie * 15; g.oy = HGY - p.air - lie * 6.5;
   g.ink = 0.2;
   g.turn(p.rot);
-  const M = h.mats(g), c = solve(p, h.build, g, M), B = h.build;
+  const M = h.mats(g), c = solve(p, h.build, g, M), B = h.build, rank = look?.rank ?? 0;
+  c.look = look;
   g.begin(0.5);
+  if (rank >= 3) h.wake?.(c);
   h.back?.(c);
   // Far arm and far leg sit a step darker: they are on the side away from the light.
   g.bias = -0.13;
@@ -194,14 +207,66 @@ export function paintHero(h: Hero, pose: HPose): Pix {
   h.torso(c);
   h.head(c);
   g.begin(5.4); arm(c, 0); h.sleeve?.(c, 0);
-  g.begin(6); if (!h.nearHand?.(c)) hand(c, 0);
+  g.begin(6); const held = g.partNow; if (!h.nearHand?.(c)) hand(c, 0);
+  if (look && rank >= 1) {
+    // energy on whatever the hand holds, and its light on the body
+    g.contour(held, alpha(look.cols[1], rank >= 2 ? 0.85 : 0.6), alpha(look.cols[0], rank >= 2 ? 0.95 : 0.7));
+    g.lights.push({ x: c.HA[0] + 3, y: c.HA[1], z: 9, c: look.cols[1], p: 0.2 + rank * 0.12, r: 14 + rank * 3 });
+  }
   g.begin(7);
   if (p.aura > 0) aura(c, h);
+  if (rank >= 3) h.wakeFront?.(c);
   h.front?.(c);
-  const pix = g.render(h.rim ?? "#6a9cff", 0.42);
+  if (look && rank >= 3) halo(c, look);
+  const pix = g.render(look && rank >= 2 ? look.cols[1] : h.rim ?? "#6a9cff", rank >= 2 ? 0.55 : 0.42);
+  // Light has no outline: glowing air is taken out, the body gets its dark edge, then the light goes back round it.
+  const air: [number, number][] = [];
+  for (let i = 0; i < pix.data.length; i++) if (pix.data[i] && !g.solid(i)) { air.push([i, pix.data[i]]); pix.data[i] = 0; }
   pix.outline("#14111f");
+  for (const [i, v] of air) if (!pix.data[i]) pix.data[i] = v;
+  if (look && rank >= 3 && h.echo) {
+    // echoes of the figure itself, standing behind it in the colour of the build
+    const src = pix.data.slice(), [, m1] = look.cols, v1 = rgba(m1), body = src.map((v, i) => (g.solid(i) ? v : 0));
+    h.echo.forEach((d, n) => {
+      const dx = Math.round(d + Math.sin((p.t / 8) * TAU + n) * 1.2);
+      for (let y = 1; y < HH - 1; y++) for (let x = 1; x < HW - 1; x++) {
+        const i = y * HW + x, q = x - dx; if (q < 1 || q >= HW - 1 || pix.data[i]) continue;
+        const k = y * HW + q; if (!body[k]) continue;
+        const edge = !body[k - 1] || !body[k + 1] || !body[k - HW] || !body[k + HW], lum = ((body[k] & 255) + ((body[k] >>> 8) & 255) + ((body[k] >>> 16) & 255)) / 765, a0 = (edge ? 0.8 : 0.22 + lum * 0.45) * (1 - n * 0.35) * clamp((HH - 10 - y) / 26, 0.15);
+        pix.data[i] = ((Math.round(a0 * 255) << 24) | (v1 & 0xffffff)) >>> 0;
+      }
+    });
+  }
   if (p.fade < 1) for (let i = 0; i < pix.data.length; i++) { const v = pix.data[i], a = v >>> 24; if (a) pix.data[i] = ((Math.round(a * p.fade) << 24) | (v & 0xffffff)) >>> 0; }
   return pix;
+}
+
+/**
+ * The ring of the element behind an awakened Stray: a thin broken circle and the element's own shapes riding on it. It
+ * only paints where nothing stands, so it always lies behind the figure. One idle loop (8 frames) turns it by one step.
+ */
+function halo(c: Ctx, L: Look) {
+  const { g, p } = c, [c0, c1, c2] = L.cols, R = 19, x0 = c.C[0] - 3, y0 = c.C[1] - 7, n = 12, turn = (p.t / 8) * (TAU / n);
+  const put = (x: number, y: number, col: string) => g.px(x, y, { air: true, empty: true, em: col });
+  g.lights.push({ x: x0 - 10, y: y0 - 6, z: 4, c: c1, p: 0.3, r: 34 });
+  // the ring: bright at the crown, fading out towards the ground
+  for (let a = 0; a < TAU; a += 0.5 / R) {
+    const k = clamp(0.62 - Math.sin(a) * 0.75);
+    if (k < 0.08) continue;
+    put(x0 + Math.cos(a) * (R - 1), y0 + Math.sin(a) * (R - 1), alpha(c2, k * 0.7));
+    put(x0 + Math.cos(a) * R, y0 + Math.sin(a) * R, alpha(k > 0.9 ? c0 : c1, k));
+  }
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i / n) * TAU, co = Math.cos(a), si = Math.sin(a), k = clamp(0.62 - si * 0.75), big = i % 3 === 0 && !turn ? 1 : 0;
+    if (k < 0.3) continue;
+    const at = (r: number, s: number, col: string) => put(x0 + co * r - si * s, y0 + si * r + co * s, alpha(col, k)), len = 5 + big;
+    if (L.el === "volt") for (let j = 0; j <= len; j++) at(R + 1 + j, j < 2 ? 0 : j < 4 ? 1.4 : 0, j < 3 ? c0 : c1);
+    else if (L.el === "fire") for (let j = 0; j <= len; j++) for (let s = -1.6; s <= 1.6; s += 0.8) { if (Math.abs(s) <= (1 - j / len) * 1.8) put(x0 + co * (R + 1) + s, y0 + si * (R + 1) - j + (co > 0 ? 0 : 0), alpha(j < 2 ? c0 : j < 4 ? c1 : c2, k)); }
+    else if (L.el === "frost") for (let j = 0; j <= len; j += 0.8) for (let s = -0.8; s <= 0.8; s += 0.8) { if (Math.abs(s) <= Math.min(j, (len - j) * 0.5)) at(R + 1 + j, s, s < 0 ? c0 : s ? c2 : c1); }
+    else if (L.el === "toxic") { const r = 1.2 + (i % 2) * 0.8; for (let b = 0; b < TAU; b += 0.6) put(x0 + co * (R + 3.4) + Math.cos(b) * r, y0 + si * (R + 3.4) + Math.sin(b) * r, alpha(b > 3.4 && b < 5 ? c0 : c1, k)); }
+    else if (L.el === "cash") { const w = 0.6 + 1.5 * Math.abs(Math.cos((p.t / 8) * Math.PI + i)); for (let y = -2; y <= 2; y++) for (let s = -w; s <= w; s += 0.5) if ((s / (w + 0.3)) ** 2 + (y / 2.5) ** 2 <= 1) put(x0 + co * (R + 3.6) + s, y0 + si * (R + 3.6) + y, alpha(s < -w * 0.2 ? c0 : y > 0 ? c2 : c1, k)); }
+    else for (let j = 0; j < 4; j++) at(R + 1 + j, 0, c1);
+  }
 }
 
 // The ultimate: light climbs up around the body in the Stray's own colours and falls back on it.

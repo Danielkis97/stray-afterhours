@@ -1,4 +1,4 @@
-import { HW, HH, HGY, paintHero } from "./hero";
+import { HW, HH, HGY, paintHero, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
 
 // The twelve playable species, each drawn as its own game character (not the NFT portraits and not the avatar
@@ -29,15 +29,21 @@ export type SpeciesAtlas = {
   /** The first idle frame cropped to the figure, for portraits. */
   portrait: HTMLCanvasElement;
 };
-const atlas = new Map<SpeciesId, SpeciesAtlas>();
-export function speciesAtlas(sp: SpeciesId): SpeciesAtlas {
-  let a = atlas.get(sp);
+const atlas = new Map<string, SpeciesAtlas>();
+export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
+  const id = look?.rank ? `${sp}:${look.rank}:${look.el}` : sp;
+  let a = atlas.get(id);
   if (a) return a;
-  const hero = HEROES[sp], frames = {} as Record<SpAnim, HTMLCanvasElement[]>, built: Partial<Record<SpAnim, HTMLCanvasElement[]>> = {};
-  // Each animation is painted the first time it is asked for.
+  const paint = (h: typeof hero, p: HPose) => paintHero(h, p, look?.rank ? look : undefined), hero = HEROES[sp], frames = {} as Record<SpAnim, HTMLCanvasElement[]>, built: Partial<Record<SpAnim, HTMLCanvasElement[]>> = {};
+  // Each frame is painted the first time it is asked for, so a new look never holds the game up for a whole set.
   for (const anim of Object.keys(SP_FRAMES) as SpAnim[]) Object.defineProperty(frames, anim, {
     enumerable: true,
-    get: () => (built[anim] ??= Array.from({ length: SP_FRAMES[anim] }, (_, i) => paintHero(hero, heroPose(hero, anim, i)).canvas())),
+    get: () => {
+      if (built[anim]) return built[anim];
+      const list = new Array<HTMLCanvasElement>(SP_FRAMES[anim]);
+      for (let i = 0; i < list.length; i++) Object.defineProperty(list, i, { configurable: true, enumerable: true, get: () => { const cv = paint(hero, heroPose(hero, anim, i)).canvas(); Object.defineProperty(list, i, { value: cv, enumerable: true }); return cv; } });
+      return (built[anim] = list);
+    },
   });
   const combo = new Map<number, HTMLCanvasElement>();
   let flash: HTMLCanvasElement | null = null, portrait: HTMLCanvasElement | null = null;
@@ -50,7 +56,7 @@ export function speciesAtlas(sp: SpeciesId): SpeciesAtlas {
     runAttack(run, atk) {
       const r = run % SP_FRAMES.run, k = Math.min(SP_FRAMES.attack - 1, atk);
       let c = combo.get(r * 16 + k);
-      if (!c) combo.set(r * 16 + k, (c = paintHero(hero, heroRunAttack(hero, r, k)).canvas()));
+      if (!c) combo.set(r * 16 + k, (c = paint(hero, heroRunAttack(hero, r, k)).canvas()));
       return c;
     },
     get portrait() {
@@ -66,6 +72,6 @@ export function speciesAtlas(sp: SpeciesId): SpeciesAtlas {
       return portrait;
     },
   };
-  atlas.set(sp, a);
+  atlas.set(id, a);
   return a;
 }

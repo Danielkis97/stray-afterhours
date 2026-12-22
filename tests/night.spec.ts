@@ -742,3 +742,24 @@ test("the depths hide walled-off cells that open to a blast", async ({ page }) =
   });
   expect(res).toEqual({ without: 0, shut: true, early: false, open: true, free: true, found: 1 });
 });
+
+test("a Stray awakens with its build, and every stage of all twelve can be painted", async ({ page }) => {
+  const errors = await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/";
+    const { lookOf, lookFor } = await import(/* @vite-ignore */ path + "gfx/look.ts"), { speciesAtlas } = await import(/* @vite-ignore */ path + "gfx/species.ts");
+    const { HEROES } = await import(/* @vite-ignore */ path + "gfx/heroes.ts"), { volumeBook } = await import(/* @vite-ignore */ path + "gfx/fxsheet.ts");
+    const build = (skills: [string, number][], evos = 0) => ({ classId: "cat", evos, cls: { start: "claws" }, skills: skills.map(([id, level]) => ({ id, level, evo: false })) });
+    const ranks = [lookOf(build([]), 0), lookOf(build([["fireworks", 4]]), 0), lookOf(build([["fireworks", 4]], 1), 0), lookOf(build([["fireworks", 4]], 2), 0), lookOf(build([]), 2)].map((l) => l.rank);
+    const warm = lookOf(build([["fireworks", 4]]), 0), same = lookOf(build([["fireworks", 4]]), 0, warm) === warm;
+    let empty = 0;
+    for (const id of Object.keys(HEROES)) for (const rank of [0, 1, 2, 3]) {
+      const at = speciesAtlas(id, lookFor(id, rank, rank ? "volt" : "none"));
+      for (const img of [at.frames.idle[0], at.frames.attack[2]]) if (!img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data.some((v: number, i: number) => i % 4 === 3 && v > 0)) empty++;
+    }
+    const book = volumeBook("test", "flame0", 60, { ramp: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"] });
+    return { ranks, el: warm.el, same, empty, heroes: Object.keys(HEROES).length, frames: (book?.length ?? 0) > 8, w: book?.[4].width };
+  });
+  expect(res).toEqual({ ranks: [0, 1, 2, 3, 2], el: "fire", same: true, empty: 0, heroes: 12, frames: true, w: 60 });
+  expect(errors).toEqual([]);
+});

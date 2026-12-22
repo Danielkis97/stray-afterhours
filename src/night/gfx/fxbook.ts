@@ -1,5 +1,6 @@
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
+import { volumeBook } from "./fxsheet";
 
 // Hand-painted pixel flipbooks for hit effects (owner 27.10.: "much better, detailed, hand-painted effects").
 // Built the way pixel artists animate effects frame by frame in top roguelites: a 1-2 frame white flash, a body
@@ -107,6 +108,11 @@ function diamond(p: Pix, cx: number, cy: number, r: number, col: string) {
 
 // ---------------------------------------------------------------- stepped flash
 // A flash in hard concentric bands with dithered seams instead of a soft radial gradient. 4 frames.
+// The outline of an anime burst: long and short spikes of uneven length around a small core, 0.3 to 1 of the radius.
+function burst(a: number, seed: number, n = 11) {
+  const u = (a / (Math.PI * 2) + 1) * n + hash2(seed, 3, 7), i = Math.floor(u), t = Math.abs(u - i - 0.5) * 2;
+  return 0.32 + (0.3 + hash2(i % n, seed, 5) * 0.38) * Math.pow(1 - t, 1.5);
+}
 export function flashFx(pal: string, r: number) {
   const R = bucket(r, [8, 14, 22, 32, 46, 64]);
   const P = ramp(pal);
@@ -114,11 +120,11 @@ export function flashFx(pal: string, r: number) {
     const rad = R * (0.75 + k * 0.35);
     for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
       const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.hypot(dx, dy) / rad;
-      const edge = 1 - (noise(Math.atan2(dy, dx) * 2 + 10, f, R) - 0.5) * 0.25;
+      const edge = burst(Math.atan2(dy, dx), R + (f >> 1));
       if (d > edge) continue;
       // Later frames hollow out from the centre and drop to darker bands.
       if (f >= 2 && d < (f - 1.3) * 0.5) continue;
-      const v = d * 2.6 + f * 0.8;
+      const v = (d / edge) * 3.4 + f * 0.7;
       if (v > 4.4) continue;
       p.set(x, y, P[band(v, x, y, 5)]);
     }
@@ -176,7 +182,7 @@ export function blastFx(pal: string, r: number) {
   const lobes = Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2 + hash2(i, R, 1) * 0.7, d: 0.3 + hash2(i, R, 2) * 0.35, s: 0.4 + hash2(i, R, 3) * 0.25 }));
   return bake(`blast:${pal}:${R}`, 12, R * 2 + 14, (p, k, f, c) => {
     if (f === 0) {
-      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) * 1.1) / (R * 0.55); if (d < 1) p.set(x, y, P[band(d * 1.6, x, y, 3)]); }
+      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.1, d = Math.hypot(dx, dy) / (R * 1.05 * burst(Math.atan2(dy, dx), R, 13)); if (d < 1) p.set(x, y, P[band(d * 3.2, x, y, 4)]); }
       p.line(c - R, c, c + R, c, P[0], 2); p.line(c, c - R * 0.8, c, c + R * 0.8, P[0], 2);
       return;
     }
@@ -216,9 +222,10 @@ export function slashFx(pal: string, r: number, angle: number) {
     for (let i = 0; i <= n; i++) {
       const u = i / n, a = base - span / 2 + u * span;
       // Thick in the middle of the arc, tapering to points at both ends; the leading end is brighter.
-      const w = thick * Math.sin(Math.PI * Math.pow(u, 0.8));
+      const w = thick * Math.sin(Math.PI * Math.pow(u, 1.5));
       if (f >= 4 && hash2(i, f, R) < 0.55) continue;
       for (let t = 0; t <= w; t += 0.5) {
+        if (t > 1 && noise(u * span * 2.4, t * 0.8, R + dir) < (0.75 - u) * 0.7) continue; // dry brush behind the tip
         const rr = R - t, x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr * 0.8;
         const lead = u > 0.6 ? 0 : 1;
         const idx = t < 1 ? lead : t < w * 0.5 ? 1 + lead : 3;
@@ -324,8 +331,10 @@ export function zapFx(pal: string, r: number) {
 // ---------------------------------------------------------------- ground dust
 // A blunt hit kicks up a low dust cloud that rolls out sideways, with rubble chips, then settles. 8 frames.
 export function dustFx(r: number) {
-  const R = bucket(r, [10, 16, 24, 34, 48]);
+  const R = bucket(r, [10, 16, 24, 34, 48, 66, 90]);
   const P = RAMP.dust;
+  const vol = volumeBook("dust", "ring0", Math.round(R * 2.9), { ramp: P, smoke: [P[1], P[2], P[4]], ink: P[5] });
+  if (vol) return vol;
   return bake(`dust:${R}`, 8, R * 2 + 16, (p, k, f, c) => {
     const spread = R * (0.55 + k * 0.75), cy = c + R * 0.4;
     // Two rows of billows: five along the ground, three stacked on top, rolling outward and thinning.
@@ -414,10 +423,12 @@ export function sweepFx(col: string, r: number, angle: number, arc: number) {
       rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       if (rel > sweep) continue;
       const u = rel < 0 ? 0 : rel / Math.max(0.01, sweep);
-      // Crescent profile: thickest two thirds along, sharp at both ends.
-      const w = R * thick * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.7);
+      // The blade is fullest close to its tip and runs out into brush strokes behind it, like an inked anime cut.
+      const w = R * thick * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, u)), 1.5)), 0.7);
       const depth = R - d;
       if (depth > w) continue;
+      const stroke = noise(u * A * 2.2 + dir, depth * (R > 60 ? 0.42 : 0.75), R + 5), dry = Math.max(0, 0.78 - u) * 0.75 + (f >= 3 ? (f - 2) * 0.12 : 0);
+      if (depth > 1.5 && stroke < dry) continue;
       if (f >= 4 && noise(x * 0.3, y * 0.3, R + f) < (f - 3) * 0.35) continue;
       // Bands run across the blade: white edge, bright, colour, deep inner rim; the trailing third sits one band darker.
       const tail = u < 0.35 ? 1 : 0;

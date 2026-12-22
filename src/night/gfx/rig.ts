@@ -141,6 +141,21 @@ export class Rig {
     }
   }
 
+  /** The number of the part being painted; hand it to contour() to light up everything painted since. */
+  get partNow() { return this.cur; }
+  /** Is there a body at this pixel (not just glowing air)? */
+  solid(i: number) { return this.m[i] > 0; }
+  /** Energy running along the outline of the parts from `from` on: every pixel that borders air or a deeper part. */
+  contour(from: number, col: string, inner?: string) {
+    const { w, h, m, z, part, em } = this, hit: number[] = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!m[i] || part[i] < from || em[i]) continue;
+      for (const q of [i - 1, i + 1, i - w, i + w]) if (!m[q] || (part[q] < from && z[i] - z[q] > 0.5)) { hit.push(i); break; }
+    }
+    for (const i of hit) em[i] = rgba(m[i - w] ? col : inner ?? col);
+  }
+
   // The glowing pixels alone, as an emission map the renderer adds after the night (null if nothing glows).
   emission(): Pix | null {
     let any = false;

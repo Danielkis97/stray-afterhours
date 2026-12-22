@@ -1,5 +1,6 @@
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
+import { volumeBook } from "./fxsheet";
 
 // Hand-tuned palettes per element, hottest to coldest: core, pale, hot, mid, edge, deep, smoke, smoke-dark.
 const PAL: Record<string, string[]> = {
@@ -143,7 +144,18 @@ export function bladeWave() {
 }
 
 // Three-frame flickering flame; "hell" is the white-blue evolution fire, "toxic" is green.
+// Fire on the ground, rendered in Blender (art/fx): 16 frames of a standing flame, from white-hot at the foot to a deep edge.
+const FIRES: Record<string, string[]> = {
+  fire: ["#fffbe0", "#ffe27a", "#ffb02e", "#ff6f1c", "#d2380f", "#8a1e1a", "#5a1a1a", "#3a1218"],
+  hell: ["#ffffff", "#ffd8f6", "#ff7ae4", "#e23ad0", "#8a2ad8", "#4a1a8a", "#3a1466", "#240c40"],
+  toxic: ["#f8ffe0", "#dcff9a", "#a4f04e", "#5ad83a", "#2a9a34", "#165a28", "#12441f", "#0c2c16"],
+};
+function fireBook(kind: string, frame: number, size: number) {
+  const P = FIRES[kind], b = volumeBook(`fire:${kind}`, "flame0", size, { ramp: P, smoke: [P[4], P[4], P[5]], ink: P[7] });
+  return b ? b[((frame % b.length) + b.length) % b.length] : null;
+}
 export function flame(frame: number, kind: "fire" | "hell" | "toxic" = "fire") {
+  const vol = fireBook(kind, frame, 26); if (vol) return vol;
   const pal = kind === "hell" ? ["#ffffff", "#ffe0f8", "#ff4fd8", "#8a2ad8"] : kind === "toxic" ? ["#f0ffd0", "#b8ff6a", "#5ad83a", "#2a7a2a"] : ["#fff6c0", "#ffd25c", "#ff8a2a", "#d8401a"];
   const f = frame % 3;
   return make(`flame${kind}${f}`, 10, 16, (p) => {
@@ -156,6 +168,7 @@ export function flame(frame: number, kind: "fire" | "hell" | "toxic" = "fire") {
 }
 // Tall four-frame blaze for auras: three tongues, a hot core and loose sparks.
 export function blaze(frame: number, kind: "fire" | "hell" = "fire") {
+  const vol = fireBook(kind, frame, 44); if (vol) return vol;
   const pal = kind === "hell" ? ["#ffffff", "#ffd0f4", "#ff4fd8", "#b02ae0", "#5a1a9a"] : ["#ffffff", "#fff0a0", "#ffb03a", "#ff5a1a", "#a8200e"];
   const f = frame % 4;
   return make(`blaze${kind}${f}`, 18, 30, (p) => {

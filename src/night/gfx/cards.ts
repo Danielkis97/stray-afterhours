@@ -1,16 +1,18 @@
+import { HGY } from "./hero";
+import { backdrop } from "./cardart";
 import { Pix, darken, lighten, rgba } from "./pixel";
 
 // Full-card pixel art for level-up and arcana picks (owner 27.10.: "Hearthstone-style, really epic"): a bevelled
 // metal frame with an arched art window, a name ribbon whose tails fold behind the card, a rarity gem, an inset text
 // plate and a level crystal in the corner. Legendary cards wear a gold crest with wings on top. The art window is
-// left transparent so the animated art layer shows through from behind. 128x176 px, shown at 2x (1x on small cards).
+// left transparent so the animated art layer shows through from behind. 128x196 px, shown at 2x (1x on small cards).
 export type Rarity = "common" | "rare" | "epic" | "legendary";
-export const CARD_W = 128, CARD_H = 176;
+export const CARD_W = 128, CARD_H = 196;
 // Card body inside the canvas (margins leave room for the ribbon tails and the crest).
-export const BODY = { x: 8, y: 14, w: 112, h: 158 };
-export const WINDOW = { x: 18, y: 26, w: 92, h: 58 };
-export const RIBBON = { y: 78, h: 16 };
-export const PLATE = { x: 16, y: 104, w: 96, h: 56 };
+export const BODY = { x: 8, y: 14, w: 112, h: 178 };
+export const WINDOW = { x: 18, y: 26, w: 92, h: 78 };
+export const RIBBON = { y: 98, h: 16 };
+export const PLATE = { x: 16, y: 124, w: 96, h: 56 };
 
 const METAL: Record<Rarity, string[]> = {
   // ink, deep, base, light, glint
@@ -214,12 +216,36 @@ export type SceneLayers = { sky: string; mid: string; vig: string };
 const layerCache = new Map<string, SceneLayers>();
 // Layers are painted 8 px larger than the window (4 px margin all round) so they can slide for parallax.
 export const LAYER_PAD = 4;
+function vignette() {
+  const vw = WINDOW.w, vh = WINDOW.h, vig = new Pix(vw, vh);
+  for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
+    const e = Math.max(Math.abs(x - vw / 2) / (vw / 2), Math.abs(y - vh / 2) / (vh / 2));
+    if (e > 0.84 && bay(x, y) < (e - 0.84) * 5) vig.set(x, y, "#07080f");
+  }
+  return vig.canvas().toDataURL();
+}
 export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   const key = `${scene}:${rarity}`;
   const hit = layerCache.get(key);
   if (hit) return hit;
-  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, C = SKY[scene], sky = new Pix(W, H), cx = W / 2, cy = 33, ground = 50;
+  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, C = SKY[scene], sky = new Pix(W, H), cx = W / 2, cy = 50, ground = 70;
   let p = sky;
+  const place = backdrop(scene);
+  if (place) {
+    // The rendered place is the far layer. In front of it only the light the subject stands in.
+    const mid = new Pix(W, H);
+    for (let y = ground - 2; y < ground + 9; y++) for (let x = cx - 26; x < cx + 26; x++) {
+      const e = ((x - cx) / 26) ** 2 + ((y - ground - 3) / 5) ** 2;
+      if (e < 1 && bay(x, y) < (1 - e) * 0.9) mid.set(x, y, C[3]);
+    }
+    if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 12 : 7); i++) {
+      const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground);
+      mid.set(x, y, "#ffffff"); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) mid.set(x + dx, y + dy, C[8]);
+    }
+    const out = { sky: place.toDataURL(), mid: mid.canvas().toDataURL(), vig: vignette() };
+    layerCache.set(key, out);
+    return out;
+  }
   // Sky: four stepped bands from the top down to the horizon, dithered at the seams.
   for (let y = 0; y < ground; y++) for (let x = 0; x < W; x++) {
     const v = (y / ground) * 4.2, i = Math.floor(v), f = v - i;
@@ -284,12 +310,7 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   }
   // Rarity sparkles in the sky; the vignette is its own layer that stays put with the frame.
   if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); sky.set(x, y, "#ffffff"); sky.set(x - 1, y, C[8]); sky.set(x + 1, y, C[8]); sky.set(x, y - 1, C[8]); sky.set(x, y + 1, C[8]); }
-  const vw = WINDOW.w, vh = WINDOW.h, vig = new Pix(vw, vh);
-  for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
-    const e = Math.max(Math.abs(x - vw / 2) / (vw / 2), Math.abs(y - vh / 2) / (vh / 2));
-    if (e > 0.84 && bay(x, y) < (e - 0.84) * 5) vig.set(x, y, "#07080f");
-  }
-  const out = { sky: sky.canvas().toDataURL(), mid: mid.canvas().toDataURL(), vig: vig.canvas().toDataURL() };
+  const out = { sky: sky.canvas().toDataURL(), mid: mid.canvas().toDataURL(), vig: vignette() };
   layerCache.set(key, out);
   return out;
 }
@@ -330,7 +351,7 @@ const actionCache = new Map<string, { actors: string; fx: string }>();
 export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeFlash: HTMLCanvasElement, icon: HTMLCanvasElement, key: string, accent: string, scene: Scene = "none") {
   const hit = actionCache.get(key);
   if (hit) return hit;
-  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 50;
+  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 70;
   const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d")!; c.imageSmoothingEnabled = false; return { cv, c }; };
   const A = mk(), F = mk(), c = A.c;
   const shadow = (cx: number, rw: number) => { c.fillStyle = "#05060ccc"; for (let x = -rw; x <= rw; x++) { const h = Math.max(1, Math.round(2.5 * Math.sqrt(1 - (x / (rw + 1)) ** 2))); c.fillRect(cx + x, ground - h + 1, 1, h * 2 - 1); } };
@@ -374,9 +395,9 @@ export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeF
   }
   // Hero.
   shadow(20, 11);
-  c.drawImage(hero, 22 - (hero.width >> 1), ground - 2 - 57); // the frames stand on y 57 (gfx/hero HGY)
+  c.drawImage(hero, 21 - (hero.width >> 1), ground + 1 - HGY);
   // Speed lines behind the flying subject, then the subject itself with its aura (cardSubject's look, inline).
-  const sx = 34, sy = -11;
+  const sx = 41, sy = 9;
   const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;
   for (let i = 0; i < 5; i++) { const y = sy + 14 + i * 6, len = 10 + ((i * 7) % 9); c.fillStyle = i % 2 ? light : "#ffffff"; for (let x = 0; x < len; x += 3) c.fillRect(sx - 4 - len + x, y, 2, 1); }
   const sub = document.createElement("canvas"); sub.width = sub.height = 48;

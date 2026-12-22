@@ -69,6 +69,20 @@ played without talents. Talents are part of a run's record, so replays and saved
 - `core/audio.ts`: city hum, rain and dripping tunnels under the effects slider; the song steps back in menus, in cleared
   rooms and at low health; menus tick and click.
 
+## Strays and Awakening (22.12.)
+
+- The twelve are anime fighters now (`gfx/anime.ts`, `gfx/strays_a|b|c.ts`): ears, horns and tails stay as accents, the
+  kits are unchanged. The old `hero_*.ts` files remain the base for weapons, stances and attacks.
+- `gfx/look.ts` reads the build and gives a rank from 0 to 3 and an element colour: lit eyes and weapon, burning hair and
+  coat, then the awakened form (tails, wings, crown, spirit) with a ring of its element. Street Cred 5 and 10 start higher.
+
+## Effects and cards from Blender (22.12.)
+
+- `art/fx`: dust rings and fire as real volumes (the painted explosion and smoke looked better and stay); `pack.py` writes one data sheet, `gfx/fxsheet.ts` cuts
+  it into each element's ramp at the exact size. Beside a game it renders on three idle threads, never on the card.
+- `art/cards`: one rendered place per element behind the pick cards (`gfx/cardart.ts`).
+- The painted versions stay as the fallback.
+
 ## Checklist, next
 
 - Blender pictures for Sludge, Lamprey and Nest, only if clearly better; judge the Landlord render the same way.

@@ -7,6 +7,8 @@ import groundUrl from "./street/ground.png?inline";
 import boxes from "./street/atlas.json";
 import { loadFigures } from "./figatlas";
 import { loadBosses } from "./bossatlas";
+import { loadFxSheet } from "./fxsheet";
+import { loadCardArt } from "./cardart";
 import type { Prop } from "../world/map";
 import type { LitSprite } from "./streetprops";
 
@@ -50,11 +52,13 @@ function readGround(img: HTMLImageElement) {
 }
 export async function loadStreet() {
   const figures = loadFigures().catch((e) => console.warn("figures not loaded, using painted enemies", e));
+  const cards = loadCardArt().catch((e) => console.warn("card places not loaded, using painted ones", e));
+  const effects = loadFxSheet().catch((e) => console.warn("effects not loaded, using painted ones", e));
   const bosses = loadBosses().catch((e) => console.warn("bosses not loaded, using painted ones", e));
   const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); art = a; glow = g; readGround(gr); readRoofs(a, g); }
   catch (e) { console.warn("street atlas not loaded, using painted props", e); }
-  await figures; await bosses;
+  await figures; await bosses; await effects; await cards;
 }
 
 function cut(img: HTMLImageElement, b: Box) {

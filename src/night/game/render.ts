@@ -3,6 +3,8 @@ import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
+import { lookOf } from "../gfx/look";
+import type { Look } from "../gfx/hero";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
 import { BOSSES } from "./bossdefs";
 import { iced } from "../gfx/ice";
@@ -1040,6 +1042,9 @@ export class RunView {
     streetLights(lights, run.street.list, this.t);
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    // An awakened Stray lights the street in the colour of its build.
+    const wk = this.waking;
+    if (this.showPlayer && wk?.rank) lights.push({ x: run.px, y: run.py - 20, r: 44 + wk.rank * 26 + Math.sin(this.t * 3) * 4, color: wk.cols[1], a: 0.16 + wk.rank * 0.16, own: true });
     // Every boss lights its surroundings in its own colour, brighter while it winds up (review 11.11.).
     // A posed boss carries its own painted light, so it stands in a neutral warm one (its colours stay true) and only
     // the street round its feet takes the boss colour.
@@ -1106,6 +1111,11 @@ export class RunView {
     for (const p of run.particles) {
       if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || p.text === "splat" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
       const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.5) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
+      // A big blast drives a ring of dust along the ground, under the fireball.
+      if (p.kind === "boom" && p.size >= 24) {
+        const dust = fxFrames("dust", "none", p.size * 1.7), d = dust[Math.min(dust.length - 1, Math.floor((1 - p.life / p.max) * dust.length))];
+        c.globalAlpha = 0.8; c.drawImage(d, X(p.x - d.width / 2), Y(p.y - d.height / 2 + p.size * 0.25)); c.globalAlpha = 1;
+      }
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
@@ -1550,11 +1560,26 @@ export class RunView {
   private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
   private trailT = 0;
   private stepK = -1;
+  /** How awakened the Stray looks (gfx/look), what Street Cred gives it from the start, and the last rank shown. */
+  waking: Look | undefined;
+  baseRank = 0;
+  private lastRank = -1;
+  // A new rank: light breaks out of the Stray. Two rings, a flash and embers in the colour of the build.
+  private awaken(look: Look) {
+    const { run } = this, [c0, c1, c2] = look.cols, P = run.particles;
+    run.onEvent("toast", look.rank >= 3 ? "FULLY AWAKENED!" : look.rank === 2 ? "YOUR POWER BURNS" : "SOMETHING STIRS");
+    P.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: c1, size: 90 + look.rank * 45, kind: "ring" });
+    P.push({ x: run.px, y: run.py - 18, vx: 0, vy: 0, life: 0.5, max: 0.5, color: c1, size: Math.min(64, 40 + look.rank * 8), kind: "flash" });
+    for (let i = 0; i < 14 + look.rank * 12; i++) { const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 110; P.push({ x: run.px + Math.cos(a) * 6, y: run.py - 16 + Math.sin(a) * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, life: 0.5 + Math.random() * 0.5, max: 1, color: [c0, c1, c2][i % 3], size: 2 + (i % 3 === 0 ? 1 : 0), kind: "spark" }); }
+  }
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
     // In Night Shift you play the species character itself; the avatar belongs to the world outside.
-    const atlas = speciesAtlas(run.classId as SpeciesId);
+    const look = (this.waking = lookOf(run, this.baseRank, this.waking)), atlas = speciesAtlas(run.classId as SpeciesId, look);
+    const tint = look.rank ? look.cols[1] : TRAIL[run.classId] ?? "#ffffff";
+    if (look.rank > this.lastRank && this.lastRank >= 0) this.awaken(look);
+    this.lastRank = look.rank;
     // Pick the animation, then play it from its own start: one-shots run once and hold, the rest loop.
     let anim: SpAnim = "idle";
     if (run.phase === "dead") anim = "die";
@@ -1584,13 +1609,13 @@ export class RunView {
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
     // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
-    if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, TRAIL[run.classId] ?? "#ffffff"); c.globalAlpha = 1; }
+    if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
     const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     this.trailT -= dt;
     if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.03; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
     for (const g of this.trail) {
       g.t += dt;
-      const ghost = tinted(g.img, TRAIL[run.classId] ?? "#ffffff");
+      const ghost = tinted(g.img, tint);
       c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - SP_FOOT); if (g.dir < 0) c.scale(-1, 1);
       c.globalAlpha = Math.max(0, 0.55 - g.t * 2.2); c.drawImage(ghost, -ghost.width / 2, 0); c.restore();
     }

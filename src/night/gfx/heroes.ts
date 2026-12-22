@@ -2,18 +2,10 @@
 // moves (attack, flourish) come from its file; everything else is shared motion on the common skeleton (gfx/hero).
 import type { Pix } from "./pixel";
 import { type Hero, type HPose, HBASE, MOTION, UPPER, paintHero } from "./hero";
-import { CAT } from "./hero_cat";
-import { BEAR } from "./hero_bear";
-import { BUNNY } from "./hero_bunny";
-import { DEVIL } from "./hero_devil";
-import { FROG } from "./hero_frog";
-import { ROBOT } from "./hero_robot";
-import { HUMAN } from "./hero_human";
-import { DOG } from "./hero_dog";
-import { BULL } from "./hero_bull";
-import { ZOMBIE } from "./hero_zombie";
-import { DRAGON } from "./hero_dragon";
-import { ALIEN } from "./hero_alien";
+// The bodies are the anime Strays (22.12.); weapons and moves still come from the hero_*.ts files they build on.
+import { CAT, BEAR, BUNNY, DEVIL } from "./strays_a";
+import { HUMAN, DRAGON } from "./strays_b";
+import { FROG, ROBOT, DOG, BULL, ZOMBIE, ALIEN } from "./strays_c";
 
 export type HeroAnim = "idle" | "run" | "cast" | "hurt" | "attack" | "dash" | "ult" | "die" | "idle2" | "victory";
 export const HERO_FRAMES: Record<HeroAnim, number> = { idle: 8, run: 8, cast: 4, hurt: 4, attack: 8, dash: 4, ult: 10, die: 9, idle2: 9, victory: 8 };
