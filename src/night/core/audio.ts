@@ -1,12 +1,12 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 import { STRAY_SOUNDS } from "../strays";
-export type Cue = "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
+export type Cue = "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
   | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole"
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
-const GAP: Partial<Record<Cue, number>> = { coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
+const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
   pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12 };
 
@@ -123,6 +123,8 @@ export class Sound {
       case "hit": this.tone(160 * r, 50, 0.07, 0.035); this.hiss(0.05, 0.05, 1600); break;
       case "kill": this.tone(420 * r, 90, 0.09, 0.03, "square"); this.hiss(0.08, 0.05, 1200); break;
       case "dash": this.hiss(0.16, 0.08, 2000); this.tone(260, 780, 0.12, 0.02); break;
+      case "tick": this.tone(1500, 1250, 0.025, 0.008, "square"); break;
+      case "click": this.tone(620, 940, 0.05, 0.022, "square"); this.hiss(0.02, 0.02, 4200); break;
       case "gem": this.tone(1100 * r, 1700, 0.06, 0.014, "sine"); break;
       case "coin": this.tone(1300, 1300, 0.05, 0.02, "square"); this.tone(1750, 1750, 0.09, 0.02, "square", 0.05); break;
       case "key": [660, 990, 1320].forEach((f, i) => this.tone(f, f, 0.12, 0.025, "triangle", i * 0.05)); break;
@@ -268,8 +270,54 @@ export class Sound {
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = buf; src.loop = true;
     gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(0.75, c.currentTime + 1.2);
-    src.connect(gain); gain.connect(this.mus!); src.start();
+    src.connect(gain); gain.connect(this.room()); src.start();
     this.filePlaying = { name, src, gain };
+  }
+  // ---------------------------------------------------------------- the place and the mood
+  // The owner's song stays the song; it only sounds further away when the fight stops for a card, a menu or an open
+  // door, and clears up again with the next step. `mood` 0..1 = how open it is.
+  mood = 1;
+  private air: BiquadFilterNode | null = null;
+  private room() {
+    if (!this.air) { this.air = this.ctx!.createBiquadFilter(); this.air.type = "lowpass"; this.air.frequency.value = 20000; this.air.Q.value = 0.4; this.air.connect(this.mus!); }
+    return this.air;
+  }
+  // Ambience under everything: a far city hum, rain on the street, or dripping tunnels. Quiet, and on the effects slider.
+  private layers = new Map<string, GainNode>();
+  private long: AudioBuffer | null = null;
+  private nextDrip = 0;
+  private layer(name: string, type: BiquadFilterType, freq: number, q: number) {
+    let g = this.layers.get(name);
+    if (!g) {
+      const c = this.ctx!;
+      if (!this.long) {
+        this.long = c.createBuffer(1, c.sampleRate * 5, c.sampleRate);
+        const d = this.long.getChannelData(0), n = d.length, fade = c.sampleRate / 2;
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * Math.sqrt(k) + d[n - fade + i] * Math.sqrt(1 - k); } // no seam in the loop
+      }
+      const s = c.createBufferSource(), f = c.createBiquadFilter(); g = c.createGain();
+      s.buffer = this.long; s.loop = true; s.loopEnd = 4.5; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+      s.connect(f); f.connect(g); g.connect(this.sfx!); s.start(0, Math.random() * 4);
+      this.layers.set(name, g);
+    }
+    return g;
+  }
+  ambience(place: "city" | "depths" | "town" | null, sky: string) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const t = this.ctx.currentTime, on = this.enabled;
+    const want: [string, BiquadFilterType, number, number, number][] = [
+      ["hum", "lowpass", 150, 0.6, place === "city" ? 0.05 : place === "town" ? 0.035 : 0],
+      ["rain", "bandpass", 3200, 0.35, place && place !== "depths" && sky === "rain" ? 0.022 : 0],
+      ["tunnel", "lowpass", 95, 1.4, place === "depths" ? 0.11 : 0],
+      ["water", "bandpass", 620, 0.8, place === "depths" ? 0.012 : 0],
+    ];
+    for (const [n, type, f, q, v] of want) if ((v && on) || this.layers.has(n)) this.layer(n, type, f, q).gain.setTargetAtTime(on ? v : 0, t, 0.8);
+    if (on && place === "depths" && t > this.nextDrip) {
+      this.nextDrip = t + 0.8 + Math.random() * 3.2;
+      const f = 700 + Math.random() * 900;
+      for (let i = 0; i < 4; i++) this.tone(f, f * 1.7, 0.07, 0.016 * 0.42 ** i, "sine", i * 0.19); // a drop and its echoes
+    }
   }
   stopMusic() { if (this.ctx && this.filePlaying) this.playFile(null); }
   tickMusic() {
@@ -278,6 +326,7 @@ export class Sound {
     // Owner 26.10.: only the owner's song, night and boss alike; nothing plays until it has loaded.
     // (The synthesised tracks below stay in the code but are no longer used.)
     this.playFile("night");
+    this.room().frequency.setTargetAtTime(500 * 40 ** Math.max(0, Math.min(1, this.mood)), c.currentTime, 0.12);
     return;
     if (this.nextBeat < c.currentTime) this.nextBeat = c.currentTime + 0.05;
     while (this.nextBeat < c.currentTime + 0.25) {

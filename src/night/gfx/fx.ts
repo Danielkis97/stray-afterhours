@@ -48,6 +48,7 @@ export function pickupSprite(kind: string): HTMLCanvasElement {
     case "mat:scrap": return make("mscrap", 10, 9, (p) => { p.poly([[1, 7], [4, 1], [9, 3], [8, 8]], "#7a7e8a"); p.line(3, 3, 7, 6, "#c8ccd8"); p.set(5, 2, "#e8ecf4"); });
     case "mat:wire": return make("mwire", 10, 9, (p) => { p.ellipse(5, 5, 4, 3, "#a85a2a"); p.ellipse(5, 5, 2, 1, "#16121f"); p.line(1, 4, 9, 6, "#e8904a"); p.set(8, 2, "#ffc890"); });
     case "mat:neon": return make("mneon", 12, 6, (p) => { p.rect(1, 2, 10, 2, "#ff4fd8"); p.hline(2, 2, 8, "#ffd0f4"); p.rect(0, 1, 2, 4, "#5a6070"); p.rect(10, 1, 2, 4, "#5a6070"); });
+    case "mat:pearl": return make("mpearl", 10, 10, (p) => { p.ellipse(5, 7, 4, 2, "#3a4a3a"); p.ball(5, 5, 3, 3, "#2a8a6a", "#c8fff0", "#0e3a2a"); p.set(4, 4, "#ffffff"); });
     case "mat:core": return make("mcore", 10, 10, (p) => { p.ball(5, 5, 4, 4, "#5a2aa0", "#c8a0ff", "#2a0a5a"); p.disc(5, 5, 1, "#ffffff"); });
     case "relic": return make("relic", 16, 18, (p) => { p.poly([[8, 0], [15, 7], [8, 17], [1, 7]], "#c89a20"); p.poly([[8, 2], [13, 7], [8, 14], [3, 7]], "#ffd25c"); p.poly([[8, 4], [10, 7], [8, 10], [6, 7]], "#fff6c0"); p.set(5, 4, "#ffffff"); p.set(12, 12, "#ffffff"); });
     case "jackpot": return make("jackpot", 20, 17, (p) => { p.rect(1, 6, 18, 10, "#c89a20"); p.rect(1, 2, 18, 6, "#f0c040"); p.hline(1, 2, 18, "#fff0a0"); p.vline(5, 2, 14, "#ffffff"); p.vline(14, 2, 14, "#ffffff"); p.rect(8, 7, 4, 4, "#ff4a6a"); p.set(3, 0, "#ffffff"); p.set(17, 1, "#ffffff"); });

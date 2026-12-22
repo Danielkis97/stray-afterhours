@@ -17,24 +17,29 @@ import { Hub, emoteIcon } from "./game/hub";
 import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl } from "./core/pad";
 import { Sound } from "./core/audio";
+import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
+import { ROOMS_PER_FLOOR, type Dive } from "./game/dive";
+import { signIcon } from "./gfx/diveart";
+import type { Room } from "./world/depths";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA } from "./data/arcana";
 import { ordersFor, weekEnds, type Orders } from "./data/orders";
+import type { StageId } from "./world/map";
 import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
-import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost } from "./game/workshop";
+import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost, reforgeCost, reforgeItem } from "./game/workshop";
 import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
-import { settings, saveSettings } from "./core/settings";
+import { settings, saveSettings, applyUi } from "./core/settings";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
@@ -66,9 +71,9 @@ document.getElementById("app")!.innerHTML = `
   </header>
   <div class="lobby-grid">
     <section class="hero">
-      <span class="eyebrow">EXPEDITION PREP · NIGHT SHIFT</span>
-      <h1>NIGHT<br><em>SHIFT</em></h1>
-      <p>Pick a class, check your gear, head up into the city. Waves never stop, bosses come every fifth wave, and the Golden Rat is out there somewhere.</p>
+      <span class="eyebrow" id="prep-tag">EXPEDITION PREP · NIGHT SHIFT</span>
+      <h1 id="prep-title">NIGHT<br><em>SHIFT</em></h1>
+      <p id="prep-text">Pick a class, check your gear, head up into the city. Waves never stop, bosses come every fifth wave, and the Golden Rat is out there somewhere.</p>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <button id="start-m" class="btn primary start-m" disabled>Start</button>
       <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
@@ -162,10 +167,40 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
   wireArsenal();
+  wireCred();
   renderGear();
   renderDaily();
+}
+// Street Cred (data/mastery): the Stray's level, and per opened slot the choice of two talents.
+function credPanel(cls: ClassId) {
+  const rec = classRecord(profile, cls as SpeciesId), cred = credOf(rec), lv = credLevel(cred), on = activeTalents(rec);
+  const from = CRED_LEVELS[lv - 1], to = CRED_LEVELS[lv] ?? from, share = lv >= CRED_MAX ? 100 : Math.round(((cred - from) / (to - from)) * 100);
+  return `<div class="cred${lv >= CRED_MAX ? " max" : ""}"><div class="cred-head"><b>STREET CRED ${lv}</b><span class="cred-bar"><i style="width:${share}%"></i></span><small>${lv >= CRED_MAX ? "LEGEND" : `${cred} / ${to}`}</small></div>
+    <div class="cred-tiers">${TIERS.map((t) => { const open = lv >= t.level; return `<div class="cred-tier${open ? "" : " shut"}"><small>${open ? t.label : `Level ${t.level}`}</small>${t.picks.map((p) => `<button class="cred-pick${open && on.includes(p.id) ? " on" : ""}" data-talent="${p.id}" ${open ? "" : 'aria-disabled="true"'} data-tip="${esc(p.name)}|${open ? "TALENT" : `OPENS AT CRED ${t.level}`}|${esc(p.text)}"><img src="${icon(p.icon)}" alt="${esc(p.name)}"/></button>`).join("")}</div>`; }).join("")}</div>
+    <div class="cred-text">${on.length ? on.map((id) => { const p = TIERS.flatMap((t) => t.picks).find((q) => q.id === id)!; return `<span><b>${esc(p.name)}</b> ${esc(p.text)}</span>`; }).join("") : `<span>Every run with this Stray pays cred, win or lose. Level 2 opens the first talent.</span>`}</div></div>`;
+}
+function wireCred() {
+  const box = document.querySelector<HTMLElement>(".cred-text"), rest = box?.innerHTML ?? "";
+  for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-talent]"))) {
+    b.onmouseenter = b.onfocus = () => { const [n, k, d] = (b.dataset.tip ?? "").split("|"); if (box) box.innerHTML = `<span><b>${n}</b> <small>${k}</small><br>${d}</span>`; };
+    b.onmouseleave = b.onblur = () => { if (box) box.innerHTML = rest; };
+    b.onclick = () => {
+    const rec = { ...classRecord(profile, classId as SpeciesId) }, id = b.dataset.talent as TalentId;
+    if (!pickTalent(rec, id)) return;
+    profile.perClass = { ...profile.perClass, [classId]: rec };
+    saveProfile(profile); sound.play("shield"); renderClass();
+    document.querySelector<HTMLElement>(`[data-talent="${id}"]`)?.focus();
+    };
+  }
+}
+function credReport() {
+  const c = freshCred;
+  if (!c || !run) return "";
+  const a = CRED_LEVELS[c.to - 1], b = CRED_LEVELS[c.to] ?? c.cred, was = c.from === c.to ? ((c.cred - c.gain - a) / Math.max(1, b - a)) * 100 : 0, now = c.to >= CRED_MAX ? 100 : ((c.cred - a) / Math.max(1, b - a)) * 100;
+  return `<div class="cred end"><div class="cred-head"><b>STREET CRED ${c.to}</b><span class="cred-bar"><i style="--was:${was.toFixed(1)}%;width:${now.toFixed(1)}%"></i></span><small>+${c.gain}</small></div>
+    ${c.to > c.from ? `<div class="cred-up">LEVEL UP${c.slots.length ? ` · NEW TALENT SLOT: ${c.slots.map((t) => `${t.picks[0].name} or ${t.picks[1].name}`).map(esc).join(", ")}` : ""}${c.caps ? ` · +${c.caps} caps` : ""}</div>` : ""}</div>`;
 }
 // The character's whole arsenal as framed icons (owner 28.10.: "nicer and more detailed"): its own skills, the
 // street skills it can find, its passives; tap or hover one to read it in the box underneath.
@@ -215,12 +250,13 @@ function renderGear() {
   $("owned-nft").innerHTML = wallet.address ? `Wallet ${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · ${ownedNfts.length} Strays` : `Connect a wallet to play as your own Stray Society NFT.`;
 }
 function renderDaily() {
+  renderPlace();
   const left = runsLeft(profile);
   $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId, nftSpecies());
   b.disabled = left <= 0 || locked;
-  b.textContent = locked ? "Locked Stray" : left ? "Start the night →" : "Back after midnight";
+  b.textContent = locked ? "Locked Stray" : left ? (place === "depths" ? "Go down →" : "Start the night →") : "Back after midnight";
   syncStartM();
 }
 // Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
@@ -234,6 +270,21 @@ document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.on
   document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   $("heat-note").textContent = heat === 1 ? "Normal" : `Enemies ×${heat} tougher · score ×${heat}`;
 }));
+
+// The Depths: a mode of its own behind the left gate in town, open once a Stray has reached wave 10 in the city.
+let place: StageId = "city";
+const DEPTHS_AT = 10;
+const depthsOpen = () => profile.bestWave >= DEPTHS_AT || !!import.meta.env.DEV && new URLSearchParams(location.search).has("depths");
+// The prep screen belongs to whichever door the player came through.
+function renderPlace() {
+  const down = place === "depths", best = feats(profile).depths ?? 0;
+  $("prep-tag").textContent = down ? "EXPEDITION PREP · THE DEPTHS" : "EXPEDITION PREP · NIGHT SHIFT";
+  $("prep-title").innerHTML = down ? "THE<br><em>DEPTHS</em>" : "NIGHT<br><em>SHIFT</em>";
+  $("prep-text").textContent = down
+    ? `Room by room, floor by floor. Clear a room, take what its door promised, pick the next one. A boss guards every way down, and only the lift behind it brings your loot home.${best ? ` Deepest so far: room ${best}.` : ""}`
+    : "Pick a class, check your gear, head up into the city. Waves never stop, bosses come every fifth wave, and the Golden Rat is out there somewhere.";
+  $("lobby").classList.toggle("deep", down);
+}
 
 let stageT = 0;
 function drawStage(dt: number) {
@@ -265,8 +316,9 @@ function startRun(orders: Orders | null = null) {
   clearSuspend();
   const seed = orders ? orders.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   // Night Orders: the same for everyone, so no gear and 1x heat.
-  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId)), orders);
-  toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  const where: StageId = orders || !depthsOpen() ? "city" : place;
+  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId))), orders);
+  toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : where === "depths" ? "INTO THE DEPTHS" : "SURVIVE THE NIGHT", true);
 }
 // Puts a new or restored Run on screen.
 function attachRun(r: Run, orders: Orders | null) {
@@ -296,9 +348,10 @@ function attachRun(r: Run, orders: Orders | null) {
 // the run started from plus its input log; continuing replays the log to the same moment. Saved every 30 seconds
 // of play, on Save & quit, and when the page goes away. A finished or abandoned run removes the save.
 const SUSPEND = "stray-night-suspend";
-type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null;
+type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null; stage?: StageId; talents?: TalentId[];
   inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number };
 let lastSuspend = 0;
+let freshCred: ReturnType<typeof payCred> | null = null;
 function packInputs(a: number[]) {
   const b = new Uint8Array(Int8Array.from(a).buffer); let out = "";
   for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -307,7 +360,7 @@ function packInputs(a: number[]) {
 function unpackInputs(t: string) { const s = atob(t), b = new Int8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = (s.charCodeAt(i) << 24) >> 24; return Array.from(b); }
 function saveSuspend() {
   if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return;
-  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun,
+  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents],
     inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
   try { localStorage.setItem(SUSPEND, JSON.stringify(st)); lastSuspend = run.time; } catch { /* storage full: the run just is not saved */ }
 }
@@ -327,7 +380,7 @@ function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
   const fresh = st.content === CONTENT_VERSION;
-  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · wave ${st.wave}</h2>
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : "wave"} ${st.wave}</h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
@@ -337,12 +390,12 @@ function offerResume() {
   };
 }
 function resumeRun(st: Suspend) {
-  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to wave ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div></div>`, "help");
+  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div></div>`, "help");
   let blessingsR: Blessing[] = [];
   const it = Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
     openShrine: (r) => { blessingsR = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
-  }, st.locked, st.orders?.arcana ?? []);
+  }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? []);
   const slice = () => {
     const t0 = performance.now();
     let n = it.next();
@@ -355,7 +408,6 @@ function resumeRun(st: Suspend) {
     if (r.phase === "levelup") openLevelUp();
     else if (r.phase === "arcana") openArcana();
     else { r.phase = "play"; openPause(); }
-    toast("WELCOME BACK", true);
   };
   setTimeout(slice, 30);
 }
@@ -367,7 +419,9 @@ function endRun() {
   profile = loadProfile();
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
-  const done = recordContracts(profile, { wave: run.wave + 1, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
+  // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
+  const deep = !!run.dive, cityWave = deep ? 0 : run.wave + 1;
+  const done = recordContracts(profile, { wave: cityWave, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
   if (done.length) setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300);
   if (secured) {
     for (const it of run.found) { it.state = "stash"; profile.stash.push(it); }
@@ -381,15 +435,17 @@ function endRun() {
   profile.caps += earned;
   profile.runs++;
   if (run.phase === "victory") profile.wins++;
-  profile.best = Math.max(profile.best, Math.round(run.score));
-  profile.bestWave = Math.max(profile.bestWave, run.wave + 1);
+  if (!deep) profile.best = Math.max(profile.best, Math.round(run.score));
+  profile.bestWave = Math.max(profile.bestWave, cityWave);
   profile.kills += run.kills;
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
   const before = lockedFor(run.classId);
-  recordRun(profile, run.classId as SpeciesId, run.wave + 1, Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
+  // Cred first: the record it starts from must not hold this run yet.
+  freshCred = run.wave || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null;
+  recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
-  recordFeats(profile, { killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, extracted: secured,
+  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
@@ -397,6 +453,8 @@ function endRun() {
     if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600); }
     profile.orders = o;
   }
+  const how = secured ? "extracted" : run.abandoned ? "abandoned" : "died";
+  profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
   freshFeats = checkAchievements(profile);
   announceFeats(freshFeats, 900);
   saveProfile(profile);
@@ -438,9 +496,11 @@ function enterPrep() {
   $("lobby").classList.remove("hidden");
   renderPicks();
   renderClass();
+  renderPlace();
 }
 function useStation(s: Station) {
-  if (s.id === "portal") enterPrep();
+  if (s.id === "portal") { place = "city"; enterPrep(); }
+  else if (s.id === "depths" && depthsOpen()) { place = "depths"; enterPrep(); }
   else if (s.id === "locker") openStash();
   else if (s.id === "mirror") openCharacter(false);
   else if (s.id === "merchant") openShop();
@@ -462,6 +522,13 @@ function syncHub() {
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c, nftSpecies())));
   hub.selected = classId;
   hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
+  // The left gate leads down into The Depths once a Stray has lasted to wave 10.
+  const g = hub.stations.find((s) => s.id === "depths");
+  if (g) {
+    const open = depthsOpen();
+    g.soon = !open; g.label = open ? "The Depths" : "Sealed Gate";
+    g.prompt = open ? "Go down into the sewers" : `Sealed. Last to wave ${DEPTHS_AT} up in the city and Rivets lets you through.`;
+  }
 }
 function openShop() {
   profile = loadProfile();
@@ -490,7 +557,7 @@ function matChips(m: Partial<Mats>, have?: Mats) {
 }
 const costHtml = (c: Cost, have: Mats) => `${matChips(c.mats, have)}<span class="mat ${profile.caps < c.caps ? "short" : ""}">● ${c.caps}</span>`;
 let craftSlot: Slot = "jacket";
-function openWorkshop(tab: "upgrade" | "craft" | "salvage") {
+function openWorkshop(tab: "upgrade" | "craft" | "salvage" | "reforge") {
   profile = loadProfile();
   const have = mats(profile);
   const eq = new Set(Object.values(profile.equipped));
@@ -500,17 +567,22 @@ function openWorkshop(tab: "upgrade" | "craft" | "salvage") {
     const u = it.upgrade ?? 0, c = upgradeCost(it), max = u >= MAX_UPGRADE;
     return `<div class="ws-row">${itemHtml(it)}<div class="ws-act">${max ? `<span class="fine">MAX +${MAX_UPGRADE}</span>` : `<div class="cost">${costHtml(c, have)}</div><button class="btn primary" data-up="${it.id}" ${affordable(profile, c) ? "" : "disabled"}>Upgrade to +${u + 1}</button>`}</div></div>`;
   }).join("") : `<p class="fine">Your locker is empty. Extract with gear first.</p>`;
+  if (tab === "reforge") body = items.length ? items.map((it) => {
+    const c = reforgeCost(it);
+    return `<div class="ws-row">${itemHtml(it)}<div class="ws-act"><div class="cost">${costHtml(c, have)}</div><button class="btn primary" data-reforge="${it.id}" ${affordable(profile, c) ? "" : "disabled"}>Reforge</button></div></div>`;
+  }).join("") : `<p class="fine">Your locker is empty. Extract with gear first.</p>`;
   if (tab === "salvage") body = items.filter((i) => !eq.has(i.id)).map((it) => `<div class="ws-row">${itemHtml(it)}<div class="ws-act"><div class="cost">${matChips(salvageYield(it))}</div><button class="btn" data-salv="${it.id}">Salvage</button></div></div>`).join("") || `<p class="fine">Nothing to salvage. Equipped gear can't be salvaged.</p>`;
   if (tab === "craft") body = `<div class="ws-slots">${SLOTS.map((s) => `<button class="${s === craftSlot ? "on" : ""}" data-slot-pick="${s}" title="${s}"><img src="${slotIcon(s, "#e8e4dc")}" alt=""/></button>`).join("")}</div>
     <div class="ws-recipes">${RECIPES.map((r, i) => `<div class="recipe" style="--rarity:${RARITY_COLOR[r.rarity]}"><b>${r.rarity.toUpperCase()} ${craftSlot.toUpperCase()}</b><div class="cost">${costHtml(r.cost, have)}</div><button class="btn primary" data-craft="${i}" ${affordable(profile, r.cost) ? "" : "disabled"}>Craft</button></div>`).join("")}</div>`;
   overlay(`<div style="max-width:820px"><div class="eyebrow">WORKSHOP ROW · UPGRADE, SALVAGE AND CRAFT</div><h2>The Workshop</h2>${npcHeader("tinker")}
     <div class="mat-row bank">${MAT_IDS.map((m) => `<span class="mat" title="${MATERIALS[m].blurb}"><img class="px" src="${matIcon(m)}" alt=""/>${MATERIALS[m].name} <b>${have[m]}</b></span>`).join("")}<span class="mat">● Caps <b>${profile.caps}</b></span></div>
-    <div class="ws-tabs">${(["upgrade", "craft", "salvage"] as const).map((t) => `<button class="btn ${t === tab ? "primary" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
+    <div class="ws-tabs">${(["upgrade", "craft", "reforge", "salvage"] as const).map((t) => `<button class="btn ${t === tab ? "primary" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
     <div class="ws-body">${body}</div>
-    <p class="fine">Materials drop in Night Shift: scrap from crates and enemies, wire and neon from elites, cores from bosses. Like items, they only count once you extract.</p>
+    <p class="fine">Materials drop in Night Shift: scrap from crates and enemies, wire and neon from elites, cores from bosses, Sewer Pearls only in The Depths. Reforge rolls an item's stats anew and keeps its upgrades. Like items, they only count once you extract.</p>
     <div class="modal-actions"><button class="btn" id="ws-close">Leave</button></div></div>`, "stash");
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => (b.onclick = () => openWorkshop(b.dataset.tab as "upgrade")));
   document.querySelectorAll<HTMLButtonElement>("[data-up]").forEach((b) => (b.onclick = () => { if (upgradeItem(profile, b.dataset.up!)) { saveProfile(profile); toast("UPGRADED", true); openWorkshop("upgrade"); } }));
+  document.querySelectorAll<HTMLButtonElement>("[data-reforge]").forEach((b) => (b.onclick = () => { if (reforgeItem(profile, b.dataset.reforge!)) { saveProfile(profile); toast("REFORGED", true); openWorkshop("reforge"); } }));
   document.querySelectorAll<HTMLButtonElement>("[data-salv]").forEach((b) => (b.onclick = () => { if (salvageItem(profile, b.dataset.salv!)) { saveProfile(profile); toast("SALVAGED"); openWorkshop("salvage"); } }));
   document.querySelectorAll<HTMLButtonElement>("[data-slot-pick]").forEach((b) => (b.onclick = () => { craftSlot = b.dataset.slotPick as Slot; openWorkshop("craft"); }));
   document.querySelectorAll<HTMLButtonElement>("[data-craft]").forEach((b) => (b.onclick = () => { const it = craftItem(profile, craftSlot, Number(b.dataset.craft)); if (it) { saveProfile(profile); renderLockerBadge(); toast(`CRAFTED: ${it.name.toUpperCase()}`, true); openWorkshop("craft"); } }));
@@ -568,6 +640,14 @@ function onEvent(kind: string, text: string, data?: unknown) {
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
   if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
+  if (kind === "room") { const r = data as Room; toast(text, true); if (ROOM_HINT[r.kind]) toast(ROOM_HINT[r.kind]!); renderAffinity(); }
+  if (kind === "roomclear") toast(text, true);
+  if (kind === "floor") {
+    view?.enterMap();
+    const w = $("world"); w.classList.remove("falling"); void w.offsetWidth; w.classList.add("falling");
+    toast(`FLOOR ${(data as number) + 1} · ${text}`, true);
+    setTimeout(() => toast("TAKE THE LIFT UP WITH EVERYTHING, OR GO DEEPER"), 1200);
+  }
   if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
 }
 
@@ -597,7 +677,7 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
 function bossCard(name: string) {
   const el = $("boss-card");
   const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
-  $("boss-card-wave").textContent = run ? `BOSS · WAVE ${run.wave + 1}` : "BOSS";
+  $("boss-card-wave").textContent = run ? (run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
   $("boss-card-name").textContent = name.toUpperCase();
   $("boss-card-title").textContent = def?.title ?? "";
   $("boss-card-blurb").textContent = "The fire closes in. There is no way out.";
@@ -675,7 +755,12 @@ function coachStep(r: Run, dt: number) {
   if (r.time > 1.5) tip("move", `Move with ${input.pad.active ? "the stick" : TOUCH ? "the stick" : "<kbd>WASD</kbd>"}. Your skills fire on their own. ${btn("SPACE", "A")} dashes you through enemies.`);
   if (r.time > 3 && r.enemies.some((e) => e.shield && !e.def.boss)) tip("shield", "Some enemies carry an element shield. Hit them with the <b>matching element</b> and it shatters; other elements barely scratch it.");
   if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn(String(KEY_E), "X")} for a blessing.`);
-  if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
+  if (r.dive) {
+    if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
+    if (r.dive.state === "clear" && r.dive.secrets.some((s) => !s.open && s.room === r.dive!.cur.id)) tip("crack", "There is a draught in here. Look for a <b>cracked wall</b> at the side and dash into it.");
+    if (r.dive.state === "fight" && r.dive.cur.channel) tip("valve", "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
+    if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
+  } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
   if (r.enemies.some((e) => e.def.boss)) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("Q", "Y")} unleashes it.`);
@@ -705,12 +790,19 @@ function lifetimeStats() {
   const cell = (k: string, v: string | number) => `<div><small>${k}</small><b>${typeof v === "number" ? v.toLocaleString("en") : esc(v)}</b></div>`;
   return `<div class="report tro-stats">${cell("RUNS", profile.runs)}${cell("KILLS", profile.kills)}${cell("BEST WAVE", profile.bestWave)}${cell("BEST SCORE", profile.best)}${cell("GOT OUT", f.extracted ?? 0)}${cell("BOSSES", profile.bosses.length)}${cell("GOLDEN RATS", f.goldRats ?? 0)}${cell("FAVOURITE", fav && fav[1] ? CLASSES[fav[0]].title : "-")}</div>`;
 }
+function runHistory() {
+  const h = profile.history ?? [];
+  if (!h.length) return "";
+  const by = (k?: string) => { if (!k) return ""; const d = ENEMIES[k as keyof typeof ENEMIES]; return d ? d.name : SRC_NAME[k] ?? k; };
+  const how = (e: RunEntry) => e.how === "extracted" ? `<b class="ok">Got out</b>` : e.how === "abandoned" ? "Left" : `Caught${e.by ? ` by ${esc(by(e.by))}` : ""}`;
+  return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Stray</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
+}
 function openTrophies() {
   const f = feats(profile), have = ACHIEVEMENTS.filter((a) => f.got[a.id]).length;
   const groups = [...new Set(ACHIEVEMENTS.map((a) => a.group))];
   overlay(`<div class="trophies" style="max-width:860px"><div class="eyebrow">ACHIEVEMENTS · ${have} / ${ACHIEVEMENTS.length}</div><h2>Trophy wall</h2>
     <div class="tro-bar"><i style="width:${Math.round((have / ACHIEVEMENTS.length) * 100)}%"></i></div>
-    ${lifetimeStats()}
+    ${lifetimeStats()}${runHistory()}
     ${groups.map((g) => `<h3>${esc(g)}</h3><div class="tro-grid">${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
       const got = !!f.got[a.id], n = Math.min(a.need, a.have(profile, f));
       return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><b>${got ? "🏆" : "🔒"} ${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div>`;
@@ -720,12 +812,14 @@ function openTrophies() {
 }
 
 function toast(text: string, big = false) {
+  // Two lines at most and never the same one twice: the fight behind them matters more.
+  if (Array.from($("toasts").children).some((c) => c.textContent === text)) return;
   const el = document.createElement("div");
   el.className = `toast${big ? " big" : ""}`;
   el.textContent = text;
   $("toasts").appendChild(el);
   setTimeout(() => el.remove(), 2600);
-  while ($("toasts").children.length > 4) $("toasts").firstElementChild!.remove();
+  while ($("toasts").children.length > 2) $("toasts").firstElementChild!.remove();
 }
 // New street types arrive as a small card on the left edge (owner 27.10.: big yellow lines over the fight were noise).
 function foeCard(kind: keyof typeof ENEMIES) {
@@ -804,7 +898,12 @@ function updateHud(now: number) {
   $("wave").textContent = `WAVE ${run.wave + 1}`;
   $("time").textContent = clock(run.time);
   $("wave-left").textContent = run.exfil ? `VAN LEAVES IN ${Math.max(0, Math.ceil(run.exfil.left))}s` : (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
-  $("district").textContent = run.districtName();
+  if (run.dive) {
+    const d = run.dive;
+    $("wave").textContent = `FLOOR ${d.floor + 1}`;
+    $("wave-left").textContent = d.state === "fight" ? (d.cur.kind === "boss" ? "boss hall" : `${d.left} left`) : d.shaft ? "the way down is open" : "choose a door";
+  }
+  $("district").textContent = run.dive ? `${run.districtName()} · ${run.dive.cur.kind === "camp" ? "CAMP" : `ROOM ${run.dive.cur.row} / ${ROOMS_PER_FLOOR}`}` : run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
   $("xp-text").textContent = run.level >= run.stats.levelCap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
@@ -821,6 +920,7 @@ function updateHud(now: number) {
   const boss = run.boss && !run.boss.dead ? run.boss : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) { $("boss-name").textContent = boss.def.name.toUpperCase(); $("boss-title").textContent = boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  $("objectives").classList.toggle("hidden", !!run.dive);
   const obj = run.objectives;
   // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
   // on the map, a question mark while it is still hidden somewhere in the city.
@@ -839,6 +939,7 @@ function updateHud(now: number) {
 function drawMinimap() {
   if (!run || !minimapBase) return;
   const c = $<HTMLCanvasElement>("minimap").getContext("2d")!;
+  if (run.dive) { drawFloorPlan(c, run.dive, run, performance.now() / 1000); return; }
   // A radar around the player, zoomed in so streets read; the fog is a dark hatch, not a grid of question marks.
   const ZOOM = 2.4, worldW = MAP_W * TILE, view = worldW / ZOOM, s = 160 / view;
   const vx = Math.max(0, Math.min(worldW - view, run.px - view / 2)), vy = Math.max(0, Math.min(MAP_H * TILE - view, run.py - view / 2));
@@ -883,6 +984,30 @@ function drawMinimap() {
   c.fillStyle = "#000"; c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, -5); c.lineTo(-2, 0); c.lineTo(-5, 5); c.closePath(); c.fill();
   c.fillStyle = "#ffffff"; c.beginPath(); c.moveTo(5.5, 0); c.lineTo(-3.5, -3.5); c.lineTo(-1, 0); c.lineTo(-3.5, 3.5); c.closePath(); c.fill();
   c.restore();
+}
+
+const ROOM_HINT: Partial<Record<Room["kind"], string>> = {
+  flood: "THE CHANNEL FLOODS · STEP ON A VALVE TO FLOOD IT YOURSELF", nest: "BREAK THE NESTS OR IT NEVER ENDS", elite: "FEW OF THEM, ALL OF THEM HARD", vault: "THAT CHEST IS ALL YOURS",
+};
+// The floor as a plan: rooms as tiles from the camp down to the boss, the way taken in gold, the doors open now blinking.
+function drawFloorPlan(c: CanvasRenderingContext2D, d: Dive, r: Run, t: number) {
+  c.imageSmoothingEnabled = false; c.fillStyle = "#0a0814"; c.fillRect(0, 0, 160, 160);
+  const at = (q: Room) => [16 + q.col * 32, 15 + q.row * 26] as const;
+  const open = new Set(d.gates.filter((g) => g.exit && g.open && g.from === d.cur.id).map((g) => g.to)), blink = Math.sin(t * 6) > -0.2;
+  for (const q of d.rooms) for (const n of q.next) {
+    const [x0, y0] = at(q), [x1, y1] = at(d.rooms[n]), walked = d.path.includes(q.id) && d.path.includes(n), next = q === d.cur && open.has(n);
+    c.strokeStyle = walked ? "#ffd25c" : next ? (blink ? "#ffffff" : "#8a86a0") : "#3a3650"; c.lineWidth = walked || next ? 2 : 1; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  }
+  for (const q of d.rooms) {
+    const [x, y] = at(q), here = q === d.cur, been = d.cleared.has(q.id) || q.id === 0, far = q.row > d.cur.row, live = here || been || far, s = q.kind === "boss" ? 12 : 9;
+    c.globalAlpha = live ? 1 : 0.35;
+    c.fillStyle = here ? "#ffffff" : open.has(q.id) && blink ? "#fff4c0" : been ? "#ffd25c" : q.kind === "boss" ? "#ff3a5a" : "#5a5672"; c.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2);
+    c.fillStyle = been && !here ? "#4a3a18" : "#15121f"; c.fillRect(x - s, y - s, s * 2, s * 2);
+    const img = signIcon(q); if (img) { const k = Math.min(1, 15 / Math.max(img.width, img.height)); c.drawImage(img, Math.round(x - img.width * k / 2), Math.round(y - img.height * k / 2), Math.round(img.width * k), Math.round(img.height * k)); }
+    c.globalAlpha = 1;
+    if (here) { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = "#ffffff"; c.lineWidth = 1.5; c.strokeRect(x - s - 2 - k * 7, y - s - 2 - k * 7, (s + 2 + k * 7) * 2, (s + 2 + k * 7) * 2); c.globalAlpha = 1; }
+  }
+  void r;
 }
 
 // ---------------------------------------------------------------- overlays
@@ -983,7 +1108,7 @@ function openArcana() {
     return epicCardHtml({ attr: `data-arcana="${i}"`, accent: a.color, rarity: "epic", ic: a.icon, scene: "volt", title: a.name, tag: `ARCANA ${a.numeral}`, gem: a.numeral, delay: i * 130,
       body: `<p class="gain">${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p>` });
   }).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">WAVE ${run.wave + 1} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.dive ? `FLOOR ${run.dive.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
   tiltCards();
@@ -1005,7 +1130,7 @@ function openPause() {
   run.phase = "paused";
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>WAVE</small><b>${run.wave + 1}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.dive ? "ROOM" : "WAVE"}</small><b>${run.wave + 1}</b></div></div>
     ${buildPanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
@@ -1052,15 +1177,16 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<div style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>WAVE</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.dive ? "ROOM" : "WAVE"}</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
-    ${died ? caughtBy(r) : ""}${damageMeter(r)}
+    ${credReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}
+    ${freshFeats.length ? `<div class="unlocked-banner skill">🏆 ${freshFeats.map((f) => esc(f.name.toUpperCase())).join(" · ")}</div>` : ""}
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to the Undercity</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. Extraction vans arrive after every fifth wave.`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.dive ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -1085,7 +1211,7 @@ function buildPanel(r: Run) {
     return `<div class="bp-skill${s.evo ? " evo" : ""}" style="--el:${EL_COL(d.element)}"><img src="${icon(d.icon)}" alt=""/><div><b>${esc(s.evo ? d.evo.name : d.name)}</b><small>${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · ${state}</small><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span></div><em>${share}%</em></div>`;
   }).join("");
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
-  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}</div>`;
+  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
@@ -1208,11 +1334,13 @@ function openSettings(back?: () => void) {
     <div class="set-row"><b>Screen shake</b><div class="vols"><label>${Math.round(settings.shake * 100)}% <input type="range" id="set-shake" min="0" max="1" step="0.1" value="${settings.shake}"/></label></div></div>
     <div class="set-row"><b>Damage numbers</b><div class="set-opts">${opt("num-all", "All hits", settings.numbers === "all")}${opt("num-crits", "Crits only", settings.numbers === "crits")}${opt("num-off", "Off", settings.numbers === "off")}</div></div>
     <div class="set-row"><b>Screen flashes</b><div class="set-opts">${opt("flash-full", "Full", !settings.calmFlash)}${opt("flash-calm", "Soft", settings.calmFlash)}</div></div>
+    <div class="set-row"><b>Light</b><div class="set-opts">${opt("light-full", "Full: shadows, glow", settings.light === "full")}${opt("light-simple", "Simple", settings.light === "simple")}</div></div>
     <div class="set-row"><b>Shield marks</b><div class="set-opts">${opt("marks-on", "Shapes + colour", settings.marks)}${opt("marks-off", "Colour only", !settings.marks)}</div></div>
     <div class="set-row"><b>Tips</b><div class="set-opts">${opt("tips-on", "On", settings.tips)}${opt("tips-off", "Off", !settings.tips)}<button class="btn" data-set="tips-reset">Show all again</button></div></div>
     <div class="set-row"><b>Pad rumble</b><div class="set-opts">${opt("rumble-on", "On", settings.rumble)}${opt("rumble-off", "Off", !settings.rumble)}</div></div>
     <div class="set-row"><b>Save data</b><div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div></div>
     <div class="set-row"><b>Keys</b><div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div></div>
+    <div class="set-row"><b>Interface size</b><div class="set-opts">${[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v)).join("")}</div></div>
     <div class="set-row"><b>Display</b><div class="set-opts"><button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button></div></div>
     <p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>
     <div class="modal-actions"><button class="btn primary" id="set-done">Done</button></div></div>`, "settings");
@@ -1227,7 +1355,9 @@ function openSettings(back?: () => void) {
     else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
     else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
     else if (k === "tips-on" || k === "tips-off") settings.tips = k === "tips-on";
+    else if (k === "light-full" || k === "light-simple") settings.light = k === "light-full" ? "full" : "simple";
     else if (k === "marks-on" || k === "marks-off") settings.marks = k === "marks-on";
+    else if (k.startsWith("ui-")) { settings.ui = +k.slice(3); applyUi(); }
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
     else if (k === "export") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportProfile()], { type: "application/json" })); a.download = `night-shift-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
@@ -1347,6 +1477,11 @@ addEventListener("keydown", (e) => {
   else if (k === "e" && scene === "hub" && !overlayMode && hub?.nearNpc) hub.talk();
 });
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
+// Menus answer: a soft tick on what you point at, a click on what you press.
+const BTN = "button:not(:disabled), a[href], select, input[type=range]";
+document.addEventListener("pointerover", (e) => { const b = (e.target as Element).closest?.(BTN); if (b && !b.contains(e.relatedTarget as Node | null)) sound.play("tick"); });
+document.addEventListener("focusin", () => { if (input.pad.active) sound.play("tick"); });
+document.addEventListener("click", (e) => { if ((e.target as Element).closest?.(BTN)) sound.play("click"); }, true);
 addEventListener("pagehide", () => saveSuspend());
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveSuspend(); });
 // A pad that drops out mid-run (battery, cable) pauses the game, as consoles do.
@@ -1360,7 +1495,7 @@ function replayCheck() {
   const rep = Run.replay(run.classId, run.startGear, run.seed, run.heat, live.log, {
     openShrine: (r) => { shrineChoices = rollBlessings(r); },
     pickShrine: (r, i) => { const o = nearShrine(r); if (o && shrineChoices[i]) useShrine(r, o, shrineChoices[i], i); },
-  }, run.locked, run.orders).result("in_progress");
+  }, run.locked, run.orders, run.stage, run.talents).result("in_progress");
   const keys = ["wave", "kills", "score", "level", "ticks"] as const;
   return { live: Object.fromEntries(keys.map((k) => [k, live[k]])), replay: Object.fromEntries(keys.map((k) => [k, rep[k]])), match: keys.every((k) => live[k] === rep[k]) && Math.abs(live.time - rep.time) < 1e-6 };
 }
@@ -1482,9 +1617,13 @@ function frame(now: number) {
     updateHud(now);
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;
+    // The song steps back while the fight stands still, and thins out when health runs low.
+    const ph = run.phase;
+    sound.mood = ph === "paused" || ph === "levelup" || ph === "arcana" ? 0.22 : ph === "dead" ? 0 : run.hp < run.stats.maxHp * 0.25 ? 0.4 : run.dive && run.dive.state !== "fight" ? 0.5 : 1;
+    sound.ambience(run.stage, run.sky);
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
-    sound.stopMusic(); // the run's song ends when you leave the night
+    sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
     if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
     hub.draw(renderer, dt);
     drawHubMap(now);
@@ -1511,6 +1650,7 @@ function frame(now: number) {
 }
 
 (async () => {
+  applyUi();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
   await loadStreet();
   renderPicks();
@@ -1521,5 +1661,5 @@ function frame(now: number) {
   if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter };
 })();

@@ -491,7 +491,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   bunny: { id: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
   devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you (up to 2 HP/s), fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
   frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
-  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 110, speed: 1, perk: "+20% XP, level cap 55", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 110, speed: 1, perk: "+20% XP, level cap 75", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
   dog: { id: "dog", title: "Good Boy", style: "Companion · Pack", start: "fetch", hp: 105, speed: 1.08, perk: "Best friend: a loyal hound fights beside you all night", drawback: "-10% damage", mods: { damage: -0.1 } },
   human: { id: "human", title: "Alley Shade", style: "Assassin · Marks", start: "knives", hp: 80, speed: 1.12, perk: "Backstab: +15% crit chance, crits deal x2.5", drawback: "-20 max health", mods: { crit: 0.15 } },
   dragon: { id: "dragon", title: "Wyrm", style: "Breath · Elementalist", start: "breath", hp: 115, speed: 1, perk: "Hoard: +25% caps from pickups, +10% luck", drawback: "Short breath range early on", mods: { luck: 0.1 } },
@@ -503,7 +503,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 // ---------------------------------------------------------------- enemies
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
-  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger"
+  | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "nest"
   | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "lookout" | "mortar" | "radio" | "stash";
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
@@ -542,6 +542,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   wisp: { kind: "wisp", name: "Neon Wisp", hp: 40, speed: 48, damage: 8, radius: 7, xp: 3, flying: true, mass: 0.8, from: 16, weight: 1, blurb: "Splits in two when popped." },
   ghostcat: { kind: "ghostcat", name: "Ghost Cat", hp: 80, speed: 56, damage: 14, radius: 8, xp: 8, phasing: true, mass: 1.5, from: 17, weight: 0.6, blurb: "Walks through walls. Hard to see." },
   mimic: { kind: "mimic", name: "Bin Mimic", hp: 150, speed: 80, damage: 20, radius: 9, xp: 12, mass: 4, from: 18, weight: 0.3, blurb: "That trash can has teeth." },
+  // Only in The Depths (DEEP_ONLY below).
+  sludge: { kind: "sludge", name: "Sludge", hp: 55, speed: 30, damage: 9, radius: 9, xp: 4, mass: 3, from: 4, weight: 1.6, blurb: "Leaves slime behind and splits in two." },
+  lamprey: { kind: "lamprey", name: "Drain Lamprey", hp: 70, speed: 46, damage: 15, radius: 8, xp: 6, mass: 3, from: 6, weight: 1, blurb: "Marks a line, shoots down it all teeth, then lies there gasping. That is your moment." },
+  nest: { kind: "nest", name: "Brood Nest", hp: 240, speed: 0, damage: 0, radius: 12, xp: 14, structure: true, mass: 999, blurb: "Keeps hatching vermin until you break it." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
   ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 1000, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
   dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, Night Shift", hp: 2200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
@@ -576,17 +580,24 @@ export const NIGHT_EVENTS: NightEvent[] = [
 ];
 const HAUNTED: EnemyKind[] = ["wisp", "ghostcat", "moth", "possum", "crow"];
 export const WAVE_SECONDS = 60;
-export function waveDef(w: number): WaveDef {
+// The Depths (owner 21.12.): birds and drones stay up in the open air; the sewer crowd turns up more often.
+// The wave curve (rate, cap, elites, bosses) is the city's own.
+const SKY_ONLY = new Set<string>(["pigeon", "seagull", "bomber", "crow", "drone", "spotlight", "skater"]);
+const DEEP_ONLY = new Set<string>(["sludge", "lamprey"]);
+const SEWER_KIN = new Set<string>(["rat", "roach", "plaguerat", "gator", "moth", "wisp", "ghostcat", "possum", "mimic"]);
+export function waveDef(w: number, stage: "city" | "depths" = "city"): WaveDef {
   const pool: [EnemyKind, number][] = [];
   const fresh: EnemyKind[] = [];
   for (const def of Object.values(ENEMIES)) {
     if (def.from === undefined || def.from > w) continue;
+    if (stage === "depths" ? SKY_ONLY.has(def.kind) : DEEP_ONLY.has(def.kind)) continue;
     const age = w - def.from;
     if (age === 0) fresh.push(def.kind);
     // New arrivals are featured, early fodder slowly thins out.
     let weight = def.weight ?? 1;
     if (age < 2) weight *= 1.8;
     if ((def.kind === "rat" || def.kind === "pigeon") && w > 6) weight *= Math.max(0.35, 1 - (w - 6) * 0.06);
+    if (stage === "depths" && SEWER_KIN.has(def.kind)) weight *= 1.6;
     pool.push([def.kind, weight]);
   }
   const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;

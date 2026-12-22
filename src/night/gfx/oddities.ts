@@ -78,6 +78,59 @@ const ODD: Record<string, Odd> = {
       g.stamp(-3, y - 21 - open * 6, ["o..o"], { o: { em: atk > 0 ? "#ff3a3a" : "#ffd23a" } });
     },
   },
+  // Sludge: a heap of living sewer slime with two mismatched eyes and things it has swallowed; it rears up to slap.
+  sludge: {
+    w: 40, h: 34, ay: 30, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { goo: g.mat(ramp("#6fae3a", "#0c2214", "#f0ffa0", 0.84, 0.7), 5), deep: g.mat(ramp("#3f7a34", "#081a12", "#c8f080", 0.8, 0.5), 3), bone: g.mat(ramp("#d8d0b0")), tin: g.mat(ramp("#8a90a0", "#141828", "#ffffff", 0.8, 0.6), 4) };
+      shadow(g, 11);
+      const s = [0, 1, 2, 1][f % 4], up = atk > 0 ? [3, 6, 2][Math.min(2, atk - 1)] : 0, w = 11 + s - up * 0.4, h = 9 - s * 0.7 + up;
+      g.begin(1); g.blob(0, -2, w + 2.5, 2.6, M.deep); g.blob(-w * 0.8, -1.5, 3, 1.6, M.goo); g.blob(w * 0.9, -1.5, 3.4, 1.7, M.goo);
+      g.begin(2); g.blob(0, -h * 0.55, w * 0.9, h * 0.62, M.goo);
+      g.begin(3); g.blob(1 + s * 0.4, -h - 1, w * 0.55, h * 0.42, M.goo);
+      g.begin(3.4); g.limb(-6, -h * 0.5, -3, -h * 0.5 - 2, 0.8, 0.8, M.bone); g.blob(5, -h * 0.35, 1.8, 1.5, M.tin);
+      for (const [x, y] of [[-7, -5], [7, -7], [3, -3], [-2, -h - 3]]) if ((f + x) % 3) g.px(x, y, { em: "#eaffb0" });
+      const ey = -h - 1.5, hot = atk > 0;
+      g.begin(5); g.blob(-1.5, ey, 2.4, 2.4, M.bone); g.blob(4.5, ey + 1, 1.8, 1.8, M.bone);
+      g.px(-1, ey, { em: hot ? "#ff3a3a" : "#14101c" }); g.px(0, ey, { em: hot ? "#ff3a3a" : "#14101c" }); g.px(5, ey + 1, { em: hot ? "#ff3a3a" : "#14101c" });
+      g.begin(5.5); for (let k = -3; k <= 4; k++) g.px(k + 1, -h + 3 + (hot ? 1 : 0), { tone: -0.6 });
+      g.lights.push({ x: 0, y: -h * 0.6, z: 9, c: "#b8ff5a", p: 0.35, r: 16 });
+    },
+  },
+  // Drain Lamprey: a fat ribbed eel with a round mouth full of rings of teeth; it coils, then goes off like a cork.
+  lamprey: {
+    w: 60, h: 30, ay: 25, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { skin: g.mat(ramp("#3f7f8c", "#06141e", "#c8fff4", 0.84, 0.62), 5), belly: g.mat(ramp("#b8a890", "#20181c")), gum: g.mat(ramp("#d8486a", "#300818", "#ffd0d8", 0.8, 0.5), 3), tooth: g.mat(ramp("#f0e8d0")), fin: g.mat(ramp("#7ad8c8", "#0a2a2a", "#e8fff8", 0.7, 0.5)) };
+      const flat = atk === 2 || atk === 3, coil = atk === 1 ? 3 : 0;
+      shadow(g, 13);
+      g.begin(1);
+      let lx = 0, ly = 0;
+      for (let k = 0; k <= 15; k++) { const x = -21 + k * 2.2 + coil * (1 - k / 15) * 3, y = -5 + (flat ? 0 : Math.sin(k * 0.62 - f * 1.57) * (2.2 + coil * 0.7)), r = 1 + Math.min(1, k / 7) * 3.2; if (k) { g.begin(1 + k * 0.12); g.limb(lx, ly, x, y, r * 0.95, r, M.skin); g.limb(lx, ly + r * 0.55, x, y + r * 0.55, r * 0.35, r * 0.35, M.belly, 0.5); if (k % 2) g.line(x, y - r, x, y + r * 0.4, { tone: -0.22 }); if (k > 3 && k < 12) g.line(x, y - r, x - 1.6, y - r - 2.4, { make: true, mat: M.fin }); } lx = x; ly = y; }
+      const hx = lx + 2, hy = ly - (atk === 1 ? 1 : 0), open = atk > 0 ? 5.4 : 4.1;
+      g.begin(5); g.blob(hx, hy, open, open + 0.4, M.gum);
+      g.begin(5.6); g.blob(hx + 0.8, hy, open * 0.46, open * 0.5, M.gum, 0, 0.2); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) g.px(hx + 1 + i, hy + j, { em: "#1a0410" });
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + (atk ? f * 0.4 : 0); g.px(hx + Math.cos(a) * open * 0.72, hy + Math.sin(a) * open * 0.76, { make: true, em: "#fff8e0" }); }
+      g.begin(4.6); g.stamp(Math.round(hx - 5), Math.round(hy - 4), ["oY"], { o: { em: "#08121a" }, Y: { em: atk > 0 ? "#ff5a3a" : "#eaff7a" } });
+      if (flat) for (let k = 0; k < 9; k++) air(g, -24 + k * 3, -1 - (k % 3) * 3, "#9af0e8");
+    },
+  },
+  // Brood Nest: an egg sac of slime and rubbish glued to the floor; it swells, glows and hatches.
+  nest: {
+    w: 52, h: 50, ay: 44, walk: 4,
+    paint: (g, f, atk) => {
+      const M = { sac: g.mat(ramp("#a8744a", "#200c14", "#ffe0a0", 0.84, 0.6), 4), egg: g.mat(ramp("#d8c06a", "#3a1c10", "#fffbd0", 0.75, 0.6), 5), root: g.mat(ramp("#5a4438", "#120a10", "#d8b890", 0.8, 0.45)), slime: g.mat(ramp("#7ac04a", "#0c2214", "#f0ffb0", 0.8, 0.6), 5) };
+      shadow(g, 17);
+      const p = [0, 0.6, 1.2, 0.6][f % 4] + atk * 0.6;
+      g.begin(0.6); for (const [x, y] of [[-20, -1], [20, -1], [-16, 2], [15, 3], [0, 4]]) g.limb(x * 0.4, -5, x, y, 2.6, 1, M.root);
+      g.begin(1); g.blob(0, -7, 15 + p, 9, M.root);
+      g.begin(2); g.blob(0, -14, 13 + p, 12 + p, M.sac);
+      g.begin(3); for (const [x, y, r] of [[-7, -12, 4], [5, -9, 4.4], [0, -19, 4.6], [9, -17, 3.4], [-8, -21, 3]] as const) { g.begin(3 + r * 0.1); g.blob(x, y, r + p * 0.3, r + 0.6 + p * 0.4, M.egg); g.px(x, y + 1, { em: "#ffb84a" }); g.px(x + 1, y + 1, { em: atk ? "#ff5a3a" : "#7a2a1a" }); }
+      g.begin(4); for (const x of [-11, -3, 8, 12]) g.limb(x, -24 + Math.abs(x) * 0.6, x + 0.5, -15 + ((f + x) % 3), 1.2, 0.7, M.slime);
+      g.begin(4.4); g.blob(0, -27 - p, 5 + p, 2.6, M.sac); g.blob(0, -28 - p, 3 + p, 1.4, M.slime, 0, 0.3);
+      g.lights.push({ x: 0, y: -15, z: 12, c: "#ffc05a", p: 0.45 + p * 0.25, r: 24 });
+    },
+  },
   // Sewer Gator: long and low, a ridged back, a heavy tail; it sinks, then bursts up jaws wide.
   gator: {
     w: 60, h: 28, ay: 25, walk: 4,

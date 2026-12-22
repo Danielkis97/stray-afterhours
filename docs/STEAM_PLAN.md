@@ -23,16 +23,54 @@ Strong already: 12 playable Strays with their own signatures, 13 element skills 
 |---|---|---|
 | 1 | Controller support: play, town and every menu by pad, pad glyphs in the hints | **done 21.12.** (`core/pad.ts`) |
 | 2 | Settings: sound, screen shake, damage numbers, soft flashes, rumble, full screen | **done 21.12.** (`core/settings.ts`) |
+| 2c | Interface size 90-130% for menus, HUD and town (Steam Deck, big screens) | **done 21.12.** |
 | 2b | Key rebinding for every action (Escape stays fixed); key hints follow the bindings | **done 21.12.** (`core/keys.ts`) |
 | 3 | Achievements with a trophy wall and toasts (48) | **done 21.12.** (`data/achievements.ts`) |
 | 3b | Meta progression | already there: gear with workshop upgrades, the Stray unlock chain, skill unlocks in the codex, contracts. A separate stat shop would add a second power currency, which the research warns about; not built |
 | 3c | Bestiary: every enemy, boss and landmark; met ones with picture, kills and story, unmet ones as a silhouette with their wave | **done 21.12.** (Codex ▶ Bestiary) |
 | 3d | Save & quit: a run is saved every 30 s, on Save & quit and when the page closes; continuing replays its input log to the same moment (tested exact). Pausing when the pad disconnects | **done 21.12.** (`saveSuspend` / `resumeRun` in main.ts, `Run.replaySteps`) |
+| 3e | Run history: the last 20 nights with Stray, wave, time, kills, score and what caught you; new achievements on the end screen | **done 21.12.** |
 | 4 | First-run guidance: a tip the first time each system shows up (moving, shields, keys, van, boss, Golden Rat, ultimate) | **done 21.12.** (`coachStep` in main.ts) |
 | 5 | Colour-blind safety: every element shield shows its own pixel shape (flame, snowflake, bolt, drop, coin) | **done 21.12.** (`elementMark` in render.ts) |
-| 6 | Run variety: more stages with their own enemies and boss (Rooftops, Sewers, Subway are planned in ROADMAP) | proposal, needs the owner |
+| 6 | Run variety: The Depths as a mode of its own | **done 22.12.**; more places are proposals |
 | 7 | Night Orders: one seeded run per week, the same two arcana from the start, no gear, 1x heat, a weekly best; a shared leaderboard once there is a server | **done 21.12.** (`data/orders.ts`), leaderboard later |
 | 8 | Save safety: daily backup, fallback when a save cannot be read, export and import in the settings | **done 21.12.** (game/loot.ts) |
+| 10 | Real light with shadows, ambience, Street Cred, walled-off cells | **done 22.12.** (sections below) |
 | 9 | Desktop build (Electron or Tauri) with window modes, only if a store release is wanted | owner decision |
 
 Rules that stay: nothing copies another game's modes or names; numbers are not rebalanced without the owner; the simulation stays deterministic (settings change only the picture).
+
+## The Depths (its own mode, rebuilt 22.12.)
+
+Behind the left gate in town. Not a wave run: a dive goes room by room (`world/depths.ts`, `game/dive.ts`).
+
+- **Shape:** floors of twelve rooms in six rows; every door shows its reward and its danger, doors not taken stay shut.
+  A boss hall ends each floor (bosses take the health of their slot, so the city's curve stays). Under it waits a camp:
+  the lift brings the loot home, a stall sells soup, rerolls and a chest, the shaft goes on down.
+- **Rooms:** Ambush, The Den (elites), Overflow (flood water), Nests, The Vault (a trapped chest).
+  Red valves let the player flood a channel. Own enemies: Sludge, Lamprey, Nest.
+- **Walled-off cells:** cracked side walls that a dash or blast brings down; at least one per floor, holding a stash,
+  pearls or a spring.
+- **Own records:** deepest room, trophies, Sewer Pearls for the Workshop's Reforge tab. City records and contracts are
+  untouched by it.
+- The right gate (The Pit) stays sealed.
+
+## Street Cred (22.12.)
+
+Each Stray levels on its own (`data/mastery.ts`, cap 10): waves, kills and bosses pay cred, win or lose. Five slots ask
+for one of two talents (start, dash, cards, fight, finale), free to swap before any run. No new currency. Night Orders are
+played without talents. Talents are part of a run's record, so replays and saved nights stay exact.
+
+## Light and sound (22.12.)
+
+- `gfx/gpu.ts`: WebGL2 light. Walls throw soft shadows through a distance field, figures and posts throw short ones,
+  stone has relief, bright things bloom, shockwaves bend the picture. Setting: Light, full or simple. Without WebGL2, with
+  a software renderer or after a lost context the plain light takes over (tests run that way; `?gpu` forces the full one).
+- `core/audio.ts`: city hum, rain and dripping tunnels under the effects slider; the song steps back in menus, in cleared
+  rooms and at low health; menus tick and click.
+
+## Checklist, next
+
+- Blender pictures for Sludge, Lamprey and Nest, only if clearly better; judge the Landlord render the same way.
+- The Pit: owner's decision.
+- Desktop build for a store: owner's decision (needs a version without wallet, NFT and token).

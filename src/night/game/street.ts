@@ -16,7 +16,6 @@ import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Affix, Enemy } from "./types";
-import { skyOf } from "../gfx/weather";
 import { ENEMIES, type EnemyKind } from "../data/content";
 
 export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" | "blackout" | "bounty" | "fight" | "dealer" | "boom";
@@ -151,10 +150,10 @@ export class StreetLife {
 
   private told = false;
   step(run: Run, dt: number) {
-    if (!this.told && run.time > 2.5) { this.told = true; const sky = skyOf(run.seed); run.onEvent("toast", sky === "rain" ? "RAIN TONIGHT · VOLT HITS 25% HARDER" : sky === "mist" ? "MIST TONIGHT · +5% CRIT, THEY CAN'T SEE YOU COMING" : "CLEAR SKY TONIGHT · +10% XP"); }
+    if (!this.told && run.time > 2.5) { this.told = true; const sky = run.sky; run.onEvent("toast", run.dive ? "MIST IN THE TUNNELS · +5% CRIT" : sky === "rain" ? "RAIN TONIGHT · VOLT HITS 25% HARDER" : sky === "mist" ? "MIST TONIGHT · +5% CRIT, THEY CAN'T SEE YOU COMING" : "CLEAR SKY TONIGHT · +10% XP"); }
     if (this.blackout > 0) this.blackout -= dt;
     // The next happening: never while a boss holds you in its ring.
-    if (run.time >= this.nextT) {
+    if (!run.dive && run.time >= this.nextT) {
       this.nextT = run.time + 28 + this.rng.range(0, 24);
       if (!run.arena && this.list.filter((h) => h.kind !== "atm").length < 3) {
         const order = this.rng.shuffle<StreetKind>(["drop", "drop", "drop", "surge", "surge", "geyser", "geyser", "truck", "truck", "atm", "atm", "gas", "gas", "blackout", "bounty", "bounty", "fight", "fight", "dealer", "dealer"]);

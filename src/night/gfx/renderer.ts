@@ -1,4 +1,6 @@
 import { CHUNK, chunkJob, type ChunkArt } from "./city";
+import { settings } from "../core/settings";
+import { Gpu, type GpuLight, type Occluder, type Shock } from "./gpu";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
@@ -23,6 +25,14 @@ export class Renderer {
   private chunks = new Map<number, ChunkArt>();
   private glowCache = new Map<string, HTMLCanvasElement>();
   map: CityMap | null = null;
+  /** Light and finish on the graphics card (gfx/gpu); without it the plain multiply light below does the job. */
+  private gpu = new Gpu(new URLSearchParams(location.search).has("gpu"));
+  get full() { return this.gpu.ok && settings.light === "full"; }
+  /** Feet of what stands around, for this frame's shadows; shockwaves that bend the picture (screen pixels). */
+  occluders: Occluder[] = [];
+  shocks: Shock[] = [];
+  lift = 1; // the town is a safe place: a brighter night than the streets
+  low = false; // slow device: no shadows from people and things, no bloom
 
   constructor(display: HTMLCanvasElement) {
     this.display = display;
@@ -56,6 +66,7 @@ export class Renderer {
   }
   setMap(map: CityMap) {
     this.map = map;
+    this.gpu.setMap(map);
     this.chunks.clear();
     this.job = null;
   }
@@ -151,8 +162,21 @@ export class Renderer {
     }
     return g;
   }
+  /** Some tiles changed (a wall came down): only the pieces of ground around them are painted anew. */
+  refresh(tx: number, ty: number, w: number, h: number) {
+    if (!this.map) return;
+    this.gpu.setMap(this.map); this.job = null;
+    for (let cy = Math.floor((ty - 2) / CHUNK); cy <= Math.floor((ty + h + 2) / CHUNK); cy++) for (let cx = Math.floor((tx - 2) / CHUNK); cx <= Math.floor((tx + w + 2) / CHUNK); cx++) this.chunks.delete(cy * 1000 + cx);
+  }
+  /** Call when the ground is painted and before anything stands on it. */
+  under() { if (this.full) this.gpu.under(this.buf); }
   // Multiply darkness over the frame, punched open by coloured lights.
-  lighting(ambient: string, lights: { x: number; y: number; r: number; color: string; a?: number }[]) {
+  lighting(ambient: string, lights: GpuLight[]) {
+    if (this.full) {
+      const deep = this.map?.stage === "depths";
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: deep ? 0.12 : 0.6, air: deep ? 0.055 : 0.03, shadows: !this.low, lift: this.lift });
+      return;
+    }
     const l = this.lctx;
     l.globalCompositeOperation = "source-over";
     l.fillStyle = ambient;
@@ -193,6 +217,7 @@ export class Renderer {
     c.fillRect(0, 0, this.w, this.h);
   }
   present() {
+    if (this.full) { this.gpu.present(this.dctx, this.buf, this.scale, this.shocks, this.low ? 0 : 0.55); return; }
     this.dctx.drawImage(this.buf, 0, 0, this.w * this.scale, this.h * this.scale);
   }
 }

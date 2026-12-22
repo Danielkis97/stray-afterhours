@@ -130,6 +130,9 @@ const stoneAt = (t: Float32Array, wx: number, wy: number) => t[(((wy % TILE_PX) 
 // The same, but jumping to another part of the tile from patch to patch, so that the eye finds no repeat.
 const wild = (t: Float32Array, wx: number, wy: number, seed: number, grid = 1) => { const q = Math.floor(vn(wx, wy, 43, seed) * 6); return stoneAt(t, wx + q * 40 * grid, wy + q * 24 * grid); };
 const RUSTY: RGB = C("#6a5a50"), ASH: RGB = C("#46444c");
+const TUNNEL: RGB = C("#4a4c4e"), SLIME: RGB = C("#3e5a36"), MURK: RGB = C("#1e2a26"), SEWAGE: RGB = C("#2a3424"), SCUM: RGB = C("#4a5434");
+const IRON: RGB = C("#5a5e66"), RUST: RGB = C("#6a4232"), TILE_A: RGB = C("#8a8a7a"), TILE_B: RGB = C("#5e6c6a"), GROUT: RGB = C("#2e2e30");
+const BRICK: RGB = C("#5e3c32"), WALLTOP: RGB = C("#141218");
 const FLOWERS = [C("#e8a0c8"), C("#f0e0a0"), C("#a0c8f0"), C("#f08a6a")];
 
 function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 = CHUNK) {
@@ -287,11 +290,81 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               if (S === T.Water && ly >= 13) { k = ly === 13 ? 0.32 : -0.4; }
               break;
             }
+            // ---- The Depths (world/depths.ts)
+            case T.Tunnel: {
+              // Wet concrete walkway slabs, slime in the joints, a gutter lip where it meets the channel.
+              const ax = wx & 15, ay = wy & 15;
+              c = TUNNEL; k = (fbm(wx, wy, seed + 301) - 0.5) * 0.3 + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 303) * 0.16 : (h - 0.5) * 0.06);
+              if (ax === 0 || ay === 0) { k -= 0.26; if (hash2(wx >> 2, wy >> 2, seed + 305) > 0.7) { c = SLIME; k = -0.05; } } else if (ax === 1 || ay === 1) k += 0.07;
+              if (vn(wx, wy, 21, seed + 307) > 0.76) { c = lerp(c, MURK, 0.5); k = -0.06; } // standing water
+              if (vn(wx * 0.4, wy, 6, seed + 309) > 0.86) { c = SLIME; k = -0.12; } // green streaks
+              const nearCh = (t2: number) => t2 === T.Sewage || t2 === T.Grate;
+              if (nearCh(E) && lx > 12) { c = C("#6a6e66"); k = lx === 13 ? 0.3 : lx === 14 ? 0.05 : -0.35; }
+              if (nearCh(Wt) && lx < 3) { c = C("#6a6e66"); k = lx === 2 ? 0.3 : lx === 1 ? 0.05 : -0.35; }
+              if (nearCh(S) && ly > 12) { c = C("#6a6e66"); k = ly === 13 ? 0.32 : ly === 14 ? 0.02 : -0.4; }
+              if (nearCh(N) && ly < 2) k -= 0.3;
+              break;
+            }
+            case T.Sewage: {
+              // Slow brown-green water: streaks along the flow, scum and foam drifting on it.
+              const along = Wt === T.Sewage || E === T.Sewage || Wt === T.Grate || E === T.Grate; // a horizontal channel
+              const u = along ? wx : wy, v = along ? wy : wx;
+              c = SEWAGE; k = (vn(u * 0.3, v * 2, 9, seed + 311) - 0.5) * 0.3 + (vn(wx, wy, 37, seed + 313) - 0.5) * 0.16;
+              if (vn(u * 0.5, v * 1.5, 5, seed + 317) > 0.8) { c = SCUM; k = 0.05; }
+              if (h > 0.996) { c = C("#c8c8a0"); k = 0.1; } // foam
+              if (N !== T.Sewage && N !== T.Grate && ly < 3) k -= 0.45 - ly * 0.1;
+              if (Wt !== T.Sewage && Wt !== T.Grate && lx < 2) k -= 0.35;
+              break;
+            }
+            case T.Grate: {
+              // Iron grating over the channel: bars every 3 px, the sewage dark between them, rust on the frame.
+              const across = N === T.Sewage || S === T.Sewage || N === T.Grate || S === T.Grate ? 0 : 1;
+              const bar = (across ? wy : wx) % 3;
+              if (bar === 0) { c = IRON; k = 0.18 + (fbm(wx, wy, seed + 321) - 0.5) * 0.2; if (vn(wx, wy, 6, seed + 323) > 0.7) { c = RUST; k = 0; } }
+              else if (bar === 1) { c = IRON; k = -0.2; }
+              else { c = SEWAGE; k = -0.4; }
+              if ((across ? lx : ly) === 0 || (across ? lx : ly) === 15) { c = RUST; k = -0.1; }
+              break;
+            }
+            case T.Chamber: {
+              // An old Victorian hall: square glazed tiles, half of them cracked or gone, mortar between.
+              const ax = wx & 7, ay = wy & 7, cell = hash2(wx >> 3, wy >> 3, seed + 331);
+              c = cell > 0.55 ? TILE_A : TILE_B; k = (cell - 0.5) * 0.12 + (fbm(wx, wy, seed + 333) - 0.5) * 0.22;
+              if (ax === 0 || ay === 0) { c = GROUT; k = -0.1; } else if (ax === 1 || ay === 1) k += 0.1;
+              if (cell > 0.93) { c = GROUT; k = -0.25 + (h - 0.5) * 0.1; } // a missing tile
+              if (Math.abs(vn(wx, wy, 13, seed + 337) - 0.5) < 0.012) k -= 0.3; // a crack across
+              if (vn(wx, wy, 25, seed + 339) > 0.78) { c = lerp(c, MURK, 0.55); k = -0.05; } // flood water
+              break;
+            }
+            case T.Rock: {
+              // Brick: a lit wall face where the floor is below, the dark top of the wall mass elsewhere.
+              const row = Math.floor(wy / 4), off = (row & 1) * 4, bx = (wx + off) % 8, by = wy % 4, bh = hash2(Math.floor((wx + off) / 8), row, seed + 341);
+              const face = S !== T.Rock && S !== T.Void;
+              c = face ? lerp(BRICK, bh > 0.5 ? C("#6e4436") : C("#4e3a34"), 0.5) : WALLTOP;
+              k = face ? (bh - 0.5) * 0.2 + (fbm(wx, wy, seed + 343) - 0.5) * 0.2 : (fbm(wx, wy, seed + 345) - 0.5) * 0.18;
+              if (face) {
+                if (GROUND.brick && MORTAR) { // the Blender brick of the house walls, mortar and all
+                  const m = MORTAR[(((wy % TILE_PX) + TILE_PX) % TILE_PX) * TILE_PX + (((wx % TILE_PX) + TILE_PX) % TILE_PX)];
+                  k = stoneAt(GROUND.brick, wx, wy) * 0.36 + (bh - 0.5) * 0.08; if (m) { c = GROUT; k -= 0.08; }
+                } else if (bx === 0 || by === 0) { c = GROUT; k = -0.2; } else if (by === 1) k += 0.1;
+                if (ly > 12) k -= (ly - 12) * 0.12; // the foot of the wall is wet and dark
+                if (vn(wx, wy * 0.5, 7, seed + 347) > 0.8) { c = SLIME; k = -0.08; } // slime running down
+                if (hash2(tx, ty, seed + 349) > 0.9 && ly > 3 && ly < 7) { c = IRON; k = ly === 4 ? 0.25 : -0.1; } // a pipe along the wall
+              } else {
+                // The top of a wall ends in a coping of worn stone, so walls and pillars read as standing up, not as holes.
+                const free = (q: number) => q !== T.Rock && q !== T.Void;
+                const edge = Math.min(free(N) ? ly : 99, free(Wt) ? lx : 99, free(E) ? 15 - lx : 99, free(tAt(tx, ty + 2)) ? 15 - ly : 99);
+                if (edge < 5) { c = lerp(BRICK, C("#7d7a80"), 0.75); k = edge === 0 ? 0.16 : edge === 4 ? -0.34 : (hash2(Math.floor((wx + wy) / 9), 3, seed + 351) - 0.5) * 0.22; }
+                else if ((free(Wt) || free(tAt(tx - 2, ty))) && (free(E) || free(tAt(tx + 2, ty)))) { c = lerp(BRICK, C("#5a5760"), 0.8); k = (hash2(Math.floor(wx / 6), Math.floor(wy / 6), seed + 353) - 0.5) * 0.14 - 0.12; }
+                else if (bx === 0 || by === 0) k -= 0.06;
+              }
+              break;
+            }
             default:
               c = C("#0b0c16"); k = 0;
           }
-          if (N === T.Building && ly < 7) k -= (7 - ly) * 0.065;
-          if (Wt === T.Building && lx < 4) k -= (4 - lx) * 0.06;
+          if ((N === T.Building || (N === T.Rock && t !== T.Rock)) && ly < 7) k -= (7 - ly) * 0.065;
+          if ((Wt === T.Building || Wt === T.Rock) && lx < 4 && t !== T.Rock) k -= (4 - lx) * 0.06;
           if (E === T.Building && lx > 13) k -= (lx - 13) * 0.04;
           data[(j * 16 + ly) * W + i * 16 + lx] = tpack(c, dq(k, wx, wy));
         }
@@ -664,8 +737,8 @@ function paintBuilding(b: Building): Art {
       S.rect(tx - 2, ty - 2, tw + 4, 13, C("#0d0f1a")); S.rect(tx - 1, ty - 1, tw + 2, 11, C("#181c2c")); S.hl(tx - 1, ty - 1, tw + 2, C("#2a3048")); S.shade(tx, ty + 11, tw + 4, 2, -0.35);
       const tp = new Pix(tw, 7); text(tp, b.sign!, 3, 1, "#ffffff");
       for (let j = 0; j < 7; j++) for (let i = 0; i < tw; i++) {
-        if (tp.data[j * tw + i] >>> 24) S.glow(tx + i, ty + 1 + j, lerp(sc, C("#ffffff"), 0.55));
-        else if ((tp.data[j * tw + i + 1] ?? 0) >>> 24 || (tp.data[j * tw + i - 1] ?? 0) >>> 24 || (tp.data[(j + 1) * tw + i] ?? 0) >>> 24 || (tp.data[(j - 1) * tw + i] ?? 0) >>> 24) S.glow(tx + i, ty + 1 + j, tone(sc, -0.25), 0.55);
+        if (tp.data[j * tw + i] >>> 24) S.glow(tx + i, ty + 1 + j, lerp(sc, C("#ffffff"), 0.3));
+        else if ((tp.data[j * tw + i + 1] ?? 0) >>> 24 || (tp.data[j * tw + i - 1] ?? 0) >>> 24 || (tp.data[(j + 1) * tw + i] ?? 0) >>> 24 || (tp.data[(j - 1) * tw + i] ?? 0) >>> 24) S.put(tx + i, ty + 1 + j, tone(sc, -0.72)); // dark halo: the light pass makes the glow, the letters stay readable
       }
     }
   } else if (front.kind === "garage") {
@@ -789,6 +862,7 @@ export function paintMinimap(map: CityMap) {
     [T.Road]: [40, 43, 56], [T.Sidewalk]: [74, 78, 92], [T.Plaza]: [110, 92, 84], [T.Grass]: [44, 76, 56], [T.Path]: [90, 76, 68],
     [T.Water]: [32, 70, 96], [T.Bridge]: [100, 84, 72], [T.Gravel]: [70, 66, 62], [T.Rail]: [90, 80, 74], [T.Building]: [24, 26, 38],
     [T.Alley]: [52, 54, 66], [T.Parking]: [46, 48, 60], [T.Quay]: [80, 86, 100], [T.Yard]: [72, 76, 86], [T.Void]: [10, 11, 18],
+    [T.Tunnel]: [70, 72, 74], [T.Sewage]: [40, 56, 36], [T.Rock]: [20, 18, 24], [T.Grate]: [96, 90, 86], [T.Chamber]: [116, 112, 96],
   };
   for (let i = 0; i < map.tiles.length; i++) {
     const col = colors[map.tiles[i]] ?? [0, 0, 0];

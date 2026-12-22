@@ -1,3 +1,4 @@
+import { CRED_CAPS, TIERS, credFor, credLevel, credOf, type TalentId } from "../data/mastery";
 import { Rng } from "../core/rng";
 import type { OrdersRecord } from "../data/orders";
 import type { Feats } from "../data/achievements";
@@ -87,9 +88,12 @@ export type Profile = {
   perClass?: Partial<Record<Species, ClassRecord>>; // records per playable Stray, for the unlock chain
   feats?: Feats; // achievements and the lifetime counters behind them (data/achievements)
   orders?: OrdersRecord; // this week's Night Orders best (data/orders)
+  history?: RunEntry[]; // the last 20 runs, newest first
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
-export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number };
+// One finished run in the history list (trophy wall).
+export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean };
+export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number; cred?: number; talents?: TalentId[] };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
 export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0, finished = true) {
   const r = { ...classRecord(p, s) };
@@ -101,6 +105,18 @@ export function recordRun(p: Profile, s: Species, wave: number, score: number, b
   r.best = Math.max(r.best, score);
   r.bosses = [...new Set([...r.bosses, ...bosses])];
   p.perClass = { ...p.perClass, [s]: r };
+}
+
+/** Pays a run's Street Cred to its Stray; levels between two talent slots pay caps. */
+export function payCred(p: Profile, s: Species, wave: number, kills: number, bosses: number) {
+  const r = { ...classRecord(p, s) }, before = credOf(r), gain = credFor(wave, kills, bosses), from = credLevel(before);
+  r.cred = before + gain;
+  const to = credLevel(r.cred), slots = TIERS.filter((t) => t.level > from && t.level <= to);
+  let caps = 0;
+  for (let l = from + 1; l <= to; l++) if (!TIERS.some((t) => t.level === l)) caps += CRED_CAPS;
+  p.caps += caps;
+  p.perClass = { ...p.perClass, [s]: r };
+  return { gain, from, to, cred: r.cred, slots, caps };
 }
 
 // ---------------------------------------------------------------- unlocks

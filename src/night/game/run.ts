@@ -1,10 +1,13 @@
+import type { TalentId } from "../data/mastery";
 import { Rng } from "../core/rng";
 import { StreetLife } from "./street";
 import { skyOf } from "../gfx/weather";
 import type { Sound } from "../core/audio";
 import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
-import { generateCity, districtAt, DISTRICT_NAMES, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
+import { generateDepths } from "../world/depths";
+import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
+import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
@@ -33,7 +36,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.36.3";
+export const CONTENT_VERSION = "ns-0.39.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -45,6 +48,10 @@ export type RunResult = {
   locked?: SkillId[];
   // Night Orders: arcana the run started with (the weekly run); a replay needs them too.
   orders?: ArcanaId[];
+  // Street Cred talents in use (since ns-0.39.0).
+  talents?: TalentId[];
+  // The place the run is in (since ns-0.37.0); the city when missing.
+  stage?: StageId;
   outcome: "extracted" | "died" | "abandoned" | "in_progress";
   wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
 };
@@ -83,9 +90,12 @@ const SEP = 16, SW = (MAP_W * TILE) / SEP, SEP_REACH = 14;
 export class Run {
   readonly seed: number;
   readonly rng: Rng;
-  readonly map: CityMap;
-  readonly col: Collision;
-  readonly flow: FlowField;
+  // The Depths swap all three when the player drops to the next floor (setMap).
+  map: CityMap;
+  col: Collision;
+  flow: FlowField;
+  /** The Depths' own rules (game/dive); null in the city. */
+  dive: Dive | null = null;
   readonly cls: ClassDef;
   readonly classId: ClassId;
   readonly startGear: Partial<Record<Slot, Item>>;
@@ -188,6 +198,7 @@ export class Run {
   ultHit = new Set<number>();
   // Arcana: run rule cards and their bookkeeping.
   arcana: ArcanaId[] = [];
+  readonly stage: StageId;
   readonly orders: ArcanaId[]; // the arcana the run started with (Night Orders), not picked in the run
   arcanaChoices: ArcanaId[] = [];
   secondWindUsed = false;
@@ -240,13 +251,16 @@ export class Run {
 
   // Own skills not unlocked yet (data/codex). Part of the run's setup, so a replay passes the same list.
   readonly locked: readonly SkillId[];
-  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = []) {
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", readonly talents: readonly TalentId[] = []) {
+    this.stage = stage;
+    if (this.talent("newtricks")) this.rerolls += 2;
+    if (this.talent("nightowl")) this.pendingLevels = 1;
     this.locked = locked;
     this.orders = [...orders];
     this.arcana.push(...orders);
     this.seed = seed;
     this.rng = new Rng(seed);
-    this.map = generateCity(seed);
+    this.map = stage === "depths" ? generateDepths(seed) : generateCity(seed);
     this.street = new StreetLife(this);
     this.col = new Collision(this.map);
     this.flow = new FlowField(this.map);
@@ -259,17 +273,32 @@ export class Run {
     const start = this.safePlayerSpawn();
     this.px = start.x;
     this.py = start.y;
+    this.bucketBreakables();
+    this.skills.push({ id: this.cls.start, level: 1, cd: 0.4, evo: false, t: 0, data: [] });
+    this.recompute();
+    this.hp = this.stats.maxHp;
+    if (stage === "depths") this.dive = new Dive(this); else this.objectives = setupObjectives(this);
+    this.startWave(0);
+    this.flow.update(this.px, this.py);
+  }
+  private bucketBreakables() {
+    this.breakBuckets.clear();
     this.breakables = this.map.props.filter((p) => p.hp);
     for (const b of this.breakables) {
       const k = this.bucketKey(b.x, b.y);
       (this.breakBuckets.get(k) ?? this.breakBuckets.set(k, []).get(k)!).push(b);
     }
-    this.skills.push({ id: this.cls.start, level: 1, cd: 0.4, evo: false, t: 0, data: [] });
-    this.recompute();
-    this.hp = this.stats.maxHp;
-    this.objectives = setupObjectives(this);
-    this.startWave(0);
-    this.flow.update(this.px, this.py);
+  }
+  /** The next floor of The Depths: a new place, the same Stray. Everything lying or flying around stays behind. */
+  setMap(map: CityMap) {
+    this.map = map;
+    this.col = new Collision(map); this.flow = new FlowField(map);
+    this.bucketBreakables();
+    this.enemies = []; this.shots = []; this.zones = []; this.telegraphs = []; this.rings = []; this.beams = []; this.pickups = [];
+    this.revealed.fill(0);
+    const at = this.safePlayerSpawn(); this.px = at.x; this.py = at.y;
+    for (const a of this.allies) { a.x = at.x + this.rng.range(-20, 20); a.y = at.y + this.rng.range(-8, 20); }
+    this.dashT = 0; this.iframes = Math.max(this.iframes, 1); this.flowT = 0;
   }
   private safePlayerSpawn() {
     const s = this.map.spawn;
@@ -283,6 +312,24 @@ export class Run {
       }
     }
     return s;
+  }
+
+  // ------------------------------------------------------------ talents (data/mastery)
+  private lunchAt = 0; private lastStandUsed = false; private crowd = 0;
+  private slipHits = new Set<number>();
+  talent(id: TalentId) { return this.talents.includes(id); }
+  private talentStep(dt: number) {
+    if (this.pendingLevels && this.time > 0.6 && this.level === 1) { this.level++; this.openLevelUp(); }
+    if (this.talent("packedlunch") && this.time >= this.lunchAt && this.hp > 0 && this.hp < this.stats.maxHp * 0.3) {
+      this.lunchAt = this.time + 120; this.heal(this.stats.maxHp * 0.25);
+      this.particles.push({ x: this.px, y: this.py - 40, vx: 0, vy: -24, life: 1.1, max: 1.1, color: "#7ee08a", size: 1, kind: "text", text: "LUNCH BREAK", big: true });
+    }
+    if (this.talent("crowdwork")) { this.crowd = 0; this.eachEnemyNear(this.px, this.py, 70, (e) => { if (!e.dead && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 70 * 70) this.crowd++; }); }
+    if (this.talent("slipstream") && this.dashT > 0) this.eachEnemyNear(this.px, this.py, 26, (e) => {
+      if (e.dead || e.def.structure || this.slipHits.size >= 6 || this.slipHits.has(e.id) || (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > (20 + e.r) ** 2) return;
+      this.slipHits.add(e.id); this.dashCd -= 0.15;
+      this.particles.push({ x: e.x, y: e.y - 10, vx: 0, vy: -20, life: 0.3, max: 0.3, color: "#5af0ff", size: 1, kind: "glow" });
+    });
   }
 
   // ------------------------------------------------------------ stats
@@ -304,7 +351,7 @@ export class Run {
     const elemental = {} as Record<Element, number>;
     for (const el of ELEMENTS) elemental[el] = this.gearStat("elemental", el) + (el === "fire" ? (m.fire ?? 0) + a("coldblood", -0.4, 0) : 0);
     // The night's weather plays along (gfx/weather): rain makes volt hit harder, mist hides you (crits), a clear sky pays more XP.
-    const sky = skyOf(this.seed);
+    const sky = this.sky;
     if (sky === "rain") elemental.volt += 0.25;
     this.stats = {
       maxHp: Math.max(10, Math.round((this.cls.hp + p("nine") * 20 + this.gearStat("maxhp") + this.bless.hp - a("secondwind", 25, 0)) * (1 + this.perm.hp) * a("glass", 0.55))),
@@ -339,9 +386,17 @@ export class Run {
     this.wave = i;
     this.waveT = 0;
     this.chestsWave = 0;
-    this.waveDef = waveDef(i);
+    this.waveDef = waveDef(i, this.stage);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
+    if (this.dive) {
+      // Down here a "wave" is a room: no clock, no van, no golden rat, and its own guardians.
+      const slot = (i + 1) / 5 - 1;
+      if (this.waveDef.boss) this.spawnBoss(DEPTHS_BOSSES[slot % DEPTHS_BOSSES.length], this.waveDef.bossTier);
+      this.waveDef.event = undefined; this.goldT = this.eventT = -1;
+      for (const k of waveDef(i + 4, "depths").fresh) this.onEvent("newfoe", ENEMIES[k].name, k);
+      return;
+    }
     if (this.waveDef.boss) this.spawnBoss(this.waveDef.boss, this.waveDef.bossTier);
     if (i > 0) this.onEvent("wave", `WAVE ${i + 1}`, this.affinity);
     for (const k of this.waveDef.fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
@@ -364,7 +419,7 @@ export class Run {
   spawnBoss(kind: EnemyKind, tier = 0) {
     // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
     // where walls are close, so it never cuts through buildings. Anyone outside the new ring is pulled in.
-    const spot = this.arenaSpot();
+    const hall = this.dive?.cur, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : this.arenaSpot();
     this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
     const pd = Math.hypot(this.px - spot.x, this.py - spot.y);
     if (pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
@@ -385,7 +440,7 @@ export class Run {
     e.tier = tier;
     // Boss health grows faster than the old linear wave curve, so late-run builds don't erase the fight.
     const bossStamina = 1.35 + this.wave * 0.02;
-    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6);
+    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (hall ? slotHp((this.wave + 1) / 5 - 1, (k) => ENEMIES[k].hp) : 1);
     this.boss = e;
     this.clampBossInArena();
     this.sound?.play("boss");
@@ -393,6 +448,7 @@ export class Run {
   }
   // A point just outside the visible screen, reachable on foot.
   spawnPoint(margin = 0): { x: number; y: number } {
+    if (this.dive) return this.dive.spot();
     const hx = VIEW_HX + 24 + margin, hy = VIEW_HY + 24 + margin;
     for (let tries = 0; tries < 40; tries++) {
       const side = this.rng.int(4), t = this.rng.range(-1, 1), out = this.rng.range(0, 40);
@@ -568,7 +624,7 @@ export class Run {
       }
       this.onEvent("toast", "STAMPEDE!");
     } else if (kind === "flock") {
-      const foe: EnemyKind = w >= 12 ? "moth" : w >= 4 ? "seagull" : "pigeon", n = count(20 + w * 2);
+      const foe: EnemyKind = w >= 12 || this.stage === "depths" ? "moth" : w >= 4 ? "seagull" : "pigeon", n = count(20 + w * 2); // no gulls in the sewers: moths swarm to your light
       const a = this.rng.range(0, Math.PI * 2);
       for (let i = 0; i < n; i++) this.addEnemy(foe, this.px + Math.cos(a) * 340 + this.rng.range(-40, 40), this.py + Math.sin(a) * 240 + this.rng.range(-40, 40));
       this.onEvent("toast", "INCOMING FLOCK!");
@@ -593,6 +649,7 @@ export class Run {
     if (this.has("coldblood") && (e.slowT > 0 || e.freeze > 0)) dmg *= 1.75;
     if (this.has("biggame")) dmg *= e.elite || e.def.boss ? 1.9 : 0.75;
     if (this.rage > 0) dmg *= 1 + this.rage * 0.6;
+    if (this.crowd) dmg *= 1 + Math.min(10, this.crowd) * 0.03;
     if (e.mark !== undefined && this.time - e.mark < 4) dmg *= 1.25;
     // Passive damage rules.
     if (this.moving) dmg *= 1 + this.passive("momentum") * 0.06;
@@ -630,6 +687,7 @@ export class Run {
     }
     this.meter(Math.min(dmg, Math.max(0, e.hp)));
     e.hp -= dmg;
+    if (e.hp > 0 && !e.def.boss && !e.def.structure && this.talent("closer") && e.hp < e.max * (e.elite ? 0.06 : 0.12)) e.hp = 0;
     if (this.rage > 0.05) this.burnHeal(Math.min(0.6, dmg * 0.006 * this.rage)); // lifesteal shares the 2 HP/s cap
     if (e.def.boss && this.ultT <= 0) this.chargeUlt((Math.min(dmg, e.max) / e.max) * 0.5);
     // Flash at most every 0.12s so dense fights do not turn into white blobs.
@@ -734,6 +792,8 @@ export class Run {
     }
     e.dead = true;
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
+    // Sludge comes apart in two smaller lumps.
+    if (e.kind === "sludge" && !e.tier) for (let i = 0; i < 2; i++) { const x = e.x + (i ? 9 : -9), ok = !this.col.circleBlocked(x, e.y, 5); this.addEnemy("sludge", ok ? x : e.x, e.y, { tier: 1 }); }
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
     this.kills++;
@@ -787,6 +847,7 @@ export class Run {
         if (this.rng.chance(0.6)) this.dropMat("wire", e.x + 6, e.y, 1);
         if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
         if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
+        if (this.stage === "depths" && this.wave >= 2 && this.rng.chance(0.2)) this.dropMat("pearl", e.x, e.y - 6, 1); // only down here
       } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
     }
     if (e.kind === "goldrat") { this.goldRats++; this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
@@ -810,6 +871,7 @@ export class Run {
       this.pickups[this.pickups.length - 1].rarity = "epic";
       this.dropMat("core", e.x - 14, e.y, 1);
       this.dropMat("neon", e.x + 14, e.y, 2);
+      if (this.stage === "depths") this.dropMat("pearl", e.x, e.y + 14, 2);
       this.dropMat("wire", e.x, e.y + 12, 3);
       // Ascension relic: only once the signature skill has evolved, one per run.
       const sig = this.skill(this.cls.start);
@@ -829,7 +891,7 @@ export class Run {
         this.shake = 1;
       });
       if (e === this.boss) { this.boss = null; this.arena = null; }
-      if (this.exfilPending) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
+      if (this.exfilPending && !this.dive) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
       // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
       if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
@@ -883,7 +945,7 @@ export class Run {
   triggerUltimate() {
     if (this.phase !== "play" || this.bossIntro > 0 || this.ult < 1 || this.ultT > 0) return false;
     this.log.events.push([this.tick, 5, 0]);
-    this.ult = 0;
+    this.ult = this.talent("encore") ? 0.25 : 0;
     this.rebuildHash();
     this.srcMark(); this.src = "ult";
     startUltimate(this);
@@ -952,6 +1014,11 @@ export class Run {
       this.particles.push({ x: this.px, y: this.py - 40, vx: 0, vy: -24, life: 1, max: 1, color: "#8cf05a", size: 1, kind: "text", text: "UNDYING", big: true });
     }
     this.iframes = 0.55;
+    if (this.hp <= 0 && this.talent("nottonight") && !this.lastStandUsed) {
+      this.lastStandUsed = true; this.hp = 1; this.iframes = 2; this.ult = 1; this.hitStop = 0.3;
+      this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.6, max: 0.6, color: "#ffd25c", size: 200, kind: "ring" });
+      this.onEvent("toast", "NOT TONIGHT!"); this.onEvent("ultready", "");
+    }
     this.hurtT = 0.25;
     this.shake = Math.min(1, this.shake + 0.35);
     if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14 * (1 + this.passive("seeingred") * 0.12));
@@ -1017,7 +1084,7 @@ export class Run {
   rollChoices(): Choice[] {
     const pool: [Choice, number][] = [];
     for (const s of this.skills) {
-      if (s.level < 5) pool.push([{ type: "skill", id: s.id, level: s.level + 1, evo: false }, 3]);
+      if (s.level < 5) pool.push([{ type: "skill", id: s.id, level: s.level + 1, evo: false }, this.talent("specialist") ? 6 : 3]);
       else if (s.level === 5 && !s.evo && this.evos < MAX_EVOS) pool.push([{ type: "skill", id: s.id, level: 6, evo: true }, 5]);
     }
     // Fusion: both ingredients at level 5 (evolved or not). Rare and loud, so weighted high.
@@ -1121,6 +1188,7 @@ export class Run {
   bucketKey(x: number, y: number) { return Math.floor(y / 128) * 1000 + Math.floor(x / 128); }
   // Area hits on breakable props: crates, bins and barrels.
   smash(x: number, y: number, r: number) {
+    this.dive?.crack(x, y, r);
     for (let j = -1; j <= 1; j++)
       for (let i = -1; i <= 1; i++) {
         const list = this.breakBuckets.get(this.bucketKey(x + i * 128, y + j * 128));
@@ -1246,9 +1314,8 @@ export class Run {
       if (this.bossIntro > 0) return;
     }
     this.waveT += dt;
-    this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE));
-    this.explore();
-    if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
+    if (this.dive) this.district = this.dive.floor % 5; else { this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE)); this.explore(); }
+    if (this.dive) this.dive.step(dt); else if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
     if (this.bossIntro > 0) {
       this.tickBossIntro(dt);
       if (this.bossIntro > 0) return;
@@ -1260,7 +1327,7 @@ export class Run {
       this.addEnemy("goldrat", p.x, p.y);
       this.onEvent("toast", "A GOLDEN RAT IS NEAR. CATCH IT!");
     }
-    this.spawnTick(dt);
+    if (this.dive) { if (this.boss) this.spawnTick(dt); } else this.spawnTick(dt);
     this.street.step(this, dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
@@ -1299,7 +1366,7 @@ export class Run {
     if (this.dashBuf > 0 && this.dashCd <= 0 && this.root <= 0) {
       this.dashBuf = 0;
       this.dashT = this.dash.time ?? 0.2;
-      this.dashHit.clear();
+      this.dashHit.clear(); this.slipHits.clear();
       this.dashCd = this.stats.dashCd;
       this.lastDash = this.time;
       this.dashX = this.moving ? this.aimX : this.face;
@@ -1308,6 +1375,14 @@ export class Run {
       this.srcMark(); this.src = "dash";
       this.dash.start?.(this);
       this.srcTag("dash");
+      if (this.talent("roadblock")) {
+        this.particles.push({ x: this.px, y: this.py - 4, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#ffe2a0", size: 74, kind: "ring" });
+        this.eachEnemyNear(this.px, this.py, 70, (e) => {
+          const dx = e.x - this.px, dy = e.y - this.py, d = Math.hypot(dx, dy);
+          if (e.dead || e.def.boss || e.def.structure || d > 70 || d < 1) return;
+          e.vx += (dx / d) * 300 / Math.sqrt(e.def.mass); e.vy += (dy / d) * 300 / Math.sqrt(e.def.mass); e.stun = Math.max(e.stun, 0.6);
+        });
+      }
       const ht = this.skill("hottrail");
       this.src = "hottrail";
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
@@ -1336,6 +1411,7 @@ export class Run {
     if (this.flowT <= 0) { this.flowT = 0.25; this.flow.update(this.px, this.py); }
 
     this.rebuildHash();
+    if (this.talents.length) this.talentStep(dt);
     updateSkills(this, dt);
     if (this.ultT > 0) {
       this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = "";
@@ -1989,21 +2065,23 @@ export class Run {
 
   // Cosmetic only: particles keep drifting in slow motion behind the death screen.
   afterlife(dt: number) { this.updateParticles(dt * 0.3); this.shake = Math.max(0, this.shake - dt); }
-  districtName() { return DISTRICT_NAMES[this.district]; }
+  // Under the city the air always hangs misty.
+  get sky() { return this.stage === "depths" ? "mist" as const : skyOf(this.seed); }
+  districtName() { return (this.stage === "depths" ? DEPTHS_NAMES : DISTRICT_NAMES)[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
-    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
+    return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), ...(this.stage !== "city" ? { stage: this.stage } : {}), ...(this.talents.length ? { talents: [...this.talents] } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
   // Re-run a recorded run headlessly. Returns the replayed Run for comparison.
-  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = []): Run {
-    const it = Run.replaySteps(classId, gear, seed, heat, log, hooks, locked, orders);
+  static replay(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = []): Run {
+    const it = Run.replaySteps(classId, gear, seed, heat, log, hooks, locked, orders, stage, talents);
     let n = it.next();
     while (!n.done) n = it.next();
     return n.value;
   }
   // The same replay in slices: yields the share done every `slice` ticks, so a long run can be restored (Save & quit)
   // without freezing the page. Returns the replayed Run.
-  static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], slice = 2400): Generator<number, Run> {
-    const r = new Run(classId, gear, seed, heat, locked, orders);
+  static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], slice = 2400): Generator<number, Run> {
+    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents);
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;
@@ -2044,7 +2122,7 @@ export class Run {
     }
     if (!this.seenDistricts.has(this.district)) {
       this.seenDistricts.add(this.district);
-      if (this.time > 1) this.onEvent("district", DISTRICT_NAMES[this.district]);
+      if (this.time > 1) this.onEvent("district", this.districtName());
     }
   }
 }

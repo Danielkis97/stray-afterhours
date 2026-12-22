@@ -14,6 +14,9 @@ export class FlowField {
     for (let i = 0; i < map.tiles.length; i++) this.walk[i] = isSolidTile(map.tiles[i]) ? 0 : 1;
     this.dist.fill(65535);
   }
+  setTiles(tx: number, ty: number, w: number, h: number, open: boolean) {
+    for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) this.walk[y * MAP_W + x] = open ? 1 : 0;
+  }
   update(px: number, py: number) {
     const sx = Math.floor(px / TILE), sy = Math.floor(py / TILE);
     const R = this.radius;

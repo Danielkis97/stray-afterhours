@@ -3,6 +3,7 @@ import type { Run } from "./run";
 import type { Enemy, Shot } from "./types";
 import { runBoss } from "./bosses";
 import { BOSSES } from "./bossdefs";
+import { updateNest } from "./dive";
 
 const enemyShot = (run: Run, kind: "bullet" | "net" | "spit" | "coin" | "feather" | "dart" | "sniper", x: number, y: number, dx: number, dy: number, speed: number, damage: number, r = 4) => {
   run.shots.push({ kind, x, y, vx: dx * speed, vy: dy * speed, r, damage, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 });
@@ -57,7 +58,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   const px = run.px, py = run.py;
   const dist = Math.hypot(px - e.x, py - e.y);
   // Far stragglers teleport closer so the pressure stays on.
-  if (!e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {
+  if (!run.dive && !e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {
     const p = run.spawnPoint();
     e.x = p.x; e.y = p.y;
     return;
@@ -227,6 +228,32 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       }
       break;
     }
+    case "sludge": {
+      // Heaves itself along in lurches and leaves a slick of slime where it has been.
+      moveToward(run, e, px, py, speed * (0.45 + 1.1 * Math.max(0, Math.sin(e.life * 4 + e.id))), dt);
+      contact();
+      if (e.cd <= 0) { e.cd = e.tier ? 3.4 : 2.2; run.zones.push({ kind: "acid", x: e.x, y: e.y, r: e.tier ? 9 : 14, dps: e.def.damage * 0.5, el: null, t: 0, life: 2.6, tick: 0, hostile: true }); }
+      break;
+    }
+    case "lamprey": {
+      // Circles, marks a long line, shoots down it, then lies on the stone and gasps: twice the damage while it does.
+      if (e.state === 0) {
+        moveToward(run, e, px, py, dist < 90 ? -speed * 0.4 : speed, dt);
+        if (e.cd <= 0 && dist < 230 && dist > 40 && run.col.clearLine(e.x, e.y - 4, px, py - 4)) {
+          e.state = 1; e.t = 0.75; e.tell = true; e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist; e.face = e.dx > 0 ? 1 : -1;
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.75, color: "#6af0d0", line: { dx: e.dx, dy: e.dy, len: 250, w: 16 } });
+        }
+      } else if (e.state === 1) { e.t -= dt; if (e.t <= 0) { e.state = 2; e.t = 0.42; run.burst(e.x, e.y, "#8af0e0", 10, 90, "spark"); } }
+      else if (e.state === 2) {
+        e.t -= dt;
+        const stuck = run.col.move(e, e.dx * 600 * dt, e.dy * 600 * dt, e.r * 0.6);
+        if (Math.random() < 0.7) run.particles.push({ x: e.x, y: e.y - 4, vx: 0, vy: -20, life: 0.3, max: 0.3, color: "#8af0e0", size: 1, kind: "shard" });
+        contact();
+        if (stuck || e.t <= 0) { e.state = 3; e.t = 1.3; e.tell = false; }
+      } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 2.4; } }
+      break;
+    }
+    case "nest": updateNest(run, e); break;
     case "bomber": {
       // Circles over the player and drops a bomb on the spot it marks.
       const a = e.life * 1.3 + e.id;

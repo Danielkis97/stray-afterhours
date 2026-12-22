@@ -10,7 +10,11 @@ export const MAX_UPGRADE = 5;
 const RARITY_COST: Record<Rarity, number> = { common: 1, uncommon: 1.4, rare: 2, epic: 3, legendary: 4.5 };
 export type Cost = { caps: number; mats: Partial<Mats> };
 
-export const mats = (p: Profile): Mats => (p.materials ??= noMats());
+export const mats = (p: Profile): Mats => {
+  const m = (p.materials ??= noMats());
+  for (const id of MAT_IDS) m[id] ??= 0; // banks from before a material existed
+  return m;
+};
 export function affordable(p: Profile, c: Cost) {
   const m = mats(p);
   return p.caps >= c.caps && MAT_IDS.every((id) => m[id] >= (c.mats[id] ?? 0));
@@ -49,6 +53,26 @@ export function upgradeItem(p: Profile, id: string) {
   applyUpgrade(it);
   return true;
 }
+
+// ---------------------------------------------------------------- reforge
+// Sewer Pearls from The Depths roll an item's stats and element anew. Slot, rarity, level, name and upgrade stay.
+const PEARLS: Record<Rarity, number> = { common: 1, uncommon: 1, rare: 2, epic: 3, legendary: 5 };
+export function reforgeCost(it: Item): Cost {
+  return { caps: Math.round(30 * RARITY_COST[it.rarity]), mats: { pearl: PEARLS[it.rarity] } };
+}
+export function reforgeItem(p: Profile, id: string, seed = Date.now()) {
+  const it = p.stash.find((i) => i.id === id);
+  if (!it) return false;
+  const c = reforgeCost(it);
+  if (!affordable(p, c)) return false;
+  pay(p, c);
+  const fresh = rollItem(new Rng((seed ^ hashId(it.id)) >>> 0), it.level, it.rarity, it.slot);
+  it.element = fresh.element;
+  it.base = fresh.stats.map((s) => ({ ...s }));
+  applyUpgrade(it);
+  return true;
+}
+const hashId = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h; };
 
 // ---------------------------------------------------------------- salvage
 const SALVAGE: Record<Rarity, Partial<Mats>> = {

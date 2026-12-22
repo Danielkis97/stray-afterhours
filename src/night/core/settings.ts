@@ -7,14 +7,18 @@ export type Settings = {
   rumble: boolean; // pad rumble on hits and big moments
   tips: boolean; // first-time hints during runs
   marks: boolean; // a shape per element over shielded enemies, so shields read without colour
+  light: "full" | "simple"; // real shadows, relief and bloom on the graphics card, or the plain night
+  ui: number; // interface size: menus and HUD scale (0.9..1.3)
 };
 const KEY = "stray-night-settings";
-const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true };
+const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1 };
 
 function load(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULTS }; }
 }
 export const settings: Settings = load();
+/** Applies the interface size to the page (menus, HUD, town). */
+export function applyUi() { document.documentElement.style.setProperty("--ui", String(settings.ui)); }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode */ } }
 
 /** A short pad rumble, if the pad and the player want one. */

@@ -697,3 +697,48 @@ test("skill codex: new own skills start locked, stay out of the deck, and the fi
   await expect(page.locator(".codex-row.focus small")).toHaveText("8/15");
   expect(errors).toEqual([]);
 });
+
+test("street cred opens talent slots, picks stick, and runs with talents replay exactly", async ({ page }) => {
+  const errors = await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/";
+    const loot = await import(/* @vite-ignore */ path + "game/loot.ts"), ms = await import(/* @vite-ignore */ path + "data/mastery.ts"), { Run } = await import(/* @vite-ignore */ path + "game/run.ts");
+    const p = loot.loadProfile();
+    p.perClass = {};
+    const first = loot.payCred(p, "cat", 8, 400, 1); // 80 + 20 + 40
+    const rec = { ...p.perClass.cat };
+    const slot = ms.activeTalents(rec), denied = ms.pickTalent(rec, "encore"), taken = ms.pickTalent(rec, "packedlunch");
+    const picked = ms.activeTalents(rec);
+    const out: boolean[] = [];
+    for (const side of [0, 1]) {
+      const talents = ms.TIERS.map((t: { picks: { id: string }[] }) => t.picks[side].id);
+      const r = new Run("cat", {}, 4711 + side, 1, [], [], "city", talents);
+      for (let i = 0; i < 5000 && r.phase !== "dead"; i++) {
+        if (r.phase === "levelup") r.choose(0); else if (r.phase === "arcana") r.chooseArcana(0);
+        else { if (r.ult >= 1) r.triggerUltimate(); r.step(1 / 60, Math.cos(i / 90), Math.sin(i / 70), i % 90 === 0); }
+      }
+      const a = r.result("in_progress"), hooks = { openShrine() {}, pickShrine() {} }, b = Run.replay("cat", {}, 4711 + side, 1, a.log, hooks, [], [], "city", talents).result("in_progress");
+      out.push(a.score === b.score && a.kills === b.kills && a.ticks === b.ticks && a.kills > 0);
+    }
+    return { gain: first.gain, to: first.to, slots: first.slots.length, slot, denied, taken, picked, out };
+  });
+  expect(res).toEqual({ gain: 140, to: 2, slots: 1, slot: ["nightowl"], denied: false, taken: true, picked: ["packedlunch"], out: [true, true] });
+  expect(errors).toEqual([]);
+});
+
+test("the depths hide walled-off cells that open to a blast", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/";
+    const { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts"), { Run } = await import(/* @vite-ignore */ path + "game/run.ts");
+    let without = 0;
+    for (let s = 1; s <= 40; s++) if (!generateDepths(s * 977, s % 4).dive.secrets.length) without++;
+    const r = new Run("cat", {}, 99, 1, [], [], "depths"), s = r.dive.secrets[0], x = (s.gx + 0.5) * 16, y = (s.gy + 1.5) * 16;
+    const shut = r.col.blocked(x, y);
+    r.smash(x - s.side * 14, y, 10); const early = s.open; // only the room you are in answers
+    r.dive.cur = r.dive.rooms[s.room];
+    r.smash(x - s.side * 14, y, 10);
+    return { without, shut, early, open: s.open, free: !r.col.blocked(x, y) && !r.col.circleBlocked((s.x + 2.5) * 16, (s.y + 2.5) * 16, 6), found: r.dive.found };
+  });
+  expect(res).toEqual({ without: 0, shut: true, early: false, open: true, free: true, found: 1 });
+});

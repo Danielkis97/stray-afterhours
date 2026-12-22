@@ -194,6 +194,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .heat { display: flex; gap: 4px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 16px; }
 .heat button { padding: 5px 10px; border: 1px solid var(--line); background: #0b0c16; font-family: var(--mono); font-size: 12px; }
 .heat button[aria-pressed="true"] { border-color: var(--fire); color: var(--fire); }
+#lobby.deep .hero h1 em { color: #6af0c0; }
 .daily { margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .stage { position: sticky; top: 90px; display: grid; place-items: center; min-height: 420px; }
 .stage canvas { width: clamp(216px, 20vw, 300px); height: clamp(240px, 22vw, 330px); image-rendering: pixelated; filter: drop-shadow(0 12px 24px #000) drop-shadow(0 0 18px #f0c06022); }
@@ -557,6 +558,8 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 
 /* Death: the world drains to grey and dims over the beat before the report. */
 #world { transition: filter 1.5s ease-out; }
+#world.falling { animation: falling 1s ease-out; }
+@keyframes falling { 0% { filter: brightness(0); transform: scale(1.18) translateY(-3%); } 35% { filter: brightness(0); } 100% { filter: none; transform: none; } }
 #world.dying { filter: grayscale(1) brightness(.55) contrast(1.15); }
 /* Touch: no keyboard hints on the action buttons, and thumb-sized dash and ult. */
 @media (pointer: coarse) {
@@ -809,3 +812,40 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 
 .trophies .tro-stats { grid-template-columns: repeat(4, 1fr); margin: 12px auto 4px; max-width: none; }
 @media (max-width: 560px) { .trophies .tro-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* interface size (settings): the menus, HUD and town buttons scale together */
+#overlay > *, #hud, #hubhud, #lobby { zoom: var(--ui, 1); }
+.tro-hist { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 6px; }
+.tro-hist th { text-align: left; font-size: 10px; letter-spacing: .1em; color: #8a8fa3; font-weight: normal; padding: 4px 6px; border-bottom: 1px solid #ffffff1a; }
+.tro-hist td { padding: 5px 6px; border-bottom: 1px solid #ffffff0d; color: #d8dbe6; }
+.tro-hist .ok { color: #7ee08a; }
+
+/* full menu pages (trophies, bestiary, settings, orders, codex) sit on a denser backdrop than the in-run pickers */
+.overlay:has(.trophies, .bestiary, .settings, .orders, .codex) { background: #05060cf0; }
+
+/* Street Cred: a Stray's own level and its talent slots (data/mastery) */
+.cred { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid var(--line); background: #0b0c16; }
+.cred.max { border-color: var(--gold); }
+.cred-head { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; }
+.cred-head b { color: var(--gold); white-space: nowrap; }
+.cred-head small { color: var(--muted); white-space: nowrap; }
+.cred-bar { flex: 1; height: 8px; background: #1a1d30; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.cred-bar i { display: block; height: 100%; background: linear-gradient(#ffe08a, #d99a2c); }
+.cred.end .cred-bar i { animation: credfill 1s .4s steps(24) backwards; }
+@keyframes credfill { from { width: var(--was, 0%); } }
+.cred-up { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+.cred-tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cred-tier { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; justify-items: center; }
+.cred-tier small { grid-column: 1 / -1; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.cred-pick { padding: 2px; background: #14162a; border: 1px solid var(--line); cursor: pointer; line-height: 0; }
+.cred-pick img { width: 24px; height: 24px; image-rendering: pixelated; opacity: .5; }
+.cred-pick.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.cred-pick.on img { opacity: 1; }
+.cred-tier.shut .cred-pick { cursor: default; }
+.cred-tier.shut img { opacity: .15; filter: grayscale(1); }
+.cred-text { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.cred-text b { color: #f4ecd8; }
+.bp-talents { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 8px; font-size: 12px; }
+.bp-talents small { color: var(--gold); font-family: var(--mono); letter-spacing: .1em; }
+.bp-talents span { display: inline-flex; align-items: center; gap: 5px; }
+.bp-talents img { width: 18px; height: 18px; image-rendering: pixelated; }

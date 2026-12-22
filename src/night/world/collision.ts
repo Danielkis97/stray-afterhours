@@ -32,6 +32,10 @@ export class Collision {
     }
     this.cells(p, (i) => (this.grid[i] = v));
   }
+  // Gates in The Depths: a block of tiles that shuts and opens during a run.
+  setTiles(tx: number, ty: number, w: number, h: number, v: 0 | 1) {
+    for (let y = ty * 2; y < (ty + h) * 2; y++) for (let x = tx * 2; x < (tx + w) * 2; x++) this.grid[y * GW + x] = v;
+  }
   blocked(px: number, py: number) {
     const x = Math.floor(px / CELL), y = Math.floor(py / CELL);
     if (x < 0 || y < 0 || x >= GW || y >= GH) return true;

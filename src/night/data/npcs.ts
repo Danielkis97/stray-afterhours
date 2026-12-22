@@ -23,6 +23,7 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "These gates were sealed before I was born. Something behind them is waking up.",
     "When the chains glow, stand back. That's all I'm allowed to say.",
     "I've held this gate since before the Chairman got fat.",
+    "Show me you can last ten waves up top, and I'll lift the bar for you. The sewers don't forgive.",
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [
     "Twelve Strays, twelve ways to survive the night. Touch a plinth to walk in their shoes.",

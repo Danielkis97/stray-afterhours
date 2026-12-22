@@ -28,7 +28,7 @@ const vol = (p: Pix, cx: number, cy: number, rx: number, ry: number, pal: string
 };
 const eye = (p: Pix, x: number, y: number, tell: boolean, c = "#ff5a4a") => { p.set(x, y, tell ? "#fff0a0" : c); };
 
-const SPECS: Record<EnemyKind, Spec> = {
+const SPECS: Partial<Record<EnemyKind, Spec>> = {
   rat: { w: 22, h: 16, frames: 4, paint: (p, f, t) => {
     const s = f % 2 ? 1 : -1;
     p.line(3, 11, 0, 8 + (f % 2), "#c48a96"); p.line(0, 8 + (f % 2), 1, 5, "#c48a96");
@@ -428,7 +428,7 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
   if (hit) return hit;
   const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite) ?? structure(kind, elite);
   if (rigged) { cache.set(key, rigged); return rigged; }
-  const spec = SPECS[kind];
+  const spec = SPECS[kind] ?? SPECS.rat!;
   const pad = 2;
   const make = (f: number, tell: boolean) => {
     const p = new Pix(spec.w + pad * 2, spec.h + pad * 2 + 8);

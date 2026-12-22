@@ -8,6 +8,7 @@ import type { Profile } from "../game/loot";
 export type Feats = {
   got: Record<string, number>; // achievement id -> when it was earned (ms)
   goldRats?: number; // Golden Rats caught
+  cells?: number; // walled-off cells opened in The Depths
   contracts?: number; // contracts claimed at the board
   legendaries?: number; // legendary items carried out
   topLevel?: number; // highest level reached in one run
@@ -17,6 +18,7 @@ export type Feats = {
   extracted?: number; // runs that got their loot out
   fullGear?: boolean; // ever ran with all six slots filled
   bestiary?: Record<string, number>; // kills per enemy kind, all runs
+  depths?: number; // deepest room in The Depths
 };
 export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
 
@@ -61,6 +63,12 @@ add("Strays", "strays-8", "Full Crew", "Unlock 8 Strays.", 8, (p) => strays(p));
 add("Strays", "strays-12", "The Whole Society", "Unlock all 12 Strays.", 12, (p) => strays(p));
 add("Strays", "versatile", "Versatile", "Reach wave 10 with 6 different Strays.", 6, (p) => straysAt(p, 10));
 add("Strays", "master-of-all", "Master of All", "Reach wave 20 with all 12 Strays.", 12, (p) => straysAt(p, 20));
+// the depths
+add("The Depths", "depths-1", "Down the Drain", "Go down into The Depths.", 1, (_, f) => (f.depths ? 1 : 0));
+add("The Depths", "depths-10", "Tunnel Rat", "Reach the 10th room in The Depths.", 10, (_, f) => f.depths ?? 0);
+add("The Depths", "cells-1", "Draughty", "Break into a walled-off cell in The Depths.", 1, (_, f) => f.cells ?? 0);
+add("The Depths", "cells-25", "House Hunter", "Break into 25 walled-off cells.", 25, (_, f) => f.cells ?? 0);
+add("The Depths", "depths-25", "King of the Sewers", "Reach the 25th room in The Depths.", 25, (_, f) => f.depths ?? 0);
 // heat
 for (const [h, name] of [[1.5, "Turning Up"], [2, "Hot Night"], [3, "Inferno"]] as const) add("Heat", `heat-${h}`, name, `Reach wave 15 on ${h}x heat.`, 15, (_, f) => heatWave(f, h));
 // loot and town
@@ -80,15 +88,17 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
   f.topEvos = Math.max(f.topEvos ?? 0, r.evos);
   f.topKills = Math.max(f.topKills ?? 0, r.kills);
   f.goldRats = (f.goldRats ?? 0) + r.goldRats;
+  f.cells = (f.cells ?? 0) + (r.cells ?? 0);
   if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
   if (r.fullGear) f.fullGear = true;
+  if (r.stage === "depths") f.depths = Math.max(f.depths ?? 0, r.wave);
   if (r.killsBy) { const b = (f.bestiary ??= {}); for (const [k, n] of Object.entries(r.killsBy)) b[k] = (b[k] ?? 0) + n; }
-  f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
+  if (r.stage !== "depths") f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
 }

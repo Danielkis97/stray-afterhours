@@ -1,5 +1,6 @@
 import { Collision } from "../world/collision";
 import { generateHub, type Station } from "../world/hub";
+import type { GpuLight } from "../gfx/gpu";
 import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
@@ -278,18 +279,18 @@ export class Hub {
     // Sealed gates: a moving energy veil in the opening, chains and padlock on top.
     for (const st of this.stations) {
       if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
-      const red = st.id === "arena", chains = propSprite({ kind: "gate", x: 0, y: 0, r: 0, variant: red ? 11 : 10 } as Prop);
+      const red = st.id === "arena", open = !st.soon, chains = propSprite({ kind: "gate", x: 0, y: 0, r: 0, variant: red ? 11 : 10 } as Prop);
       list.push({ y: st.y + 0.5, draw: () => {
         const ox = X(st.x - 26), oy = Y(st.y - 80);
         for (let i = 0; i < 52; i += 2) {
           const wave = Math.sin(this.t * 3 + i * 0.35) * 0.5 + 0.5, h = 72;
-          c.fillStyle = red ? (wave > 0.6 ? "#ff5a3a" : "#7a1a1a") : (wave > 0.6 ? "#8a4aff" : "#2a1a5a");
+          c.fillStyle = red ? (wave > 0.6 ? "#ff5a3a" : "#7a1a1a") : open ? (wave > 0.6 ? "#7aff9a" : "#0e2a1c") : (wave > 0.6 ? "#8a4aff" : "#2a1a5a");
           c.globalAlpha = 0.35 + wave * 0.45;
           const top = Math.round((Math.sin(this.t * 2 + i * 0.6) * 0.5 + 0.5) * 18);
           c.fillRect(ox + i, oy + top, 2, h - top);
         }
         c.globalAlpha = 1;
-        c.drawImage(chains.img, X(st.x - chains.ax), Y(st.y - 82));
+        if (!open) c.drawImage(chains.img, X(st.x - chains.ax), Y(st.y - 82)); // an opened gate has dropped its chains
       } });
     }
     // Statues: the species figure on its plinth; locked ones are dark silhouettes.
@@ -364,7 +365,13 @@ export class Hub {
       c.save(); c.translate(X(this.x), Y(this.y) - AV_FOOT - hop); if (this.flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
     } });
     list.sort((a, b) => a.y - b.y);
+    r.under();
     for (const d of list) d.draw();
+    r.occluders.length = r.shocks.length = 0; r.low = false; r.lift = 1.35;
+    if (r.full) {
+      for (const o of [this, ...(this.net?.others.values() ?? []), ...this.named.map((n) => n.npc && this.stations.find((s) => s.id === n.npc.station)).filter((s) => !!s)]) r.occluders.push({ x: o.x, y: o.y - 1, r: 7 });
+      for (const p of this.map.props) if (p.r > 0 && r.onScreen(p.x, p.y, 40)) r.occluders.push({ x: p.x, y: p.y - 3, r: p.kind === "lamp" ? 4 : Math.min(16, p.r) });
+    }
     // Labels: big stations always, statues only when you are close.
     for (const s of this.stations) {
       if (!r.onScreen(s.x, s.y, 80)) continue;
@@ -378,12 +385,13 @@ export class Hub {
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
       ctxText(c, text, X(s.x) - w / 2, y, near ? "#ffd25c" : s.soon ? "#8a8aa0" : "#c8c0d8");
     }
-    const lights = this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)).map((l) => ({ ...l, a: 0.95 }));
+    const lights: GpuLight[] = this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)).map((l) => ({ ...l, a: 0.95 }));
     const portal = this.stations.find((s) => s.id === "portal")!;
     lights.push({ x: portal.x, y: portal.y - 22, r: 90 + Math.sin(this.t * 3) * 10, color: "#c39bff", a: 1 });
-    lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: 0.5 });
+    lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: 0.5, own: true });
     if (r.onScreen(boatX, boatY, 80)) lights.push({ x: boatX + 5, y: boatY - 10, r: 60, color: "#ff9a4a", a: 0.9 });
     for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? "#ff6a3a" : "#a07aff", a: 1 });
+    lights.push({ x: (HUB_X0 + 49) * TILE, y: (HUB_Y0 + 38) * TILE - 20, r: 84, color: "#8ae8ff", a: 0.9, own: true }); // the records screen shines by itself
     r.lighting(clockAmbient(), lights);
     r.emissive();
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
@@ -411,7 +419,7 @@ export class Hub {
     c.globalCompositeOperation = "lighter";
     for (const st of this.stations) {
       if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
-      const col = st.id === "arena" ? "#ff6a3a" : "#a07aff", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
+      const col = st.id === "arena" ? "#ff6a3a" : st.soon ? "#a07aff" : "#6aff9a", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
       c.globalAlpha = 0.5 * pulse; c.drawImage(r.glow(col, 48), X(st.x) - 64, Y(st.y - 48) - 64, 128, 128);
       // A pillar of light from the keystone into the sky.
       const top = Y(st.y - 112);
