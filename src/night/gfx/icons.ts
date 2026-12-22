@@ -421,7 +421,7 @@ function rawIcon(index: number): HTMLCanvasElement {
 }
 
 /** Small signs for the interface, in the game's own pixels instead of the system's emoji. */
-export type Sign = "trophy" | "lock" | "key" | "star" | "bomb" | "dash" | "paw" | "spike" | "steam" | "swirl" | "wagon" | "card";
+export type Sign = "trophy" | "lock" | "key" | "star" | "bomb" | "dash" | "paw" | "spike" | "steam" | "swirl" | "wagon" | "card" | "gong" | "note" | "crow" | "crane";
 export function pixelSign(which: Sign): string {
   const key = `sign${which}`, hit = cache.get(key);
   if (hit) return hit;
@@ -446,6 +446,14 @@ export function pixelSign(which: Sign): string {
     p.rect(2, 13, 12, 2, "#c8683a"); p.hline(2, 13, 12, "#ffb07a"); for (const [x, y, r] of [[5, 10, 2.4], [10, 9, 2.8], [6, 5, 2.6], [11, 4, 2.2]] as const) p.ball(x, y, r, r, "#dce8f6", "#ffffff", "#8a9cbe");
   } else if (which === "swirl") {
     for (let i = 0; i < 44; i++) { const a = i * 0.3, r = 0.8 + i * 0.155; p.rect(Math.round(8 + Math.cos(a) * r) - 1, Math.round(8 + Math.sin(a) * r) - 1, 2, 2, i % 5 ? "#4ae8c8" : "#f0fff8"); } p.disc(8, 8, 1.4, "#0a2a30");
+  } else if (which === "gong") {
+    p.rect(1, 1, 14, 2, "#3a8a7a"); p.rect(2, 3, 2, 12, "#c8344a"); p.rect(12, 3, 2, 12, "#c8344a"); p.ball(8, 9, 4.4, 4.4, "#e8a83a", "#fff2a8", "#8a5414"); p.disc(8, 9, 1.4, "#fff2a8");
+  } else if (which === "note") {
+    p.rect(5, 2, 9, 3, "#ff5ad8"); p.hline(5, 2, 9, "#ffc0f0"); p.rect(5, 2, 2, 10, "#ff5ad8"); p.rect(12, 2, 2, 9, "#ff5ad8"); p.ball(4, 12, 2.8, 2.2, "#ff5ad8", "#ffd8f6", "#a02a8a"); p.ball(11, 11, 2.8, 2.2, "#5af0ff", "#ffffff", "#1a8aa8");
+  } else if (which === "crow") {
+    p.poly([[1, 13], [6, 6], [10, 4], [13, 6], [12, 10], [7, 13]], "#4a3f74"); p.poly([[3, 12], [6, 8], [10, 10], [7, 12]], "#8a7ac8"); p.poly([[13, 5], [16, 7], [12.6, 8]], "#ffd25c"); p.rect(11, 5, 1, 1, "#ffffff"); p.vline(8, 13, 2, "#ffd25c"); p.vline(10, 12, 3, "#ffd25c");
+  } else if (which === "crane") {
+    p.rect(3, 1, 2, 14, "#e8962a"); p.rect(1, 3, 14, 2, "#e8962a"); p.hline(1, 3, 14, "#ffd890"); p.vline(3, 1, 14, "#ffd890"); p.rect(1, 13, 6, 2, "#8a94ac"); p.vline(12, 5, 4, "#c8d0e4"); p.rect(9, 9, 6, 5, "#c8443a"); p.hline(9, 9, 6, "#ff9a8a");
   } else if (which === "wagon") {
     p.rect(0, 4, 16, 9, "#3a6ac8"); p.hline(0, 4, 16, "#c8e8ff"); p.hline(0, 12, 16, "#1a2a6a"); for (const x of [2, 6, 10]) p.rect(x, 6, 3, 3, "#e8f6ff"); p.rect(14, 8, 2, 2, "#fff6c8"); p.rect(2, 13, 3, 2, "#8a94ac"); p.rect(10, 13, 3, 2, "#8a94ac");
   } else if (which === "card") {

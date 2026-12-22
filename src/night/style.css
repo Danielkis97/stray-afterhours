@@ -435,30 +435,59 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .toasts.hush, .intel-feed.hush, .loot-feed.hush { opacity: 0; transition: opacity .1s; }
 /* While cards are on the table nothing else may talk: messages and the boss bar stood right behind the headline. */
 body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .coach) { opacity: 0; transition: opacity .1s; }
-.ult-cut.boss { --ult: #e8303a; }
-.ult-cut .scene { position: absolute; inset: 0; background: linear-gradient(#05050a88, #05050aaa), var(--scene, none) center / cover no-repeat; opacity: 0; }
-.ult-cut.boss.play .scene { animation: cutscene 6s ease-out forwards; }
-@keyframes cutscene { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: .85; } 30% { opacity: .75; } 55% { opacity: 0; transform: scale(1); } 100% { opacity: 0; } }
-.ult-cut.boss .band { padding-left: 19%; transform: skewY(6deg) translateX(110%); background: linear-gradient(90deg, #05050a 0%, #6a0a14 18%, #c81e2a 50%, #6a0a14 82%, #05050a 100%); }
-.ult-cut.boss .txt, .ult-cut.boss img { transform: skewY(-6deg); }
-.ult-cut.boss img { height: 250px; margin-top: -60px; }
-.ult-cut.boss em { font-style: normal; font-family: var(--display); font-size: 24px; letter-spacing: .3em; color: #ffd8c8; text-shadow: 2px 2px 0 #05050a; }
-.ult-cut.boss small { color: #ffd8c8; }
-.ult-cut.boss.play .bar { animation: cutbars 6s ease forwards; }
-.ult-cut.boss.play .band { animation: cutbandR 6s cubic-bezier(.2, .9, .2, 1) forwards; }
-/* Phase two: black band burning at the edges, a white flash, the whole cut shaking for its first second. */
-.ult-cut.boss.p2 { --ult: #ffb03a; }
-.ult-cut.boss.p2 .band { background: linear-gradient(90deg, #05050a 0%, #2a0606 14%, #05050a 50%, #2a0606 86%, #05050a 100%); box-shadow: 0 0 0 3px #ff5a2a, 0 0 40px #ff5a2a88; }
-.ult-cut.boss.p2 small { color: #ffb03a; letter-spacing: .6em; }
-.ult-cut.boss.p2 em { color: #ffd8a8; font-size: 20px; letter-spacing: .12em; }
-.ult-cut.boss.p2 img { height: 290px; margin-top: -90px; filter: drop-shadow(0 0 18px #ff5a2a) drop-shadow(4px 4px 0 #05050a); }
-.ult-cut.boss.p2.play { animation: cutshake 1.2s ease-out; }
-.ult-cut.boss.p2.play .bar { animation-duration: 6s; }
-.ult-cut.boss.p2.play .band { animation-duration: 6s; }
-.ult-cut.boss.paused .band, .ult-cut.boss.paused .bar, .ult-cut.boss.paused .flash { animation-play-state: paused; }
-.ult-cut.boss:not(.p2) .txt { visibility: hidden; }
-@keyframes cutshake { 0%, 100% { transform: none; } 10% { transform: translate(-8px, 4px); } 20% { transform: translate(7px, -5px); } 30% { transform: translate(-6px, -3px); } 40% { transform: translate(5px, 5px); } 50% { transform: translate(-4px, 2px); } 60% { transform: translate(3px, -3px); } 75% { transform: translate(-2px, 1px); } }
-@keyframes cutbandR { 0% { transform: skewY(6deg) translateX(110%); } 10% { transform: skewY(6deg) translateX(-3%); } 16% { transform: skewY(6deg) translateX(0); } 84% { transform: skewY(6deg) translateX(-4%); opacity: 1; } 100% { transform: skewY(6deg) translateX(-120%); opacity: 0; } }
+/* A boss enters: its lair fills the screen, it stands in it as a black shape, a flash gives it its colours and its name
+   slams in beside it. --t is the length of the whole thing. */
+.bcut { --t: 5s; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; animation: bc-all var(--t) linear both; }
+.bcut > i { position: absolute; display: block; }
+.bc-scene { inset: -3%; background: var(--scene, none) center / cover no-repeat, #07060d; image-rendering: pixelated; animation: bc-pan var(--t) ease-out both; }
+.bc-shade { inset: 0; background: linear-gradient(90deg, #05050af0 0%, #05050ab0 34%, #05050a00 62%), linear-gradient(0deg, #05050ae0 0%, #05050a00 40%), color-mix(in srgb, var(--ult) 16%, #0000); }
+.bc-slash { right: -8%; top: 14%; width: 66%; height: 66%; clip-path: polygon(22% 0, 100% 9%, 93% 38%, 100% 62%, 74% 100%, 9% 88%, 17% 55%, 0 31%);
+  background: radial-gradient(circle, #0000 32%, #05050a55 34%) 0 0 / 10px 10px, linear-gradient(100deg, color-mix(in srgb, var(--ult) 30%, #05050a), color-mix(in srgb, var(--ult) 88%, #05050a) 60%, color-mix(in srgb, var(--ult) 40%, #05050a)); animation: bc-slash var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+.bc-slash.two { background: #05050a; transform: scale(1.06); margin: 14px 10px 0 0; animation-name: bc-slash2; }
+.bc-fig { position: absolute; right: 25%; bottom: 13%; display: flex; justify-content: center; align-items: flex-end; width: 0; animation: bc-fig var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+.bc-fig i { position: absolute; bottom: -16px; width: 46vw; height: 44px; background: radial-gradient(closest-side, #05050ae0, #05050a00); }
+.bc-fig img { flex: none; image-rendering: pixelated; position: relative; animation: bc-lit var(--t) linear both; }
+.bc-txt { position: absolute; left: 6%; bottom: 17%; max-width: 60%; display: grid; justify-items: start; }
+.bc-txt small { font-family: var(--mono); font-weight: 700; font-size: clamp(11px, 1.2vw, 17px); letter-spacing: .42em; color: #05050a; background: var(--ult); padding: 5px 2px 5px 12px; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+.bc-txt b { font-family: var(--display); font-size: clamp(52px, 10vw, 168px); line-height: .86; color: #fff6e6; margin: 14px 0 0; text-shadow: 5px 5px 0 #05050a; }
+.bc-txt b span { display: block; animation: bc-word var(--t) cubic-bezier(.12, 1, .2, 1) both; animation-delay: calc(var(--i) * .12s); }
+.bc-txt u { display: block; height: 5px; width: 100%; margin: 16px 0 12px; background: linear-gradient(90deg, var(--ult), color-mix(in srgb, var(--ult) 0%, #0000)); transform-origin: left; animation: bc-line var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+.bc-txt em { font-style: normal; font-family: var(--display); font-size: clamp(18px, 2.4vw, 40px); letter-spacing: .08em; color: color-mix(in srgb, var(--ult) 45%, #fff); text-shadow: 3px 3px 0 #05050a; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .25s both; }
+.bc-flash { inset: 0; background: radial-gradient(circle at 74% 48%, #fff, color-mix(in srgb, var(--ult) 70%, #fff) 30%, #0000 78%); animation: bc-flash var(--t) linear both; }
+.bc-bar { left: 0; right: 0; height: 8.5vh; background: #000; }
+.bc-bar.top { top: 0; animation: bc-top var(--t) ease both; } .bc-bar.bot { bottom: 0; animation: bc-bot var(--t) ease both; }
+@keyframes bc-all { 0% { opacity: 0; } 4%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bc-pan { from { transform: scale(1.12) translateX(-1.5%); } to { transform: scale(1.02) translateX(1%); } }
+@keyframes bc-slash { 0%, 17% { transform: translateX(70%) skewX(-14deg); opacity: 0; } 24% { transform: none; opacity: 1; } 100% { transform: translateX(-2.5%); opacity: 1; } }
+@keyframes bc-slash2 { 0%, 18% { transform: translateX(80%) skewX(-14deg) scale(1.06); opacity: 0; } 27% { transform: scale(1.06); opacity: 1; } 100% { transform: translateX(-1%) scale(1.06); opacity: 1; } }
+@keyframes bc-fig { 0% { transform: translateX(16vw); } 14% { transform: translateX(1.4vw); } 100% { transform: translateX(-2.4vw); } }
+@keyframes bc-lit { 0%, 17% { filter: brightness(0) drop-shadow(0 0 2px var(--ult)) drop-shadow(0 0 14px var(--ult)); } 18% { filter: brightness(3.2) saturate(0); } 25%, 100% { filter: brightness(1.08) drop-shadow(0 0 2px #05050a) drop-shadow(0 0 3px var(--ult)) drop-shadow(0 0 22px color-mix(in srgb, var(--ult) 70%, #0000)); } }
+@keyframes bc-glow { 0% { opacity: .5; } 17% { opacity: .7; } 20% { opacity: 1; } 60% { opacity: .75; } 100% { opacity: .9; } }
+@keyframes bc-in { 0%, 22% { transform: translateX(-60px); opacity: 0; } 29%, 100% { transform: none; opacity: 1; } }
+@keyframes bc-word { 0%, 17% { transform: translateX(-30%) scale(1.7); opacity: 0; } 22% { opacity: 1; } 25% { transform: translateX(0) scale(.97); } 28%, 100% { transform: none; opacity: 1; } }
+@keyframes bc-line { 0%, 24% { transform: scaleX(0); } 36%, 100% { transform: none; } }
+@keyframes bc-flash { 0%, 16.5% { opacity: 0; } 18% { opacity: .95; } 27%, 100% { opacity: 0; } }
+@keyframes bc-top { 0% { transform: translateY(-100%); } 7%, 92% { transform: none; } 100% { transform: translateY(-100%); } }
+@keyframes bc-bot { 0% { transform: translateY(100%); } 7%, 92% { transform: none; } 100% { transform: translateY(100%); } }
+/* Nothing else talks while a boss enters. */
+:has(> #boss-cut.play:not(.p2)) > :not(#boss-cut):not(#boss-card) { opacity: 0 !important; animation: none; }
+/* Phase two plays over the running fight: short, in the upper corner, no bars and no lair; the ring stays in sight. */
+.bcut.p2 { --t: 2.8s; }
+.bcut.p2 :is(.bc-scene, .bc-bar) { display: none; }
+.bcut.p2 .bc-shade { background: linear-gradient(180deg, #05050ad0 0%, #05050a70 38%, #05050a00 58%); }
+.bcut:not(.p2) .bc-slash { top: 0; right: 0; width: 100%; height: 100%; clip-path: none; animation-name: bc-glow; background: radial-gradient(ellipse 34% 46% at 75% 56%, color-mix(in srgb, var(--ult) 62%, #0000), #0000 100%); mix-blend-mode: screen; }
+.bcut:not(.p2) .bc-slash.two { display: none; }
+.bcut.p2 .bc-slash { top: 6%; right: 3%; width: 40%; height: 44%; }
+.bcut.p2 .bc-fig { bottom: 52%; right: 22%; } .bcut.p2 .bc-fig i { display: none; }
+.bcut.p2 .bc-txt { bottom: auto; top: 13%; } .bcut.p2 .bc-txt b { font-size: clamp(38px, 6vw, 100px); } .bcut.p2 .bc-txt b span { display: inline-block; margin-right: .22em; }
+.bcut.p2 .bc-txt em { font-size: clamp(15px, 1.7vw, 28px); }
+.bcut.p2 .bc-flash { background: radial-gradient(circle at 76% 26%, #fff, color-mix(in srgb, var(--ult) 70%, #fff) 18%, #0000 46%); }
+@media (max-aspect-ratio: 1/1) {
+  .bc-shade { background: linear-gradient(0deg, #05050af4 0%, #05050ac0 30%, #05050a00 58%), color-mix(in srgb, var(--ult) 16%, #0000); }
+  .bcut:not(.p2) .bc-slash { background: radial-gradient(ellipse 60% 26% at 50% 40%, color-mix(in srgb, var(--ult) 62%, #0000), #0000 100%); } .bc-fig { right: 50%; bottom: 42%; } .bc-fig i { width: 90vw; } .bc-txt { max-width: 90%; bottom: 12%; } .bc-txt b { font-size: clamp(44px, 16vw, 120px); }
+  .bcut.p2 .bc-shade { background: linear-gradient(180deg, #05050af0 0%, #05050ac0 34%, #05050a00 60%); } .bcut.p2 .bc-slash { top: 23%; width: 90%; right: 5%; height: 21%; } .bcut.p2 .bc-fig { right: 50%; bottom: 56%; } .bcut.p2 .bc-txt { top: 7%; }
+}
+@media (prefers-reduced-motion: reduce) { .bc-flash { display: none; } .bc-scene, .bc-fig { animation: none; } }
 .ult-cut.evo img { height: 128px; margin-top: 0; filter: drop-shadow(0 0 12px #fff) drop-shadow(4px 4px 0 #05050a); animation: evospin 1.7s ease-out; }
 @keyframes evospin { 0% { transform: skewY(6deg) scale(.2) rotate(-200deg); } 25% { transform: skewY(6deg) scale(1.25) rotate(8deg); } 35%, 100% { transform: skewY(6deg) scale(1); } }
 @media (max-width: 760px) { .ult-cut.evo img { height: 78px; } }
@@ -845,7 +874,7 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .tro-hist .ok { color: #7ee08a; }
 
 /* full menu pages (trophies, bestiary, settings, orders, codex) sit on a denser backdrop than the in-run pickers */
-.overlay:has(.trophies, .notes, .bestiary, .settings, .orders, .codex) { background: #05060cf0; }
+.overlay:has(.trophies, .notes, .sights, .bestiary, .settings, .orders, .codex) { background: #05060cf0; }
 
 /* Street Cred: a Stray's own level and its talent slots (data/mastery) */
 .cred { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid var(--line); background: #0b0c16; }
@@ -909,3 +938,14 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .notes section > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 8px; }
 .notes .page { margin: 0; padding: 12px 14px; font-size: 14px; line-height: 1.45; background: #e2d6b4; color: #2a2018; border-left: 5px solid #a8894e; }
 .notes .page.gone { background: #0b0c16; color: #8a88a0; border: 1px dashed var(--line-2); }
+/* Landmarks as postcards */
+.sights { width: min(1080px, 94vw); }
+.sights-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; max-height: 58vh; overflow: auto; text-align: left; padding: 2px; }
+.sights article { background: #11131f; border: 1px solid #23263a; border-top: 3px solid var(--c); padding: 0 0 12px; display: flex; flex-direction: column; }
+.sights article > :not(img) { margin: 0 12px; }
+.sights img { width: 100%; aspect-ratio: 176 / 156; image-rendering: pixelated; display: block; margin-bottom: 10px; }
+.sights small { font-family: var(--mono); font-size: 11px; color: var(--muted); } .sights b { font-family: var(--display); font-size: 21px; line-height: 1.1; color: var(--c); }
+.sights article p { font-size: 13px; line-height: 1.45; margin-top: 8px; } .sights .how { margin-top: auto; padding-top: 10px; color: var(--gold); }
+.sights .unmet { border-top-color: #2f3350; } .sights .unmet b, .sights .unmet p { color: #6a6e8c; }
+.sights-bell { margin: 14px 0 0; color: var(--muted); } .sights-bell.rung { color: #c8d8ff; }
+@media (max-width: 900px) { .sights-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }

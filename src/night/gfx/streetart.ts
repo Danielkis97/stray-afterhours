@@ -198,7 +198,7 @@ const TRAIT: Record<string, string[]> = {
   splitter: [".x...x.", "xx...xx", ".x.x.x.", "xx...xx", ".x...x."],
   mender: ["..xxx..", "..xxx..", "xxxxxxx", "..xxx..", "..xxx.."],
 };
-export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0) {
+export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0, speaks?: Set<number>) {
   const far = (e: Enemy) => (e.x - px) ** 2 + (e.y - py) ** 2;
   const named = after ? new Set(elites.filter((e) => !e.dead && e.affix && far(e) < 170 * 170).sort((a, b) => far(a) - far(b)).slice(0, 3)) : null;
   for (const e of elites) {
@@ -212,6 +212,7 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
     } else {
       c.globalCompositeOperation = "source-over";
       if (!named!.has(e)) {
+        if (speaks && !speaks.has(e.id)) continue;
         const rows = TRAIT[e.affix], x0 = X(e.x) - 3, y0 = Y(e.y) - 38;
         for (const [d, col] of [[1, "#16121f"], [0, a.color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); }
         continue;

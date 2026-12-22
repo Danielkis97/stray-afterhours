@@ -9,7 +9,7 @@ export function setupObjectives(run: Run): Objective[] {
   const out: Objective[] = [];
   const { map, rng } = run;
   const sx = map.spawn.x, sy = map.spawn.y;
-  const farEnough = (x: number, y: number, min: number) => Math.hypot(x - sx, y - sy) > min && out.every((o) => Math.hypot(o.x - x, o.y - y) > 260);
+  const farEnough = (x: number, y: number, min: number) => Math.hypot(x - sx, y - sy) > min && !run.marks.near(x, y, 120) && out.every((o) => Math.hypot(o.x - x, o.y - y) > 260);
   const centre = (b: { x: number; y: number; w: number; h: number }) => ({ x: (b.x + b.w / 2) * TILE, y: (b.y + b.h / 2) * TILE });
 
   // Gang hideouts on parking lots and yards.

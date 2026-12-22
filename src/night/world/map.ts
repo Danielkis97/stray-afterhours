@@ -54,7 +54,8 @@ export type PropKind =
   | "lamp" | "tree" | "bush" | "bench" | "car" | "dumpster" | "trash" | "crate" | "barrel" | "hydrant"
   | "vending" | "cone" | "planter" | "stall" | "container" | "wagon" | "bollard" | "neon" | "pond_lily"
   | "lantern_string" | "phone_booth" | "billboard" | "manhole"
-  | "portal" | "locker" | "mirror" | "board" | "workshop" | "statue" | "gate" | "fountain" | "merchant";
+  | "portal" | "locker" | "mirror" | "board" | "workshop" | "statue" | "gate" | "fountain" | "merchant"
+  | "m_gong" | "m_speaker" | "m_oak" | "m_sluice" | "m_crane"; // the landmarks (game/landmarks)
 export type Prop = {
   kind: PropKind;
   x: number; y: number; // pixel position of the base

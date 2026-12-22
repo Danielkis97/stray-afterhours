@@ -10,7 +10,8 @@ import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/speci
 import { credRank, lookFor } from "./gfx/look";
 import { foeFace, foeSprite } from "./gfx/enemies";
 import { bossRig } from "./gfx/bossrig";
-import { loadStreet } from "./gfx/streetatlas";
+import { atlasFrame, loadStreet } from "./gfx/streetatlas";
+import { mix } from "./gfx/pixel";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
@@ -20,7 +21,7 @@ import { PAD, focusables, stepFocus, focusEl } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
-import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS } from "./game/bosses";
+import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { ROOMS_PER_FLOOR, type Dive } from "./game/dive";
 import { signIcon } from "./gfx/diveart";
@@ -29,6 +30,7 @@ import { ULTIMATES } from "./game/ultimates";
 import { ARCANA, type ArcanaId } from "./data/arcana";
 import type { Choice } from "./game/types";
 import { cardArtReady } from "./gfx/cardart";
+import { BOSSES } from "./game/bossdefs";
 import { ordersFor, weekEnds, type Orders } from "./data/orders";
 import type { StageId } from "./world/map";
 import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
@@ -47,6 +49,8 @@ import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
 import { DEPTHS_NAMES } from "./world/map";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
+import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
+import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
@@ -112,7 +116,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
-  <div class="ult-cut boss hidden" id="boss-cut"><i class="scene"></i><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
+  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><img id="boss-art" alt=""/></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
@@ -459,7 +463,7 @@ function endRun() {
   recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
-  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, pacts: run.dive?.pacts, extracted: secured,
+  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
@@ -649,6 +653,8 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
+  if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
+  if (kind === "bell") introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
@@ -683,8 +689,13 @@ function foundNote(floor: number) {
   el.classList.remove("play"); void el.offsetWidth; el.classList.add("play"); clearTimeout(noteTimer); noteTimer = window.setTimeout(() => el.classList.remove("play"), 11000);
 }
 function placeCard(floor: number, name: string) {
-  const el = $("place"), [color, line, again] = PLACES[floor % PLACES.length]; el.style.setProperty("--c", color);
-  el.querySelector("small")!.textContent = `THE DEPTHS · FLOOR ${floor + 1}`; el.querySelector("b")!.textContent = name; el.querySelector("em")!.textContent = floor < PLACES.length ? line : again;
+  if (!$("boss-cut").classList.contains("hidden") && $("boss-cut").classList.contains("play")) return; // never across a boss's entrance
+  const [color, line, again] = PLACES[floor % PLACES.length];
+  introduce(color, `THE DEPTHS · FLOOR ${floor + 1}`, name, floor < PLACES.length ? line : again);
+}
+function introduce(color: string, over: string, name: string, line: string) {
+  const el = $("place"); el.style.setProperty("--c", color);
+  el.querySelector("small")!.textContent = over; el.querySelector("b")!.textContent = name; el.querySelector("em")!.textContent = line;
   el.classList.remove("play"); void el.offsetWidth; el.classList.add("play"); clearTimeout(placeTimer); placeTimer = window.setTimeout(() => el.classList.remove("play"), 4200);
 }
 
@@ -717,22 +728,22 @@ function bossCard(name: string) {
   const el = $("boss-card");
   const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
   $("boss-card-wave").textContent = run ? (run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
-  $("boss-card-name").textContent = name.toUpperCase();
-  $("boss-card-title").textContent = def?.title ?? "";
-  $("boss-card-blurb").textContent = "The fire closes in. There is no way out.";
+  $("boss-card-name").textContent = "NO WAY OUT";
+  $("boss-card-title").textContent = "THE FIRE CLOSES IN";
+  $("boss-card-blurb").textContent = "";
   bossBannerStartsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS;
   bossBannerEndsAt = bossBannerStartsAt + BOSS_BANNER_SECONDS;
   bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
   el.classList.add("hidden"); el.classList.remove("play", "paused");
-  // The entrance plays as a red cut-in from the right with the boss itself in the band.
+  // The entrance: the lair, the boss as a silhouette that a flash gives its colours, its name beside it (owner
+  // 22.12.: the red band looked cheap).
   $("place").classList.remove("play");
   const cut = $("boss-cut");
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
-  $("boss-cut-name").textContent = name.toUpperCase();
+  bossName(name, def?.kind);
   $("boss-cut-title").textContent = def?.title ?? "";
-  if (def) { ($("boss-art") as HTMLImageElement).src = foeSprite(def.kind, false, 0).frames[0].toDataURL(); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], BOSS_CUT_SECONDS * 1000); }
-  // Behind the band, a glimpse of the boss's lair (owner 13.11.: mood pictures where they make sense). Only for the
-  // first moment of the cut-in, because the fight is already running underneath.
+  cut.classList.remove("p2"); if (def) { stillArt(def.kind, 0); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], BOSS_CUT_SECONDS * 1000); }
+  // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
@@ -741,21 +752,59 @@ function bossCard(name: string) {
 // The boss in the cut-in moves (owner 17.11.: "a short cinematic, 3-5 seconds"): its posed figure plays the given
 // animations one after the other across the cut-in. Frames are painted once and kept as pictures.
 const artCache = new Map<string, string>();
+// Poses carry empty room for leaps and swings, a different amount each. The band shows what is in them: every pose of
+// one entrance is cut to the same box, so the boss sits in the middle of the band and does not jump between poses.
+function artBox(frames: HTMLCanvasElement[]) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (const f of frames) {
+    const c = document.createElement("canvas"); c.width = f.width; c.height = f.height;
+    const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(f, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function cutArt(f: HTMLCanvasElement, b: NonNullable<ReturnType<typeof artBox>>) {
+  const c = document.createElement("canvas"); c.width = b.w; c.height = b.h; c.getContext("2d", { willReadFrequently: true })!.drawImage(f, -b.x, -b.y); return c.toDataURL();
+}
 let artRaf = 0;
+type ArtBox = NonNullable<ReturnType<typeof artBox>>;
+/** The boss at whole pixels, as large as its half of the screen takes, measured by how it stands. Swings reach out past
+ *  that; the box is even around the standing figure and its feet, so it does not jump between poses. */
+function fitArt(stand: ArtBox, reach: ArtBox): ArtBox {
+  const img = $("boss-art"), p2 = $("boss-cut").classList.contains("p2"), tall = innerHeight > innerWidth;
+  const k = Math.max(1, Math.min(Math.floor((innerHeight * (tall ? (p2 ? 0.2 : 0.4) : p2 ? 0.42 : 0.66)) / stand.h), Math.floor((innerWidth * (tall ? 0.86 : p2 ? 0.34 : 0.56)) / stand.w)));
+  const cx = stand.x + stand.w / 2, hw = Math.ceil(Math.max(cx - reach.x, reach.x + reach.w - cx)), feet = stand.y + stand.h, low = Math.max(0, reach.y + reach.h - feet);
+  img.style.width = `${hw * 2 * k}px`; img.style.height = `${(feet - reach.y + low) * k}px`; img.style.margin = `0 ${Math.round((stand.w / 2 - hw) * k)}px ${-low * k}px`;
+  return { x: Math.round(cx - hw), y: reach.y, w: hw * 2, h: feet - reach.y + low };
+}
+// The name, a line for each word, in the boss's colour.
+function bossName(name: string, kind?: string) {
+  $("boss-cut-name").innerHTML = name.toUpperCase().split(" ").map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" ");
+  $("boss-cut").style.setProperty("--ult", (kind && BOSSES[kind as keyof typeof BOSSES]?.color) || "#ffd25c");
+}
+function stillArt(kind: string, v: number) {
+  const f = foeSprite(kind as never, false, v).frames[0], b = artBox([f]); if (!b) return;
+  ($("boss-art") as HTMLImageElement).src = cutArt(f, fitArt(b, b));
+}
 function playArt(kind: string, v: number, anims: string[], ms: number) {
   const rig = bossRig(kind, v), img = $("boss-art") as HTMLImageElement;
   cancelAnimationFrame(artRaf);
   if (!rig) return;
   const list = anims.filter((a) => rig.has(a));
   if (!list.length) return;
-  const t0 = performance.now(), per = ms / list.length;
+  // Eight looks into the animations are enough to know how far the poses reach.
+  const per = ms / list.length, seen = new Set<HTMLCanvasElement>();
+  for (const a of list) for (let i = 0; i < 8; i++) seen.add(rig.frame(a, rig.at(a, ((i / 8) * per) / 1000).k));
+  const reach = artBox([...seen]), stand = artBox([rig.frame("idle", 0)]) ?? reach; if (!reach || !stand) return;
+  const box = fitArt(stand, reach);
+  const t0 = performance.now(), tag = `${kind}:${v}:${list.join()}`;
   const step = () => {
     const t = performance.now() - t0;
     if (t > ms) return;
     const i = Math.min(list.length - 1, Math.floor(t / per)), a = list[i], { k } = rig.at(a, (t - i * per) / 1000);
-    const key = `${kind}:${v}:${a}:${k}`;
+    const key = `${tag}:${a}:${k}`;
     let src = artCache.get(key);
-    if (!src) { src = rig.frame(a, k).toDataURL(); artCache.set(key, src); }
+    if (!src) { src = cutArt(rig.frame(a, k), box); artCache.set(key, src); }
     if (img.src !== src) img.src = src;
     artRaf = requestAnimationFrame(step);
   };
@@ -765,14 +814,14 @@ function playArt(kind: string, v: number, anims: string[], ms: number) {
 // boss transforms in it (its phase-change animation), with the line of the moment under its name.
 function phaseCut(line: string, kind: string) {
   bossBannerStartsAt = bossBannerEndsAt = Number.POSITIVE_INFINITY;
-  bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
+  bossCutEndsAt = (run?.time ?? 0) + BOSS_PHASE_CUT_SECONDS; bossCutHushed = true;
   $("boss-card").classList.add("hidden"); $("boss-card").classList.remove("play", "paused");
   const def = ENEMIES[kind as keyof typeof ENEMIES], cut = $("boss-cut");
   $("boss-cut-wave").textContent = "PHASE 2";
-  $("boss-cut-name").textContent = (def?.name ?? "").toUpperCase();
+  bossName(def?.name ?? "", kind);
   $("boss-cut-title").textContent = line;
-  ($("boss-art") as HTMLImageElement).src = foeSprite(kind as never, false, 1).frames[0].toDataURL();
-  playArt(kind, 1, ["shift", "idle"], BOSS_CUT_SECONDS * 1000);
+  cut.classList.remove("hidden", "play"); cut.classList.add("p2"); stillArt(kind, 1);
+  playArt(kind, 1, ["shift", "idle"], BOSS_PHASE_CUT_SECONDS * 1000);
   cut.style.setProperty("--scene", "none");
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
@@ -789,6 +838,13 @@ function tip(id: string, html: string) {
   seenTips.add(id); saveTips();
   const el = $("coach"); el.innerHTML = `<b>TIP</b><span>${html}</span>`; el.classList.remove("hidden"); coachT = 9;
 }
+const MARK_TIP: Record<MarkKind, string> = {
+  gong: "The <b>Big Gong</b>. Dash into it: its sound knocks everyone around you off their feet.",
+  deck: "The <b>dance floor</b> still has power. Step on the lit tile, then the next. Eight in a row bring the house down.",
+  oak: "The <b>Crow Oak</b>. Stand under it for a moment and the crows fight for you.",
+  sluice: "The <b>old sluice</b>. Stand at the wheel until it turns, and the canal clears the road.",
+  crane: "The <b>night crane</b> still has power. Stand at the lever and it drops a container on the thickest crowd nearby.",
+};
 function coachStep(r: Run, dt: number) {
   if (coachT > 0) { coachT -= dt; if (coachT <= 0) $("coach").classList.add("hidden"); }
   if (r.phase !== "play" || overlayMode) return;
@@ -807,6 +863,7 @@ function coachStep(r: Run, dt: number) {
     if (r.dive.state === "fight" && r.dive.cur.channel) tip(r.dive.rails ? "rails" : "valve", r.dive.rails ? "Step on a <b>red valve</b> to call the last train. It takes enemies with it, and you too, unless you dash." : "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
+  if (!r.dive) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
   if (r.enemies.some((e) => e.def.boss)) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("Q", "Y")} unleashes it.`);
@@ -974,7 +1031,7 @@ function updateHud(now: number) {
   const pips = (k: string) => obj.filter((o) => o.kind === k).map((o) => (o.done ? `<i class="ok">●</i>` : run!.isRevealed(o.x, o.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join("") || "–";
   const all = (k: string) => obj.some((o) => o.kind === k) && obj.filter((o) => o.kind === k).every((o) => o.done);
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
-  $("objectives").innerHTML = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Rerolls", String(run.rerolls), false);
+  $("objectives").innerHTML = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Landmarks", run.marks.list.map((m) => (m.woken ? `<i class="ok">●</i>` : run!.isRevealed(m.x, m.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join(""), run.marks.woken === 5) + line("Rerolls", String(run.rerolls), false);
   $("objectives").title = "● cleared · ○ found · ? not found yet";
   renderSkills();
   const shrine = nearShrine(run);
@@ -1018,6 +1075,13 @@ function drawMinimap() {
   for (const p of run.pickups) if (p.kind === "relic") { dot(p.x, p.y, "#ffd25c", 3); pulse(p.x, p.y, "#ffd25c"); }
   // Street life (game/street): Lucky Claw machines once seen, and the happenings going on right now.
   for (const k of run.street.claws) if (k.tries < 5 && run.isRevealed(k.x, k.y)) dot(k.x, k.y, "#ff8ac8", 2);
+  // Landmarks: a diamond in their colour once seen, hollow while they rest.
+  for (const m of run.marks.list) {
+    if (!run.isRevealed(m.x, m.y)) continue;
+    const X = Math.round(mx(m.x)), Y = Math.round(my(m.y)); if (X < -4 || Y < -4 || X > 164 || Y > 164) continue;
+    for (const [r, col] of [[5, "#000"], [4, MARK_COLOR[m.kind]], ...(m.rest > 0 ? [[2, "#000"]] : [])] as [number, string][]) { c.fillStyle = col; c.beginPath(); c.moveTo(X, Y - r); c.lineTo(X + r, Y); c.lineTo(X, Y + r); c.lineTo(X - r, Y); c.closePath(); c.fill(); }
+    if (!m.woken && m.rest <= 0) pulse(m.x, m.y, MARK_COLOR[m.kind]);
+  }
   for (const h of run.street.list) {
     const col = h.kind === "bounty" ? "#ff6a3a" : h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : h.kind === "drop" ? "#ff8a5a" : h.kind === "truck" ? "#ffcf80" : "";
     if (col) { dot(h.x, h.y, col, 3); pulse(h.x, h.y, col); }
@@ -1276,7 +1340,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1298,7 +1362,7 @@ function buildPanel(r: Run) {
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
   return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam" };
+const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane" };
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
   if (!rows.length) return "";
@@ -1361,10 +1425,11 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER STRAY</div><h2>Every Stray, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Stray.</span></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-bestiary").onclick = () => openBestiary();
   $("to-notes").onclick = () => openNotes();
+  $("to-sights").onclick = () => openSights();
   wireArsenal("codex-tip", ".codex");
 }
 // ---------------------------------------------------------------- notes from below
@@ -1373,6 +1438,39 @@ function openNotes() {
   overlay(`<div class="notes"><div class="eyebrow">NOTES FROM BELOW · ${read.length} / ${NOTES.length} FOUND</div><h2>Somebody was here.</h2>
     <div class="notes-list">${NOTE_PLACES.map((place, f) => { const own = NOTES.map((n, i) => ({ n, i })).filter((q) => q.n.floor === f), any = own.some((q) => read.includes(q.i));
       return `<section style="--c:${PLACES[f][0]}"><h3>${any ? place : "???"}</h3>${any ? `<small>${esc(own[0].n.from)}</small>` : ""}<div>${own.map((q) => read.includes(q.i) ? `<p class="page" data-pad tabindex="0">${esc(q.n.text)}</p>` : `<p class="page gone" data-pad tabindex="0">Still behind a wall, floor ${f + 1}.</p>`).join("")}</div></section>`; }).join("")}</div>
+    <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  $("to-codex").onclick = () => openCodex();
+}
+// ---------------------------------------------------------------- landmarks, as postcards
+const cards = new Map<string, string>();
+/** The landmark in front of its district's sky; not woken yet, only its outline. */
+function sightCard(k: MarkKind, seen: boolean) {
+  const key = `${k}${seen}`, hit = cards.get(key), f = atlasFrame(`m_${k}`);
+  if (hit || !f) return hit ?? "";
+  const w = 176, h = 156, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d")!, [top, low] = seen ? SIGHTS[k].sky : ["#23284a", "#4a5488"];
+  // Sky in bands, a skyline, the pavement.
+  for (let i = 0; i < 12; i++) { x.fillStyle = mix(top, low, i / 11); x.fillRect(0, i * 10, w, 10); }
+  if (seen) { x.fillStyle = "#fff6d8"; x.beginPath(); x.arc(144, 26, 11, 0, 7); x.fill(); x.fillStyle = mix(top, low, 0.2); x.beginPath(); x.arc(139, 23, 10, 0, 7); x.fill(); }
+  for (let i = 0, at = 0; at < w; i++) { const bw = 12 + ((i * 37) % 15), bh = 26 + ((i * 53) % 44); x.fillStyle = mix(top, "#05050a", 0.55); x.fillRect(at, 120 - bh, bw, bh); if (seen) { x.fillStyle = low; for (let wy = 124 - bh; wy < 114; wy += 7) for (let wx = at + 2; wx < at + bw - 3; wx += 5) if ((wx * 7 + wy * 13) % 5 < 2) x.fillRect(wx, wy, 2, 3); } at += bw; }
+  x.fillStyle = mix(top, "#05050a", 0.72); x.fillRect(0, 118, w, h - 118); x.fillStyle = mix(top, low, 0.35); x.fillRect(0, 118, w, 1);
+  // The dance floor lies flat, so it is shown at an angle between its speakers.
+  const s = document.createElement("canvas"); s.width = f.img.width; s.height = f.img.height; const g = s.getContext("2d")!;
+  if (k === "deck") {
+    for (let y = 0; y < 52; y++) { const q = 0.62 + (y / 52) * 0.38, dw = Math.round(f.img.width * q); g.drawImage(f.img, 0, y * 2, f.img.width, 2, (f.img.width - dw) >> 1, 52 + y, dw, 1); }
+    for (const v of [0, 1]) { const b = atlasFrame("m_speaker", v); if (b) g.drawImage(b.img, (v ? 88 : 14) - b.ax, 58 - b.ay); }
+  } else g.drawImage(f.img, 0, 0);
+  if (!seen) { g.globalCompositeOperation = "source-in"; g.fillStyle = "#04040a"; g.fillRect(0, 0, s.width, s.height); }
+  x.drawImage(s, Math.round(w / 2 - f.ax), k === "deck" ? 46 : 144 - f.ay);
+  const url = c.toDataURL(); cards.set(key, url); return url;
+}
+function openSights() {
+  const f = feats(profile), got = f.marks ?? [];
+  overlay(`<div class="sights"><div class="eyebrow">LANDMARKS · ${got.length} / ${MARK_KINDS.length} WOKEN</div><h2>Greetings from the night.</h2>
+    <div class="sights-list">${MARK_KINDS.map((k) => { const s = SIGHTS[k], seen = got.includes(k);
+      return `<article class="${seen ? "" : "unmet"}" style="--c:${MARK_COLOR[k]}" data-pad tabindex="0"><img src="${sightCard(k, seen)}" alt=""/><small>${esc(sightPlace(k))}</small><b>${seen ? esc(MARK_NAME[k]) : "???"}</b>${seen ? `<p>${esc(s.tale)}</p><p class="how">${esc(s.how)}</p>` : `<p>Something there is still asleep.</p>`}</article>`; }).join("")}</div>
+    <p class="sights-bell${f.bells ? " rung" : ""}">${f.bells ? `The Thirteenth Bell has struck ${f.bells === 1 ? "once" : `${f.bells} times`}. All five were awake to hear it.` : esc(BELL_TALE)}</p>
     <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-codex").onclick = () => openCodex();
@@ -1397,7 +1495,7 @@ function openBestiary() {
   const groups: [string, typeof all][] = [
     ["Street", all.filter((e) => !e.boss && !e.structure)],
     ["Bosses", [...BOSS_CYCLE, ...DEPTHS_ONLY].map((k) => ENEMIES[k])],
-    ["Landmarks", all.filter((e) => e.structure)],
+    ["Strongholds", all.filter((e) => e.structure)],
   ];
   const met = all.filter((e) => (kills[e.kind] ?? 0) > 0 || (e.boss && profile.bosses.includes(e.kind))).length;
   const card = (e: (typeof all)[number]) => {

@@ -3,12 +3,12 @@ import { STRAY_SOUNDS } from "../strays";
 export type Cue = "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
-  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle"
+  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle" | "gong"
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
 const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
-  pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12 };
+  pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12, gong: 0.3 };
 
 // Small cues that fire by the dozen in a big fight; past the budget they are dropped so the mix stays clean.
 const CHATTER = new Set<Cue>(["hit", "kill", "gem", "shot", "shield", "crack", "pop", "blade", "gun", "zap", "coin"]);
@@ -150,6 +150,8 @@ export class Sound {
       case "honk": this.tone(300, 290, 0.18, 0.07, "sawtooth"); this.tone(240, 235, 0.22, 0.06, "sawtooth", 0.16); break;
       case "roar": this.tone(140 * r, 60, 0.6, 0.12, "sawtooth"); this.hiss(0.6, 0.12, 500); this.tone(95, 50, 0.6, 0.08, "square"); break;
       case "whoosh": this.hiss(0.25, 0.1, 1400); this.tone(200, 600, 0.2, 0.01, "sine"); break;
+      // A big bronze disc: a soft blow, then partials that beat against each other and die away one after the other.
+      case "gong": this.hiss(0.12, 0.08, 900); [[98, 2.6, 0.1], [147, 2.1, 0.06], [203, 1.7, 0.045], [207, 1.7, 0.04], [311, 1.1, 0.03], [466, 0.7, 0.018]].forEach(([f, d, v]) => this.tone(f, f * 0.985, d, v, "sine")); break;
       case "bass": this.tone(60, 40, 0.4, 0.16, "sine"); this.tone(120 * r, 60, 0.2, 0.05, "square"); break;
       // A pigeon's "rru-coo": two soft wobbling sine notes.
       case "coo": this.tone(420 * r, 360, 0.12, 0.05, "sine"); this.tone(380 * r, 300, 0.22, 0.05, "sine", 0.13); break;

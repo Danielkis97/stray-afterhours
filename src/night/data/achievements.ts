@@ -11,6 +11,9 @@ export type Feats = {
   goldRats?: number; // Golden Rats caught
   cells?: number; // walled-off cells opened in The Depths
   notes?: number[]; // notes from below that were found (index into data/notes)
+  marks?: string[]; // landmarks ever woken
+  bells?: number; // nights in which all five were awake
+  dances?: number; // dance floors finished
   pacts?: number; // bargains struck with the idol
   contracts?: number; // contracts claimed at the board
   legendaries?: number; // legendary items carried out
@@ -44,6 +47,9 @@ for (const w of [5, 10, 15, 20, 25, 30, 40]) add("The night", `wave-${w}`, WAVE_
 add("The night", "extract-1", "Out with the Goods", "Get your loot out of the city once.", 1, (_, f) => f.extracted ?? 0);
 add("The night", "extract-25", "Regular", "Get your loot out 25 times.", 25, (_, f) => f.extracted ?? 0);
 add("The night", "runs-100", "Lifer", "Finish 100 Night Shifts.", 100, (p) => finished(p));
+add("The night", "marks-all", "Sightseeing", "Wake all five landmarks of the city, one night or many.", 5, (_, f) => f.marks?.length ?? 0);
+add("The night", "dance", "Last One Standing", "Finish the dance on Neon Row.", 1, (_, f) => f.dances ?? 0);
+add("The night", "bell", "The Thirteenth Bell", "Wake all five landmarks in a single night.", 1, (_, f) => f.bells ?? 0);
 // fighting
 for (const [n, name] of [[1000, "Pest Control"], [10000, "Street Sweeper"], [50000, "Citywide Cleanup"], [250000, "Nobody Left"]] as const) add("Fighting", `kills-${n}`, name, `Take down ${n.toLocaleString("en")} enemies in total.`, n, (p) => p.kills);
 add("Fighting", "kills-run-1500", "Crowd Control", "Take down 1,500 enemies in a single run.", 1500, (_, f) => f.topKills ?? 0);
@@ -95,7 +101,7 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
@@ -104,6 +110,9 @@ export function recordFeats(p: Profile, r: RunFeats) {
   f.goldRats = (f.goldRats ?? 0) + r.goldRats;
   f.cells = (f.cells ?? 0) + (r.cells ?? 0);
   f.pacts = (f.pacts ?? 0) + (r.pacts ?? 0);
+  if (r.marks?.length) f.marks = [...new Set([...(f.marks ?? []), ...r.marks])];
+  if (r.bell) f.bells = (f.bells ?? 0) + 1;
+  if (r.dances) f.dances = (f.dances ?? 0) + r.dances;
   if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
   if (r.fullGear) f.fullGear = true;
   if (r.stage === "depths") f.depths = Math.max(f.depths ?? 0, r.wave);

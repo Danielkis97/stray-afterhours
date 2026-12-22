@@ -306,3 +306,5 @@ PROPS = {
 }
 import depths  # noqa: E402  the rooms below the city
 PROPS.update(depths.PROPS)
+import marks  # noqa: E402  the landmarks of the city
+PROPS.update(marks.PROPS)

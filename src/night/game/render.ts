@@ -26,6 +26,7 @@ import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { mix } from "../gfx/pixel";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR } from "../data/content";
 import type { GpuLight } from "../gfx/gpu";
@@ -503,6 +504,7 @@ export class RunView {
       diveGround(c, X, Y, run.dive, run, this.t);
     }
     streetGround(c, X, Y, run.street.list, this.t);
+    markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
     this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
     // Disco Ball active: a flashing dance floor under the player.
@@ -748,13 +750,14 @@ export class RunView {
       for (let bx = bx0; bx <= bx1; bx++) {
         for (const p of this.buckets.get(by * 1000 + bx) ?? []) {
           if (p.hp === 0) continue;
-          if (!r.onScreen(p.x, p.y, 70)) continue;
+          if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
           const s = propSprite(p);
           if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
           list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
         }
       }
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
+    markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
       diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
       fireObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive.fires, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1061,6 +1064,7 @@ export class RunView {
     const cityLights = lights.slice();
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     streetLights(lights, run.street.list, this.t);
+    markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
     // An awakened Stray lights the street in the colour of its build.
@@ -1108,8 +1112,9 @@ export class RunView {
       this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     streetGlow(c, X, Y, run.street.list, this.t);
+    markGlow(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
-    eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py);
+    eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
     if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
@@ -1189,6 +1194,7 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60)) continue;
       const f = foeSprite(p.text as Enemy["kind"], !!p.big), k = 1 - p.life / p.max;
+      if (p.text === "ratking" || BOSSES[p.text as Enemy["kind"]]) { this.bossFall(p, f, k); continue; }
       const sy = k < 0.25 ? 1 + k * 1.2 : Math.max(0.05, 1.3 - (k - 0.25) * 1.7), sx = k < 0.25 ? 1 - k * 0.4 : 0.9 + (k - 0.25) * 0.8;
       const lift = k < 0.25 ? -k * 24 : -6 * (1 - k);
       c.save(); c.translate(X(p.x), Y(p.y + lift)); c.scale((p.size < 0 ? -1 : 1) * sx, sy);
@@ -1322,7 +1328,7 @@ export class RunView {
     c.globalAlpha = 1;
 
     // HP bars, shields and floating numbers: always readable on top.
-    const crowded = run.enemies.length > 60;
+    const crowded = run.enemies.length > 60, spoken = this.speakers(crowded);
     for (const e of run.enemies) {
       if (e.def.boss || !r.onScreen(e.x, e.y, 40) || e.spawn > 0 || (e.kind === "mimic" && e.state === 0) || (e.kind === "gator" && e.state === 1)) continue;
       if (e.kind === "ghostcat" && Math.hypot(e.x - run.px, e.y - run.py) > 110) continue;
@@ -1333,6 +1339,7 @@ export class RunView {
       // structures and shields keep theirs; a shield still shows which element breaks it.
       const plain = !e.elite && !e.def.structure;
       if (crowded && plain && !e.shield) continue;
+      if (crowded && !e.def.structure && !spoken.has(e.id)) continue;
       // Colour-blind safety (Steam plan 5): every element shield also shows its own shape, above the lighting.
       if (e.shield && settings.marks) elementMark(c, e.shield.el, Math.round(X(e.x)), Math.round(top - 10), ELEMENT_COLOR[e.shield.el]);
       if ((e.hp < e.max && recent) || (e.shield && (recent || e.shield.hp < e.shield.max)) || e.def.structure || (e.elite && e.hp < e.max)) {
@@ -1576,6 +1583,23 @@ export class RunView {
   // Dash afterimages: the frame the player had, as a silhouette in the class colour, fading out behind them.
   private trail: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }[] = [];
   private texts: Run["particles"] = [];
+  // Who may carry a sign and a bar. In a crowd every shield and elite had its own and twenty of them lay on top of each
+  // other: now one speaks for its spot. Whoever spoke in the last frame keeps the word, so nothing flickers.
+  private spoken = new Set<number>();
+  private spots: number[] = [];
+  private speakers(crowded: boolean) {
+    const was = this.spoken; if (!crowded) { was.clear(); return was; }
+    const now = new Set<number>(), at = this.spots; at.length = 0;
+    const take = (e: Enemy, gap: number) => {
+      const y = e.y - e.r * 1.6; for (let i = 0; i < at.length; i += 2) if (Math.abs(at[i] - e.x) < gap && Math.abs(at[i + 1] - y) < gap * 0.72) return;
+      at.push(e.x, y); now.add(e.id);
+    };
+    const want = (e: Enemy) => !e.dead && !e.def.boss && !e.def.structure && (e.shield || e.elite) && Math.abs(e.x - this.run.px) < 520 && Math.abs(e.y - this.run.py) < 320;
+    for (const e of this.run.enemies) if (was.has(e.id) && want(e)) take(e, 15);
+    for (const e of this.run.enemies) if (!was.has(e.id) && e.elite && want(e)) take(e, 22);
+    for (const e of this.run.enemies) if (!was.has(e.id) && !e.elite && want(e)) take(e, 22);
+    return (this.spoken = now);
+  }
   private textBoxes: number[] = [];
   // The player's last drawn frame, for the see-through silhouette when the crowd stands in front.
   private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
@@ -1683,6 +1707,27 @@ export class RunView {
     if (e.state !== v.st) { v.prev = v.st; v.st = e.state; v.ts = now; }
     v.tell = e.tell;
     return v;
+  }
+  // A boss does not pop like a rat: it shudders under the blasts, white only for a blink with each, then comes apart
+  // from the crown down, row by row, in sparks of its own colour.
+  private bossFall(p: Run["particles"][number], f: { img?: HTMLCanvasElement; flash: HTMLCanvasElement; frames: HTMLCanvasElement[]; ax: number; ay: number; w: number; h: number }, k: number) {
+    const r = this.r, c = r.ctx, beat = (k * 1.3) % 0.28, img = beat < 0.045 && k < 0.7 ? f.flash : f.frames[0], q = Math.max(0, (k - 0.62) / 0.38);
+    const shake = k < 0.75 ? Math.round(Math.sin(k * 160) * (1 + k * 3)) : 0, dir = p.size < 0 ? -1 : 1, sy = img.height / f.h;
+    c.save(); c.translate(Math.round(p.x - r.ox) + shake, Math.round(p.y - r.oy)); c.scale(dir, 1);
+    if (!q) c.drawImage(img, -f.ax, -f.ay, f.w, f.h);
+    else for (let y = 0; y < f.h; y += 2) {
+      const d = y / f.h - q * 1.15; if (d < 0) continue;
+      const loose = Math.max(0, 1 - d / 0.16); c.globalAlpha = 1 - loose * 0.7;
+      c.drawImage(img, 0, y * sy, img.width, 2 * sy, -f.ax + Math.round(Math.sin(y * 1.7 + k * 40) * loose * 9), -f.ay + y - Math.round(loose * 5), f.w, 2);
+    }
+    c.restore();
+    if (q > 0 && q < 0.87) { // the edge that is eating it
+      const col = BOSSES[p.text as Enemy["kind"]]?.color ?? "#ffd25c", y = p.y - r.oy - f.ay + f.h * q * 1.15;
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 90; i++) { const s = (i * 0.618) % 1, up = (k * 5 + i * 0.37) % 1; c.globalAlpha = (1 - up) * 0.95; c.fillStyle = i % 3 ? col : "#ffffff"; const z = i % 4 ? 2 : 3; c.fillRect(Math.round(p.x - r.ox + (s - 0.5) * f.w * 0.62 + Math.sin(i + up * 5) * 6), Math.round(y - up * 46), z, z); }
+      c.globalCompositeOperation = "source-over";
+    }
+    c.globalAlpha = 1;
   }
   private bossCol(e: Enemy) { return BOSSES[e.kind]?.color ?? "#ffd25c"; }
   // 0..1 through the windup, and 1..0 in the quarter second after the attack leaves.
@@ -1938,15 +1983,14 @@ export class RunView {
     if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; c.fillStyle = "#ffd25c"; c.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y - hi + 4 + Math.sin(a) * 2 - lift), 2, 2); }
     if (e.shield) {
       const col = ELEMENT_COLOR[e.shield.el];
-      c.globalAlpha = 0.35 + Math.sin(this.t * 5 + e.id) * 0.1;
+      const loud = this.run.enemies.length <= 60 || this.spoken.has(e.id); // in a heap the bubbles added up to a fog
+      c.globalAlpha = (loud ? 0.35 : 0.16) + Math.sin(this.t * 5 + e.id) * (loud ? 0.1 : 0.04);
       c.strokeStyle = col;
       c.lineWidth = 1;
       c.beginPath();
       c.ellipse(x, y - hi / 2 - lift, wd / 2 + 1, hi / 2 + 3, 0, 0, Math.PI * 2);
       c.stroke();
-      c.globalAlpha = 0.12;
-      c.fillStyle = col;
-      c.fill();
+      if (loud) { c.globalAlpha = 0.12; c.fillStyle = col; c.fill(); }
       c.globalAlpha = 1;
     }
     if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - hi - lift - 2, 2, 2); }

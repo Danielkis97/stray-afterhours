@@ -118,6 +118,16 @@ played without talents. Talents are part of a run's record, so replays and saved
 - `art/cards`: one rendered place per element behind the pick cards (`gfx/cardart.ts`).
 - The painted versions stay as the fallback.
 
+## Landmarks, boss entrances, crowds (22.12.)
+
+- `game/landmarks.ts`, `gfx/markart.ts`, models in `art/street/marks.py`: one landmark per district, each with one use and a rest:
+  the Big Gong (dash into it), the Last Dance (step on the lit tile, eight in a row), the Crow Oak, the Old Sluice and the
+  Night Crane (stand there a moment). Their own random stream; damage follows the wave, not the build. All five in one
+  night ring the Thirteenth Bell: ten seconds of stillness and a jackpot chest. Not in The Depths.
+- Boss entrances: the lair fills the screen, the boss stands in it as a black shape until a flash gives it its colours. Phase two
+  is short and leaves the ring in sight. The red band is gone.
+- Crowds: enemies push each other apart about twice as hard, those on the same spot part, one shield or elite sign per spot.
+
 ## Checklist, next
 
 - Blender pictures for Sludge, Lamprey and Nest, only if clearly better; judge the Landlord render the same way.

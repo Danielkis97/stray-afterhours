@@ -124,7 +124,7 @@ const waterTile = (f: number, q: number) => pic(`w${q}-${f}`, 32, 32, (p) => {
   for (let k = 0; k < 9; k++) { const y = (k * 11 + 3) % 32, x = (k * 17 + f * 4) % 32, w = 5 + (k * 5) % 9; for (let i = 0; i < w; i++) p.data[y * 32 + ((x + i) % 32)] = i < 2 || i > w - 3 ? abgr(T0.streak, 0xd8) : abgr(T0.glint, 0xf0); }
   for (let k = 0; k < 5; k++) { const y = (k * 13 + 8) % 32, x = (k * 23 + f * 8) % 32; for (let i = 0; i < 4; i++) p.data[y * 32 + ((x + i) % 32)] = 0xffffffe8; }
 });
-function water(c: Ctx, X: Num, Y: Num, s: Surge, t: number, floor: number) {
+export function waterWall(c: Ctx, X: Num, Y: Num, s: Surge, t: number, floor: number) {
   const Q = TIDES[floor]; const x = X(s.x), y = Y(s.y), chev = (k: number) => {
     // Chevrons run the way the water will come.
     const n = Math.ceil((s.dx ? s.w : s.h) / 26);
@@ -249,7 +249,7 @@ function steam(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, t: number) {
 
 /** Flat things: water, the shaft, the rings of the stall and the valves. */
 export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number) {
-  if (dive.surge) water(c, X, Y, dive.surge, t, dive.floor % 5);
+  if (dive.surge) waterWall(c, X, Y, dive.surge, t, dive.floor % 5);
   if (dive.toys.length) toyGround(c, X, Y, dive, t);
   // Cracked wall in front of a walled-off cell: loose bricks, a zigzag of cracks with light behind it, falling dust.
   for (const s of dive.secrets) {

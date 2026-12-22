@@ -24,9 +24,11 @@ export type Move = {
 };
 // voice: what is heard when it winds up, and when it lets go; the ear gets the same warning as the eye.
 export type BossDef = { color: string; phase2: string; voice?: [Cue, Cue]; moves: Move[]; shift?: (c: Ctx) => void };
-export const BOSS_CUT_SECONDS = 6;
-export const BOSS_BANNER_DELAY_SECONDS = 2.4;
-export const BOSS_BANNER_SECONDS = 2.2;
+export const BOSS_CUT_SECONDS = 5;
+export const BOSS_BANNER_DELAY_SECONDS = 0.4;
+export const BOSS_BANNER_SECONDS = 1.6;
+/** The change of phase is shown while the fight goes on, so it is short and leaves the ring in sight. */
+export const BOSS_PHASE_CUT_SECONDS = 2.8;
 export const BOSS_INTRO_SECONDS = BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS + BOSS_BANNER_SECONDS;
 
 export function slam(run: Run, x: number, y: number, r: number, dmg: number, delay: number, color = "#ff5a4a") {

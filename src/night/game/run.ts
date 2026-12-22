@@ -7,6 +7,7 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
+import { Landmarks } from "./landmarks";
 import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
@@ -36,7 +37,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.43.0";
+export const CONTENT_VERSION = "ns-0.44.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -157,6 +158,7 @@ export class Run {
   breakables: Prop[] = [];
   // The city doing things on its own: supply drops, sparks, bursts, food trucks (game/street).
   street!: StreetLife;
+  readonly marks: Landmarks;
   private breakBuckets = new Map<number, Prop[]>();
   nextId = 1;
 
@@ -262,6 +264,7 @@ export class Run {
     this.seed = seed;
     this.rng = new Rng(seed);
     this.map = stage === "depths" ? generateDepths(seed) : generateCity(seed);
+    this.marks = new Landmarks(this.map, seed);
     this.street = new StreetLife(this);
     this.col = new Collision(this.map);
     this.flow = new FlowField(this.map);
@@ -1341,6 +1344,7 @@ export class Run {
     }
     if (this.dive) { if (this.boss) this.spawnTick(dt); } else this.spawnTick(dt);
     this.street.step(this, dt);
+    this.marks.step(this, dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
@@ -1477,7 +1481,8 @@ export class Run {
       next[i] = head[cy * SW + cx];
       head[cy * SW + cx] = i;
     }
-    const k = 120 * dt, par = this.tick & 1;
+    // 22.12.: 120 lost against their own walk and late crowds stood in one heap; now they stand shoulder to shoulder.
+    const k = 230 * dt, par = this.tick & 1;
     for (const e of list) {
       if (e.dead || e.def.structure || (e.id & 1) !== par) continue;
       let ox = 0, oy = 0;
@@ -1490,7 +1495,8 @@ export class Run {
             const o = list[i];
             if (o === e || !!o.def.flying !== fly) continue;
             const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, min = e.r + o.r;
-            if (d2 > min * min || d2 < 0.0001) continue;
+            if (d2 > min * min) continue;
+            if (d2 < 0.0001) { const a = e.id * 2.4; ox += Math.cos(a) * 0.5; oy += Math.sin(a) * 0.5; continue; } // exactly on top of each other
             const d = Math.sqrt(d2), push = ((min - d) / min) * (o.def.mass / (o.def.mass + em));
             ox += (dx / d) * push;
             oy += (dy / d) * push;

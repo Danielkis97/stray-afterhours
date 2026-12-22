@@ -87,6 +87,7 @@ export class StreetLife {
       const x = l.x + (this.rng.chance(0.5) ? 16 : -16), y = l.y + 2;
       if (!this.walkable(run, x, y) || !this.walkable(run, x, y - 10) || Math.hypot(x - run.px, y - run.py) < 160) continue;
       if (this.claws.some((c) => Math.hypot(c.x - x, c.y - y) < 520)) continue;
+      if (run.marks.near(x, y, 80)) continue;
       if (run.map.props.some((p) => p !== l && Math.abs(p.x - x) < 16 && Math.abs(p.y - y) < 12)) continue;
       this.claws.push({ x, y, tries: 0, ch: 0, cd: 0, wins: 0, flash: 0, last: "" });
     }

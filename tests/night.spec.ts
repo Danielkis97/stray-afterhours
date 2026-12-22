@@ -155,9 +155,8 @@ test("graviton wells and abduction replay exactly", async ({ page }) => {
 test("brawler rage builds from hits and horn charge replays exactly", async ({ page }) => {
   const errors = await startRun(page, "bull");
   await drive(page, 4);
-  const rage = await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; rage: number; iframes: number; hp: number; hurtPlayer: (d: number) => void; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; r.devSetSkill("horncharge", 6); r.iframes = 0; r.hp = 999; r.hurtPlayer(1); return r.rage; });
+  const rage = await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; rage: number; iframes: number; hp: number; hurtPlayer: (d: number) => void; devSetSkill: (id: string, l: number) => void }; r.phase = "play"; r.devSetSkill("horncharge", 6); const was = { rage: r.rage, iframes: r.iframes, hp: r.hp }; r.iframes = 0; r.hp = 999; r.hurtPlayer(1); const got = r.rage; Object.assign(r, was); return got; }); // the probe is not in the log, so it must leave nothing behind
   expect(rage).toBeGreaterThan(0.1);
-  await page.evaluate(() => { const r = window.__night.run as unknown as { hp: number; stats: { maxHp: number } }; r.hp = r.stats.maxHp; });
   // Dash a few times so the charge hits things.
   await page.evaluate(() => { let n = 0; const id = setInterval(() => { window.__night.input.stick.x = n % 2 ? 1 : -1; dispatchEvent(new KeyboardEvent("keydown", { key: " " })); setTimeout(() => dispatchEvent(new KeyboardEvent("keyup", { key: " " })), 60); if (++n > 8) clearInterval(id); }, 700); });
   await drive(page, 14);
@@ -1001,4 +1000,66 @@ test("a Stray awakens with its build, and every stage of all twelve can be paint
   });
   expect(res).toEqual({ ranks: [0, 1, 2, 3, 2], el: "fire", same: true, empty: 0, heroes: 12, frames: true, w: 60 });
   expect(errors).toEqual([]);
+});
+
+test("every city has its five landmarks, all of them within reach on foot", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/";
+    const { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { Landmarks, MARK_KINDS } = await import(/* @vite-ignore */ path + "game/landmarks.ts");
+    const missing: string[] = [], cut: string[] = [], crowded: string[] = [];
+    for (let s = 1; s <= 30; s++) {
+      const r = new Run("cat", {}, s * 7919), N = 512, seen = new Uint8Array(N * N), q = [Math.floor(r.py / 8) * N + Math.floor(r.px / 8)];
+      seen[q[0]] = 1;
+      for (let i = 0; i < q.length; i++) for (const d of [1, -1, N, -N]) { const n = q[i] + d; if (seen[n]) continue; seen[n] = 1; if (!r.col.circleBlocked((n % N) * 8 + 4, Math.floor(n / N) * 8 + 4, 6)) q.push(n); }
+      const open = new Set(q);
+      for (const k of MARK_KINDS) {
+        const m = r.marks.list.find((x: { kind: string }) => x.kind === k); if (!m) { missing.push(`${s} ${k}`); continue; }
+        let ways = 0;
+        for (let y = -40; y <= 40; y += 8) for (let x = -48; x <= 48; x += 8) { const c = Math.floor((m.y + y) / 8) * N + Math.floor((m.x + x) / 8); if (open.has(c)) { const was = [r.px, r.py]; r.px = m.x + x; r.py = m.y + y; if (r.marks.touching(r, m)) ways++; [r.px, r.py] = was; } }
+        if (ways < 6) cut.push(`${s} ${k} ${ways}`);
+        if (r.objectives.some((o: { x: number; y: number; kind: string }) => o.kind !== "hideout" && Math.hypot(o.x - m.x, o.y - m.y) < 60)) crowded.push(`${s} ${k}`);
+      }
+    }
+    return { missing, cut, crowded, below: new Run("cat", {}, 5, 1, [], [], "depths").marks.list.length, same: JSON.stringify(new Run("cat", {}, 42).marks.list) === JSON.stringify(new Run("cat", {}, 42).marks.list), Landmarks: typeof Landmarks };
+  });
+  expect(res).toEqual({ missing: [], cut: [], crowded: [], below: 0, same: true, Landmarks: "function" });
+});
+
+test("each landmark does its thing, and all five in one night ring the Thirteenth Bell", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/";
+    const { Run } = await import(/* @vite-ignore */ path + "game/run.ts");
+    const r = new Run("cat", {}, 4242), L = r.marks, out: Record<string, unknown> = {}, said: string[] = [];
+    r.onEvent = (kind: string, text: string) => { if (kind === "mark" || kind === "bell") said.push(text); };
+    r.hurtPlayer = () => {}; r.skills.length = 0; r.spawnTick = () => {}; r.xp = -1e9; r.street.nextT = 1e9;
+    const at = (k: string) => L.list.find((m: { kind: string }) => m.kind === k);
+    const crowd = (x: number, y: number, n = 14) => { r.enemies = r.enemies.filter((e: { def: { structure?: boolean } }) => e.def.structure); for (let i = 0; i < n; i++) { const a = i * 2.4, d = 24 + i * 3, e = r.addEnemy("bruiser", x + Math.cos(a) * d, y + Math.sin(a) * d); e.spawn = 0; e.hp = e.max = 1e6; } };
+    const hurt = () => r.enemies.filter((e: { hp: number; def: { structure?: boolean } }) => !e.def.structure && e.hp < 1e6).length;
+    const run = (sec: number, dash = false) => { for (let i = 0; i < sec * 60; i++) { r.step(1 / 60, 0, dash && i === 0 ? -1 : 0, dash && i === 0); } };
+    let m = at("gong"); r.px = m.x; r.py = m.y + 14; crowd(m.x, m.y + 60); run(0.5); out.quiet = L.woken; run(1.2, true); out.gong = [m.woken, hurt() > 6, r.enemies.some((e: { stun: number }) => e.stun > 0)];
+    m = at("deck"); crowd(m.x + 120, m.y); let fails = 0;
+    for (let i = 0; i < 8; i++) { const q = L.tileAt(m, L.dance.tile); r.px = q.x; r.py = q.y; run(0.1); if (i < 7 && L.dance.beat !== i + 1) fails++; } run(1); out.deck = [m.woken, L.dances, fails, hurt() > 3];
+    m = at("oak"); r.px = m.x; r.py = m.y + 20; crowd(m.x + 40, m.y + 60); run(1.1); const crows = L.crows.length; run(4); out.oak = [m.woken, crows, hurt() > 3]; run(14); out.home = [L.crows.length, m.props[0].variant];
+    m = at("sluice"); r.px = m.x; r.py = m.y + 16; crowd(m.x + 60, m.y + 50); run(1.6); const before = r.enemies.filter((e: { def: { structure?: boolean } }) => !e.def.structure).reduce((s: number, e: { x: number }) => s + e.x, 0); run(1.9); out.sluice = [m.woken, hurt() > 3, r.enemies.filter((e: { def: { structure?: boolean } }) => !e.def.structure).reduce((s: number, e: { x: number }) => s + e.x, 0) > before + 200];
+    m = at("crane"); r.px = m.x + 42; r.py = m.y + 8; crowd(m.x + 90, m.y + 40); run(1.05); const hangs = L.drops.length; run(1.3); out.crane = [m.woken, hangs, hurt() > 3, r.pickups.some((p: { kind: string }) => p.kind === "chest")];
+    out.early = L.rang; run(3); out.bell = [L.rang, L.bell > 0, r.pickups.some((p: { kind: string }) => p.kind === "jackpot"), r.enemies.filter((e: { dead: boolean; def: { structure?: boolean } }) => !e.dead && !e.def.structure).every((e: { stun: number }) => e.stun > 0)];
+    run(11); out.over = [L.bell, L.woken]; out.said = said;
+    return out;
+  });
+  expect(res).toEqual({ quiet: 0, gong: [true, true, true], deck: [true, 1, 0, true], oak: [true, 12, true], home: [0, 0], sluice: [true, true, true], crane: [true, 1, true, true], early: false, bell: [true, true, true, true], over: [0, 5],
+    said: ["The Big Gong", "The Last Dance", "The Crow Oak", "The Old Sluice", "The Night Crane", "THE THIRTEENTH BELL"] });
+});
+
+test("the Codex keeps a postcard of every landmark that was woken", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-profile-v3", JSON.stringify({ version: 3, stash: [], caps: 0, feats: { got: {}, marks: ["gong", "crane"] } })));
+  await page.goto("/night.html");
+  await page.waitForFunction(() => !!window.__night);
+  await page.evaluate(() => { (document.querySelector("#hub-codex") as HTMLElement).click(); (document.querySelector("#to-sights") as HTMLElement).click(); });
+  await expect(page.locator(".sights article")).toHaveCount(5);
+  await expect(page.locator(".sights article.unmet")).toHaveCount(3);
+  await expect(page.locator(".sights")).toContainText("The Night Crane");
+  await expect(page.locator(".sights")).not.toContainText("The Old Sluice");
+  await expect(page.locator(".sights-bell")).toContainText("Nobody has found the tower");
 });
