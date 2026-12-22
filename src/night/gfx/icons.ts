@@ -420,6 +420,24 @@ function rawIcon(index: number): HTMLCanvasElement {
   return p.canvas();
 }
 
+/** Small signs for the interface, in the game's own pixels instead of the system's emoji. */
+export type Sign = "trophy" | "lock" | "key";
+export function pixelSign(which: Sign): string {
+  const key = `sign${which}`, hit = cache.get(key);
+  if (hit) return hit;
+  const p = new Pix(16, 16), G = "#ffc83a", L = "#fff2a8", D = "#b8741a";
+  if (which === "trophy") {
+    p.rect(1, 3, 14, 1, G); p.rect(1, 3, 1, 4, G); p.rect(14, 3, 1, 4, G); p.rect(2, 7, 2, 1, D); p.rect(12, 7, 2, 1, D);
+    p.poly([[4, 1], [12, 1], [12, 6], [9, 10], [7, 10], [4, 6]], G); p.vline(5, 2, 4, L); p.vline(6, 2, 2, L); p.vline(11, 2, 5, D); p.hline(4, 1, 8, L);
+    p.rect(7, 10, 2, 2, D); p.rect(5, 12, 6, 1, G); p.rect(4, 13, 8, 2, D); p.hline(4, 13, 8, G);
+  } else if (which === "lock") {
+    p.rect(4, 2, 8, 1, "#c8d0e4"); p.rect(4, 2, 2, 6, "#c8d0e4"); p.rect(10, 2, 2, 6, "#7a84a0"); p.rect(2, 7, 12, 7, G); p.hline(2, 7, 12, L); p.vline(2, 7, 7, L); p.hline(2, 13, 12, D); p.vline(13, 8, 6, D); p.rect(7, 9, 2, 2, "#3a2210"); p.vline(7, 10, 3, "#3a2210"); p.vline(8, 10, 3, "#3a2210");
+  } else {
+    p.disc(5, 5, 4, G); p.disc(5, 5, 1.4, "#3a2210"); p.set(3, 3, L); p.set(4, 2, L); p.line(8, 8, 14, 14, G, 2); p.rect(11, 14, 2, 1, G); p.rect(14, 10, 1, 2, G); p.set(9, 8, L);
+  }
+  return done(p, key);
+}
+
 export function elementIcon(el: Element): string {
   const key = `e${el}`;
   const hit = cache.get(key);

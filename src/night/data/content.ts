@@ -504,7 +504,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
   | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "nest"
-  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "lookout" | "mortar" | "radio" | "stash";
+  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "broodmother" | "lookout" | "mortar" | "radio" | "stash";
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
   flying?: boolean; boss?: boolean; structure?: boolean; phasing?: boolean;
@@ -558,11 +558,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   scrapjaw: { kind: "scrapjaw", name: "Scrapjaw", title: "Junkyard Titan", hp: 20000, speed: 32, damage: 44, radius: 32, xp: 1000, boss: true, mass: 100 },
   mothmother: { kind: "mothmother", name: "Mother Moth", title: "The Lamp Eater", hp: 23000, speed: 44, damage: 44, radius: 28, xp: 1100, boss: true, flying: true, mass: 60 },
   landlord: { kind: "landlord", name: "The Landlord", title: "Owner of the City", hp: 27000, speed: 36, damage: 50, radius: 30, xp: 1500, boss: true, mass: 120 },
+  // Lives only in The Depths; its health there follows the place in the dive (dive.slotHp).
+  broodmother: { kind: "broodmother", name: "Mother Murk", title: "The First Nest", hp: 15000, speed: 34, damage: 40, radius: 28, xp: 900, boss: true, mass: 110 },
   lookout: { kind: "lookout", name: "Lookout Tower", hp: 420, speed: 0, damage: 10, radius: 12, xp: 15, structure: true, mass: 999 },
   mortar: { kind: "mortar", name: "Mortar Rig", hp: 520, speed: 0, damage: 20, radius: 12, xp: 15, structure: true, mass: 999 },
   radio: { kind: "radio", name: "Pirate Radio", hp: 900, speed: 0, damage: 0, radius: 12, xp: 30, structure: true, mass: 999 },
   stash: { kind: "stash", name: "Gang Stash", hp: 700, speed: 0, damage: 0, radius: 14, xp: 25, structure: true, mass: 999 },
 };
+/** Bosses that live only in The Depths. */
+export const DEPTHS_ONLY: EnemyKind[] = ["broodmother"];
 export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord"];
 
 // ---------------------------------------------------------------- waves

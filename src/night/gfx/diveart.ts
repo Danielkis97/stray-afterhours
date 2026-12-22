@@ -7,6 +7,7 @@ import { ctxText, textWidth } from "./font";
 import { pickupSprite } from "./fx";
 import { blaze, flame } from "./vfx";
 import { dressed } from "./divedress";
+import { atlasFrame, glowOf } from "./streetatlas";
 import { FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
 import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
@@ -108,34 +109,44 @@ const danger = (r: Room) => (r.kind === "fight" || r.kind === "camp" ? null : r.
 const gx = (g: { x: number; w: number }) => (g.x + g.w / 2) * TILE;
 
 // ---- water
-const waterTile = (f: number) => pic(`w${f}`, 32, 32, (p) => {
-  p.rect(0, 0, 32, 32, "#1f7f8ed8");
-  for (let k = 0; k < 9; k++) { const y = (k * 11 + 3) % 32, x = (k * 17 + f * 4) % 32, w = 5 + (k * 5) % 9; for (let i = 0; i < w; i++) p.data[y * 32 + ((x + i) % 32)] = i < 2 || i > w - 3 ? 0xd8c8b84a : 0xf0f0e67a; }
+// What comes down the channel has the colour of its floor; on the Lost Line it is a train and this is the light it throws ahead.
+type Tide = { body: string; streak: string; glint: string; warn: string; line: string; crest: string; edge: string; light: string };
+const tide = (body: string, streak: string, glint: string, warn: string, line: string, crest: string, edge: string, light: string): Tide => ({ body, streak, glint, warn, line, crest, edge, light });
+const TIDES = [
+  tide("#1f7f8e", "#4ab8c8", "#7ae6f0", "#3ac8e8", "#8af4ff", "#e8feff", "#c8fbff", "#4ae0ff"), tide("#6a4a20", "#a87a34", "#dcae5c", "#e89a3a", "#ffd08a", "#fff0cc", "#f0d8a0", "#ffb04a"),
+  tide("#1c4a9a", "#3a82dc", "#7ac0ff", "#3a8aff", "#8ac8ff", "#f0f8ff", "#c8e4ff", "#4a9aff"), tide("#127a5e", "#34b88a", "#7af0c0", "#2ae0a0", "#8affd8", "#f0fff8", "#c8ffe8", "#4affc0"),
+  tide("#4a3a2a", "#8a6a4a", "#ffd88a", "#ffb02a", "#ffe08a", "#fff6d8", "#ffd88a", "#ffd07a"),
+];
+const abgr = (h: string, a: number) => ((a << 24) | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16)) >>> 0;
+const waterTile = (f: number, q: number) => pic(`w${q}-${f}`, 32, 32, (p) => {
+  const T0 = TIDES[q]; p.rect(0, 0, 32, 32, `${T0.body}d8`);
+  for (let k = 0; k < 9; k++) { const y = (k * 11 + 3) % 32, x = (k * 17 + f * 4) % 32, w = 5 + (k * 5) % 9; for (let i = 0; i < w; i++) p.data[y * 32 + ((x + i) % 32)] = i < 2 || i > w - 3 ? abgr(T0.streak, 0xd8) : abgr(T0.glint, 0xf0); }
   for (let k = 0; k < 5; k++) { const y = (k * 13 + 8) % 32, x = (k * 23 + f * 8) % 32; for (let i = 0; i < 4; i++) p.data[y * 32 + ((x + i) % 32)] = 0xffffffe8; }
 });
-function water(c: Ctx, X: Num, Y: Num, s: Surge, t: number) {
-  const x = X(s.x), y = Y(s.y), chev = (k: number) => {
+function water(c: Ctx, X: Num, Y: Num, s: Surge, t: number, floor: number) {
+  const Q = TIDES[floor]; const x = X(s.x), y = Y(s.y), chev = (k: number) => {
     // Chevrons run the way the water will come.
     const n = Math.ceil((s.dx ? s.w : s.h) / 26);
     for (let i = 0; i < n; i++) {
       const on = ((i / 3 - t * 2.4) % 1 + 1) % 1; c.globalAlpha = k * (0.25 + 0.6 * on);
       const q = (i + 0.5) * 26, d = s.dx || s.dy, m = d > 0 ? q : (s.dx ? s.w : s.h) - q;
-      c.fillStyle = "#8af4ff";
+      c.fillStyle = Q.line;
       for (let j = -7; j <= 7; j++) { const back = Math.abs(j) * -d; if (s.dx) c.fillRect(x + m + back, y + s.h / 2 + j * 2, 4, 2); else c.fillRect(x + s.w / 2 + j * 2, y + m + back, 2, 4); }
     }
   };
   if (s.t < 0) {
     const k = 1 + s.t / SURGE_WARN;
-    c.globalAlpha = 0.16 + 0.12 * Math.sin(t * 16); c.fillStyle = "#3ac8e8"; c.fillRect(x, y, s.w, s.h);
-    c.globalAlpha = 0.9; c.fillStyle = "#8af4ff"; if (s.dx) { c.fillRect(x, y, s.w, 1); c.fillRect(x, y + s.h - 1, s.w, 1); } else { c.fillRect(x, y, 1, s.h); c.fillRect(x + s.w - 1, y, 1, s.h); }
+    c.globalAlpha = 0.16 + 0.12 * Math.sin(t * 16); c.fillStyle = Q.warn; c.fillRect(x, y, s.w, s.h);
+    c.globalAlpha = 0.9; c.fillStyle = Q.line; if (s.dx) { c.fillRect(x, y, s.w, 1); c.fillRect(x, y + s.h - 1, s.w, 1); } else { c.fillRect(x, y, 1, s.h); c.fillRect(x + s.w - 1, y, 1, s.h); }
     chev(0.5 + k * 0.5); c.globalAlpha = 1;
     return;
   }
+  if (floor === 4) { slipstream(c, x, y, s, t); return; }
   const len = s.dx ? s.w : s.h, f = Math.min(1, s.t / 0.55) * len, end = Math.max(0, (s.t - (SURGE_FLOW - 0.45)) / 0.45) * len, d = s.dx || s.dy;
   const a0 = d > 0 ? end : len - f, a1 = d > 0 ? f : len - end;
   if (a1 - a0 < 2) return;
   c.save(); c.beginPath(); if (s.dx) c.rect(x + a0, y, a1 - a0, s.h); else c.rect(x, y + a0, s.w, a1 - a0); c.clip();
-  const img = waterTile(Math.floor(t * 12) % 4), off = Math.round(t * 340 * d);
+  const img = waterTile(Math.floor(t * 12) % 4, floor), off = Math.round(t * 340 * d);
   c.globalAlpha = 0.92;
   for (let j = -32; j < s.h + 32; j += 32) for (let i = -32; i < s.w + 32; i += 32) c.drawImage(img, x + i + (s.dx ? ((off % 32) + 32) % 32 : 0), y + j + (s.dy ? ((off % 32) + 32) % 32 : 0));
   // Torn foam along both banks.
@@ -143,20 +154,63 @@ function water(c: Ctx, X: Num, Y: Num, s: Surge, t: number) {
   const side = s.dx ? s.w : s.h, wide = s.dx ? s.h : s.w;
   for (let i = 0; i < side; i += 3) {
     const h1 = 2 + Math.round(2 + 2 * Math.sin(i * 0.21 - t * 22 * d) + Math.sin(i * 0.67 + t * 13)), h2 = 2 + Math.round(2 + 2 * Math.sin(i * 0.19 - t * 19 * d + 2) + Math.sin(i * 0.53 - t * 15));
-    c.fillStyle = "#c8fbff"; if (s.dx) { c.fillRect(x + i, y, 3, h1); c.fillRect(x + i, y + wide - h2, 3, h2); } else { c.fillRect(x, y + i, h1, 3); c.fillRect(x + wide - h2, y + i, h2, 3); }
+    c.fillStyle = Q.edge; if (s.dx) { c.fillRect(x + i, y, 3, h1); c.fillRect(x + i, y + wide - h2, 3, h2); } else { c.fillRect(x, y + i, h1, 3); c.fillRect(x + wide - h2, y + i, h2, 3); }
   }
   // The crest.
   const head = d > 0 ? a1 : a0;
   if (s.t < 0.75) for (let i = 0; i < wide; i += 2) {
     const w = 9 + Math.round(5 * Math.sin(i * 0.4 + t * 20) + 4 * Math.sin(i * 0.93 - t * 31)), q = d > 0 ? head - w : head;
-    c.fillStyle = i % 6 ? "#e8feff" : "#8af0ff"; if (s.dx) c.fillRect(x + q, y + i, w, 2); else c.fillRect(x + i, y + q, 2, w);
+    c.fillStyle = i % 6 ? Q.crest : Q.line; if (s.dx) c.fillRect(x + q, y + i, w, 2); else c.fillRect(x + i, y + q, 2, w);
   }
   c.restore(); c.globalAlpha = 1;
 }
 
+// The train of the Lost Line fills its channel the way the water does: its nose is the front of the wave, its last car the end.
+const CAR = 126, RUN = 0.55;
+/** Everything beside the train that is not the train: torn air, dust and the sparks off the rails. */
+function slipstream(c: Ctx, x: number, y: number, s: Surge, t: number) {
+  const len = s.dx ? s.w : s.h, wide = s.dx ? s.h : s.w, d = s.dx || s.dy, head = Math.min(len, (s.t / RUN) * len), fade = Math.min(1, (SURGE_FLOW - s.t) / 0.4);
+  const bar = (a: number, b: number, w: number, h: number) => { const q = d > 0 ? a : len - a - w; if (s.dx) c.fillRect(x + Math.round(q), y + b, w, h); else c.fillRect(x + b, y + Math.round(q), h, w); };
+  c.globalAlpha = 0.34 * fade; c.fillStyle = "#1a1420"; bar(0, 0, head, wide);
+  for (let i = 0; i < 46; i++) {
+    const lane = Math.floor((Math.sin(i * 91.7) * 0.5 + 0.5) * wide), v = 900 + (i % 5) * 160, L = 26 + (i % 7) * 12, a = (t * v + i * 137) % (len + L) - L;
+    if (a + L > head || a < 0) continue;
+    c.globalAlpha = (0.25 + (i % 4) * 0.14) * fade; c.fillStyle = i % 5 ? "#d8c8b0" : "#ffd88a"; bar(a, lane, L, i % 3 ? 1 : 2);
+  }
+  for (let i = 0; i < 60; i++) { // sparks fly out from both rails
+    const q = (t * 2.6 + i * 0.173) % 1, a = ((i * 61) % len) + q * 70, side = i & 1 ? 1 : -1, b = wide / 2 + side * (26 + q * 34);
+    if (a > head) continue;
+    c.globalAlpha = (1 - q) * fade; c.fillStyle = q < 0.3 ? "#fff8dc" : q < 0.65 ? "#ffc04a" : "#ff6a2a"; bar(a, b - q * (1 - q) * 14, q < 0.4 ? 5 : 3, 2);
+  }
+  c.globalAlpha = 1;
+}
+const turned = new Map<number, HTMLCanvasElement>();
+function mirror(v: number, img: HTMLCanvasElement) {
+  let m = turned.get(v); if (m) return m;
+  m = document.createElement("canvas"); m.width = img.width; m.height = img.height; const e = m.getContext("2d")!; e.translate(img.width, 0); e.scale(-1, 1); e.drawImage(img, 0, 0); turned.set(v, m); return m;
+}
+function train(list: List, c: Ctx, X: Num, Y: Num, s: Surge) {
+  if (s.t < 0) return;
+  const len = s.dx ? s.w : s.h, d = s.dx || s.dy, n = Math.floor(((SURGE_FLOW - RUN) / RUN) * len / CAR), jolt = (i: number) => Math.round(Math.sin(s.t * 38 + i * 2.1) * 0.8);
+  for (let i = 0; i < n; i++) {
+    const a = (s.t / RUN) * len - CAR / 2 - i * CAR;
+    if (a < -CAR || a > len + CAR) continue;
+    const m = d > 0 ? a : len - a, cx = s.dx ? s.x + m : s.x + s.w / 2, cy = s.dx ? s.y + s.h / 2 : s.y + m;
+    const v = s.dx ? (i ? 0 : 1) : s.dy > 0 ? (i ? 2 : 3) : i === n - 1 ? 4 : 2, f = atlasFrame("metro", v);
+    if (!f) continue;
+    const flip = s.dx < 0 && v === 1, g = glowOf(f.img), px = X(cx) - f.ax, py = Y(cy) - f.ay + jolt(i);
+    list(s.dx ? cy + 30 : cy + 62, () => {
+      c.save(); c.beginPath(); if (s.dx) c.rect(X(s.x), Y(s.y) - 80, s.w, s.h + 160); else c.rect(X(s.x) - 20, Y(s.y) - 14, s.w + 40, s.h + 16); c.clip();
+      c.drawImage(flip ? mirror(v, f.img) : f.img, px, py);
+      if (g) { c.globalCompositeOperation = "lighter"; c.drawImage(flip ? mirror(v + 10, g) : g, px, py); }
+      c.restore();
+    });
+  }
+}
+
 /** Flat things: water, the shaft, the rings of the stall and the valves. */
 export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number) {
-  if (dive.surge) water(c, X, Y, dive.surge, t);
+  if (dive.surge) water(c, X, Y, dive.surge, t, dive.floor % 5);
   // Cracked wall in front of a walled-off cell: loose bricks, a zigzag of cracks with light behind it, falling dust.
   for (const s of dive.secrets) {
     if (s.open || s.room !== dive.cur.id) continue;
@@ -206,6 +260,7 @@ export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: numb
 
 /** Standing things, sorted into the picture by their feet. */
 export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
+  if (dive.surge && dive.floor % 5 === 4) train(list, c, X, Y, dive.surge);
   for (const g of dive.gates) {
     const x = gx(g), y = (g.y + 1) * TILE;
     if (!on(x, y, 80)) continue;
@@ -287,7 +342,7 @@ export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
   for (const f of dive.fires) lights.push(f.lit ? { x: f.x, y: f.y - 26, r: 150 + Math.sin(t * 11 + f.x) * 7, color: "#ff9a4a", a: 1 } : { x: f.x, y: f.y - 18, r: 34 + (f.hold / FIRE_HOLD) * 60, color: "#ff6a2a", a: 0.55 + Math.sin(t * 2 + f.x) * 0.12 });
   for (const q of dive.stones) lights.push({ x: q.x, y: q.y - 8, r: 58 + (q.hold / PACT_HOLD) * 50, color: q.pact.color, a: 0.9 });
   const s = dive.surge;
-  if (s) { const n = 7; for (let i = 0; i < n; i++) lights.push({ x: s.x + (s.dx ? (i + 0.5) / n : 0.5) * s.w, y: s.y + (s.dy ? (i + 0.5) / n : 0.5) * s.h, r: 90, color: "#4ae0ff", a: s.t < 0 ? 0.35 + 0.25 * Math.sin(t * 16) : 0.75 }); }
+  if (s) { const n = 7; for (let i = 0; i < n; i++) lights.push({ x: s.x + (s.dx ? (i + 0.5) / n : 0.5) * s.w, y: s.y + (s.dy ? (i + 0.5) / n : 0.5) * s.h, r: 90, color: TIDES[dive.floor % 5].light, a: s.t < 0 ? 0.35 + 0.25 * Math.sin(t * 16) : 0.75 }); }
   if (dive.cur.channel && dive.state === "fight" && dive.valveCd <= 0) for (const v of dive.cur.valves) lights.push({ x: v.x, y: v.y - 16, r: 40, color: "#ff7a4a", a: 0.7 });
   for (const e of run.enemies) if (e.kind === "nest") lights.push({ x: e.x, y: e.y - 14, r: 66, color: "#ffb04a", a: 0.8 }); else if (e.kind === "sludge") lights.push({ x: e.x, y: e.y - 6, r: 30, color: "#a8ff5a", a: 0.5 });
 }

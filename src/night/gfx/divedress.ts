@@ -23,6 +23,8 @@ const LIGHT: Record<string, (v: number) => Piece["light"]> = {
 const WIDE: Record<string, number> = { d_tent: 4, d_idol: 3, d_gold: 3, d_brood: 3, d_crates: 3, d_pipe: 2.4, d_totem: 2.4 };
 /** What a room is furnished with: name, variants, how many against the back wall, how many elsewhere along the edges. */
 type Theme = [name: string, variants: number[], back: number, edge: number][];
+// Which of the ordinary furnishings a floor knows: hoards in the Warrens, pipes in the Mains, growth in the Outfall, camps on the platform.
+const LIVED = [[0, 1, 2, 3], [1, 4, 4, 3], [0, 5, 5, 3], [0, 2, 6, 6], [1, 1, 2, 4]];
 function theme(r: Room, floor: number, rng: Rng): Theme {
   const sh = FLOOR_SHROOM[floor % 5];
   switch (r.kind) {
@@ -34,12 +36,15 @@ function theme(r: Room, floor: number, rng: Rng): Theme {
     case "altar": return [["d_totem", [0, 1], 2, 2], ["d_shroom", [1], 1, 3], ["d_bones", [0, 1], 0, 2]];
     case "dark": return [["d_shroom", [sh], 1, 2], ["d_bones", [0, 1], 0, 4], ["d_rubble", [0, 1], 1, 2]];
     case "camp": return [];
-    default: return rng.pick<Theme>([
+    default: return ([
       [["d_pipe", [0, 1], 2, 0], ["d_shroom", [sh], 1, 3], ["d_rubble", [0, 1], 0, 2]],
       [["d_crates", [0, 1], 2, 1], ["d_bed", [0, 1, 2], 0, 1], ["d_bones", [0], 0, 2], ["d_shroom", [sh], 0, 1]],
       [["d_idol", [1], 1, 0], ["d_rubble", [0, 1], 1, 4], ["d_shroom", [sh], 1, 2]],
       [["d_brazier", [0], 2, 0], ["d_pipe", [1], 1, 0], ["d_bones", [0, 1], 0, 3]],
-    ]);
+      [["d_crates", [0, 1], 3, 3], ["d_bones", [0, 1], 1, 3], ["d_bed", [0, 1, 2], 0, 3]],
+      [["d_pipe", [0, 1], 4, 0], ["d_brazier", [0], 1, 1], ["d_rubble", [0, 1], 0, 2]],
+      [["d_shroom", [sh], 2, 5], ["d_rubble", [0, 1], 1, 3], ["d_idol", [1], 1, 0]],
+    ] as Theme[])[rng.pick(LIVED[floor % 5])];
   }
 }
 

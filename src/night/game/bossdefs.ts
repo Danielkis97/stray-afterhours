@@ -1,14 +1,25 @@
 import type { EnemyKind } from "../data/content";
-import { cage, chase, charge, circle, cross, fan, lane, leap, markCharge, rain, shoot, spiral, summon, wave, type BossDef, type Ctx } from "./bosses";
+import { cage, chase, charge, circle, cross, drain, fan, lane, leap, markCharge, rain, shoot, spiral, summon, wave, type BossDef, type Ctx } from "./bosses";
 
 // The bosses of waves 10 to 50, each with its own attacks and variants (the Rat King of wave 5 lives in ai.ts).
 // Phase two is its own fight (owner 17.11.: "like Elden Ring, not the same abilities"): moves marked p1 are dropped at
 // half health, moves marked p2 only exist from then on. One signature move carries over, and it hits harder.
 const pick = <T,>(c: Ctx, xs: T[]) => c.run.rng.pick(xs);
 
+// Mother Murk's clutch. Nests she finds still standing burst instead: whoever leaves them alone pays for it.
+function brood(c: Ctx, n: number) {
+  const run = c.run, old = run.enemies.filter((e) => e.kind === "nest" && !e.dead);
+  for (const e of old) { circle(c, "spit", 12, 95, 0.08, 1, { r: 5 }, { x: e.x, y: e.y - 8 }); e.dead = true; run.burst(e.x, e.y - 10, "#ffb04a", 14, 110, "spark"); }
+  for (let i = old.length; i < n; i++) for (let tries = 0; tries < 8; tries++) {
+    const a = run.rng.range(0, Math.PI * 2), d = run.rng.range(90, 150), x = c.e.x + Math.cos(a) * d, y = c.e.y + Math.sin(a) * d * 0.8;
+    if (run.col.circleBlocked(x, y, 14) || !run.col.clearLine(c.e.x, c.e.y - 4, x, y - 4)) continue;
+    const e = run.addEnemy("nest", x, y); e.max = e.hp *= 0.5 + run.wave * 0.11; e.cd = 1.8; break;
+  }
+}
+
 export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   // Wave 10. The Dogcatcher: nets that hold you, a catch-pole lunge and a kennel that closes in.
-  dogcatcher: { color: "#5af0ff", phase2: "THE DOGCATCHER CALLS FOR BACKUP", moves: [
+  dogcatcher: { color: "#5af0ff", phase2: "THE DOGCATCHER CALLS FOR BACKUP", voice: ["howl", "whoosh"], moves: [
     { name: "Net Volley", p1: true, at: "far", windup: 0.8, go: (c) => {
       fan(c, "net", c.p2 ? 5 : 3, 0.8, 170, 0, { r: 7 });
       if (c.run.rng.chance(0.5)) chase(c, 2, 0.55, 26, 0.7, 0.14, c.col); // a net, then the follow-up
@@ -30,7 +41,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => summon(c, ["hound"], 2) },
 
   // Wave 15. Chairman Fatcat: coins, a golden gun, money from the sky; in phase two a tommy gun and the limo.
-  fatcat: { color: "#ffd25c", phase2: "CHAIRMAN FATCAT GOES ALL IN", moves: [
+  fatcat: { color: "#ffd25c", phase2: "CHAIRMAN FATCAT GOES ALL IN", voice: ["jingle", "thud"], moves: [
     { name: "Coin Spiral", p1: true, at: "far", windup: 0.7, go: (c) => { spiral(c, "coin", c.p2 ? 5 : 3, 1.8, 0.1, 95, 0.07, pick(c, [0.3, -0.3])); return 1.3; } },
     { name: "Make It Rain", p1: true, at: "mid", windup: 0.6, go: (c) => {
       if (c.run.rng.chance(0.5)) rain(c, c.p2 ? 11 : 8, 110, 24, 0.14, c.col);
@@ -51,7 +62,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => summon(c, ["bandit"], 2) },
 
   // Wave 20. Gnasher, the Sewer King: leaps out of the water, tail sweeps, spit rings; floods and a death roll.
-  gatorking: { color: "#6ad8a0", phase2: "THE SEWER KING FLOODS THE STREETS", moves: [
+  gatorking: { color: "#6ad8a0", phase2: "THE SEWER KING FLOODS THE STREETS", voice: ["roar", "splat"], moves: [
     { name: "Ambush", at: "far", windup: 0.6, go: (c) => { leap(c, 0.22, c.p2 ? 2 : 1); return 0.6; } },
     { name: "Tail Sweep", p1: true, at: "near", windup: 0.7, go: (c) => {
       const n = c.run.rng.chance(0.5) ? 5 : 3;
@@ -74,7 +85,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => wave(c, 0.1, "#6ad8a0") }, // a duel
 
   // Wave 25. Duchess Coo: feather storms that curve, a dive from the sky, a rain of droppings; tornadoes later.
-  pigeonqueen: { color: "#c8b0ff", phase2: "DUCHESS COO RUFFLES HER FEATHERS", moves: [
+  pigeonqueen: { color: "#c8b0ff", phase2: "DUCHESS COO RUFFLES HER FEATHERS", voice: ["coo", "whoosh"], moves: [
     { name: "Feather Storm", p1: true, at: "far", windup: 0.7, go: (c) => {
       const turn = pick(c, [1.2, -1.2, 0]);
       fan(c, "feather", c.p2 ? 9 : 7, 1.3, 170, 0.08, turn ? { wmode: "curve", turn, r: 5 } : { r: 5 });
@@ -88,7 +99,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => summon(c, ["pigeon"], 3) },
 
   // Wave 30. Sergeant Silverback: shield bash, tear gas, a baton that quakes the street; rubber bullets and a taser.
-  silverback: { color: "#3a8aff", phase2: "SILVERBACK DROPS THE SHIELD", moves: [
+  silverback: { color: "#3a8aff", phase2: "SILVERBACK DROPS THE SHIELD", voice: ["hum", "thud"], moves: [
     { name: "Shield Bash", p1: true, at: "mid", windup: 0.75, tele: markCharge(250, 40), go: (c) => { charge(c, 0.24, 250, 440); return 0.5; } },
     { name: "Tear Gas", p1: true, at: "far", windup: 0.7, go: (c) => {
       for (let i = 0; i < (c.p2 ? 5 : 3); i++) {
@@ -112,7 +123,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => summon(c, ["officer"], 2) },
 
   // Wave 35. Madame Nine: blinks beside you, spectral claws, soul waves; nine lives from three sides later.
-  madamenine: { color: "#a8a4e8", phase2: "MADAME NINE SHOWS HER TRUE FACE", moves: [
+  madamenine: { color: "#a8a4e8", phase2: "MADAME NINE SHOWS HER TRUE FACE", voice: ["warble", "blade"], moves: [
     { name: "Blink Claws", at: "any", windup: 0.5, go: (c) => {
       // Vanish and reappear beside the player, then claw an X through where they stand.
       const a = c.run.rng.range(0, Math.PI * 2);
@@ -133,7 +144,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => cage(c, 60, 8, 18, 1, 0.14, "#5af0ff") }, // a duel
 
   // Wave 40. Scrapjaw: missile barrage, buzzsaws that come back, a piston stomp; a laser sweep and rocket stomps.
-  scrapjaw: { color: "#ff8a3a", phase2: "SCRAPJAW OVERHEATS", moves: [
+  scrapjaw: { color: "#ff8a3a", phase2: "SCRAPJAW OVERHEATS", voice: ["rattle", "thud"], moves: [
     { name: "Missile Barrage", at: "far", windup: 0.7, go: (c) => { rain(c, c.p2 ? 14 : 10, 120, 22, 0.13, c.col); return 0.9; } },
     { name: "Buzzsaws", p1: true, at: "mid", windup: 0.65, go: (c) => { fan(c, "wheel", c.p2 ? 4 : 3, 0.9, 250, 0.16, { r: 12, life: 2.6, wmode: "boomerang" }); return 0.9; } },
     { name: "Piston Stomp", p1: true, at: "near", windup: 0.6, go: (c) => { wave(c, 0.14, c.col); chase(c, 3, 0.4, 28, 0.65, 0.14, c.col); return 0.9; } },
@@ -151,7 +162,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
   ], shift: (c) => rain(c, 8, 110, 22, 0.12, "#ff8a3a") }, // a duel
 
   // Wave 45. Mother Moth: dust rings, lamp lances that cross where you stand, a wing gust; moonfall and a swarm.
-  mothmother: { color: "#ffe08a", phase2: "MOTHER MOTH'S WINGS OPEN THEIR EYES", moves: [
+  mothmother: { color: "#ffe08a", phase2: "MOTHER MOTH'S WINGS OPEN THEIR EYES", voice: ["buzz", "whoosh"], moves: [
     { name: "Dust Rings", p1: true, at: "mid", windup: 0.6, go: (c) => {
       circle(c, "snow", 20, 95, 0.08, 0.8, { r: 5 });
       c.run.later(0.55, () => { if (!c.e.dead) circle(c, "snow", 20, 95, 0.08, 0.8, { r: 5 }); });
@@ -174,7 +185,7 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
 
   // Wave 50. The Landlord: eviction notices, rent due, a wrecking ball; demolition and foreclosure. The last boss
   // draws on every trick the others had.
-  landlord: { color: "#ff4a6a", phase2: "THE LANDLORD RAISES THE RENT", moves: [
+  landlord: { color: "#ff4a6a", phase2: "THE LANDLORD RAISES THE RENT", voice: ["dun", "thud"], moves: [
     { name: "Eviction Notice", at: "far", windup: 0.75, go: (c) => { for (const off of [-0.4, 0, 0.4]) lane(c, c.ang + off, 340, 24, 0.75, 0.2, c.col); return 0.8; } },
     { name: "Rent Due", p1: true, at: "mid", windup: 0.7, go: (c) => { spiral(c, "coin", 4, 1.4, 0.1, 100, 0.07, pick(c, [0.3, -0.3])); rain(c, 6, 100, 22, 0.12, "#ffd25c"); return 1.2; } },
     { name: "Wrecking Ball", p1: true, at: "near", windup: 0.7, go: (c) => { fan(c, "wheel", 1, 0, 260, 0.22, { r: 16, life: 2.6, wmode: "boomerang" }); wave(c, 0.12, c.col); return 0.9; } },
@@ -182,4 +193,40 @@ export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
     { name: "Foreclosure", at: "mid", windup: 0.7, p2: true, go: (c) => { cage(c, 72, 10, 22, 1.1, 0.16, c.col); c.run.later(0.5, () => { if (!c.e.dead) cage(c, 44, 7, 18, 0.9, 0.14, "#ffd25c"); }); return 1; } },
     { name: "Hostile Takeover", at: "far", windup: 0.7, p2: true, tele: markCharge(320, 46), go: (c) => { charge(c, 0.3, 320, 480); return 0.6; } },
   ], shift: (c) => { wave(c, 0.12, "#ff4a6a"); cross(c, c.e.x, c.e.y, 4, 6, 30, 22, 0.14, "#ff4a6a"); } }, // the final duel
+
+  // The Depths only. Mother Murk: eggs from above, bile in waves, a lunge of the whole neck; then nests, a floor that
+  // opens in rows, and the breath that drags you in.
+  broodmother: { color: "#7af0c8", phase2: "MOTHER MURK'S CLUTCH SPLITS OPEN", voice: ["glug", "splat"], moves: [
+    { name: "Egg Rain", at: "any", windup: 0.7, go: (c) => {
+      const run = c.run, n = c.p2 ? 9 : 7;
+      for (let i = 0; i < n; i++) {
+        const x = run.px + (i ? run.rng.range(-115, 115) : 0), y = run.py + (i ? run.rng.range(-80, 80) : 0), dmg = c.hit(0.14);
+        run.telegraphs.push({ x, y, r: 24, t: 0, max: 0.8 + i * 0.09, color: "#ffb04a", onDone: () => {
+          run.explode(x, y, 24, dmg, null, true);
+          if (c.e.dead) return;
+          if (c.p2 && i % 3 === 1) circle(c, "spit", 6, 80, 0.06, 0, { r: 4, life: 1.6 }, { x, y: y - 4 });
+          if (i % 4 === 2 && run.enemies.length < 40 && !run.col.circleBlocked(x, y, 5)) for (let j = 0; j < 2; j++) run.addEnemy("roach", x + j * 6 - 3, y);
+        } });
+      }
+      return 1;
+    } },
+    { name: "Bile", p1: true, at: "far", windup: 0.65, go: (c) => {
+      fan(c, "spit", 7, 1.1, 150, 0.08, { r: 6 });
+      c.run.later(0.4, () => { if (!c.e.dead) fan({ ...c, ang: Math.atan2(c.run.py - c.e.y, c.run.px - c.e.x) }, "spit", 6, 0.95, 175, 0.08, { r: 6 }); });
+      return 0.9;
+    } },
+    { name: "Lunge", at: "mid", windup: 0.75, tele: markCharge(230, 42), go: (c) => { charge(c, 0.24, 230, 470); return 0.6; } },
+    { name: "Brood Call", at: "any", windup: 0.7, p2: true, go: (c) => { brood(c, 2); wave(c, 0.1, c.col); return 1; } },
+    { name: "Drain Flood", at: "far", windup: 0.7, p2: true, go: (c) => {
+      // Two halves of the floor, one after the other: stand where the first one struck.
+      const a = pick(c, [0, Math.PI / 2]), px = c.run.px, py = c.run.py, off = c.run.rng.range(-10, 10);
+      for (let half = 0; half < 2; half++) for (let i = -3; i <= 3; i++) {
+        if ((i + 4) % 2 !== half) continue;
+        const o = i * 40 + off, from = { x: px - Math.cos(a) * 170 - Math.sin(a) * o, y: py - Math.sin(a) * 170 + Math.cos(a) * o };
+        lane(c, a, 340, 34, 0.85 + half * 0.75, 0.16, half ? "#b8f0d8" : c.col, from);
+      }
+      return 1.5;
+    } },
+    { name: "The Drain", at: "mid", windup: 0.8, p2: true, go: (c) => { drain(c, 0.32, 1.5); return 0.6; } },
+  ], shift: (c) => { brood(c, 2); rain(c, 6, 110, 24, 0.12, "#ffb04a"); } },
 };

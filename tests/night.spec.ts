@@ -743,6 +743,109 @@ test("the idol takes one bargain, and a dark room wakes when its four braziers b
   expect(res).toEqual({ stones: 3, calm: true, early: 0, taken: true, left: 0, black: true, lit: 4, light: true, toast: true });
 });
 
+test("no boss gets stuck: every leap, charge and breath ends, and every move of both phases comes up", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { BOSSES } = await import(/* @vite-ignore */ path + "game/bossdefs.ts");
+    const out: Record<string, { stuck: number; missing: string[] }> = {};
+    for (const kind of Object.keys(BOSSES)) {
+      const r = new Run("cat", {}, 77, 1, [], [], "depths"), hall = r.dive.rooms.find((q: { kind: string }) => q.kind === "boss"), moves = BOSSES[kind].moves as { name: string; p1?: boolean; p2?: boolean }[];
+      r.px = (hall.x + hall.w / 2) * 16; r.py = (hall.y + hall.h / 2) * 16; r.dive.cur = hall; r.dive.state = "fight"; r.wave = 9; r.spawnBoss(kind); r.bossIntro = 0;
+      const e = r.boss, seen = new Set<string>(); let same = 0, stuck = 0, last = -1; e.t = 0; e.boss.inv = 0;
+      for (let i = 0; i < 60 * 150; i++) {
+        r.iframes = 9; e.hp = e.max * (i > 60 * 65 ? 0.45 : 0.9);
+        // The player keeps moving between near and far, so every range comes up.
+        const far = Math.floor(i / 240) % 3, d = Math.hypot(r.px - e.x, r.py - e.y), go = d < [60, 140, 190][far] ? 1 : -1;
+        r.step(1 / 60, (go * (r.px - e.x)) / (d || 1), (go * (r.py - e.y)) / (d || 1), false);
+        if (r.phase !== "play") r.phase = "play";
+        if (e.state === 1) seen.add(e.boss.phase + moves[e.boss.v].name);
+        same = e.state === last ? same + 1 : 0; last = e.state; if (e.state === 3) stuck = Math.max(stuck, same / 60);
+      }
+      out[kind] = { stuck: Math.round(stuck * 10) / 10, missing: moves.flatMap((m) => [...(m.p2 ? [] : ["0" + m.name]), ...(m.p1 ? [] : ["1" + m.name])]).filter((n) => !seen.has(n)) };
+    }
+    return out;
+  });
+  for (const [kind, b] of Object.entries(res)) { expect(b.stuck, kind + JSON.stringify(b)).toBeLessThan(6); expect(b.missing, kind).toEqual([]); }
+});
+
+test("Mother Murk guards the second hall: every move, nests that burst, a breath that only pulls in front of her", async ({ page }) => {
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { BOSSES } = await import(/* @vite-ignore */ path + "game/bossdefs.ts");
+    const r = new Run("cat", {}, 77, 1, [], [], "depths"), hall = r.dive.rooms.find((q: { kind: string }) => q.kind === "boss");
+    r.dive.floor = 1; r.px = (hall.x + hall.w / 2) * 16; r.py = (hall.y + hall.h / 2) * 16; r.dive.enter(hall);
+    const step = (sec: number) => { for (let i = 0; i < sec * 60; i++) { r.iframes = 9; r.step(1 / 60, 0, 0, false); if (r.phase === "levelup") r.choose(0); } };
+    const e = r.boss, kind = e.kind, moves = BOSSES.broodmother.moves as { name: string }[], seen = new Set<string>(); let nests = 0, drained = 0;
+    const count = () => r.enemies.filter((o: { kind: string; dead: boolean }) => o.kind === "nest" && !o.dead).length;
+    step(11.5);
+    for (let k = 0; k < 2; k++) {
+      for (let i = 0; i < 700; i++) { e.hp = e.max * (k ? 0.45 : 0.9); step(0.1); if (e.state === 1 || e.state === 3) seen.add(k + moves[e.boss.v].name); nests = Math.max(nests, count()); }
+    }
+    // The breath, once in front of her and once behind.
+    const pull = (side: number) => {
+      for (let i = 0; i < 400 && e.state !== 0; i++) step(0.05);
+      for (const o of r.enemies) if (o !== e) o.dead = true;
+      e.x = r.arena.x; e.y = r.arena.y; e.face = 1; r.px = e.x + side * 130; r.py = e.y; e.state = 1; e.t = 0; e.boss.held = true; e.boss.v = moves.findIndex((m) => m.name === "The Drain"); e.dx = 1; e.dy = 0;
+      const x0 = r.px; step(1); drained++; return Math.round(x0 - r.px);
+    };
+    return { kind, seen: [...seen].sort(), nests, front: pull(1), back: pull(-1), drained };
+  });
+  expect(res.kind).toBe("broodmother");
+  expect(res.seen).toEqual(["0Bile", "0Egg Rain", "0Lunge", "1Brood Call", "1Drain Flood", "1Egg Rain", "1Lunge", "1The Drain"]);
+  expect(res.nests, JSON.stringify(res)).toBe(2);
+  expect(res.front, JSON.stringify(res)).toBeGreaterThan(40);
+  expect(res.back, JSON.stringify(res)).toBe(0);
+});
+
+test("a walled-off cell holds a note, the floor's own first, and the Codex keeps it", async ({ page }) => {
+  await page.goto("/night.html?depths&all"); await page.waitForFunction(() => !!(window as any).__night); await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction(() => !!(window as any).__night.run);
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { NOTES, nextNote } = await import(/* @vite-ignore */ path + "data/notes.ts"), { loadProfile } = await import(/* @vite-ignore */ path + "game/loot.ts");
+    const r = (window as any).__night.run, d = r.dive, s = d.secrets[0];
+    d.cur = d.rooms[s.room]; r.px = (s.gx - s.side * 3) * 16; r.py = (s.gy + 1.5) * 16; d.crack((s.gx + 0.5) * 16, (s.gy + 1.5) * 16, 40);
+    const all: number[] = []; for (let i = 0; i < NOTES.length + 1; i++) { const n = nextNote(all, 2); if (n >= 0) all.push(n); }
+    return { kept: loadProfile().feats?.notes, all, floors: all.slice(0, 3).map((i) => NOTES[i].floor), n: NOTES.length };
+  });
+  expect(res.kept).toEqual([0]);
+  expect(res.floors).toEqual([2, 2, 2]);
+  expect(new Set(res.all).size).toBe(res.n); expect(res.all.length).toBe(15);
+  await expect(page.locator("#note.play p")).toContainText("forty feet deep");
+});
+
+test("every floor of the depths is its own place, and on the Lost Line the train runs where the water ran", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await startRun(page, "cat");
+  const res = await page.evaluate(async () => {
+    const path = "/src/night/", { Run } = await import(/* @vite-ignore */ path + "game/run.ts"), { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts");
+    const sweep = (floor: number) => {
+      const r = new Run("cat", {}, 77, 1, [], [], "depths"); let q: any;
+      r.dive.floor = floor;
+      for (let s = 1; s < 80 && !q; s++) { const m = generateDepths(s * 91, floor); q = m.dive.rooms.find((x: any) => x.kind === "fight" && x.channel?.dx); if (q) { r.setMap(m); r.dive.setup(); q = r.dive.rooms.find((x: any) => x.kind === "fight" && x.channel?.dx); } }
+      r.dive.enter(q); r.skills.length = 0; const said: string[] = []; r.sound = { play: (c: string) => said.push(c) };
+      r.px = (q.x + q.w / 2) * 16; r.py = (q.channel.y + 1.5) * 16; r.dive.flood(); r.enemies.length = 0; const x0 = r.px, hp = r.hp; let low = hp;
+      for (let i = 0; i < 60 * 4.2; i++) { r.enemies.length = 0; r.spawns = []; r.step(1 / 60, 0, 0, false); low = Math.min(low, r.hp); if (r.phase === "levelup") r.choose(0); }
+      return { hurt: Math.round((hp - low) * 10), moved: Math.sign(r.px - x0) === q.channel.dx, train: said.includes("train"), done: !r.dive.surge, district: r.map.district[0] };
+    };
+    return [0, 1, 2, 3, 4].map(sweep);
+  });
+  expect(res.map((q) => q.district)).toEqual([0, 1, 2, 3, 4]);
+  expect(res.map((q) => q.train)).toEqual([false, false, false, false, true]);
+  for (const q of res) { expect(q.moved, JSON.stringify(res)).toBe(true); expect(q.done).toBe(true); expect(q.hurt, JSON.stringify(res)).toBeGreaterThan(0); }
+  expect(res[4].hurt, "the train follows the same rules as the water").toBe(res[0].hurt);
+  // And all of it can be painted, the train from all four sides.
+  await page.goto("/night.html?depths&all"); await page.waitForFunction(() => !!(window as any).__night); await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction(() => !!(window as any).__night.run);
+  for (let k = 0; k < 8; k++) {
+    await page.evaluate(async (k) => {
+      const r = (window as any).__night.run, path = "/src/night/", { generateDepths } = await import(/* @vite-ignore */ path + "world/depths.ts"), floor = k < 4 ? k : 4, want = [[1, 0], [-1, 0], [0, 1], [0, -1]][k % 4];
+      const has = (x: any) => x.kind !== "boss" && x.channel && x.channel.dx === want[0] && x.channel.dy === want[1]; let q: any; r.dive.floor = floor;
+      for (let s = 1; s < 200 && !q; s++) { const m = generateDepths(s * 91, floor); if (!m.dive.rooms.some(has)) continue; r.setMap(m); r.dive.setup(); r.onEvent("floor", "X", floor); q = r.dive.rooms.find(has); }
+      r.px = (q.x + q.w / 2) * 16; r.py = (q.y + q.h * 0.8) * 16; r.dive.enter(q); r.iframes = 99; r.dive.flood(); r.dive.surge.t = -0.1;
+    }, k);
+    await page.waitForTimeout(450);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("the depths hide walled-off cells that open to a blast", async ({ page }) => {
   await startRun(page, "cat");
   const res = await page.evaluate(async () => {

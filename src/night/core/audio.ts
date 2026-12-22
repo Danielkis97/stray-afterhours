@@ -3,7 +3,7 @@ import { STRAY_SOUNDS } from "../strays";
 export type Cue = "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
-  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole"
+  | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train"
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
 const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
@@ -180,11 +180,14 @@ export class Sound {
       case "rattle": for (let i = 0; i < 5; i++) this.hiss(0.03, 0.06, 2500, i * 0.045); break;
       case "squeak": this.tone(1300 * r, 2100, 0.07, 0.04, "square"); this.tone(2100 * r, 1200, 0.12, 0.035, "square", 0.07); break;
       case "slip": this.tone(1500 * r, 300, 0.35, 0.03, "sine"); break;
+      // A breath drawn through a drain: air rising in steps, a gurgle under it, then nothing.
+      case "inhale": for (let i = 0; i < 9; i++) this.hiss(0.2, 0.03 + i * 0.012, 500 + i * i * 45, i * 0.15); this.tone(60, 210, 1.4, 0.06, "sawtooth"); [0.3, 0.7, 1.05].forEach((d) => this.tone(240 * r, 420, 0.08, 0.03, "sine", d)); break;
       case "thud": this.tone(90 * r, 40, 0.18, 0.1, "sine"); this.hiss(0.08, 0.06, 900); break;
       case "jingle": [1500, 1900, 1700, 2300].forEach((f, i) => this.tone(f * r, f, 0.08, 0.015, "square", i * 0.04)); break;
       case "achoo": this.tone(500 * r, 900, 0.18, 0.02, "sine"); this.hiss(0.22, 0.14, 2600, 0.2); this.tone(300, 120, 0.15, 0.04, "sawtooth", 0.2); break;
       case "hatch": this.tone(600 * r, 150, 0.05, 0.04, "square"); this.tone(1800 * r, 2600, 0.08, 0.02, "sine", 0.08); this.tone(2000 * r, 2900, 0.08, 0.02, "sine", 0.18); break;
       case "dun": [196, 196, 233, 175].forEach((f, i) => this.tone(f, f, 0.16, 0.05, "square", i * 0.17)); break;
+      case "train": [311, 370, 466].forEach((f) => { this.tone(f, f * 0.985, 0.7, 0.05, "sawtooth"); this.tone(f, f * 0.94, 0.95, 0.04, "square", 0.18); }); for (let i = 0; i < 12; i++) { this.tone(74, 46, 0.09, 0.09, "square", i * 0.15); this.hiss(0.1, 0.05, i & 1 ? 900 : 600, i * 0.15 + 0.05); } this.hiss(2, 0.05, 260); break;
       case "rumble": this.tone(70 * r, 55, 0.5, 0.08, "sawtooth"); this.hiss(0.5, 0.06, 300); break;
       case "smash": this.hiss(0.3, 0.14, 5000); [2200, 3100, 1700, 2700].forEach((f, i) => this.tone(f * r, f * 0.6, 0.1, 0.015, "triangle", i * 0.03)); break;
       case "ole": [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.22, 0.04, "sawtooth", i * 0.12)); break;
@@ -390,4 +393,6 @@ const BOSS_TRACKS: Record<string, BossTrack> = {
   fatcat: { bpm: 170, roots: [43.65, 34.65, 51.91, 49], kicks: [0, 10, 14], wobble: [300, 500, 1800, 500, 300, 2200, 500, 2600], stabs: [6], chord: [], stabWave: "triangle", lead: "pluck" },
   // Gnasher: D phrygian neuro, the heaviest wobble and falling laser zaps.
   gatorking: { bpm: 176, roots: [36.71, 29.14, 49, 55], kicks: [0, 10, 3], wobble: [300, 1800, 700, 2600, 400, 2200, 900, 3000], stabs: [0, 6], chord: [], stabWave: "triangle", lead: "laser" },
+  // Mother Murk: C sharp locrian, slow for the genre, a wet filter that opens like something breathing.
+  broodmother: { bpm: 164, roots: [34.65, 36.71, 34.65, 49], kicks: [0, 10, 11], wobble: [200, 350, 700, 1400, 2600, 1400, 700, 350], stabs: [3, 6], chord: [], stabWave: "triangle", lead: "laser" },
 };

@@ -4,6 +4,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import *
 from vehicles import car, car_up, wagon, container, TYRE
+from metro import metro
 from roof import *
 from combat import lookout, mortar, radio, stash, shrine, van, ufo, chest, boat
 from events import supply, chute, truck, atm, claw, dealer, tub, clowncar, cow, scooter, fridge, disco, coffin, cardbox
@@ -218,6 +219,7 @@ PROPS = {
     'car': (car, range(8), 48, 38, 24, 34),
     'carup': (car_up, range(8), 28, 60, 14, 55),
     'wagon': (wagon, range(4), 100, 62, 50, 56),
+    'metro': (metro, range(5), 138, 178, 69, 112),   # 0, 1 along the picture; 2, 3, 4 down it
     'container': (container, range(5), 52, 44, 26, 40),
     'dumpster': (dumpster, range(6), 36, 34, 18, 30),
     'trash': (trash, range(2), 18, 28, 9, 24),

@@ -1,4 +1,5 @@
 import type { EnemyKind } from "../data/content";
+import type { Cue } from "../core/audio";
 import type { Run } from "./run";
 import type { Enemy, Shot } from "./types";
 
@@ -21,7 +22,8 @@ export type Move = {
   tele?: (c: Ctx, wind: number) => void; // marks the ground when the windup starts
   go: (c: Ctx) => number; // fires the attack; returns the recovery time
 };
-export type BossDef = { color: string; phase2: string; moves: Move[]; shift?: (c: Ctx) => void };
+// voice: what is heard when it winds up, and when it lets go; the ear gets the same warning as the eye.
+export type BossDef = { color: string; phase2: string; voice?: [Cue, Cue]; moves: Move[]; shift?: (c: Ctx) => void };
 export const BOSS_CUT_SECONDS = 6;
 export const BOSS_BANNER_DELAY_SECONDS = 2.4;
 export const BOSS_BANNER_SECONDS = 2.2;
@@ -98,13 +100,24 @@ export function charge(c: Ctx, k: number, len = 260, speed = 420) {
   const b = c.e.boss!; b.mk = 2; b.ma = c.ang; b.mt = len / speed; b.mspd = speed; b.mdmg = k; b.mhit = false; c.e.state = 3; c.e.t = 0;
 }
 
+// Breathing in: everyone in front of the mouth is dragged towards it, then it snaps shut. Behind her there is no pull,
+// and a dash is stronger than any breath.
+export const DRAIN_REACH = 300;
+export function drain(c: Ctx, k: number, secs: number, r = 46) {
+  const b = c.e.boss!, x = c.e.x + c.e.face * 50, y = c.e.y + 2;
+  b.mk = 3; b.mt = secs; c.e.state = 3; c.e.t = 0; c.run.sound?.play("inhale");
+  c.run.telegraphs.push({ x, y, r, t: 0, max: secs, color: c.col, onDone: () => { if (!c.e.dead) c.run.explode(x, y, r, c.hit(k), null, true); } });
+}
+
 // ---- the runner
 export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: number, def: BossDef) {
   const b = e.boss!, p2 = b.phase > 0;
   // Damage as a share of max health, with the wave's own damage growth taken back out (hurtPlayer adds it again).
   const hit = (k: number) => (run.stats.maxHp * k * (p2 ? 1.45 : 1) * (1 + run.wave * 0.012)) / (1 + run.wave * 0.035);
   const c: Ctx = { run, e, p2, hit, ang: Math.atan2(run.py - e.y, run.px - e.x), dist, col: def.color };
-  e.t -= dt;
+  // A motion (state 3) counts its own time up. Counting down here as well stopped the clock: from the first leap or
+  // charge on a boss stood there until half health, and in phase two for good.
+  if (e.state !== 3) e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
   if (b.phase === 0 && e.hp < e.max * 0.5) {
     b.phase = 1; b.inv = BOSS_CUT_SECONDS; b.z = 0; b.mk = 0; b.held = false;
@@ -133,12 +146,14 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
     e.t = m.windup * (p2 ? 0.8 : 1) * run.rng.range(0.85, 1.3);
     e.dx = Math.cos(c.ang); e.dy = Math.sin(c.ang);
     m.tele?.(c, e.t);
+    if (def.voice) run.sound?.play(def.voice[0]);
     return;
   }
   // Windup: aim stays where it was when the windup began.
   if (e.t > 0) return;
   if (!b.held && run.rng.chance(p2 ? 0.25 : 0.15)) { b.held = true; e.t = run.rng.range(0.25, 0.5); return; }
   const m = def.moves[b.v ?? 0];
+  if (def.voice) run.sound?.play(def.voice[1]);
   const rec = m.go({ ...c, ang: Math.atan2(e.dy, e.dx) });
   if (e.state === 1) { e.state = 2; e.t = rec; }
 }
@@ -174,6 +189,19 @@ function motion(run: Run, c: Ctx, dt: number) {
     if (!b.mhit && Math.hypot(run.px - e.x, run.py - e.y) < e.r + 10) { b.mhit = true; run.hurtPlayer(c.hit(b.mdmg ?? 0.25), e); }
     if (e.t < (b.mt ?? 0.6)) return;
     run.explode(e.x, e.y, 34, c.hit(0.12), null, true);
+  } else if (b.mk === 3) {
+    e.t += dt;
+    const mx = e.x + e.face * 50, my = e.y + 2, dx = mx - run.px, dy = my - run.py, d = Math.hypot(dx, dy) || 1;
+    if ((run.px - e.x) * e.face > -8 && d < DRAIN_REACH && run.dashT <= 0) {
+      const v = Math.min(d / dt, (62 + 44 * (1 - d / DRAIN_REACH)) * Math.min(1, e.t * 3)), p = { x: run.px, y: run.py };
+      run.col.move(p, (dx / d) * v * dt, (dy / d) * v * dt, 6); run.px = p.x; run.py = p.y;
+    }
+    for (let i = 0; i < 3 && run.particles.length < 850; i++) {
+      const a = (Math.random() - 0.5) * 2.4, l = 90 + Math.random() * 190, x = mx + Math.cos(a) * l * e.face, y = my + Math.sin(a) * l * 0.7;
+      run.particles.push({ x, y, vx: (mx - x) * 1.7, vy: (my - y) * 1.7, life: 0.55, max: 0.55, color: i ? "#7af0d8" : "#ffffff", size: i ? 2 : 3, kind: "glow" });
+    }
+    run.shake = Math.max(run.shake, 0.18);
+    if (e.t < (b.mt ?? 1.3)) return;
   }
   b.mk = 0; e.state = 2; e.t = 0.5;
 }

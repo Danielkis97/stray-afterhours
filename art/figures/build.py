@@ -17,4 +17,4 @@ for a in args:
             try: os.close(os.open(q + '.lock', os.O_CREAT | os.O_EXCL))
             except FileExistsError: continue
         t = time.time(); kit.clear(); fig.MARKS.clear(); fn(F[k])
-        t1 = time.time(); p = os.path.join(CACHE, f'{name}-{k}'); m = fig.render(w, h, ax, ay, p, 32 if fast else 96); json.dump(dict(name=name, k=str(k), w=w, h=h, ax=ax, ay=ay, marks=m), open(p + '.json', 'w')); os.path.exists(p + '.lock') and os.remove(p + '.lock'); print('DONE', name, k, round(t1 - t, 1), round(time.time() - t1, 1), flush=True)
+        t1 = time.time(); p = os.path.join(CACHE, f'{name}-{k}'); m = fig.render(w, h, ax, ay, p, int(os.environ.get('FIG_SPP') or (32 if fast else 96))); json.dump(dict(name=name, k=str(k), w=w, h=h, ax=ax, ay=ay, marks=m), open(p + '.json', 'w')); os.path.exists(p + '.lock') and os.remove(p + '.lock'); print('DONE', name, k, round(t1 - t, 1), round(time.time() - t1, 1), flush=True)

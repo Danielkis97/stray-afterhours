@@ -9,7 +9,7 @@ import type { Run } from "./run";
 import type { Enemy, Pickup } from "./types";
 
 // Who guards which floor. Their health follows the city's boss ladder by place, not by name, so the curve is the same.
-export const DEPTHS_BOSSES: EnemyKind[] = ["gatorking", "ratking", "mothmother", "scrapjaw", "madamenine", "dogcatcher", "fatcat", "silverback", "pigeonqueen", "landlord"];
+export const DEPTHS_BOSSES: EnemyKind[] = ["gatorking", "broodmother", "mothmother", "scrapjaw", "madamenine", "dogcatcher", "fatcat", "silverback", "pigeonqueen", "landlord", "ratking"];
 export const ROOMS_PER_FLOOR = 5;
 export const ROOM_NAME: Record<Room["kind"], string> = { camp: "CAMP", fight: "AMBUSH", elite: "THE DEN", flood: "OVERFLOW", nest: "NESTS", vault: "THE VAULT", altar: "THE IDOL", dark: "BLACKOUT", boss: "BOSS HALL" };
 export const REWARD_NAME: Record<Reward, string> = { none: "", skill: "Level up", arcana: "Arcana", gear: "Gear", pearl: "Sewer Pearls", caps: "Caps", heal: "Healing" };
@@ -39,6 +39,7 @@ export class Dive {
   rooms: Room[] = [];
   gates: (Gate & { open: boolean; k: number })[] = []; // k: 0 shut .. 1 open, for the picture
   secrets: (Secret & { open: boolean; k: number })[] = []; // k: 0 walled up .. 1 rubble gone, for the picture
+  pacts = 0; // bargains struck with the idol
   found = 0; // cells opened this run
   cur!: Room;
   state: "calm" | "fight" | "clear" = "calm";
@@ -103,6 +104,7 @@ export class Dive {
       if (s.loot === "spring") { for (let i = 0; i < 3; i++) run.drop("heal", cx + (i - 1) * 16, cy, 30); run.gainXp(run.needed() * 0.5 / run.stats.xp); }
       run.score += 500 * run.heat;
       run.onEvent("toast", s.loot === "stash" ? "A WALLED-OFF STASH" : s.loot === "pearls" ? "PEARLS IN THE DARK" : "A HIDDEN SPRING");
+      run.onEvent("note", "", this.floor);
     }
   }
   private openExits() { for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); } }
@@ -141,7 +143,7 @@ export class Dive {
     run.startWave(this.floor * ROOMS_PER_FLOOR + r.row - 1);
     run.shake = Math.max(run.shake, 0.5); run.sound?.play("boss");
     if (r.kind === "boss") return; // startWave brought the boss
-    run.onEvent("room", ROOM_NAME[r.kind], r);
+    run.onEvent("room", r.kind === "flood" && this.rails ? "LAST TRAIN" : ROOM_NAME[r.kind], r);
     if (r.kind === "altar") {
       // Nobody fights in front of the idol: the doors stay open, and three stones wait for a paw.
       this.state = "clear"; this.cleared.add(r.id); this.openExits();
@@ -182,7 +184,7 @@ export class Dive {
       s.hold = on ? s.hold + dt : Math.max(0, s.hold - dt * 3);
       if (s.hold < PACT_HOLD) continue;
       this.stones = [];
-      s.pact.apply(run, this); run.recompute(); run.hp = Math.min(run.hp, run.stats.maxHp); run.blessings.push(s.pact.name);
+      s.pact.apply(run, this); run.recompute(); run.hp = Math.min(run.hp, run.stats.maxHp); run.blessings.push(s.pact.name); this.pacts++;
       run.sound?.play("boss"); run.shake = Math.max(run.shake, 0.6);
       run.particles.push({ x: s.x, y: s.y - 10, vx: 0, vy: 0, life: 0.7, max: 0.7, color: s.pact.color, size: 170, kind: "ring" }, { x: s.x, y: s.y - 14, vx: 0, vy: 0, life: 0.35, max: 0.35, color: s.pact.color, size: 60, kind: "flash" });
       run.onEvent("toast", `${s.pact.name.toUpperCase()} · ${s.pact.give.toUpperCase()}`);
@@ -323,23 +325,25 @@ export class Dive {
     if (!s) return;
     const was = s.t; s.t += dt;
     if (s.t < 0) return;
-    if (was < 0) { run.shake = Math.max(run.shake, 0.7); run.sound?.play("boss"); }
+    if (was < 0) { run.shake = Math.max(run.shake, 0.7); run.sound?.play(this.rails ? "train" : "boss"); }
     if (s.t > SURGE_FLOW) { this.surge = null; return; }
     // The front runs down the channel first; only what it has reached gets swept.
     const len = s.dx ? s.w : s.h, front = Math.min(1, s.t / 0.55) * len;
     const wet = (x: number, y: number) => { if (x < s.x || x > s.x + s.w || y < s.y || y > s.y + s.h) return false; const a = s.dx ? (s.dx > 0 ? x - s.x : s.x + s.w - x) : s.dy > 0 ? y - s.y : s.y + s.h - y; return a <= front; };
     if (wet(run.px, run.py) && run.dashT <= 0) {
       const p = { x: run.px, y: run.py }; run.col.move(p, s.dx * 95 * dt, s.dy * 95 * dt, 6); run.px = p.x; run.py = p.y;
-      if (!s.hitPlayer) { s.hitPlayer = true; run.src = "flood"; run.hurtPlayer((run.stats.maxHp * 0.1) / (1 + run.wave * 0.035), { x: run.px - s.dx * 20, y: run.py - s.dy * 20 }); run.src = ""; }
+      if (!s.hitPlayer) { s.hitPlayer = true; run.src = this.rails ? "train" : "flood"; run.hurtPlayer((run.stats.maxHp * 0.1) / (1 + run.wave * 0.035), { x: run.px - s.dx * 20, y: run.py - s.dy * 20 }); run.src = ""; }
     }
     s.tick -= dt; const hit = s.tick <= 0; if (hit) s.tick = 0.3;
     for (const e of run.enemies) {
       if (e.dead || e.def.flying || e.def.structure || e.def.phasing || !wet(e.x, e.y)) continue;
       const k = (e.def.boss ? 0 : 1500 * dt) / Math.sqrt(e.def.mass);
       e.vx += s.dx * k; e.vy += s.dy * k;
-      if (hit) { run.src = "flood"; run.dealDamage(e, 9 * run.waveScale(), null, { noCrit: true }); run.src = ""; }
+      if (hit) { run.src = this.rails ? "train" : "flood"; run.dealDamage(e, 9 * run.waveScale(), null, { noCrit: true }); run.src = ""; }
     }
   }
+  /** On the Lost Line no water comes down the channel but the last train. Same rules, louder. */
+  get rails() { return this.floor % 5 === 4; }
   private flood() {
     const c = this.cur.channel!, m = 2.5 * TILE;
     this.surge = { x: c.x * TILE - (c.dy ? m : 0), y: c.y * TILE - (c.dx ? m : 0), w: c.w * TILE + (c.dy ? m * 2 : 0), h: c.h * TILE + (c.dx ? m * 2 : 0), dx: c.dx, dy: c.dy, t: -SURGE_WARN, tick: 0, hitPlayer: false };
@@ -369,7 +373,7 @@ export class Dive {
     run.setMap(generateDepths(run.seed, this.floor));
     this.setup();
     run.heal(run.stats.maxHp * 0.2);
-    run.onEvent("floor", run.districtName(), this.floor);
+    run.district = this.floor % 5; run.onEvent("floor", run.districtName(), this.floor);
   }
 }
 

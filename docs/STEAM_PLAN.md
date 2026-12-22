@@ -49,13 +49,22 @@ Behind the left gate in town. Not a wave run: a dive goes room by room (`world/d
   the lift brings the loot home, a stall sells soup, rerolls and a chest, the shaft goes on down.
 - **Rooms:** Ambush, The Den (elites), Overflow (flood water), Nests, The Vault (a trapped chest).
   Red valves let the player flood a channel. Own enemies: Sludge, Lamprey, Nest.
-- **The Idol:** four bargains on four stones, one of them can be taken: a gift and a price for the rest of the dive
+- **The Idol:** three stones, each with a bargain out of eight, one can be taken: a gift and a price for the rest of the dive
   (`PACTS` in dive.ts). **Blackout:** a dark room with four braziers; a lit one bursts and burns what stands near it,
   all four stun the room and pay a chest.
+- **Five places, not one:** each floor has its own ground, walls and water (`DEEP` in `gfx/city.ts`): the tiled Cistern, the
+  Rat Warrens of earth and stolen planks, the riveted steel of the Old Mains, the drowned bath house of The Outfall and the
+  metro station of the Lost Line, where no water comes down the channel but the last train (same rules, `art/street/metro.py`).
+- **Mother Murk, the First Nest** guards the second hall: egg rain, bile, nests that burst, a breath that pulls only in front
+  of her (`boss_broodmother.ts`, `art/figures/broodmother.py`). She is met nowhere else.
 - **Furnished rooms:** every kind of room has its own things in it (`gfx/divedress.ts`, 26 props from
   `art/street/depths.py`); drawing only. Sludge, Lamprey and Nest are rendered in Blender (`art/figures/sewer.py`).
 - **Walled-off cells:** cracked side walls that a dash or blast brings down; at least one per floor, holding a stash,
   pearls or a spring.
+- **Notes from below:** every cell also holds a page of one of five stories (`data/notes.ts`, 15 in all, the floor's own
+  first), kept for good in the Codex. The last one is about a gate with a chain on it: The Pit, still sealed.
+- **Own air and own entrance:** each floor introduces itself by name; drops ring in the Cistern, eyes watch from the walls of
+  the Warrens, the Mains leak steam, passengers who missed the train wait on the Lost Line between fights.
 - **Own records:** deepest room, trophies, Sewer Pearls for the Workshop's Reforge tab. City records and contracts are
   untouched by it.
 - The right gate (The Pit) stays sealed.
@@ -65,6 +74,18 @@ Behind the left gate in town. Not a wave run: a dive goes room by room (`world/d
 Each Stray levels on its own (`data/mastery.ts`, cap 10): waves, kills and bosses pay cred, win or lose. Five slots ask
 for one of two talents (start, dash, cards, fight, finale), free to swap before any run. No new currency. Night Orders are
 played without talents. Talents are part of a run's record, so replays and saved nights stay exact.
+
+## Bosses (22.12.)
+
+- Fixed: since the boss engine every boss froze after its first leap or charge, for good in phase two. All leaps, charges and
+  breaths now end; a test drives every move of every boss. Numbers were not touched, so bosses hit about twice as often as
+  players are used to. Whether they should be softened is the owner's call.
+- Every boss has a voice of its own on wind-up and release.
+
+## Interface (22.12.)
+
+- Emoji are gone: trophy, lock and key are pixel signs. Achievements stand as chips on the end screen, numbers read the same
+  in every country, the boss bar no longer covers the wave box on a phone, and the start button sticks to the bottom there.
 
 ## Light and sound (22.12.)
 

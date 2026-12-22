@@ -384,6 +384,10 @@ const SPECS: Partial<Record<EnemyKind, Spec>> = {
   mothmother: { w: 150, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
     p.draw(bossRig("mothmother", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
+  // The Depths' own guardian: Mother Murk, the First Nest (gfx/boss_broodmother).
+  broodmother: { w: 190, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("broodmother", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
+  } },
   // Wave 50. The Landlord, Owner of the City: a vast pig in a white suit on a throne of rent books,
   // a gold chain, a cane and a ring of keys. Phase two: the jacket off, the cane a red-hot wrecking rod.
   // The figure itself lives in gfx/boss_landlord (posed, lit, animated per attack); this is its still picture.

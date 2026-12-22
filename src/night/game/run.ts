@@ -36,7 +36,7 @@ export type Stats = {
   elemental: Record<Element, number>; burnHeal: number; poison: number; noRegen: boolean; levelCap: number;
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
-export const CONTENT_VERSION = "ns-0.40.0";
+export const CONTENT_VERSION = "ns-0.41.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -76,6 +76,7 @@ const BOSS_MINIONS: Partial<Record<EnemyKind, { kinds: EnemyKind[]; flow: number
   pigeonqueen: { kinds: ["pigeon", "seagull"], flow: 0.25, burst: 5 },
   silverback: { kinds: ["officer", "k9"], flow: 0.2, burst: 4 },
   mothmother: { kinds: ["moth"], flow: 0.3, burst: 6 },
+  broodmother: { kinds: ["roach", "roach", "sludge"], flow: 0.2, burst: 4 },
 };
 // Seconds an uncollected pickup lies on the street (owner 26.10.: XP stays, everything else 30 s).
 export const pickupLife = (kind: Pickup["kind"]) => (kind === "xp" ? Infinity : 30);
@@ -510,7 +511,7 @@ export class Run {
       this.addEnemy(this.rng.pick(list), a.x + Math.cos(ang) * a.r * 0.9, a.y + Math.sin(ang) * a.r * 0.9);
     }
     // Duchess Coo, Madame Nine and Mother Moth call their crew as "her".
-    const her = b.kind === "pigeonqueen" || b.kind === "madamenine" || b.kind === "mothmother";
+    const her = b.kind === "pigeonqueen" || b.kind === "madamenine" || b.kind === "mothmother" || b.kind === "broodmother";
     this.onEvent("toast", `${b.def.name.toUpperCase()} CALLS ${her ? "HER" : "HIS"} CREW`);
   }
   // Keeps the player (and the boss) inside the fire ring. Touching the flames costs 20 % of max health.

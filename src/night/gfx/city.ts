@@ -135,6 +135,113 @@ const IRON: RGB = C("#5a5e66"), RUST: RGB = C("#6a4232"), TILE_A: RGB = C("#8a8a
 const BRICK: RGB = C("#5e3c32"), WALLTOP: RGB = C("#141218");
 const FLOWERS = [C("#e8a0c8"), C("#f0e0a0"), C("#a0c8f0"), C("#f08a6a")];
 
+// The five floors of The Depths, each built by other hands: a tiled Victorian cistern, a burrow of earth and stolen planks,
+// a hall of riveted steel, a drowned bath house, a forgotten metro station. Floor 0 is painted in shadeGround itself.
+type Deep = { slab: RGB; slime: RGB; murk: RGB; water: RGB; scum: RGB; foam: RGB; wall: RGB; wallB: RGB; wallC: RGB; joint: RGB; coping: RGB; lip: RGB };
+const deep = (slab: string, slime: string, murk: string, water: string, scum: string, foam: string, wall: string, wallB: string, wallC: string, joint: string, coping: string, lip: string): Deep => ({
+  slab: C(slab), slime: C(slime), murk: C(murk), water: C(water), scum: C(scum), foam: C(foam), wall: C(wall), wallB: C(wallB), wallC: C(wallC), joint: C(joint), coping: C(coping), lip: C(lip) });
+const DEEP: Deep[] = [
+  { slab: TUNNEL, slime: SLIME, murk: MURK, water: SEWAGE, scum: SCUM, foam: C("#c8c8a0"), wall: BRICK, wallB: C("#6e4436"), wallC: C("#4e3a34"), joint: GROUT, coping: C("#7d7a80"), lip: C("#6a6e66") },
+  deep("#5a4836", "#55602c", "#2c2416", "#3a2f1c", "#5c4e2a", "#c8b48a", "#5a4630", "#6e5638", "#46402c", "#241a12", "#8a7454", "#7a6444"),
+  deep("#4c5664", "#7a4a2c", "#182230", "#182c40", "#34506a", "#a8d0e8", "#465262", "#566476", "#3a4656", "#1a2028", "#8292a4", "#8a9aac"),
+  deep("#47625e", "#3f7a58", "#14403e", "#12504e", "#2c7a70", "#d8fff0", "#6c8478", "#80988a", "#587068", "#2c423e", "#a8bcae", "#9ab4a8"),
+  deep("#565054", "#6a4430", "#221c20", "#1c181c", "#4a3428", "#b08a68", "#b4aa9a", "#c8beac", "#8e8478", "#4a4240", "#9a8c84", "#8c7c74"),
+];
+const COPPER: RGB = C("#b0683c"), PATINA: RGB = C("#4a9a86"), LINE: RGB = C("#d8a434"), CREAM: RGB = C("#8e8272"), RED_T: RGB = C("#6c3a34"), JADE: RGB = C("#5c9a8c"), IVORY: RGB = C("#a8b4a4"), NAVY: RGB = C("#2e5a68"), PLANK: RGB = C("#7a5a3c"), STRAW: RGB = C("#a89050");
+const DEEP_WALLS: ("block" | "panel" | "brick" | undefined)[] = ["brick", "block", undefined, "block", undefined];
+/** A floor tile of the lower floors: the walkway (hall = false) or the middle of a room (hall = true). */
+function deepFloor(f: number, hall: boolean, wx: number, wy: number, seed: number, h: number, wall: boolean): [RGB, number] {
+  const D = DEEP[f], soft = (fbm(wx, wy, seed + 361) - 0.5) * 0.28;
+  let c = D.slab, k = soft;
+  if (f === 1) {
+    if (hall) { // boards from everywhere, nailed down as they came; earth shows where one is missing
+      const lane = Math.floor(wx / 9), ax = ((wx % 9) + 9) % 9, off = Math.floor(hash2(lane, 5, seed + 363) * 40), len = 34 + Math.floor(hash2(lane, 9, seed + 365) * 26), row = Math.floor((wy + off) / len), ay = (((wy + off) % len) + len) % len, b = hash2(lane, row, seed + 367);
+      if (b > 0.88) { c = D.slab; k = soft - 0.2 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 369) * 0.24 : 0); if (ax === 0 || ay === 0) k -= 0.2; }
+      else {
+        c = lerp(PLANK, b > 0.6 ? C("#8c7350") : b > 0.3 ? C("#5e4630") : C("#6a5a4a"), 0.6); k = (b - 0.4) * 0.2 + soft * 0.6 + (GROUND.plank ? stoneAt(GROUND.plank, wy + off, wx) * 0.3 : (h - 0.5) * 0.1);
+        if (ax === 0) k = -0.5; else if (ax === 1) k += 0.13; else if (ax === 8) k -= 0.12;
+        if (ay === 0) k = -0.5; else if ((ay === 3 || ay === len - 3) && (ax === 2 || ax === 6)) { c = IRON; k = 0.3; }
+      }
+    } else { // trodden earth with straw and pebbles in it
+      k = soft * 1.3 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 371) * 0.34 : (h - 0.5) * 0.12);
+      if (vn(wx, wy, 15, seed + 373) > 0.6 && hash2(Math.floor((wx + wy) / 5), wy - wx, seed + 375) > 0.93) { c = STRAW; k = 0.05; }
+      if (vn(wx, wy, 23, seed + 377) > 0.78) { c = lerp(c, D.murk, 0.5); k -= 0.05; }
+    }
+    return [c, k];
+  }
+  if (f === 2) {
+    if (hall) { // deck plates, riveted, with a raised tread; some are copper gone green
+      const P2 = 32, px = Math.floor(wx / P2), py = Math.floor(wy / P2), ax = ((wx % P2) + P2) % P2, ay = ((wy % P2) + P2) % P2, b = hash2(px, py, seed + 381);
+      c = b > 0.86 ? lerp(COPPER, PATINA, vn(wx, wy, 9, seed + 383) > 0.46 ? 0.8 : 0.25) : lerp(D.slab, C("#64748a"), b * 0.5); k = (b - 0.5) * 0.12 + soft * 0.8;
+      if (ax === 0 || ay === 0) k = -0.55; else if (ax === 1 || ay === 1) k += 0.2; else if (ax === 31 || ay === 31) k -= 0.18;
+      else if ((ax === 4 || ax === 27) && (ay === 4 || ay === 15 || ay === 27)) { k += 0.42; } else if ((ax === 5 || ax === 28) && (ay === 5 || ay === 16 || ay === 28)) k -= 0.3;
+      else if (ax > 6 && ax < 26 && ay > 6 && ay < 26 && b < 0.7) { const q = (wx >> 2) + (wy >> 2), on = (q & 1) === 0; const u = wx & 3, v = wy & 3; if (on ? u === v : u === 3 - v) k += 0.17; else if (on ? u === v + 1 : u === 4 - v) k -= 0.12; }
+      if (vn(wx, wy, 12, seed + 385) > 0.76) { c = lerp(c, RUST, 0.7); k -= 0.04; }
+    } else { // concrete with a grid of iron let into it
+      const ax = wx & 31, ay = wy & 15; k = soft + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 387) * 0.18 : (h - 0.5) * 0.06);
+      if (ay === 0) k -= 0.3; else if (ay === 1) k += 0.1;
+      if (ax < 3) { c = IRON; k = ax === 0 ? 0.2 : ax === 1 ? 0 : -0.35; if (ay === 8 && ax === 1) k = 0.45; if (vn(wx, wy, 5, seed + 389) > 0.66) c = RUST; }
+      if (vn(wx, wy, 19, seed + 391) > 0.78) { c = lerp(c, D.murk, 0.6); k -= 0.02; }
+    }
+    return [c, k];
+  }
+  if (f === 3) {
+    if (hall) { // six-sided bath tiles laid in flowers, salt creeping over them
+      const w = 8, hh = 7, row = Math.floor(wy / hh), sx = wx + (row & 1) * 4, col = Math.floor(sx / w), ax = ((sx % w) + w) % w, ay = ((wy % hh) + hh) % hh, b = hash2(col, row, seed + 393);
+      const m = ((col + (row >> 1)) % 3 + 3) % 3, heart = m === 0 && ((row % 3) + 3) % 3 === 0;
+      c = heart ? NAVY : m === ((row % 3) + 3) % 3 ? JADE : IVORY; k = (b - 0.5) * 0.16 + soft * 0.8;
+      const gap = ay === 0 || (ax === 0 && ay > 1) || (ay === 1 && (ax < 2 || ax > 6));
+      if (gap) { c = D.joint; k = -0.05; } else if (ay === 1 || (ax === 1 && ay > 1)) k += 0.16; else if (ay === 6) k -= 0.12;
+      if (b > 0.94) { c = D.joint; k = -0.2; }
+      if (vn(wx, wy, 21, seed + 395) > 0.74) { c = lerp(c, D.murk, 0.6); k += 0.02; } else if (vn(wx, wy, 11, seed + 397) > 0.8 && h > 0.35) { c = lerp(c, C("#e0f0e4"), 0.55); k = 0.08; }
+    } else { // sea-worn cobbles with moss between them
+      k = soft + (GROUND.cobble ? stoneAt(GROUND.cobble, wx, wy) * 0.46 : (h - 0.5) * 0.1);
+      if (vn(wx, wy, 10, seed + 399) > 0.68) { c = lerp(c, D.slime, 0.65); k -= 0.02; }
+      if (vn(wx, wy, 23, seed + 401) > 0.78) { c = lerp(c, D.murk, 0.55); k = k * 0.4; }
+    }
+    return [c, k];
+  }
+  if (hall) { // the station hall: a chequer of cream and oxblood with a border every eight tiles
+    const ax = ((wx % 12) + 12) % 12, ay = ((wy % 12) + 12) % 12, gx = Math.floor(wx / 12), gy = Math.floor(wy / 12), b = hash2(gx, gy, seed + 403);
+    c = (gx + gy) & 1 ? CREAM : RED_T; k = (b - 0.5) * 0.14 + soft * 0.9;
+    if (ax === 0 || ay === 0) { c = D.joint; k = -0.14; } else if (ax === 1 || ay === 1) k += 0.13; else if (ax === 11 || ay === 11) k -= 0.12;
+    if (b > 0.93) { c = D.slab; k = -0.24 + (h - 0.5) * 0.12; } else if (Math.abs(vn(wx, wy, 14, seed + 405) - 0.5) < 0.012) k -= 0.3;
+    if (vn(wx, wy, 27, seed + 407) > 0.76) { c = lerp(c, D.murk, 0.55); k -= 0.04; }
+  } else { // the platform: worn slabs, and the yellow line one should stand behind
+    const ax = wx & 31, ay = wy & 31; k = soft + (GROUND.slab ? stoneAt(GROUND.slab, wx, wy) * 0.16 : (h - 0.5) * 0.06);
+    if (ax === 0 || ay === 0) k -= 0.28; else if (ax === 1 || ay === 1) k += 0.08;
+    if (vn(wx, wy, 17, seed + 409) > 0.78) { c = lerp(c, D.murk, 0.6); k -= 0.04; }
+  }
+  void wall; return [c, k];
+}
+/** The lit face of a wall on the lower floors: ly 0 is its top edge. */
+function deepWall(f: number, wx: number, wy: number, ly: number, tx: number, ty: number, seed: number): [RGB, number] {
+  const D = DEEP[f], soft = (fbm(wx, wy, seed + 411) - 0.5) * 0.22;
+  let c = D.wall, k = soft;
+  if (f === 2) { // steel panels, and a copper main running along all of them
+    const ax = ((wx % 24) + 24) % 24, b = hash2(Math.floor(wx / 24), ty, seed + 413); c = lerp(D.wall, D.wallB, b); k += (b - 0.5) * 0.14;
+    if (ax === 0) k = -0.5; else if (ax === 1) k += 0.16; else if ((ax === 3 || ax === 21) && (ly === 1 || ly === 13)) k += 0.4;
+    if (vn(wx, wy * 0.4, 6, seed + 415) > 0.76) { c = RUST; k -= 0.05; }
+    if (ly >= 4 && ly <= 9) { c = vn(wx, 3, 13, seed + 417) > 0.6 ? lerp(COPPER, PATINA, 0.7) : COPPER; k = [0.05, 0.42, 0.18, -0.05, -0.25, -0.5][ly - 4]; const q = ((wx % 40) + 40) % 40; if (q < 4) { c = IRON; k = [0.2, 0.5, 0.25, 0, -0.2, -0.45][ly - 4]; } } else if (ly === 10) k -= 0.32;
+    return [c, k];
+  }
+  if (f === 4) { // glazed white metro tiles with a red band and a worn line of yellow
+    const row = ly >> 2, off = (row & 1) * 5, ax = (((wx + off) % 10) + 10) % 10, ay = ly & 3, b = hash2(Math.floor((wx + off) / 10), row + ty * 9, seed + 419);
+    c = row === 1 ? C("#8a3a30") : lerp(D.wall, b > 0.5 ? D.wallB : D.wallC, 0.5); k = (b - 0.5) * 0.12 + soft;
+    if (ax === 0 || ay === 0) { c = D.joint; k = -0.1; } else if (ay === 1) k += 0.18;
+    if (b > 0.93) { c = D.slab; k = -0.3; }
+    if (vn(wx, wy * 0.45, 8, seed + 421) > 0.77) { c = lerp(c, D.slime, 0.65); k -= 0.1; }
+    return [c, k];
+  }
+  // Field stones in mud (1), salt-white blocks with weed hanging down (3).
+  const tex = GROUND[DEEP_WALLS[f] ?? "block"], bh = hash2(Math.floor(wx / 11), Math.floor(wy / 7), seed + 423);
+  c = lerp(D.wall, bh > 0.5 ? D.wallB : D.wallC, 0.5); k = soft * 1.2 + (tex ? stoneAt(tex, wx, wy) * 0.42 : (bh - 0.5) * 0.24);
+  if (f === 1) { const q = ((wx % 48) + 48) % 48; if (q < 6) { c = PLANK; k = [0.24, 0.1, 0.02, -0.04, -0.16, -0.42][q] + (hash2(wx, wy >> 2, seed) - 0.5) * 0.12; } else if (ly < 3) { c = PLANK; k = [0.22, 0, -0.36][ly]; } } // propped up with beams
+  const hang = vn(wx, 7, 5, seed + 425) * 13;
+  if (f === 3 && ly < hang - 4) { c = D.slime; k = (hash2(wx, wy >> 1, seed + 427) - 0.5) * 0.3 - 0.02; }
+  else if (vn(wx, wy * 0.5, 7, seed + 429) > 0.82) { c = D.slime; k = -0.1; }
+  void tx; return [c, k];
+}
 function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 = CHUNK) {
   const seed = map.seed | 0, W = P.w, data = P.data;
   const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
@@ -148,6 +255,13 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
       const d = map.district[idx(tx, ty)];
       const N = tAt(tx, ty - 1), S = tAt(tx, ty + 1), Wt = tAt(tx - 1, ty), E = tAt(tx + 1, ty);
       const th = hash2(tx, ty, seed + 3);
+      // Which way a channel of The Depths runs here, and how many tiles in from its first bank this one lies.
+      let chH = true, chV = 0;
+      if (t === T.Sewage || t === T.Grate) {
+        const ch = (x: number, y: number) => { const q = tAt(x, y); return q === T.Sewage || q === T.Grate; };
+        let a = 0, b = 0, u = 0; while (a < 4 && ch(tx - a - 1, ty)) a++; while (b < 4 && ch(tx + b + 1, ty)) b++; while (u < 4 && ch(tx, ty - u - 1)) u++;
+        chH = a + b > 2; chV = chH ? u : a;
+      }
       for (let ly = 0; ly < 16; ly++)
         for (let lx = 0; lx < 16; lx++) {
           const wx = tx * 16 + lx, wy = ty * 16 + ly, h = hash2(wx, wy, seed + 7);
@@ -293,25 +407,34 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             // ---- The Depths (world/depths.ts)
             case T.Tunnel: {
               // Wet concrete walkway slabs, slime in the joints, a gutter lip where it meets the channel.
-              const ax = wx & 15, ay = wy & 15;
+              const ax = wx & 15, ay = wy & 15, D = DEEP[d] ?? DEEP[0];
+              if (d) [c, k] = deepFloor(d, false, wx, wy, seed, h, N === T.Rock); else {
               c = TUNNEL; k = (fbm(wx, wy, seed + 301) - 0.5) * 0.3 + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 303) * 0.16 : (h - 0.5) * 0.06);
               if (ax === 0 || ay === 0) { k -= 0.26; if (hash2(wx >> 2, wy >> 2, seed + 305) > 0.7) { c = SLIME; k = -0.05; } } else if (ax === 1 || ay === 1) k += 0.07;
               if (vn(wx, wy, 21, seed + 307) > 0.76) { c = lerp(c, MURK, 0.5); k = -0.06; } // standing water
               if (vn(wx * 0.4, wy, 6, seed + 309) > 0.86) { c = SLIME; k = -0.12; } // green streaks
+              }
               const nearCh = (t2: number) => t2 === T.Sewage || t2 === T.Grate;
-              if (nearCh(E) && lx > 12) { c = C("#6a6e66"); k = lx === 13 ? 0.3 : lx === 14 ? 0.05 : -0.35; }
-              if (nearCh(Wt) && lx < 3) { c = C("#6a6e66"); k = lx === 2 ? 0.3 : lx === 1 ? 0.05 : -0.35; }
-              if (nearCh(S) && ly > 12) { c = C("#6a6e66"); k = ly === 13 ? 0.32 : ly === 14 ? 0.02 : -0.4; }
+              if (nearCh(E) && lx > 12) { c = D.lip; k = lx === 13 ? 0.3 : lx === 14 ? 0.05 : -0.35; }
+              if (nearCh(Wt) && lx < 3) { c = D.lip; k = lx === 2 ? 0.3 : lx === 1 ? 0.05 : -0.35; }
+              if (nearCh(S) && ly > 12) { c = D.lip; k = ly === 13 ? 0.32 : ly === 14 ? 0.02 : -0.4; }
               if (nearCh(N) && ly < 2) k -= 0.3;
               break;
             }
             case T.Sewage: {
               // Slow brown-green water: streaks along the flow, scum and foam drifting on it.
-              const along = Wt === T.Sewage || E === T.Sewage || Wt === T.Grate || E === T.Grate; // a horizontal channel
+              const D = DEEP[d] ?? DEEP[0], along = chH; // a horizontal channel
               const u = along ? wx : wy, v = along ? wy : wx;
-              c = SEWAGE; k = (vn(u * 0.3, v * 2, 9, seed + 311) - 0.5) * 0.3 + (vn(wx, wy, 37, seed + 313) - 0.5) * 0.16;
-              if (vn(u * 0.5, v * 1.5, 5, seed + 317) > 0.8) { c = SCUM; k = 0.05; }
-              if (h > 0.996) { c = C("#c8c8a0"); k = 0.1; } // foam
+              c = D.water; k = (vn(u * 0.3, v * 2, 9, seed + 311) - 0.5) * 0.3 + (vn(wx, wy, 37, seed + 313) - 0.5) * 0.16;
+              if (vn(u * 0.5, v * 1.5, 5, seed + 317) > 0.8) { c = D.scum; k = 0.05; }
+              if (h > 0.996) { c = D.foam; k = 0.1; } // foam
+              if (d === 4) { // no water here: ballast, sleepers and the two rails of the Lost Line
+                const q = chV * 16 + (along ? ly : lx), tie = ((u % 11) + 11) % 11;
+                c = C("#3a3434"); k = GROUND.gravel ? stoneAt(GROUND.gravel, wx, wy) * 0.4 - 0.12 : (h - 0.5) * 0.3;
+                if (tie < 5 && q > 5 && q < 43) { c = C("#4e3828"); k = tie === 0 ? 0.2 : tie === 4 ? -0.4 : (hash2(q >> 2, Math.floor(u / 11), seed + 431) - 0.5) * 0.24; }
+                const rail = q > 23 ? q - 34 : q - 11;
+                if (rail >= 0 && rail < 4) { c = rail === 3 ? C("#0c0a10") : rail === 2 ? RUST : C("#a8b0bc"); k = rail === 0 ? 0.3 : rail === 1 ? 0.05 : -0.2; }
+              }
               if (N !== T.Sewage && N !== T.Grate && ly < 3) k -= 0.45 - ly * 0.1;
               if (Wt !== T.Sewage && Wt !== T.Grate && lx < 2) k -= 0.35;
               break;
@@ -322,11 +445,13 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
               const bar = (across ? wy : wx) % 3;
               if (bar === 0) { c = IRON; k = 0.18 + (fbm(wx, wy, seed + 321) - 0.5) * 0.2; if (vn(wx, wy, 6, seed + 323) > 0.7) { c = RUST; k = 0; } }
               else if (bar === 1) { c = IRON; k = -0.2; }
-              else { c = SEWAGE; k = -0.4; }
+              else { c = (DEEP[d] ?? DEEP[0]).water; k = -0.4; }
               if ((across ? lx : ly) === 0 || (across ? lx : ly) === 15) { c = RUST; k = -0.1; }
+              if (d === 4) { const q = chV * 16 + (chH ? ly : lx), rail = q > 23 ? q - 34 : q - 11; if (rail >= 0 && rail < 3) { c = C("#a8b0bc"); k = rail === 0 ? 0.3 : rail === 1 ? 0.05 : -0.5; } }
               break;
             }
             case T.Chamber: {
+              if (d) { [c, k] = deepFloor(d, true, wx, wy, seed, h, false); break; }
               // An old Victorian hall: square glazed tiles, half of them cracked or gone, mortar between.
               const ax = wx & 7, ay = wy & 7, cell = hash2(wx >> 3, wy >> 3, seed + 331);
               c = cell > 0.55 ? TILE_A : TILE_B; k = (cell - 0.5) * 0.12 + (fbm(wx, wy, seed + 333) - 0.5) * 0.22;
@@ -339,10 +464,10 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
             case T.Rock: {
               // Brick: a lit wall face where the floor is below, the dark top of the wall mass elsewhere.
               const row = Math.floor(wy / 4), off = (row & 1) * 4, bx = (wx + off) % 8, by = wy % 4, bh = hash2(Math.floor((wx + off) / 8), row, seed + 341);
-              const face = S !== T.Rock && S !== T.Void;
+              const face = S !== T.Rock && S !== T.Void, D = DEEP[d] ?? DEEP[0];
               c = face ? lerp(BRICK, bh > 0.5 ? C("#6e4436") : C("#4e3a34"), 0.5) : WALLTOP;
               k = face ? (bh - 0.5) * 0.2 + (fbm(wx, wy, seed + 343) - 0.5) * 0.2 : (fbm(wx, wy, seed + 345) - 0.5) * 0.18;
-              if (face) {
+              if (face && d) { [c, k] = deepWall(d, wx, wy, ly, tx, ty, seed); if (ly > 12) k -= (ly - 12) * 0.12; } else if (face) {
                 if (GROUND.brick && MORTAR) { // the Blender brick of the house walls, mortar and all
                   const m = MORTAR[(((wy % TILE_PX) + TILE_PX) % TILE_PX) * TILE_PX + (((wx % TILE_PX) + TILE_PX) % TILE_PX)];
                   k = stoneAt(GROUND.brick, wx, wy) * 0.36 + (bh - 0.5) * 0.08; if (m) { c = GROUT; k -= 0.08; }
@@ -354,8 +479,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, j0 = 0, j1 
                 // The top of a wall ends in a coping of worn stone, so walls and pillars read as standing up, not as holes.
                 const free = (q: number) => q !== T.Rock && q !== T.Void;
                 const edge = Math.min(free(N) ? ly : 99, free(Wt) ? lx : 99, free(E) ? 15 - lx : 99, free(tAt(tx, ty + 2)) ? 15 - ly : 99);
-                if (edge < 5) { c = lerp(BRICK, C("#7d7a80"), 0.75); k = edge === 0 ? 0.16 : edge === 4 ? -0.34 : (hash2(Math.floor((wx + wy) / 9), 3, seed + 351) - 0.5) * 0.22; }
-                else if ((free(Wt) || free(tAt(tx - 2, ty))) && (free(E) || free(tAt(tx + 2, ty)))) { c = lerp(BRICK, C("#5a5760"), 0.8); k = (hash2(Math.floor(wx / 6), Math.floor(wy / 6), seed + 353) - 0.5) * 0.14 - 0.12; }
+                if (edge < 5) { c = lerp(D.wall, D.coping, 0.75); k = edge === 0 ? 0.16 : edge === 4 ? -0.34 : (hash2(Math.floor((wx + wy) / 9), 3, seed + 351) - 0.5) * 0.22; }
+                else if ((free(Wt) || free(tAt(tx - 2, ty))) && (free(E) || free(tAt(tx + 2, ty)))) { c = lerp(D.wall, C("#5a5760"), d ? 0.55 : 0.8); k = (hash2(Math.floor(wx / 6), Math.floor(wy / 6), seed + 353) - 0.5) * 0.14 - 0.12; }
                 else if (bx === 0 || by === 0) k -= 0.06;
               }
               break;

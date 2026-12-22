@@ -4,7 +4,7 @@ import { StrayWallet } from "../wallet";
 import { Renderer } from "./gfx/renderer";
 import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
-import { icon, iconCanvas, elementIcon, slotIcon } from "./gfx/icons";
+import { icon, iconCanvas, elementIcon, pixelSign, slotIcon, type Sign } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
 import { credRank, lookFor } from "./gfx/look";
@@ -37,14 +37,17 @@ import { pickupSprite } from "./gfx/fx";
 import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
+import { ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, DEPTHS_ONLY, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, applyUi } from "./core/settings";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
+import { DEPTHS_NAMES } from "./world/map";
+import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
+const sign = (which: Sign) => `<img class="px sign" src="${pixelSign(which)}" alt=""/>`;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const TOUCH = matchMedia("(pointer: coarse)").matches;
@@ -58,7 +61,7 @@ const SPECIES: ClassId[] = [...CLASS_IDS];
 // Public assets resolve against the deploy base so the game also works under a sub-path.
 const asset = (p: string) => import.meta.env.BASE_URL + p;
 // Bosses that have a picture of their lair in public/brand/scene.
-const SCENES = new Set(["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord"]);
+const SCENES = new Set(["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother"]);
 // Character portraits are the in-game species sprites; an owned NFT shows its own art instead.
 const portraits: Partial<Record<ClassId, string>> = {};
 const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).portrait.toDataURL());
@@ -95,7 +98,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="hud" class="hidden">
   <div class="hud-score frame">
     <div class="digits" id="score"></div>
-    <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>🗝 <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
+    <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>${sign("key")} <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="hp-wrap"><span class="heart" id="hp-heart">♥</span><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i></div></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
@@ -104,6 +107,8 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
+  <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
+  <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
   <div class="ult-cut boss hidden" id="boss-cut"><i class="scene"></i><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><div class="txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><em id="boss-cut-title"></em></div><img id="boss-art" alt=""/></div></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
@@ -159,7 +164,7 @@ function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const owned = ownedNfts.find((n) => n.playable && n.species === s);
     const locked = !isUnlocked(profile, s, nftSpecies());
-    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="${owned ? "" : "px"}" src="${owned?.image ?? portrait(s)}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">🔒</span>` : ""}</button>`;
+    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="${owned ? "" : "px"}" src="${owned?.image ?? portrait(s)}" alt=""/>${owned ? `<span class="owned">OWNED</span>` : locked ? `<span class="lock">${sign("lock")}</span>` : ""}</button>`;
   }).join("");
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; nft = ownedNfts.find((n) => n.playable && n.species === classId) ?? null; renderPicks(); renderClass(); }));
 }
@@ -169,7 +174,7 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId, nftSpecies()), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("nft-tag").textContent = nft ? `OWNED · ${nft.name.slice(0, 22)}` : "TEST STRAY";
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>🔒 LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span><span>or own this Stray as an NFT</span></div>` : ""}`;
   wireArsenal();
   wireCred();
   renderGear();
@@ -254,7 +259,7 @@ function renderGear() {
 function renderDaily() {
   renderPlace();
   const left = runsLeft(profile);
-  $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString()} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
+  $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString("en")} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId, nftSpecies());
   b.disabled = left <= 0 || locked;
@@ -320,7 +325,7 @@ function startRun(orders: Orders | null = null) {
   // Night Orders: the same for everyone, so no gear and 1x heat.
   const where: StageId = orders || !depthsOpen() ? "city" : place;
   attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId))), orders);
-  toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : where === "depths" ? "INTO THE DEPTHS" : "SURVIVE THE NIGHT", true);
+  if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
 // Puts a new or restored Run on screen.
 function attachRun(r: Run, orders: Orders | null) {
@@ -448,7 +453,7 @@ function endRun() {
   recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
   freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
   freshUnlocks = checkUnlocks(profile);
-  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, extracted: secured,
+  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, pacts: run.dive?.pacts, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
@@ -643,15 +648,38 @@ function onEvent(kind: string, text: string, data?: unknown) {
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
   if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
-  if (kind === "room") { const r = data as Room; toast(text, true); if (ROOM_HINT[r.kind]) toast(ROOM_HINT[r.kind]!); renderAffinity(); }
+  if (kind === "room") { const r = data as Room; $("place").classList.remove("play"); toast(text, true); const hint = r.kind === "flood" && run?.dive?.rails ? "IT STILL RUNS · STEP ON A VALVE TO CALL IT YOURSELF" : ROOM_HINT[r.kind]; if (hint) toast(hint); renderAffinity(); }
+  if (kind === "note") foundNote(data as number);
   if (kind === "roomclear") toast(text, true);
   if (kind === "floor") {
     view?.enterMap();
     const w = $("world"); w.classList.remove("falling"); void w.offsetWidth; w.classList.add("falling");
-    toast(`FLOOR ${(data as number) + 1} · ${text}`, true);
-    setTimeout(() => toast("TAKE THE LIFT UP WITH EVERYTHING, OR GO DEEPER"), 1200);
+    placeCard(data as number, text);
+    setTimeout(() => { if (run?.dive) toast("TAKE THE LIFT UP WITH EVERYTHING, OR GO DEEPER"); }, 3600);
   }
   if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
+}
+
+// The name of a floor of The Depths, the way a place introduces itself: large, brief, and out of the way of the fight.
+const PLACES: [color: string, line: string, again: string][] = [
+  ["#8af4ff", "Built to hold the rain. It holds other things now.", "The same rain, further down."],
+  ["#ffd08a", "Every door that ever went missing upstairs ended up here.", "They have been digging since you left."],
+  ["#8ac8ff", "The pressure never dropped. Nobody asked why.", "Warmer than it should be."],
+  ["#8affd8", "A bath house once. The sea came in and stayed.", "The water remembers you."],
+  ["#ffd88a", "The last train left in 1931. It has not arrived yet.", "Mind the gap. It is wider here."],
+];
+let placeTimer = 0, noteTimer = 0;
+/** A walled-off cell holds a page of somebody's story. It is kept for good the moment it is found, and stays readable in the Codex. */
+function foundNote(floor: number) {
+  const f = feats(profile), read = (f.notes ??= []), i = nextNote(read, floor); if (i < 0) return;
+  read.push(i); saveProfile(profile);
+  const el = $("note"), n = NOTES[i]; el.querySelector("small")!.textContent = n.from; el.querySelector("p")!.textContent = n.text; el.querySelector("em")!.textContent = `Note ${read.length} of ${NOTES.length} · kept in the Codex`;
+  el.classList.remove("play"); void el.offsetWidth; el.classList.add("play"); clearTimeout(noteTimer); noteTimer = window.setTimeout(() => el.classList.remove("play"), 11000);
+}
+function placeCard(floor: number, name: string) {
+  const el = $("place"), [color, line, again] = PLACES[floor % PLACES.length]; el.style.setProperty("--c", color);
+  el.querySelector("small")!.textContent = `THE DEPTHS · FLOOR ${floor + 1}`; el.querySelector("b")!.textContent = name; el.querySelector("em")!.textContent = floor < PLACES.length ? line : again;
+  el.classList.remove("play"); void el.offsetWidth; el.classList.add("play"); clearTimeout(placeTimer); placeTimer = window.setTimeout(() => el.classList.remove("play"), 4200);
 }
 
 // ---------------------------------------------------------------- HUD
@@ -691,6 +719,7 @@ function bossCard(name: string) {
   bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
   el.classList.add("hidden"); el.classList.remove("play", "paused");
   // The entrance plays as a red cut-in from the right with the boss itself in the band.
+  $("place").classList.remove("play");
   const cut = $("boss-cut");
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   $("boss-cut-name").textContent = name.toUpperCase();
@@ -763,7 +792,7 @@ function coachStep(r: Run, dt: number) {
   if (r.dive) {
     if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
     if (r.dive.state === "clear" && r.dive.secrets.some((s) => !s.open && s.room === r.dive!.cur.id)) tip("crack", "There is a draught in here. Look for a <b>cracked wall</b> at the side and dash into it.");
-    if (r.dive.state === "fight" && r.dive.cur.channel) tip("valve", "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
+    if (r.dive.state === "fight" && r.dive.cur.channel) tip(r.dive.rails ? "rails" : "valve", r.dive.rails ? "Step on a <b>red valve</b> to call the last train. It takes enemies with it, and you too, unless you dash." : "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
   if (r.enemies.some((e) => e.def.boss)) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
@@ -778,7 +807,7 @@ function openOrders() {
   overlay(`<div class="orders" style="max-width:720px"><div class="eyebrow">NIGHT ORDERS · ${o.week} · ENDS IN ${d}D ${h}H</div><h2>One city. Same for everyone.</h2>
     <p class="lede">This week every Stray runs the same city with the same two arcana from the first second. No gear, 1x heat. Pick your Stray and beat your best before Monday.</p>
     <div class="cards">${o.arcana.map((id) => { const a = ARCANA[id]; return `<div class="card frame arcana" style="min-height:0;--ac:${a.color}"><img src="${icon(a.icon)}" alt=""/><h3>${a.numeral} · ${esc(a.name)}</h3><p>${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p></div>`; }).join("")}</div>
-    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString() : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>STRAY</small><b>${esc(CLASSES[classId].title)}</b></div></div>
+    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString("en") : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>STRAY</small><b>${esc(CLASSES[classId].title)}</b></div></div>
     <div class="modal-actions"><button class="btn primary" id="orders-go">Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>`, "help");
   $("orders-go").onclick = () => { closeOverlay(); startRun(o); };
   $("close").onclick = closeOverlay;
@@ -787,7 +816,7 @@ function openOrders() {
 // ---------------------------------------------------------------- achievements
 let freshFeats: Achievement[] = [];
 function announceFeats(list: Achievement[], delay: number) {
-  list.forEach((a, i) => setTimeout(() => { toast(`🏆 ACHIEVEMENT · ${a.name.toUpperCase()}`, true); sound.play("level"); }, delay + i * 1400));
+  list.forEach((a, i) => setTimeout(() => { toast(`ACHIEVEMENT · ${a.name.toUpperCase()}`, true, "trophy"); sound.play("level"); }, delay + i * 1400));
 }
 function lifetimeStats() {
   const f = feats(profile);
@@ -810,18 +839,19 @@ function openTrophies() {
     ${lifetimeStats()}${runHistory()}
     ${groups.map((g) => `<h3>${esc(g)}</h3><div class="tro-grid">${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
       const got = !!f.got[a.id], n = Math.min(a.need, a.have(profile, f));
-      return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><b>${got ? "🏆" : "🔒"} ${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div>`;
+      return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><b>${sign(got ? "trophy" : "lock")} ${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div>`;
     }).join("")}</div>`).join("")}
     <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
 }
 
-function toast(text: string, big = false) {
+function toast(text: string, big = false, mark?: Sign) {
   // Two lines at most and never the same one twice: the fight behind them matters more.
   if (Array.from($("toasts").children).some((c) => c.textContent === text)) return;
   const el = document.createElement("div");
   el.className = `toast${big ? " big" : ""}`;
   el.textContent = text;
+  if (mark) el.insertAdjacentHTML("afterbegin", sign(mark));
   $("toasts").appendChild(el);
   setTimeout(() => el.remove(), 2600);
   while ($("toasts").children.length > 2) $("toasts").firstElementChild!.remove();
@@ -1136,7 +1166,7 @@ function openPause() {
   run.phase = "paused";
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString()}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.dive ? "ROOM" : "WAVE"}</small><b>${run.wave + 1}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.dive ? "ROOM" : "WAVE"}</small><b>${run.wave + 1}</b></div></div>
     ${buildPanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
@@ -1185,10 +1215,10 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<div style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString()}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.dive ? "ROOM" : "WAVE"}</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.dive ? "ROOM" : "WAVE"}</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${credReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}
-    ${freshFeats.length ? `<div class="unlocked-banner skill">🏆 ${freshFeats.map((f) => esc(f.name.toUpperCase())).join(" · ")}</div>` : ""}
+    ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip">${sign("trophy")}${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW STRAY UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
@@ -1200,7 +1230,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", brazier: "Braziers" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", brazier: "Braziers" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1283,10 +1313,21 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER STRAY</div><h2>Every Stray, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Stray.</span></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-bestiary").onclick = () => openBestiary();
+  $("to-notes").onclick = () => openNotes();
   wireArsenal("codex-tip", ".codex");
+}
+// ---------------------------------------------------------------- notes from below
+function openNotes() {
+  const read = feats(profile).notes ?? [];
+  overlay(`<div class="notes"><div class="eyebrow">NOTES FROM BELOW · ${read.length} / ${NOTES.length} FOUND</div><h2>Somebody was here.</h2>
+    <div class="notes-list">${NOTE_PLACES.map((place, f) => { const own = NOTES.map((n, i) => ({ n, i })).filter((q) => q.n.floor === f), any = own.some((q) => read.includes(q.i));
+      return `<section style="--c:${PLACES[f][0]}"><h3>${any ? place : "???"}</h3>${any ? `<small>${esc(own[0].n.from)}</small>` : ""}<div>${own.map((q) => read.includes(q.i) ? `<p class="page" data-pad tabindex="0">${esc(q.n.text)}</p>` : `<p class="page gone" data-pad tabindex="0">Still behind a wall, floor ${f + 1}.</p>`).join("")}</div></section>`; }).join("")}</div>
+    <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  $("to-codex").onclick = () => openCodex();
 }
 // ---------------------------------------------------------------- bestiary
 // Every enemy the night has: met ones with their picture, kill count and story, unmet ones as a silhouette with the
@@ -1307,13 +1348,13 @@ function openBestiary() {
   const all = Object.values(ENEMIES);
   const groups: [string, typeof all][] = [
     ["Street", all.filter((e) => !e.boss && !e.structure)],
-    ["Bosses", BOSS_CYCLE.map((k) => ENEMIES[k])],
+    ["Bosses", [...BOSS_CYCLE, ...DEPTHS_ONLY].map((k) => ENEMIES[k])],
     ["Landmarks", all.filter((e) => e.structure)],
   ];
   const met = all.filter((e) => (kills[e.kind] ?? 0) > 0 || (e.boss && profile.bosses.includes(e.kind))).length;
   const card = (e: (typeof all)[number]) => {
     const n = kills[e.kind] ?? 0, seen = n > 0 || (e.boss && profile.bosses.includes(e.kind));
-    const when = e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
+    const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
     const img = foeImg(e.kind);
     return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
       <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
@@ -1434,6 +1475,8 @@ wallet.onChange = () => { ownedNfts = []; nft = null; $("open-wallet").textConte
 
 $("start").onclick = () => startRun();
 $("start-m").onclick = () => startRun();
+// One start button at a time: the bar only comes up once the big button has scrolled away.
+new IntersectionObserver(([e]) => $("start-m").classList.toggle("near", e.isIntersecting)).observe($("start"));
 $("open-stash").onclick = () => openStash();
 $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();
@@ -1641,7 +1684,7 @@ function frame(now: number) {
     if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd data-btn='X'>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
     if (hub.near) {
       const s = hub.near, sp = s.species as ClassId;
-      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd data-btn='X'>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `🔒 <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd data-btn='X'>${KEY_E}</kbd> ${s.prompt}`;
+      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd data-btn='X'>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd data-btn='X'>${KEY_E}</kbd> ${s.prompt}`;
     }
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {

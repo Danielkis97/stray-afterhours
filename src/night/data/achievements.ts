@@ -1,5 +1,6 @@
 // Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
 // feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
+import { NOTES } from "./notes";
 import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
 import type { Profile } from "../game/loot";
@@ -9,6 +10,8 @@ export type Feats = {
   got: Record<string, number>; // achievement id -> when it was earned (ms)
   goldRats?: number; // Golden Rats caught
   cells?: number; // walled-off cells opened in The Depths
+  notes?: number[]; // notes from below that were found (index into data/notes)
+  pacts?: number; // bargains struck with the idol
   contracts?: number; // contracts claimed at the board
   legendaries?: number; // legendary items carried out
   topLevel?: number; // highest level reached in one run
@@ -66,8 +69,12 @@ add("Strays", "master-of-all", "Master of All", "Reach wave 20 with all 12 Stray
 // the depths
 add("The Depths", "depths-1", "Down the Drain", "Go down into The Depths.", 1, (_, f) => (f.depths ? 1 : 0));
 add("The Depths", "depths-10", "Tunnel Rat", "Reach the 10th room in The Depths.", 10, (_, f) => f.depths ?? 0);
+add("The Depths", "boss-broodmother", "Bad Eggs", "Defeat Mother Murk, the First Nest, on the second floor of The Depths.", 1, (p) => (p.bosses.includes("broodmother") ? 1 : 0));
+add("The Depths", "pact-1", "Small Print", "Strike a bargain with the idol.", 1, (_, f) => f.pacts ?? 0);
 add("The Depths", "cells-1", "Draughty", "Break into a walled-off cell in The Depths.", 1, (_, f) => f.cells ?? 0);
 add("The Depths", "cells-25", "House Hunter", "Break into 25 walled-off cells.", 25, (_, f) => f.cells ?? 0);
+add("The Depths", "notes-1", "Dear Whoever", "Find a note from below in a walled-off cell.", 1, (_, f) => f.notes?.length ?? 0);
+add("The Depths", "notes-all", "It Knocks When We Are Late", "Find all 15 notes from below.", NOTES.length, (_, f) => f.notes?.length ?? 0);
 add("The Depths", "depths-25", "King of the Sewers", "Reach the 25th room in The Depths.", 25, (_, f) => f.depths ?? 0);
 // heat
 for (const [h, name] of [[1.5, "Turning Up"], [2, "Hot Night"], [3, "Inferno"]] as const) add("Heat", `heat-${h}`, name, `Reach wave 15 on ${h}x heat.`, 15, (_, f) => heatWave(f, h));
@@ -88,7 +95,7 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
@@ -96,6 +103,7 @@ export function recordFeats(p: Profile, r: RunFeats) {
   f.topKills = Math.max(f.topKills ?? 0, r.kills);
   f.goldRats = (f.goldRats ?? 0) + r.goldRats;
   f.cells = (f.cells ?? 0) + (r.cells ?? 0);
+  f.pacts = (f.pacts ?? 0) + (r.pacts ?? 0);
   if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
   if (r.fullGear) f.fullGear = true;
   if (r.stage === "depths") f.depths = Math.max(f.depths ?? 0, r.wave);

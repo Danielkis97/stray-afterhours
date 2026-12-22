@@ -9,7 +9,7 @@ from mathutils import Vector, Matrix
 
 EL = math.radians(50)
 KZ = 1 / math.tan(EL)  # screen pixels per unit of height
-SS = 10                # render pixels per art pixel
+SS = int(os.environ.get('FIG_SS') or 10)                # render pixels per art pixel
 
 
 def rgb(h):
@@ -331,7 +331,7 @@ def turn(angle, pivot=(0, 0, 0)):
 # --- rendering -----------------------------------------------------------------------------------------------------
 # No numpy in here: Blender only writes raw float pictures, pack.py turns them into sprites.
 def _render(path, samples, denoise=True):
-    s = bpy.context.scene; s.cycles.samples = samples; s.cycles.use_denoising = denoise; s.render.filepath = path + '.exr'
+    s = bpy.context.scene; s.cycles.samples = samples; s.cycles.use_denoising = denoise and not os.environ.get('FIG_RAW'); s.render.filepath = path + '.exr'
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(path + '.exr'); w, h = im.size
     a = array.array('f', bytes(w * h * 16)); im.pixels.foreach_get(a); bpy.data.images.remove(im); os.remove(path + '.exr')
@@ -350,9 +350,9 @@ def render(w, h, ax, ay, path, samples=96):
     lights = [o for o in bpy.data.objects if o.type == 'LIGHT']; bg = s.world.node_tree.nodes['Background'].inputs[1]; p = bg.default_value; mb = s.cycles.max_bounces
     for l in lights: l.hide_render = True
     bg.default_value = 0; s.cycles.max_bounces = 0
-    _render(path + '.e', 16, False)
+    _render(path + '.e', 4 if os.environ.get('FIG_RAW') else 16, False)
     s.cycles.max_bounces = mb; bg.default_value = p
     for l in lights: l.hide_render = False
     bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=400); pl = obj('ground', bm, plain('#808080')); pl.is_shadow_catcher = True
-    _render(path + '.s', 48)
+    _render(path + '.s', 16 if os.environ.get('FIG_RAW') else 48)
     bpy.data.objects.remove(pl, do_unlink=True)

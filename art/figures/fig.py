@@ -10,7 +10,7 @@ import bpy, bmesh, kit
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
 
-EL = math.radians(14); SS = 10; V = Vector
+EL = math.radians(14); SS = int(os.environ.get('FIG_SS') or 10); V = Vector
 MARKS = []; EMIT = 0
 
 
@@ -20,7 +20,7 @@ def smooth(a, b, x): t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 
 
 class Skin:
     """Limbs (rounded cones) and blobs (ellipsoids) fused into one surface; each brings its colour and fur length."""
-    def __init__(s): s.parts = []; s.paints = []
+    def __init__(s): s.parts = []; s.paints = []; s.step = .4      # how close the balls of a limb sit; long thin ones may take more
 
     def limb(s, a, b, r0, r1, col, fur=1.): s.parts.append(('l', V(a), V(b), r0, r1, lin(col), fur, (V(b) - V(a)).normalized() if (V(b) - V(a)).length > .01 else V((0, 0, -1)))); return s
 
@@ -57,7 +57,7 @@ class Skin:
         for q in s.parts:
             n0 = len(bm.verts)
             if q[0] == 'l':
-                d = q[2] - q[1]; n = max(2, int(d.length / max(.25, min(q[3], q[4]) * .4)))
+                d = q[2] - q[1]; n = max(2, int(d.length / max(.25, min(q[3], q[4]) * s.step)))
                 for i in range(n + 1):
                     t = i / n; r = q[3] + (q[4] - q[3]) * t; bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=Matrix.Translation(q[1] + d * t))
             else: bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1, matrix=Matrix.Translation(q[1]) @ q[3].to_4x4() @ Matrix.Diagonal((*q[2], 1)))

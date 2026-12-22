@@ -165,6 +165,7 @@ export class RunView {
   private staticLights: LightSrc[] = [];
   private weather = new Weather("clear");
   private amb = new Ambience();
+  private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
   private fire = new FireRing();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
@@ -1102,7 +1103,7 @@ export class RunView {
     streetGlow(c, X, Y, run.street.list, this.t);
     if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, true);
-    if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t);
+    if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) {
@@ -1841,6 +1842,10 @@ export class RunView {
         if (rnd() < 0.5) bit(e.x + (rnd() - 0.5) * R * 4, e.y - rnd() * 60, (rnd() - 0.5) * 20, (rnd() - 0.5) * 14, 0, 1, "#fff0c8");
         break;
       }
+      case "broodmother":
+        ring(R * 2.1, R * 0.85, 2, "#7af0c8", pulse);
+        if (rnd() < 0.35) bit(e.x + (rnd() - 0.5) * R * 4, e.y - 20 - rnd() * 40, (rnd() - 0.5) * 8, -14 - rnd() * 14, -4, 1.1, rnd() < 0.4 ? "#ffd27a" : "#8cf05a", 2);
+        break;
       case "landlord":
         ring(R * 1.9, R * 0.75, 2, "#ff4a6a", pulse); ring(R * 2.8, R * 1.1, 1, "#ff4a6a", 0.3);
         if (rnd() < 0.35) bit(e.x + (rnd() - 0.5) * R * 5, e.y - 80 - rnd() * 20, (rnd() - 0.5) * 24, 26 + rnd() * 14, 0, 1.4, "#f4f0e8", 2);
