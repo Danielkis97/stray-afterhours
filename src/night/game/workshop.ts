@@ -1,8 +1,9 @@
 import { Rng } from "../core/rng";
 import type { Rarity, Slot } from "../data/content";
-import { MAT_IDS, noMats, type Mats } from "../data/materials";
+import { MAT_IDS, noMats, type MatId, type Mats } from "../data/materials";
 import { rollItem, type Profile } from "./loot";
 import type { Item } from "./types";
+import { TOLLWORK, WORKS, isTollwork, type WorksId } from "../data/works";
 
 // The Workshop: upgrade gear with materials and caps, salvage gear into materials, craft new gear.
 // Local and untrusted like every other playtest economy (see the M8 plan).
@@ -60,14 +61,14 @@ const PEARLS: Record<Rarity, number> = { common: 1, uncommon: 1, rare: 2, epic: 
 export function reforgeCost(it: Item): Cost {
   return { caps: Math.round(30 * RARITY_COST[it.rarity]), mats: { pearl: PEARLS[it.rarity] } };
 }
-export function reforgeItem(p: Profile, id: string, seed = Date.now()) {
+export function reforgeItem(p: Profile, id: string, seed = Date.now(), hold = false) {
   const it = p.stash.find((i) => i.id === id);
   if (!it) return false;
   const c = reforgeCost(it);
   if (!affordable(p, c)) return false;
   pay(p, c);
   const fresh = rollItem(new Rng((seed ^ hashId(it.id)) >>> 0), it.level, it.rarity, it.slot);
-  it.element = fresh.element;
+  if (!hold) it.element = fresh.element; // the tenth stroke lets a piece keep it
   it.base = fresh.stats.map((s) => ({ ...s }));
   applyUpgrade(it);
   return true;
@@ -84,6 +85,8 @@ export function salvageYield(it: Item): Mats {
   // Half of the scrap and wire that went into upgrades comes back.
   y.scrap += Math.floor((5 * u * (u + 1)) / 4);
   y.wire += Math.floor((u * (u - 1)) / 4);
+  if (it.works) y[WORKS[it.works].mat] += 2;
+  if (isTollwork(it.defId)) { y.pearl += 1; y.cog += 1; }
   return y;
 }
 export function salvageItem(p: Profile, id: string) {
@@ -112,4 +115,41 @@ export function craftItem(p: Profile, slot: Slot, recipe: number, seed = Date.no
   p.stash.push(it);
   p.unseen = (p.unseen ?? 0) + 1;
   return it;
+}
+
+// ---------------------------------------------------------------- works and Tollwork (data/works)
+/** What it takes to set works into a piece. Works that sat there before are lost, unless they were taken out first. */
+export const worksCost = (w: WorksId): Cost => ({ caps: 120, mats: { wire: 3, [WORKS[w].mat]: 3 } });
+export function fitWorks(p: Profile, id: string, w: WorksId) {
+  const it = p.stash.find((i) => i.id === id), c = worksCost(w);
+  if (!it || it.works === w || !affordable(p, c)) return false;
+  pay(p, c); it.works = w;
+  return true;
+}
+/** With the sixth stroke home works come out again, and everything they were made of with them. */
+export function takeWorks(p: Profile, id: string): Partial<Mats> | null {
+  const it = p.stash.find((i) => i.id === id); if (!it?.works) return null;
+  const back = worksCost(it.works).mats, m = mats(p);
+  for (const k of MAT_IDS) m[k] += back[k] ?? 0;
+  delete it.works; return back;
+}
+export const TOLL_COST: Cost = { caps: 450, mats: { scrap: 24, neon: 3, core: 1, pearl: 4, cog: 4 } };
+/** A piece of Tollwork: an epic roll with a name, a picture and works of its own. */
+export function tollItem(rng: Rng, level: number, slot: Slot, works: WorksId, origin: Item["origin"] = null): Item {
+  const it = rollItem(rng, level, "epic", slot, origin), t = TOLLWORK[slot];
+  it.defId = t.defId; it.name = t.name; it.works = works; return it;
+}
+export function craftToll(p: Profile, slot: Slot, works: WorksId, seed = Date.now()) {
+  if (!affordable(p, TOLL_COST)) return null;
+  pay(p, TOLL_COST);
+  const it = tollItem(new Rng(seed >>> 0), Math.max(1, Math.min(40, p.bestWave)), slot, works, { mode: "workshop", day: new Date().toISOString().slice(0, 10) });
+  it.state = "stash"; p.stash.push(it); p.unseen = (p.unseen ?? 0) + 1;
+  return it;
+}
+/** The landlord's ledger (the eleventh stroke): two of one world for one of another. */
+export const SWAPS: MatId[] = ["pearl", "cog", "neon"];
+export const SWAP_RATE = 2;
+export function swapMats(p: Profile, from: MatId, to: MatId) {
+  const m = mats(p); if (from === to || !SWAPS.includes(from) || !SWAPS.includes(to) || m[from] < SWAP_RATE) return false;
+  m[from] -= SWAP_RATE; m[to]++; return true;
 }

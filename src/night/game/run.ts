@@ -10,6 +10,7 @@ import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
 import { Tower } from "./tower";
 import { TOWER_NAMES, generateTower } from "../world/tower";
 import { Landmarks } from "./landmarks";
+import { Crossings, crossingsFor } from "./crossings";
 import { Pals } from "./pals";
 import { Rivals } from "./rivals";
 import type { PalId } from "../data/pals";
@@ -106,6 +107,7 @@ export class Run {
   /** The Depths' own rules (game/dive); null in the city. */
   dive: Dive | null = null;
   tower: Tower | null = null; // and up in the clock
+  cross: Crossings | null = null; // what came along from the other two worlds (game/crossings)
   readonly cls: ClassDef;
   readonly classId: ClassId;
   readonly startGear: Partial<Record<Slot, Item>>;
@@ -296,7 +298,10 @@ export class Run {
     this.rivals = new Rivals(this);
     this.startWave(0);
     this.flow.update(this.px, this.py);
+    this.cross = crossingsFor(this);
   }
+  /** Keepsakes and a wound night, packed before the first step: event 20 of the log, always at tick 0. */
+  pack(bits: number) { if (this.tick || !bits) return; this.log.events.push([0, 20, bits]); (this.cross ??= new Crossings(this)).unpack(bits); }
   private bucketBreakables() {
     this.breakBuckets.clear();
     this.breakables = this.map.props.filter((p) => p.hp);
@@ -1383,6 +1388,7 @@ export class Run {
     this.marks.step(this, dt);
     this.pals.step(this, dt);
     this.rivals.step(this, dt);
+    this.cross?.step(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
@@ -2162,6 +2168,7 @@ export class Run {
         else if (type === 12) r.rerollArcana();
         else if (type === 13) r.devBossPhase();
         else if (type === 14) r.strikeBell();
+        else if (type === 20) r.pack(value);
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }

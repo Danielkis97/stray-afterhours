@@ -1,4 +1,5 @@
 import { SLOTS, SLOT_NAMES, type Slot } from "./content";
+import { TOLLWORK } from "./works";
 
 // Item definitions are the shared, versioned part of an item: what it is and how each
 // game mode treats it. Instances (rolled, owned copies) reference a definition by defId.
@@ -24,6 +25,9 @@ for (const slot of SLOTS)
     const defId = `${slot}.${slug(name)}`;
     ITEM_DEFS[defId] = { defId, version: ITEM_DEF_VERSION, category: "gear", slot, name, visual: defId, tradeable: true, mintable: false, modes: { nightshift: { effect: "stats" } } };
   }
+
+// Tollwork (data/works): definitions of their own, never in the pool that rollItem draws from, so old dice stay what they were.
+for (const t of Object.values(TOLLWORK)) ITEM_DEFS[t.defId] = { defId: t.defId, version: ITEM_DEF_VERSION, category: "gear", slot: t.slot, name: t.name, visual: t.defId, tradeable: true, mintable: false, modes: { nightshift: { effect: "stats" }, depths: { effect: "stats" } } };
 
 export const defIdFor = (slot: Slot, base: string) => `${slot}.${slug(base)}`;
 // Best-effort lookup for items saved before definitions existed: match the base name at the end.
