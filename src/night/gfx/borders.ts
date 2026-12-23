@@ -4,19 +4,24 @@
 // out pebble by pebble, asphalt crumbles, kerbs run round the street corners, two kinds of paving meet in a row of edging
 // stones, and a pond has a bank instead of an edge. Looks only: who can walk where is still decided by the tiles.
 import { hash2 } from "../core/rng";
-import { MAP_H, MAP_W, T, idx, type CityMap } from "../world/map";
+import { District, MAP_H, MAP_W, T, idx, type CityMap } from "../world/map";
 import { VO, vn, vor } from "./noise";
 
 type RGB = [number, number, number];
 const NAT = 1, RAISED = 2, TAR = 3; // 0 = keeps its square: walls, water, rails, bridges, everything below the city
 const CLS = new Uint8Array(32);
-CLS[T.Grass] = CLS[T.Path] = CLS[T.Gravel] = NAT;
+CLS[T.Grass] = CLS[T.Path] = CLS[T.Gravel] = CLS[T.Snow] = CLS[T.Ice] = CLS[T.Sand] = CLS[T.Mud] = CLS[T.Litter] = CLS[T.Soil] = NAT;
 CLS[T.Sidewalk] = CLS[T.Plaza] = CLS[T.Alley] = CLS[T.Yard] = CLS[T.Quay] = RAISED;
 CLS[T.Road] = CLS[T.Parking] = TAR;
 // Which paving carries the edging stones where two of them meet: the lower rank does.
 const RANK = new Uint8Array(32); RANK[T.Sidewalk] = 4; RANK[T.Quay] = 5; RANK[T.Plaza] = 3; RANK[T.Yard] = 2; RANK[T.Alley] = 1;
 export const isNatural = (t: number) => CLS[t] === NAT;
 export const isSoft = (t: number) => CLS[t] > 0;
+
+/** What lies under the trees of a closed wood and at the foot of a cliff, region by region. */
+const UNDER: Partial<Record<number, T>> = { [District.Frost]: T.Snow, [District.Woods]: T.Litter, [District.Heights]: T.Gravel, [District.Beach]: T.Sand, [District.Marsh]: T.Mud };
+export const groundOf = (map: CityMap, i: number) => { const t = map.tiles[i]; return t === T.Canopy || t === T.Cliff ? UNDER[map.district[i]] ?? T.Grass : t === T.Bridge && map.under ? map.under[i] || t : t; };
+const WILD = [T.Snow, T.Ice, T.Sand, T.Mud, T.Litter, T.Soil];
 
 const M = 4; // tiles read beyond the piece of ground being painted
 
@@ -28,11 +33,13 @@ export class Borders {
   private readonly soft: (Float32Array | null)[] = []; private readonly plain: (Float32Array | null)[] = [];
   private readonly nat: Float32Array; private readonly raised: Float32Array; private readonly wet: Float32Array;
   private readonly dist: (Float32Array | null)[] = [];
-  private readonly types: number[] = [];
+  private readonly types: number[] = []; private readonly wild: boolean;
   // The answer for the pixel asked about last.
   t = 0; d = 0; k = 0;
   /** How much open ground lies around (0 all paved, 1 all grown), how much of that is grass, how close water is. */
   q = 0; grass = 1; mud = 0;
+  /** How much snow lies around. */
+  snow = 0;
   private g = 0; private w0 = 0; private w1 = 0; private w2 = 0; private w3 = 0;
 
   constructor(map: CityMap, tx0: number, ty0: number, n: number) {
@@ -42,11 +49,11 @@ export class Borders {
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
       const x = this.x0 + i, y = this.y0 + j, g = j * G + i;
       if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) { ty[g] = T.Void; continue; }
-      ty[g] = map.tiles[idx(x, y)]; di[g] = map.district[idx(x, y)]; cl[g] = CLS[ty[g]];
+      di[g] = map.district[idx(x, y)]; ty[g] = groundOf(map, idx(x, y)); cl[g] = CLS[ty[g]];
     }
     const seen = new Set<number>(), dists = new Set<number>();
     for (let g = 0; g < N; g++) if (cl[g]) { seen.add(ty[g]); dists.add(di[g]); }
-    this.types = [...seen];
+    this.types = [...seen]; this.wild = WILD.some((t) => seen.has(t));
     // How much of a ground lies round a tile. Walls and water count for nothing, so a border runs straight up to them.
     const blur = (on: (g: number) => number, of: (g: number) => number, kern: number[]) => {
       const out = new Float32Array(N);
@@ -88,6 +95,8 @@ export class Borders {
     }
     return out;
   }
+  /** Does a district from this one on lie anywhere near? */
+  has(d: number) { return this.dist.length > d; }
   private cell(tx: number, ty: number) { return (ty - this.y0) * this.G + tx - this.x0; }
   /** Is there anything to decide in this tile? */
   mixed(tx: number, ty: number) { return this.flag[this.cell(tx, ty)] === 1; }
@@ -101,13 +110,13 @@ export class Borders {
   tint(P: RGB[]): RGB {
     if (!this.dist.length) return P[this.d] ?? P[0];
     let r = 0, g = 0, b = 0, s = 0;
-    for (let d = 0; d < 5; d++) { const F = this.dist[d]; if (!F) continue; const w = this.read(F); if (w <= 0) continue; const c = P[d] ?? P[0]; r += c[0] * w; g += c[1] * w; b += c[2] * w; s += w; }
+    for (let d = 0; d < 13; d++) { const F = this.dist[d]; if (!F) continue; const w = this.read(F); if (w <= 0) continue; const c = P[d] ?? P[0]; r += c[0] * w; g += c[1] * w; b += c[2] * w; s += w; }
     return s > 0 ? [r / s, g / s, b / s] : P[this.d] ?? P[0];
   }
   /** Decides what lies at one pixel of a mixed tile. */
   at(wx: number, wy: number) {
     const { ty, cl, di, seed } = this, px = wx + 0.5, py = wy + 0.5, own = this.cell(wx >> 4, wy >> 4);
-    this.t = ty[own]; this.d = di[own]; this.k = 0; this.edge = false; this.mud = 0; this.grass = 1; this.q = cl[own] === NAT ? 1 : 0;
+    this.t = ty[own]; this.d = di[own]; this.k = 0; this.edge = false; this.mud = 0; this.snow = 0; this.grass = 1; this.q = cl[own] === NAT ? 1 : 0;
     if (ty[own] === T.Water) { this.bank(wx, wy); return; }
     if (!cl[own]) return;
     this.aim(px, py);
@@ -139,6 +148,7 @@ export class Borders {
   }
   /** Open ground: which of grass, earth and gravel. */
   private open(wx: number, wy: number, q: number, stones: boolean) {
+    if (this.wild) { this.wide(wx, wy, q, stones); return; }
     const s = this.seed, S = this.soft, G = S[T.Grass], P = S[T.Path], V = S[T.Gravel];
     let g = G ? this.read(G) : 0, p = P ? this.read(P) : 0, v = V ? this.read(V) : 0; const sum = g + p + v || 1; g /= sum; p /= sum; v /= sum;
     this.grass = g;
@@ -153,6 +163,24 @@ export class Borders {
       this.t = T.Grass; return;
     }
     this.t = p >= v || v < 0.3 ? T.Path : T.Gravel;
+  }
+  /** The same for the grounds of the open world: each spreads in its own way, whoever is strongest at this pixel has it. */
+  private wide(wx: number, wy: number, q: number, stones: boolean) {
+    const s = this.seed, big = vn(wx, wy, 13, s + 551) - 0.5, small = vn(wx, wy, 5, s + 553) - 0.5; let best = -9, sum = 0, grass = 0;
+    for (const t of this.types) {
+      const F = this.soft[t]; if (!F) continue; const w = this.read(F); if (w <= 0.004) continue; sum += w; if (t === T.Grass) grass = w; else if (t === T.Snow) this.snow = w;
+      let j = 0;
+      if (t === T.Grass) j = (vn(wx, wy, 9, s + 521) - 0.5) * 0.7 + (vn(wx, wy, 4, s + 523) - 0.5) * 0.5;
+      else if (t === T.Snow) j = big * 0.8 + small * 0.5 + 0.04;
+      else if (t === T.Sand) j = big * 0.5 + (hash2(wx, wy, s + 555) - 0.5) * 0.26;
+      else if (t === T.Litter) j = (hash2(wx >> 1, wy >> 1, s + 557) - 0.5) * 0.5 + small * 0.6;
+      else if (t === T.Gravel) j = (hash2(Math.floor(wx / 3), Math.floor(wy / 3), s + 525) - 0.5) * 0.7;
+      else if (t === T.Ice) j = -big * 0.4;
+      else if (t === T.Soil) j = small * 0.5; else j = -small * 0.5;
+      if (w + j > best) { best = w + j; this.t = t; }
+    }
+    this.grass = sum ? grass / sum : 0;
+    if (stones && q < 0.6 && this.t === T.Grass && q + small * 0.5 < 0.32) { this.t = T.Path; this.k = -0.1; }
   }
   /** Between two kinds of paving: a kerb down to the road, a row of edging stones everywhere else. */
   private pave(wx: number, wy: number) {
@@ -203,6 +231,7 @@ export class Borders {
     // The nearest dry tile lends its ground.
     let best = 99, h = -1; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const g = own + v * this.G + u, r = u * u + v * v; if (this.cl[g] === NAT && r < best) { best = r; h = g; } }
     if (h < 0) return;
-    this.d = this.di[h]; this.t = w > 0.55 ? T.Path : this.ty[h]; this.grass = this.ty[h] === T.Grass ? 0.8 : 0.2; if (w > 0.55) this.k = -0.16 - (w - 0.55) * 2;
+    this.d = this.di[h]; const own2 = this.ty[h]; if (own2 !== T.Grass && own2 !== T.Path && own2 !== T.Gravel) { this.t = own2; this.grass = 0; this.k = w > 0.5 ? -0.05 - (w - 0.5) * 1.6 : 0; return; }
+    this.t = w > 0.55 ? T.Path : this.ty[h]; this.grass = this.ty[h] === T.Grass ? 0.8 : 0.2; if (w > 0.55) this.k = -0.16 - (w - 0.55) * 2;
   }
 }

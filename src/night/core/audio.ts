@@ -4,6 +4,10 @@ export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" 
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
   | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle" | "gong"
+  // The skateboard (game/skate); its wheels are the loop in roll().
+  | "sk_out" | "sk_in" | "sk_push" | "sk_pop" | "sk_flip" | "sk_land" | "sk_grind" | "sk_skid" | "sk_bump" | "sk_bail" | "sk_line" | "sk_best"
+  // The things one can use in the open world (game/spots). lamp, note and echo carry a number: which one.
+  | "hint" | "stamp" | "page" | "found" | "sit" | "splash" | "petals" | "toll" | "answer" | "owl" | "lens" | "star" | "feat" | "crackle" | "snow" | "thump" | "cork" | "sip" | "beacon" | "horn" | "brew" | "ghost" | `lamp:${number}` | `note:${number}` | `echo:${number}`
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
 const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
@@ -23,6 +27,13 @@ function loadPrefs(): Prefs {
 }
 
 export class Sound {
+  /** The one that is playing; the beds of the open world (core/soundscape) hang on it. */
+  static now: Sound | null = null;
+  constructor() { Sound.now = this; }
+  /** Where quiet sounds of the world go, or null while nothing may be heard. */
+  get line() { return this.enabled && this.ctx?.state === "running" && this.sfx && this.noise ? { ctx: this.ctx, out: this.sfx, noise: this.noise } : null; }
+  /** 1 in the rain of the town, 0 out in the open world. */
+  wet = 1;
   enabled = loadPrefs().enabled;
   private musicOn = loadPrefs().music;
   private vol = { sfx: loadPrefs().sfxVol, music: loadPrefs().musicVol };
@@ -198,7 +209,47 @@ export class Sound {
       case "rumble": this.tone(70 * r, 55, 0.5, 0.08, "sawtooth"); this.hiss(0.5, 0.06, 300); break;
       case "smash": this.hiss(0.3, 0.14, 5000); [2200, 3100, 1700, 2700].forEach((f, i) => this.tone(f * r, f * 0.6, 0.1, 0.015, "triangle", i * 0.03)); break;
       case "ole": [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.22, 0.04, "sawtooth", i * 0.12)); break;
-      default: if (cue.startsWith("s:")) STRAY_SOUNDS[cue.slice(2)]?.(this.synth, r); break;
+      // The skateboard: wood on stone, urethane, steel on steel.
+      case "sk_out": this.hiss(0.1, 0.05, 1500); this.tone(240 * r, 420, 0.09, 0.03); this.tone(520 * r, 180, 0.05, 0.05, "square", 0.25); break;
+      case "sk_in": this.tone(620 * r, 200, 0.04, 0.05, "square"); this.hiss(0.12, 0.05, 1700, 0.06); this.tone(260 * r, 170, 0.07, 0.05, "triangle", 0.24); break;
+      case "sk_push": this.hiss(0.13, 0.045, 1000); this.tone(130 * r, 70, 0.07, 0.03, "sine"); break;
+      case "sk_pop": this.tone(1150 * r, 210, 0.035, 0.07, "square"); this.hiss(0.03, 0.11, 3400); this.tone(330 * r, 120, 0.06, 0.05); break;
+      case "sk_flip": this.hiss(0.16, 0.05, 2300); this.tone(480 * r, 760, 0.12, 0.012, "sine"); break;
+      case "sk_land": this.tone(260 * r, 80, 0.07, 0.09); this.hiss(0.05, 0.1, 2100); [0, 0.045].forEach((d) => this.tone(700 * r, 330, 0.025, 0.03, "square", d)); break;
+      case "sk_grind": this.tone(1500 * r, 1150, 0.14, 0.018, "sawtooth"); this.hiss(0.12, 0.09, 4600); this.tone(420 * r, 180, 0.05, 0.05, "square"); break;
+      case "sk_skid": this.hiss(0.34, 0.12, 2600); this.tone(1250 * r, 820, 0.24, 0.018, "sawtooth"); break;
+      case "sk_bump": this.tone(170 * r, 70, 0.08, 0.08); this.hiss(0.05, 0.06, 1300); break;
+      case "sk_bail": this.tone(200 * r, 60, 0.13, 0.11); this.hiss(0.1, 0.1, 1200); [0.16, 0.27, 0.35].forEach((d, i) => { this.tone((620 - i * 90) * r, 240, 0.035, 0.045 - i * 0.01, "square", d); this.hiss(0.03, 0.05 - i * 0.012, 2400, d); }); break;
+      case "sk_line": [660, 880, 1100].forEach((f, i) => this.tone(f, f, 0.1, 0.022, "triangle", i * 0.055)); break;
+      case "sk_best": [660, 880, 1100, 1320, 1760].forEach((f, i) => this.tone(f, f, 0.18, 0.026, "triangle", i * 0.065)); break;
+      // The open world: soft, short, and each of them something one could find again with closed eyes.
+      case "hint": this.tone(660, 660, 0.16, 0.022, "sine"); this.tone(990, 990, 0.3, 0.02, "sine", 0.09); break;
+      case "stamp": this.tone(150 * r, 48, 0.16, 0.16, "sine"); this.hiss(0.05, 0.13, 1500); this.tone(420 * r, 150, 0.04, 0.06, "square"); this.hiss(0.22, 0.025, 4200, 0.07); break;
+      case "page": this.hiss(0.09, 0.045, 5200); this.hiss(0.13, 0.05, 3300, 0.07); break;
+      case "found": [523, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.2, 0.03, "triangle", i * 0.07)); this.tone(1200 * r, 1900, 0.09, 0.02, "sine", 0.34); break;
+      case "sit": this.tone(170 * r, 110, 0.07, 0.05); this.hiss(0.14, 0.03, 900, 0.03); break;
+      case "splash": this.hiss(0.34, 0.1, 1800); this.hiss(0.6, 0.04, 700, 0.08); [430, 620, 520].forEach((f, i) => this.tone(f * r, f * 1.7, 0.08, 0.02, "sine", 0.16 + i * 0.11)); break;
+      case "petals": for (let i = 0; i < 5; i++) this.hiss(1.5, 0.035, 900 + i * 420, i * 0.5); [523, 587, 784, 880, 1175, 1568].forEach((f, i) => this.tone(f, f, 1.4, 0.02, "sine", i * 0.17)); break;
+      case "toll": [[1, 5.5, 0.07], [2, 4.2, 0.06], [2.4, 3.4, 0.045], [3, 2.6, 0.03], [4.5, 1.6, 0.02], [5.35, 1, 0.016]].forEach(([k, d, v]) => this.tone(146.8 * k, 146.3 * k, d, v, "sine")); this.hiss(0.04, 0.07, 2600); break;
+      case "answer": [[1, 4, 0.016], [2, 3, 0.012], [2.4, 2.2, 0.009]].forEach(([k, d, v]) => this.tone(196 * k, 195.5 * k, d, v, "sine")); this.tone(330, 494, 0.7, 0.011, "sine", 1.5); this.tone(494, 392, 1.1, 0.011, "sine", 2.15); break;
+      case "owl": this.tone(392, 370, 0.34, 0.045, "sine"); [0.5, 0.68].forEach((d) => this.tone(330, 318, 0.13, 0.04, "sine", d)); this.tone(392, 349, 0.7, 0.045, "sine", 0.86); break;
+      case "lens": this.tone(900 * r, 1250, 0.05, 0.02, "square"); this.tone(1250 * r, 1600, 0.05, 0.018, "square", 0.08); this.hiss(0.12, 0.03, 3000, 0.02); break;
+      case "star": this.tone(1568, 1568, 0.5, 0.016, "sine"); this.tone(2349, 2349, 0.7, 0.012, "sine", 0.08); break;
+      case "feat": [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.5, 0.02, "sine", i * 0.11)); break;
+      case "crackle": for (let i = 0; i < 6; i++) this.hiss(0.03, 0.05 + Math.random() * 0.05, 2200 + Math.random() * 2600, i * 0.09 + Math.random() * 0.07); this.hiss(0.6, 0.02, 500); break;
+      case "snow": for (let i = 0; i < 5; i++) this.hiss(0.09, 0.05, 2600 + i * 180, i * 0.13); break;
+      case "thump": this.tone(120 * r, 55, 0.13, 0.1, "sine"); this.hiss(0.12, 0.06, 1600); break;
+      case "cork": this.tone(300 * r, 1150, 0.07, 0.07, "sine"); this.hiss(0.05, 0.05, 2600, 0.05); [900, 700].forEach((f, i) => this.tone(f * r, f * 1.4, 0.06, 0.015, "sine", 0.16 + i * 0.1)); break;
+      case "sip": this.hiss(0.18, 0.04, 2600); this.tone(520 * r, 780, 0.12, 0.012, "sine", 0.03); this.tone(330, 247, 0.4, 0.018, "sine", 0.34); break;
+      case "beacon": this.tone(90, 180, 0.7, 0.07, "sawtooth"); this.tone(1200, 1100, 0.03, 0.06, "square"); this.tone(360, 366, 1.6, 0.02, "sine", 0.4); this.hiss(0.6, 0.03, 700, 0.1); break;
+      case "horn": this.tone(147, 145, 1.5, 0.028, "sawtooth"); this.tone(220, 218, 1.5, 0.016, "triangle"); this.tone(147, 145, 0.7, 0.024, "sawtooth", 1.8); break;
+      case "brew": for (let i = 0; i < 7; i++) this.tone((180 + Math.random() * 260) * r, 520 + Math.random() * 300, 0.09, 0.03, "sine", i * 0.11); this.tone(660, 1320, 0.5, 0.018, "triangle", 0.7); break;
+      case "ghost": this.tone(587, 580, 0.9, 0.016, "sine"); this.tone(740, 733, 1.1, 0.014, "sine", 0.16); this.tone(880, 872, 1.3, 0.012, "sine", 0.34); break;
+      default:
+        if (cue.startsWith("s:")) STRAY_SOUNDS[cue.slice(2)]?.(this.synth, r);
+        else if (cue.startsWith("lamp:")) { const f = [262, 294, 330, 392, 440, 523, 587, 659, 784][Number(cue.slice(5))] ?? 523; this.hiss(0.16, 0.05, 1400); this.tone(f, f, 1.6, 0.035, "sine", 0.05); this.tone(f * 2, f * 2, 0.9, 0.014, "sine", 0.07); }
+        else if (cue.startsWith("note:") || cue.startsWith("echo:")) { const far = cue[0] === "e", f = [262, 294, 330, 392, 440, 523, 587][Number(cue.slice(5))] ?? 440, v = far ? 0.3 : 1; this.tone(f * 0.98, f, 0.5, 0.05 * v, "sine", far ? 0.06 : 0); this.tone(f * 2, f * 2.01, 0.22, 0.018 * v, "triangle", far ? 0.06 : 0); if (far) this.tone(f, f * 0.995, 0.8, 0.009, "sine", 0.32); else this.tone(150, 320, 0.09, 0.05, "sine"); }
+        break;
       case "end": [294, 247, 196, 147].forEach((f, i) => this.tone(f, f * 0.85, 0.4, 0.05, "triangle", i * 0.1)); break;
     }
   }
@@ -296,6 +347,7 @@ export class Sound {
   private layers = new Map<string, GainNode>();
   private long: AudioBuffer | null = null;
   private nextDrip = 0;
+  private voices = new Map<string, BiquadFilterNode>(); // the filter of each layer, for those that move it
   private layer(name: string, type: BiquadFilterType, freq: number, q: number) {
     let g = this.layers.get(name);
     if (!g) {
@@ -309,7 +361,7 @@ export class Sound {
       const s = c.createBufferSource(), f = c.createBiquadFilter(); g = c.createGain();
       s.buffer = this.long; s.loop = true; s.loopEnd = 4.5; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
       s.connect(f); f.connect(g); g.connect(this.sfx!); s.start(0, Math.random() * 4);
-      this.layers.set(name, g);
+      this.layers.set(name, g); this.voices.set(name, f);
     }
     return g;
   }
@@ -317,8 +369,8 @@ export class Sound {
     if (!this.ctx || this.ctx.state !== "running") return;
     const t = this.ctx.currentTime, on = this.enabled;
     const want: [string, BiquadFilterType, number, number, number][] = [
-      ["hum", "lowpass", 150, 0.6, place === "city" ? 0.05 : place === "town" ? 0.035 : 0],
-      ["rain", "bandpass", 3200, 0.35, place && place !== "depths" && sky === "rain" ? 0.022 : 0],
+      ["hum", "lowpass", 150, 0.6, place === "city" ? 0.05 : place === "town" ? 0.035 * this.wet : 0],
+      ["rain", "bandpass", 3200, 0.35, place && place !== "depths" && sky === "rain" ? 0.022 * (place === "town" ? this.wet : 1) : 0],
       ["tunnel", "lowpass", 95, 1.4, place === "depths" ? 0.11 : 0],
       ["water", "bandpass", 620, 0.8, place === "depths" ? 0.012 : 0],
     ];
@@ -328,6 +380,26 @@ export class Sound {
       const f = 700 + Math.random() * 900;
       for (let i = 0; i < 4; i++) this.tone(f, f * 1.7, 0.07, 0.016 * 0.42 ** i, "sine", i * 0.19); // a drop and its echoes
     }
+  }
+  // The wheels under the skateboard: a rumble whose pitch follows the speed (0..1), clicks of the paving, or steel under
+  // steel on a rail. ground: 0 smooth, 1 planks, 2 gravel, 3 soft, 4 ice, 5 rail. It has to be called every frame: each
+  // call only buys the next moment, so a window, a hidden tab or the mute button silences it by itself.
+  private wheels: { low: BiquadFilterNode; high: BiquadFilterNode; lg: GainNode; hg: GainNode } | null = null;
+  private nextSeam = 0;
+  roll(v: number, ground: number) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const on = this.enabled && v > 0.03; if (!on && !this.wheels) return;
+    const c = this.ctx, t = c.currentTime;
+    if (!this.wheels) {
+      const voice = (name: string, type: BiquadFilterType, f: number, q: number) => { const g = this.layer(name, type, f, q); return { g, f: this.voices.get(name)! }; };
+      const a = voice("wheels", "bandpass", 200, 1.1), b = voice("wheels2", "bandpass", 1600, 1.6); this.wheels = { low: a.f, high: b.f, lg: a.g, hg: b.g };
+    }
+    const w = this.wheels, k = Math.min(1.1, v), rail = ground === 5, soft = ground === 3, ice = ground === 4;
+    w.low.frequency.setTargetAtTime(rail ? 700 + k * 500 : (soft ? 110 : 150) + k * (soft ? 160 : 330), t, 0.05); w.high.frequency.setTargetAtTime(rail ? 3600 + k * 1600 : ice ? 5200 : ground === 2 ? 2600 : 900 + k * 1700, t, 0.05);
+    const lo = on ? (rail ? 0.1 : ice ? 0.02 : 0.05 + k * 0.2) * (soft ? 0.8 : 1) : 0, hi = on ? (rail ? 0.12 : ice ? 0.05 * k : ground === 2 ? 0.1 * k : soft ? 0.03 * k : 0.012 + k * k * 0.045) : 0;
+    for (const [g, x] of [[w.lg, lo], [w.hg, hi]] as [GainNode, number][]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(x, t, 0.04); if (x) g.gain.setTargetAtTime(0, t + 0.14, 0.05); }
+    // The seams between the slabs, closer together the faster it goes.
+    if (on && ground < 2 && t > this.nextSeam) { this.nextSeam = t + (ground === 1 ? 0.07 : 0.16) / Math.max(0.2, k) * (0.85 + Math.random() * 0.3); this.tone(190 + k * 70, 80, 0.03, 0.02 + k * 0.026, "square"); }
   }
   stopMusic() { if (this.ctx && this.filePlaying) this.playFile(null); }
   tickMusic() {

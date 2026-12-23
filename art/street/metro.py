@@ -33,8 +33,8 @@ def metro(v):
     loft([(-D - .3, 41.6), (D + .3, 41.6), (D - 3, 46.5), (D - 10, 49.6), (0, 51), (-D + 10, 49.6), (-D + 3, 46.5)], -L + 1.4, x1 - .4, roof, .6)
     for x in range(-54, 56, 9): loft([(-D + 3, 46.6), (D - 3, 46.6), (D - 10, 50.2), (0, 51.7), (-D + 10, 50.2)], x - .5, x + .5, iron, .1)
     for x in (-38, 0, 34):     # ventilators, and light leaking out of the hatches
-        box(x - 8, x + 8, -7, 7, 50, 54, iron, .8); [box(x - 6.6, x + 6.6, y - .5, y + .5, 53.9, 54.5, ghost, 0) for y in (-4, 0, 4)]
-    for s in (-1, 1): cyl((-L + 2, s * 17, 50), (x1 - 2, s * 17, 50), .7, .7, brass, 10)
+        box(x - 8, x + 8, -7, 7, 50, 54, iron, .8); [box(x - 6.6, x + 6.6, y - .9, y + .9, 53.9, 54.5, ghost, 0) for y in (-4, 0, 4)]
+    for s in (-1, 1): cyl((-L + 2, s * 17 + .5, 50), (x1 - 2, s * 17 + .5, 50), .75, .75, plain('#b48a48', .85), 10)    # in the middle of a pixel, and matt: a shining rail this thin turns into dots
     for s in (-1, 1):          # windows and doors down both sides
         y = s * D
         def pane(a, b, z0, z1, m, out): box(a, b, min(y, y + s * out), max(y, y + s * out), z0, z1, m, .25)
@@ -45,15 +45,13 @@ def metro(v):
             pane(x - 7.4, x + 7.4, 8, 40, iron, .8); [pane(x + q - 3.1, x + q + 3.1, 9, 39, red, 1.4) for q in (-3.4, 3.4)]; [pane(x + q - 2, x + q + 2, 26, 37, ghost, 1.8) for q in (-3.4, 3.4)]; pane(x - 9, x + 9, 5.6, 7, brass, 2.4)
         # Somebody still rides it.
         for x, h in ((-38, 6.6), (12, 7.2), (-14, 6)): pane(x - 1.9, x + 1.9, 27.8, 27.8 + h * .62, dark, 1.35); cyl((x, y, 27.8 + h * .84), (x, y + s * 1.4, 27.8 + h * .84), 1.7, 1.7, dark, 12)
-        if s < 0 and not v: label('LOST LINE', -1, -D - 1, 15.6, 6.3, cream, bold=.03)
     if head or tail:           # the face: a round brow, two panes, a lamp under the roof, and teeth where the buffer was
         loft([(-D + 2, 6), (D - 2, 6), (D - 2, 24), (-D + 2, 24)], x1, L - 1, red, 1.4); loft([(-D + 3, 24), (D - 3, 24), (D - 4, 41), (-D + 4, 41)], x1, L - 2, cream, 1.4); loft([(-D + 4, 41), (D - 4, 41), (D - 11, 48), (0, 50), (-D + 11, 48)], x1, L - 2, roof, 1)
         f = L - 2
         for s in (-1, 1):
             a, b = sorted((s * 4, s * 22)); box(f, f + 1, a - 1, b + 1, 26.4, 38.8, iron, .3); box(f + .6, f + 1.4, a, b, 27.6, 37.8, ghost if head else plain('#1c3a3c', .1), .3)
             cyl((f, s * 21, 16), (f + 3, s * 21, 16), 5.2, 5.6, brass, 24); cyl((f + 2.6, s * 21, 16), (f + 3.6, s * 21, 16), 4.3, 4.3, warm if head else stop, 24)
-        box(f, f + 1.6, -13, 13, 42, 47.6, iron, .4); box(f + 1.2, f + 2, -12, 12, 42.8, 46.8, dark, 0)
-        o = label('LAST' if head else '404', 0, 0, 0, 4.8, glow('#ffc04a', 2.4), bold=.04); o.matrix_world = Matrix.Translation((f + 2.3, 0, 44.6)) @ Matrix.Rotation(math.pi / 2, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        box(f, f + 1.6, -16, 16, 39.6, 51, iron, .4); box(f + 1.2, f + 2, -14.6, 14.6, 40.6, 50, dark, 0)
         if head: cyl((f, 0, 21), (f + 3, 0, 21), 3.4, 3.8, brass, 24); cyl((f + 2.6, 0, 21), (f + 3.6, 0, 21), 2.9, 2.9, shine, 24)
         box(f, f + 4, -D + 3, D - 3, 7, 10, iron, .6)
         iv = plain('#e8dcc0', .4)

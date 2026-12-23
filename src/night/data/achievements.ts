@@ -4,6 +4,7 @@ import { NOTES } from "./notes";
 import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
 import type { Profile } from "../game/loot";
+import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
 
 /** Lifetime counters the profile does not keep elsewhere. */
 export type Feats = {
@@ -97,6 +98,18 @@ add("Loot & town", "legendary-10", "Collector", "Carry out 10 legendary items.",
 add("Loot & town", "contract-1", "Fixer's Friend", "Claim a contract at the board.", 1, (_, f) => f.contracts ?? 0);
 add("Loot & town", "contract-30", "On the Payroll", "Claim 30 contracts.", 30, (_, f) => f.contracts ?? 0);
 add("Loot & town", "caps-10000", "Fat Wallet", "Hold 10,000 caps at once.", 10000, (p) => p.caps);
+// the open world (game/spots, game/skate)
+const noted = (p: Profile, k: string) => p.world?.notes?.filter((n) => n.startsWith(k)).length ?? 0;
+add("Out there", "world-stamps", "Thirteen Times Inked", "Fill every page of the Stray Passport.", 13, (p) => p.world?.stamps.length ?? 0);
+add("Out there", "world-toys", "Whose Is This?", "Find all 16 lost toys for the garden of the Shelter.", 16, (p) => p.world?.toys.length ?? 0);
+add("Out there", "world-lanterns", "The Whole Valley", "Light all nine stone lanterns of Blossom Springs.", 9, (p) => p.world?.lit.filter((l) => l !== "valley").length ?? 0);
+add("Out there", "world-graves", "One Cat", "Read all eight old stones in Nine Lives Cemetery.", EPITAPHS.length, (p) => noted(p, "grave:"));
+add("Out there", "world-boat", "Running Late", "Turn on the lighthouse until somebody comes home.", 3, (p) => p.world?.tags.boat ?? 0);
+add("Out there", "world-letters", "Dear Heron", "Read every letter the sea brings.", LETTERS.length, (p) => noted(p, "letter:"));
+add("Out there", "world-stories", "Until the Embers", "Stay to the end of every fire's story.", STORIES.length, (p) => noted(p, "story:"));
+add("Out there", "world-sky", "Joined-Up Stars", "Find every picture in the sky over Moon Meadow.", PICTURES.length, (p) => noted(p, "sky:"));
+add("Out there", "world-choir", "Sung Back", "Play the wood a tune it can remember.", 1, (p) => (p.world?.notes?.includes("choir") ? 1 : 0));
+add("Out there", "world-line", "Still Standing On It", "Land your first line of tricks on the skateboard.", 1, (p) => ((p.world?.best ?? 0) > 0 ? 1 : 0));
 export const ACHIEVEMENTS = A;
 
 /** Marks every newly reached achievement as earned and returns them. */

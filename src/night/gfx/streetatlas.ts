@@ -9,6 +9,7 @@ import { loadFigures } from "./figatlas";
 import { loadBosses } from "./bossatlas";
 import { loadFxSheet } from "./fxsheet";
 import { loadCardArt } from "./cardart";
+import { pen, surface } from "./surface";
 import type { Prop } from "../world/map";
 import type { LitSprite } from "./streetprops";
 
@@ -17,15 +18,19 @@ const BOX = boxes as unknown as Record<string, Box>;
 const COUNT: Record<string, number> = {};
 for (const k in BOX) { const kind = k.split(":")[0]; COUNT[kind] = (COUNT[kind] ?? 0) + 1; }
 
-let art: HTMLImageElement | null = null, glow: HTMLImageElement | null = null;
+type Art = HTMLImageElement | ImageBitmap;
+let art: Art | null = null, glow: Art | null = null, stones: Art | null = null;
+/** The three decoded pictures (props, their glow, the ground), for the workers that paint the ground (gfx/crew). */
+export const artPictures = (): [Art, Art, Art] | null => (art && glow && stones ? [art, glow, stones] : null);
+export function takeArt(a: Art, g: Art, gr: Art) { readGround(gr); readRoofs(a, g); art = a; glow = g; stones = gr; }
 // Rooftop furniture as raw pixels: the city painter works on pixel buffers, not on canvases.
 export type Stamp = { w: number; h: number; ax: number; ay: number; px: Uint32Array; glow: Uint32Array | null };
 const stamps = new Map<string, Stamp>();
 export const roofArt = (kind: string, variant: number): Stamp | null => stamps.get(`roof_${kind}:${variant % (COUNT[`roof_${kind}`] || 1)}`) ?? null;
 // Parts of house fronts (art/street/fronts.py).
 export const frontArt = (kind: string, variant = 0): Stamp | null => stamps.get(`f_${kind}:${variant}`) ?? null;
-function readRoofs(a: HTMLImageElement, g: HTMLImageElement) {
-  const pixels = (img: HTMLImageElement, b: Box) => new Uint32Array(cut(img, b).getContext("2d")!.getImageData(0, 0, b[2], b[3]).data.buffer);
+function readRoofs(a: Art, g: Art) {
+  const pixels = (img: Art, b: Box) => new Uint32Array(pen(cut(img, b)).getImageData(0, 0, b[2], b[3]).data.buffer);
   for (const k in BOX) if (k.startsWith("roof_") || k.startsWith("f_")) { const b = BOX[k]; stamps.set(k, { w: b[2], h: b[3], ax: b[4], ay: b[5], px: pixels(a, b), glow: b[6] ? pixels(g, b) : null }); }
 }
 // The district's lamp light as glass colour: the light itself is pale, so on the glass it is pushed towards full colour.
@@ -39,9 +44,8 @@ const SURFACES = ["gravel", "cobble", "brick", "block", "stucco", "panel", "corr
 export const GROUND: Partial<Record<(typeof SURFACES)[number], Float32Array>> = {};
 // Where the brick wall shows mortar.
 export let MORTAR: Uint8Array | null = null;
-function readGround(img: HTMLImageElement) {
-  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
-  const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(img, 0, 0);
+function readGround(img: Art) {
+  const x = pen(surface(img.width, img.height)); x.drawImage(img, 0, 0);
   SURFACES.forEach((n, i) => {
     if ((i + 1) * TILE_PX > img.width) return;
     const d = x.getImageData(i * TILE_PX, 0, TILE_PX, TILE_PX).data, out = new Float32Array(TILE_PX * TILE_PX);
@@ -56,14 +60,14 @@ export async function loadStreet() {
   const effects = loadFxSheet().catch((e) => console.warn("effects not loaded, using painted ones", e));
   const bosses = loadBosses().catch((e) => console.warn("bosses not loaded, using painted ones", e));
   const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); art = a; glow = g; readGround(gr); readRoofs(a, g); }
+  try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); takeArt(a, g, gr); }
   catch (e) { console.warn("street atlas not loaded, using painted props", e); }
   await figures; await bosses; await effects; await cards;
 }
 
-function cut(img: HTMLImageElement, b: Box) {
-  const c = document.createElement("canvas"); c.width = b[2]; c.height = b[3];
-  c.getContext("2d")!.drawImage(img, b[0], b[1], b[2], b[3], 0, 0, b[2], b[3]);
+function cut(img: Art, b: Box) {
+  const c = surface(b[2], b[3]);
+  pen(c).drawImage(img, b[0], b[1], b[2], b[3], 0, 0, b[2], b[3]);
   return c;
 }
 
@@ -103,7 +107,7 @@ export function atlasCrop(name: string, v = 0, from = 0, n = COUNT[name] ?? 0): 
   }
   all.forEach((c, i) => {
     const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
-    o.getContext("2d")!.drawImage(c, -x0, -y0);
+    pen(o).drawImage(c, -x0, -y0);
     crops.set(`${name}:${from + i}`, o);
   });
   return crops.get(key) ?? null;
@@ -126,6 +130,6 @@ export function atlasProp(p: Prop): LitSprite | null {
     e.globalAlpha = 0.6; e.fillStyle = "#000000"; e.fillRect(0, 0, b[2], b[3]); // added on top of the lit sprite: at full strength it would burn out to white
   }
   // Signs and fixtures glow in large areas: added at full strength their colours would burn out to white too.
-  if (emit && SOFT.has(kind)) dimmed(emit);
+  if (emit && SOFT.has(kind)) dimmed(emit); if (emit && kind === "portal") dimmed(emit); // the big moon on top
   return { img, ax: b[4], ay: b[5], emit };
 }

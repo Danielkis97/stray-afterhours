@@ -1,5 +1,6 @@
 import { HW, HH, HGY, paintHero, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
+import { pen } from "./surface";
 
 // The twelve playable species, each drawn as its own game character (not the NFT portraits and not the avatar
 // presets). Since 12.11. they are posed, lit figures on one shared skeleton (gfx/hero, one file per Stray); this
@@ -67,7 +68,7 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
         const n = Math.max(x1 - x0, y1 - y0) + 3;
         portrait = document.createElement("canvas");
         portrait.width = portrait.height = n;
-        portrait.getContext("2d")!.drawImage(src, Math.round((n - (x1 - x0 + 1)) / 2) - x0, n - 2 - y1);
+        pen(portrait).drawImage(src, Math.round((n - (x1 - x0 + 1)) / 2) - x0, n - 2 - y1);
       }
       return portrait;
     },

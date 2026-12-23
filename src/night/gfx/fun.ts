@@ -2,6 +2,7 @@ import { atlasCrop } from "./streetatlas";
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
 import { STRAY_ART } from "../strays";
+import { pen } from "./surface";
 
 // Sprites for the street-junk skill pool (owner 27.10.: "the game shouldn't take itself seriously"): city pigeons,
 // glitter grenades, grandma's slipper, a disco ball, rental e-scooters and a phone charger. Hand-pixelled with an
@@ -176,7 +177,7 @@ export function rotated(img: HTMLCanvasElement, key: string, angle: number) {
   if (hit) return hit;
   const s = Math.ceil(Math.hypot(img.width, img.height)) + 2, cv = document.createElement("canvas");
   cv.width = cv.height = s;
-  const c = cv.getContext("2d")!;
+  const c = pen(cv);
   c.imageSmoothingEnabled = false;
   c.translate(s / 2, s / 2); c.rotate((step / 16) * Math.PI * 2); c.drawImage(img, -img.width / 2, -img.height / 2);
   // Snap partial alpha from the rotation back to hard pixels.

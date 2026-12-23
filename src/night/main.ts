@@ -1,4 +1,5 @@
 import "./style.css";
+import { pen } from "./gfx/surface";
 import { STRAYS, type Stray } from "../model";
 import { StrayWallet } from "../wallet";
 import { Renderer } from "./gfx/renderer";
@@ -38,7 +39,8 @@ import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
 import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost, reforgeCost, reforgeItem } from "./game/workshop";
 import { pickupSprite } from "./gfx/fx";
-import { QUARTERS, HUB_X0, HUB_Y0, HUB_W, HUB_H, type Station } from "./world/hub";
+import { type Station } from "./world/hub";
+import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, DEPTHS_ONLY, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
@@ -46,6 +48,9 @@ import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, applyUi } from "./core/settings";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
+import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } from "./data/boards";
+import { TRICKS } from "./game/skate";
+import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
 import { DEPTHS_NAMES } from "./world/map";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
@@ -57,6 +62,12 @@ import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
 import { rivalPicture } from "./gfx/rivalart";
 import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
+import type { Card as PlaceCard, Usable } from "./game/spots";
+import { dropSprite, stampSprite, type Device } from "./gfx/spotart";
+import { HANDS, TOYS, pageFacts } from "./data/placetexts";
+import { REGIONS, regionAt, type RegionId } from "./world/places";
+import { propSprite } from "./gfx/props";
+import { portrait as faceOf } from "./gfx/walker";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
@@ -137,12 +148,14 @@ document.getElementById("app")!.innerHTML = `
 </section>
 <section id="hubhud" class="hidden" aria-label="Undercity">
   <div class="hub-id frame"><img src="${asset("brand/society-wordmark.webp")}" alt="Stray Society"/><span><b id="hub-name"></b><small id="hub-net">THE UNDERCITY · LOCAL</small></span></div>
-  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
+  <div class="hub-actions"><button class="btn primary" id="hub-portal">Night Shift ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-passport">Passport</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
+  <div class="hub-read hidden" id="hub-read" aria-live="polite"></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
   <div class="hub-social hidden" id="hub-social"><div class="hub-emotes" id="hub-emotes"></div><button class="btn" id="hub-chat-btn">Chat <kbd>Enter</kbd></button></div>
   <form class="hub-chat frame hidden" id="hub-chat"><input id="hub-chat-in" maxlength="80" autocomplete="off" placeholder="Say something to everyone here..."/></form>
   <div class="hub-map frame"><canvas id="hub-map" width="180" height="132"></canvas><b id="hub-quarter"></b></div>
-  <div class="hub-help">${TOUCH ? "Stick to walk · tap the prompt to use a station" : `<kbd data-btn='L'>WASD</kbd> walk · <kbd data-btn='A'>${keyOf("use")}</kbd> use station`}</div>
+  <div class="hub-ride"><button class="btn hidden" id="hub-pop" aria-label="Jump"><img src="${hopIcon()}" alt=""/><span>Jump</span></button><button class="btn" id="hub-board"><img src="${boardIcon()}" alt=""/><span>Skate</span><kbd data-btn='Y'>${keyOf("skate")}</kbd></button></div>
+  <div class="hub-help">${hubHelp(false)}</div>
   <div class="joystick" id="hub-stick"><span id="hub-knob"></span></div>
 </section>
 <div class="overlay hidden" id="overlay"></div>`;
@@ -160,7 +173,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" | "map" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -505,7 +518,8 @@ function enterHub(arrive = false) {
   if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); return; }
   if (!hub) hub = new Hub(ch.appearance);
   hub.look = ch.appearance;
-  syncHub();
+  syncHub(); newDecks();
+  mapUp();
   renderer.setMap(hub.map);
   if (arrive) { hub.arriveAtPortal(); toast("BACK IN THE UNDERCITY"); }
   showcase = null;
@@ -520,7 +534,7 @@ function enterHub(arrive = false) {
 function enterPrep() {
   if (!hub) return;
   if (loadSuspend()) { offerResume(); return; } // an open night comes first
-  scene = "prep";
+  scene = "prep"; hub.skate.stow(true);
   $("hubhud").classList.add("hidden");
   $("lobby").classList.remove("hidden");
   renderPicks();
@@ -528,6 +542,7 @@ function enterPrep() {
   renderPlace();
 }
 function useStation(s: Station) {
+  hub?.skate.stow(s.id !== "statue"); // no boards indoors
   if (s.id === "portal") { place = "city"; enterPrep(); }
   else if (s.id === "depths" && depthsOpen()) { place = "depths"; enterPrep(); }
   else if (s.id === "locker") openStash();
@@ -549,6 +564,9 @@ function pickStatue(sp: ClassId) {
 }
 function syncHub() {
   if (!hub) return;
+  hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
+  hub.spotter.host = placeHost;
+  hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }) };
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c, nftSpecies())));
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
@@ -624,30 +642,24 @@ function npcHeader(id: NpcId) {
   const n = NAMED_NPCS[id];
   return `<div class="npc-head"><img class="px" src="${portrait(n.species as ClassId)}" alt=""/><div><b>${esc(n.name)}</b><small>${esc(n.title.toUpperCase())}</small><q>${esc(n.lines[Math.floor(Math.random() * n.lines.length)])}</q></div></div>`;
 }
-// Undercity minimap: the quarters, the stations and you. Click to walk there.
-$("hub-map").onclick = (e) => {
-  if (!hub || scene !== "hub" || overlayMode) return;
-  const k = 180 / (HUB_W * TILE), cv = e.currentTarget as HTMLCanvasElement, rect = cv.getBoundingClientRect();
-  const mx = ((e.clientX - rect.left) / rect.width) * 180, my = ((e.clientY - rect.top) / rect.height) * 132;
-  hub.travelTo(HUB_X0 * TILE + mx / k, HUB_Y0 * TILE + my / k);
-};
+// The drawn map (gfx/worldmap): a small one that moves along in the corner, the whole world on M or a tap on the small one.
+let worldMap: WorldMap | null = null, banner: RegionBanner | null = null;
+function mapUp() {
+  if (!hub || worldMap) return; const h = hub, seen = () => worldOf(profile).seen, mark = (flag: string) => { if (!seen().includes(flag)) { seen().push(flag); saveProfile(profile); } };
+  worldMap = new WorldMap(h, { seen, mark, stamps: () => worldOf(profile).stamps, ride: (x, y) => { h.travel = null; h.travelTo(x, y); return !!h.travel; }, close: closeOverlay, sound: (c) => sound.play(c) });
+  h.systems.push((banner = new RegionBanner(h, seen, mark, () => sound.play("level"))));
+}
+function openMap() {
+  if (!hub || scene !== "hub" || overlayMode || !worldMap) return;
+  overlay("", "map"); $("overlay").classList.add("map"); worldMap.show($("overlay"));
+}
+$("hub-map").onclick = openMap;
 let hubMapT = 0;
 function drawHubMap(now: number) {
-  if (!hub || now - hubMapT < 120) return;
-  hubMapT = now;
-  const c = $<HTMLCanvasElement>("hub-map").getContext("2d")!;
-  const k = 180 / (HUB_W * TILE), ox = HUB_X0 * TILE, oy = HUB_Y0 * TILE;
-  c.clearRect(0, 0, 180, 132);
-  c.fillStyle = "#0b0c16"; c.fillRect(0, 0, 180, 132);
-  for (const q of QUARTERS) { c.fillStyle = q.color + "33"; c.fillRect(q.x * TILE * k, q.y * TILE * k, q.w * TILE * k, q.h * TILE * k); }
-  c.fillStyle = "#3a7ad855"; c.fillRect(0, 65 * TILE * k, 180, 6 * TILE * k);
-  for (const s of hub.stations) { c.fillStyle = s.id === "portal" ? "#c39bff" : s.id === "statue" ? "#ffd25c" : s.soon ? "#5a5a70" : "#e8e4dc"; c.fillRect(Math.round((s.x - ox) * k) - 1, Math.round((s.y - oy) * k) - 1, s.id === "statue" ? 2 : 3, s.id === "statue" ? 2 : 3); }
-  for (const n of hub.npcs) { c.fillStyle = "#8a8aa0"; c.fillRect(Math.round((n.x - ox) * k), Math.round((n.y - oy) * k), 1, 1); }
-  for (const n of hub.named) { c.fillStyle = "#ffd25c"; c.fillRect(Math.round((n.x - ox) * k) - 1, Math.round((n.y - oy) * k) - 1, 2, 2); }
-  if (hub.travel) { c.strokeStyle = "#5af0a0"; c.strokeRect(Math.round((hub.travel.x - ox) * k) - 3.5, Math.round((hub.travel.y - oy) * k) - 3.5, 7, 7); }
-  c.fillStyle = "#5af0a0"; c.fillRect(Math.round((hub.x - ox) * k) - 2, Math.round((hub.y - oy) * k) - 2, 4, 4);
-  const q = hub.quarter();
-  $("hub-quarter").textContent = q ? q.name : "UNDERCITY STREETS";
+  if (!hub || !worldMap || now - hubMapT < 66) return;
+  const cv = $<HTMLCanvasElement>("hub-map"), slim = innerWidth <= 640, w = slim ? Math.max(80, Math.min(140, innerWidth - 250)) : 180, h = slim ? 46 : 132; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  worldMap.mini(cv.getContext("2d")!, cv.width, cv.height, Math.min(0.2, (now - hubMapT) / 1000)); hubMapT = now;
+  const g = banner!.region, el = $("hub-quarter"); if (el.textContent !== g.name) { el.textContent = g.name; el.style.color = g.color; }
 }
 
 function onEvent(kind: string, text: string, data?: unknown) {
@@ -1168,7 +1180,7 @@ function overlay(html: string, mode: typeof overlayMode) {
   if (input.pad.active) requestAnimationFrame(() => { const l = focusables($("overlay")); if (l[0]) focusEl(l[0]); });
 }
 function closeOverlay() {
-  $("overlay").classList.remove("scene");
+  $("overlay").classList.remove("scene", "map"); worldMap?.hide();
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
@@ -1373,6 +1385,114 @@ function openShelter() {
   $("close").onclick = closeOverlay;
   document.querySelectorAll<HTMLButtonElement>("[data-pal]").forEach((b) => (b.onclick = () => { const id = b.dataset.pal as PalId; pickPal(profile, pick === id ? null : id); saveProfile(profile); sound.play("shield"); openShelter(); document.querySelector<HTMLElement>(`[data-pal="${id}"]`)?.focus(); }));
 }
+// ---------------------------------------------------------------- the skateboard (game/skate, data/boards)
+function hubHelp(rides: boolean, pipe = false) {
+  if (pipe) return TOUCH ? "Lean along to pump · Jump in the air for a trick · down to ride out" : `<kbd data-btn='L'>WASD</kbd> lean along to pump, down to ride out · <kbd data-btn='A'>${keyOf("dash")}</kbd> trick in the air`;
+  if (TOUCH) return rides ? "Stick to steer · Jump, then Jump again for a trick" : "Stick to walk · whatever has a paw drop over it can be tapped";
+  return rides ? `<kbd data-btn='L'>WASD</kbd> steer · <kbd data-btn='A'>${keyOf("dash")}</kbd> jump, twice for a trick · <kbd data-btn='Y'>${keyOf("skate")}</kbd> put away`
+    : `<kbd data-btn='L'>WASD</kbd> walk · <kbd data-btn='X' data-act="use">${keyOf("use")}</kbd> use what glows · <kbd data-btn='Y'>${keyOf("skate")}</kbd> skateboard · <kbd data-btn='V'>${keyOf("map")}</kbd> map`;
+}
+let rideShown = "";
+/** The buttons and the help line follow the board: out or away. */
+function rideUi() {
+  const on = !!hub?.skate.on, pipe = !!hub?.skate.pipe, key = `${on}${pipe}${keyOf("map")}${keyOf("skate")}${keyOf("dash")}${keyOf("use")}`; if (key === rideShown) return; rideShown = key;
+  document.body.classList.toggle("riding", on); $("hub-pop").classList.toggle("hidden", !TOUCH || !on); if (!on) popHeld = false;
+  $("hub-board").classList.toggle("on", on); $("hub-board").querySelector("span")!.textContent = on ? "Put away" : "Skate"; $("hub-board").querySelector("kbd")!.textContent = keyOf("skate");
+  document.querySelector(".hub-help")!.innerHTML = hubHelp(on, pipe);
+}
+let popHeld = false; // a finger on the jump button
+function toggleBoard() {
+  if (!hub || scene !== "hub" || overlayMode) return;
+  (document.activeElement as HTMLElement | null)?.blur?.(); // Space jumps now, it presses no button
+  hub.skate.toggle();
+}
+/** Decks earned since the last look go into the save and are called out over the Stray's head. */
+function newDecks() {
+  if (!claimDecks(profile).length) return;
+  profile = loadProfile(); const fresh = claimDecks(profile); if (!fresh.length) return;
+  saveProfile(profile); sound.play("chest"); hub?.skate.tell(fresh.length > 1 ? `${fresh.length} NEW BOARDS` : `NEW BOARD - ${DECKS[fresh[0]].name.toUpperCase()}`);
+}
+/** A line of tricks was landed. True when it is the best one so far. */
+function lineDone(points: number): boolean {
+  const best = profile.world?.best ?? 0; if (points <= best) return false;
+  profile = loadProfile(); worldOf(profile).best = points; saveProfile(profile); setTimeout(newDecks, 1400);
+  return points >= 300;
+}
+/** The board rack: every deck, how to get it, and what the tricks are called. */
+export function openBoards() {
+  profile = loadProfile(); if (claimDecks(profile).length) saveProfile(profile);
+  hub?.skate.stow(true);
+  const on = deckOf(profile), got = DECK_IDS.filter((id) => deckOpen(profile, id)), best = profile.world?.best ?? 0;
+  overlay(`<div class="boards"><div class="eyebrow">THE BOARD RACK · ${got.length} / ${DECK_IDS.length} YOURS</div><h2>Pick your deck.</h2>
+    <p class="lede">They all ride the same. The picture, the wheels and the light they leave behind are yours to choose.</p>
+    <div class="boards-list">${DECK_IDS.map((id) => { const d = DECKS[id], open = deckOpen(profile, id), have = Math.min(d.need, d.have(profile));
+      return `<article style="--c:${d.trail[1]};--w:${d.wheel}" class="${id === on ? "on" : open ? "" : "locked"}"><div class="pic"><img src="${deckPicture(id)}" alt=""/><i></i></div><b>${esc(d.name)}</b><small>${esc(open ? d.line : d.how)}</small>${open ? `<button class="btn${id === on ? " primary" : ""}" data-deck="${id}">${id === on ? "Under your feet" : "Ride this one"}</button>` : `<div class="far"><i style="width:${Math.round((have / d.need) * 100)}%"></i><span>${have} / ${d.need}</span></div>`}</article>`; }).join("")}</div>
+    <div class="boards-tricks"><p><b>Best line ${best.toLocaleString("en-US")}</b>Land tricks one after another without stopping. Every different one multiplies the whole line.</p>${Object.values(TRICKS).filter((t) => t.pts > 20).map((t) => `<span><b>${t.name}</b><em>${t.pts}</em><small>${esc(TOUCH ? t.how.replace("Space", "Jump") : t.how)}</small></span>`).join("")}</div>
+    <div class="modal-actions"><button class="btn primary" id="close">Done</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  document.querySelectorAll<HTMLButtonElement>("[data-deck]").forEach((b) => (b.onclick = () => {
+    const id = b.dataset.deck as DeckId, top = document.querySelector(".boards-list")!.scrollTop; worldOf(profile).board = id; saveProfile(profile); if (hub) hub.skate.deck = id;
+    sound.play("sk_land"); openBoards(); document.querySelector(".boards-list")!.scrollTop = top; document.querySelector<HTMLElement>(`[data-deck="${id}"]`)?.focus({ preventScroll: true });
+  }));
+}
+// ---------------------------------------------------------------- what one can use out there (game/spots)
+let device: Device = TOUCH ? "touch" : "key"; // what was used last decides how the signs look
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") device = "touch"; else if (e.pointerType === "mouse" && device === "touch") device = "key"; }, true);
+addEventListener("keydown", (e) => { if (e.isTrusted) device = "key"; }, true);
+const placeHost = {
+  world: () => worldOf(profile), play: (c: Parameters<typeof sound.play>[0]) => sound.play(c), boards: openBoards, passport: openPassport, read: readCard,
+  device: (): Device => (input.pad.active ? "pad" : device), key: () => keyOf("use"), who: () => activeCharacter(profile)?.name ?? "",
+  changed: () => { const fresh = checkAchievements(profile); saveProfile(profile); announceFeats(fresh, 1600); },
+};
+/** E, X, or a tap: use whatever is in reach. */
+function useNear() {
+  if (scene !== "hub" || overlayMode || !hub) return;
+  if (hub.nearSpot) hub.spotter.press(hub.nearSpot); else if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk();
+}
+let promptShown = "", promptFor = "", firstUntil = 0;
+/** The line at the bottom: what the key does here, and one plain sentence about the thing. Big the first time, small ever after. */
+function hubPrompt(now: number) {
+  const pr = $("hub-prompt"), h = hub!, u: Usable | null = h.nearSpot ?? (h.near || h.nearNpc ? null : h.spotter.about), s = h.near, sp = s?.species as ClassId, key = `<kbd data-btn='X'>${device === "touch" ? "TAP" : keyOf("use")}</kbd>`;
+  document.body.classList.toggle("calm", scene === "hub" && h.spotter.calm);
+  let what = "", id = "", hint = "";
+  if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
+  else if (s?.id === "statue") { id = "statue"; hint = "Twelve Strays, twelve ways to fight. Pick yours here."; what = isUnlocked(profile, sp, nftSpecies()) ? `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`; }
+  else if (s) { id = s.id; hint = s.hint ?? ""; what = `${key} ${s.prompt}`; }
+  else if (h.nearNpc) { id = "folk"; hint = "Everybody out here has something to say, and not the same thing twice."; what = `${key} Talk to <b>${esc(h.nearNpc.name)}</b> · ${esc(h.nearNpc.role.role)}`; }
+  pr.classList.toggle("hidden", !what || scene !== "hub");
+  if (id !== promptFor) {
+    promptFor = id; firstUntil = 0; const w = worldOf(profile), flag = `hint:${id}`;
+    if (id && hint && scene === "hub" && !overlayMode && !w.seen.includes(flag)) { w.seen.push(flag); saveProfile(profile); firstUntil = now + 9000; sound.play("hint"); }
+  }
+  const reading = !$("hub-read").classList.contains("hidden"), first = now < firstUntil && !reading, known = id === "folk" && !first;
+  const html = !what ? "" : `${first ? `<img class="px" src="${dropPic()}" alt=""/>` : ""}<span>${what}</span>${hint && !reading && !known ? `<small>${esc(hint)}</small>` : ""}`;
+  if (html !== promptShown) { promptShown = html; if (html) pr.innerHTML = html; pr.classList.toggle("first", first); }
+}
+let dropUrl = ""; const dropPic = () => (dropUrl ||= dropSprite(true).toDataURL());
+/** Something to read, on whatever it is written on. */
+function readCard(c: PlaceCard | null) {
+  const el = $("hub-read"); el.classList.toggle("hidden", !c); if (!c) return;
+  el.className = `hub-read ${c.kind}`; void el.offsetWidth; el.classList.add("in");
+  el.innerHTML = `${c.pic ? `<img class="px" src="${c.pic.toDataURL()}" width="${c.pic.width * 4}" height="${c.pic.height * 4}" alt=""/>` : ""}<div><b>${esc(c.title)}</b>${c.lines.map((l) => `<p>${esc(l.text)}${l.from ? `<em>${esc(l.from)}</em>` : ""}</p>`).join("")}${c.foot ? `<small>${esc(c.foot)}</small>` : ""}</div>`;
+}
+/** The Stray Passport: who you are on the left, one page per region on the right. */
+function openPassport(at?: RegionId, fresh = false) {
+  const w = worldOf(profile), ids = Object.keys(REGIONS) as RegionId[], id = at ?? (hub ? regionAt(hub.map, hub.x, hub.y).id : "plaza"), R = REGIONS[id], has = w.stamps.includes(id), hand = HANDS[id], me = activeCharacter(profile);
+  const pic = (r: RegionId, on: boolean) => (on ? stampSprite(r) : stampSprite(r, "#cfbf9c", false)).toDataURL(), toy = (n: number) => propSprite({ kind: "w_toy", variant: n, x: 0, y: 0, r: 0 } as Parameters<typeof propSprite>[0]).img;
+  const here = hub?.spots.filter((s) => s.kind === "toy" && s.region === id).map((s) => s.n ?? 0) ?? [], facts = pageFacts(id, w), i = ids.indexOf(id), face = me ? faceOf(me.appearance).toDataURL() : "";
+  overlay(`<div class="passport"><div class="eyebrow">STRAY PASSPORT · ${w.stamps.length} / ${ids.length} STAMPS</div>
+    <div class="pp-book${fresh ? " fresh" : ""}"><section class="pp-id"><small>THIS STRAY BELONGS TO NOBODY</small><div class="pp-me"><img class="px" src="${face}" alt=""/></div><dl><dt>Name</dt><dd>${esc(me?.name ?? "Nobody")}</dd><dt>Runs as</dt><dd>${esc(CLASSES[classId].title)}</dd><dt>Address</dt><dd>${w.stamps.length === ids.length ? "Everywhere" : "None"}</dd></dl>
+      <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div></section>
+    <section class="pp-page" style="--c:${mix(R.color, "#241c30", 0.5)}"><button class="pp-turn back" data-page="${ids[(i + ids.length - 1) % ids.length]}" aria-label="Page before">◀</button><button class="pp-turn" data-page="${ids[(i + 1) % ids.length]}" aria-label="Next page">▶</button>
+      <h2>${esc(R.name)}</h2><p class="pp-line">${esc(R.line)}</p><div class="pp-stamp${has ? " on" : ""}"><img class="px" src="${pic(id, has)}" width="192" height="192" alt=""/></div>
+      ${has ? `<p class="pp-hand">${esc(hand.text)}<em>${esc(hand.by)}</em></p>` : `<p class="pp-hand none">Still empty. The stamp hangs on a post somewhere in ${esc(R.name)}.</p>`}
+      <ul>${facts.map(([t, n, m]) => `<li class="${n >= m ? "all" : ""}"><span>${esc(t)}</span><b>${n >= m ? "done" : `${n} of ${m}`}</b></li>`).join("")}${here.length ? `<li class="${here.every((n) => w.toys.includes(String(n))) ? "all" : ""}"><span>Lost toys</span><b>${here.filter((n) => w.toys.includes(String(n))).length} of ${here.length}</b></li>` : ""}</ul></section></div>
+    <div class="pp-tabs">${ids.map((r) => `<button data-page="${r}" class="${r === id ? "on" : ""}" title="${esc(REGIONS[r].name)}" aria-label="${esc(REGIONS[r].name)}"><img class="px" src="${pic(r, w.stamps.includes(r))}" width="64" height="64" alt=""/></button>`).join("")}</div>
+    <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay;
+  document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((b) => (b.onclick = () => { const turn = b.classList.contains("pp-turn") ? (b.classList.contains("back") ? ".pp-turn.back" : ".pp-turn:not(.back)") : `.pp-tabs [data-page="${b.dataset.page}"]`; sound.play("page"); openPassport(b.dataset.page as RegionId); document.querySelector<HTMLElement>(turn)?.focus({ preventScroll: true }); }));
+  if (fresh) { sound.play("page"); setTimeout(() => sound.play("stamp"), 420); }
+}
 // The crew in the HUD: who is with you, how much they trust you and when they act again.
 let crewKey = "";
 function renderCrew() {
@@ -1516,14 +1636,14 @@ function sightCard(k: MarkKind, seen: boolean) {
   const key = `${k}${seen}`, hit = cards.get(key), f = atlasFrame(`m_${k}`);
   if (hit || !f) return hit ?? "";
   const w = 176, h = 156, c = document.createElement("canvas"); c.width = w; c.height = h;
-  const x = c.getContext("2d")!, [top, low] = seen ? SIGHTS[k].sky : ["#23284a", "#4a5488"];
+  const x = pen(c), [top, low] = seen ? SIGHTS[k].sky : ["#23284a", "#4a5488"];
   // Sky in bands, a skyline, the pavement.
   for (let i = 0; i < 12; i++) { x.fillStyle = mix(top, low, i / 11); x.fillRect(0, i * 10, w, 10); }
   if (seen) { x.fillStyle = "#fff6d8"; x.beginPath(); x.arc(144, 26, 11, 0, 7); x.fill(); x.fillStyle = mix(top, low, 0.2); x.beginPath(); x.arc(139, 23, 10, 0, 7); x.fill(); }
   for (let i = 0, at = 0; at < w; i++) { const bw = 12 + ((i * 37) % 15), bh = 26 + ((i * 53) % 44); x.fillStyle = mix(top, "#05050a", 0.55); x.fillRect(at, 120 - bh, bw, bh); if (seen) { x.fillStyle = low; for (let wy = 124 - bh; wy < 114; wy += 7) for (let wx = at + 2; wx < at + bw - 3; wx += 5) if ((wx * 7 + wy * 13) % 5 < 2) x.fillRect(wx, wy, 2, 3); } at += bw; }
   x.fillStyle = mix(top, "#05050a", 0.72); x.fillRect(0, 118, w, h - 118); x.fillStyle = mix(top, low, 0.35); x.fillRect(0, 118, w, 1);
   // The dance floor lies flat, so it is shown at an angle between its speakers.
-  const s = document.createElement("canvas"); s.width = f.img.width; s.height = f.img.height; const g = s.getContext("2d")!;
+  const s = document.createElement("canvas"); s.width = f.img.width; s.height = f.img.height; const g = pen(s);
   if (k === "deck") {
     for (let y = 0; y < 52; y++) { const q = 0.62 + (y / 52) * 0.38, dw = Math.round(f.img.width * q); g.drawImage(f.img, 0, y * 2, f.img.width, 2, (f.img.width - dw) >> 1, 52 + y, dw, 1); }
     for (const v of [0, 1]) { const b = atlasFrame("m_speaker", v); if (b) g.drawImage(b.img, (v ? 88 : 14) - b.ax, 58 - b.ay); }
@@ -1562,7 +1682,7 @@ function foeImg(kind: EnemyKind) {
   const s = foeSprite(kind), f = s.face ?? s.frames[0];
   const lit = f.toDataURL();
   const cv = document.createElement("canvas"); cv.width = f.width; cv.height = f.height;
-  const x = cv.getContext("2d")!; x.drawImage(f, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#05060b"; x.fillRect(0, 0, cv.width, cv.height);
+  const x = pen(cv); x.drawImage(f, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#05060b"; x.fillRect(0, 0, cv.width, cv.height);
   hit = { lit, dark: cv.toDataURL() }; foeImgs.set(kind, hit);
   return hit;
 }
@@ -1593,7 +1713,7 @@ function openBestiary() {
 // ---------------------------------------------------------------- settings (how it looks and feels, never the simulation)
 let settingsBack = () => closeOverlay();
 function refreshHudKeys() {
-  const d = document.querySelector("#btn-dash kbd"), u = document.querySelector("#btn-ult kbd"), h = document.querySelector(".hub-help kbd[data-btn='A']");
+  const d = document.querySelector("#btn-dash kbd"), u = document.querySelector("#btn-ult kbd"), h = document.querySelector(".hub-help kbd[data-act='use']");
   if (d) d.textContent = keyOf("dash"); if (u) u.textContent = keyOf("ult"); if (h) h.textContent = keyOf("use");
 }
 let keyCapture = ""; // the action waiting for its new key in the settings
@@ -1708,9 +1828,14 @@ $("hub-locker").onclick = () => openStash();
 function renderLockerBadge() { $("hub-locker").textContent = profile.unseen ? `Locker (${profile.unseen} new)` : "Locker"; }
 $("hub-mirror").onclick = () => openCharacter(false);
 $("hub-codex").onclick = () => openCodex();
+$("hub-passport").onclick = () => openPassport();
 $("hub-settings").onclick = () => openSettings();
 $("hub-trophies").onclick = () => openTrophies();
 $("hub-orders").onclick = () => openOrders();
+$("hub-board").onclick = toggleBoard;
+$("hub-pop").onpointerdown = (e) => { e.preventDefault(); popHeld = true; input.pressed.add(" "); };
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("hub-pop").addEventListener(ev, () => { popHeld = false; });
+$("hub-pop").oncontextmenu = (e) => e.preventDefault();
 $("open-settings").onclick = () => openSettings();
 $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
@@ -1735,7 +1860,12 @@ bindStick($("stick"), $("knob"));
 bindStick($("hub-stick"), $("hub-knob"));
 // Tapping the station prompt does what E does.
 $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
-$("hub-prompt").onclick = () => { if (scene !== "hub" || overlayMode || !hub) return; if (hub.near) useStation(hub.near); else if (hub.nearNpc) hub.talk(); };
+$("hub-prompt").onclick = useNear;
+// A paw drop in the picture can be tapped: near ones are used, far ones walked to.
+$("world").addEventListener("click", (e) => {
+  if (scene !== "hub" || overlayMode || !hub) return; const u = hub.spotter.tap(renderer, e.clientX / renderer.scale, e.clientY / renderer.scale);
+  if (u === "here") useNear(); else if (u) hub.travelTo(u.x, u.y + 8);
+});
 
 addEventListener("keydown", (e) => {
   if ((e.target as HTMLElement)?.closest?.("input,textarea") || keyCapture) return;
@@ -1744,12 +1874,15 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
+  if (overlayMode === "map") { e.preventDefault(); if (["escape", "m", "b"].includes(k)) { if (!e.repeat) closeOverlay(); } else worldMap?.key(k); return; }
+  if (k === "m" && !e.repeat) openMap();
   if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (overlayMode === "settings") settingsBack(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
   if (k === "e" && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
-  if (k === "e" && scene === "hub" && !overlayMode && hub?.near) useStation(hub.near);
-  else if (k === "e" && scene === "hub" && !overlayMode && hub?.nearNpc) hub.talk();
+  if (k === "b" && !e.repeat) toggleBoard();
+  if (k === "e" && !e.repeat) useNear();
 });
+addEventListener("keyup", (e) => worldMap?.keyUp(gameKey(e)));
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 // Menus answer: a soft tick on what you point at, a click on what you press.
 const BTN = "button:not(:disabled), a[href], select, input[type=range]";
@@ -1829,6 +1962,10 @@ function padStep(dt: number) {
   const p = input.pad;
   p.poll(dt);
   document.body.classList.toggle("pad", p.active);
+  if (overlayMode === "map" && worldMap) { // the stick is a hand on the map
+    worldMap.stick(p.vec.x, p.vec.y, dt); if (p.take(PAD.A)) worldMap.key("enter"); if (p.take(PAD.RB) || p.take(PAD.RT)) worldMap.padZoom(1); if (p.take(PAD.LB) || p.take(PAD.LT)) worldMap.padZoom(-1);
+    if (p.take(PAD.B) || p.take(PAD.VIEW) || p.take(PAD.MENU)) closeOverlay(); p.vec.x = p.vec.y = 0; return;
+  }
   if (!p.pressed.size && !p.nav) return;
   const key = (k: string) => dispatchEvent(new KeyboardEvent("keydown", { key: k }));
   const ovl = !$("overlay").classList.contains("hidden");
@@ -1856,15 +1993,28 @@ function padStep(dt: number) {
     return;
   }
   if (walking) {
+    if (p.take(PAD.Y)) key("b");
+    if (hub?.skate.on && p.take(PAD.A)) input.pressed.add(" "); // on the board A jumps, X still uses things
     if (p.take(PAD.A) || p.take(PAD.X)) key("e");
-    if (p.take(PAD.VIEW) || p.take(PAD.MENU)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
+    if (p.take(PAD.VIEW)) { openMap(); return; }
+    if (p.take(PAD.MENU)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
   }
 }
 
+let deckT = 0; // when the save was last searched for newly earned decks
 let frameEma = 16, slowT = 0, fastT = 0;
+// The first picture of a new place waits until its ground is painted (Renderer.waiting). Nothing moves meanwhile: no step
+// of the run, no input is used up, and the curtain in front of it stays closed.
+function groundwork() {
+  if (run && view) renderer.follow(run.px, run.py - 12); else if (hub && (scene === "hub" || scene === "prep")) { hub.skate.aim(renderer); hub.spotter.aim(renderer); } else if (showcase) renderer.follow(showcase.run.px, showcase.run.py - 12); else return false;
+  if (!renderer.waiting()) return false;
+  for (const a of $("world").getAnimations()) a.currentTime = 0;
+  return true;
+}
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (groundwork()) { requestAnimationFrame(frame); return; }
   padStep(dt);
   if (run && view) {
     coachStep(run, dt);
@@ -1898,17 +2048,16 @@ function frame(now: number) {
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
-    if (scene === "hub" && !overlayMode) { const m = input.move(); hub.step(dt, m.x, m.y); }
-    hub.draw(renderer, dt);
-    drawHubMap(now);
-    renderNet();
-    const pr = $("hub-prompt");
-    pr.classList.toggle("hidden", !(hub.near || hub.nearNpc) || scene !== "hub");
-    if (!hub.near && hub.nearNpc) pr.innerHTML = `<kbd data-btn='X'>${KEY_E}</kbd> Talk to <b>${esc(hub.nearNpc.name)}</b> · ${esc(hub.nearNpc.role.role)}`;
-    if (hub.near) {
-      const s = hub.near, sp = s.species as ClassId;
-      pr.innerHTML = s.id === "statue" ? (isUnlocked(profile, sp, nftSpecies()) ? `<kbd data-btn='X'>${KEY_E}</kbd> Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Own this Stray as an NFT")}`) : `<kbd data-btn='X'>${KEY_E}</kbd> ${s.prompt}`;
+    if (scene === "hub" && !overlayMode) {
+      const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && input.pad.down(PAD.A));
+      hub.step(dt, m.x, m.y);
+      if (now - deckT > 3000) { deckT = now; newDecks(); }
     }
+    rideUi();
+    if (overlayMode === "map") worldMap!.draw(dt); // it covers the whole picture
+    else { hub.draw(renderer, dt); worldMap?.warm(2.5); drawHubMap(now); }
+    renderNet();
+    hubPrompt(now);
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {
     showcase.t += dt;
@@ -1935,5 +2084,5 @@ function frame(now: number) {
   if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; } };
 })();

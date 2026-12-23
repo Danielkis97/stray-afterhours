@@ -1,5 +1,6 @@
 // A frozen enemy: its own picture turned to ice (cold tones that keep the modelling, a bright frosted rim, a glint
 // across the body) with crystals grown up round its feet. Built once per picture and kept.
+import { pen } from "./surface";
 const cache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const TONES = [[16, 34, 78], [34, 82, 148], [66, 146, 214], [122, 202, 246], [190, 236, 255], [244, 253, 255]];
 
@@ -8,7 +9,7 @@ export function iced(img: HTMLCanvasElement, ax: number, ay: number, wide: numbe
   const hit = cache.get(img);
   if (hit) return hit;
   const w = img.width, h = img.height, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  const c = cv.getContext("2d")!; c.drawImage(img, 0, 0);
+  const c = pen(cv); c.drawImage(img, 0, 0);
   const D = c.getImageData(0, 0, w, h), d = D.data, solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 128;
   const rim: number[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y) && !(solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1))) rim.push((y * w + x) * 4);

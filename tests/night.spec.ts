@@ -361,8 +361,9 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await page.click("#cr-save");
   await expect(page.locator("#hub-portal")).toBeVisible();
   // Walk north into the portal and use it with E.
-  await page.keyboard.down("w"); await page.waitForTimeout(800); await page.keyboard.up("w");
-  await expect(page.locator("#hub-prompt")).toContainText("Night Shift");
+  await page.keyboard.down("w"); // until one is there: a busy machine takes longer for the way
+  await expect(page.locator("#hub-prompt")).toContainText("Night Shift", { timeout: 20_000 });
+  await page.keyboard.up("w");
   await page.keyboard.press("e");
   await expect(page.locator("#start")).toBeVisible();
   await page.click("#start");
@@ -446,7 +447,7 @@ test("undercity town: merchant, contract board and statues work", async ({ page 
   expect(errors).toEqual([]);
 });
 
-test("undercity fast travel walks toward a spot picked on the minimap", async ({ page }) => {
+test("undercity fast travel walks toward a spot picked on the map", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/night.html?all");
@@ -456,10 +457,13 @@ test("undercity fast travel walks toward a spot picked on the minimap", async ({
   type H = { x: number; y: number; travel: unknown; stations: { id: string; x: number; y: number }[] };
   const dist = () => page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return Math.hypot(s.x - h.x, s.y - h.y); });
   const start = await dist();
-  // Click the merchant on the minimap (canvas maps 180 px to the 120-tile town).
-  const box = (await page.locator("#hub-map").boundingBox())!;
-  const pos = await page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return { x: ((s.x - 68 * 16) * 180) / (120 * 16), y: ((s.y + 12 - 84 * 16) * 180) / (120 * 16) }; });
-  await page.mouse.click(box.x + (pos.x * box.width) / 180, box.y + (pos.y * box.height) / 132);
+  // The small map opens the drawn world map; a click on the merchant there travels.
+  type M = { ready: boolean; warm(ms: number): void; screen(x: number, y: number): { x: number; y: number } };
+  await page.evaluate(() => { const m = (window.__night as unknown as { worldMap: M }).worldMap; for (let i = 0; i < 400 && !m.ready; i++) m.warm(50); });
+  await page.click("#hub-map");
+  await expect(page.locator("#world-map")).toBeVisible();
+  const pos = await page.evaluate(() => { const n = window.__night as unknown as { hub: H; worldMap: M }; const s = n.hub.stations.find((q) => q.id === "merchant")!; return n.worldMap.screen(s.x, s.y + 20); });
+  await page.mouse.click(pos.x, pos.y);
   await page.waitForTimeout(4000);
   expect(await dist()).toBeLessThan(start * 0.5);
   expect(errors).toEqual([]);

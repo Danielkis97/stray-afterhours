@@ -149,7 +149,15 @@ played without talents. Talents are part of a run's record, so replays and saved
 
 - `gfx/borders.ts`, `gfx/noise.ts`, `gfx/dressing.ts`: borders between grounds are decided per pixel (stones come loose one by one,
   asphalt crumbles, rounded kerbs, pond banks), and everything standing in the street leaves its mark on the ground.
-- Next: the open world, see `docs/WORLD.md`.
+
+## The open world (22.12., in work)
+The town became the middle of a world five times its size with eight regions round it. The rules for every piece of it are in
+`docs/WORLD.md`; the first one is the owner's: alive and authentic, never generic.
+- Town with a round plaza, the Moon Gate (two stone cats hold the way into Night Shift, `gfx/moongate.ts`), cafe, band stand, pond and Shelter garden.
+- Regions with their own ground, plants, landmark, animals, weather and people; trails, boardwalks, river and waterfall between them.
+- Skateboard as the way to travel, with tricks and rails; markers and short texts on everything that can be used; world map; stamps to collect.
+- Still open: new figures for the player and the townsfolk, second look at every region, frame times on a fast ride.
+Everything out here is for the joy of it: looks, stories and stamps, no power for Night Shift.
 
 ## Checklist, next
 

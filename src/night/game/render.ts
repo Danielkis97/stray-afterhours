@@ -1,4 +1,5 @@
 import type { Renderer } from "../gfx/renderer";
+import { pen } from "../gfx/surface";
 import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
 import type { Appearance } from "../gfx/avatar";
@@ -81,7 +82,7 @@ function softBlob(color: string) {
   if (b) return b;
   b = document.createElement("canvas"); b.width = b.height = 32;
   // Dithered in hard pixels, densest at the centre, instead of a smooth gradient.
-  const g = b.getContext("2d")!;
+  const g = pen(b);
   g.fillStyle = color;
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     const d = Math.hypot(x + 0.5 - 16, y + 0.5 - 16) / 16;
@@ -112,7 +113,7 @@ function pixHalo(color: string) {
   let b = halos.get(color);
   if (b) return b;
   b = document.createElement("canvas"); b.width = b.height = 24;
-  const g = b.getContext("2d")!;
+  const g = pen(b);
   for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
     const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 12);
     if (d < 5) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
@@ -138,7 +139,7 @@ function tinted(img: HTMLCanvasElement, col: string) {
   let cv = m.get(col);
   if (!cv) {
     cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
-    const c = cv.getContext("2d")!; c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height);
+    const c = pen(cv); c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height);
     m.set(col, cv);
   }
   return cv;
@@ -150,7 +151,7 @@ function pixelShadow(rx: number) {
   if (cv) return cv;
   const ry = Math.max(2, Math.round(rx * 0.38));
   cv = document.createElement("canvas"); cv.width = rx * 2 + 1; cv.height = ry * 2 + 1;
-  const c = cv.getContext("2d")!;
+  const c = pen(cv);
   for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
     const e = (x / rx) ** 2 + (y / ry) ** 2;
     if (e > 1) continue;
@@ -2056,7 +2057,7 @@ function ghostFrame(kind: string, frame: number, src: HTMLCanvasElement) {
   if (g) return g;
   g = document.createElement("canvas");
   g.width = src.width; g.height = src.height;
-  const x = g.getContext("2d")!;
+  const x = pen(g);
   x.drawImage(src, 0, 0);
   x.globalCompositeOperation = "source-atop";
   x.globalAlpha = 0.55;

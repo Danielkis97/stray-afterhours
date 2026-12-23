@@ -1,5 +1,6 @@
 import { Pix } from "./pixel";
 import { atlasFrame, type AtlasFrame } from "./streetatlas";
+import { pen } from "./surface";
 
 const INK = "#16121f";
 const cache = new Map<string, HTMLCanvasElement>();
@@ -30,7 +31,7 @@ function chestArt(v: number) {
   const key = `bchest${v}`, hit = cache.get(key), f = hit ? null : atlasFrame("chest", v);
   if (hit || !f) return hit ?? null;
   const c = document.createElement("canvas"); c.width = f.img.width; c.height = f.ay + 2;
-  c.getContext("2d")!.drawImage(f.img, 0, 0);
+  pen(c).drawImage(f.img, 0, 0);
   cache.set(key, c);
   return c;
 }

@@ -11,6 +11,8 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "use", label: "Use shrine / station", canon: "e" },
   { id: "ult", label: "Ultimate", canon: "q" },
   { id: "reroll", label: "Reroll cards", canon: "r" },
+  { id: "skate", label: "Skateboard (in town)", canon: "b" },
+  { id: "map", label: "World map (in town)", canon: "m" },
 ];
 const KEY = "stray-night-keys";
 // chosen key -> canonical key

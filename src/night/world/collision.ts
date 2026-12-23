@@ -24,7 +24,7 @@ export class Collision {
         if (x >= 0 && y >= 0 && x < GW && y < GH) fn(y * GW + x);
   }
   stamp(p: Prop, v: 0 | 1) {
-    if (p.kind === "lamp" || p.kind === "tree" || p.kind === "hydrant") {
+    if (p.kind === "lamp" || p.kind === "tree" || p.kind === "hydrant" || (p.r > 0 && p.r <= 5 && p.kind.startsWith("w_"))) {
       // Thin poles and trunks only block a small footprint.
       const x = Math.floor(p.x / CELL), y = Math.floor((p.y - 2) / CELL);
       if (x >= 0 && y >= 0 && x < GW && y < GH) this.grid[y * GW + x] = v;

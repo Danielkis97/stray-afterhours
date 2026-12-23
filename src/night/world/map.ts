@@ -26,8 +26,17 @@ export const enum T {
   Rock,
   Grate,
   Chamber,
+  // The open world around the Undercity (world/hub.ts)
+  Snow,
+  Ice, // frozen water one can walk and slide on
+  Sand,
+  Mud,
+  Litter, // forest floor: needles and leaves
+  Soil, // tilled field
+  Canopy, // solid: the closed roof of a wood, seen from above
+  Cliff, // solid: rock
 }
-const SOLID = new Set<number>([T.Void, T.Water, T.Building, T.Sewage, T.Rock]);
+const SOLID = new Set<number>([T.Void, T.Water, T.Building, T.Sewage, T.Rock, T.Canopy, T.Cliff]);
 
 export const enum District {
   Market,
@@ -35,6 +44,15 @@ export const enum District {
   Park,
   Spillway,
   TrainYard,
+  // The open world around the Undercity (world/biomes.ts); the night city never uses these.
+  Frost,
+  Springs,
+  Graves,
+  Woods,
+  Heights,
+  Meadow,
+  Beach,
+  Marsh,
 }
 export const DISTRICT_NAMES = ["LANTERN MARKET", "NEON ROW", "OLD PARK", "THE SPILLWAY", "LAST TRAIN YARD"];
 // The same five zones under the city (The Depths).
@@ -55,7 +73,8 @@ export type PropKind =
   | "vending" | "cone" | "planter" | "stall" | "container" | "wagon" | "bollard" | "neon" | "pond_lily"
   | "lantern_string" | "phone_booth" | "billboard" | "manhole"
   | "portal" | "locker" | "mirror" | "board" | "workshop" | "statue" | "gate" | "fountain" | "merchant" | "shelter"
-  | "m_gong" | "m_speaker" | "m_oak" | "m_sluice" | "m_crane"; // the landmarks (game/landmarks)
+  | "m_gong" | "m_speaker" | "m_oak" | "m_sluice" | "m_crane" // the landmarks (game/landmarks)
+  | `w_${string}`; // things of the open world (art/street/wild.py, things.py)
 export type Prop = {
   kind: PropKind;
   x: number; y: number; // pixel position of the base
@@ -68,7 +87,11 @@ export type Prop = {
 
 export type Light = { x: number; y: number; r: number; color: string; flicker?: number };
 
+export type Motif = { kind: "paw" | "rose" | "scorch" | "mural"; x: number; y: number; r: number };
+/** A boardwalk: the line it follows (pixels) and how wide it is. Its planks lie across that line (gfx/terrain). */
+export type Deck = { pts: [number, number][]; w: number; x0: number; y0: number; x1: number; y1: number };
 export type CityMap = {
+  decks?: Deck[]; under?: Uint8Array; // under: what lies below the planks, 0 where nothing was noted
   seed: number;
   tiles: Uint8Array;
   district: Uint8Array;
@@ -82,7 +105,12 @@ export type CityMap = {
   roadsH: number[];
   stage?: StageId; // "depths" for the sewers; the city when missing
   dive?: import("./depths").DiveMap; // rooms and gates of a Depths floor
+  skate?: SkateFeatures; // what a skateboard can do here (game/skate)
+  motifs?: Motif[]; // pictures laid into the paving (gfx/terrain)
+  baked?: { kind: PropKind; variant: number; x: number; y: number }[]; // trees deep in a wood: painted into the ground (world/land)
 };
+/** World pixels. A rail is a line at knee height; a ramp throws you up when you ride over its lip in its direction. */
+export type SkateFeatures = { rails: { x0: number; y0: number; x1: number; y1: number }[]; ramps: { x: number; y: number; w: number; h: number; dir: "n" | "e" | "s" | "w" }[] };
 
 export const idx = (x: number, y: number) => y * MAP_W + x;
 

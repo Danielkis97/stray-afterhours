@@ -1,11 +1,31 @@
 import {
-  ARCHETYPES, AV_FRAMES, AV_H, AV_W, DEFAULT_APPEARANCE, PALETTES, PRESETS, SLOT_LABEL, SLOT_ORDER, layerOptions, avatarAtlas, randomAppearance,
-  type Appearance, type AvAnim, type ColorKey, type SlotKey, type View,
+  ARCHETYPES, AV_FOOT, AV_W, COLOURS, DEFAULT_APPEARANCE, PRESETS, SKINS, SLOT_LABEL, layerOptions, randomAppearance,
+  type AnySlot, type Appearance, type ColorKey, type View,
 } from "../gfx/avatar";
+import { figureNow, paintWalker, WANIMS, type WAnim } from "../gfx/walker";
+import { skinOf } from "../gfx/walker_parts";
 import { Pix } from "../gfx/pixel";
+import { pen } from "../gfx/surface";
 import { text, textWidth } from "../gfx/font";
 
-const COLOR_LABEL: Record<ColorKey, string> = { fur: "Fur / skin", top: "Top", pants: "Pants", shoes: "Shoes", accent: "Accent", hair: "Hair", eyes: "Eyes" };
+type Paint = ColorKey | "skin";
+const COLOR_LABEL: Record<Paint, string> = { fur: "Fur", skin: "Skin", top: "Top", pants: "Pants", shoes: "Shoes", accent: "Accent", hair: "Hair", eyes: "Eyes" };
+const swatches = (k: Paint) => (k === "skin" ? SKINS : COLOURS[k]);
+/** The wardrobe: what is on each rail, and which colours belong to it. */
+const RAILS: { id: string; name: string; slots: AnySlot[]; colors: Paint[] }[] = [
+  { id: "stray", name: "Stray", slots: ["hair", "eyes", "brows", "mouth", "face", "build"], colors: ["fur", "skin", "hair", "eyes"] },
+  { id: "outfit", name: "Outfit", slots: ["top", "pants", "shoes", "neck", "hands", "stance"], colors: ["top", "pants", "shoes", "accent"] },
+  { id: "extras", name: "Extras", slots: ["headwear", "back", "held"], colors: ["accent", "top"] },
+  { id: "ready", name: "Ready to go", slots: [], colors: [] },
+];
+/** Which part of the figure shows an option best: x, y, width, height in its picture, the view, and how much larger it is shown. */
+const LENS: Record<AnySlot, [number, number, number, number, View, number]> = {
+  hair: [22, 9, 40, 36, "front", 2], eyes: [30, 23, 26, 24, "front", 3], brows: [30, 23, 26, 24, "front", 3], mouth: [30, 25, 26, 24, "front", 3], face: [30, 22, 26, 24, "front", 3], headwear: [22, 4, 40, 36, "front", 2], neck: [22, 24, 40, 36, "front", 2],
+  top: [22, 35, 40, 36, "front", 2], pants: [22, 40, 40, 36, "front", 2], shoes: [22, 42, 40, 36, "front", 2], hands: [22, 28, 40, 36, "front", 2], back: [22, 26, 40, 36, "back", 2], held: [22, 24, 40, 36, "front", 2], build: [2, 4, 80, 72, "front", 1], stance: [2, 4, 80, 72, "front", 1],
+};
+const KIND: [number, number, number, number] = [24, 14, 36, 28], FULL: [number, number, number, number] = [15, 3, 52, 74];
+/** Beside fur and skin only the colour of what one is choosing right now. */
+const tints = (r: string, s: AnySlot, all: Paint[]) => (r !== "stray" ? all : all.filter((c) => c === "fur" || c === "skin" || c === (s === "eyes" ? "eyes" : "hair"))); // (a natural crop has the colour of the fur)
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const VIEWS: View[] = ["front", "side", "back"];
 
@@ -14,7 +34,7 @@ const VIEWS: View[] = ["front", "side", "back"];
 // a low resolution and scaled up with hard pixels, like the game.
 const SW = 104, SH = 116, FEET = 94;
 // The part of the stage on show: cropped close so the Stray reads big.
-const CX = 10, CY = 14, CW = 84, CH = 94;
+const CX = 4, CY = 24, CW = 96, CH = 88;
 let wall: HTMLCanvasElement | null = null;
 function paintWall() {
   if (wall) return wall;
@@ -49,7 +69,7 @@ function neonSign() {
 type Drop = { x: number; y: number; v: number };
 function drawStage(g: CanvasRenderingContext2D, img: HTMLCanvasElement, t: number, drops: Drop[], dt: number) {
   g.imageSmoothingEnabled = false;
-  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = "#0d0a14"; g.fillRect(0, 0, SW, SH); // covered every time: light must never pile up
   g.drawImage(paintWall(), 0, 0);
   // Neon sign: buzzing, with a stutter every few seconds.
   const flick = Math.sin(t * 2.1) > 0.97 || (Math.sin(t * 13) > 0.6 && Math.sin(t * 0.7) > 0.9) ? 0.25 : 1;
@@ -67,12 +87,12 @@ function drawStage(g: CanvasRenderingContext2D, img: HTMLCanvasElement, t: numbe
   g.save(); g.beginPath(); g.ellipse(52, FEET + 9, 30, 7, 0, 0, Math.PI * 2); g.clip();
   g.fillStyle = "#14121e"; g.fillRect(0, FEET, SW, 20);
   g.globalAlpha = 0.38;
-  for (let j = 0; j < 18; j++) { const sx = Math.round(Math.sin(t * 3 + j * 0.9) * (j > 4 ? 1 : 0)); g.drawImage(img, 0, AV_H - 1 - j * 2, AV_W, 2, 52 - AV_W / 2 + sx, FEET + j, AV_W, 1); }
+  for (let j = 0; j < 18; j++) { const sx = Math.round(Math.sin(t * 3 + j * 0.9) * (j > 4 ? 1 : 0)); g.drawImage(img, 0, AV_FOOT - 1 - j * 2, AV_W, 2, 52 - AV_W / 2 + sx, FEET + j, AV_W, 1); }
   g.globalAlpha = 0.5; g.fillStyle = "#ff7ae0"; g.fillRect(48 + Math.round(Math.sin(t * 2) * 2), FEET + 13, 8, 1);
   g.restore();
   // The Stray, with a soft contact shadow.
   g.globalAlpha = 0.55; g.fillStyle = "#05060c"; g.beginPath(); g.ellipse(52, FEET - 1, 12, 3, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
-  g.drawImage(img, 52 - AV_W / 2, FEET - AV_H + 3);
+  g.drawImage(img, 52 - AV_W / 2, FEET - AV_FOOT);
   // Rain, and dust turning in the spotlight.
   while (drops.length < 34) drops.push({ x: Math.random() * SW, y: Math.random() * SH, v: 70 + Math.random() * 50 });
   g.fillStyle = "#b8c8ff";
@@ -93,65 +113,85 @@ function drawStage(g: CanvasRenderingContext2D, img: HTMLCanvasElement, t: numbe
 // Character creator inside the shared overlay element. Calls onSave with the final look.
 export function openCreator(root: HTMLElement, opts: { name: string; appearance?: Appearance; first: boolean; onSave: (name: string, a: Appearance) => void; onClose: () => void }) {
   let a: Appearance = structuredClone(opts.appearance ?? DEFAULT_APPEARANCE);
-  let view: View = "front", anim: AvAnim = "idle", t = 0, raf = 0, last = performance.now();
+  let view: View = "front", anim: WAnim = "idle", since = 0, t = 0, raf = 0, last = performance.now(), rail = RAILS[0], slot: AnySlot = "hair";
   const drops: Drop[] = [];
+  const thumb = (i: number, cls = "") => `<canvas width="1" height="1" data-pic="${i}"${cls ? ` class="${cls}"` : ""}></canvas>`;
   root.innerHTML = `<div class="creator">
     <header class="cr-head">
-      <div class="eyebrow">${opts.first ? "WELCOME TO THE UNDERCITY · CREATE YOUR STRAY" : "MIRROR · EDIT YOUR STRAY"}</div>
-      <h2>${opts.first ? "Who are you tonight?" : "New look."}</h2>
+      <div><div class="eyebrow">${opts.first ? "WELCOME TO THE UNDERCITY · CREATE YOUR STRAY" : "MIRROR · EDIT YOUR STRAY"}</div>
+      <h2>${opts.first ? "Who are you tonight?" : "New look."}</h2></div>
+      <label class="cr-name"><span>STREET NAME</span><input id="cr-name" maxlength="18" value="${esc(opts.name)}" autocomplete="off" placeholder="Type a name…"/></label>
     </header>
     <div class="creator-grid">
       <section class="creator-preview frame">
-        <canvas id="cr-canvas" width="${CW}" height="${CH}" aria-label="Character preview"></canvas>
-        <div class="cr-turn">
-          <button class="cr-rot" data-rot="-1" aria-label="Turn left">◀</button>
-          <div class="cr-seg" role="group" aria-label="View"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button></div>
-          <button class="cr-rot" data-rot="1" aria-label="Turn right">▶</button>
-        </div>
-        <div class="cr-seg" role="group" aria-label="Animation"><button data-anim="idle">Idle</button><button data-anim="run">Walk</button><button data-anim="cast">Act</button></div>
+        <div class="cr-stage"><canvas id="cr-canvas" width="${CW}" height="${CH}" aria-label="Character preview"></canvas>
+          <button class="cr-rot" data-rot="-1" aria-label="Turn left">◀</button><button class="cr-rot" data-rot="1" aria-label="Turn right">▶</button></div>
+        <div class="cr-seg" role="group" aria-label="View"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button></div>
+        <div class="cr-seg" role="group" aria-label="Animation"><button data-anim="idle">Idle</button><button data-anim="walk">Walk</button><button data-anim="run">Run</button><button data-anim="cast">Act</button><button data-anim="wave">Wave</button><button data-anim="dance">Dance</button></div>
         <button class="btn teal cr-random" id="cr-random">🎲 Randomize</button>
-        <div class="cr-presets"><span>PRESETS</span><div>${PRESETS.map((p, i) => `<button data-preset="${i}" title="${esc(p.name)}"><canvas width="${AV_W}" height="${AV_H}" data-thumb="${i}"></canvas><i>${esc(p.name)}</i></button>`).join("")}</div></div>
       </section>
       <section class="creator-controls frame">
-        <label class="cr-name"><span>STREET NAME</span><input id="cr-name" maxlength="18" value="${esc(opts.name)}" autocomplete="off" placeholder="Type a name…"/></label>
-        <div class="cr-block"><b>BODY</b><div class="cr-arch" id="cr-arch"></div></div>
-        <div class="cr-block"><b>OUTFIT</b><div id="cr-slots" class="cr-slots"></div></div>
-        <div class="cr-block"><b>COLOURS</b><div id="cr-colors" class="cr-colors"></div></div>
+        <div class="cr-tabs" role="tablist">${RAILS.map((r) => `<button role="tab" data-rail="${r.id}">${r.name}</button>`).join("")}</div>
+        <div class="cr-presets" id="cr-presets" hidden>${PRESETS.map((p, i) => `<button data-preset="${i}" title="${esc(p.name)}">${thumb(i, "cr-pre")}<i>${esc(p.name)}</i></button>`).join("")}</div>
+        <div class="cr-arch" id="cr-arch">${ARCHETYPES.map((x, i) => `<button data-arch="${x.id}">${thumb(i, "cr-kind")}<i>${x.name}</i></button>`).join("")}</div>
+        <div id="cr-slots" class="cr-slots"></div>
+        <div id="cr-opts" class="cr-opts"></div>
+        <div id="cr-colors" class="cr-colors"></div>
       </section>
     </div>
     <div class="modal-actions"><button class="btn primary cr-go" id="cr-save">${opts.first ? "Enter the Undercity →" : "Save look"}</button>${opts.first ? "" : `<button class="btn" id="cr-cancel">Cancel</button>`}</div>
-    <p class="fine">Your look is yours: any body, colours and outfit. In Night Shift your class adds its own silhouette, weapon and effects on top. Saved on this device only.</p>
+    <p class="fine">Your look is yours: any kind, colours and outfit. In Night Shift your class adds its own silhouette, weapon and effects on top. Saved on this device only.</p>
   </div>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
-  // Preset buttons carry a little portrait of the look they apply.
-  root.querySelectorAll<HTMLCanvasElement>("canvas[data-thumb]").forEach((c) => { const g = c.getContext("2d")!; g.imageSmoothingEnabled = false; g.drawImage(avatarAtlas(PRESETS[Number(c.dataset.thumb)].a).front.idle[0], 0, 0); });
+  // Little pictures of what one can pick, always on the Stray as it looks right now. They are painted a few per frame.
+  let queue: (() => void)[] = [], listed = "";
+  const shoot = (c: HTMLCanvasElement, look: Appearance, [x, y, w, h]: readonly number[], v: View, scale: number) => () => {
+    const src = paintWalker(look, v, "idle", 0).canvas(); c.width = w; c.height = h; c.style.width = `${w * scale}px`; c.style.height = `${h * scale}px`; pen(c).drawImage(src, -x, -y);
+  };
+  const pics = (sel: string) => [...root.querySelectorAll<HTMLCanvasElement>(sel)];
+  let ready = false; // the ready-made ones are painted when somebody opens their rail
+  const worn = (s: AnySlot) => { const l = layerOptions(s), i = Math.max(0, l.findIndex((o) => o.id === a.layers[s])); return { l, i, cur: l[i] }; };
+  const wear = (s: AnySlot, id: string): Appearance => ({ ...a, layers: { ...a.layers, [s]: id, ...(["eyes", "brows", "mouth", "hair"].includes(s) ? { face: "none", headwear: "none" } : s === "neck" ? { held: "none" } : s === "top" ? { held: "none", neck: "none", back: "none", stance: "easy" } : s === "back" ? { neck: "none", hair: "none" } : s === "hands" ? { held: "none", stance: "easy" } : {}) } });
   const render = () => {
-    $("cr-arch").innerHTML = ARCHETYPES.map((x) => `<button data-arch="${x.id}" aria-pressed="${a.archetype === x.id}">${x.name}</button>`).join("");
-    $("cr-slots").innerHTML = SLOT_ORDER.map((s) => {
-      const opts = layerOptions(s), i = Math.max(0, opts.findIndex((o) => o.id === a.layers[s])), cur = opts[i];
-      return `<div class="cr-slot"><span>${SLOT_LABEL[s]}</span><button data-step="${s}:-1" aria-label="Previous ${SLOT_LABEL[s]}">◀</button><em>${cur.name}<small>${i + 1}/${opts.length}</small></em><button data-step="${s}:1" aria-label="Next ${SLOT_LABEL[s]}">▶</button></div>`;
+    a = structuredClone(a); // a new object for each look: the finished pictures are kept per object
+    const shown = rail.id === "stray"; $("cr-arch").hidden = !shown; $("cr-presets").hidden = rail.id !== "ready";
+    root.querySelectorAll<HTMLButtonElement>("[data-arch]").forEach((b) => b.setAttribute("aria-pressed", String(a.archetype === b.dataset.arch)));
+    root.querySelectorAll<HTMLButtonElement>("[data-rail]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rail === rail.id)));
+    $("cr-slots").innerHTML = rail.slots.map((s) => {
+      const { l, i, cur } = worn(s);
+      return `<div class="cr-slot${s === slot ? " on" : ""}"><button data-step="${s}:-1" aria-label="Previous ${SLOT_LABEL[s]}">◀</button><button class="cr-pick" data-pick="${s}"><span>${SLOT_LABEL[s]}<small>${i + 1}/${l.length}</small></span><em>${cur.name}</em></button><button data-step="${s}:1" aria-label="Next ${SLOT_LABEL[s]}">▶</button></div>`;
     }).join("");
-    $("cr-colors").innerHTML = (Object.keys(PALETTES) as ColorKey[]).map((k) => `<div class="cr-color"><span>${COLOR_LABEL[k]}</span><div>${PALETTES[k].map((c) => `<button class="sw" data-color="${k}:${c}" style="--c:${c}" aria-label="${COLOR_LABEL[k]} ${c}" aria-pressed="${a.colors[k] === c}"></button>`).join("")}</div></div>`).join("");
+    const { l } = worn(slot), box = $("cr-opts"); box.hidden = !rail.slots.length;
+    if (listed !== slot) { listed = slot; box.innerHTML = l.map((o, i) => `<button data-opt="${slot}:${o.id}" title="${esc(o.name)}" aria-label="${SLOT_LABEL[slot]}: ${esc(o.name)}">${thumb(i, "cr-opt")}</button>`).join(""); box.scrollTop = 0; }
+    root.querySelectorAll<HTMLButtonElement>("[data-opt]").forEach((b) => { const on = b.dataset.opt === `${slot}:${worn(slot).cur.id}`; b.setAttribute("aria-pressed", String(on)); if (on && (b.offsetTop < box.scrollTop || b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = b.offsetTop - 8; });
+    $("cr-colors").innerHTML = tints(rail.id, slot, rail.colors).map((k) => { const now = k === "skin" ? skinOf(a) : a.colors[k], list = swatches(k); return `<div class="cr-color"><span>${COLOR_LABEL[k]}</span><div>${(list.includes(now) ? list : [now, ...list]).map((c) => `<button class="sw" data-color="${k}:${c}" style="--c:${c}" aria-label="${COLOR_LABEL[k]} ${c}" aria-pressed="${now === c}"></button>`).join("")}</div></div>`; }).join("");
     root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
     root.querySelectorAll<HTMLButtonElement>("[data-anim]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.anim === anim)));
+    const [x, y, w, h, v, k] = LENS[slot];
+    if (rail.id === "ready") { queue = ready ? [] : pics(".cr-pre").map((c, i) => shoot(c, PRESETS[i].a, FULL, "front", 2)); ready = true; return; }
+    queue = [...pics(".cr-opt").map((c, i) => shoot(c, wear(slot, l[i].id), [x, y, w, h], v, k)), ...(shown ? pics(".cr-kind").map((c, i) => shoot(c, { ...a, archetype: ARCHETYPES[i].id, layers: { ...a.layers, headwear: "none", held: "none", neck: "none", hair: "none" } }, KIND, "front", 2)) : [])];
   };
+  const play = (n: WAnim) => { anim = n; since = t; };
   root.onclick = (e) => {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.view) view = b.dataset.view as View;
     else if (b.dataset.rot) view = VIEWS[(VIEWS.indexOf(view) + Number(b.dataset.rot) + VIEWS.length) % VIEWS.length];
-    else if (b.dataset.anim) anim = b.dataset.anim as AvAnim;
+    else if (b.dataset.anim) play(b.dataset.anim as WAnim);
+    else if (b.dataset.rail) { rail = RAILS.find((r) => r.id === b.dataset.rail)!; slot = rail.slots[0] ?? slot; }
     else if (b.dataset.arch) a.archetype = b.dataset.arch as Appearance["archetype"];
+    else if (b.dataset.pick) slot = b.dataset.pick as AnySlot;
+    else if (b.dataset.opt) { const [s, id] = b.dataset.opt.split(":"); a.layers[s as AnySlot] = id; }
     else if (b.dataset.step) {
-      const [slot, dir] = b.dataset.step.split(":") as [SlotKey, string];
-      const list = layerOptions(slot), i = list.findIndex((o) => o.id === a.layers[slot]);
-      a.layers[slot] = list[(i + Number(dir) + list.length) % list.length].id;
-    } else if (b.dataset.color) { const [k, c] = b.dataset.color.split(":"); a.colors[k as ColorKey] = c; }
+      const [s, dir] = b.dataset.step.split(":") as [AnySlot, string], { l, i } = worn(s);
+      a.layers[s] = l[(i + Number(dir) + l.length) % l.length].id; slot = s;
+    } else if (b.dataset.color) { const [k, c] = b.dataset.color.split(":"); a.colors[k as Paint] = c; }
     else if (b.dataset.preset) a = structuredClone(PRESETS[Number(b.dataset.preset)].a);
     else if (b.id === "cr-random") a = randomAppearance();
     else if (b.id === "cr-save") { stop(); opts.onSave($<HTMLInputElement>("cr-name").value, a); return; }
     else if (b.id === "cr-cancel") { stop(); opts.onClose(); return; }
     else return;
+    if (slot === "back" && (b.dataset.pick || b.dataset.opt || b.dataset.step || b.dataset.rail)) view = "back"; else if (view === "back" && (b.dataset.pick || b.dataset.rail)) view = "front";
     render();
   };
   const canvas = $<HTMLCanvasElement>("cr-canvas"), out = canvas.getContext("2d")!;
@@ -161,11 +201,11 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
     t += dt;
     last = now;
-    const frames = avatarAtlas(a)[view][anim];
-    const fps = anim === "run" ? 10 : anim === "cast" ? 6 : 4;
-    drawStage(g, frames[Math.floor(t * fps) % AV_FRAMES[anim]], t, drops, dt);
+    const u = t - since, w = WANIMS[anim], rests = anim === "idle" && u % 9 > 7.7, play = rests ? "gesture" : anim; // now and then a hand through the hair
+    drawStage(g, figureNow(a, view, play, Math.floor((rests ? (u % 9) - 7.7 : u) * (rests ? WANIMS.gesture.fps : w.fps))), t, drops, dt);
     out.imageSmoothingEnabled = false;
     out.drawImage(stage, CX, CY, CW, CH, 0, 0, CW, CH);
+    for (const t0 = performance.now(); queue.length && performance.now() - t0 < 5; ) queue.shift()!();
     raf = requestAnimationFrame(frame);
   };
   const stop = () => cancelAnimationFrame(raf);

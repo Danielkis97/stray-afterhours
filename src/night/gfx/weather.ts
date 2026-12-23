@@ -5,6 +5,7 @@
 import { hash2 } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type CityMap } from "../world/map";
 import type { Renderer } from "./renderer";
+import { pen } from "./surface";
 
 export type Sky = "rain" | "mist" | "clear";
 export const skyOf = (seed: number): Sky => { const h = hash2(seed | 0, 7, 3); return h < 0.45 ? "rain" : h < 0.75 ? "mist" : "clear"; };
@@ -16,7 +17,7 @@ function mist() {
   if (mistTex) return mistTex;
   const S = 256, cv = document.createElement("canvas");
   cv.width = cv.height = S;
-  const c = cv.getContext("2d")!;
+  const c = pen(cv);
   // Soft blobs drawn with wrap-around so the texture tiles without a seam.
   for (let i = 0; i < 26; i++) {
     const x = hash2(i, 1, 9) * S, y = hash2(i, 2, 9) * S, r = 30 + hash2(i, 3, 9) * 60;
