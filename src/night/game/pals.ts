@@ -52,7 +52,7 @@ export class Pals {
 
   step(run: Run, dt: number) {
     this.hitCd -= dt;
-    if (!run.dive) this.pound(run, dt);
+    if (!run.indoors) this.pound(run, dt);
     const ult = run.ultT > 0;
     if (ult && !this.ulted) for (const p of this.crew) if (p.act < 0) p.rest = 0;
     this.ulted = ult;

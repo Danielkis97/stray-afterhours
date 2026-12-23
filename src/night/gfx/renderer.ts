@@ -90,8 +90,13 @@ export class Renderer {
     this.gpu.setMap(map);
     for (const k of [...this.chunks.keys()]) this.forget(k);
     this.roughs.clear(); this.stale.clear(); this.job = null; this.vx = this.vy = 0; this.planAt = 0; this.since = 0;
+    if (this.bare) { this.crew.want("chunk", []); this.held = 0; return; }
     this.crew.setMap(map); this.held = performance.now();
   }
+  /** A room of the Tower brings its own floor (gfx/dial): no ground to paint. */
+  private get bare() { return this.map?.stage === "tower"; }
+  /** What else shines by itself in this frame, laid over the ground's own windows and signs. */
+  shine: { img: HTMLCanvasElement; x: number; y: number } | null = null;
   follow(x: number, y: number) {
     this.camX = Math.round(Math.max(0, Math.min(MAP_W * TILE - this.w, x - this.w / 2)));
     this.camY = Math.round(Math.max(0, Math.min(MAP_H * TILE - this.h, y - this.h / 2)));
@@ -146,6 +151,7 @@ export class Renderer {
   private dueOf(key: number) { const x = (key % 1000) * CHUNK_PX, y = Math.floor(key / 1000) * CHUNK_PX; return this.due(x, y, x + CHUNK_PX, y + CHUNK_PX); }
   private list: Wish[] = [];
   private plan() {
+    if (this.bare) { this.list.length = 0; return; }
     const now = performance.now(), gone = (now - this.planAt) / 1000; this.planAt = now;
     if (gone > 0.0005) {
       const u = (this.camX - this.wx) / gone, v = (this.camY - this.wy) / gone, still = gone > 0.5 || Math.hypot(u, v) > 1500, k = still ? 1 : 1 - Math.exp(-gone / 0.12);
@@ -205,6 +211,7 @@ export class Renderer {
     c.globalAlpha = 1;
     c.fillStyle = "#0b0c16";
     c.fillRect(0, 0, this.w, this.h);
+    if (this.bare) { this.holes = 0; return; }
     const ox = this.ox, oy = this.oy, soft = this.open || this.crew.on; let holes = 0;
     for (let cy = Math.floor(oy / CHUNK_PX); cy <= Math.floor((oy + this.h) / CHUNK_PX); cy++)
       for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {
@@ -230,6 +237,7 @@ export class Renderer {
         const ch = this.chunks.get(cy * 1000 + cx);
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
+    if (this.shine) { c.drawImage(this.shine.img, this.shine.x, this.shine.y); this.shine = null; }
     if (full) { this.gpu.emit(this.ctx, this.neon, a); return; }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
@@ -262,8 +270,8 @@ export class Renderer {
   // Multiply darkness over the frame, punched open by coloured lights.
   lighting(ambient: string, lights: GpuLight[]) {
     if (this.full) {
-      const deep = this.map?.stage === "depths";
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: deep ? 0.12 : 0.6, air: deep ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures });
+      const deep = this.map?.stage === "depths", up = this.bare;
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures });
       return;
     }
     const l = this.lctx;

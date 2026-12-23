@@ -15,6 +15,8 @@ export type Figure = {
   paint: (p: Pose, rage: boolean) => Pix;
   /** What a move throws (muzzle flash, coins, smoke), painted over the rendered figure of gfx/bossatlas. */
   fx?: (p: Pose, rage: boolean) => Pix;
+  /** The last touch on a rendered picture with its effects (fading out, dissolving). */
+  finish?: (out: Pix, p: Pose) => void;
   /**
    * How the boss's states map to animations. "moves" (the bosses in game/bossdefs): wind<n>, go<n>, rel<n> for the
    * move it picked. "states" (the Rat King's own state machine): windA/windB/crouch+air for states 1/2/3 and

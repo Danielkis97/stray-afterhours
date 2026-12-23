@@ -32,6 +32,8 @@ import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
 import { signIcon } from "./gfx/diveart";
+import { GOAL_HINT, TOWER_BOSSES, WORKS_NAME, type Stair } from "./game/tower";
+import { drawWatch, QUARTERS, towerLine, towerNotes } from "./ui/tower";
 import type { Room } from "./world/depths";
 import { ULTIMATES } from "./game/ultimates";
 import { ARCANA, type ArcanaId } from "./data/arcana";
@@ -60,6 +62,7 @@ import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } f
 import { TRICKS } from "./game/skate";
 import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
 import { DEPTHS_NAMES } from "./world/map";
+import { TOWER_NAMES } from "./world/tower";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
 import { strokeName, tollOf } from "./data/lore";
@@ -141,7 +144,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-crew" id="crew"></div>
   <div class="hud-skills" id="skills"></div>
-  <div class="hud-buttons"><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
+  <div class="hud-buttons"><button class="frame hidden" id="btn-bell" title="Strike the bell now: this self stays where it stands"><span>BELL</span><kbd data-btn='X'>${keyOf("use")}</kbd><i class="cd" id="bell-cd"></i></button><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
@@ -296,7 +299,7 @@ function renderDaily() {
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId);
   b.disabled = left <= 0 || locked;
-  b.textContent = locked ? "Locked Waker" : left ? (place === "depths" ? "Go down →" : "Start the night →") : "Back after midnight";
+  b.textContent = locked ? "Locked Waker" : left ? (place === "depths" ? "Go down →" : place === "tower" ? "Climb →" : "Start the night →") : "Back after midnight";
   syncStartM();
 }
 // Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
@@ -315,15 +318,19 @@ document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.on
 let place: StageId = "city";
 const DEPTHS_AT = 10;
 const depthsOpen = () => profile.bestWave >= DEPTHS_AT || !!import.meta.env.DEV && new URLSearchParams(location.search).has("depths");
+/** The Tower behind the right gate: open for whoever brought one stroke of the bell back, from wherever. */
+const towerOpen = () => profile.bosses.length > 0 || !!import.meta.env.DEV && new URLSearchParams(location.search).has("tower");
+const placeOpen = (p: StageId) => (p === "depths" ? depthsOpen() : p === "tower" ? towerOpen() : true);
 // The prep screen belongs to whichever door the player came through.
 function renderPlace() {
-  const down = place === "depths", best = feats(profile).depths ?? 0;
-  $("prep-tag").textContent = down ? "GETTING READY · THE DEPTHS" : "GETTING READY · THE CITY ABOVE";
-  $("prep-title").innerHTML = down ? "THE<br><em>DEPTHS</em>" : "UP<br><em>TOP</em>";
+  const down = place === "depths", up = place === "tower", best = feats(profile).depths ?? 0, top = feats(profile).tower ?? 0;
+  $("prep-tag").textContent = down ? "GETTING READY · THE DEPTHS" : up ? "GETTING READY · THE CLOCK TOWER" : "GETTING READY · THE CITY ABOVE";
+  $("prep-title").innerHTML = down ? "THE<br><em>DEPTHS</em>" : up ? "THE<br><em>TOWER</em>" : "UP<br><em>TOP</em>";
   $("prep-text").textContent = down
     ? `Room by room, floor by floor. Clear a room, take what its door promised, pick the next one. A boss guards every way down, and only the lift behind it brings your loot home.${best ? ` Deepest so far: room ${best}.` : ""}`
+    : up ? `Every room lasts one stroke: thirteen seconds. Then time runs back, and whoever you just were fights beside you. Hold, wind, ring and strike together with yourself, floor by floor, up to the keeper nobody talks about.${top ? ` Highest so far: floor ${top}.` : ""}`
     : "The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.";
-  $("lobby").classList.toggle("deep", down);
+  $("lobby").classList.toggle("deep", down); $("lobby").classList.toggle("tower", up);
 }
 
 let stageT = 0;
@@ -356,9 +363,9 @@ function startRun(orders: Orders | null = null) {
   clearSuspend();
   const seed = orders ? orders.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   // Night Orders: the same for everyone, so no gear and 1x heat.
-  const where: StageId = orders || !depthsOpen() ? "city" : place;
+  const where: StageId = orders || !placeOpen(place) ? "city" : place;
   attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile)), orders);
-  if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else if (where === "tower") quarterCard(0); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
 // The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
 // What the player does or feels stays in the middle.
@@ -459,7 +466,7 @@ function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
   const fresh = st.content === CONTENT_VERSION;
-  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : "wave"} ${st.wave}</h2>
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : st.stage === "tower" ? "The Tower, hour" : "wave"} ${st.wave}</h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
@@ -469,7 +476,7 @@ function offerResume() {
 let restoring = 0; // counts up with every restore; the one before it, or one that was called off, stops at its next slice
 function resumeRun(st: Suspend) {
   const me = ++restoring;
-  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div><div class="modal-actions"><button class="btn" id="resume-stop">Not now</button></div></div>`, "restore");
+  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : st.stage === "tower" ? "hour" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div><div class="modal-actions"><button class="btn" id="resume-stop">Not now</button></div></div>`, "restore");
   $("resume-stop").onclick = stopRestore;
   const failed = (e: unknown) => { if (me !== restoring) return; restoring++; run = null; view = null; reportError(e); restoreFailed(st); };
   const start = () => {
@@ -607,7 +614,7 @@ function bookRun(run: Run): Booked {
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
   // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
-  const deep = !!run.dive, cityWave = deep ? 0 : run.wave + 1;
+  const deep = run.indoors, cityWave = deep ? 0 : run.wave + 1;
   booked = { run, secured, pay, carried, news };
   // Loot and caps first. Everything after them stands on its own, so a fault in one of the extras costs only that one.
   if (secured) {
@@ -636,7 +643,7 @@ function bookRun(run: Run): Booked {
   safely(() => { freshUnlocks = checkUnlocks(profile); });
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
-  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, extracted: secured,
+  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
@@ -645,7 +652,7 @@ function bookRun(run: Run): Booked {
     profile.orders = o;
   }
   const how = secured ? "extracted" : run.abandoned ? "abandoned" : "died";
-  profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
+  profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}), ...(run.tower ? { tower: run.tower.floor + 1 } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
   safely(() => { freshFeats = checkAchievements(profile); }); news.push(() => announceFeats(freshFeats, 900));
   // The saved night goes last, once its result is on the books.
   saveProfile(profile);
@@ -696,6 +703,7 @@ function useStation(s: Station) {
   hub?.skate.stow(s.id !== "statue"); // no boards indoors
   if (s.id === "portal") { place = "city"; enterPrep(); }
   else if (s.id === "depths" && depthsOpen()) { place = "depths"; enterPrep(); }
+  else if (s.id === "arena" && towerOpen()) { place = "tower"; enterPrep(); }
   else if (s.id === "locker") openStash();
   else if (s.id === "mirror") openCharacter(false);
   else if (s.id === "merchant") openShop();
@@ -728,6 +736,13 @@ function syncHub() {
     const open = depthsOpen();
     g.soon = !open; g.label = open ? "The Depths" : "Sealed Gate";
     g.prompt = open ? "Go down into the sewers" : `Sealed. Last to wave ${DEPTHS_AT} up in the city and Rivets lets you through.`;
+  }
+  // The right gate opens for whoever has brought one stroke of the bell back.
+  const a = hub.stations.find((s) => s.id === "arena");
+  if (a) {
+    const open = towerOpen();
+    a.soon = !open; a.label = open ? "The Tower" : "Chained Gate"; a.hint = open ? "Thirteen seconds to a room, and whoever you just were climbs with you. A Tollkeeper waits on every landing." : "Behind the chains something ticks. Beat any Tollkeeper, and the stroke you bring back opens it.";
+    a.prompt = open ? "Climb the clock tower" : "Chained. Bring back one stroke of the bell: beat any Tollkeeper.";
   }
 }
 // The stations of the town are painted places (ui/stage); this is what they need from here.
@@ -808,9 +823,24 @@ function onEvent(kind: string, text: string, data?: unknown) {
     placeCard(data as number, text);
     setTimeout(() => { if (run?.dive) toast("TAKE THE LIFT UP WITH EVERYTHING, OR GO DEEPER"); }, 3600);
   }
+  if (run?.tower) towerEvent(kind, text, data);
   if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
 }
 
+function towerEvent(kind: string, text: string, data: unknown) {
+  if (!run?.tower) return; const tw = run.tower;
+  if (kind === "tower") { const s = data as Stair; view?.enterMap(); renderAffinity(); $("place").classList.remove("play"); if (s.goal !== "mirror") { toast(text, true); toast(GOAL_HINT[s.goal].toUpperCase()); } if (s.works !== "none") toast(`${WORKS_NAME[s.works]} · KEEP OUT OF THEIR WAY`); }
+  if (kind === "towerfloor" && data) quarterCard(tw.floor);
+  if (kind === "bell" && text) toast(text === "mirror" ? "YOUR OWN FOOTPRINTS ARE AFTER YOU" : "THE BELL · ONE MORE OF YOU JOINS IN");
+  if (kind === "bell" && !text && tw.floor === 0 && (data as number) === 1) toast("WHO YOU WERE WALKS THE SAME WAY AGAIN", true);
+  if (kind === "towerclear") toast(text, true);
+  if (kind === "landing") { toast(text, true); setTimeout(() => { if (run?.tower?.state === "landing") toast("TAKE THE LIFT DOWN WITH EVERYTHING, OR CLIMB ON"); }, 2600); }
+  if (kind === "mirror") versus(text as ClassId, true);
+}
+function quarterCard(floor: number) {
+  const q = Math.min(3, Math.floor((floor % 13) / 4)), [color, line, again] = QUARTERS[q];
+  introduce(color, `THE TOWER · FLOOR ${floor + 1}`, TOWER_NAMES[q], floor < 13 ? line : again);
+}
 // The name of a floor of The Depths, the way a place introduces itself: large, brief, and out of the way of the fight.
 const PLACES: [color: string, line: string, again: string][] = [
   ["#8af4ff", "Built to hold the rain. It holds other things now.", "The same rain, further down."],
@@ -876,7 +906,7 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
 function bossCard(name: string) {
   const el = $("boss-card");
   const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
-  $("boss-card-wave").textContent = run ? (run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
+  $("boss-card-wave").textContent = run ? (run.tower ? `TOLLKEEPER · FLOOR ${run.tower.floor + 1}` : run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
   $("boss-card-name").textContent = "NO WAY OUT";
   $("boss-card-title").textContent = "THE FIRE CLOSES IN";
   $("boss-card-blurb").textContent = "";
@@ -938,7 +968,7 @@ function playArt(kind: string, v: number, anims: string[], ms: number) {
 let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadKind: EnemyKind | undefined;
 function bossAhead(r: Run, ms: number) {
   const i = r.wave + 5 - ((r.wave + 1) % 5);
-  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
+  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? TOWER_BOSSES[(r.tower.climb * 3 + r.tower.quarter) % TOWER_BOSSES.length] : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
   if (!aheadKind) return;
   if (ahead?.kind !== aheadKind) { const lair = new Image(); if (SCENES.has(aheadKind)) lair.src = asset(`brand/scene/${aheadKind}.webp`); ahead = { kind: aheadKind, it: bossSlices(aheadKind), lair }; }
   for (const t0 = performance.now(); ahead.it && performance.now() - t0 < ms;) if (ahead.it.next().done) ahead.it = null;
@@ -988,7 +1018,15 @@ function coachStep(r: Run, dt: number) {
   if (r.time > 1.5) tip("move", `Move with ${input.pad.active || device === "touch" ? "the stick" : `<kbd>${moveKeys()}</kbd>`}. Your skills fire on their own. ${btn("dash", "A", dashFor(r.classId).name.toUpperCase())} dashes you through enemies.`);
   if (r.time > 3 && r.enemies.some((e) => e.shield && !e.def.boss)) tip("shield", "Some enemies carry an element shield. Hit them with the <b>matching element</b> and it shatters; other elements barely scratch it.");
   if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn("use", "X", "A TAP")} for a blessing.`);
-  if (r.dive) {
+  if (r.tower) {
+    const w = r.tower, bell = btn("use", "X", "THE BELL BUTTON");
+    if (w.floor === 0 && w.stroke === 1 && w.t > 5) tip("tw-stroke", "The big hand goes round in <b>13 seconds</b>. Then time runs back, and whoever you just were does it all again, beside you. Stand on one plate now.");
+    if (w.floor === 0 && w.stroke > 1 && w.t > 1.5) tip("tw-self", "There you are. Your <b>former self</b> walks to its plate again and fights on the way. Take the other one.");
+    if (w.state === "stroke" && w.stroke > 0 && w.plates.some((p) => p.on && Math.hypot(p.x - r.px, p.y - r.py) < 20)) tip("tw-bell", `Done here? ${bell} strikes the bell early. This self stays where it stands.`);
+    if (w.state === "clear") tip("tw-stairs", "The signs over the stairs: the next <b>room</b>, what it <b>pays</b>, and what <b>runs across the dial</b> up there. Stand on one to climb.");
+    if (w.works !== "none" && w.state === "stroke" && w.t > 1) tip("tw-works", "The works hurt <b>everyone</b> they touch, enemies too. Lead them across, and dash through yourself.");
+    if (w.state === "landing") tip("tw-landing", "Take one <b>movement</b>: clockwork that lasts for the whole climb. The lift takes you and your loot home.");
+  } else if (r.dive) {
     if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
     if (r.dive.state === "clear" && r.dive.secrets.some((s) => !s.open && s.room === r.dive!.cur.id)) tip("crack", "There is a draught in here. Look for a <b>cracked wall</b> at the side and dash into it.");
     if (r.dive.state === "fight" && r.dive.toys.length && r.dive.roomT > 1.5) {
@@ -1001,7 +1039,7 @@ function coachStep(r: Run, dt: number) {
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
   if (r.pals.wagon && !r.pals.wagon.open && r.pals.wagon.seen) tip("pound", `Somebody is locked up in there. <b>Dash into the lock</b> ${LOCK_HITS} times. Whoever comes out tags along for the night, up to ${CREW_MAX} at once.`);
-  if (!r.dive) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
+  if (!r.indoors) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
   if (r.rivals.foe) tip("rival", "A <b>rival</b> wants a duel. Red lines and circles show the next attack. Win, and you choose how it ends.");
   if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back angrier.");
   if (bossSeen === 2) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
@@ -1038,7 +1076,7 @@ function runHistory() {
   if (!h.length) return "";
   const by = (k?: string) => { if (!k) return ""; const d = ENEMIES[k as keyof typeof ENEMIES]; return d ? d.name : SRC_NAME[k] ?? k; };
   const how = (e: RunEntry) => e.how === "extracted" ? `<b class="ok">Got out</b>` : e.how === "abandoned" ? "Left" : `Caught${e.by ? ` by ${esc(by(e.by))}` : ""}`;
-  return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
+  return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : e.tower ? " · Tower" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.tower ? `floor ${e.tower}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
 }
 function openTrophies() {
   const f = feats(profile), have = ACHIEVEMENTS.filter((a) => f.got[a.id]).length;
@@ -1197,6 +1235,9 @@ function updateHud(now: number) {
     $("wave").textContent = `FLOOR ${d.floor + 1}`;
     $("wave-left").textContent = d.state === "fight" ? (d.cur.kind === "boss" ? "boss hall" : `${d.left} left`) : d.shaft ? "the way down is open" : "choose a door";
   }
+  if (run.tower) { $("wave").textContent = `FLOOR ${run.tower.floor + 1}`; $("wave-left").textContent = towerLine(run.tower); }
+  const bellB = $("btn-bell"); bellB.classList.toggle("hidden", !run.tower);
+  if (run.tower) { const tw = run.tower, ready = tw.state === "stroke" && tw.t >= 0.8; bellB.classList.toggle("ready", ready); $("bell-cd").style.transform = `scaleY(${tw.state === "stroke" ? (ready ? 0 : 1 - tw.t / 0.8) : 1})`; }
   $("district").textContent = run.dive ? `${run.districtName()} · ${run.dive.cur.kind === "camp" ? "CAMP" : `ROOM ${run.dive.cur.row} / ${ROOMS_PER_FLOOR}`}` : run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
@@ -1215,15 +1256,16 @@ function updateHud(now: number) {
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16]]);
   if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
-  $("objectives").classList.toggle("hidden", !!run.dive);
+  $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
+  const notes = run.tower ? towerNotes(run.tower) : "";
   const obj = run.objectives;
   // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
   // on the map, a question mark while it is still hidden somewhere in the city.
   const pips = (k: string) => obj.filter((o) => o.kind === k).map((o) => (o.done ? `<i class="ok">●</i>` : run!.isRevealed(o.x, o.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join("") || "–";
   const all = (k: string) => obj.some((o) => o.kind === k) && obj.filter((o) => o.kind === k).every((o) => o.done);
   const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
-  $("objectives").innerHTML = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Landmarks", run.marks.list.map((m) => (m.woken ? `<i class="ok">●</i>` : run!.isRevealed(m.x, m.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join(""), run.marks.woken === 5) + line("Rerolls", String(run.rerolls), false);
-  $("objectives").title = "● cleared · ○ found · ? not found yet";
+  if (run.tower) { if (notes !== notesShown) $("objectives").innerHTML = notesShown = notes; } else $("objectives").innerHTML = notesShown = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Landmarks", run.marks.list.map((m) => (m.woken ? `<i class="ok">●</i>` : run!.isRevealed(m.x, m.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join(""), run.marks.woken === 5) + line("Rerolls", String(run.rerolls), false);
+  $("objectives").title = run.tower ? "" : "● cleared · ○ found · ? not found yet";
   renderSkills(); renderCrew();
   const shrine = nearShrine(run);
   const hint = $("interact");
@@ -1231,9 +1273,11 @@ function updateHud(now: number) {
   if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd data-btn='X'>${KEY_E}</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
   drawMinimap();
 }
+let notesShown = "";
 function drawMinimap() {
   if (!run || !minimapBase) return;
   const c = $<HTMLCanvasElement>("minimap").getContext("2d")!;
+  if (run.tower) { drawWatch(c, run.tower, run, performance.now() / 1000); return; }
   if (run.dive) { drawFloorPlan(c, run.dive, run, performance.now() / 1000); return; }
   // A radar around the player, zoomed in so streets read; the fog is a dark hatch, not a grid of question marks.
   const ZOOM = 2.4, worldW = MAP_W * TILE, view = worldW / ZOOM, s = 160 / view;
@@ -1459,7 +1503,7 @@ const arcanaCard = (a: (typeof ARCANA)[ArcanaId], i: number): EpicCard => ({ att
 function openArcana() {
   if (!run) return;
   const cards = run.arcanaChoices.map((id, i) => epicCardHtml(arcanaCard(ARCANA[id], i))).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.dive ? `FLOOR ${run.dive.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.indoors ? `FLOOR ${(run.dive ?? run.tower)!.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
   tiltCards();
@@ -1482,7 +1526,7 @@ function openPause() {
   run.phase = "paused";
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.dive ? "ROOM" : "WAVE"}</small><b>${run.wave + 1}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
     ${buildPanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
@@ -1504,6 +1548,7 @@ function resume() {
 }
 function openShrine() {
   if (!run || run.phase !== "play" || run.bossIntro > 0) return;
+  if (run.tower) { run.strikeBell(); return; }
   const o = nearShrine(run);
   if (!o || run.keys <= 0) return;
   run.phase = "paused";
@@ -1670,7 +1715,7 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<div class="end-screen" style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.dive ? "ROOM" : "WAVE"}</small><b>${r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
+    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE"}</small><b>${r.tower ? r.tower.floor + 1 : r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
@@ -1679,7 +1724,7 @@ function openEnd() {
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.dive ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -1981,6 +2026,7 @@ function bindStick(stick: HTMLElement, knob: HTMLElement) {
 bindStick($("stick"), $("knob"));
 bindStick($("hub-stick"), $("hub-knob"));
 // Tapping the station prompt does what E does.
+$("btn-bell").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = useNear;
 // A paw drop in the picture can be tapped: near ones are used, far ones walked to.
@@ -2209,7 +2255,7 @@ function picture(now: number) {
     if (run.boss) sound.bossTheme = run.boss.kind;
     // The song steps back while the fight stands still, and thins out when health runs low.
     const ph = run.phase;
-    sound.mood = ph === "paused" || ph === "levelup" || ph === "arcana" ? 0.22 : ph === "dead" ? 0 : run.hp < run.stats.maxHp * 0.25 ? 0.4 : run.dive && run.dive.state !== "fight" ? 0.5 : 1;
+    sound.mood = ph === "paused" || ph === "levelup" || ph === "arcana" ? 0.22 : ph === "dead" ? 0 : run.hp < run.stats.maxHp * 0.25 ? 0.4 : run.dive && run.dive.state !== "fight" ? 0.5 : run.tower ? (run.tower.state === "rewind" ? 0.12 : run.tower.state === "clear" || run.tower.state === "landing" ? 0.5 : 1) : 1;
     sound.ambience(run.stage, run.sky);
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
@@ -2282,6 +2328,6 @@ async function boot() {
   if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
 }
 boot().catch((e) => { reportError(e); trip(); requestAnimationFrame(frame); });

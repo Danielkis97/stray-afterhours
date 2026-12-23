@@ -102,7 +102,7 @@ export class Rivals {
     return 0.42 * at(i) * Math.pow(at(i + 1) / at(i), f - i);
   }
   step(run: Run, dt: number) {
-    if (run.dive) return;
+    if (run.indoors) { if (this.foe) this.foe.t += dt; return; }
     this.help(run, dt);
     if (this.foe) {
       const f = this.foe; f.t += dt;
@@ -132,6 +132,13 @@ export class Rivals {
     run.sound?.play("boss");
     run.onEvent("rival", id, angry);
   }
+  /** The top of the Tower: somebody with your face and your moves, as strong as a boss, who does not leave. */
+  mirror(run: Run, x: number, y: number, hp: number) {
+    const e = run.addEnemy("rival", x, y);
+    e.max = e.hp = hp; e.boss = { phase: 0, pattern: 0, inv: VERSUS_SECONDS }; e.spawn = 0; e.state = 9; e.t = 0.5; e.face = x < run.px ? 1 : -1;
+    this.foe = { id: run.classId, e, t: 0, angry: true };
+    run.bossIntro = VERSUS_SECONDS; run.sound?.play("boss"); run.onEvent("mirror", run.classId);
+  }
   /** Called for the rival instead of the usual enemy brain. */
   think(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
     const f = this.foe; if (!f || f.e !== e) { e.dead = true; return; }
@@ -153,6 +160,7 @@ export class Rivals {
   yield(run: Run, e: Enemy) {
     const f = this.foe; e.dead = true; if (!f || f.e !== e) return;
     this.foe = null;
+    if (run.tower) { run.shake = 1; run.hitStop = 0.35; run.ring(e.x, e.y, 260, 320, 0, null, RIVAL_COLOR[f.id], { width: 9 }); run.burst(e.x, e.y - 14, RIVAL_COLOR[f.id], 30, 170, "spark"); return; } // the Tower takes it from here
     let bx = e.x + 84, by = e.y; // the bag lands a few steps away, on the side with more room
     for (const [dx, dy] of [[84, 0], [-84, 0], [0, 70], [0, -70], [60, 50], [-60, 50], [60, -50], [-60, -50]]) if (!run.col.circleBlocked(e.x + dx, e.y + dy, 10) && run.col.clearLine(e.x, e.y - 4, e.x + dx, e.y + dy - 4)) { bx = e.x + dx; by = e.y + dy; break; }
     this.down = { id: f.id, x: e.x, y: e.y, bx, by, t: 0, hand: 0, take: 0, angry: f.angry };

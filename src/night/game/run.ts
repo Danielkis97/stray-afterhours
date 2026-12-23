@@ -7,13 +7,15 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
+import { Tower } from "./tower";
+import { TOWER_NAMES, generateTower } from "../world/tower";
 import { Landmarks } from "./landmarks";
 import { Pals } from "./pals";
 import { Rivals } from "./rivals";
 import type { PalId } from "../data/pals";
 import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
-  ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
+  ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, BOSS_CYCLE, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
@@ -43,7 +45,7 @@ export type Stats = {
 export const CONTENT_VERSION = "ns-0.45.0";
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
-// 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
+// 14 the Tower's bell struck early, 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
 // a server would reject them), 7 arcana pick, 11 dev boss kill, 12 arcana reroll, 13 dev boss to phase two.
 export type RunLog = { inputs: number[]; events: [number, number, number][] };
 export type RunResult = {
@@ -103,6 +105,7 @@ export class Run {
   flow: FlowField;
   /** The Depths' own rules (game/dive); null in the city. */
   dive: Dive | null = null;
+  tower: Tower | null = null; // and up in the clock
   readonly cls: ClassDef;
   readonly classId: ClassId;
   readonly startGear: Partial<Record<Slot, Item>>;
@@ -270,7 +273,7 @@ export class Run {
     this.arcana.push(...orders);
     this.seed = seed;
     this.rng = new Rng(seed);
-    this.map = stage === "depths" ? generateDepths(seed) : generateCity(seed);
+    this.map = stage === "depths" ? generateDepths(seed) : stage === "tower" ? generateTower(seed, 0, "weights") : generateCity(seed);
     this.marks = new Landmarks(this.map, seed);
     this.street = new StreetLife(this);
     this.col = new Collision(this.map);
@@ -288,7 +291,7 @@ export class Run {
     this.skills.push({ id: this.cls.start, level: 1, cd: 0.4, evo: false, t: 0, data: [] });
     this.recompute();
     this.hp = this.stats.maxHp;
-    if (stage === "depths") this.dive = new Dive(this); else this.objectives = setupObjectives(this);
+    if (stage === "depths") this.dive = new Dive(this); else if (stage === "tower") this.tower = new Tower(this); else this.objectives = setupObjectives(this);
     this.pals = new Pals(this, pal);
     this.rivals = new Rivals(this);
     this.startWave(0);
@@ -411,6 +414,13 @@ export class Run {
       for (const k of waveDef(i + 4, "depths").fresh) this.onEvent("newfoe", ENEMIES[k].name, k);
       return;
     }
+    if (this.tower) {
+      // Up in the clock a "wave" is a floor, and the floor says whether a keeper stands on it.
+      const keeper = this.tower.keeper(); if (keeper) this.spawnBoss(keeper, this.waveDef.bossTier);
+      this.waveDef.event = undefined; this.goldT = this.eventT = -1;
+      for (const k of waveDef(i + 2, "tower").fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
+      return;
+    }
     if (this.waveDef.boss) this.spawnBoss(this.waveDef.boss, this.waveDef.bossTier);
     if (i > 0) this.onEvent("wave", `WAVE ${i + 1}`, this.affinity);
     for (const k of this.waveDef.fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
@@ -433,7 +443,7 @@ export class Run {
   spawnBoss(kind: EnemyKind, tier = 0) {
     // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
     // where walls are close, so it never cuts through buildings. Anyone outside the new ring is pulled in.
-    const hall = this.dive?.cur, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : this.arenaSpot();
+    const hall = this.dive?.cur ?? this.tower?.hall, slot = (this.wave + 1) / 5 - 1, hpOf = (k: EnemyKind) => ENEMIES[k].hp, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : this.arenaSpot();
     this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
     const pd = Math.hypot(this.px - spot.x, this.py - spot.y);
     if (pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
@@ -454,7 +464,7 @@ export class Run {
     e.tier = tier;
     // Boss health grows faster than the old linear wave curve, so late-run builds don't erase the fight.
     const bossStamina = 1.35 + this.wave * 0.02;
-    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (hall ? slotHp((this.wave + 1) / 5 - 1, (k) => ENEMIES[k].hp) : 1);
+    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1);
     this.boss = e;
     this.clampBossInArena();
     this.sound?.play("boss");
@@ -463,6 +473,7 @@ export class Run {
   // A point just outside the visible screen, reachable on foot.
   spawnPoint(margin = 0): { x: number; y: number } {
     if (this.dive) return this.dive.spot();
+    if (this.tower) return this.tower.spot();
     const hx = VIEW_HX + 24 + margin, hy = VIEW_HY + 24 + margin;
     for (let tries = 0; tries < 40; tries++) {
       const side = this.rng.int(4), t = this.rng.range(-1, 1), out = this.rng.range(0, 40);
@@ -506,6 +517,7 @@ export class Run {
       buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0, numAcc: 0, numT: -1, numCrit: false,
     };
     this.enemies.push(e);
+    this.tower?.born(e);
     return e;
   }
   // Playtest 26.10.: enemies died in one hit and late runs were far too easy. One smooth curve from wave 2:
@@ -807,6 +819,7 @@ export class Run {
       return;
     }
     e.dead = true;
+    this.tower?.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
     // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
     if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
@@ -846,32 +859,8 @@ export class Run {
     if (this.stats.burnHeal && e.burnT > 0) this.burnHeal(1);
     const sp = this.skill("spraycan");
     if (sp?.evo && e.poisonT > 0) this.zones.push({ kind: "cloud", x: e.x, y: e.y, r: 18 * this.stats.area, dps: SKILLS.spraycan.damage * (1 + sp.level * 0.4), el: "toxic", t: 0, life: 1.6, tick: 0, hostile: false });
-    // Drops.
-    const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
-    const bossXp = e.def.boss ? this.needed() : 0;
-    for (let i = 0; i < gems; i++) {
-      const xp = e.def.boss
-        ? Math.floor(bossXp / gems) + (i < bossXp % gems ? 1 : 0)
-        : Math.max(1, Math.round(e.def.xp * (e.elite ? 2 : 1)));
-      if (xp > 0) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), xp);
-    }
-    const luck = this.stats.luck;
-    // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
-    if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
-    if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
-    if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
-    if (this.rng.chance(0.002)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
-    if (e.elite) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
-    // Crafting materials.
-    if (!e.def.boss && !e.def.structure) {
-      if (e.elite) {
-        if (this.rng.chance(0.6)) this.dropMat("wire", e.x + 6, e.y, 1);
-        if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
-        if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
-        if (this.stage === "depths" && this.wave >= 2 && this.rng.chance(0.2)) this.dropMat("pearl", e.x, e.y - 6, 1); // only down here
-      } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
-    }
-    if (e.kind === "goldrat") { this.goldRats++; this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
+    // Drops. Whoever was beaten in an earlier stroke of the same Tower room has none left.
+    if (!e.paid) this.spoils(e);
     // Cement Shoes: frozen enemies shatter into ice shards.
     const cement = this.skill("cementshoes");
     if (cement && e.freeze > 0) {
@@ -912,7 +901,7 @@ export class Run {
         this.shake = 1;
       });
       if (e === this.boss) { this.boss = null; this.arena = null; }
-      if (this.exfilPending && !this.dive) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
+      if (this.exfilPending && !this.indoors) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
       // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
       if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
@@ -921,6 +910,33 @@ export class Run {
       if (e.kind === "landlord" && e.tier === 0) { this.score += 50000 * this.heat; this.later(1.3, () => this.onEvent("cityyours", "")); }
     }
     if (e.objective) this.onEvent("objective", e.kind);
+  }
+  private spoils(e: Enemy) {
+    const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
+    const bossXp = e.def.boss ? this.needed() : 0;
+    for (let i = 0; i < gems; i++) {
+      const xp = e.def.boss
+        ? Math.floor(bossXp / gems) + (i < bossXp % gems ? 1 : 0)
+        : Math.max(1, Math.round(e.def.xp * (e.elite ? 2 : 1)));
+      if (xp > 0) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), xp);
+    }
+    const luck = this.stats.luck;
+    // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
+    if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
+    if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
+    if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
+    if (this.rng.chance(0.002)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
+    if (e.elite) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
+    // Crafting materials.
+    if (!e.def.boss && !e.def.structure) {
+      if (e.elite) {
+        if (this.rng.chance(0.6)) this.dropMat("wire", e.x + 6, e.y, 1);
+        if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
+        if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
+        if (this.stage === "depths" && this.wave >= 2 && this.rng.chance(0.2)) this.dropMat("pearl", e.x, e.y - 6, 1); // only down here
+      } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
+    }
+    if (e.kind === "goldrat") { this.goldRats++; this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
   }
   ascend() {
     const sig = this.skill(this.cls.start);
@@ -963,6 +979,11 @@ export class Run {
     else this.skills.push({ id, level, cd: 0.3, evo: level >= 6, t: 0, data: [], fused });
   }
   // Called between steps like choose(); recorded so replays fire it on the same tick.
+  /** The Tower: end this stroke now. */
+  strikeBell() {
+    const at = this.tick; if (!this.tower?.strike()) return false;
+    this.log.events.push([at, 14, 0]); return true;
+  }
   triggerUltimate() {
     if (this.phase !== "play" || this.bossIntro > 0 || this.ult < 1 || this.ultT > 0) return false;
     this.log.events.push([this.tick, 5, 0]);
@@ -1030,6 +1051,7 @@ export class Run {
     const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.lastHit = (src as Enemy | undefined)?.def ? (src as Enemy).kind : (src as { src?: string } | undefined)?.src || this.src || this.lastHit;
     this.hp -= d;
+    if (this.hp <= 0) this.tower?.borrow();
     if (this.hp <= 0 && this.passive("undying") && this.undyingWave !== this.wave) {
       this.undyingWave = this.wave;
       this.hp = Math.max(1, this.stats.maxHp * this.passive("undying") * 0.06);
@@ -1341,9 +1363,10 @@ export class Run {
       this.tickBossIntro(dt);
       if (this.bossIntro > 0) return;
     }
+    if (this.tower?.state === "rewind") { this.tower.rewind(dt); this.updateParticles(dt); this.shake = Math.max(0, this.shake - dt * 2.5); return; }
     this.waveT += dt;
-    if (this.dive) this.district = this.dive.floor % 5; else { this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE)); this.explore(); }
-    if (this.dive) this.dive.step(dt); else if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
+    if (this.dive) this.district = this.dive.floor % 5; else if (this.tower) this.district = this.tower.quarter; else { this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE)); this.explore(); }
+    if (this.dive) this.dive.step(dt); else if (this.tower) this.tower.step(dt); else if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
     if (this.bossIntro > 0) {
       this.tickBossIntro(dt);
       if (this.bossIntro > 0) return;
@@ -1355,7 +1378,7 @@ export class Run {
       this.addEnemy("goldrat", p.x, p.y);
       this.onEvent("toast", "A GOLDEN RAT IS NEAR. CATCH IT!");
     }
-    if (this.dive) { if (this.boss) this.spawnTick(dt); } else this.spawnTick(dt);
+    if (this.indoors) { if (this.boss) this.spawnTick(dt); } else this.spawnTick(dt);
     this.street.step(this, dt);
     this.marks.step(this, dt);
     this.pals.step(this, dt);
@@ -1444,6 +1467,7 @@ export class Run {
     this.rebuildHash();
     if (this.talents.length) this.talentStep(dt);
     updateSkills(this, dt);
+    if (this.tower) { this.src = ""; this.tower.cast(dt, updateSkills); }
     if (this.ultT > 0) {
       this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = "";
       if (this.ultT <= 0) { this.ultEcho = !this.ultEcho && this.ultLevel >= ULT_MAX; if (this.ultEcho) startUltimate(this); }
@@ -1966,7 +1990,9 @@ export class Run {
       if (n >= 8) this.hitStop = Math.max(this.hitStop, 0.05);
     }
   }
-  later(t: number, fn: () => void) { this.timers.push({ t, fn, src: this.src }); }
+  later(t: number, fn: () => void) { const g = this.guise; this.timers.push({ t, fn: g ? () => g(fn) : fn, src: this.src }); }
+  /** Set while a former self acts (game/tower): what it starts now, it also finishes. */
+  guise: ((fn: () => void) => void) | null = null;
   ring(x: number, y: number, max: number, speed: number, damage: number, el: El, color: string, opts: Partial<Ring> = {}) {
     this.rings.push({ x, y, r: 4, max, speed, damage, el, color, hit: new Set(), knock: 120, width: 6, ...opts });
   }
@@ -2099,8 +2125,10 @@ export class Run {
   // Cosmetic only: particles keep drifting in slow motion behind the death screen.
   afterlife(dt: number) { this.updateParticles(dt * 0.3); this.shake = Math.max(0, this.shake - dt); }
   // Under the city the air always hangs misty.
-  get sky() { return this.stage === "depths" ? "mist" as const : skyOf(this.seed); }
-  districtName() { return (this.stage === "depths" ? DEPTHS_NAMES : DISTRICT_NAMES)[this.district]; }
+  get sky() { return this.stage === "depths" ? "mist" as const : this.stage === "tower" ? "clear" as const : skyOf(this.seed); }
+  /** Room by room, with no street around it: The Depths and the Tower. */
+  get indoors() { return !!this.dive || !!this.tower; }
+  districtName() { return (this.stage === "depths" ? DEPTHS_NAMES : this.stage === "tower" ? TOWER_NAMES : DISTRICT_NAMES)[this.district]; }
   result(outcome: RunResult["outcome"]): RunResult {
     return { contentVersion: CONTENT_VERSION, seed: this.seed, classId: this.classId, heat: this.heat, locked: [...this.locked], ...(this.orders.length ? { orders: [...this.orders] } : {}), ...(this.stage !== "city" ? { stage: this.stage } : {}), ...(this.talents.length ? { talents: [...this.talents] } : {}), ...(this.pals.start ? { pal: this.pals.start } : {}), outcome, wave: this.wave + 1, kills: this.kills, score: Math.round(this.score), level: this.level, time: this.time, ticks: this.tick, log: { inputs: [...this.log.inputs], events: this.log.events.map((e) => [...e] as [number, number, number]) } };
   }
@@ -2133,6 +2161,7 @@ export class Run {
         else if (type === 11) r.devKillBoss();
         else if (type === 12) r.rerollArcana();
         else if (type === 13) r.devBossPhase();
+        else if (type === 14) r.strikeBell();
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }

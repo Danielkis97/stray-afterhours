@@ -57,7 +57,7 @@ export const enum District {
 export const DISTRICT_NAMES = ["LANTERN MARKET", "NEON ROW", "OLD PARK", "THE SPILLWAY", "LAST TRAIN YARD"];
 // The same five zones under the city (The Depths).
 export const DEPTHS_NAMES = ["THE CISTERN", "RAT WARRENS", "OLD MAINS", "THE OUTFALL", "LOST LINE"];
-export type StageId = "city" | "depths";
+export type StageId = "city" | "depths" | "tower";
 
 export type Building = {
   x: number; y: number; w: number; h: number;
@@ -103,8 +103,9 @@ export type CityMap = {
   lots: { x: number; y: number; w: number; h: number; district: District }[];
   roadsV: number[];
   roadsH: number[];
-  stage?: StageId; // "depths" for the sewers; the city when missing
+  stage?: StageId; // "depths" for the sewers, "tower" for the clock; the city when missing
   dive?: import("./depths").DiveMap; // rooms and gates of a Depths floor
+  tower?: import("./tower").TowerMap; // the one round room of a Tower floor
   skate?: SkateFeatures; // what a skateboard can do here (game/skate)
   motifs?: Motif[]; // pictures laid into the paving (gfx/terrain)
   baked?: { kind: PropKind; variant: number; x: number; y: number }[]; // trees deep in a wood: painted into the ground (world/land)

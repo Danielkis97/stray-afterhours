@@ -126,7 +126,8 @@ const HEAD_PAL = {
   both: { o: "#120e24", p: "#f4a8c8", q: "#c0628e", K: "#0c0818", W: "#ffffff", n: "#f4a0c0", N: "#a03a6a", Y: "#e8b83a", y: "#9a5e18", Z: "#fff2a0", J: "#5af0ff", j: "#2a8aa8", V: "#4a3a78", S: "#e8f4ff", s: "#9cc4ec", T: "#ffffff", E: "#ff8a3a", F: "#fff0a0" },
 };
 
-function paint(P: Pose, rage: boolean): Pix {
+/** live: only what moves over the body rendered in Blender (art/figures/madamenine.py): flames, waves, sigils, sparks. */
+function paint(P: Pose, rage: boolean, live = false): Pix {
   const g = new Rig(FW, FH);
   g.ox = FCX; g.oy = FGY - 6;
   const SPIRIT = g.mat(rage ? ["#0c1430", "#14224e", "#1e3474", "#2c4c9c", "#4870c8", "#7ca4ec", "#c8e0ff"] : ["#1c1838", "#2a2654", "#3e3878", "#56509e", "#7a74c4", "#a8a4e4", "#dedcff"]);
@@ -174,7 +175,7 @@ function paint(P: Pose, rage: boolean): Pix {
       const t = i / n;
       a += (Math.sin(P.tw + k * 0.8 + t * 4) * 0.03 + (t > 0.45 ? 0.022 : -0.012)) * (k < 4 ? -1 : 1) * (k === 4 ? 0 : 1);
       const r = 2.6 + 3.4 * Math.sin(Math.PI * Math.pow(t, 0.75));
-      g.blob(x, y, r, r * 0.92, t > 0.8 ? PALE : SPIRIT);
+      if (!live) g.blob(x, y, r, r * 0.92, t > 0.8 ? PALE : SPIRIT);
       x += Math.cos(a) * len / n; y += Math.sin(a) * len / n;
     }
     tips.push([x, y, k]);
@@ -182,9 +183,10 @@ function paint(P: Pose, rage: boolean): Pix {
   g.bias = 0;
   // ---- the mist she floats on: one tapering, swaying trail under the body (made see-through after the render).
   g.begin(2);
-  for (let i = 0; i <= 34; i++) { const t = i / 34, a = F(-1 - t * t * 16 - P.hem * t * 12 + Math.sin(P.seed * 0.8 + t * 5) * 2 * t, -52 + t * 44 - t * t * 8), r = 15 * Math.pow(1 - t, 1.3) + 0.8; g.blob(a[0], a[1], r, r * 0.8, SPIRIT, 0, 0.7); }
+  if (!live) for (let i = 0; i <= 34; i++) { const t = i / 34, a = F(-1 - t * t * 16 - P.hem * t * 12 + Math.sin(P.seed * 0.8 + t * 5) * 2 * t, -52 + t * 44 - t * t * 8), r = 15 * Math.pow(1 - t, 1.3) + 0.8; g.blob(a[0], a[1], r, r * 0.8, SPIRIT, 0, 0.7); }
   // ---- the far arm behind the body.
   const arm = (sx: number, sy: number, hx: number, hy: number, z: number, far: boolean) => {
+    if (live) return;
     const s = F(sx, sy), h = F(hx, hy), [ex, ey] = bend(s[0], s[1], h[0], h[1], 19, 19, far ? 1 : 1);
     g.bias = far ? -0.16 : 0; g.begin(z);
     g.limb(s[0], s[1], ex, ey, 4.6, 3.8, SPIRIT); g.limb(ex, ey, h[0], h[1], 3.6, 3.2, SPIRIT);
@@ -195,22 +197,25 @@ function paint(P: Pose, rage: boolean): Pix {
   };
   arm(-2, -94, P.fx, P.fy, 3, true);
   // ---- the body: a slender seated cat, the chest up and out, the pale ruff down the front.
+  if (!live) {
   g.begin(5);
   blobT(F, 0, -62, 16, 15, SPIRIT);
   for (let i = 0; i <= 8; i++) { const t = i / 8; blobT(F, 1 + t * 6, -66 - t * 26, 13 - t * 2.5, 12, SPIRIT); }
   g.begin(5.3);
   for (let i = 0; i <= 6; i++) { const t = i / 6; blobT(F, 10 + t * 4, -72 - t * 22, 6 + t * 2, 7, PALE, 0.8); }
+  }
   // ---- the crystal ball, between the paws.
   const ballAt = F(P.bx, P.by), br = 9 * P.ball;
   if (P.ball > 0.05) {
     g.begin(6.5);
-    g.blob(ballAt[0], ballAt[1], br, br, GLASS);
-    for (let k = 0; k < 14; k++) { const a = P.seed * 0.8 + k * 0.9, r = br * (0.2 + rnd(k * 3) * 0.6); g.px(ballAt[0] + Math.cos(a) * r, ballAt[1] + Math.sin(a) * r * 0.8, { em: (k % 3 ? flame[2] : "#ffffff") + hex2(120 + 120 * P.glow), own: true }); }
+    if (!live) g.blob(ballAt[0], ballAt[1], br, br, GLASS);
+    for (let k = 0; k < (live ? 7 : 14); k++) { const a = P.seed * 0.8 + k * 0.9, r = br * (0.2 + rnd(k * 3) * 0.6); g.px(ballAt[0] + Math.cos(a) * r, ballAt[1] + Math.sin(a) * r * 0.8, { em: (k % 3 ? flame[2] : "#ffffff") + hex2(120 + 120 * P.glow), own: !live, air: live }); }
     g.lights.push({ x: ballAt[0], y: ballAt[1], z: 20, c: flame[2], p: 0.25 + 0.6 * P.glow, r: 50 + 30 * P.glow });
     // a little gold stand under it while it sits at the lap
-    if (P.by > -72 && P.by < -50) { g.begin(6.3); g.limb(ballAt[0] - 6, ballAt[1] + br - 1, ballAt[0] + 6, ballAt[1] + br - 1, 2, 2, GOLD); }
+    if (!live && P.by > -72 && P.by < -50) { g.begin(6.3); g.limb(ballAt[0] - 6, ballAt[1] + br - 1, ballAt[0] + 6, ballAt[1] + br - 1, 2, 2, GOLD); }
   }
   // ---- the shawl: draped over the shoulders and down the back to a point, a gold fringe on its lower edges.
+  if (!live) {
   g.begin(7);
   slabT(F, [[-10, -102], [6, -101], [2, -86], [-12, -64], [-15, -80]], SHAWL, 2.2);
   for (const [a, b] of [[[2, -86], [-12, -64]], [[-12, -64], [-15, -80]]]) for (let k = 0; k <= 9; k++) { const t = k / 9, p = F(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); g.line(p[0], p[1], p[0] - 1 + Math.sin(P.seed + k) * 0.7, p[1] + 3, { mat: GOLD, make: true }); }
@@ -219,19 +224,20 @@ function paint(P: Pose, rage: boolean): Pix {
   g.begin(7.3);
   limbT(F, -2, -99, 17, -101, 2.4, 2.4, VELVET);
   g.begin(7.5); blobT(F, 15, -97, 3, 3, GOLD); { const b = F(15, -96); g.px(b[0], b[1] + 1, { em: "#5a3a10" }); }
+  }
   // ---- the head: drawn by hand (HEAD), placed on the neck; it moves with the head but never turns or scales.
   const hm = Hd(12, -112), ho = [Math.round(hm[0] - HEAD_MID[0]), Math.round(hm[1] - HEAD_MID[1])];
   const at = (q: number[]) => [ho[0] + q[0], ho[1] + q[1]];
   { const pal: Record<string, string> = { ...HEAD_PAL.both, ...(rage || veil >= 1 && blaze > 0.5 ? HEAD_PAL.rage : HEAD_PAL.calm) };
     if (blaze > 0.5) { pal.G = HEAD_PAL.rage.G; pal.L = HEAD_PAL.rage.L; }
     const key: Record<string, { em: string; air: boolean }> = {}; for (const k in pal) key[k] = { em: pal[k], air: true };
-    g.begin(8); g.stamp(ho[0], ho[1], headRows(veil, veil >= 1, P.jaw), key); }
-  const eyes = [at(EYE_N), at(EYE_F)];
+    g.begin(8); if (!live) g.stamp(ho[0], ho[1], headRows(veil, veil >= 1, P.jaw), key); }
+  const hb = F(12, -113), eyes = live ? [[hb[0] + 0.7, hb[1] + 2.3], [hb[0] + 12.1, hb[1] + 0.8]] : [at(EYE_N), at(EYE_F)];
   for (const e of eyes) g.lights.push({ x: e[0], y: e[1], z: 16, c: blaze > 0.5 ? "#5af0ff" : "#a8f04a", p: 0.25, r: 22 });
   { const j = at([14, 14]); g.lights.push({ x: j[0], y: j[1], z: 16, c: "#5af0ff", p: 0.25, r: 20 }); } // the stone
   // whiskers: long, pale, out of the muzzle past the veil
-  for (const [dy, ang] of [[0, -0.18], [2, 0.04], [4, 0.24]]) { const s0 = at([SNOUT[0] - 2, SNOUT[1] + dy]); for (let j = 0; j < 14; j++) g.px(s0[0] + 2 + j, s0[1] + j * ang, { em: "#e8e4ff" + hex2(220 - j * 12), air: true }); }
-  if (veil > 0 && veil < 1) for (let k = 0; k < 8; k++) { const a = at([15 + k * 2, 27 - veil * 5]); g.px(a[0], a[1] - 2 - rnd(k * 5 + P.seed) * 6, { em: "#ffb04a" + hex2(170), air: true }); } // embers off the burning veil
+  if (!live) for (const [dy, ang] of [[0, -0.18], [2, 0.04], [4, 0.24]]) { const s0 = at([SNOUT[0] - 2, SNOUT[1] + dy]); for (let j = 0; j < 14; j++) g.px(s0[0] + 2 + j, s0[1] + j * ang, { em: "#e8e4ff" + hex2(220 - j * 12), air: true }); }
+  if (veil > 0 && veil < 1) for (let k = 0; k < (live ? 16 : 8); k++) { const a = live ? [hb[0] - 17 + k * 2.2, hb[1] + 4 - veil * 14 + rnd(k * 9) * 8] : at([15 + k * 2, 27 - veil * 5]); g.px(a[0], a[1] - 2 - rnd(k * 5 + P.seed) * 6, { em: "#ffb04a" + hex2(170), air: true }); } // embers off the burning veil
   if (blaze > 0) for (const [k, e] of eyes.entries()) for (let j = 0; j < 6; j++) g.px(e[0] - 2 - j * 1.6 + rnd(P.seed + j + k) * 2, e[1] - 2 - j * 1.3, { em: (j < 2 ? "#e0ffff" : "#5af0ff") + hex2(220 * blaze - j * 30), air: true });
   // ---- the near arm in front, holding the ball or reaching.
   arm(8, -90, P.nx, P.ny, 10, false);
@@ -272,9 +278,15 @@ function paint(P: Pose, rage: boolean): Pix {
   }
 
   const out = g.render(rage ? "#5af0ff" : "#c0b8ff", rage ? 0.5 : 0.4);
+  if (live) return out;
   out.outline("#0c0a1c");
+  finish(out, P);
+  return out;
+}
+/** What happens to the whole picture at the end. */
+function finish(out: Pix, P: Pose) {
   // The mist: she fades out downward, so the bottom of her is see-through.
-  const y0 = Math.round(g.oy + P.bob - 44), W = out.w;
+  const y0 = Math.round(FGY - 6 + P.bob - 44), W = out.w;
   for (let y = Math.max(0, y0); y < out.h; y++) {
     const k = Math.min(1, (y - y0) / 40);
     for (let x = 0; x < W; x++) {
@@ -290,7 +302,6 @@ function paint(P: Pose, rage: boolean): Pix {
     const r = rnd(i * 0.37 + Math.floor(P.seed) * 13.1);
     if (r < P.fade * 0.85) out.data[i] = r < P.fade * 0.08 ? 0xffffe8c8 : 0;
   }
-  return out;
 }
 
-export const MADAMENINE: Figure = { base: BASE, anims: ANIMS, paint, scheme: "moves", rage: { veil: 1 } };
+export const MADAMENINE: Figure = { base: BASE, anims: ANIMS, paint: (p, r) => paint(p, r), fx: (p, r) => paint(p, r, true), finish, scheme: "moves", rage: { veil: 1 } };

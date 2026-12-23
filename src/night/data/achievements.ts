@@ -26,6 +26,8 @@ export type Feats = {
   fullGear?: boolean; // ever ran with all six slots filled
   bestiary?: Record<string, number>; // kills per enemy kind, all runs
   depths?: number; // deepest room in The Depths
+  tower?: number; // highest floor of the Tower
+  climbs?: number; struck?: number; early?: number; // how often to the very top; bells heard; bells struck before their time
 };
 export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
 
@@ -89,6 +91,14 @@ add("The Depths", "cells-25", "House Hunter", "Break into 25 walled-off cells.",
 add("The Depths", "notes-1", "Dear Whoever", "Find a note from below in a walled-off cell.", 1, (_, f) => f.notes?.length ?? 0);
 add("The Depths", "notes-all", "It Knocks When We Are Late", "Find all 15 notes from below.", NOTES.length, (_, f) => f.notes?.length ?? 0);
 add("The Depths", "depths-25", "King of the Sewers", "Reach the 25th room in The Depths.", 25, (_, f) => f.depths ?? 0);
+// the tower
+add("The Tower", "tower-1", "Somebody Winds It Up", "Solve a room in the clock tower.", 1, (_, f) => (f.tower ? 1 : 0));
+add("The Tower", "tower-4", "First Landing", "Beat the first keeper of the Tower.", 4, (_, f) => f.tower ?? 0);
+add("The Tower", "tower-8", "Four Faces, None of Them Yours", "Beat the second keeper of the Tower.", 8, (_, f) => f.tower ?? 0);
+add("The Tower", "tower-13", "The Thirteenth Keeper", "Climb all thirteen floors and beat whoever sits at the top.", 1, (_, f) => f.climbs ?? 0);
+add("The Tower", "tower-26", "Once More From the Top", "Climb the Tower to the very top three times.", 3, (_, f) => f.climbs ?? 0);
+add("The Tower", "tower-early", "No Time to Waste", "Strike the bell before its time, 50 times.", 50, (_, f) => f.early ?? 0);
+add("The Tower", "tower-bells", "It Tolls for You", "Hear the bell of the Tower 169 times.", 169, (_, f) => f.struck ?? 0);
 // heat
 for (const [h, name] of [[1.5, "Turning Up"], [2, "Hot Night"], [3, "Inferno"]] as const) add("Heat", `heat-${h}`, name, `Reach wave 15 on ${h}x heat.`, 15, (_, f) => heatWave(f, h));
 // loot and town
@@ -120,7 +130,7 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { stage?: string; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; floor?: number; climbs?: number; struck?: number; early?: number; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
@@ -135,6 +145,7 @@ export function recordFeats(p: Profile, r: RunFeats) {
   if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
   if (r.fullGear) f.fullGear = true;
   if (r.stage === "depths") f.depths = Math.max(f.depths ?? 0, r.wave);
+  if (r.stage === "tower") { f.tower = Math.max(f.tower ?? 0, r.floor ?? 0); f.climbs = (f.climbs ?? 0) + (r.climbs ?? 0); f.struck = (f.struck ?? 0) + (r.struck ?? 0); f.early = (f.early ?? 0) + (r.early ?? 0); }
   if (r.killsBy) { const b = (f.bestiary ??= {}); for (const [k, n] of Object.entries(r.killsBy)) b[k] = (b[k] ?? 0) + n; }
-  if (r.stage !== "depths") f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
+  if (r.stage !== "depths" && r.stage !== "tower") f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
 }

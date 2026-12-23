@@ -117,6 +117,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hud-buttons { position: absolute; right: 14px; bottom: 46px; display: flex; gap: 6px; }
 .hud-buttons button { min-width: 66px; height: 52px; padding: 4px 8px; display: grid; place-items: center; font-size: 10px; letter-spacing: .1em; }
 .hud-buttons button .cd { position: absolute; inset: 0; background: #000b; transform-origin: bottom; }
+.objectives .tw-goal { margin: 0 0 6px; max-width: 160px; white-space: normal; line-height: 1.45; color: var(--text); } .objectives .tw-goal b { display: block; margin-bottom: 3px; color: var(--gold); letter-spacing: .06em; }
+.objectives .tw-move { margin: 3px 0 0; padding-left: 8px; border-left: 3px solid var(--c); color: var(--c); }
+.hud-buttons #btn-bell { position: relative; overflow: hidden; } .hud-buttons #btn-bell.ready { color: #ffcf6a; border-color: #ffcf6a; }
 .interact-hint { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 14px; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .interact-hint { bottom: 230px; max-width: 92vw; text-align: center; } }
 .toasts { position: fixed; z-index: 40; left: 50%; top: 132px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; text-align: center; pointer-events: none !important; }
@@ -216,7 +219,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .heat { display: flex; gap: 4px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 16px; }
 .heat button { padding: 5px 10px; border: 1px solid var(--line); background: #0b0c16; font-family: var(--mono); font-size: 12px; }
 .heat button[aria-pressed="true"] { border-color: var(--fire); color: var(--fire); }
-#lobby.deep .hero h1 em { color: #6af0c0; }
+#lobby.deep .hero h1 em { color: #6af0c0; } #lobby.tower .hero h1 em { color: #ffcf6a; }
 .daily { margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .stage { position: sticky; top: 90px; display: grid; place-items: center; min-height: 420px; }
 .stage canvas { width: clamp(216px, 20vw, 300px); height: clamp(240px, 22vw, 330px); image-rendering: pixelated; filter: drop-shadow(0 12px 24px #000) drop-shadow(0 0 18px #f0c06022); }
@@ -1083,3 +1086,5 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 @media (max-width: 760px) { .hub-read { bottom: 262px; font-size: 15px; padding: 13px 16px; } .hub-read b { font-size: 21px; } .pp-book { grid-template-columns: 1fr; padding: 8px; max-height: 66vh; overflow: auto; } .pp-book section { min-height: 0; padding: 14px 16px; } .pp-page { order: -1; } .pp-id { border: 0; box-shadow: none; border-top: 2px solid #a8926a; } .pp-tabs { grid-template-columns: repeat(7, 1fr); } }
 @media (max-height: 760px) and (min-width: 761px) { .pp-book section { min-height: 0; padding: 12px 22px; } .pp-me { width: 100px; height: 104px; margin: 8px 0; } .pp-me img { width: 96px; height: 96px; } .pp-stamp { height: 136px; } .pp-stamp img { width: 128px; height: 128px; } .pp-tabs img { max-height: 48px; } }
 @media (max-height: 480px) { .hub-read { bottom: 96px; } .hub-prompt { bottom: 40px; } .pp-book { max-height: 58vh; overflow: auto; } .pp-tabs { display: none; } }
+/* A tip on a low screen: small enough that the fight stays in view. */
+@media (max-height: 500px) { .coach { bottom: 96px; max-width: min(460px, 70vw); padding: 5px 11px; gap: 8px; font-size: 11px; line-height: 1.35; } }

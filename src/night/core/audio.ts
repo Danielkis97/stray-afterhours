@@ -392,7 +392,8 @@ export class Sound {
     }
     return g;
   }
-  ambience(place: "city" | "depths" | "town" | null, sky: string) {
+  private nextTick = 0; private tocks = 0;
+  ambience(place: "city" | "depths" | "tower" | "town" | null, sky: string) {
     if (!this.ctx || this.ctx.state !== "running") return;
     const t = this.ctx.currentTime, on = this.enabled;
     const want: [string, BiquadFilterType, number, number, number][] = [
@@ -400,8 +401,14 @@ export class Sound {
       ["rain", "bandpass", 3200, 0.35, place && place !== "depths" && sky === "rain" ? 0.022 * (place === "town" ? this.wet : 1) : 0],
       ["tunnel", "lowpass", 95, 1.4, place === "depths" ? 0.11 : 0],
       ["water", "bandpass", 620, 0.8, place === "depths" ? 0.012 : 0],
+      ["works", "lowpass", 72, 2.2, place === "tower" ? 0.12 : 0],
+      ["draught", "bandpass", 410, 1.6, place === "tower" ? 0.009 : 0],
     ];
     for (const [n, type, f, q, v] of want) if ((v && on) || this.layers.has(n)) this.layer(n, type, f, q).gain.setTargetAtTime(on ? v : 0, t, 0.8);
+    if (on && place === "tower" && t > this.nextTick) { // the great escapement: a dry tick and a hollow tock, once a second, with the stone answering
+      this.nextTick = t + (t - this.nextTick > 1 ? 0 : this.nextTick - t) + 0.5; this.tocks++; const low = this.tocks & 1;
+      this.hiss(0.018, low ? 0.014 : 0.02, low ? 1500 : 2600); this.tone(low ? 310 : 470, low ? 250 : 400, 0.05, 0.02, "triangle"); this.tone(low ? 155 : 235, low ? 140 : 215, 0.16, 0.008, "sine", 0.05);
+    }
     if (on && place === "depths" && t > this.nextDrip) {
       this.nextDrip = t + 0.8 + Math.random() * 3.2;
       const f = 700 + Math.random() * 900;

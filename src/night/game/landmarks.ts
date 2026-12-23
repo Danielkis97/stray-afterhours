@@ -41,7 +41,7 @@ export class Landmarks {
   /** Runs before collision is built: it puts the solid parts into the map and clears loose furniture around them. */
   constructor(map: CityMap, seed: number) {
     this.rng = new Rng(((seed | 0) ^ 0x13be11) >>> 0);
-    if (map.stage === "depths") return;
+    if (map.stage === "depths" || map.stage === "tower") return;
     const r = this.rng, spawn = map.spawn;
     this.place(map, "gong", spawn.x + (r.chance(0.5) ? 122 : -122), spawn.y - 66, [["m_gong", 0, 0, 62, 14, 0]], 58);
     const ave = map.roadsV[r.chance(0.5) ? 2 : 3] * TILE + TILE / 2;

@@ -304,7 +304,7 @@ export class Hub {
         const ox = X(st.x - 26), oy = Y(st.y - 80);
         for (let i = 0; i < 52; i += 2) {
           const wave = Math.sin(this.t * 3 + i * 0.35) * 0.5 + 0.5, h = 72;
-          c.fillStyle = red ? (wave > 0.6 ? "#ff5a3a" : "#7a1a1a") : open ? (wave > 0.6 ? "#7aff9a" : "#0e2a1c") : (wave > 0.6 ? "#8a4aff" : "#2a1a5a");
+          c.fillStyle = red && open ? (wave > 0.6 ? "#ffd27a" : "#4a2a0c") : red ? (wave > 0.6 ? "#ff5a3a" : "#7a1a1a") : open ? (wave > 0.6 ? "#7aff9a" : "#0e2a1c") : (wave > 0.6 ? "#8a4aff" : "#2a1a5a");
           c.globalAlpha = 0.35 + wave * 0.45;
           const top = Math.round((Math.sin(this.t * 2 + i * 0.6) * 0.5 + 0.5) * 18);
           c.fillRect(ox + i, oy + top, 2, h - top);
@@ -392,7 +392,7 @@ export class Hub {
     const lit = lights.reduce((m, l) => Math.max(m, 1 - Math.hypot(l.x - this.x, l.y - this.y) / (l.r + 40)), 0); this.own += (0.5 - Math.min(1, lit * 1.6) * 0.3 - this.own) * 0.06;
     lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: this.own, own: true });
     if (r.onScreen(boatX, boatY, 80)) lights.push({ x: boatX + 5, y: boatY - 10, r: 60, color: "#ff9a4a", a: 0.9 });
-    for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? "#ff6a3a" : "#a07aff", a: 1 });
+    for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? (st.soon ? "#ff6a3a" : "#ffb84a") : "#a07aff", a: 1 });
     lights.push({ x: (HUB_X0 + 75.5) * TILE, y: (HUB_Y0 + 28.4) * TILE - 20, r: 84, color: "#8ae8ff", a: 0.9, own: true }); // the records screen shines by itself
     for (const s of this.systems) s.lights?.(r, (l) => lights.push(l));
     r.lighting(this.life.sky.ambient(clockAmbient()), lights);
@@ -411,7 +411,7 @@ export class Hub {
     c.globalCompositeOperation = "lighter";
     for (const st of this.stations) {
       if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
-      const col = st.id === "arena" ? "#ff6a3a" : st.soon ? "#a07aff" : "#6aff9a", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
+      const col = st.id === "arena" ? (st.soon ? "#ff6a3a" : "#ffc45a") : st.soon ? "#a07aff" : "#6aff9a", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
       c.globalAlpha = 0.5 * pulse; c.drawImage(r.glow(col, 48), X(st.x) - 64, Y(st.y - 48) - 64, 128, 128);
       // A pillar of light from the keystone into the sky.
       const top = Y(st.y - 112);

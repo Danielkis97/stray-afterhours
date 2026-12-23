@@ -47,6 +47,8 @@ export type Enemy = {
   numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
   soul?: number; // time a Grave Shift soul last touched it; dying soon after raises a ghost
   mark?: number; // time an Alley Shade knife marked it; marked enemies take more damage
+  // The Tower (game/tower): its line in the room's roster, one of those who must fall together, and beaten before (pays nothing more).
+  entry?: number; twin?: boolean; paid?: boolean;
 };
 
 export type Shot = {
@@ -72,6 +74,7 @@ export type Shot = {
   flare?: string; // glow and trail colour
   lv?: number; // the firing skill's level, for looks that grow with it
   src?: string; // who fired it: skill id, "ult" or enemy kind (damage meter, end screen)
+  former?: boolean; // fired by a former self in the Tower: drawn fainter
   // "junk" shots (character junk skills): drawn from gfx/fun ART by name; behaviour comes from the hooks below.
   art?: string; spin?: number; drop?: boolean; scale?: number;
   inert?: boolean; // never touches enemies by itself (props, mines that check on their own)

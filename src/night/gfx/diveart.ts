@@ -8,14 +8,14 @@ import { pickupSprite } from "./fx";
 import { blaze, flame } from "./vfx";
 import { dressed } from "./divedress";
 import { atlasFrame, glowOf } from "./streetatlas";
-import { BURROW_CD, PLUG_OPEN, PLUG_R, PLUG_WARN, VENT_BLOW, VENT_R, VENT_WARN, FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Surge } from "../game/dive";
+import { BURROW_CD, PLUG_OPEN, PLUG_R, PLUG_WARN, VENT_BLOW, VENT_R, VENT_WARN, FIRE_HOLD, PACT_HOLD, REWARD_NAME, ROOM_NAME, SURGE_FLOW, SURGE_WARN, type Dive, type Offer, type Surge } from "../game/dive";
 import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
 import { CAR_RUN, CAR_TIME, KETTLE_R, TOWEL } from "../game/ai";
 import type { Run } from "../game/run";
 import { pen } from "./surface";
 
-const ramp = (c: string, dark = "#0c0a1c", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
+export const ramp = (c: string, dark = "#0c0a1c", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
 type Spr = { img: HTMLCanvasElement; ax: number; ay: number };
 type Num = (v: number) => number;
@@ -23,7 +23,7 @@ type List = (y: number, draw: () => void) => void;
 type Ctx = CanvasRenderingContext2D;
 type L = { x: number; y: number; r: number; color: string; a?: number };
 const cache = new Map<string, Spr>();
-function lit(key: string, w: number, h: number, ax: number, ay: number, paint: (g: Rig) => void): Spr {
+export function lit(key: string, w: number, h: number, ax: number, ay: number, paint: (g: Rig) => void): Spr {
   const hit = cache.get(key);
   if (hit) return hit;
   const g = new Rig(w, h); g.ox = ax; g.oy = ay; g.ink = 0.16;
@@ -34,7 +34,7 @@ function lit(key: string, w: number, h: number, ax: number, ay: number, paint: (
   return s;
 }
 const pics = new Map<string, HTMLCanvasElement>();
-function pic(key: string, w: number, h: number, paint: (p: Pix) => void) {
+export function pic(key: string, w: number, h: number, paint: (p: Pix) => void) {
   let c = pics.get(key);
   if (!c) { const p = new Pix(w, h); paint(p); c = p.canvas(); pics.set(key, c); }
   return c;
@@ -98,12 +98,12 @@ const ICON: Record<string, [string, (p: Pix) => void]> = {
   dark: ["#8f9ad8", (p) => { p.disc(7, 7, 6, "#1c2248"); p.disc(7, 7, 5, "#0a0c1e"); p.rect(3, 6, 3, 2, "#ffe05a"); p.rect(8, 6, 3, 2, "#ffe05a"); p.set(4, 6, "#ffffff"); p.set(9, 6, "#ffffff"); p.set(5, 7, "#c8601a"); p.set(8, 7, "#c8601a"); }],
   boss: ["#ff3a5a", (p) => { p.poly([[1, 4], [4, 7], [7, 1], [10, 7], [13, 4], [12, 12], [2, 12]], "#ffd25c"); p.rect(2, 11, 10, 2, "#c8801a"); p.disc(7, 9, 1, "#ff3a5a"); p.set(1, 3, "#ffffff"); p.set(7, 0, "#ffffff"); p.set(13, 3, "#ffffff"); }],
 };
-const REW_COL: Record<Reward, string> = { none: "#c8c4b8", skill: "#5ad8ff", arcana: "#c39bff", gear: "#ffb84a", pearl: "#a8f0e0", caps: "#ffd25c", heal: "#ff8a9a" };
-function icon(what: string): HTMLCanvasElement {
+export const REW_COL: Record<Reward, string> = { none: "#c8c4b8", skill: "#5ad8ff", arcana: "#c39bff", gear: "#ffb84a", pearl: "#a8f0e0", caps: "#ffd25c", heal: "#ff8a9a" };
+export function icon(what: string): HTMLCanvasElement {
   if (ICON[what]) return pic(`i:${what}`, 14, 14, (p) => { ICON[what][1](p); });
   return pickupSprite(what === "gear" ? "chest" : what === "pearl" ? "mat:pearl" : what);
 }
-const plate = (w: number, col: string) => pic(`p:${w}:${col}`, w, 24, (p) => {
+export const plate = (w: number, col: string) => pic(`p:${w}:${col}`, w, 24, (p) => {
   p.rect(1, 0, w - 2, 24, "#0c0a16"); p.rect(0, 1, w, 22, "#0c0a16"); p.rect(2, 1, w - 4, 22, col); p.rect(1, 2, w - 2, 20, col); p.rect(2, 2, w - 4, 20, mix(col, "#0c0a1c", 0.82)); p.hline(3, 2, w - 6, mix(col, "#ffffff", 0.5)); p.hline(3, 21, w - 6, mix(col, "#0c0a1c", 0.5));
 });
 /** The danger the room itself brings, next to its reward. A plain ambush needs no warning. */
@@ -352,6 +352,13 @@ function ghostCar(c: Ctx, x: number, y: number, dx: number, dy: number, t: numbe
   c.globalAlpha = 1;
 }
 
+/** The counters of a camp or a landing, with what lies on them. */
+export function stalls(list: List, c: Ctx, X: Num, Y: Num, offers: Offer[], t: number, on: (x: number, y: number, m: number) => boolean) {
+  for (const o of offers) if (on(o.x, o.y, 50)) {
+    const s = stall(), img = o.kind === "soup" ? soup().img : o.kind === "chest" ? pickupSprite("chest") : icon("reroll"), y = o.y - 16;
+    list(y, () => { c.drawImage(s.img, X(o.x) - s.ax, Y(y) - s.ay); if (!o.sold) c.drawImage(img, X(o.x) - (img.width >> 1), Y(y) - 13 - img.height + Math.round(Math.sin(t * 3 + o.x) * 1)); });
+  }
+}
 /** Standing things, sorted into the picture by their feet. */
 export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
   if (dive.toys.length) steam(list, c, X, Y, dive, t);
@@ -378,21 +385,27 @@ export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run:
     for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; c.fillStyle = "#3a3644"; c.fillRect(X(fx) + Math.round(Math.cos(a) * 11) - 2, Y(fy) + Math.round(Math.sin(a) * 5) - 2, 5, 4); c.fillStyle = "#6a6478"; c.fillRect(X(fx) + Math.round(Math.cos(a) * 11) - 2, Y(fy) + Math.round(Math.sin(a) * 5) - 2, 5, 1); }
     for (const [dx, k] of [[0, 2], [-5, 0], [5, 1]]) { const n = Math.floor(t * 12 + k * 5), f = k === 2 ? blaze(n) : flame(n); c.drawImage(f, X(fx) + dx - (f.width >> 1), Y(fy) - f.height + 3); }
   });
-  for (const o of dive.offers) if (on(o.x, o.y, 50)) {
-    const s = stall(), img = o.kind === "soup" ? soup().img : o.kind === "chest" ? pickupSprite("chest") : icon("reroll"), y = o.y - 16;
-    list(y, () => { c.drawImage(s.img, X(o.x) - s.ax, Y(y) - s.ay); if (!o.sold) c.drawImage(img, X(o.x) - (img.width >> 1), Y(y) - 13 - img.height + Math.round(Math.sin(t * 3 + o.x) * 1)); });
-  }
+  stalls(list, c, X, Y, dive.offers, t, on);
 }
 ICON.reroll = ["#8ad8ff", (p) => { p.rect(1, 1, 12, 12, "#e8f0ff"); p.rect(2, 12, 11, 1, "#8a98b8"); p.rect(12, 2, 1, 11, "#8a98b8"); for (const [x, y] of [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]]) p.rect(x, y, 2, 2, "#2a3a6a"); }];
 
 /** The lift in place of the city's van. */
 export const lift = (f: number) => cage(f % 2);
 
+/** A line of small letters on a dark strip, its middle at x. */
+export function tag(c: Ctx, s: string, x: number, y: number, col: string) { const w = textWidth(s); c.fillStyle = "#0a0814d8"; c.fillRect(x - (w >> 1) - 3, y - 2, w + 6, 9); ctxText(c, s, x - (w >> 1), y, col); }
+export function prices(c: Ctx, X: Num, Y: Num, offers: Offer[], run: Run, on: (x: number, y: number, m: number) => boolean) {
+  const label = (s: string, x: number, y: number, col: string) => tag(c, s, X(x), Y(y), col);
+  for (const o of offers) if (!o.sold && on(o.x, o.y, 40)) {
+    label(`${o.cost}`, o.x, o.y - 24, run.caps >= o.cost ? "#ffd25c" : "#ff6a6a");
+    if (Math.hypot(run.px - o.x, run.py - o.y) < 46) label(o.label.toUpperCase(), o.x, o.y - 60, "#ffffff");
+  }
+}
 /** On top of the light: signs, prices and bulbs glow by themselves. */
 export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
   const b = lampBulb();
   for (const l of run.map.lights) if (on(l.x, l.y, 10) && l.r > 70) c.drawImage(b.img, X(l.x) - b.ax, Y(l.y) - b.ay);
-  const label = (s: string, x: number, y: number, col: string) => { const w = textWidth(s); c.fillStyle = "#0a0814d8"; c.fillRect(X(x) - (w >> 1) - 3, Y(y) - 2, w + 6, 9); ctxText(c, s, X(x) - (w >> 1), Y(y), col); };
+  const label = (s: string, x: number, y: number, col: string) => tag(c, s, X(x), Y(y), col);
   for (const g of dive.gates) {
     if (!g.exit || g.from !== dive.cur.id || !g.open) continue;
     const r = dive.rooms[g.to], x = gx(g), y = (g.y + 1) * TILE - 66 + Math.sin(t * 2.4 + g.x) * 2;
@@ -405,10 +418,7 @@ export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
     if (d && rew) { const k = icon(d); c.fillStyle = mix(main, "#0c0a1c", 0.45); c.fillRect(px + 25, py + 4, 1, 16); c.drawImage(k, px + 35 - (k.width >> 1), py + 12 - (k.height >> 1)); }
     if (Math.hypot(run.px - x, run.py - (g.y + 1) * TILE) < 110) { label(r.kind === "boss" ? "THE BOSS" : r.kind === "vault" || r.kind === "altar" ? ROOM_NAME[r.kind] : REWARD_NAME[r.reward].toUpperCase(), x, y + 15, main); if (d && rew) label(ROOM_NAME[r.kind], x, y + 24, ICON[d][0]); }
   }
-  for (const o of dive.offers) if (!o.sold && on(o.x, o.y, 40)) {
-    label(`${o.cost}`, o.x, o.y - 24, run.caps >= o.cost ? "#ffd25c" : "#ff6a6a");
-    if (Math.hypot(run.px - o.x, run.py - o.y) < 46) label(o.label.toUpperCase(), o.x, o.y - 60, "#ffffff");
-  }
+  prices(c, X, Y, dive.offers, run, on);
   if (run.exfil && on(run.exfil.x, run.exfil.y, 60)) label("LIFT UP: KEEP EVERYTHING", run.exfil.x, run.exfil.y - 96, "#5af0a0");
   for (const s of dive.stones) if (on(s.x, s.y, 80)) {
     const near = Math.hypot(run.px - s.x, run.py - s.y) < 40, y = s.y + 22, x = X(s.x), k = s.hold / PACT_HOLD;

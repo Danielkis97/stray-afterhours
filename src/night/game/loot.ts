@@ -98,7 +98,7 @@ export type Profile = {
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 // One finished run in the history list (trophy wall).
-export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean };
+export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean; tower?: number };
 export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number; cred?: number; talents?: TalentId[] };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
 export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0, finished = true) {

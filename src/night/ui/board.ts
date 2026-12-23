@@ -18,7 +18,7 @@ const pick = (l: string[]) => l[Math.floor(Math.random() * l.length)];
 
 /** How far today's best run got with a job: [reached, needed, in words]. */
 function standing(p: Profile, c: Job): [number, number, string] {
-  const today = (p.history ?? []).filter((h) => new Date(h.at).toISOString().slice(0, 10) === dayKey()), most = (l: number[]) => Math.max(0, ...l), up = today.filter((h) => !h.depths);
+  const today = (p.history ?? []).filter((h) => new Date(h.at).toISOString().slice(0, 10) === dayKey()), most = (l: number[]) => Math.max(0, ...l), up = today.filter((h) => !h.depths && !h.tower);
   if (c.done) return [c.n, c.n, "Job done"];
   if (c.kind === "kills") { const n = Math.min(c.n, most(today.map((h) => h.kills))); return [n, c.n, n ? `Best today: ${n} of ${c.n}` : "Not started today"]; }
   if (c.kind === "wave" || c.kind === "species") { const n = Math.min(c.n, most(up.filter((h) => c.kind === "wave" || h.cls === c.sp).map((h) => h.wave))); return [n, c.n, n ? `Best today: wave ${n} of ${c.n}` : "Not started today"]; }

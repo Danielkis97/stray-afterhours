@@ -398,6 +398,7 @@ export function bossRig(kind: string, v = 0): BossRig | null {
       if (v > 0 && anim !== "shift") Object.assign(pose, fig.rage); // what phase two changed stays changed
       const art = bossArt(kind, v, anim, k);
       if (art && fig.fx) art.draw(fig.fx(pose, v > 0), 0, 0);
+      if (art) fig.finish?.(art, pose);
       p = art ?? fig.paint(pose, v > 0); if (anim === "idle") pixes.set(id, p); // the still pictures (gfx/enemies) are made of these
     }
     return p;

@@ -33,6 +33,7 @@ import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
 import { ELEMENT_COLOR, ENEMIES } from "../data/content";
@@ -191,6 +192,7 @@ export class RunView {
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
   private shine: [HTMLCanvasElement, number, number, number?][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
+  private eye: { x: number; y: number } | null = null; // the camera of the Tower, which leans instead of following
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
@@ -199,16 +201,16 @@ export class RunView {
   /** Also called when the player drops to the next floor of The Depths. */
   enterMap() {
     const { run, r } = this;
-    this.buckets.clear(); this.flames = [];
-    if (!run.map.dive && !run.map.baked) run.map.motifs ??= laid(run.map);
+    this.buckets.clear(); this.flames = []; this.eye = null;
+    if (!run.map.dive && !run.map.tower && !run.map.baked) run.map.motifs ??= laid(run.map);
     r.setMap(run.map);
     for (const p of run.map.props) {
       const k = Math.floor(p.y / 256) * 1000 + Math.floor(p.x / 256);
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.tone = run.map.dive ? null : new Tone(run.sky);
-    this.dress = run.map.dive ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
+    this.weather = new Weather(run.sky); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
   // ---------------------------------------------------------------- painted effects (owner's Tollan reference, 26.10.)
@@ -497,12 +499,16 @@ export class RunView {
     if (run.hurtT > this.lastHurt + 0.05) rumble(0.5, 0.3, 120);
     if (run.ultFlash > this.lastUlt + 0.3) rumble(1, 0.8, 380);
     this.lastHurt = run.hurtT; this.lastUlt = run.ultFlash;
-    r.follow(run.px, run.py - 12);
+    if (run.tower) {
+      const v = towerView(run.tower, r.w, r.h, run.px, run.py, run.arena), k = this.eye ? Math.min(1, dt * 7) : 1; this.eye ??= v;
+      this.eye.x += (v.x - this.eye.x) * k; this.eye.y += (v.y - this.eye.y) * k; r.follow(this.eye.x, this.eye.y);
+    } else r.follow(run.px, run.py - 12);
     r.warm(run.px, run.py, 1);
     r.ground();
     const c = r.ctx, ox = r.ox, oy = r.oy;
     const X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
 
+    if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
     for (const p of run.particles) {
       if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat") || !r.onScreen(p.x, p.y, p.size + 10)) continue;
@@ -521,7 +527,7 @@ export class RunView {
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
     this.dress?.ground(c, X, Y, this.t, r.w, r.h);
-    this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
+    if (!run.tower) this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
     // Disco Ball active: a flashing dance floor under the player.
     const disco = run.skills.find((q) => q.id === "neonbeam" && q.data[0] > 0);
     if (disco) {
@@ -776,6 +782,7 @@ export class RunView {
       fireObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive.fires, this.t, (x, y, m) => r.onScreen(x, y, m));
       dressObjects((y, draw) => list.push({ y, draw }), shine, c, X, Y, run.map, this.t, (x, y, m) => r.onScreen(x, y, m));
     }
+    if (run.tower) towerObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.tower, run, this.t, (x, y, m) => r.onScreen(x, y, m), { atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), foot: SP_FOOT, fps: SP_FPS, tint: tinted });
     clawObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.claws, run.px, run.py, run.caps, this.t, run.wave, shine);
     for (const k of run.street.claws) if (r.onScreen(k.x, k.y, 40)) lightsLate.push({ x: k.x, y: k.y - 30, r: 46, color: "#ff8ac8", a: 0.65 });
     for (const o of run.objectives)
@@ -797,7 +804,7 @@ export class RunView {
       list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
     }
     if (run.exfil) {
-      const v = run.exfil, img = run.dive ? lift(Math.floor(this.t * 2)) : vanSprite(Math.floor(this.t * 4));
+      const v = run.exfil, img = run.indoors ? lift(Math.floor(this.t * 2)) : vanSprite(Math.floor(this.t * 4));
       list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img.img, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay)) }); const g = glowOf(img.img); if (g) shine(g, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay));
     }
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
@@ -952,109 +959,12 @@ export class RunView {
       c.drawImage(img, (-img.width / 2) * grow, (-img.height / 2) * grow, img.width * grow, img.height * grow);
       c.restore();
     }
-    for (const sk of run.skills) {
-      if (sk.id === "neonbeam" && sk.data[0] > 0 && this.showPlayer) {
-        // The disco ball hangs over the player while the lasers sweep, turning (gfx/fun).
-        const img = discoBall(Math.floor(this.t * 10));
-        c.drawImage(img, X(run.px) - Math.round(img.width / 2), Y(run.py - 40) - img.height + 10 + Math.round(Math.sin(this.t * 4)));
-      }
-      if (sk.id === "spraycan" && sk.evo) for (let i = 0; i < 6; i++) {
-        // Operation Breadcrumb: the flock circling overhead.
-        const a = this.t * 1.6 + (i / 6) * Math.PI * 2, bx = run.px + Math.cos(a) * 60, by = run.py - 70 + Math.sin(a) * 18;
-        const img = pigeon(Math.floor(this.t * 14) + i);
-        c.save(); c.translate(X(bx), Y(by)); if (-Math.sin(a) < 0) c.scale(-1, 1); c.drawImage(img, -12, -10); c.restore();
-      }
-      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) {
-        // Frozen Peas: bags tumbling round the orbit with a cold puff now and then.
-        const bx = sk.data[i], by = sk.data[i + 1], g = rotated(peasBag(), "peas", this.t * 5 + i);
-        c.fillStyle = "#0005"; c.fillRect(X(bx) - 4, Y(by + 14), 8, 2);
-        c.drawImage(g, X(bx) - g.width / 2, Y(by) - g.height / 2);
-        if (Math.random() < 0.08 && run.particles.length < 850) run.particles.push({ x: bx, y: by + 4, vx: 0, vy: 8, life: 0.5, max: 0.5, color: "#e8faff", size: 1, kind: "glow" });
-      }
-      if (sk.id === "hottrail" && this.showPlayer && (run.moving || run.dashT > 0)) {
-        // Hot Flip-Flops: little flames lick up from the player's feet while walking.
-        for (let i = 0; i < 2; i++) { const img = flame(Math.floor(this.t * 14 + i * 3), "fire"); c.globalAlpha = 0.85; c.drawImage(img, X(run.px - 6 + i * 7), Y(run.py - 10)); }
-        c.globalAlpha = 1;
-      }
-      if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
-      if (sk.level >= 7 && this.showPlayer) {
-        // Ascended: a slow golden halo under the player.
-        c.globalAlpha = 0.55 + Math.sin(this.t * 4) * 0.15;
-        c.strokeStyle = "#ffd25c"; c.lineWidth = 2;
-        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 22, 9, 0, this.t * 2, this.t * 2 + Math.PI * 1.6); c.stroke();
-        c.strokeStyle = "#fff6c0"; c.lineWidth = 1;
-        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 26, 11, 0, -this.t * 3, -this.t * 3 + Math.PI); c.stroke();
-        c.globalAlpha = 1;
-      }
-      if (sk.id === "abduction" && this.showPlayer) {
-        const ux = run.px - 4, uy = run.py - 62 + Math.round(Math.sin(this.t * 3) * 2);
-        if (sk.t < 1.05) for (const id of sk.data) {
-          const e = run.enemies.find((q) => q.id === id);
-          if (!e) continue;
-          const lift = Math.min(1, sk.t * 3) * 10;
-          c.globalAlpha = 0.3; c.fillStyle = "#5af0ff";
-          c.beginPath(); c.moveTo(X(ux + 9), Y(uy + 10)); c.lineTo(X(ux + 17), Y(uy + 10)); c.lineTo(X(e.x + 12), Y(e.y + 2)); c.lineTo(X(e.x - 12), Y(e.y + 2)); c.closePath(); c.fill();
-          c.globalAlpha = 0.8; c.strokeStyle = "#c8ffff"; c.lineWidth = 1;
-          c.beginPath(); c.moveTo(X(ux + 13), Y(uy + 10)); c.lineTo(X(e.x), Y(e.y - lift)); c.stroke();
-          c.globalAlpha = 1;
-        }
-        { const u = ufoSprite(Math.floor(this.t * 6)); c.drawImage(u.img, X(ux + 13 - u.ax), Y(uy + 8 - u.ay)); }
-      }
-      if (sk.id === "breath") this.drawBreath(sk, dt);
-      // Fine Print: a signed contract floats over every enemy that has one, smouldering faster as it runs out.
-      if (sk.id === "fineprint") for (let i = 0; i + 1 < sk.data.length; i += 2) {
-        const e = run.enemies.find((q) => q.id === sk.data[i]);
-        if (!e || e.dead || !r.onScreen(e.x, e.y, 30)) continue;
-        const left = 2.5 - (run.time - sk.data[i + 1]), img = contract(), bob = Math.round(Math.sin(this.t * 6 + i) * 1.5);
-        c.drawImage(img, X(e.x) - 6, Y(e.y - e.r * 2 - 18) + bob);
-        if (left < 1 && Math.floor(this.t * (left < 0.5 ? 16 : 8)) % 2 === 0) { c.fillStyle = "#ff7a1a"; c.fillRect(X(e.x) - 3, Y(e.y - e.r * 2 - 20) + bob, 6, 2); }
-      }
-      // Cardboard Box: the player is a box now, peeking out now and then.
-      if (sk.id === "cardboardbox" && sk.data[0] > 0 && this.showPlayer) {
-        const img = cardboardBox(Math.floor(this.t * 2) % 3 === 0, true), k = img.width < 25 ? 1.4 : 1, w = Math.round(img.width * k), h = Math.round(img.height * k);
-        c.drawImage(img, X(run.px) - Math.round(w / 2), Y(run.py) - h, w, h);
-      }
-      // Hairspray Torch: the can and lighter held out toward the flame.
-      if (sk.id === "hairspray" && sk.data[0] > 0 && this.showPlayer) {
-        const a = sk.data[2] ?? 0, img = hairspray();
-        c.drawImage(img, X(run.px + Math.cos(a) * 12) - 8, Y(run.py - 20 + Math.sin(a) * 6) - 9);
-      }
-      if (sk.id === "feedback") for (let i = 0; i + 2 < sk.data.length; i += 3) {
-        const age = run.time - sk.data[i + 2];
-        if (age > (sk.evo ? 3 : 2.1)) continue;
-        // A speaker cabinet that thumps with each pulse.
-        const sx = X(sk.data[i]), sy = Y(sk.data[i + 1]), thump = (age % 0.5) < 0.1 ? 1 : 0;
-        c.fillStyle = "#16121f"; c.fillRect(sx - 7 - thump, sy - 20 - thump, 14 + thump * 2, 20 + thump);
-        c.fillStyle = "#2a2a34"; c.fillRect(sx - 6, sy - 19, 12, 18);
-        c.fillStyle = "#5a5a66"; c.fillRect(sx - 4, sy - 11, 8, 8); c.fillRect(sx - 2, sy - 17, 4, 4);
-        c.fillStyle = "#8cf05a"; c.fillRect(sx - 2, sy - 9, 4, 4);
-      }
-      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); this.globe(sk.data[i], sk.data[i + 1], 10); }
-      if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
-      // E-Scooter Gang: scooters riding their ring, facing the way they roll, headlight on, a spark at the back wheel.
-      if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) {
-        const sx = sk.data[i], sy = sk.data[i + 1], dir = Math.sin(Math.atan2((sy - run.py) / 18, (sx - run.px) / 38)) > 0 ? -1 : 1;
-        const img = scooter(Math.floor(this.t * 14));
-        c.fillStyle = "#0006"; c.fillRect(X(sx) - 8, Y(sy) + 1, 16, 2);
-        c.save(); c.translate(X(sx), Y(sy)); if (dir < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(img.width / 2), 1 - img.height); c.restore();
-        if (Math.random() < 0.3 && run.particles.length < 850) run.particles.push({ x: sx - dir * 8, y: sy - 1, vx: -dir * 30, vy: -10, life: 0.25, max: 0.25, color: "#c39bff", size: 1, kind: "spark" });
-      }
-      if (sk.id === "coldshoulder" && sk.data[0]) {
-        const rad = sk.data[0];
-        // Open Fridge: the fridge floats behind the player, door open, cold light pouring out.
-        if (this.showPlayer) { const fimg = fridge(Math.floor(this.t * 3)), fx = run.px - run.face * 22; c.save(); c.translate(X(fx), Y(run.py - 30 + Math.round(Math.sin(this.t * 2.5)))); if (run.face < 0) c.scale(-1, 1); c.drawImage(fimg, -11, 24 - fimg.height); c.restore(); }
-        c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
-        c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
-        ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);
-        c.globalAlpha = 0.75;
-        { const rim = pixelRing("#bff0ff", rad, 2, 0.7); c.drawImage(rim, X(run.px) - Math.round(rim.width / 2), Y(run.py - 2) - Math.round(rim.height / 2)); }
-        this.iceSphere(run.px, run.py - 14, rad, sk.level + (sk.evo ? 3 : 0));
-        // Orbiting snowflakes, more per level.
-        c.globalAlpha = 0.9;
-        const n = 3 + sk.level * 2 + (sk.evo ? 6 : 0);
-        for (let i = 0; i < n; i++) { const a = this.t * (1.2 + (i % 3) * 0.3) + (i / n) * Math.PI * 2, d = rad * (0.55 + (i % 4) * 0.13); c.drawImage(snowflake(), X(run.px + Math.cos(a) * d - 3), Y(run.py - 2 + Math.sin(a) * d * 0.7 - 3)); }
-        c.globalAlpha = 1;
-      }
+    this.orbits(dt, false);
+    // The former selves of the Tower carry their own: drawn from where they stand.
+    if (run.tower && this.showPlayer) for (const q of run.tower.selves) {
+      const k = { px: run.px, py: run.py, face: run.face, moving: run.moving, dashT: run.dashT, skills: run.skills };
+      run.px = q.x; run.py = q.y; run.face = q.face; run.moving = q.moving; run.dashT = 0; run.skills = q.skills;
+      this.orbits(dt, true); Object.assign(run, k);
     }
 
     // Lighting: static city lights plus dynamic glows from the action.
@@ -1076,6 +986,7 @@ export class RunView {
     }
     const cityLights = lights.slice(); this.dress?.lights(lights, this.t, (x, y, m) => r.onScreen(x, y, m), power);
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
+    if (run.tower) towerLights(lights, run.tower, run, this.t);
     streetLights(lights, run.street.list, this.t);
     palLights(lights, run.pals, this.t); rivalLights(lights, run.rivals);
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1116,22 +1027,24 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8, own: true });
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
-    const night = this.tone?.step(dt, run.district) ?? AMBIENT[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
+    const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
     r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
     if (!(run.classId === "human" && run.ultT > 0)) {
+      if (run.tower) r.shine = towerShine(run.tower, X, Y);
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
       for (const [img, gx, gy, a] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(img, gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-      this.weather.reflections(c, r, run.map, cityLights, this.t);
+      if (!run.tower) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     streetGlow(c, X, Y, run.street.list, this.t);
     markGlow(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.tower) towerGlow(c, X, Y, run.tower, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
-    if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
+    if (!dark && !run.tower) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
     this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
@@ -1456,6 +1369,7 @@ export class RunView {
       c.fillStyle = `rgba(255,40,40,${run.hurtT * (settings.calmFlash ? 0.15 : 0.5)})`;
       c.fillRect(0, 0, r.w, r.h);
     }
+    if (run.tower) towerFront(c, r.w, r.h, X, Y, run.tower, this.t, settings.calmFlash);
     this.cinematics();
     run.ultFlash = Math.max(0, run.ultFlash - dt * 2.2);
     r.present();
@@ -1578,7 +1492,8 @@ export class RunView {
     const { run, r } = this;
     const c = r.ctx;
     const targets: { x: number; y: number; color: string }[] = [];
-    if (run.exfil && !run.dive) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
+    if (run.tower) for (const s of run.tower.stairs) targets.push({ x: s.x, y: s.y, color: "#ffcf6a" });
+    if (run.exfil && !run.indoors) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
     if (run.dive) {
       const d = run.dive;
       if (d.state !== "fight" && !d.shaft) for (const g of d.gates) if (g.exit && g.open && g.from === d.cur.id) targets.push({ x: (g.x + g.w / 2) * 16, y: g.y * 16, color: "#ffd25c" });
@@ -1641,6 +1556,114 @@ export class RunView {
     P.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: c1, size: 90 + look.rank * 45, kind: "ring" });
     P.push({ x: run.px, y: run.py - 18, vx: 0, vy: 0, life: 0.5, max: 0.5, color: c1, size: Math.min(64, 40 + look.rank * 8), kind: "flash" });
     for (let i = 0; i < 14 + look.rank * 12; i++) { const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 110; P.push({ x: run.px + Math.cos(a) * 6, y: run.py - 16 + Math.sin(a) * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, life: 0.5 + Math.random() * 0.5, max: 1, color: [c0, c1, c2][i % 3], size: 2 + (i % 3 === 0 ? 1 : 0), kind: "spark" }); }
+  }
+  /** What a skill keeps turning round whoever plays it: scooters, bags of peas, the fridge, the flame of the breath. */
+  private orbits(dt: number, former: boolean) {
+    const { run, r } = this, c = r.ctx, ox = r.ox, oy = r.oy, X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
+    for (const sk of run.skills) {
+      if (sk.id === "neonbeam" && sk.data[0] > 0 && this.showPlayer) {
+        // The disco ball hangs over the player while the lasers sweep, turning (gfx/fun).
+        const img = discoBall(Math.floor(this.t * 10));
+        c.drawImage(img, X(run.px) - Math.round(img.width / 2), Y(run.py - 40) - img.height + 10 + Math.round(Math.sin(this.t * 4)));
+      }
+      if (sk.id === "spraycan" && sk.evo) for (let i = 0; i < 6; i++) {
+        // Operation Breadcrumb: the flock circling overhead.
+        const a = this.t * 1.6 + (i / 6) * Math.PI * 2, bx = run.px + Math.cos(a) * 60, by = run.py - 70 + Math.sin(a) * 18;
+        const img = pigeon(Math.floor(this.t * 14) + i);
+        c.save(); c.translate(X(bx), Y(by)); if (-Math.sin(a) < 0) c.scale(-1, 1); c.drawImage(img, -12, -10); c.restore();
+      }
+      if (sk.id === "snowglobe") for (let i = 0; i < sk.data.length; i += 2) {
+        // Frozen Peas: bags tumbling round the orbit with a cold puff now and then.
+        const bx = sk.data[i], by = sk.data[i + 1], g = rotated(peasBag(), "peas", this.t * 5 + i);
+        c.fillStyle = "#0005"; c.fillRect(X(bx) - 4, Y(by + 14), 8, 2);
+        c.drawImage(g, X(bx) - g.width / 2, Y(by) - g.height / 2);
+        if (Math.random() < 0.08 && run.particles.length < 850) run.particles.push({ x: bx, y: by + 4, vx: 0, vy: 8, life: 0.5, max: 0.5, color: "#e8faff", size: 1, kind: "glow" });
+      }
+      if (sk.id === "hottrail" && this.showPlayer && (run.moving || run.dashT > 0)) {
+        // Hot Flip-Flops: little flames lick up from the player's feet while walking.
+        for (let i = 0; i < 2; i++) { const img = flame(Math.floor(this.t * 14 + i * 3), "fire"); c.globalAlpha = 0.85; c.drawImage(img, X(run.px - 6 + i * 7), Y(run.py - 10)); }
+        c.globalAlpha = 1;
+      }
+      if (sk.id === "seedgun") for (let i = 1; i < sk.data.length; i += 4) { const img = turret(Math.floor(this.t * 8)); c.drawImage(img, X(sk.data[i] - 10), Y(sk.data[i + 1] - 20)); }
+      if (sk.level >= 7 && this.showPlayer && !former) {
+        // Ascended: a slow golden halo under the player.
+        c.globalAlpha = 0.55 + Math.sin(this.t * 4) * 0.15;
+        c.strokeStyle = "#ffd25c"; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 22, 9, 0, this.t * 2, this.t * 2 + Math.PI * 1.6); c.stroke();
+        c.strokeStyle = "#fff6c0"; c.lineWidth = 1;
+        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 26, 11, 0, -this.t * 3, -this.t * 3 + Math.PI); c.stroke();
+        c.globalAlpha = 1;
+      }
+      if (sk.id === "abduction" && this.showPlayer) {
+        const ux = run.px - 4, uy = run.py - 62 + Math.round(Math.sin(this.t * 3) * 2);
+        if (sk.t < 1.05) for (const id of sk.data) {
+          const e = run.enemies.find((q) => q.id === id);
+          if (!e) continue;
+          const lift = Math.min(1, sk.t * 3) * 10;
+          c.globalAlpha = 0.3; c.fillStyle = "#5af0ff";
+          c.beginPath(); c.moveTo(X(ux + 9), Y(uy + 10)); c.lineTo(X(ux + 17), Y(uy + 10)); c.lineTo(X(e.x + 12), Y(e.y + 2)); c.lineTo(X(e.x - 12), Y(e.y + 2)); c.closePath(); c.fill();
+          c.globalAlpha = 0.8; c.strokeStyle = "#c8ffff"; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(X(ux + 13), Y(uy + 10)); c.lineTo(X(e.x), Y(e.y - lift)); c.stroke();
+          c.globalAlpha = 1;
+        }
+        { const u = ufoSprite(Math.floor(this.t * 6)); c.drawImage(u.img, X(ux + 13 - u.ax), Y(uy + 8 - u.ay)); }
+      }
+      if (sk.id === "breath") this.drawBreath(sk, dt);
+      // Fine Print: a signed contract floats over every enemy that has one, smouldering faster as it runs out.
+      if (sk.id === "fineprint") for (let i = 0; i + 1 < sk.data.length; i += 2) {
+        const e = run.enemies.find((q) => q.id === sk.data[i]);
+        if (!e || e.dead || !r.onScreen(e.x, e.y, 30)) continue;
+        const left = 2.5 - (run.time - sk.data[i + 1]), img = contract(), bob = Math.round(Math.sin(this.t * 6 + i) * 1.5);
+        c.drawImage(img, X(e.x) - 6, Y(e.y - e.r * 2 - 18) + bob);
+        if (left < 1 && Math.floor(this.t * (left < 0.5 ? 16 : 8)) % 2 === 0) { c.fillStyle = "#ff7a1a"; c.fillRect(X(e.x) - 3, Y(e.y - e.r * 2 - 20) + bob, 6, 2); }
+      }
+      // Cardboard Box: the player is a box now, peeking out now and then.
+      if (sk.id === "cardboardbox" && sk.data[0] > 0 && this.showPlayer) {
+        const img = cardboardBox(Math.floor(this.t * 2) % 3 === 0, true), k = img.width < 25 ? 1.4 : 1, w = Math.round(img.width * k), h = Math.round(img.height * k);
+        c.drawImage(img, X(run.px) - Math.round(w / 2), Y(run.py) - h, w, h);
+      }
+      // Hairspray Torch: the can and lighter held out toward the flame.
+      if (sk.id === "hairspray" && sk.data[0] > 0 && this.showPlayer) {
+        const a = sk.data[2] ?? 0, img = hairspray();
+        c.drawImage(img, X(run.px + Math.cos(a) * 12) - 8, Y(run.py - 20 + Math.sin(a) * 6) - 9);
+      }
+      if (sk.id === "feedback") for (let i = 0; i + 2 < sk.data.length; i += 3) {
+        const age = run.time - sk.data[i + 2];
+        if (age > (sk.evo ? 3 : 2.1)) continue;
+        // A speaker cabinet that thumps with each pulse.
+        const sx = X(sk.data[i]), sy = Y(sk.data[i + 1]), thump = (age % 0.5) < 0.1 ? 1 : 0;
+        c.fillStyle = "#16121f"; c.fillRect(sx - 7 - thump, sy - 20 - thump, 14 + thump * 2, 20 + thump);
+        c.fillStyle = "#2a2a34"; c.fillRect(sx - 6, sy - 19, 12, 18);
+        c.fillStyle = "#5a5a66"; c.fillRect(sx - 4, sy - 11, 8, 8); c.fillRect(sx - 2, sy - 17, 4, 4);
+        c.fillStyle = "#8cf05a"; c.fillRect(sx - 2, sy - 9, 4, 4);
+      }
+      if (sk.id === "blizzard") for (let i = 0; i < sk.data.length; i += 2) { this.iceSphere(sk.data[i], sk.data[i + 1], 20, 4); this.globe(sk.data[i], sk.data[i + 1], 10); }
+      if (sk.id === "thunderdome") for (let i = 0; i < sk.data.length; i += 2) { const img = droneSprite(Math.floor(this.t * 12 + i)); c.drawImage(img, X(sk.data[i] - 7), Y(sk.data[i + 1] - 5)); }
+      // E-Scooter Gang: scooters riding their ring, facing the way they roll, headlight on, a spark at the back wheel.
+      if (sk.id === "drones") for (let i = 0; i < sk.data.length; i += 2) {
+        const sx = sk.data[i], sy = sk.data[i + 1], dir = Math.sin(Math.atan2((sy - run.py) / 18, (sx - run.px) / 38)) > 0 ? -1 : 1;
+        const img = scooter(Math.floor(this.t * 14));
+        c.fillStyle = "#0006"; c.fillRect(X(sx) - 8, Y(sy) + 1, 16, 2);
+        c.save(); c.translate(X(sx), Y(sy)); if (dir < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(img.width / 2), 1 - img.height); c.restore();
+        if (Math.random() < 0.3 && run.particles.length < 850) run.particles.push({ x: sx - dir * 8, y: sy - 1, vx: -dir * 30, vy: -10, life: 0.25, max: 0.25, color: "#c39bff", size: 1, kind: "spark" });
+      }
+      if (sk.id === "coldshoulder" && sk.data[0]) {
+        const rad = sk.data[0];
+        // Open Fridge: the fridge floats behind the player, door open, cold light pouring out.
+        if (this.showPlayer) { const fimg = fridge(Math.floor(this.t * 3)), fx = run.px - run.face * 22; c.save(); c.translate(X(fx), Y(run.py - 30 + Math.round(Math.sin(this.t * 2.5)))); if (run.face < 0) c.scale(-1, 1); c.drawImage(fimg, -11, 24 - fimg.height); c.restore(); }
+        c.globalAlpha = 0.14 + Math.sin(this.t * 4) * 0.04 + (sk.evo ? 0.08 : 0);
+        c.fillStyle = sk.evo ? "#bff0ff" : "#7ad8ff";
+        ellipse(c, X(run.px), Y(run.py - 2), rad, rad * 0.7);
+        c.globalAlpha = 0.75;
+        { const rim = pixelRing("#bff0ff", rad, 2, 0.7); c.drawImage(rim, X(run.px) - Math.round(rim.width / 2), Y(run.py - 2) - Math.round(rim.height / 2)); }
+        this.iceSphere(run.px, run.py - 14, rad, sk.level + (sk.evo ? 3 : 0));
+        // Orbiting snowflakes, more per level.
+        c.globalAlpha = 0.9;
+        const n = 3 + sk.level * 2 + (sk.evo ? 6 : 0);
+        for (let i = 0; i < n; i++) { const a = this.t * (1.2 + (i % 3) * 0.3) + (i / n) * Math.PI * 2, d = rad * (0.55 + (i % 4) * 0.13); c.drawImage(snowflake(), X(run.px + Math.cos(a) * d - 3), Y(run.py - 2 + Math.sin(a) * d * 0.7 - 3)); }
+        c.globalAlpha = 1;
+      }
+    }
   }
   private drawPlayer(dt: number) {
     const { run, r } = this;

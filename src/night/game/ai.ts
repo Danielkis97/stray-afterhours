@@ -65,7 +65,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   const px = run.px, py = run.py;
   const dist = Math.hypot(px - e.x, py - e.y);
   // Far stragglers teleport closer so the pressure stays on.
-  if (!run.dive && !e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {
+  if (!run.indoors && !e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {
     const p = run.spawnPoint();
     e.x = p.x; e.y = p.y;
     return;

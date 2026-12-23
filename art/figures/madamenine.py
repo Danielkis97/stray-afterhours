@@ -1,13 +1,20 @@
 """Madame Nine, the Fortune Teller: a ghostly cat seated on a trail of mist, nine bushy tails fanned out behind her, a
-velvet shawl with a gold fringe, a velvet collar with a bell, a crystal ball between her paws. Her head is a hand-drawn
-pixel stamp laid over the render at run time (gfx/boss_madamenine fx), so the face never changes. Joints as in the game."""
+velvet shawl with a gold fringe, a velvet collar with a bell, a crystal ball between her paws. A plum scarf over the back of
+the head with gold coins on the brow, a stone between the eyes; in phase two the scarf has burned away and the face is
+lit from inside. Flames, waves and sigils are laid over the render at run time (gfx/boss_madamenine fx). Joints as in the game."""
 import math
+import bpy
+from mathutils import Matrix
 import kit, fig
 from fig import V, bend
-BASE = dict(bob=0, lean=0, hem=0, nx=16, ny=-66, fx=26, fy=-70, bx=22, by=-60, ball=1, tf=1, tl=0, tw=0, rage=0)
+BASE = dict(bob=0, lean=0, hem=0, nx=16, ny=-66, fx=26, fy=-70, bx=22, by=-60, ball=1, tf=1, tl=0, tw=0, hp=0, jaw=0, scarf=1, hot=0, shut=0, rage=0)
+named = True
 
 
-def norm(q, v): return {k: round(x, 4) for k, x in q.items() if k not in ('seed', 'hp', 'jaw', 'glow', 'fade', 'claw', 'wave', 'ring', 'lives', 'curse', 'seance', 'veil', 'blaze')}
+def norm(q, v, n):
+    o = {k: round(x, 4) for k, x in q.items() if k not in ('seed', 'glow', 'fade', 'claw', 'wave', 'ring', 'lives', 'curse', 'seance', 'veil', 'blaze')}
+    o['jaw'] = round(q['jaw'] * 2) / 2; o['hp'] = round(q['hp'], 2); shift = n.startswith('shift')      # phase one starts the change with the scarf on, the fire takes it
+    o['scarf'] = int((q['veil'] < .5) if shift else not v); o['hot'] = int(q['blaze'] > .5 or (v and not shift)); o['shut'] = int(n == 'idle6'); return o
 
 
 def inside(p, poly):
@@ -75,5 +82,44 @@ def build(pose):
     if p['ball'] > .05:
         c = Q(p['bx'], p['by'], -12); r = 9 * p['ball']; kit.ball(c, r, kit.glass('#3a86ae', '#5ad87a' if not rage else '#5af0ff', .5), 4); kit.ball(c, r * .45, kit.glow('#c8ff6a' if not rage else '#c8f4ff', 1.6), 3)
         if -72 < p['by'] < -50: kit.cyl(c + V((-6, 0, -r * .95)), c + V((6, 0, -r * .95)), 2, 2, gold, 16, .4)
-    arm(8, -90, p['nx'], p['ny'], -12, 0)
+    n0 = set(bpy.data.objects); m0 = len(fig.MARKS); hx, hy = F(12, -113); C = head(p, hx, hy, SP, SP2, PALE, gold); fig.grown(C, 1.28, n0, m0)
+    arm(8, -90, p['nx'], p['ny'], -14, 0); fig.tidy()
     fig.EMIT = 0
+
+
+def head(p, X, Y, SP, SP2, PALE, gold):
+    """In its own axes (a forwards, b towards the viewer's side, c up); she looks half at the viewer and nods with hp."""
+    yaw = math.radians(63); n = -p['hp'] * .8 - p['lean'] * .5; f0, s = V((math.cos(yaw), -math.sin(yaw), 0)), V((-math.sin(yaw), -math.cos(yaw), 0)); up = V((0, 0, 1)); f, u = f0 * math.cos(n) + up * math.sin(n), up * math.cos(n) - f0 * math.sin(n)
+    M = Matrix((f, s, u)).transposed(); C = P(X, Y, -10); H = lambda a, b, c: C + f * a + s * b + u * c; op = [0, 3.2, 6.4][int(p['jaw'] * 2 + .01)] if p['jaw'] <= 1 else 6.4; hot = p['hot']; INK = '#2a2654' if not p['rage'] else '#14224e'
+    S = fig.Skin(); S.blob(H(-1, 0, 1.4), (12, 13, 11.6), SP, 1.2, rot=M).blob(H(4, 0, 6), (7.4, 9.4, 5.6), PALE if hot else SP, .8, rot=M)
+    for k in (-1, 1):
+        S.blob(H(2.6, k * 9, -4.4), (6.4, 5.4, 5.6), PALE, 3.4, s * k * .9 - u * .5, rot=M)      # cheek ruffs, brushed outwards
+        S.blob(H(9.8, k * 3.2, -5.2), (3.9, 4, 3.3), PALE, .5, s * k - u * .4, rot=M)                                              # the two pads of the muzzle
+        a, b = H(-1, k * 7.2, 8.4), H(-2.6, k * 13.4, 25.6); m = a.lerp(b, .5); S.limb(a, m, 6, 3.9, SP, 1).limb(m, b, 3.9, .55, SP, .8)
+        q = a.lerp(b, .46) + f * 4.6 - s * k * .5; S.paint(q, (3.6, 3.8, 8), '#f090b8', .3, .35)
+        S.paint(H(9.6, k * 5.4, 1.6), (4.6, 4.4, 3.6), INK, .55, .2)                                                                    # dark round the eyes: painted lids
+    S.limb(H(10.4, 0, 3.6), H(12, 0, -2.6), 2.7, 2.1, PALE, .4)
+    S.blob(H(8.2, 0, -9.4 - op * .8), (4.2, 4.2, 2.6), PALE, .8, rot=M)
+    for k in (-1, 0, 1): S.paint(H(6.4, k * 3.1, 9.6), (4, .95, 4.4 - abs(k)), SP2, .3)                                   # three marks on the brow
+    S.build(.4, strands=5200, width=.36, seed=9, length=.9, var=.35)
+    N = fig.Skin(); N.limb(H(13.8, -1.3, -2.7), H(13.8, 1.3, -2.7), 1.05, 1.05, '#ff8ab8').limb(H(13.9, 0, -2.9), H(13.4, 0, -4.2), 1, .5, '#ff8ab8'); N.build(.25, mat=kit.plain('#ff8ab8', .3), relax=2)
+    ink = kit.plain('#1a1030', .8)
+    for k in (-1, 1): kit.cyl(H(13.4, 0, -5), H(12.4, k * 3.6, -6.9), .5, .35, ink, 6)                                         # the smile of a cat that knows
+    if op:
+        kit.ball(H(9.6, 0, -7.6 - op * .45), (3.4, 3.8, .8 + op * .5), kit.plain('#5a0c2c', .5), 3); kit.ball(H(11, 0, -8.2 - op * .62), (2.2, 2.2, .9), kit.plain('#e8607a', .4), 2)
+    for k in (-1, 1): kit.cyl(H(12.2, k * 2.6, -6.6), H(12.6, k * 2.7, -9 - op * .25), .85, .15, kit.plain('#ffffff', .3), 8)     # fangs
+    for k in (-1, 1):
+        for j in range(3): a = H(12, k * 4.4, -4.4 - j * .8); kit.cyl(a, a + s * k * 13 + u * (2.4 - j * 2.6) - f * 3, .36, .16, kit.glow('#f4f0ff', .5), 5)
+    if p['scarf']:      # a plum scarf over the back of the head, gold coins along its edge, a stone between the eyes
+        K = fig.Skin(); K.blob(H(-4.4, 0, 2.2), (12.6, 14.6, 12.4), '#5a2474', .1, rot=M); K.limb(H(-9, 6, -6), H(-11, 9, -19), 7, 3, '#5a2474', .1).limb(H(-9, -6, -6), H(-10, -9, -17), 7, 3, '#4a205e', .1); K.build(.45, mat=fig.cloth(None, rough=.5, wrinkle=.3, scale=.22, gloss=.4), relax=4)
+        pts = [H(-1.4 + 9.6 * math.cos(t), 14 * math.sin(t), 8.4 + 1.2 * math.cos(t)) for t in [(-1 + j / 12) * 1.35 for j in range(25)]]; B = fig.Skin(); B.chain(pts, [1.05] * 25, '#e8b83a'); B.build(.3, mat=gold, relax=2)
+        for j in range(2, 23, 2):
+            if j != 12: q = pts[j]; o = (q - H(-3, 0, 8)).normalized(); kit.cyl(q + o * .8 - u * 2.4, q + o * 1.5 - u * 2.4, 1.6, 1.6, gold, 12, .2)
+        kit.ball(H(10.4, 0, 6.6), (1.9, 2.2, 2.7), kit.glow('#5af0ff', 1.4), 3)
+        for k in (-1, 1): kit.ball(H(-.6, k * 13.6, -3.4), 1.9, gold, 2)
+    else: kit.ball(H(10.6, 0, 7), (1.4, 1.7, 2.2), kit.glow('#c8faff', 3), 3)
+    ring = [H(-1.6, 13.6 + 1.9 * math.cos(t), 17 + 1.9 * math.sin(t)) for t in [j / 10 * math.tau for j in range(11)]]; R = fig.Skin(); R.chain(ring, [.5] * 11, '#e8b83a'); R.build(.22, mat=gold, relax=1)
+    pal = dict(k='0c0818', I='a8f04a', L='e4ffa8', W='ffffff', i='4aa82a') if not hot else dict(k='0a1030', I='5af0ff', L='c8faff', W='ffffff', i='2a8aff')
+    if p['shut']: near, far = ['k.......', '.k....k.', '..kkkk..'], ['......k', 'k....k.', '.kkkk..']
+    else: near, far = ['kk......', '.kkkkkk.', 'kLWkILkk', '.IIkIIk.', '.kiikik.', '..kkkk..'], ['.....kk', '.kkkkk.', 'kLWkIkk', 'kIIkIk.', '.iikik.', '..kkk..']
+    fig.mark(H(12.4, 5.6, 1.4), dict(rows=near, pal=pal)); fig.mark(H(12.4, -5.4, 1.4), dict(rows=far, pal=pal)); return C

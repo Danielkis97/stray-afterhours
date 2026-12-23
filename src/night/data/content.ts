@@ -596,19 +596,21 @@ const DEEP_ONLY = new Set<string>(["sludge", "lamprey"]);
 /** Who lives on which floor of The Depths (floor % 5), on top of the usual crowd. */
 export const DWELLERS: (EnemyKind | null)[] = [null, null, "kettle", "guest", "conductor"];
 const SEWER_KIN = new Set<string>(["rat", "roach", "plaguerat", "gator", "moth", "wisp", "ghostcat", "possum", "mimic"]);
-export function waveDef(w: number, stage: "city" | "depths" = "city"): WaveDef {
+/** The Tower: no water, no bins and no road up there; whatever flies or haunts turns up more often. */
+const NOT_UP = new Set<string>(["gator", "mimic", "bandit", "skater", "sludge", "lamprey"]), TOWER_KIN = new Set<string>(["pigeon", "crow", "moth", "drone", "spotlight", "wisp", "ghostcat", "bomber"]);
+export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city"): WaveDef {
   const pool: [EnemyKind, number][] = [];
   const fresh: EnemyKind[] = [];
   for (const def of Object.values(ENEMIES)) {
     if (def.from === undefined || def.from > w) continue;
-    if (stage === "depths" ? SKY_ONLY.has(def.kind) : DEEP_ONLY.has(def.kind)) continue;
+    if (stage === "tower" ? NOT_UP.has(def.kind) : stage === "depths" ? SKY_ONLY.has(def.kind) : DEEP_ONLY.has(def.kind)) continue;
     const age = w - def.from;
     if (age === 0) fresh.push(def.kind);
     // New arrivals are featured, early fodder slowly thins out.
     let weight = def.weight ?? 1;
     if (age < 2) weight *= 1.8;
     if ((def.kind === "rat" || def.kind === "pigeon") && w > 6) weight *= Math.max(0.35, 1 - (w - 6) * 0.06);
-    if (stage === "depths" && SEWER_KIN.has(def.kind)) weight *= 1.6;
+    if (stage === "depths" ? SEWER_KIN.has(def.kind) : stage === "tower" && TOWER_KIN.has(def.kind)) weight *= 1.6;
     pool.push([def.kind, weight]);
   }
   const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;
