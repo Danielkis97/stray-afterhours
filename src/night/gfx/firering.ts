@@ -4,6 +4,8 @@
 // drifts sideways like wind. The columns are then stood on the ring's rim in screen space, hottest pixel wins,
 // so where the wall is seen edge-on it reads as one continuous blaze instead of stacked sprites.
 
+import { pen, surface } from "./surface";
+
 const SLOTS = 1536; // columns around the ring, about one per pixel of rim at the largest radius
 const H = 54; // tallest flame in px
 const MAX = 36;
@@ -24,8 +26,10 @@ for (let i = 1; i <= MAX; i++) {
 
 export class FireRing {
   private heat = new Uint8Array(SLOTS * H);
-  private canvas = document.createElement("canvas");
-  private ctx = this.canvas.getContext("2d")!;
+  // In main memory although it changes every frame: the pixels come from there, and the first `putImageData` onto a canvas
+  // on the card held up a frame by 21 ms.
+  private canvas = surface(1, 1);
+  private ctx = pen(this.canvas);
   private img: ImageData | null = null;
   private px: Uint32Array | null = null;
   private top: Uint8Array | null = null;

@@ -7,6 +7,7 @@
 //  - at the end bright things bloom over the hard pixels and shockwaves bend the picture.
 // No WebGL2, a software renderer or a lost context: the renderer falls back to its plain multiply light.
 import { MAP_H, MAP_W, TILE, T, idx, type CityMap } from "../world/map";
+import type { Grade } from "./tone";
 
 export type GpuLight = { x: number; y: number; r: number; color: string; a?: number; own?: boolean };
 export type Occluder = { x: number; y: number; r: number };
@@ -53,20 +54,24 @@ void main(){vec2 v=L.xy-p;float D=length(v),k=D/L.z;if(k>=1.)discard;
 
 const OF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;void main(){vec2 d=(p-L.xy)/vec2(L.z,L.z*.62);o=vec4(smoothstep(1.,.6,length(d)));}`;
 
-const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N;uniform vec3 amb;uniform float air;
-void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb,l=texture(A,uv).rgb,t=amb*(1.+b*.55)+l;
+const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N;uniform vec3 amb;uniform float air,true_;
+void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb,l=texture(A,uv).rgb,t=mix(amb,vec3(dot(amb,vec3(.3,.55,.15))),b*true_)*(1.+b*.55)+l;
  vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
  vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
  o=vec4(x,1);}`;
 
+// Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
+const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N;uniform float k;
+void main(){vec3 c=texture(F,uv).rgb;vec4 e=texture(E,uv);o=vec4(mix(c,max(c,e.rgb),e.a*k*(1.-step(.5,texture(N,uv).b))),1);}`;
+
 const BRIGHT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 px;void main(){vec3 c=vec3(0);for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec3 s=texture(F,uv+(vec2(i,j)*2.-1.)*px).rgb;float m=max(s.r,max(s.g,s.b)),mn=min(s.r,min(s.g,s.b));c+=s*smoothstep(.62,1.,m*(.82+.3*(m-mn)));}o=vec4(c*.25,1);}`;
 const BLUR = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 d;void main(){vec3 c=texture(F,uv).rgb*.227;c+=(texture(F,uv+d*1.385).rgb+texture(F,uv-d*1.385).rgb)*.316;c+=(texture(F,uv+d*3.231).rgb+texture(F,uv-d*3.231).rgb)*.0703;o=vec4(c,1);}`;
 const GLOW = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D A,B,C;uniform float k;void main(){o=vec4((texture(A,uv).rgb*.45+texture(B,uv).rgb*.5+texture(C,uv).rgb*.6)*k,1);}`;
-const END = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 size;uniform vec4 W[8];uniform int n;
+const END = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 size;uniform vec4 W[8];uniform int n;uniform vec3 dark,bright;uniform float rich;
 void main(){vec2 p=uv*size,m=vec2(0);float s=0.;for(int i=0;i<n;i++){vec2 v=(p-W[i].xy)*vec2(1,1.25);float d=length(v),w=9.+W[i].z*.08,q=(d-W[i].z)/w;float b=exp(-q*q)*W[i].w;m-=v/max(d,1.)*b*9.;s+=b;}
  vec2 q=(floor(p+m)+.5)/size;vec3 c=texture(F,q).rgb;if(s>.02){vec2 e=vec2(floor(s*2.5+.4),0)/size;c.r=texture(F,q+e).r;c.b=texture(F,q-e).b;}
- float l=dot(c,vec3(.3,.58,.12));c=mix(vec3(l),c,1.09);c+=vec3(-.006,.0,.014)*(1.-l);c+=vec3(.018,.008,-.008)*l;c=mix(c,c*c*(3.-2.*c),.22);o=vec4(c,1);}`;
+ float l=dot(c,vec3(.3,.58,.12));c=mix(vec3(l),c,rich);c+=dark*(1.-l);c+=bright*l;c=mix(c,c*c*(3.-2.*c),.22);o=vec4(c,1);}`;
 
 type Target = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
 const rgb = new Map<string, [number, number, number]>();
@@ -85,8 +90,8 @@ export class Gpu {
   ok = false;
   private gl!: WebGL2RenderingContext;
   private prog = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
-  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture;
-  private norm!: Target; private accum!: Target; private mask!: Target; private mips: Target[] = [];
+  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture;
+  private norm!: Target; private accum!: Target; private mask!: Target; private lit!: Target; private mips: Target[] = [];
   private buf!: WebGLBuffer; private vao!: WebGLVertexArrayObject; private none!: WebGLVertexArrayObject;
   private data = new Float32Array(Math.max(MAX_L, MAX_O) * 10);
   private drop = new Uint8Array(GW * GH);
@@ -100,20 +105,20 @@ export class Gpu {
     const info = gl.getExtension("WEBGL_debug_renderer_info"), name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
     if (!force && /swiftshader|llvmpipe|software|basic render/i.test(name)) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
+    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
   private init() {
     const gl = this.gl;
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return false;
     try {
-      for (const [k, v, f] of [["prep", FULL, PREP], ["light", LV, LF], ["occ", LV, OF], ["mix", FULL, MIX], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const) this.compile(k, v, f);
+      for (const [k, v, f] of [["prep", FULL, PREP], ["light", LV, LF], ["occ", LV, OF], ["mix", FULL, MIX], ["emit", FULL, EMIT], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const) this.compile(k, v, f);
     } catch (e) { console.warn("GPU light off:", e); return false; }
     this.none = gl.createVertexArray()!; this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!;
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     for (const [i, n, at] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); gl.vertexAttribDivisor(i, 1); }
     this.field = this.texture(gl.LINEAR);
-    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST);
+    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST); this.neon = this.texture(gl.NEAREST);
     return true;
   }
   private compile(key: string, v: string, f: string) {
@@ -146,9 +151,9 @@ export class Gpu {
   private size(w: number, h: number) {
     if (w === this.w && h === this.h) return;
     const gl = this.gl;
-    for (const t of [this.norm, this.accum, this.mask, ...this.mips]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    for (const t of [this.norm, this.accum, this.mask, this.lit, ...this.mips]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
     this.w = this.canvas.width = w; this.h = this.canvas.height = h;
-    this.norm = this.target(w, h, false, gl.NEAREST); this.accum = this.target(w, h, true, gl.NEAREST); this.mask = this.target(w, h, false, gl.LINEAR);
+    this.norm = this.target(w, h, false, gl.NEAREST); this.accum = this.target(w, h, true, gl.NEAREST); this.mask = this.target(w, h, false, gl.LINEAR); this.lit = this.target(w, h, false, gl.NEAREST);
     this.mips = [2, 4, 8].flatMap((k) => [0, 1].map(() => this.target(Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k)), true, gl.LINEAR)));
   }
   private upload(tex: WebGLTexture, src: HTMLCanvasElement) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
@@ -197,7 +202,7 @@ export class Gpu {
   under(buf: HTMLCanvasElement) { if (!this.ok) return; this.size(buf.width, buf.height); this.upload(this.ground, buf); this.split = true; }
 
   /** Lights the frame in place. */
-  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { roof: number; air: number; shadows: boolean; lift?: number }) {
+  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { roof: number; air: number; shadows: boolean; lift?: number; figures?: number }) {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
@@ -227,7 +232,13 @@ export class Gpu {
     }
     gl.disable(gl.BLEND);
     const m = parse(ambient).map((v) => v * (opt.lift ?? 1));
-    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); gl.uniform3f(this.u("amb"), m[0], m[1], m[2]); gl.uniform1f(this.u("air"), opt.air); this.pass(null, w, h);
+    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); gl.uniform3f(this.u("amb"), m[0], m[1], m[2]); gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
+    this.emit(ctx, null, 0);
+  }
+  /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
+  emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
+    const gl = this.gl; if (neon) this.upload(this.neon, neon);
+    this.use("emit"); this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.pass(null, this.w, this.h);
     ctx.globalCompositeOperation = "copy"; ctx.globalAlpha = 1; ctx.drawImage(this.canvas, 0, 0); ctx.globalCompositeOperation = "source-over";
   }
   private instances(n: number, w: number, h: number) {
@@ -235,11 +246,11 @@ export class Gpu {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
   /** The finished frame onto the screen: graded and bent pixels hard, bloom soft on top. */
-  present(out: CanvasRenderingContext2D, buf: HTMLCanvasElement, scale: number, shocks: Shock[], glow: number) {
+  present(out: CanvasRenderingContext2D, buf: HTMLCanvasElement, scale: number, shocks: Shock[], glow: number, grade: Grade) {
     const gl = this.gl, w = buf.width, h = buf.height;
     this.size(w, h); this.upload(this.frame, buf); gl.disable(gl.BLEND);
     const list = shocks.slice(0, 8), W = new Float32Array(32); list.forEach((s, i) => W.set([s.x, s.y, s.r, s.k], i * 4));
-    this.use("end"); this.bind(0, this.frame, "F"); gl.uniform2f(this.u("size"), w, h); gl.uniform4fv(this.u("W[0]"), W); gl.uniform1i(this.u("n"), list.length); this.pass(null, w, h);
+    this.use("end"); this.bind(0, this.frame, "F"); gl.uniform2f(this.u("size"), w, h); gl.uniform4fv(this.u("W[0]"), W); gl.uniform1i(this.u("n"), list.length); gl.uniform3fv(this.u("dark"), grade.dark); gl.uniform3fv(this.u("bright"), grade.bright); gl.uniform1f(this.u("rich"), grade.rich); this.pass(null, w, h);
     out.globalCompositeOperation = "source-over"; out.globalAlpha = 1; out.imageSmoothingEnabled = false; out.drawImage(this.canvas, 0, 0, w * scale, h * scale);
     if (glow <= 0) return;
     let src = this.frame, sw = w, sh = h;

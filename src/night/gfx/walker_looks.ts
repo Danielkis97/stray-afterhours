@@ -15,7 +15,7 @@ export const OPTIONS: Record<AnySlot, Opt[]> = {
   face: list("none:None, aviators:Aviators, shades:Shades, specs:Round glasses, visor:Neon visor, mask:Dark mask, bandit:Bandit mask, eyepatch:Eye patch, facemask:Face mask, bandaid:Plaster, nose:Nose plaster, warpaint:War paint, scar:Scar, blush:Blush, freckles:Freckles, monocle:Monocle, oni:Oni mask, goggles:Goggles, tear:Painted tear, tache:Moustache, goatee:Goatee, beard:Full beard"),
   top: of(TOPS), pants: of(PANTS), shoes: of(SHOES), headwear: of(HATS), back: of(BACK), neck: of(NECK), held: of(HELD),
   hands: list("none:Bare, gloves:Gloves, fingerless:Fingerless gloves, claws:Claws"),
-  build: list("slim:Slim, athletic:Athletic, broad:Broad"),
+  build: list("slim:Slim, athletic:Athletic, broad:Broad, tall:Tall, stout:Stout"),
   stance: [{ id: "own", name: "Up to me" }, ...Object.entries(STANCES).map(([id, s]) => ({ id, name: s.name }))],
 };
 export const KINDS: { id: Archetype; name: string }[] = [
@@ -88,7 +88,7 @@ export function rollLook(rand: () => number, kind?: Archetype): Appearance {
     layers: {
       top: f.top, pants: pick(f.pants), shoes: pick(f.shoes), neck: some(f.neck, 0.75), headwear, back: some(f.back, 0.45), held: some(f.held, 0.4), hair: pick(HAIRS),
       eyes: pick(["big", "big", "big", "sharp", "sharp", "dot", "sleepy", "slit"]), brows: pick(["flat", "flat", "none", "angry", "raised", "thick"]), mouth: pick(["smile", "smile", "grin", "smirk", "flat", "fang"]),
-      face: rand() < 0.2 ? pick(["specs", "shades", "bandaid", "freckles", "eyepatch", "warpaint", "scar", "aviators", "blush"]) : "none", hands: rand() < 0.16 ? pick(["fingerless", "gloves"]) : "none", build: pick(["slim", "slim", "athletic", "athletic", "broad"]), stance: "own",
+      face: rand() < 0.2 ? pick(["specs", "shades", "bandaid", "freckles", "eyepatch", "warpaint", "scar", "aviators", "blush"]) : "none", hands: rand() < 0.16 ? pick(["fingerless", "gloves"]) : "none", build: pick(["slim", "slim", "athletic", "athletic", "broad", "tall", "stout"]), stance: "own",
     },
   };
 }

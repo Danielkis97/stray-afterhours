@@ -12,6 +12,8 @@ export class Pad {
   nav: "" | "up" | "down" | "left" | "right" = "";
   /** The last input came from a pad (to show pad glyphs instead of keys). */
   active = false;
+  /** The right stick up and down: it turns the pages of a long list. */
+  scroll = 0;
   private held: boolean[] = [];
   private navDir = "";
   private navT = 0;
@@ -22,7 +24,8 @@ export class Pad {
     const pads = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : [];
     let gp: Gamepad | null = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
-    if (!gp) { this.vec.x = this.vec.y = 0; this.held = []; return; }
+    if (!gp) { this.vec.x = this.vec.y = this.scroll = 0; this.held = []; return; }
+    const s = gp.axes[3] ?? 0; this.scroll = Math.abs(s) < DEAD ? 0 : (s - Math.sign(s) * DEAD) / (1 - DEAD); if (this.scroll) this.active = true;
     const b = (i: number) => !!gp!.buttons[i]?.pressed;
     for (let i = 0; i < gp.buttons.length; i++) {
       const now = b(i);
@@ -44,20 +47,36 @@ export class Pad {
   take(i: number) { const had = this.pressed.has(i); this.pressed.delete(i); return had; }
 }
 
-/** The buttons a pad can reach right now: inside the open overlay if there is one, else everything visible. */
+/** The buttons a pad can reach right now: inside the open overlay if there is one (scrolled away ones too), else everything visible. */
 export function focusables(root: ParentNode = document): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input[type=range], [data-pad]")).filter((el) => {
     if (el.closest(".hidden")) return false;
     const r = el.getBoundingClientRect();
-    return r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden";
+    return r.width > 2 && r.height > 2 && (root !== document || (r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth)) && getComputedStyle(el).visibility !== "hidden";
   });
+}
+const middle = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+let spot = { x: 0, y: 0 }; // where the focus was last: a list written anew goes on from there
+/** The thing had the focus and is gone: the one nearest to its place takes over. */
+export function refocus(list: HTMLElement[]) {
+  let best: HTMLElement | null = null, bestD = Infinity;
+  for (const el of list) { const m = middle(el), d = (m.x - spot.x) ** 2 + (m.y - spot.y) ** 2; if (d < bestD) { bestD = d; best = el; } }
+  if (best) focusEl(best);
+}
+/** Turns the page the focus is on; without one, the longest list on the screen. */
+export function scrollPage(root: HTMLElement, by: number) {
+  const long = (e: HTMLElement) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY);
+  let el = root.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+  while (el && !long(el)) el = el === root ? null : el.parentElement;
+  el ??= [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].filter(long).sort((a, b) => b.scrollHeight - b.clientHeight - (a.scrollHeight - a.clientHeight))[0] ?? null;
+  if (el) el.scrollTop += by;
 }
 
 /** Move focus to the nearest reachable button in a direction (spatial navigation). */
 export function stepFocus(list: HTMLElement[], dir: "up" | "down" | "left" | "right") {
   if (!list.length) return;
   const cur = document.activeElement as HTMLElement | null;
-  if (!cur || !list.includes(cur)) { focusEl(list[0]); return; }
+  if (!cur || !list.includes(cur)) { refocus(list); return; }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best: HTMLElement | null = null, bestS = Infinity;
   for (const el of list) {
@@ -74,4 +93,5 @@ export function stepFocus(list: HTMLElement[], dir: "up" | "down" | "left" | "ri
 export function focusEl(el: HTMLElement) {
   el.focus({ preventScroll: false, focusVisible: true } as FocusOptions);
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  spot = middle(el);
 }

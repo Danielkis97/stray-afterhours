@@ -552,7 +552,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   nest: { kind: "nest", name: "Brood Nest", hp: 240, speed: 0, damage: 0, radius: 12, xp: 14, structure: true, mass: 999, blurb: "Keeps hatching vermin until you break it." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
   ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 1000, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
-  dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, Night Shift", hp: 2200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
+  dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, still on the clock", hp: 2200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
   fatcat: { kind: "fatcat", name: "Chairman Fatcat", title: "Owner of the Night", hp: 4500, speed: 30, damage: 32, radius: 26, xp: 400, boss: true, mass: 60 },
   gatorking: { kind: "gatorking", name: "Gnasher", title: "The Sewer King", hp: 8000, speed: 40, damage: 36, radius: 26, xp: 600, boss: true, mass: 60 },
   // Owner 26.10.: a boss every five waves up to wave 50, each its own.
@@ -567,7 +567,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   lookout: { kind: "lookout", name: "Lookout Tower", hp: 420, speed: 0, damage: 10, radius: 12, xp: 15, structure: true, mass: 999 },
   mortar: { kind: "mortar", name: "Mortar Rig", hp: 520, speed: 0, damage: 20, radius: 12, xp: 15, structure: true, mass: 999 },
   radio: { kind: "radio", name: "Pirate Radio", hp: 900, speed: 0, damage: 0, radius: 12, xp: 30, structure: true, mass: 999 },
-  rival: { kind: "rival", name: "A rival Stray", hp: 1000, speed: 62, damage: 20, radius: 11, xp: 60, boss: true, mass: 20 }, // game/rivals
+  rival: { kind: "rival", name: "A rival Waker", hp: 1000, speed: 62, damage: 20, radius: 11, xp: 60, boss: true, mass: 20 }, // game/rivals
   stash: { kind: "stash", name: "Gang Stash", hp: 700, speed: 0, damage: 0, radius: 14, xp: 25, structure: true, mass: 999 },
 };
 /** Bosses that live only in The Depths. */

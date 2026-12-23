@@ -2,6 +2,7 @@
 // floor of a wood, ploughed soil, and cliffs. Every region has its own grass, earth and water. gfx/city.ts asks here.
 import { hash2 } from "../core/rng";
 import { MAP_H, MAP_W, T, idx, type CityMap, type Motif } from "../world/map";
+import { mosaic } from "./mosaics";
 import { VO, fbm, vn, vor } from "./noise";
 import type { Pix } from "./pixel";
 
@@ -154,6 +155,7 @@ export function motifAt(list: Motif[], x: number, y: number, wx: number, wy: num
     if (m.kind === "mural") continue; const u = (x - m.x) / m.r, v = (y - m.y) / (m.r * 0.86), r = Math.hypot(u, v); if (r > 1.12) continue;
     if (m.kind === "scorch") { const z = Math.max(0, 1 - r) * 1.5 * (0.7 + 0.6 * hash2(Math.round(x), Math.round(y), 5)); if (z < 0.05) return null; MZ.c = SOOT; MZ.a = Math.min(0.8, z); MZ.k = 0; if (r < 0.5 && hash2(wx, wy, 9) > 0.985) { MZ.c = EMBER; MZ.a = 1; } return MZ; }
     if (r > 0.97 && r < 1.07) { MZ.c = GOLD; MZ.a = 0.62; MZ.k = 0.03; return MZ; }
+    if (m.kind === "koi" || m.kind === "moon" || m.kind === "eye" || m.kind === "waves") { const z = mosaic(m.kind, u, v, r); if (z) return z; continue; }
     if (m.kind === "paw") { if (paw(u * 1.14, v * 1.14 + 0.06)) { MZ.c = GOLD; MZ.a = 0.66; MZ.k = 0.04; return MZ; } if (r < 0.97) { MZ.c = DARKSTONE; MZ.a = 0.34; MZ.k = 0; return MZ; } }
     else if (r < 0.95) { const a = Math.atan2(v, u), tip = (n: number, o: number) => { const q = ((((a + o) / (Math.PI * 2)) * n) % 1 + 1) % 1; return [1 - Math.abs(q - 0.5) * 2, q]; }, [t4, q4] = tip(4, Math.PI / 4), [t8, q8] = tip(4, 0); const long = r < 0.22 + 0.74 * t4 ** 2.4, short = r < 0.2 + 0.46 * t8 ** 2; if (long || short) { MZ.c = (long ? q4 : q8) > 0.5 ? GOLD : PALE; MZ.a = 0.62; MZ.k = 0.02; return MZ; } MZ.c = DARKSTONE; MZ.a = 0.3; MZ.k = 0; return MZ; }
   }

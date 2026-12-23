@@ -17,21 +17,25 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
-import { ramp, fxFrames, blastFx, ringFx, flashFx, sweepFx, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
+import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
+import { laid } from "../gfx/mosaics";
+import { PLAIN, Tone } from "../gfx/tone";
+import { Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
+import { CityDress, breath } from "../gfx/citydress";
 import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
-import { ELEMENT_COLOR } from "../data/content";
+import { ELEMENT_COLOR, ENEMIES } from "../data/content";
 import type { GpuLight } from "../gfx/gpu";
 import type { Prop } from "../world/map";
 import type { Run } from "./run";
@@ -175,14 +179,17 @@ export class RunView {
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
   private weather = new Weather("clear");
+  private tone: Tone | null = null;
+  private warnings = new Warnings();
   private amb = new Ambience();
+  private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
   private fire = new FireRing();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
-  private shine: [HTMLCanvasElement, number, number][] = []; // lit parts of props, structures and events, added over the night
+  private shine: [HTMLCanvasElement, number, number, number?][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
@@ -193,13 +200,15 @@ export class RunView {
   enterMap() {
     const { run, r } = this;
     this.buckets.clear(); this.flames = [];
+    if (!run.map.dive && !run.map.baked) run.map.motifs ??= laid(run.map);
     r.setMap(run.map);
     for (const p of run.map.props) {
       const k = Math.floor(p.y / 256) * 1000 + Math.floor(p.x / 256);
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky);
+    this.weather = new Weather(run.sky); this.tone = run.map.dive ? null : new Tone(run.sky);
+    this.dress = run.map.dive ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
   // ---------------------------------------------------------------- painted effects (owner's Tollan reference, 26.10.)
@@ -511,6 +520,7 @@ export class RunView {
     palGround(c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
+    this.dress?.ground(c, X, Y, this.t, r.w, r.h);
     this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
     // Disco Ball active: a flashing dance floor under the player.
     const disco = run.skills.find((q) => q.id === "neonbeam" && q.data[0] > 0);
@@ -728,11 +738,6 @@ export class RunView {
         ellipse(c, X(t.x), Y(t.y), t.r, t.r * 0.7);
         c.globalAlpha = 0.45;
         ellipse(c, X(t.x), Y(t.y), t.r * k, t.r * 0.7 * k);
-        c.globalAlpha = 0.9;
-        c.lineWidth = 1;
-        c.beginPath();
-        c.ellipse(X(t.x), Y(t.y), t.r, t.r * 0.7, 0, 0, Math.PI * 2);
-        c.stroke();
       }
       c.globalAlpha = 1;
     }
@@ -746,10 +751,10 @@ export class RunView {
     }
 
     // Y-sorted world.
-    const list: Drawable[] = [];
+    const list: Drawable[] = [], power = run.street.blackout > 0 ? 0 : 1;
     const lightsLate: LightSrc[] = [];
     const propGlow = this.shine; propGlow.length = 0;
-    const shine = (img: HTMLCanvasElement, x: number, y: number) => propGlow.push([img, x, y]);
+    const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
@@ -761,6 +766,7 @@ export class RunView {
           list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
         }
       }
+    this.dress?.objects((y, draw) => list.push({ y, draw }), shine, c, X, Y, this.t, run.px, run.py, r.w, r.h, power);
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
     rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
@@ -806,6 +812,7 @@ export class RunView {
     r.under();
     for (const d of list) d.draw();
     if (r.full) this.standing();
+    this.dress?.over(c, shine, X, Y, this.t, run.px, run.py, r.w, r.h, power);
 
     // Projectiles and orbiters above the world.
     this.juice();
@@ -1055,7 +1062,7 @@ export class RunView {
     for (const l of this.staticLights) {
       if (!r.onScreen(l.x, l.y, l.r)) continue;
       const fl = (l as { flicker?: number }).flicker;
-      lights.push(fl !== undefined ? { ...l, a: Math.sin(this.t * 13 + fl * 50) > 0.6 ? 0.35 : 1 } : l);
+      lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = run.street.blackout > 0;
@@ -1067,7 +1074,7 @@ export class RunView {
       for (let i = 0; i < lights.length; i++) { const l = lights[i]; if (l.x > (q.x - 1) * 16 && l.x < (q.x + q.w + 1) * 16 && l.y > (q.y - 2) * 16 && l.y < (q.y + q.h + 1) * 16) lights[i] = { ...l, a: (l.a ?? 1) * (1 - gloom * (Math.sin(this.t * 27 + i * 5) > 0.985 ? 0.5 : 0.97)) }; }
       lights.push({ x: run.px, y: run.py - 14, r: 118 + Math.sin(this.t * 9) * 3, color: "#ffd8a0", a: 0.85 * gloom, own: true });
     }
-    const cityLights = lights.slice();
+    const cityLights = lights.slice(); this.dress?.lights(lights, this.t, (x, y, m) => r.onScreen(x, y, m), power);
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     streetLights(lights, run.street.list, this.t);
     palLights(lights, run.pals, this.t); rivalLights(lights, run.rivals);
@@ -1109,13 +1116,14 @@ export class RunView {
     for (const e of run.enemies) if (e.kind === "goldrat" || e.kind === "radio") lights.push({ x: e.x, y: e.y - 20, r: 60, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4fd8", a: 0.8, own: true });
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
-    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : AMBIENT[run.district] ?? "#5a6290", lights);
+    const night = this.tone?.step(dt, run.district) ?? AMBIENT[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
+    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
     if (!(run.classId === "human" && run.ultT > 0)) {
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
-      for (const [img, gx, gy] of propGlow) c.drawImage(img, gx, gy);
+      for (const [img, gx, gy, a] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(img, gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
@@ -1125,6 +1133,7 @@ export class RunView {
     eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
     if (!dark) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
+    this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
@@ -1192,9 +1201,9 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind !== "slash" && p.kind !== "cut") continue;
       if (!r.onScreen(p.x, p.y, p.size + 30)) continue;
-      const fr = p.kind === "slash" ? sweepFx(p.color, p.size * 0.95, p.angle ?? 0, p.arc ?? 1.2) : cutFx(p.color, p.size, p.angle ?? 0);
-      const img = fr[Math.min(fr.length - 1, Math.floor((1 - p.life / p.max) * fr.length))];
       c.globalAlpha = 1;
+      if (p.kind === "slash") { drawSweep(c, X(p.x), Y(p.y), p.color, p.size * 0.95, p.angle ?? 0, p.arc ?? 1.2, 1 - p.life / p.max); continue; }
+      const fr = cutFx(p.color, p.size, p.angle ?? 0), img = fr[Math.min(fr.length - 1, Math.floor((1 - p.life / p.max) * fr.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
     c.globalCompositeOperation = "source-over";
@@ -1781,7 +1790,7 @@ export class RunView {
     else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
     else if (e.freeze > 0) t = 0;
     const k = rig.at(a, t).k;
-    return { img: rig.frame(a, k), flash: rig.flash(a, k) };
+    return { img: rig.frame(a, k), get flash() { return rig.flash(a, k); } }; // the pale copy only while it is shown
   }
   // One shared canvas for tinting the big posed frames (a cached copy per frame and colour would be far too many).
   private tintCv: HTMLCanvasElement | null = null;
@@ -1976,7 +1985,7 @@ export class RunView {
     // Phase two: a pulsing red aura behind the boss.
     // Posed bosses bring their own frame for every moment; the others get the strip treatment below.
     const rig = e.boss ? bossRig(e.kind, e.boss.phase) : null, rf = rig ? this.bossFrame(e, rig) : null;
-    const bs: FoeSprite = rig && rf ? { frames: [rf.img], tell: rf.img, flash: rf.flash, w: rig.w, h: rig.h, ax: rig.ax, ay: rig.ay } : s;
+    const bs: FoeSprite = rig && rf ? { frames: [rf.img], tell: rf.img, get flash() { return rf.flash; }, w: rig.w, h: rig.h, ax: rig.ax, ay: rig.ay } : s;
     if (rf) img = rf.img;
     // Phase two has to look like a different fight (owner 17.11.: "not just a change of colour"): the boss stands an
     // eighth taller, drags afterimages even at a walk, and carries a mark of its own (phaseTwoFx).

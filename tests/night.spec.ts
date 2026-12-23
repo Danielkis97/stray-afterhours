@@ -362,7 +362,7 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await expect(page.locator("#hub-portal")).toBeVisible();
   // Walk north into the portal and use it with E.
   await page.keyboard.down("w"); // until one is there: a busy machine takes longer for the way
-  await expect(page.locator("#hub-prompt")).toContainText("Night Shift", { timeout: 20_000 });
+  await expect(page.locator("#hub-prompt")).toContainText("up into the city", { timeout: 20_000 });
   await page.keyboard.up("w");
   await page.keyboard.press("e");
   await expect(page.locator("#start")).toBeVisible();
@@ -371,7 +371,7 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await page.waitForTimeout(1500);
   // Leave through the pause menu, then go home from the results screen.
   await page.click("#btn-pause");
-  await page.click("#quit");
+  await page.click("#quit"); await page.click("#quit"); // it asks twice
   await expect(page.locator("#home")).toBeVisible();
   await page.click("#home");
   await expect(page.locator("#hub-portal")).toBeVisible();
@@ -682,7 +682,7 @@ test("skill codex: new own skills start locked, stay out of the deck, and the fi
   await page.click("#cr-save");
   await page.click("#hub-codex");
   await expect(page.locator(".codex-row.focus small")).toHaveText("7/15");
-  await expect(page.locator(".codex-row.focus .codex-next")).toContainText("FINISH A NIGHT SHIFT");
+  await expect(page.locator(".codex-row.focus .codex-next")).toContainText("FINISH A NIGHT");
   await page.click("#close");
   await page.click("#hub-portal");
   await page.click('[data-sp="cat"]');
@@ -698,7 +698,7 @@ test("skill codex: new own skills start locked, stay out of the deck, and the fi
   // Quit the run: one finished Night Shift opens Ball of Yarn.
   await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string }; r.phase = "play"; });
   await page.keyboard.press("Escape");
-  await page.click("#quit");
+  await page.click("#quit"); await page.click("#quit"); // it asks twice
   await expect(page.locator(".unlocked-banner.skill")).toContainText("BALL OF YARN");
   await page.click("#home");
   await page.click("#hub-codex");

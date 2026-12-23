@@ -28,7 +28,7 @@ export const PALS: Record<PalId, PalDef> = {
     ranks: ["The soup comes more often.", "You get up with far more strength."], hello: "\"You are thin,\" she says, before the door is open.",
     tale: ["Eleven grandchildren, and they all hold on. The scarf hides the bald spots.", "She has died, by her own count, four hundred and six times. She recommends it.", "She started knitting something in your size. She will not say what it is."] },
   fingers: { id: "fingers", name: "Fingers", kind: "Raccoon, self-employed", color: "#5af0d0", does: "Digs in the rubbish while you fight: caps, gems and sometimes something better.",
-    ranks: ["Every fifth find is a key.", "Every fifth find is a chest."], hello: "He hands you your own wallet back. \"Trust,\" he says.",
+    ranks: ["Every fifth find is a key.", "Every fifth find is a chest."], hello: "He hands you your own purse back. \"Trust,\" he says.",
     tale: ["He does not steal. He relocates.", "The beanie belonged to a night watchman who pretended to be asleep. Every winter Fingers leaves him a fish.", "He put something into the Shelter's cash box today. He asked you not to make a thing of it."] },
   echo: { id: "echo", name: "Echo", kind: "Bat, sound engineer", color: "#c39bff", does: "Screams: enemies around you freeze for a moment and shots drop out of the air.",
     ranks: ["Screams further.", "Screams more often."], hello: "She says something. You feel it in your teeth.",

@@ -317,11 +317,12 @@ class Cats extends Resident {
 /** Warm air from the kitchens and the workshop; each grating lies at a wall. */
 const VENTS: Pt[] = [H(34.2, 40.6), H(96.4, 29.7), H(43, 29.7), H(20.4, 29.7)];
 class Vents extends Resident {
+  private g: number[] = []; // the wind as the steam feels it: a gust leans the column over slowly instead of throwing it about
   constructor(L: Life) { super(L, ...H(60, 40), 1500); }
-  wake() {} step() {}
+  wake() {} step(dt: number) { this.L.vents.forEach(([x, y], i) => { const g = this.L.sky.wind(x, y); this.g[i] = (this.g[i] ?? g) + (g - (this.g[i] ?? g)) * Math.min(1, dt * 0.35); }); }
   floor(r: Renderer) { const c = r.ctx; for (const [x, y] of this.L.vents) { if (!r.onScreen(x, y, 20)) continue; const X = Math.round(x - r.ox), Y = Math.round(y - r.oy); c.fillStyle = "#0a0912"; c.fillRect(X - 15, Y - 7, 31, 13); c.fillStyle = "#6c7186"; c.fillRect(X - 15, Y - 8, 31, 1); c.fillRect(X - 16, Y - 7, 1, 13); c.fillStyle = "#3a3e50"; c.fillRect(X - 15, Y + 6, 31, 1); c.fillRect(X + 16, Y - 7, 1, 13); c.fillStyle = "#4a4f64"; for (let i = -12; i < 15; i += 4) c.fillRect(X + i, Y - 7, 2, 13); c.fillRect(X - 15, Y - 1, 31, 1); } }
   glow(r: Renderer) {
-    const c = r.ctx, t = this.L.t, L = this.L; for (const [x, y] of this.L.vents) { if (!r.onScreen(x, y, 60)) continue; const g = L.sky.wind(x, y), s = puffStrip("#c4c8dc", 1);
+    const c = r.ctx, t = this.L.t, L = this.L; for (const [i, [x, y]] of L.vents.entries()) { if (!r.onScreen(x, y, 60)) continue; const g = this.g[i] ?? 0.2, s = puffStrip("#c4c8dc", 1);
       for (let k = 0; k < 5; k++) { const u = (t * 0.32 + k / 5) % 1; c.globalAlpha = 0.34 * Math.sin(Math.min(1, u * 1.2) * Math.PI); c.drawImage(s[Math.min(PUFF_N - 1, 1 + Math.floor(u * (PUFF_N - 1)))], Math.round(x - r.ox + Math.sin(t * 1.1 + k * 2) * 3 - u * (6 + g * 30)) - PUFF_R, Math.round(y - r.oy - u * 40) - PUFF_R); } }
   }
 }
@@ -329,9 +330,9 @@ class Vents extends Resident {
 /** Smoke where somebody is home. City chimneys come from gfx/city if it tells where it built them (`lived`). */
 const HEARTHS: [string, number, number][] = [["w_house", 0.72, 0.96], ["w_farmhouse", 0.7, 0.96], ["w_cabin", 0.72, 0.96], ["w_witchhut", 0.6, 0.97], ["w_teahouse", 0.3, 0.9], ["w_igloo", 0.5, 0.95], ["w_stilthut", 0.7, 0.95]];
 class Smoke extends Resident {
-  private at: { x: number; y: number; c: string; h: number }[] | null = null;
+  private at: { x: number; y: number; c: string; h: number; g?: number }[] | null = null;
   constructor(L: Life) { super(L, 128 * TILE, 128 * TILE, 99999); }
-  wake() {} step() {}
+  wake() {} step(dt: number) { for (const q of this.at ?? []) { const g = this.L.sky.wind(q.x, q.y); q.g = (q.g ?? g) + (g - (q.g ?? g)) * Math.min(1, dt * 0.35); } }
   private find() {
     const out: { x: number; y: number; c: string; h: number }[] = [];
     for (const p of this.L.hub.map.props) { const k = HEARTHS.find((q) => q[0] === p.kind); if (!k) continue; const s = propSprite(p); if (s.img.height < 40) continue; const [u, v] = this.stack(p) ?? [s.img.width * k[1] - s.ax, -s.ay * k[2]]; out.push({ x: p.x + u, y: p.y + v, c: p.kind === "w_witchhut" ? "#8ab86a" : "#a8a4bc", h: hash2(p.x, p.y, 5) }); }
@@ -341,7 +342,7 @@ class Smoke extends Resident {
   private stack(p: Prop): Pt | null { let b: Pt | null = null; for (const q of this.L.perches(p, 40, 0.5)) if (!b || q[1] < b[1]) b = q; return b; }
   glow(r: Renderer) {
     this.at ??= this.t > 2 ? this.find() : null; const c = r.ctx, t = this.L.t;
-    for (const q of this.at ?? []) { if (!r.onScreen(q.x, q.y, 70)) continue; const g = this.L.sky.wind(q.x, q.y), s = puffStrip(q.c, 3);
+    for (const q of this.at ?? []) { if (!r.onScreen(q.x, q.y, 70)) continue; const g = q.g ?? 0.2, s = puffStrip(q.c, 3);
       for (let k = 0; k < 6; k++) { const u = (t * 0.14 + k / 6 + q.h) % 1; c.globalAlpha = 0.62 * Math.min(1, u * 8) * (1 - u); c.drawImage(s[Math.min(PUFF_N - 1, Math.floor(u * PUFF_N))], Math.round(q.x - r.ox - u * u * (18 + g * 46) + Math.sin(t * 0.8 + k * 2 + u * 4) * 3 * u) - PUFF_R, Math.round(q.y - r.oy - u * 50) - PUFF_R); } }
   }
 }

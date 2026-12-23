@@ -266,7 +266,7 @@ function fx(P: Pose, rage: boolean): Pix {
   const slabT = (T: (x: number, y: number) => number[], pts: number[][], m: number, bevel = 1.6) => g.slab(pts.map(([x, y]) => T(x, y)), m, bevel);
 
   // the cigar: where the painter puts it, its ember and its smoke
-  { const m = Hd(28, -88), jw = Math.round(P.jaw * 5), c1 = [m[0] + 13, m[1] + 4 - jw * 0.5];
+  { const m = Hd(36, -88), c1 = [m[0], m[1] + 3 + (P.jaw > 0.05 ? 1 + P.jaw * 4 : 0)];
     g.px(c1[0] + 1, c1[1], { em: "#ff7a2a" }); g.px(c1[0] + 1, c1[1] - 1, { em: "#ffd25c" });
     if (P.smoke > 0) for (let k = 0; k < 7; k++) { const up = ((P.seed * 3 + k * 4) % 22), x = c1[0] + 2 + Math.sin(k + P.seed * 0.5 + up * 0.2) * 3, y = c1[1] - 2 - up; g.disc(x, y, 1 + up * 0.08, { em: "#d8d4dc" + hex2(150 * P.smoke * (1 - up / 24)), air: true }); } }
   const hand = [P.nx, P.ny + P.bob], cd = [Math.sin(P.ca), Math.cos(P.ca)], tip = [hand[0] + cd[0] * 40, hand[1] + cd[1] * 40];
@@ -312,7 +312,9 @@ function fx(P: Pose, rage: boolean): Pix {
   if (P.coat > 0 && P.coat < 1) {
     // the jacket being thrown away behind him
     const x = -30 - P.coat * 40, y = -90 - P.coat * 20;
-    g.begin(0.5); g.slab([[x - 12, y - 8], [x + 10, y - 10], [x + 14, y + 12], [x - 10, y + 16]], SUIT, 2);
+    const WINE = g.mat(["#1e0410", "#340a1c", "#4e1028", "#6c1a36", "#8c2846", "#ac3e5a", "#d06a80"]);
+    g.begin(0.5); g.slab([[x - 18, y - 12], [x + 14, y - 16], [x + 22, y + 18], [x - 2, y + 26], [x - 22, y + 20]], WINE, 3);
+    for (let k = 0; k < 6; k++) { g.begin(0.6 + k * 0.01); g.blob(x - 17 + k * 6, y - 12 - Math.sin(k) * 2, 5, 4.4, SUIT); } // the fur collar flies with it
   }
   if (P.dust > 0) for (let k = 0; k < 18; k++) {
     const side = k % 2 ? 1 : -1, d = 14 + (1 - P.dust) * 30 + rnd(k + P.seed * 3) * 30, hgt = rnd(k * 5 + P.seed) * 14 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.6 * P.dust;

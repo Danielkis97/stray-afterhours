@@ -7,7 +7,7 @@ export type NamedNpc = { id: NpcId; name: string; title: string; species: Specie
 export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
   merchant: { id: "merchant", name: "Ma Bodega", title: "Merchant", species: "bunny", station: "merchant", lines: [
     "Fresh stock every midnight, sugar. Yesterday's is somebody else's problem.",
-    "Caps up front. The Night Shift doesn't do credit.",
+    "Caps up front. The thirteenth hour doesn't do credit.",
     "That jacket? Pulled it off a Bin Bruiser myself. Barely bloodstained.",
   ] },
   fixer: { id: "fixer", name: "Static", title: "The Fixer", species: "robot", station: "board", lines: [
@@ -16,8 +16,8 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "Somebody wants a boss dead. Somebody always wants a boss dead.",
   ] },
   barber: { id: "barber", name: "Lady Clipz", title: "Barber", species: "human", station: "mirror", lines: [
-    "Sit. New look, same Stray. Nobody up top will recognise you.",
-    "The mirror only changes how you look out here. Down in the Night Shift you fight as yourself.",
+    "Sit. New look, same Waker. Nobody up top will recognise you.",
+    "The mirror only changes how you look out here. Up there you fight as yourself.",
   ] },
   gatekeeper: { id: "gatekeeper", name: "Old Rivets", title: "Gatekeeper", species: "bull", station: "depths", lines: [
     "These gates were sealed before I was born. Something behind them is waking up.",
@@ -26,14 +26,14 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "Show me you can last ten waves up top, and I'll lift the bar for you. The sewers don't forgive.",
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [
-    "Twelve Strays, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
-    "The dark statues? Earn them, or carry their mark on your wallet.",
+    "Twelve Wakers, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
+    "The dark statues? Still asleep. Earn them, and they open their eyes.",
     "Every legend in this hall started with one bad night.",
   ] },
   tinker: { id: "tinker", name: "Kiln", title: "Tinker", species: "dragon", station: "workshop", lines: [
     "Bring me scrap and I'll make it sing. Bring me a boss core and I'll make it scream.",
     "Five upgrades per piece. After that the metal starts to argue.",
-    "Don't need it? Salvage it. Nothing goes to waste in the Undercity.",
+    "Don't need it? Salvage it. Nothing goes to waste in Lowbell.",
   ] },
   banker: { id: "banker", name: "Vault", title: "Banker", species: "alien", station: "locker", lines: [
     "Whatever you extract lands here. Whatever you lose stays in the city.",
@@ -83,7 +83,7 @@ export const TOWN_ROLES: TownRole[] = [
     "If you see the Golden Rat out there, don't let it get away.",
   ] },
   { role: "Noodle Cook", stay: true, lines: [
-    "Noodles! Best in the Undercity. Only noodles in the Undercity.",
+    "Noodles! Best in Lowbell. Only noodles in Lowbell.",
     "Extra spicy for anyone who survived wave twenty.",
   ] },
   { role: "Runner Kid", speed: 70, lines: [
@@ -97,7 +97,7 @@ export const TOWN_ROLES: TownRole[] = [
     "Somebody saw lights behind the sealed gates last night.",
   ] },
   { role: "Collector", lines: [
-    "Every Stray in the Hall was a nobody once.",
+    "Every Waker in the Hall was a nobody once.",
     "A +5 legendary? I'd trade my tail for one.",
     "Salvage is for quitters. Upgrade everything.",
   ] },

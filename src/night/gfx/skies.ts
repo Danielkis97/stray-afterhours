@@ -365,14 +365,15 @@ export class Skies {
     }
     c.globalAlpha = 1;
   }
-  private vcv: HTMLCanvasElement | null = null;
-  /** Steam stands over the hot pools like a curtain that somebody keeps pulling up. */
+  private vcv: HTMLCanvasElement | null = null; private drift: number[] = []; private steamT = 0;
+  /** Steam stands over the hot pools like a curtain that somebody keeps pulling up. It rises, and the wind takes it along a
+   *  little: the way it has gone is added up, never time times wind (each gust threw the whole curtain sideways, owner 23.12.). */
   private steam(r: Renderer) {
-    const v = (this.vcv ??= Object.assign(document.createElement("canvas"), { width: 192, height: 148 })), F = v.getContext("2d")!, t = this.t;
-    for (const [px, py, rx, ry] of HOT) {
-      const X = px * TILE, Y = py * TILE; if (!r.onScreen(X, Y - 20, 100)) continue; const g = this.wind(X, Y);
+    const v = (this.vcv ??= Object.assign(document.createElement("canvas"), { width: 192, height: 148 })), F = v.getContext("2d")!, t = this.t, dt = clamp(t - this.steamT, 0, 0.1); this.steamT = t;
+    for (const [n, [px, py, rx, ry]] of HOT.entries()) {
+      const X = px * TILE, Y = py * TILE; if (!r.onScreen(X, Y - 20, 100)) continue; const d = (this.drift[n] = (this.drift[n] ?? 0) + dt * (1 + this.wind(X, Y) * 2.5));
       F.globalCompositeOperation = "source-over"; F.clearRect(0, 0, 192, 148); F.globalAlpha = 1;
-      this.cover(F, "steam1", () => steamSheet(71, 1), -X - t * (4 + g * 10), -Y - t * 15, 192, 148, [96, 128]); if (!this.low) this.cover(F, "steam2", () => steamSheet(73, 0.8), -X + t * 3 + 40, -Y - t * 24, 192, 148, [96, 128]);
+      this.cover(F, "steam1", () => steamSheet(71, 1), -X - d, -Y - t * 15, 192, 148, [96, 128]); if (!this.low) this.cover(F, "steam2", () => steamSheet(73, 0.8), -X - d * 1.4 + 40, -Y - t * 24, 192, 148, [96, 128]);
       F.globalCompositeOperation = "destination-in"; const key = `veil${rx}`; let m = this.sheets.get(key); if (!m) this.sheets.set(key, (m = sheet(192, 148, (x, y) => { const dy = y - 92, a = dy > 0 ? 1 : 1 + dy / 170, u = (x - 96) / (rx * 17 * a), w = dy > 0 ? dy / (ry * 15) : dy / 84, d = Math.hypot(u, w) + (hash2(x >> 1, y >> 1, 77) - 0.5) * 0.12; return tone("#ffffff", d < 0.55 ? 1 : d < 0.75 ? 0.66 : d < 0.93 ? 0.33 : 0); }))); F.drawImage(m, 0, 0);
       r.ctx.globalAlpha = 0.8; r.ctx.drawImage(v, Math.round(X - r.ox) - 96, Math.round(Y - r.oy) - 92);
     }

@@ -32,11 +32,11 @@ export const HUMAN: Hero = {
     g.begin(4.3);
     for (const [x, y, dx, dy, r] of [[-3, -1, -6, 4.6, 2.4], [-3.4, -3, -8, 0, 2.2], [-2.6, 2, -4, 7, 2]] as number[][]) lock(c, [[x, y], [x + dx * 0.55 - w * 0.3, y + dy * 0.4], [x + dx - w * 0.8, y + dy - Math.max(0, w) * 0.6]], r, M.hair);
     skull(c, M.skin);
-    face(c, { skin: M.skin, iris: "#8a3af0", light: "#e8a0ff", brow: "#8a80b8", glow: "#b05aff" });
+    face(c, { skin: M.skin, iris: "#8a3af0", light: "#e8a0ff", brow: "#8a80b8", glow: "#b05aff", masked: true });
     // the mask over mouth and nose
     for (let y = 2.8; y <= 7.4; y += 0.5) for (let x = -5; x <= 7; x += 0.5) { const q = c.hp(x, y); g.px(q[0], q[1], { mat: M.mask, own: true, em: undefined }); }
-    for (let k = -3; k <= 6; k++) { const q = c.hp(k, 2.8); g.px(q[0], q[1], { mat: M.trim, own: true }); }
-    for (let y = 3.4; y <= 6; y++) for (let x = 0; x <= 5; x++) { const q = c.hp(x, y); g.px(q[0], q[1], { em: "#2e2844", own: true }); }
+    for (let k = -3; k <= 6; k += 0.5) { const q = c.hp(k, 2.8); g.px(q[0], q[1], { mat: M.trim, own: true }); }
+    for (let y = 3.4; y <= 6; y += 0.5) for (let x = 0; x <= 5; x += 0.5) { const q = c.hp(x, y); g.px(q[0], q[1], { em: "#2e2844", own: true }); }
     cap(c, M.hair, -0.14);
     fringe(c, M.hair, [[5, -5, 7.6, 2.2, 1.4], [2.4, -5.4, 5, 0.4, 1.7], [-5, -2.4, -5.2, 5, 1.7], [-1.4, -5, -3, -1, 1.5]]);
     for (const [x, y] of [[-3.4, -9.4], [0.6, -9.8], [-6.6, -7.6]]) lock(c, [[x * 0.5 - 0.4, -5.6], [x - w * 0.3, y]], 1.5, M.hair, 0.3, 6);

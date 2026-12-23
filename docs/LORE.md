@@ -1,0 +1,29 @@
+# Thirteen Tolls: the world and its words
+
+A toll is the stroke of a bell, and it is a price. Both are meant.
+
+## In five sentences
+The old city clock has thirteen strokes. At the thirteenth, people sleep so deeply that they never learn of it, and for one hour
+the animals stand up, talk and own the street. They call themselves **Wakers**. Then the hour was carved up: thirteen
+**Tollkeepers** each hold one stroke of the bell, and whoever wants to be awake has to pay. You just woke up, and you are not paying.
+
+## Names (visible text only; ids, save keys and file names stay as they are)
+| Thing | Name | Why |
+|---|---|---|
+| The game | **Thirteen Tolls** | thirteen strokes, regions, stamps; twelve statues and one empty plinth |
+| The town | **Lowbell** | it lies under the bell; code still says `hub`, `undercity` |
+| The characters | **Wakers** | awake when nobody should be; code still says `Stray` |
+| The hour | the thirteenth hour, "up top", "a night" | never "an Hour" as a count: players read it as playing time |
+| Bosses | **Tollkeepers** | each keeps one stroke (`data/lore.ts`) |
+| Left gate | **The Depths** | where what the bell shook loose sinks to |
+| Right gate | **The Tower** | the bell tower nobody has found. It hangs head down below the town, and its door is the chained gate |
+
+## Three worlds, one bell
+- **Up top** the strokes are guarded. **Below** they sink. **In the Tower** they are wound up again.
+- The empty plinth in the Hall belongs to whoever brings all thirteen back.
+- The Last Line (notes of car 404) ends at the chained gate: "Something on the other side knows the timetable. It knocks when we are late."
+- The five landmarks up top are the old hammers of the bell. All five in one night strike thirteen.
+
+## Voice
+Dry, warm, short. Everybody is a little tired and very alive. Jokes come from character, never from memes. No NFT, wallet or
+collection words. No real brands. Epitaphs may be tender.

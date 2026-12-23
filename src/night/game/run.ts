@@ -66,7 +66,7 @@ export const BOOSTS: Record<BoostStat, number> = { damage: 0.04, hp: 6, speed: 0
 export const MAX_PASSIVES = 6;
 export const MAX_EVOS = 2;
 // Kill-chain milestones: cosmetic callouts only.
-export const COMBO_TIERS: [number, string][] = [[25, "KILLING SPREE"], [50, "RAMPAGE"], [100, "UNSTOPPABLE"], [250, "NIGHTMARE"], [500, "LEGENDARY"], [1000, "STRAY GOD"]];
+export const COMBO_TIERS: [number, string][] = [[25, "KILLING SPREE"], [50, "RAMPAGE"], [100, "UNSTOPPABLE"], [250, "NIGHTMARE"], [500, "LEGENDARY"], [1000, "WIDE AWAKE"]];
 
 const HASH = 32;
 // Half-size of the gameplay view used for edge spawns (fixed so runs stay deterministic).

@@ -87,7 +87,7 @@ export type Prop = {
 
 export type Light = { x: number; y: number; r: number; color: string; flicker?: number };
 
-export type Motif = { kind: "paw" | "rose" | "scorch" | "mural"; x: number; y: number; r: number };
+export type Motif = { kind: "paw" | "rose" | "scorch" | "mural" | "koi" | "moon" | "eye" | "waves"; x: number; y: number; r: number };
 /** A boardwalk: the line it follows (pixels) and how wide it is. Its planks lie across that line (gfx/terrain). */
 export type Deck = { pts: [number, number][]; w: number; x0: number; y0: number; x1: number; y1: number };
 export type CityMap = {
@@ -379,7 +379,7 @@ export function generateCity(seed: number): CityMap {
 
 const SIGNS: Record<number, string[]> = {
   [District.Market]: ["NOODLES", "BAO", "RAMEN", "TEA", "FISH", "BAR", "KARAOKE", "SUSHI", "PAWN", "24H", "DUMPLING", "LOTTO"],
-  [District.Neon]: ["ARCADE", "CLUB", "MOTEL", "XXL", "VIDEO", "TATTOO", "DISCO", "PIZZA", "STRAY", "LIVE", "HOTEL", "BAR"],
+  [District.Neon]: ["ARCADE", "CLUB", "MOTEL", "XXL", "VIDEO", "TATTOO", "DISCO", "PIZZA", "AWAKE", "LIVE", "HOTEL", "BAR"],
 };
 const LAMP = ["#ffc278", "#9fd8ff", "#c7f0a0", "#8fe6d0", "#ffb066"];
 

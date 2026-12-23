@@ -10,7 +10,8 @@ import type { Collision } from "../world/collision";
 import { MAP_H, MAP_W, T, TILE, idx, isSolidTile, type Prop } from "../world/map";
 import { REGIONS, emptyWorld, regionAt, type RegionId, type WorldSave } from "../world/places";
 import { FOLK, HINTS, NINTH, NINTH_NOTE, SCENES, TALE, TALE_REGIONS, type FolkDef, type FolkId, type Hold, type Line, type Step } from "../data/folk";
-import { FOLK_FOOT, FOLK_X, HEAD, KID_HEAD, MOVES, cartSprite, folkFrame, hasFrame, markSprite, mayPaintFolk, walkFps, type Move } from "../gfx/folkart";
+import { FOLK_FOOT, FOLK_X, HEAD, MOVES, cartSprite, folkFrame, hasFrame, markSprite, mayPaintFolk, restful, walkFps, type Move } from "../gfx/folkart";
+import { windOn } from "../gfx/walker";
 import { deckFrame } from "../gfx/skateart";
 import { ENEMIES } from "../data/content";
 import { PALS, type PalId } from "../data/pals";
@@ -379,9 +380,9 @@ export class Folk implements HubSystem {
     if (k) { m = k.s === "ready" || k.s === "back" ? (k.s === "back" ? "walk" : "stand") : k.s === "fall" ? "hop" : k.s === "sit" ? "ground" : k.s === "cheer" && k.t > 0.6 ? "hop" : "ride"; h = k.s === "ready" || k.s === "back" ? "board" : "none"; lift = k.z + (m === "ride" ? 4 : k.s === "cheer" ? Math.abs(Math.sin(k.t * 7)) * 7 : 0); }
     if (p.hop > 0) { m = "hop"; lift += Math.sin((p.hop / 0.42) * 3.14) * 9; } else if (p.wave > 0 && p.mode === "act" && !k && !p.goal?.seat) { m = "wave"; h = "none"; }
     if (m === "ride" && !k) lift += 4; if (TWOFOLD.has(m) && p.view === "back" && m !== "walk") p.view = "side";
-    const [n, fps] = MOVES[m], f = Math.floor(p.t * (m === "walk" ? walkFps(p.d) : fps)) % n; void r;
+    const [n, fps] = MOVES[m], f = Math.floor(p.t * (m === "walk" ? walkFps(p.d) : fps)) % n, gust = restful(m) && r.onScreen(p.x, p.y, 0) ? windOn(p.d, this.hub.life.sky.wind(p.x, p.y), p.face < 0, p.t) : 0;
     // New pictures only while the painter has time in this frame; until then the last one stays.
-    if (hasFrame(p.d, m, f, p.view, h, seat) || mayPaintFolk()) p.img = folkFrame(p.d, m, f, p.view, h, seat);
+    if (hasFrame(p.d, m, f, p.view, h, seat, gust) || mayPaintFolk()) p.img = folkFrame(p.d, m, f, p.view, h, seat, gust);
     return { img: p.img, lift: Math.round(lift) };
   }
   floor(r: Renderer) {
@@ -408,7 +409,7 @@ export class Folk implements HubSystem {
   }
   private heights = new Map<string, number>();
   /** From the soles to the tip of the ears or the hat: names, speech and keys begin above it. */
-  tall(d: FolkDef): number { let t = this.heights.get(d.id); if (t === undefined) this.heights.set(d.id, (t = Math.max(d.small ? KID_HEAD : HEAD, topOf(folkFrame(d, "stand", 0, "front", "none"), FOLK_FOOT) + 1))); return t; }
+  tall(d: FolkDef): number { let t = this.heights.get(d.id); if (t === undefined) this.heights.set(d.id, (t = topOf(folkFrame(d, "stand", 0, "front", "none"), FOLK_FOOT) + 1)); return t; }
   labels(r: Renderer) {
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy), s = innerWidth / r.w < 1.5 ? 2 : 1, free = !(this.hub.near || this.hub.nearSpot);
     for (const p of this.people) {

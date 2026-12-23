@@ -63,7 +63,7 @@ const MOVES: Record<ClassId, BossDef["moves"]> = {
   zombie: [
     { name: "Open Graves", at: "far", windup: 0.6, go: (c) => { rain(c, 7, 80, 22, 0.12, c.col); return 0.9; } },
     { name: "Lantern", at: "near", windup: 0.5, go: (c) => { circle(c, "spit", 12, 85, 0.07, 0.9, { r: 5 }); return 0.7; } },
-    { name: "Night Shift", at: "any", windup: 0.7, p2: true, go: (c) => { chase(c, 5, 0.32, 24, 0.7, 0.12, c.col); circle(c, "spit", 12, 80, 0.07, 1, { r: 5 }); return 1.3; } },
+    { name: "Double Shift", at: "any", windup: 0.7, p2: true, go: (c) => { chase(c, 5, 0.32, 24, 0.7, 0.12, c.col); circle(c, "spit", 12, 80, 0.07, 1, { r: 5 }); return 1.3; } },
   ],
   bull: [
     { name: "Straight", at: "mid", windup: 0.6, tele: markCharge(210, 34), go: (c) => { charge(c, 0.17, 210, 480); return 0.5; } },

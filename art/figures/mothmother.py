@@ -1,12 +1,13 @@
-"""Mother Moth, the Lamp Eater: a giant moth, dusty patterned wings with eyespots, a white ruff, a furry body, glossy
-compound eyes, feathery antennae, a lamp glowing through her belly. Joints as in gfx/boss_mothmother; poses from the game."""
+"""Mother Moth, the Lamp Eater: she hangs in the air facing you, plum and gold wings spread on both sides with an eyespot
+on each, a snow-white ruff, feathered antennae like a crown, clawed forelegs, and the street lamps she has eaten glowing
+through her belly. Joints as in gfx/boss_mothmother; poses from the game."""
 import math, random
 import bpy, bmesh
 import kit, fig
 from fig import V
 from pigeonqueen import blade
 BASE = dict(bob=0, lean=0, wa=.9, wb=.7, ws=1, cu=0, ant=0, eye=0, rage=0)
-S, C, CY = 1.32, (0, -84), -76
+S, C, CY, SW = 1.32, (0, -84), -76, 1.24      # SW: the wings' own size
 FORE = [(0, -3), (40, -12), (60, -13), (62, -4), (50, 12), (26, 16), (4, 10)]
 HIND = [(0, 3), (26, 8), (34, 20), (28, 32), (12, 30), (2, 16)]
 
@@ -43,19 +44,19 @@ def spot(u, v, cu, cv, r, eye, up):
         return mixc('#ff7a1a', '#ffb03a', (r - 1.8 - d) / r)
     if d > r - .9: return fig.lin('#e8d8b0')
     if d > r - 1.8: return fig.lin('#e8b83a')
-    if d > r - 2.8: return fig.lin('#6aa8e8') if -2.9 < math.atan2(v - cv, u - cu) < -.9 else fig.lin('#16121f')
-    return fig.lin('#fff6e0') if math.hypot(u - cu + .8, v - cv + .8) < .6 else fig.lin('#c8b08a')
+    if d > r - 2.8: return fig.lin('#6ad8ff') if -2.9 < math.atan2(v - cv, u - cu) < -.9 else fig.lin('#16121f')
+    return fig.lin('#fff6e0') if math.hypot(u - cu + .8, v - cv + .8) < .6 else mixc('#3a2a6a', '#7a5ad0', d / r)
 
 
 def fore(u, v, eye, up):
     s = spot(u, v, 36, 2, 5, eye, up)
     if s: return s
-    c = mixc('#4e3a24', '#9a7a52', (u - 6) / 14) if u < 20 else fig.lin('#9a7a52')
+    c = mixc('#4a1e3e', '#a04a5e', (u - 6) / 16) if u < 22 else mixc('#a04a5e', '#d8824e', (u - 22) / 34)
     t = (v + 11) / 26; u0 = 44 - 16 * t; z = (abs(((v + 11) / 1.35) % 2 - 1) - .5) * 3.2
     if 0 <= t <= 1:
         if abs(u - u0 - z) < .7: c = fig.lin('#f2e8cc')
         elif 0 < u - u0 - z < 5.5: c = c * .72
-        elif -6 < u - u0 - z < 0: c = mixc('#7a5e3c', '#9a7a52', (u0 + z - u) / 6)
+        elif -6 < u - u0 - z < 0: c = mixc('#6a2a4a', '#a04a5e', (u0 + z - u) / 6)
     for a, b in (((11, -3.6), (56, -10)), ((12, -1.8), (60, -1)), ((10, .6), (48, 11)), ((6, 1.2), (30, 14))):
         dx, dy = b[0] - a[0], b[1] - a[1]; k = max(0, min(1, ((u - a[0]) * dx + (v - a[1]) * dy) / (dx * dx + dy * dy)))
         if math.hypot(u - a[0] - dx * k, v - a[1] - dy * k) < .38: c = c * .62
@@ -68,7 +69,7 @@ def fore(u, v, eye, up):
 def hind(u, v, eye, up):
     s = spot(u, v, 20, 20, 8, eye, up)
     if s: return s
-    c = mixc('#6a3626', '#c27652', (u + v) / 30); t = (u - 4) / 26
+    c = mixc('#7a2a3a', '#f09a4a', (u + v) / 44); t = (u - 4) / 26
     if 0 <= t <= 1 and abs(v - 8 - math.sin(t * math.pi) * 18) < 1.1: c = c * .66
     if edge((u, v), HIND) < 1.4 and u + v > 26: c = fig.lin('#e6c8a0')
     return c
@@ -77,7 +78,7 @@ def hind(u, v, eye, up):
 def wingmat():
     key = ('wing',)
     if key in kit.MATS: return kit.MATS[key]
-    g = kit.N('wing'); a = g.n('ShaderNodeAttribute', attribute_name='col').outputs['Color']; n = g.noise(1.6, 4, .7); g.set('Base Color', g.mix(g.mul(n, .25), a, (.02, .015, .01))); g.set('Roughness', .82); g.set('Sheen Weight', .6); g.set('Sheen Roughness', .4); g.bump(g.noise(2.4, 3, .6), .25, 1.)
+    g = kit.N('wing'); a = g.n('ShaderNodeAttribute', attribute_name='col').outputs['Color']; n = g.noise(1.6, 4, .7); g.set('Base Color', g.mix(g.mul(n, .1), a, (.05, .02, .04))); g.set('Roughness', .82); g.set('Sheen Weight', .6); g.set('Sheen Roughness', .4); g.bump(g.noise(2.4, 3, .6), .25, 1.)
     kit.MATS[key] = g.m; return g.m
 
 
@@ -96,43 +97,57 @@ def sheet(poly, colf, W, eye, up):
     o = kit.obj('wing', bm, wingmat(), smooth=True); o.modifiers.new('t', 'SOLIDIFY').thickness = .25; return o
 
 
+def reach(root, a, s):
+    """How far a wing may stretch before it leaves the picture (the same rule as in the game's effects)."""
+    c = math.cos(a); up = (root[1] + 163) / (62 * SW * c) if c > .05 else 9; return max(.55, min(s, up, 1.12 if math.sin(a) > .9 else 9))
+
+
 def build(pose):
-    p = {**BASE, **pose}; rage = p['rage']; eye = max(p['eye'], rage); ct, st = math.cos(p['lean']), math.sin(p['lean'])
+    fig.GRIME = .15; p = {**BASE, **pose}; rage = p['rage']; eye = max(p['eye'], rage); ct, st = math.cos(p['lean']), math.sin(p['lean']); rot = __import__('mathutils').Matrix.Rotation
     def F(x, y): dx, dy = (x - C[0]) * S, (y - C[1]) * S; return C[0] + dx * ct - dy * st, CY + dx * st + dy * ct + p['bob']
     def q(x, y, d=0): a, b = F(x, y); return fig.at(a + 2, b - 4, d)
-    def wing(rx, ry, a, far):
-        d = (-math.sin(a), -math.cos(a)); n = (d[1], -d[0]); s = p['ws'] * (.92 if far else 1); r = F(rx, ry); sg = 1 if far else -1; deep = math.sqrt(max(0, 1 - min(1, s) ** 2)); D = 9 if far else -9
-        W = lambda u, v: fig.at(r[0] + 2 + (d[0] * u * s + n[0] * v) * S, r[1] - 4 + (d[1] * u * s + n[1] * v) * S, D + sg * (u * deep * S + abs(v) * .12))
-        up = (d[1], n[1]); sheet(HIND, hind, W, eye, up); sheet(FORE, fore, lambda u, v: W(u, v) + V((0, -.5 if not far else .5, 0)), eye, up)      # up: picture-vertical in the wing, for the slit pupils
-        B = fig.Skin(); B.limb(W(0, 0), W(14, 1), 3.4, 1.6, '#5e462c', 3); B.build(.4, strands=500, width=.35, seed=11 + far, var=.6)
-    wing(-2, -90, p['wb'], True)
-    rnd = random.Random(3)
-    for k in range(3):      # legs, dangling
-        for far in (True, False):
-            dz = 6 if far else -6; sx, sy = F(2 + k * 4 - (2 if far else 0), -76); kx, ky = sx + (4 + k * 3) * S, sy + 10 * S; fx, fy = kx + (-2 + k * 2) * S, ky + (12 - k * 2) * S; L = fig.Skin(); L.limb(fig.at(sx + 2, sy - 4, dz * .6), fig.at(kx + 2, ky - 4, dz), 1.9, 1.4, '#8e744c', 2).limb(fig.at(kx + 2, ky - 4, dz), fig.at(fx + 2, fy - 4, dz * 1.1), 1.4, .9, '#5e462c', 2); L.build(.3, strands=260, width=.25, seed=20 + k + far * 3, length=.6)
-    # belly: furry segments curling forward, the lamp light in the gaps between them
+    def wing(sd, a, D):      # sd -1: the wing on the left of the picture, 1: its mirror
+        a = max(a, .1); r = F(sd * 6, -92); s = reach(r, a, p['ws']); d = (sd * math.sin(a), -math.cos(a)); n = (-sd * d[1] * -1, sd * d[0] * -1); n = (sd * math.cos(a), math.sin(a)); deep = math.sqrt(max(0, 1 - min(1, s) ** 2))
+        W = lambda u, v: fig.at(r[0] + 2 + (d[0] * u * s + n[0] * v) * SW, r[1] - 4 + (d[1] * u * s + n[1] * v) * SW, D + u * deep * SW * .5 + abs(v) * .1)
+        up = (d[1], n[1]); sheet(HIND, hind, lambda u, v: W(u, v) + V((0, 1.4, 0)), eye, up); sheet(FORE, fore, W, eye, up)
+        E = fig.Skin().chain([W(0, -2.6), W(20, -8), W(40, -12), W(60, -13)], [3, 2.4, 1.8, .8], '#ffc85a'); E.build(.4, mat=fig.metal('#ffc85a', .35), relax=1)
+    wing(1, p['wb'], 13); wing(-1, p['wa'], 10)
+    # legs: two pairs hanging, the first pair held in front of her like arms, with claws
+    horn = kit.plain('#3a1a34', .35); gold = fig.metal('#ffcc50', .25)
+    for sd in (-1, 1):
+        for k in (0, 1): a, b, c = q(sd * 5, -76, -4), q(sd * (15 + k * 3), -72 + k * 9, -8), q(sd * (9 + k * 4), -56 + k * 8, -10); kit.cyl(a, b, 1.9, 1.7, horn, 10); kit.ball(b, 2.1, horn, 2); kit.cyl(b, c, 1.6, .4, horn, 10)
+        a, b, c = q(sd * 9, -86, -12), q(sd * 21, -76, -18), q(sd * 13 + 3, -66 - 4 * (1 - p['cu']), -26); L = fig.Skin().limb(a, b, 3.4, 2.8, '#5a2a4c', .8); L.build(.5, 500, .6, seed=30 + sd, var=.2); kit.cyl(b, c, 2.6, 1.8, horn, 12); kit.cyl(b.lerp(c, .4), b.lerp(c, .56), 2.7, 2.6, gold, 14)
+        for j in (-1, 0, 1): kit.cyl(c, c + V((sd * j * 2.4 - sd * 1.2, -3, -6 + abs(j))), 1.4, .2, horn, 8)
+    # belly: glass segments full of lamp light, dark furred rings between them
     segs = []
-    for i in range(6): t = i / 5; ang = 2.0 - p['cu'] * .9 * t; r = 8 + i * 6.4; segs.append((-6 + math.cos(ang) * r * .9 - 2, -78 + math.sin(ang) * r))
-    B = fig.Skin()
-    for i, (x, y) in enumerate(segs): B.blob(q(x, y), ((10.5 - i * 1.2) * S, (9.5 - i * 1) * S, (8 - i * .7) * S), ('#ae9266', '#8e744c')[i % 2], 1.6)
-    B.blob(q(0, -84), (13 * S, 12 * S, 12 * S), '#8e744c', 2.4); B.build(.65, strands=6000, width=.45, seed=5, var=.6, length=.8)
-    lamp = kit.glow('#ffd25c', 2.6)
-    for i in range(1, 6):      # a ring of light in every gap, as wide as the belly there
-        (x0, y0), (x1, y1) = segs[i - 1], segs[i]; m = q((x0 + x1) / 2, (y0 + y1) / 2); w = (10.5 - i * 1.2 + .4) * S; ang = math.atan2(y1 - y0, x1 - x0)
-        R0 = __import__('mathutils').Matrix.Rotation(-ang, 3, 'Y');
-        L = fig.Skin(); L.blob(m, (1.5, w * 1.02, w * .9), '#ffd25c', rot=R0 @ __import__('mathutils').Matrix.Rotation(math.pi / 2, 3, 'Y')); L.build(.4, mat=lamp, relax=1)
+    for i in range(6): t = i / 5; ang = 2. - p['cu'] * .9 * t; r = 8 + i * 6.4; segs.append((-6 + math.cos(ang) * r * .9 - 2 + 4 * (1 - t), -78 + math.sin(ang) * r))
+    for i, (x, y) in enumerate(segs): kit.ball(q(x, y, -3), ((10.6 - i * 1.5) * S, (9.4 - i * 1.3) * S, (6.6 - i * .5) * S), kit.glow(('#ff9a2a', '#ffb83a', '#ffd05a')[min(2, abs(i - 2))], .85), 4)
     R = fig.Skin()
-    for k in range(11): a = -2.5 + k * .38; R.blob(q(6 + math.cos(a) * 8, -88 + math.sin(a) * 7, -2 + (k % 3) * 2), (5.6 * S, 5.2 * S, 5 * S), '#fffaf0', 4)
-    R.build(.6, strands=5200, width=.5, seed=7, length=1.2, var=.35)
-    H = fig.Skin(); H.blob(q(16, -92), (8.5 * S, 8 * S, 7.5 * S), '#ae9266', 1.6); H.build(.5, strands=1800, width=.4, seed=9, var=.5)
-    ec = q(20.5, -93, -7); eyem = kit.N('ceye'); eyem.set('Base Color', (.006, .005, .012)); eyem.set('Roughness', .14); eyem.set('Coat Weight', 1.); eyem.set('Coat Roughness', .05); eyem.bump(eyem.noise(3.2, 2, .4), .5, .6); kit.ball(ec, (5.4 * S, 5.6 * S, 6 * S), eyem.m, 4)
-    fig.mark(ec + V((0, -5.6 * S, 0)), dict(rows=['.ww.', 'wW..'] if not rage else ['.ooo.', 'oyYyo', '.oyo.'], pal=dict(w='8a80b0', W='f0ecff', o='ff7a1a', y='ffb03a', Y='ffe08a')), -2 if not rage else 1, -3 if not rage else 1)
-    pr = fig.Skin().chain([q(21, -85, -6), q(23, -83.5, -6), q(22.5, -81.5, -6), q(20.5, -82, -6), q(21, -84, -6)], [1, .9, .8, .7, .6], '#5e462c'); pr.build(.25, mat=kit.plain('#5e462c', .5), relax=1)
-    for k, ox in ((0, 0), (1, -4)):      # feathery antennae
-        x, y = F(18 + ox, -98); a = -1.9 + p['ant'] - k * .25; pts = []
-        for j in range(31): pts.append(fig.at(x + 2, y - 4, -3 + k * 6)); a += .022; x += math.cos(a); y += math.sin(a)
-        A = fig.Skin().chain(pts[::3], [.75] * len(pts[::3]), '#5e462c'); A.build(.25, mat=kit.plain('#5e462c', .5), relax=1); col = '#ccb28a' if not k else '#8e744c'
-        for j in range(4, 30, 2):
-            L = math.sin(j / 30 * math.pi) * 4.6; dvec = (pts[j + 1] - pts[j]).normalized(); side = dvec.cross(V((0, 1, 0))).normalized()
-            for sgn in (1, -1): blade(pts[j], pts[j] + (side * sgn * .8 + dvec * .5).normalized() * L, .45, V((0, -1, 0)), lambda t, c=col: c, 0, 0, j)
-    wing(0, -92, p['wa'], False)
+    for i in range(1, 6):
+        (x0, y0), (x1, y1) = segs[i - 1], segs[i]; m = V(q((x0 + x1) / 2, (y0 + y1) / 2, -3)); w = (10.4 - i * 1.45) * S; ax = (q(x1, y1) - q(x0, y0)).normalized(); o = ax.cross(V((0, 1, 0))).normalized(); u = ax.cross(o)
+        for k in range(16): a = k / 16 * math.tau; R.blob(m + o * math.cos(a) * w + u * math.sin(a) * w * .92, (2.5, 2.5, 2.1), '#5a2246', .7)
+    R.build(.55, 1500, .6, seed=6, var=.2); (x, y) = segs[-1]; kit.ball(q(x, y + 4, -3), 2.6, gold, 2)
+    # thorax and the ruff, white as snow
+    T = fig.Skin(); T.blob(q(0, -84, 1), (14 * S, 11 * S, 12 * S), '#8a4a5e', 1.6); T.build(.8, 2600, .7, seed=5, var=.2)
+    G = fig.Skin()
+    for row, (rx, ry, y0, d, n) in enumerate(((17, 9, -88, -12, 15), (13, 7, -91, -17, 12))):
+        for k in range(n): a = math.pi * (-.12 + 1.24 * k / (n - 1)); G.blob(q(math.cos(a) * rx, y0 + math.sin(a) * ry, d - math.sin(a) * 4), (6.4 * S - row, 5.8 * S, 6.4 * S - row), '#fff8f4' if row else '#eee0ee', 2.6, (math.cos(a), -.3, -math.sin(a) * 1.2))
+    for sd in (-1, 1): G.blob(q(sd * 17, -95, -4), (8 * S, 6 * S, 6 * S), '#fff8f4', 3, (sd, 0, .5))
+    G.build(.8, 6400, .7, seed=7, var=.18, length=1.1); kit.ball(q(0, -79, -28), 3.4, kit.glow('#7af0ff', .9), 3); kit.cyl(q(0, -79, -25), q(0, -79, -27.6), 4.6, 4.4, gold, 24, .3)
+    # the head: small and pale, all eyes
+    c = q(2, -102, -16); yaw = rot(math.radians(16), 3, 'Z'); tl = rot(p['lean'] + p['ant'] * .15, 3, 'Y'); H = lambda x, y, z: c + tl @ (yaw @ V((x, y, z)))
+    K = fig.Skin(); K.blob(H(0, 0, 0), (13, 11.5, 12), '#f0c8b0', .5).blob(H(0, -7, -7), (6, 6, 5.6), '#f8dcc8', .3).blob(H(0, 2, 7), (12, 9, 7), '#8a4a5e', 1.4, (0, .3, 1)); K.build(.55, 1500, .6, seed=9, var=.15)
+    for sd in (-1, 1):
+        e = H(sd * 8.4, -7, .6); kit.ball(e, (6.8, 5, 7.8), kit.painted('#3a1450' if not rage else '#7a1410', 0, .1, .08, coat=1., wear=0), 4); f = H(sd * 8.8, -13, 0)
+        fig.mark(f, dict(rows=['.ww....', 'wWw....', '.w...a.', '....aAa', '.a.aAYa', '..aAYa.', '...aa..'], pal=dict(w='c8a8ff', W='ffffff', a='ff7a2a', A='ffb43a', Y='fff0a0')) if not rage else dict(rows=['..ooo..', '.oykyo.', 'oyWkYyo', 'oyYkYyo', 'oyYkYyo', '.oykyo.', '..ooo..'], pal=dict(o='ff4a1a', y='ff9a2a', Y='ffd05a', W='ffffff', k='2a0408')))
+        kit.cyl(H(sd * 3, -12, -9), H(sd * 1.2, -13.5, -14), 1.7, .3, horn, 10)      # jaws
+        # antennae: feathers, wide and swept like a crown
+        x, z = sd * 5, 10; a = math.pi / 2 - sd * (.42 + p['ant'] * .3); pts = []
+        for j in range(33): pts.append(H(x, -2 + j * .1, z)); a -= sd * .024; x += math.cos(a) * 1.12; z += math.sin(a) * 1.12
+        A = fig.Skin().chain(pts[::3], [1.3] * len(pts[::3]), '#ffcc50'); A.build(.35, mat=gold, relax=1)
+        for j in range(3, 32, 2):
+            L = 2 + math.sin(j / 32 * math.pi) * 7.4; dv = (pts[min(j + 1, 32)] - pts[j]).normalized(); side = dv.cross(V((0, 1, 0))).normalized()
+            for g in (1, -1): blade(pts[j], pts[j] + (side * g * .8 + dv * .6).normalized() * L, 1.05, V((0, -1, 0)), lambda t: '#f8d8c0' if t > .5 else '#c86a6a', 0, 0, j)
+    n = 5
+    for k in range(n): a = (k - 2) * .42; kit.cyl(H(math.sin(a) * 9, -8, 7.4 + math.cos(a) * 2.6), H(math.sin(a) * 12.4, -9, 9 + math.cos(a) * (9 if k == 2 else 6.4)), 1.7, .3, gold, 10); kit.ball(H(math.sin(a) * 9, -9.4, 7.6 + math.cos(a) * 2.6), 1.6, kit.glow('#7af0ff' if not rage else '#ff5a3a', .9), 2)      # a crown
+    fig.tidy()

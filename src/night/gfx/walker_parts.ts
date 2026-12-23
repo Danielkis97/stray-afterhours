@@ -41,9 +41,9 @@ const cloth = (c: string, l = 0.44) => { const k = lum(c), b = k < 0.2 ? mix(c, 
 
 export function skinMats(a: Look): Skin {
   const list: Mat[] = [], ix: Record<string, number> = {}, C = a.colors, sk = skinOf(a);
-  const m = (name: string, r: number[], spec = 0) => { list.push({ ramp: r, spec }); ix[name] = list.length; };
+  const m = (name: string, r: number[], spec = 0, calm?: number) => { list.push({ ramp: r, spec, calm }); ix[name] = list.length; };
   const fur = C.fur, hair = a.layers.hair === "none" || !C.hair ? fur : C.hair, dk = lum(sk) < 0.4;
-  m("skin", ramp(sk, mix("#5a1c48", mix(sk, "#20103a", 0.7), 0.35), "#fff6ea", 0.7, dk ? 0.4 : 0.52));
+  m("skin", ramp(sk, mix("#5a1c48", mix(sk, "#20103a", 0.7), 0.35), "#fff6ea", 0.7, dk ? 0.4 : 0.52), 0, 0.6);
   m("fur", ramp(fur, "#24103e", "#fff6dc", 0.78, 0.5)); m("fur2", ramp(mix(fur, "#fff4e4", 0.62), "#4a3464", "#ffffff", 0.7, 0.5)); m("furd", ramp(mix(fur, "#1c1030", 0.5), "#0c0620", "#e8d0ff", 0.8, 0.35));
   m("inner", ramp(mix("#f08aa8", sk, 0.2), "#4a1a40", "#ffe4ec"));
   const hs = lum(hair) > 0.6 ? 0.68 : 0.8, hd = lum(hair) > 0.6 ? "#4a3a82" : "#1a0830", hl = lum(hair) < 0.2 ? "#a898f0" : mix(vivid(hair), "#fffbe0", 0.45);

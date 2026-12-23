@@ -1,7 +1,7 @@
 // Hair. A style is a cap on the skull plus locks, each a tapering strand through a few points in head space (x to the side,
 // y down, z to the face), so one drawing gives the front, the three-quarter view and the back, and every strand swings after
 // the head: the further from the root, the further it flies.
-import type { V3 } from "./walker_rig";
+import { PITCH, type V3 } from "./walker_rig";
 import { type Ctx, clamp } from "./walker_parts";
 
 type P = [number, number, number];
@@ -21,9 +21,9 @@ function cap(c: Ctx, o: { grow?: number; mat?: number; shaved?: boolean; tone?: 
   g.ball(hp(0, -1, -0.7), (7.1 + gr) * k, (6.6 + gr) * k, (6.6 + gr) * k, mat, c.p.tilt, (x, y, s) => {
     const X = x * cy - s.dz * sy, Z = x * sy + s.dz * cy, az = Math.abs(Math.atan2(X, Z)), line = az < 0.75 ? -0.42 : az < 1.45 ? -0.42 + ((az - 0.75) / 0.7) * 0.75 : az < 1.9 ? 0.33 : 0.86;
     if (y > line) return -1;
-    // a band of light round the crown, broken into strands, and strands running down from the parting
-    const u = Math.atan2(X, Z) * 5.2, band = y > -0.72 + 0.1 * Math.sin(u * 2) && y < -0.5 + 0.12 * Math.sin(u * 2 + 1);
-    s.tn = band && Math.sin(u * 3.1) > -0.55 ? tone : y > -0.4 && Math.sin(u * 2.6) > 0.72 ? -0.14 : 0;
+    // one band of light round the crown, on the side of the lamp
+    const u = Math.atan2(X, Z), band = y > -0.74 + 0.06 * Math.sin(u * 5) && y < -0.5 + 0.1 * Math.sin(u * 5 + 1) && x < 0.3;
+    s.tn = band ? tone : 0;
     if (o.shaved && az > 0.8 && y > -0.52) { s.tn = -0.16; return c.M.stub; }
     return 0;
   });
@@ -154,11 +154,12 @@ export function hair(c: Ctx) {
     g.begin(part === "fringe" ? 1.4 : part === "side" ? 1.2 : part === "top" ? 0.9 : 0.4);
     for (let i = 0; i < n; i++) {
       const a = (r + (tip - r) * (i / n)) * K, b = (r + (tip - r) * ((i + 1) / n)) * K;
-      // one strand of light down each lock
-      g.limb(q[i], q[i + 1], a, b, mat ?? M.hair, r > 1.3 ? (x, t, s) => { const u = (i + t) / n; s.tn = u > 0.28 && u < 0.55 && x > -0.75 && x < 0.2 ? 0.1 : 0; return 0; } : undefined);
+      g.limb(q[i], q[i + 1], a, b, mat ?? M.hair);
     }
   };
   const pair: Tool["pair"] = (part, pts, r, tip, mat) => { lock(part, pts, r, tip, mat); lock(part, pts.map(([x, y, z]): P => [-x, y, z]), r, tip, mat); };
+  // All locks together are one round head of hair with one light side and one shaded side; a single lock only shows at its edges.
+  g.mass = { x: c.H[0], y: c.H[1] + c.H[2] * PITCH - 1, r: 9.6 * K, k: 0.6 };
   if (!c.hat.hood && !(hatted && c.L.hair === "buzz")) cap(c, { grow: st.cap, shaved: st.shaved });
-  st.paint({ c, lock, pair, hatted });
+  st.paint({ c, lock, pair, hatted }); g.mass = null;
 }

@@ -4,10 +4,11 @@
 // back light on the far side, shadows that the parts cast on each other and extra lights (a muzzle flash, a siren)
 // that really fall across the figure. The result is quantised to hand-picked colour ramps, so it stays pixel art.
 import { Pix, rgba } from "./pixel";
+import { crisp, harder, lineOf, nightCloth } from "./crisp";
 
 export type Light = { x: number; y: number; z: number; c: string; p: number; r: number };
 export type Brush = { mat?: number; tone?: number; em?: string; make?: boolean; air?: boolean; own?: boolean; empty?: boolean }; // own: only on the part being painted; empty: only where nothing is // air: a bare glowing pixel where nothing is
-type Mat = { ramp: number[]; spec: number };
+type Mat = { ramp: number[]; spec: number; calm?: number };
 
 const KEY = norm(-0.55, -0.66, 0.52);
 const HALF = norm(KEY[0], KEY[1], KEY[2] + 1);
@@ -23,6 +24,12 @@ export class Rig {
   bias = 0;
   /** Darkens a part where a part standing further out borders it: an inked line between limb and body. */
   ink = 0;
+  /** Drawn lines between the parts and clean surfaces (gfx/crisp): for the figures one looks at closely. */
+  crisp = false;
+  /** Thickness of everything painted from now on: 1.3 while a large head is painted whose points are spread out just as much. */
+  fat = 1;
+  /** This stuff is lit as if all of it were one large round body (a head of hair) round (x, y): k of the shape of a single lock goes into that. */
+  mass: { mat: number; x: number; y: number; r: number; k: number } | null = null;
   private ra = 0;
   private rc = 1;
   private rs = 0;
@@ -44,7 +51,9 @@ export class Rig {
     this.z = new Float32Array(n); this.part = new Uint16Array(n); this.adj = new Float32Array(n); this.em = new Uint32Array(n);
   }
   // A colour ramp from deepest shadow to highlight. spec > 0 adds a hard glint (metal, leather, glass).
-  mat(ramp: string[], spec = 0) { this.mats.push({ ramp: ramp.map(rgba), spec }); return this.mats.length; }
+  mat(ramp: string[], spec = 0) { const r = ramp.map(rgba); this.mats.push({ ramp: this.crisp ? nightCloth(r) : r, spec }); return this.mats.length; }
+  /** A clean surface: this stuff takes on only k of the light and shadow (skin). */
+  soften(mat: number, k: number) { const m = this.mats[mat - 1]; if (m) m.calm = k; }
   // Start a new part that stands z pixels out of the picture: higher parts shade the lower ones.
   begin(z: number) { this.cur++; this.zc = z; }
   // Turn everything painted from now on around the origin (ox, oy): a figure tipping over, a somersault.
@@ -53,12 +62,16 @@ export class Rig {
 
   private put(x: number, y: number, mat: number, nx: number, ny: number, nz: number) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    const i = y * this.w + x;
+    const i = y * this.w + x, M = this.mass;
+    if (M && M.mat === mat) {
+      const c = this.T(M.x, M.y); let a = (x + 0.5 - c[0]) / M.r, b = (y + 0.5 - c[1]) / M.r; const l = Math.hypot(a, b), k = M.k; if (l > 0.92) { a *= 0.92 / l; b *= 0.92 / l; }
+      nx = nx * (1 - k) + a * k; ny = ny * (1 - k) + b * k; nz = nz * (1 - k) + Math.sqrt(1 - Math.min(0.85, a * a + b * b)) * k; const q = Math.hypot(nx, ny, nz) || 1; nx /= q; ny /= q; nz /= q;
+    }
     this.m[i] = mat; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz; this.z[i] = this.zc; this.part[i] = this.cur; this.adj[i] = this.bias; this.em[i] = 0;
   }
   // A rounded lump. round < 1 flattens it (cloth over a belly instead of a ball).
   blob(cx: number, cy: number, rx: number, ry: number, mat: number, rot = 0, round = 1) {
-    [cx, cy] = this.T(cx, cy); rot += this.ra;
+    [cx, cy] = this.T(cx, cy); rot += this.ra; rx *= this.fat; ry *= this.fat;
     const R = Math.max(rx, ry) + 1, co = Math.cos(rot), si = Math.sin(rot);
     for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, lx = (dx * co + dy * si) / rx, ly = (-dx * si + dy * co) / ry, d = lx * lx + ly * ly;
@@ -69,7 +82,7 @@ export class Rig {
   }
   // A limb: a tube from one joint to the next, r0 thick at the start and r1 at the end, with round ends.
   limb(x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, mat: number, round = 1) {
-    [x0, y0] = this.T(x0, y0); [x1, y1] = this.T(x1, y1);
+    [x0, y0] = this.T(x0, y0); [x1, y1] = this.T(x1, y1); r0 *= this.fat; r1 *= this.fat;
     const R = Math.max(r0, r1) + 1, vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1;
     for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.max(y0, y1) + R; y++) for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.max(x0, x1) + R; x++) {
       const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L2));
@@ -167,9 +180,9 @@ export class Rig {
   render(rim = "#5a8cff", rimK = 0.5): Pix {
     const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim);
     const L = this.lights.map((l) => ({ x: this.T(l.x, l.y)[0], y: this.T(l.x, l.y)[1], z: l.z, v: rgba(l.c), p: l.p, r: l.r }));
+    const step = new Int8Array(w * h), dark = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, mi = m[i];
-      if (!mi) { if (em[i]) out.data[i] = em[i]; continue; }
+      const i = y * w + x, mi = m[i]; if (!mi) continue;
       const mat = this.mats[mi - 1], n = mat.ramp.length - 1, a = nx[i], b = ny[i], c = nz[i];
       let tone = 0.1 + 0.95 * Math.max(0, a * KEY[0] + b * KEY[1] + c * KEY[2]) + adj[i];
       // Shadow cast by a part that stands further out, up and to the left (towards the light).
@@ -188,7 +201,17 @@ export class Rig {
         else if ((r >= 0 && m[r] && part[r] !== part[i] && z[r] < z[i]) || (d >= 0 && m[d] && part[d] !== part[i] && z[d] < z[i])) tone -= 0.14;
         if (this.ink && ((r >= 0 && m[r] && z[r] - z[i] >= 1) || (d >= 0 && m[d] && z[d] - z[i] >= 1) || (l >= 0 && m[l] && z[l] - z[i] >= 1) || (u >= 0 && m[u] && z[u] - z[i] >= 1))) tone -= this.ink;
       }
-      let v = mat.ramp[Math.max(0, Math.min(n, Math.round(tone * (n + 0.2) - 0.1)))];
+      if (mat.calm) tone = 0.68 + (tone - 0.68) * mat.calm;
+      if (this.crisp) tone = harder(tone);
+      step[i] = Math.max(0, Math.min(n, Math.round(tone * (n + 0.2) - 0.1))); dark[i] = shade ? 1 : 0;
+    }
+    const line = this.crisp ? crisp({ w, h, m, part, z, em, step, top: (k) => this.mats[k - 1].ramp.length - 1 }, 0.35, 0.8, true) : null;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, mi = m[i];
+      if (!mi) { if (em[i]) out.data[i] = em[i]; continue; }
+      const mat = this.mats[mi - 1], n = mat.ramp.length - 1, a = nx[i], b = ny[i], c = nz[i], shade = dark[i] > 0;
+      if (line && line[i] === 1 && !em[i]) { const [r, g, b] = lineOf(mat.ramp[0]); out.data[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; continue; }
+      let v = mat.ramp[step[i]];
       let cr = v & 255, cg = (v >>> 8) & 255, cb = (v >>> 16) & 255;
       if (mat.spec > 0 && !shade) {
         const s = Math.max(0, a * HALF[0] + b * HALF[1] + c * HALF[2]);
@@ -196,7 +219,7 @@ export class Rig {
       }
       // Back light: grazes the far side of every rounded form.
       const g = a * 0.86 + b * 0.12 - c * 0.42;
-      if (g > 0.22 && rimK > 0) { const k = Math.min(1, (g - 0.22) * 2.2) * rimK; cr += (rv & 255) * k; cg += ((rv >>> 8) & 255) * k; cb += ((rv >>> 16) & 255) * k; }
+      if (g > 0.22 && rimK > 0) { const k = Math.min(1, (g - 0.22) * 2.2) * rimK * (mat.calm ? 0.3 : 1); cr += (rv & 255) * k; cg += ((rv >>> 8) & 255) * k; cb += ((rv >>> 16) & 255) * k; }
       for (const li of L) {
         const dx = li.x - x, dy = li.y - y, dz = li.z - z[i], dist = Math.hypot(dx, dy, dz);
         if (dist >= li.r) continue;

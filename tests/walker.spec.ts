@@ -5,9 +5,12 @@ import {
   type AnySlot, type Appearance, type ColorKey,
 } from "../src/night/gfx/avatar";
 import type { Pix } from "../src/night/gfx/pixel";
-import { paintWalker, WANIMS, type WAnim } from "../src/night/gfx/walker";
+import { buildOf, paintWalker, WANIMS, windOn, type WAnim } from "../src/night/gfx/walker";
+import { BUILDS, bones, canon, LEG, strideFps, wpose } from "../src/night/gfx/walker_pose";
+import { BUST, bustPix, lookOf } from "../src/night/gfx/walker_bust";
+import { NAMED_NPCS } from "../src/night/data/npcs";
 import { FOLK } from "../src/night/data/folk";
-import { FOLK_FOOT, KID_HEAD, MOVES, folkPix, type Move } from "../src/night/gfx/folkart";
+import { FOLK_FOOT, KID_HEAD, MOVES, folkPix, walkFps, type Move } from "../src/night/gfx/folkart";
 import { FOLK_LOOKS } from "../src/night/gfx/walker_folk";
 
 // The figures of the open world (gfx/walker): they are painted into plain memory, so most of this needs no browser.
@@ -42,7 +45,8 @@ test("no two options of a slot look the same, and every kind and colour changes 
 test("three views, twelve movements: every one moves, and stays inside its picture", () => {
   for (const { a, name } of PRESETS) for (const view of VIEWS) for (const an of ANIMS) {
     const all: number[] = []; for (let i = 0; i < WANIMS[an].n; i++) { const p = paintWalker(a, view, an, i, an === "sit" ? 9 : undefined), s = look(p); all.push(hash(p)); expect([p.w, p.h]).toEqual([AV_W, AV_H]); expect(s.n, `${name} ${view} ${an} ${i}`).toBeGreaterThan(an === "soak" ? 120 : 600); }
-    expect(new Set(all).size, `${name} ${view} ${an}`).toBeGreaterThanOrEqual(Math.ceil(WANIMS[an].n * 0.6));
+    expect(new Set(all).size, `${name} ${view} ${an}`).toBeGreaterThanOrEqual(Math.ceil(new Set(Array.from({ length: WANIMS[an].n }, (_, i) => canon(an, i))).size * 0.6));
+    for (let i = 0; i < all.length; i++) expect(all[i], `${name} ${view} ${an} ${i}`).toBe(all[canon(an, i)]); // pictures with the same number are the same picture
   }
 });
 test("looks saved before the new figures still load, unchanged, and are drawn", () => {
@@ -77,6 +81,27 @@ test("the people of the town: a look of their own, every kind of work, children 
   for (const d of FOLK) for (const s of d.round) for (const [m, h] of [[s.act, s.hold ?? "none"], ["walk", s.carry ?? "none"]] as [Move, "none"][]) for (const f of [0, Math.floor(MOVES[m][0] / 2)]) {
     const q = look(folkPix(d, m, f, s.back ? "back" : "side", h, m === "sit" ? 9 : 0)); expect(q.n, `${d.id} ${m} ${h}`).toBeGreaterThan(400); expect(q.white, `${d.id} ${m} ${h}`).toBeLessThan(0.3);
   }
+});
+test("nobody slides: a foot on the ground stays where it is, at the speed everybody gets along with", () => {
+  /** How far a standing foot moves over the ground from one picture to the next, seen from the side. */
+  const drift = (an: "walk" | "run", leg: number, v: number, fps: number) => {
+    const B = Object.values(BUILDS).find((b) => b.leg === leg)!, at = (i: number) => bones(wpose(an, i), B, "side"); let most = 0, stood = 0;
+    for (let i = 0; i < WANIMS[an].n; i++) { const a = at(i), b = at(i + 1); for (const f of ["FA", "FB"] as const) if (a[f][1] > -2.3 && b[f][1] > -2.3) { stood++; most = Math.max(most, Math.abs(b[f][0] - a[f][0] + v / fps)); } }
+    expect(stood, an).toBeGreaterThan(1); return most;
+  };
+  for (const B of Object.values(BUILDS)) expect(drift("run", B.leg, 105, WANIMS.run.fps * (LEG / B.leg)), `run ${B.leg}`).toBeLessThan(0.8);
+  expect(strideFps("run", 105)).toBeCloseTo(WANIMS.run.fps, 0);
+  for (const d of FOLK) { const leg = buildOf(FOLK_LOOKS[d.id]).leg, v = d.speed ?? 34; expect([strideFps("walk", v, leg), strideFps("run", v, leg)]).toContain(walkFps(d)); expect(walkFps(d), d.id).toBeLessThan(30); }
+});
+test("wind takes hold of whoever stands still, from the same side for everybody, and only between two breaths", () => {
+  const a = {}; expect(windOn(a, 0.05, false, 0)).toBe(0); expect(windOn(a, 0.9, false, 0.4)).toBe(0); expect(windOn(a, 0.9, false, 3)).toBe(-2); expect(windOn(a, 0.9, true, 3.1)).toBe(2); expect(windOn(a, 0.4, false, 6)).toBe(-1); expect(windOn(a, 0.1, false, 9)).toBe(0);
+});
+test("busts: a face of their own for the keepers, the townsfolk and every option a player has", () => {
+  const ids = [...Object.keys(NAMED_NPCS), ...FOLK.map((d) => d.id)], all = ids.map((id) => bustPix(lookOf(id)!));
+  for (const [i, p] of all.entries()) { const s = look(p); expect([p.w, p.h]).toEqual([BUST, BUST]); expect(s.n, ids[i]).toBeGreaterThan(560); expect(s.y1, ids[i]).toBe(BUST - 1); }
+  expect(new Set(all.map(hash)).size).toBe(ids.length); for (const n of Object.values(NAMED_NPCS)) expect(lookOf(n.station), n.station).toBeTruthy(); expect(lookOf("shelter")).toBeTruthy();
+  for (const slot of ["face", "eyes", "brows", "mouth", "hair", "headwear"] as AnySlot[]) { const l = layerOptions(slot); expect(new Set(l.map((o) => hash(bustPix(wear(PLAIN, slot, o.id))))).size, slot).toBe(l.length); }
+  expect(new Set((["calm", "blink", "talk"] as const).map((m) => hash(bustPix(PLAIN, m)))).size).toBe(3);
 });
 
 test("the creator shows the new figure: options, kinds and dice change the preview, and the light leaves its colours alone", async ({ page }) => {

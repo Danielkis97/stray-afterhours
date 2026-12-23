@@ -1,0 +1,230 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Everything a player can press: keys, a gamepad, a finger. Each test starts its own game and waits for states, not for times.
+type Foe = { x: number; y: number; hp: number; max: number };
+type AnyRun = {
+  phase: string; time: number; level: number; wave: number; ult: number; ultT: number; rerolls: number; px: number; py: number; hp: number; iframes: number; keys: number; bossIntro: number; dashCd: number;
+  stats: { maxHp: number }; choices: unknown[]; arcanaChoices: string[]; arcana: string[]; boss: Foe | null; objectives: { kind: string; x: number; y: number; used?: boolean }[];
+  openLevelUp(): void; openArcana(): void; spawnBoss(kind: string, tier: number): void; devSkipWave(n: number): void; onEvent(kind: string, text: string, data?: unknown): void;
+};
+type Night = { run: AnyRun | null; hub: { x: number; y: number } | null; startRun(): void; input: { pad: { active: boolean } } };
+const N = "(window.__night)";
+const run = <T>(page: Page, f: string) => page.evaluate(`((r) => (${f}))(${N}.run)`) as Promise<T>;
+const until = (page: Page, f: string) => page.waitForFunction(`((r, n) => (${f}))(${N}.run, ${N})`, undefined, { timeout: 30_000 });
+const overlay = (page: Page) => page.locator("#overlay");
+const LEVEL = "(r.pendingLevels = 1, r.openLevelUp())";
+test.setTimeout(120_000);
+
+async function town(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.routeWebSocket(/:3140/, () => {}); // nobody else's save reloads this page
+  await page.addInitScript(() => { if (!localStorage.getItem("stray-night-sound")) localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })); }); // a test that needs the engine has already switched it on (at volume 0)
+  await page.goto("/night.html?all&undercity=", { timeout: 90_000, waitUntil: "domcontentloaded" });
+  await expect(page.locator("#cr-save")).toBeVisible({ timeout: 90_000 });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.tap("#cr-save"); else await page.click("#cr-save");
+  await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 45_000 });
+  return errors;
+}
+/** Straight into a night, unhurt for the length of the test. */
+async function night(page: Page) {
+  const errors = await town(page);
+  await page.evaluate(`${N}.startRun(); setInterval(() => { const r = ${N}.run; if (r && r.phase === "play") { r.hp = r.stats.maxHp; r.iframes = 1; } }, 50)`);
+  await until(page, "r && r.phase === 'play' && r.time > 0.3");
+  return errors;
+}
+/** A gamepad the test holds: press(i) goes down for a few pictures and up again. */
+async function pad(page: Page) {
+  await page.addInitScript(() => {
+    const p = { id: "Test pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    (window as unknown as { __pad: unknown }).__pad = p;
+    Object.defineProperty(navigator, "getGamepads", { value: () => [(window as unknown as { __pad: unknown }).__pad], configurable: true });
+  });
+  const frames = (n: number) => page.evaluate((n) => new Promise<void>((ok) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : ok()); go(); }), n);
+  return {
+    frames,
+    async press(i: number) {
+      for (const on of [true, false]) { await page.evaluate(([i, on]) => { (window as unknown as { __pad: { buttons: object[] } }).__pad.buttons[i as number] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on]); await frames(3); }
+    },
+    async axis(i: number, v: number) { await page.evaluate(([i, v]) => { (window as unknown as { __pad: { axes: number[] } }).__pad.axes[i] = v; }, [i, v]); await frames(2); },
+  };
+}
+const A = 0, B = 1, Y = 3, MENU = 9;
+
+test("the ultimate button works from the first second", async ({ page }) => {
+  const errors = await night(page);
+  await run(page, "void (r.ult = 1)");
+  await page.click("#btn-ult");
+  await until(page, "r.ult < 1");
+  expect(errors).toEqual([]);
+});
+
+test("the hint for the ultimate names the key the player bound", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-keys", JSON.stringify({ x: "q" })));
+  await night(page);
+  await run(page, "void (r.ult = 1, r.onEvent('ultready', ''))");
+  await expect(page.locator("#toasts")).toContainText("PRESS X");
+  await page.keyboard.press("x");
+  await until(page, "r.ult < 1");
+});
+
+test("a card key without a card leaves the cards on the table", async ({ page }) => {
+  await night(page);
+  await run(page, `void ${LEVEL}`);
+  await expect(page.locator("[data-choice]")).toHaveCount(3);
+  await page.keyboard.press("4");
+  await expect(page.locator("[data-choice]")).toHaveCount(3);
+  expect(await run(page, "r.phase")).toBe("levelup");
+  await page.keyboard.press("1");
+  await until(page, "r.phase === 'play'");
+  await expect(overlay(page)).toBeHidden();
+});
+
+test("a missing Triad card is no card either, and lost cards come back", async ({ page }) => {
+  await night(page);
+  await run(page, "void (r.openArcana(), r.arcanaChoices.splice(1))");
+  await page.keyboard.press("3");
+  await expect(page.locator(".arcana-pick")).toBeVisible();
+  expect(await run(page, "r.phase")).toBe("arcana");
+  await page.keyboard.press("1");
+  await until(page, "r.phase === 'play' && r.arcana.length === 1");
+  // Cards that were lost on the way (nobody drew them): the night asks again instead of standing still.
+  await run(page, "void (r.keep = r.onEvent, r.onEvent = () => {}, r.pendingLevels = 1, r.openLevelUp(), r.onEvent = r.keep)");
+  await expect(page.locator("[data-choice]")).toHaveCount(3);
+});
+
+test("the town shows its messages, over the menus too", async ({ page }) => {
+  await town(page);
+  await page.evaluate((k) => { const p = JSON.parse(localStorage.getItem(k)!); p.caps = 99_999; localStorage.setItem(k, JSON.stringify(p)); }, "stray-night-profile-v3");
+  await page.evaluate(`${N}.openShop()`);
+  await page.locator("[data-buy]:not([disabled])").first().click();
+  await expect(page.locator("#toasts .toast").first()).toBeVisible();
+  // Nothing lies over it: the topmost element there is the message or lets the click through to what is under it.
+  expect(await page.evaluate(() => Number(getComputedStyle(document.getElementById("toasts")!).zIndex) > Number(getComputedStyle(document.getElementById("overlay")!).zIndex))).toBe(true);
+});
+
+test("mashing dash does not take a card, the keys and a calm press do", async ({ page }) => {
+  const p = await pad(page); await night(page);
+  await page.evaluate(`{ const r = ${N}.run; r.pendingLevels = 1; r.openLevelUp(); }`);
+  await p.press(A); // the cards are still in the air
+  expect(await run(page, "r.phase")).toBe("levelup");
+  await expect(overlay(page)).not.toHaveClass(/guard/);
+  await p.press(A); if (await run(page, "r.phase") === "levelup") await p.press(A); // the first may only have moved the light onto a card
+  await until(page, "r.phase === 'play'");
+  // A finger or a mouse in the same moment falls through as well.
+  const hit = await page.evaluate(`(() => { const r = ${N}.run; r.pendingLevels = 1; r.openLevelUp(); const c = document.querySelector("[data-choice]").getBoundingClientRect(); return !!document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)?.closest("[data-choice]"); })()`);
+  expect(hit).toBe(false);
+  await page.click("[data-choice]"); await until(page, "r.phase === 'play'");
+});
+
+test("a pad walks, pauses, goes through menus and fires the ultimate", async ({ page }) => {
+  const errors: string[] = [], p = await pad(page); errors.push(...(await night(page)));
+  const x = await run<number>(page, "r.px");
+  await p.axis(0, 1); await until(page, `Math.abs(r.px - ${x}) > 12`); await p.axis(0, 0);
+  await run(page, "void (r.ult = 1)"); await p.press(Y); await until(page, "r.ult < 1");
+  await p.press(MENU); await until(page, "r.phase === 'paused'");
+  await expect(page.locator("#resume")).toBeFocused();
+  await p.press(B); await until(page, "r.phase === 'play'");
+  await p.press(MENU); await until(page, "r.phase === 'paused'"); await p.press(A); await until(page, "r.phase === 'play'");
+  // The hints follow the device: Y on the pad, the key once a key was pressed.
+  await run(page, "void r.onEvent('ultready', '')"); await expect(page.locator("#toasts")).toContainText("PRESS Y");
+  await page.keyboard.press("x"); expect(await page.evaluate(`${N}.input.pad.active`)).toBe(false);
+  // Unplugged in the middle of the fight: the game waits.
+  await page.evaluate(() => { (window as unknown as { __pad: { connected: boolean } }).__pad.connected = false; dispatchEvent(new Event("gamepaddisconnected")); });
+  await until(page, "r.phase === 'paused'");
+  expect(errors).toEqual([]);
+});
+
+test("Escape and B lead back from every menu", async ({ page }) => {
+  const p = await pad(page); await town(page);
+  for (const back of ["key", "pad"]) for (const open of ["openShop", "openStash", "openContracts", "openWorkshop", "openHelp", "openBoards", "openCharacter"]) {
+    await page.evaluate(`${N}.${open}(false)`); await expect(overlay(page), open).toBeVisible();
+    if (back === "key") await page.keyboard.press("Escape"); else await p.press(B);
+    await expect(overlay(page), `${open} by ${back}`).toBeHidden();
+  }
+  for (const id of ["#hub-settings", "#hub-trophies", "#hub-orders", "#hub-codex", "#hub-passport"]) {
+    await page.click(id); await expect(overlay(page), id).toBeVisible(); await page.keyboard.press("Escape"); await expect(overlay(page), id).toBeHidden();
+  }
+  await page.click("#hub-portal"); await expect(page.locator("#lobby")).toBeVisible();
+  await page.keyboard.press("Escape"); await expect(page.locator("#lobby")).toBeHidden(); await expect(page.locator("#hubhud")).toBeVisible();
+});
+
+test("Escape leaves a shrine without a blessing, and a slider in the pause menu", async ({ page }) => {
+  await night(page);
+  await run(page, "void (() => { const o = r.objectives.find((q) => q.kind === 'shrine' && !q.used); r.keys = 1; r.px = o.x; r.py = o.y + 12; })()");
+  await page.keyboard.press("e"); await expect(page.locator("#leave-shrine")).toBeVisible();
+  await page.keyboard.press("Escape"); await until(page, "r.phase === 'play' && r.keys === 1");
+  await page.keyboard.press("Escape"); await until(page, "r.phase === 'paused'");
+  await page.focus("#vol-sfx"); await page.keyboard.press("Escape"); await until(page, "r.phase === 'play'");
+});
+
+test("a pad reads a long list to its end, bought out or not", async ({ page }) => {
+  const p = await pad(page); await town(page);
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)!); s.caps = 0;
+    s.stash = Array.from({ length: 40 }, (_, i) => ({ id: `i${i}`, defId: "x", defVersion: 1, origin: null, state: "stash", slot: "hat", name: `Hat ${i}`, rarity: "common", level: 1, element: null, stats: [{ stat: "armor", value: 1 }], found: i }));
+    localStorage.setItem(k, JSON.stringify(s));
+  }, "stray-night-profile-v3");
+  await page.evaluate(`${N}.openWorkshop()`); await expect(overlay(page)).toBeVisible();
+  const end = () => page.evaluate(() => { const o = document.getElementById("overlay")!, l = [o, ...o.querySelectorAll<HTMLElement>("*")].filter((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a, b) => b.scrollHeight - b.clientHeight - a.scrollHeight + a.clientHeight)[0]; return l ? l.scrollTop + l.clientHeight >= l.scrollHeight - 2 : false; });
+  expect(await end()).toBe(false);
+  await p.axis(3, 1); await expect.poll(end, { timeout: 20_000 }).toBe(true); await p.axis(3, 0);
+});
+
+test("losing the window pauses, and the song of a hidden tab goes quiet", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: true, music: false, sfxVol: 0, musicVol: 0 })));
+  await town(page);
+  await page.addScriptTag({ type: "module", content: `import { Sound } from "/src/night/core/audio.ts"; window.__sound = Sound;` });
+  const state = (s: string) => page.waitForFunction((s) => (window as unknown as { __sound: { now: { ctx: AudioContext | null } } }).__sound?.now.ctx?.state === s, s, { timeout: 20_000 });
+  const hide = (on: boolean) => page.evaluate((on) => { Object.defineProperty(document, "hidden", { value: on, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, on);
+  await page.mouse.click(700, 500); await state("running");
+  await hide(true); await state("suspended");
+  await hide(false); await state("running");
+  await page.evaluate(`${N}.startRun()`); await until(page, "r && r.phase === 'play'");
+  await page.evaluate(() => dispatchEvent(new Event("blur"))); await until(page, "r.phase === 'paused'");
+});
+
+test("the fight is heard where it is seen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: true, music: false, sfxVol: 0, musicVol: 0 })));
+  await night(page); await page.mouse.click(700, 500);
+  const side = (what: string) => page.evaluate(`(async () => { const { Sound } = await import("/src/night/core/audio.ts"), s = Sound.now, r = ${N}.run; s.last.clear(); s.side = 9; ${what}; return s.side; })()`) as Promise<number>;
+  await expect.poll(() => page.evaluate(async () => { const path = "/src/night/core/audio.ts", m = await import(/* @vite-ignore */ path); return m.Sound.now.ctx?.state; }), { timeout: 20_000 }).toBe("running");
+  expect(await side("r.explodeFx(r.px - 150, r.py, 20, null)")).toBeLessThan(-0.3);
+  expect(await side("r.explodeFx(r.px + 150, r.py, 20, null)")).toBeGreaterThan(0.3);
+  expect(await side("r.explodeFx(r.px + 9000, r.py, 20, null)")).toBeLessThanOrEqual(0.61);
+  expect(await side("r.explodeFx(r.px, r.py, 20, null)")).toBeCloseTo(0, 1);
+  expect(await side("s.play('dash')")).toBe(0);
+});
+
+test("what is said during a boss's entrance is still there afterwards", async ({ page }) => {
+  await night(page);
+  await run(page, "void r.spawnBoss('ratking', 1)");
+  await expect(page.locator("#boss-cut")).toBeVisible();
+  await run(page, "void (r.onEvent('wave', 'WAVE FIVE, SAID LOUD'), r.onEvent('newfoe', '', 'bruiser'))");
+  await expect(page.locator("#toasts")).toHaveClass(/hush/);
+  await expect(page.locator("#boss-cut")).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator("#toasts")).toContainText("WAVE FIVE, SAID LOUD", { timeout: 4000 });
+  await expect(page.locator("#toasts")).not.toHaveClass(/hush/);
+  await expect(page.locator("#intel .intel-card").first()).toBeVisible();
+  expect(await page.locator("#coach:not(.hidden)[data-tip=boss]").count()).toBe(0); // the tip waits for the first attack
+});
+
+test("a resize in the middle of a night changes nothing but the picture", async ({ page }) => {
+  const errors = await night(page);
+  for (const [w, h] of [[900, 500], [420, 800], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); const t = await run<number>(page, "r.tick"); await until(page, `r.tick > ${t} + 5`); }
+  expect(errors).toEqual([]);
+});
+
+test.describe("by finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  test("stick, dash, ultimate and cards", async ({ page }) => {
+    const errors = await night(page);
+    await expect(page.locator("#coach")).not.toContainText("WASD");
+    await run(page, "void (r.dashCd = 0)"); await page.tap("#btn-dash"); await until(page, "r.dashCd > 0");
+    await run(page, "void (r.ult = 1, r.onEvent('ultready', ''))"); await expect(page.locator("#toasts")).toContainText("TAP ULT");
+    await page.tap("#btn-ult"); await until(page, "r.ult < 1");
+    await run(page, `void ${LEVEL}`); await expect(overlay(page)).not.toHaveClass(/guard/);
+    await page.tap("[data-choice]"); await until(page, "r.phase === 'play'");
+    expect(errors).toEqual([]);
+  });
+});

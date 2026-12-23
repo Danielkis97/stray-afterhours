@@ -2,6 +2,7 @@ import { CHUNK, chunkJob, roughChunk } from "./city";
 import { Crew, type Wish } from "./crew";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
+import { PLAIN } from "./tone";
 import { Gpu, type GpuLight, type Occluder, type Shock } from "./gpu";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
@@ -23,6 +24,8 @@ export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
   private light = document.createElement("canvas");
   private lctx: CanvasRenderingContext2D;
+  private neon = document.createElement("canvas");
+  private nctx = this.neon.getContext("2d")!;
   scale = 2;
   w = 640;
   h = 360;
@@ -44,6 +47,7 @@ export class Renderer {
   /** Feet of what stands around, for this frame's shadows; shockwaves that bend the picture (screen pixels). */
   occluders: Occluder[] = [];
   shocks: Shock[] = [];
+  grade = PLAIN; // the colours of the night, set anew for every frame that wants others
   lift = 1; // the town is a safe place: a brighter night than the streets
   low = false; // slow device: no shadows from people and things, no bloom
 
@@ -56,7 +60,7 @@ export class Renderer {
     addEventListener("resize", () => this.resize());
     // The graphics process died and is back: these three are painted anew every frame, but they forgot their settings
     // (smoothing would be on). Everything else lies in main memory (gfx/surface) or comes from the workers.
-    for (const c of [display, this.buf, this.light]) c.addEventListener("contextrestored", () => this.resize());
+    for (const c of [display, this.buf, this.light, this.neon]) c.addEventListener("contextrestored", () => this.resize());
     this.crew.onChunk = (key, base, emit, rough) => this.got(key, base, emit, rough);
   }
   private wide = false;
@@ -76,8 +80,8 @@ export class Renderer {
     // (the frame loop died and the game stayed black).
     this.w = Math.max(1, Math.ceil(W / this.scale));
     this.h = Math.max(1, Math.ceil(H / this.scale));
-    this.buf.width = this.light.width = this.w;
-    this.buf.height = this.light.height = this.h;
+    this.buf.width = this.light.width = this.neon.width = this.w;
+    this.buf.height = this.light.height = this.neon.height = this.h;
     this.ctx.imageSmoothingEnabled = false;
     this.dctx.imageSmoothingEnabled = false;
   }
@@ -217,15 +221,16 @@ export class Renderer {
   }
   // Lit windows, signs and neon painted into the city: added back after the night has darkened the frame, so they
   // glow at their own colour instead of being dimmed like the walls around them.
+  // On the graphics card a body in front of a window hides it; the plain light cannot tell.
   emissive(a = 0.7) {
-    const c = this.ctx, ox = this.ox, oy = this.oy;
-    c.globalCompositeOperation = "lighten";
-    c.globalAlpha = a;
+    const full = this.full, c = full ? this.nctx : this.ctx, ox = this.ox, oy = this.oy;
+    if (full) c.clearRect(0, 0, this.w, this.h); else { c.globalCompositeOperation = "lighten"; c.globalAlpha = a; }
     for (let cy = Math.floor(oy / CHUNK_PX); cy <= Math.floor((oy + this.h) / CHUNK_PX); cy++)
       for (let cx = Math.floor(ox / CHUNK_PX); cx <= Math.floor((ox + this.w) / CHUNK_PX); cx++) {
         const ch = this.chunks.get(cy * 1000 + cx);
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
+    if (full) { this.gpu.emit(this.ctx, this.neon, a); return; }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
@@ -258,7 +263,7 @@ export class Renderer {
   lighting(ambient: string, lights: GpuLight[]) {
     if (this.full) {
       const deep = this.map?.stage === "depths";
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: deep ? 0.12 : 0.6, air: deep ? 0.055 : 0.03, shadows: !this.low, lift: this.lift });
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: deep ? 0.12 : 0.6, air: deep ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures });
       return;
     }
     const l = this.lctx;
@@ -301,7 +306,7 @@ export class Renderer {
     c.fillRect(0, 0, this.w, this.h);
   }
   present() {
-    if (this.full) { this.gpu.present(this.dctx, this.buf, this.scale, this.shocks, this.low ? 0 : 0.55); return; }
+    if (this.full) { this.gpu.present(this.dctx, this.buf, this.scale, this.shocks, this.low ? 0 : 0.55, this.grade); this.grade = PLAIN; return; }
     this.dctx.drawImage(this.buf, 0, 0, this.w * this.scale, this.h * this.scale);
   }
 }

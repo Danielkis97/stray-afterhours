@@ -38,7 +38,7 @@ export const DECKS: Record<DeckId, Deck> = {
   },
   milk: {
     id: "milk", name: "Moon Milk", line: "Poured at midnight, best before sunrise.",
-    how: "Reach wave 10 in a Night Shift.", need: 10, have: (p) => p.bestWave,
+    how: "Reach wave 10 up in the city.", need: 10, have: (p) => p.bestWave,
     wood: "#26306a", edge: "#8a9af0", grip: "#23263c", tip: "#a8c0ff", wheel: "#dfe8ff", trail: ["#f4f8ff", "#7a9aff"],
     pal: { a: "#fff6d8", b: "#d8c890", c: "#5a74d8", d: "#a8c0ff" },
     art: [
@@ -86,7 +86,7 @@ export const DECKS: Record<DeckId, Deck> = {
   },
   cheese: {
     id: "cheese", name: "Big Cheese", line: "He will want it back.",
-    how: "Defeat Big Cheese in the Night Shift.", need: 1, have: (p) => (p.bosses.includes("ratking") ? 1 : 0),
+    how: "Defeat Big Cheese up in the city.", need: 1, have: (p) => (p.bosses.includes("ratking") ? 1 : 0),
     wood: "#ffc83a", edge: "#fff0a0", grip: "#3a3226", tip: "#ffc83a", wheel: "#e84a3a", trail: ["#fff8d0", "#ffc23a"],
     pal: { a: "#d8901a", b: "#fff0a0", c: "#b86a10" },
     art: [

@@ -96,7 +96,7 @@ export class Presence {
     const id = Number(p?.id);
     if (!id || id === this.me) return;
     const x = Number(p.x) || 0, y = Number(p.y) || 0;
-    this.others.set(id, { id, name: String(p.name ?? "Stray").slice(0, 16), look: sanitizeAppearance(p.look), x, y, tx: x, ty: y, flip: p.f === -1, moving: p.m === 1, t: Math.random() * 5, say: null, emote: null, ride: readRide(p.r) });
+    this.others.set(id, { id, name: String(p.name ?? "Waker").slice(0, 16), look: sanitizeAppearance(p.look), x, y, tx: x, ty: y, flip: p.f === -1, moving: p.m === 1, t: Math.random() * 5, say: null, emote: null, ride: readRide(p.r) });
   }
 
   // Each frame: ease everyone toward their latest position, age bubbles, and send our own position when it changed.

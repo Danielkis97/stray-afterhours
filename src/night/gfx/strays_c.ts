@@ -137,7 +137,7 @@ export const DOG: Hero = {
     skull(c, M.skin);
     cap(c, M.hair);
     face(c, { skin: M.skin, iris: "#2a78e0", light: "#a8e8ff", brow: "#8a5420", fang: true });
-    const pl = c.hp(2, 2.4); g.rect(pl[0], pl[1], 3, 2, { em: "#fbf4e2" }); g.px(pl[0] + 1, pl[1], { em: "#e0c8a0" });
+    const pl = c.hp(-1.6, 4.2); g.rect(pl[0] - 2, pl[1], 3, 2, { em: "#fbf4e2" }); g.px(pl[0] - 1, pl[1], { em: "#e0c8a0" });
     fringe(c, M.hair, [[5, -5, 7.8, -0.4, 1.5], [2.6, -5.4, 5, -1.6, 1.6], [-0.4, -5.4, 0.6, -1.4, 1.6], [-3, -4.6, -3.8, 0.4, 1.6], [-5.4, -2, -6, 4, 1.7]]);
     for (const [x, x1, y1] of [[0.6, 2.6, -10.6], [-2, -2.2, -11.4]]) lock(c, [[x, -6], [x1 - w * 0.3, y1]], 1.7, M.hair, 0.3, 6);
     // near ear flops over when he is calm
@@ -188,8 +188,8 @@ export const BULL: Hero = {
     cap(c, M.hair);
     face(c, { skin: M.skin, iris: "#e02a1a", light: "#ffb04a", brow: "#4a0a18", fang: true, glow: p.eye === 1 ? "#ff4a2a" : undefined });
     // jaw beard, gold ring in the nose
-    for (const [x, y] of [[-3, 4.4], [-2.2, 5.4], [-1, 6.2], [0.4, 6.6], [2, 6.8], [3.6, 6.6]]) { const q = c.hp(x, y); g.px(q[0], q[1], { mat: M.hair, make: true }); g.px(q[0], q[1] + 1, { mat: M.hair, make: true }); }
-    const n = c.hp(3.4, 3.2); g.px(n[0], n[1], { mat: M.gold }); g.px(n[0] + 1, n[1], { mat: M.gold });
+    for (const [x, y] of [[-3.4, 4], [-2.8, 4.8], [-2, 5.5], [-1.2, 6], [-0.4, 6.3], [0.4, 6.5], [1.2, 6.5], [2, 6.5], [2.8, 6.3], [3.6, 5.9]]) { const q = c.hp(x, y); g.px(q[0], q[1], { mat: M.hair, make: true }); g.px(q[0], q[1] + 1, { mat: M.hair, make: true }); }
+    const n = c.hp(2.9, 3.6); g.px(n[0], n[1], { mat: M.gold, em: "#ffd25c" }); g.px(n[0] + 1, n[1], { mat: M.gold, em: "#d8902a" });
     fringe(c, M.hair, [[4.8, -5, 7.8, -0.6, 1.6], [2.2, -5.4, 4.2, -1.6, 1.6], [-1.2, -5.2, -2.8, -1, 1.8], [-5, -2.4, -6, 5, 2]]);
     for (const [x, x1, y1] of [[1.4, 1, -11], [-1.4, -4, -11.6]]) lock(c, [[x, -6], [x1 - w * 0.4, y1]], 2, M.hair, 0.35, 6);
     if (p.e2 > 0) for (let k = 0; k < 6; k++) { const u = (p.e2 + k * 0.17) % 1; g.px(n[0] + 3 + u * 7, n[1] + 1 - u * 3 + Math.sin(k * 2) * 1.2, { air: true, em: u < 0.5 ? "#ffffffa0" : "#ffffff50" }); }
@@ -234,7 +234,7 @@ export const ZOMBIE: Hero = {
     face(c, { skin: M.skin, iris: "#2ea84a", light: "#d8ff8a", brow: "#1a2a30", glow: "#8cf05a", white: "#f0ffe0" });
     // stitches from the mouth to the ear
     for (let k = 0; k < 4; k++) { const q = c.hp(-3.6 + k * 1.4, 3.6 + k * 0.4); g.px(q[0], q[1], { em: "#2a3a3a" }); if (k % 2) { g.px(q[0], q[1] - 1, { em: "#2a3a3a" }); g.px(q[0], q[1] + 1, { em: "#2a3a3a" }); } }
-    fringe(c, M.hair, [[5.2, -4, 7.6, 4.4, 1.6], [3.4, -4.6, 5.6, 3, 1.7], [-1, -4.6, -2, -0.8, 1.4], [-5, -2, -4.8, 6.4, 1.7]]);
+    fringe(c, M.hair, [[5.2, -4, 8.6, 4.6, 1.2], [3.4, -4.6, 7, -0.6, 1.4], [-1, -4.6, -2, -1.4, 1.4], [-5, -2, -4.8, 6.4, 1.7]]);
     // the hat: wide, one side bitten off, a green band, a crown that leans
     g.begin(6.2); const br = c.hp(-0.4, -5.4); g.blob(br[0], br[1], 12.4, 2, M.hat, p.tilt - 0.08, 0.8);
     for (let k = -11; k <= 10; k++) { const q = c.hp(k, -4.2 - k * 0.08); g.px(q[0], q[1], { tone: -0.18 }); }

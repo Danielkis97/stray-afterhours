@@ -3,7 +3,7 @@
 #   powershell -File art/figures/quiet.ps1 -Kinds fatcat,ratking [-Max 3] [-Beside 1: how many next to a light game]
 param([string]$Kinds, [int]$Max = 3, [int]$Busy = 45, [int]$Some = 5, [int]$Beside = 1, [int]$Hours = 10)
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path; $cache = Join-Path $here 'cache'
-$exe = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+$exe = 'H:\Programme\Blender 5.2\blender.exe'
 Add-Type -Namespace W -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);'
 # Workers left over from a stopped run (only ones started by this script: background, --queue).
 Get-CimInstance Win32_Process -Filter "Name='blender.exe'" | Where-Object { $_.CommandLine -match '--background' -and $_.CommandLine -match 'build\.py' -and $_.CommandLine -match '--queue' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false }; Start-Sleep 2

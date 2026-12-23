@@ -42,20 +42,20 @@ const add = (group: string, id: string, name: string, text: string, need: number
 
 // the night
 const finished = (p: Profile) => SPECIES_IDS.reduce((n, s) => n + (p.perClass?.[s]?.runs ?? 0), 0); // runs played to their end
-add("The night", "first-night", "Clocked In", "Finish your first Night Shift.", 1, (p) => finished(p));
+add("The night", "first-night", "Clocked In", "Live through your first thirteenth hour.", 1, (p) => finished(p));
 const WAVE_NAMES: Record<number, string> = { 5: "Warming Up", 10: "Night Owl", 15: "Past Midnight", 20: "Night Veteran", 25: "Still Standing", 30: "Dawn Patrol", 40: "Endless Night" };
 for (const w of [5, 10, 15, 20, 25, 30, 40]) add("The night", `wave-${w}`, WAVE_NAMES[w], `Reach wave ${w}.`, w, (p) => p.bestWave);
 add("The night", "extract-1", "Out with the Goods", "Get your loot out of the city once.", 1, (_, f) => f.extracted ?? 0);
 add("The night", "extract-25", "Regular", "Get your loot out 25 times.", 25, (_, f) => f.extracted ?? 0);
-add("The night", "runs-100", "Lifer", "Finish 100 Night Shifts.", 100, (p) => finished(p));
+add("The night", "runs-100", "Lifer", "Finish 100 nights.", 100, (p) => finished(p));
 add("The night", "marks-all", "Sightseeing", "Wake all five landmarks of the city, one night or many.", 5, (_, f) => f.marks?.length ?? 0);
 add("The night", "dance", "Last One Standing", "Finish the dance on Neon Row.", 1, (_, f) => f.dances ?? 0);
 add("The night", "pal-1", "Not My Department", "Free somebody from a pound wagon.", 1, (p) => Object.keys(p.pals?.bond ?? {}).length);
 add("The night", "pal-8", "Full House", "Bring all eight Lost Ones to the Shelter.", 8, (p) => Object.keys(p.pals?.bond ?? {}).length);
 add("The night", "pal-bond", "Family", "Win the full trust of one of the Lost Ones.", 6, (p) => Math.max(0, ...Object.values(p.pals?.bond ?? {})));
-add("The night", "rival-1", "Whose Block?", "Beat a rival Stray in a duel.", 1, (p) => Object.values(p.rivals ?? {}).reduce((s, r) => s + r!.won, 0));
+add("The night", "rival-1", "Whose Block?", "Beat a rival Waker in a duel.", 1, (p) => Object.values(p.rivals ?? {}).reduce((s, r) => s + r!.won, 0));
 add("The night", "rival-hands", "Good Hands", "Shake hands with five different rivals.", 5, (p) => Object.values(p.rivals ?? {}).filter((r) => r!.hands > 0).length);
-add("The night", "rival-all", "Nobody Left to Ask", "Beat eleven of the twelve Strays in a duel.", 11, (p) => Object.values(p.rivals ?? {}).filter((r) => r!.won > 0).length);
+add("The night", "rival-all", "Nobody Left to Ask", "Beat eleven of the twelve Wakers in a duel.", 11, (p) => Object.values(p.rivals ?? {}).filter((r) => r!.won > 0).length);
 add("The night", "bell", "The Thirteenth Bell", "Wake all five landmarks in a single night.", 1, (_, f) => f.bells ?? 0);
 // fighting
 for (const [n, name] of [[1000, "Pest Control"], [10000, "Street Sweeper"], [50000, "Citywide Cleanup"], [250000, "Nobody Left"]] as const) add("Fighting", `kills-${n}`, name, `Take down ${n.toLocaleString("en")} enemies in total.`, n, (p) => p.kills);
@@ -74,11 +74,11 @@ add("Builds", "evo-2", "Fully Evolved", "Evolve two skills in one run.", 2, (_, 
 add("Builds", "level-20", "Seasoned", "Reach level 20 in a run.", 20, (_, f) => f.topLevel ?? 0);
 add("Builds", "level-40", "Maxed Out", "Reach the level cap of 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
 // strays
-add("Strays", "strays-4", "Gang of Four", "Unlock 4 Strays.", 4, (p) => strays(p));
-add("Strays", "strays-8", "Full Crew", "Unlock 8 Strays.", 8, (p) => strays(p));
-add("Strays", "strays-12", "The Whole Society", "Unlock all 12 Strays.", 12, (p) => strays(p));
-add("Strays", "versatile", "Versatile", "Reach wave 10 with 6 different Strays.", 6, (p) => straysAt(p, 10));
-add("Strays", "master-of-all", "Master of All", "Reach wave 20 with all 12 Strays.", 12, (p) => straysAt(p, 20));
+add("Wakers", "strays-4", "Gang of Four", "Unlock 4 Wakers.", 4, (p) => strays(p));
+add("Wakers", "strays-8", "Full Crew", "Unlock 8 Wakers.", 8, (p) => strays(p));
+add("Wakers", "strays-12", "Nobody Sleeps", "Unlock all 12 Wakers.", 12, (p) => strays(p));
+add("Wakers", "versatile", "Versatile", "Reach wave 10 with 6 different Wakers.", 6, (p) => straysAt(p, 10));
+add("Wakers", "master-of-all", "Master of All", "Reach wave 20 with all 12 Wakers.", 12, (p) => straysAt(p, 20));
 // the depths
 add("The Depths", "depths-1", "Down the Drain", "Go down into The Depths.", 1, (_, f) => (f.depths ? 1 : 0));
 add("The Depths", "depths-10", "Tunnel Rat", "Reach the 10th room in The Depths.", 10, (_, f) => f.depths ?? 0);
@@ -100,7 +100,7 @@ add("Loot & town", "contract-30", "On the Payroll", "Claim 30 contracts.", 30, (
 add("Loot & town", "caps-10000", "Fat Wallet", "Hold 10,000 caps at once.", 10000, (p) => p.caps);
 // the open world (game/spots, game/skate)
 const noted = (p: Profile, k: string) => p.world?.notes?.filter((n) => n.startsWith(k)).length ?? 0;
-add("Out there", "world-stamps", "Thirteen Times Inked", "Fill every page of the Stray Passport.", 13, (p) => p.world?.stamps.length ?? 0);
+add("Out there", "world-stamps", "Thirteen Times Inked", "Fill every page of the Waker Passport.", 13, (p) => p.world?.stamps.length ?? 0);
 add("Out there", "world-toys", "Whose Is This?", "Find all 16 lost toys for the garden of the Shelter.", 16, (p) => p.world?.toys.length ?? 0);
 add("Out there", "world-lanterns", "The Whole Valley", "Light all nine stone lanterns of Blossom Springs.", 9, (p) => p.world?.lit.filter((l) => l !== "valley").length ?? 0);
 add("Out there", "world-graves", "One Cat", "Read all eight old stones in Nine Lives Cemetery.", EPITAPHS.length, (p) => noted(p, "grave:"));

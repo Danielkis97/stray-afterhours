@@ -10,7 +10,7 @@ export type CodexStats = { bestWave: number; bosses: string[]; runs?: number; ki
 export type Goal = { text: string; have: (r: CodexStats) => number; need: number };
 
 export const GOALS: Goal[] = [
-  { text: "Finish a Night Shift", have: (r) => r.runs ?? (r.bestWave > 0 ? 1 : 0), need: 1 },
+  { text: "Finish a night", have: (r) => r.runs ?? (r.bestWave > 0 ? 1 : 0), need: 1 },
   { text: "Reach wave 5", have: (r) => r.bestWave, need: 5 },
   { text: "Take down 500 enemies", have: (r) => r.kills ?? 0, need: 500 },
   { text: "Defeat a boss", have: (r) => r.bosses.length, need: 1 },

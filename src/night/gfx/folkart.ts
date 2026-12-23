@@ -4,7 +4,7 @@
 // little things that fly about while one works. A picture is painted once, when it is really needed.
 import { Pix } from "./pixel";
 import type { V3 } from "./walker_rig";
-import { bones, rideBones, wpose, type Bones, type Build, type WPose } from "./walker_pose";
+import { bones, canon, LEG, rideBones, strideFps, wpose, type Bones, type Build, type WPose } from "./walker_pose";
 import { buildOf, hold as holding, HELD, mayPaintNow, paintBones, paintedFor, settle, stanceOf, WK_FOOT, WK_H, WK_HEAD, WK_W, WK_X, type Look } from "./walker";
 import { shaft } from "./walker_props";
 import { FOLK_LOOKS } from "./walker_folk";
@@ -13,16 +13,16 @@ import type { Act, FolkDef, Hold } from "../data/folk";
 
 export const FOLK_W = WK_W, FOLK_H = WK_H, FOLK_X = WK_X, FOLK_FOOT = WK_FOOT;
 /** From the feet to the top of the head: where names, speech and little signs over somebody begin. */
-export const HEAD = WK_HEAD, KID_HEAD = 40;
+export const HEAD = WK_HEAD, KID_HEAD = 38;
 export type Move = Act | "walk" | "wave" | "hop" | "ground" | "ride";
 /** Pictures of each movement and how many of them a second. */
 export const MOVES: Record<Move, [frames: number, fps: number]> = {
-  stand: [8, 5], wait: [8, 4], walk: [8, 13], wave: [6, 9], hop: [1, 1], ride: [4, 5], sit: [8, 4], ground: [8, 4], sweep: [8, 8], dig: [8, 6], tap: [6, 8], water: [6, 7], write: [8, 6], listen: [8, 3], warm: [8, 5], gaze: [8, 4],
+  stand: [48, 5], wait: [48, 4], walk: [10, 13], wave: [6, 9], hop: [1, 1], ride: [4, 5], sit: [24, 4], ground: [24, 4], sweep: [8, 8], dig: [8, 6], tap: [6, 8], water: [6, 7], write: [8, 6], listen: [8, 3], warm: [8, 5], gaze: [48, 4],
   serve: [8, 5], light: [8, 4], glide: [8, 6], trick: [8, 6], conduct: [8, 7], pick: [8, 5], dust: [6, 10], play: [8, 8], spray: [4, 8], build: [8, 6], lay: [6, 4], knit: [8, 8], throw: [8, 6], whisper: [8, 4], paint: [8, 6], wash: [8, 7], hang: [6, 4],
 };
 /** Whoever is in a hurry runs; and everybody's steps are as fast as they get along, so that no foot slides. */
-const RUNS = 56;
-export const walkFps = (d: FolkDef) => { const v = d.speed ?? 34; return v > RUNS ? Math.min(20, v * 0.245) : v * (d.small ? 0.46 : 0.38); };
+const legOf = (d: FolkDef) => buildOf(FOLK_LOOKS[d.id]).leg, runs = (d: FolkDef) => (d.speed ?? 34) > 56 * Math.sqrt(legOf(d) / LEG);
+export const walkFps = (d: FolkDef) => strideFps(runs(d) ? "run" : "walk", d.speed ?? 34, legOf(d));
 
 const TAU = Math.PI * 2, mixTo = (a: number, b: number, t: number) => a + (b - a) * t;
 type Air = (px: Pix, at: (v: V3) => [number, number], bn: Bones) => void;
@@ -42,7 +42,7 @@ function shot(a: Look, m: Move, f: number, view: View, h: Hold, d: FolkDef, seat
   /** Work: both feet apart, weight in the middle. */
   const work = (o: WPose): WPose => ({ ...idle("easy"), px: 0, side: 0, twist: 0, tilt: 0, fx: 3.4, fz: 2.6, gx: 3.4, gz: -2.4, fo: 0.3, go: 0.5, ...o });
   switch (m) {
-    case "walk": return { p: keep(wpose((d.speed ?? 34) > RUNS ? "run" : "walk", f), "walk"), held: h };
+    case "walk": return { p: keep(wpose(runs(d) ? "run" : "walk", f), "walk"), held: h };
     case "wave": { const p = wpose("wave", f); settle(p, a, view, "wave"); return { p, held: "none" }; }
     case "hop": return { p: { ...wpose("cheer", 1), py: -1, fy: 5, gy: 3.4, ax: 6, ay: -6, bx: 6.4, by: -4, eye: 2, mo: 1, ear: 1.4, wind: -1.2 }, held: "none" };
     case "trick": return { p: keep({ ...idle("ready"), hyaw: 0.12 * s }), held: h };
@@ -104,22 +104,26 @@ function shot(a: Look, m: Move, f: number, view: View, h: Hold, d: FolkDef, seat
 }
 
 const cv = new Map<string, HTMLCanvasElement>(), MOST = 900;
-const key = (d: FolkDef, m: Move, f: number, v: View, h: Hold, seat: number) => `${d.id}|${m}|${f}|${v}|${h}|${seat}`;
+/** Which movements are only breathing: those loops hold a blink and a look aside, and the wind plays with hair and cloth. */
+const REST: Partial<Record<Move, "idle" | "sit">> = { stand: "idle", wait: "idle", gaze: "idle", sit: "sit", ground: "sit" };
+const same = (m: Move, f: number) => (REST[m] ? canon(REST[m]!, f) : f);
+export const restful = (m: Move) => !!REST[m];
+const key = (d: FolkDef, m: Move, f: number, v: View, h: Hold, seat: number, gust: number) => `${d.id}|${m}|${same(m, f)}|${v}|${h}|${seat}|${gust}`;
 /** May another picture be painted in this frame of the game? The people share the painter's time with the players. */
 export const mayPaintFolk = mayPaintNow;
-export const hasFrame = (d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0) => cv.has(key(d, m, f, v, h, seat));
+export const hasFrame = (d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0, gust = 0) => cv.has(key(d, m, f, v, h, seat, gust));
 /** One picture of somebody, facing right; its feet stand at FOLK_X, FOLK_FOOT. seat: how high the bench is they sit on. */
-export function folkFrame(d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0): HTMLCanvasElement {
-  const k = key(d, m, f, v, h, seat); let c = cv.get(k); if (c) return c;
+export function folkFrame(d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0, gust = 0): HTMLCanvasElement {
+  f = same(m, f); const k = key(d, m, f, v, h, seat, gust); let c = cv.get(k); if (c) return c;
   if (cv.size > MOST) { let n = 200; for (const o of cv.keys()) { cv.delete(o); if (!--n) break; } }
-  const t = performance.now(); cv.set(k, (c = folkPix(d, m, f, v, h, seat).canvas())); paintedFor(performance.now() - t); return c;
+  const t = performance.now(); cv.set(k, (c = folkPix(d, m, f, v, h, seat, gust).canvas())); paintedFor(performance.now() - t); return c;
 }
 /** The same as pixels (for contact sheets and tests). */
-export function folkPix(d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0): Pix {
+export function folkPix(d: FolkDef, m: Move, f: number, v: View, h: Hold, seat = 0, gust = 0): Pix {
   const a0 = FOLK_LOOKS[d.id], B = buildOf(a0), old = a0.layers.stoop; f %= MOVES[m][0];
   if (m === "ride") return paintBones({ ...a0, layers: { ...a0.layers, held: "none" } }, rideBones({ body: "front", head: "side", dip: 2 + (f === 2 ? 1 : 0), squat: 1, footA: { x: 25, y: 37 }, footB: { x: 11, y: 37 }, handA: { x: 30, y: 25 - (f & 1) }, handB: { x: 6, y: 24 + (f & 1) }, lean: 3, wind: -1, sway: f, hx: 1 }, B), WK_W, WK_H, WK_X, WK_FOOT);
   const { p, held, air } = shot(a0, m, f, v, h, d, seat); if (old && m !== "hop") { p.lean = (p.lean ?? 0) + 0.15; p.hz = (p.hz ?? 0) + 0.8; p.nod = (p.nod ?? 0) - 0.06; p.py = (p.py ?? 0) + (p.seat ? 0 : 0.8); }
-  if (B.leg < 14 && !p.seat) p.py = (p.py ?? 0) * (B.leg / 17.2); // children do not bend as deep
+  if (gust) p.gust = gust;
   const bn = bones(p, B, v), px = paintBones({ ...a0, layers: { ...a0.layers, held, ...(p.seat || m === "lay" ? { back: "none" } : {}) } }, bn, WK_W, WK_H, WK_X, WK_FOOT);
   air?.(px, (q) => [WK_X + q[0], WK_FOOT + q[1] + q[2] * 0.26], bn); return px;
 }

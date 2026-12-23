@@ -8,7 +8,7 @@ import { propSprite } from "../gfx/props";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
-import { figureAt, warmFigure, type WAnim } from "../gfx/walker";
+import { figureAt, warmFigure, windOn, type WAnim } from "../gfx/walker";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { CLASSES, type ClassId } from "../data/content";
 import { ctxText } from "../gfx/font";
@@ -29,10 +29,11 @@ import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
 import { bubble } from "../gfx/speech";
-import { topOf } from "../gfx/spotart";
+import { crownOf, topOf } from "../gfx/spotart";
+import { NPC_LOOKS } from "../gfx/walker_folk";
 
 // Named characters stand at their station and talk when you come close.
-type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number };
+type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number; /** since when somebody stands before them */ hi?: number };
 
 /** One part of the open world (game/spots, game/skate, game/life ...). The hub calls whatever a system offers, in this order. */
 export interface HubSystem {
@@ -59,6 +60,7 @@ export interface HubSystem {
 // The Undercity: your avatar, the stations, the townsfolk and, when the town server is reachable, the other real
 // players in your instance (net/presence).
 export class Hub {
+  lowFx = false; // set by the frame loop on slow devices
   readonly map: CityMap;
   readonly stations: Station[];
   private col: Collision;
@@ -231,7 +233,7 @@ export class Hub {
       const w = 96, h = 44, x0 = X(sx) - w / 2, y0 = Y(sy) - h;
       c.fillStyle = "#16121f"; c.fillRect(x0 - 3, y0 - 3, w + 6, h + 6); c.fillStyle = "#0a1020"; c.fillRect(x0, y0, w, h);
       const blink = Math.floor(this.t * 2) % 2 ? "#ffd25c" : "#ff9a4a";
-      ctxText(c, "NIGHT SHIFT RECORDS", x0 + 10, y0 + 4, blink);
+      ctxText(c, "RECORDS OF THE HOUR", x0 + 10, y0 + 4, blink);
       ctxText(c, `BEST WAVE  ${this.records.wave}`, x0 + 6, y0 + 14, "#5af0ff");
       ctxText(c, `BEST SCORE ${this.records.score}`, x0 + 6, y0 + 22, "#5af0ff");
       ctxText(c, `KILLS      ${this.records.kills}`, x0 + 6, y0 + 30, "#5af0ff");
@@ -272,9 +274,9 @@ export class Hub {
     c.save(); c.translate(x, y - (l.lift ?? 0)); if (l.flip) c.scale(-1, 1); c.drawImage(l.img, -l.ax, -l.ay); c.restore();
   }
   /** Somebody on their own two feet: the shadow and the picture of this moment. */
-  private drawStray(c: CanvasRenderingContext2D, x: number, y: number, look: Appearance, view: View, flip: boolean, [anim, at]: [WAnim, number]) {
+  private drawStray(c: CanvasRenderingContext2D, x: number, y: number, look: Appearance, view: View, flip: boolean, [anim, at]: [WAnim, number], wind: number) {
     c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(x, y, 10, 3.5, 0, 0, Math.PI * 2); c.fill();
-    const img = figureAt(look, view, anim, at); if (!img) return;
+    const img = figureAt(look, view, anim, at, anim === "idle" ? windOn(look, wind, flip, at) : 0); if (!img) return;
     c.save(); c.translate(x, y - AV_FOOT); if (flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
   }
   draw(r: Renderer, dt: number) {
@@ -327,11 +329,10 @@ export class Hub {
     } });
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 40)) continue;
-      const frames = speciesAtlas(n.npc.species).frames.idle, img = frames[Math.floor(n.t * 7) % frames.length];
-      list.push({ y: n.y, draw: () => {
-        c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(n.x), Y(n.y), 7, 3, 0, 0, Math.PI * 2); c.fill();
-        c.save(); c.translate(X(n.x), Y(n.y) - SP_FOOT); if (n.flip) c.scale(-1, 1); c.drawImage(img, -SP_W / 2, 0); c.restore();
-      } });
+      // They look at whoever comes to them, and wave once.
+      const dx = this.x - n.x, d = Math.hypot(dx, this.y - n.y); if (d < 80) n.hi ??= n.t; else if (d > 170) n.hi = undefined;
+      const view: View = d < 110 && Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(this.y - n.y) * 0.8 ? "side" : "front", flip = view === "side" ? dx < 0 : n.flip, hi = n.hi === undefined ? 9 : n.t - n.hi;
+      list.push({ y: n.y, draw: () => this.drawStray(c, X(n.x), Y(n.y), NPC_LOOKS[n.npc.id], view, flip, hi < 1.3 ? ["wave", hi] : doing(n.t, false, null), this.life.sky.wind(n.x, n.y)) });
     }
     // A lantern boat drifts along the canal.
     const boatX = (HUB_X0 - 4) * TILE + ((this.t * 22) % ((128) * TILE)), boatY = (HUB_Y0 + 68) * TILE;
@@ -359,17 +360,17 @@ export class Hub {
       if (o.ride) { const ride = o.ride; list.push({ y: o.y, draw: () => this.skate.drawOther(c, X(o.x), Y(o.y), o.look, ride, o.flip) }); continue; }
       const rests = o.moving ? null : this.spotter.seated(o.x, o.y, o.look); if (rests) { list.push({ y: o.y, draw: () => this.drawLook(c, X(o.x), Y(o.y), rests) }); continue; }
       const ax = Math.abs(o.tx - o.x), up = o.ty - o.y, view: View = !o.moving ? "front" : Math.abs(up) > ax * 1.25 + 0.5 ? (up < 0 ? "back" : "front") : "side";
-      list.push({ y: o.y, draw: () => this.drawStray(c, X(o.x), Y(o.y), o.look, view, o.flip && view === "side", doing(o.t, o.moving, o.emote)) });
+      list.push({ y: o.y, draw: () => this.drawStray(c, X(o.x), Y(o.y), o.look, view, o.flip && view === "side", doing(o.t, o.moving, o.emote), this.life.sky.wind(o.x, o.y)) });
     }
     let as: HeroLook | null = null; if (!this.skate.on) for (const s of this.systems) if ((as = s.hero?.() ?? null)) break;
     if (as) { const look = as; list.push({ y: this.y, draw: () => this.drawLook(c, X(this.x), Y(this.y), look) }); }
-    else if (!this.skate.on) list.push({ y: this.y, draw: () => this.drawStray(c, X(this.x), Y(this.y), this.look, this.view, this.flip, doing(this.t, this.moving, this.myEmote)) });
+    else if (!this.skate.on) list.push({ y: this.y, draw: () => this.drawStray(c, X(this.x), Y(this.y), this.look, this.view, this.flip, doing(this.t, this.moving, this.myEmote), this.life.sky.wind(this.x, this.y)) });
     warmFigure(this.look); // the rest of your own moves, with what is left of the painter's time
     for (const s of this.systems) s.things?.(r, (y, draw) => list.push({ y, draw }));
     list.sort((a, b) => a.y - b.y);
     r.under();
     for (const d of list) d.draw();
-    r.occluders.length = r.shocks.length = 0; r.low = false; r.lift = 1.35;
+    r.occluders.length = r.shocks.length = 0; r.low = this.lowFx; r.lift = 1.35;
     if (r.full) {
       for (const o of [this, ...(this.net?.others.values() ?? []), ...this.named.map((n) => n.npc && this.stations.find((s) => s.id === n.npc.station)).filter((s) => !!s)]) r.occluders.push({ x: o.x, y: o.y - 1, r: 7 });
       for (const p of this.around(r)) if (p.r > 0 && r.onScreen(p.x, p.y, 40)) r.occluders.push({ x: p.x, y: p.y - 3, r: p.kind === "lamp" ? 4 : Math.min(16, p.r) });
@@ -436,7 +437,7 @@ export class Hub {
     // Names and speech, drawn last so they stay readable.
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 60)) continue;
-      const tag = `${n.npc.name.toUpperCase()} - ${n.npc.title.toUpperCase()}`, w = tag.length * 4, ty = this.spotter.tagLow(r, n.x, n.y, topOf(speciesAtlas(n.npc.species).frames.idle[0], SP_FOOT), w) - 6;
+      const tag = `${n.npc.name.toUpperCase()} - ${n.npc.title.toUpperCase()}`, w = tag.length * 4, ty = this.spotter.tagLow(r, n.x, n.y, crownOf(NPC_LOOKS[n.npc.id]), w) - 6;
       ctxText(c, tag, X(n.x) - w / 2 + 1, ty + 1, "#16121f");
       ctxText(c, tag, X(n.x) - w / 2, ty, "#ffd25c");
       if (Math.hypot(n.x - this.x, n.y - this.y) < 70) bubble(c, X(n.x), this.spotter.aboveSign(X(n.x), ty - 4), n.npc.lines[Math.floor(n.t / 5) % n.npc.lines.length]);

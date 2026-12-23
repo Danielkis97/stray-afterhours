@@ -19,7 +19,8 @@ import { propSprite } from "../gfx/props";
 import { puff } from "../gfx/vfx";
 import { drawPal } from "../gfx/palart";
 import { bubble, tagText } from "../gfx/speech";
-import { SPECIES_IDS, SP_FOOT, speciesAtlas } from "../gfx/species";
+import { SPECIES_IDS } from "../gfx/species";
+import { NPC_LOOKS } from "../gfx/walker_folk";
 import { CLASSES, type ClassId } from "../data/content";
 
 /** How the Stray looks while a system has a say in it. ax, ay: the point of the picture that lands on the feet, `lift` px up. */
@@ -537,7 +538,7 @@ export class Spots implements HubSystem {
     const z = this.big(r), p = plateSprite(dev, key, u.name.toUpperCase(), u.use.toUpperCase()), w = p.w * z, h = p.h * z, mid = x - (w >> 1), px = Math.max(3, Math.min(r.w - w - 3, mid)), py = Math.max(18, this.clear(r, px + w / 2, y + 2, w, h) - h), cut = px === mid ? p.h : p.h - 4;
     c.drawImage(this.pressed > 0 ? p.down : p.img, 0, 0, p.w, cut, px, py, w, cut * z); this.sign = { x: px, y: py, w, h, t: this.t };
   }
-  private station(s: Hub["stations"][number]): Usable { const n = s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.label : s.label; return { id: `st:${s.id}${s.species ?? ""}`, x: s.x, y: s.y, up: STATION_UP[s.id] ?? 50, name: n, use: s.id === "statue" ? (this.hub.unlocked.has(s.species!) ? (this.hub.selected === s.species ? "That is you" : "Play as this Stray") : "Still locked") : s.soon ? "Sealed" : s.prompt, hint: s.hint ?? "", done: s.id === "statue" && this.hub.selected !== s.species, act() {} }; }
+  private station(s: Hub["stations"][number]): Usable { const n = s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.label : s.label; return { id: `st:${s.id}${s.species ?? ""}`, x: s.x, y: s.y, up: STATION_UP[s.id] ?? 50, name: n, use: s.id === "statue" ? (this.hub.unlocked.has(s.species!) ? (this.hub.selected === s.species ? "That is you" : "Play as this Waker") : "Still locked") : s.soon ? "Sealed" : s.prompt, hint: s.hint ?? "", done: s.id === "statue" && this.hub.selected !== s.species, act() {} }; }
   private sign = { x: 0, y: 0, w: 0, h: 0, t: -1 };
   /** How tall the Stray is right now, with ears, hat and board. */
   private get crown() { return crownOf(this.hub.look) + (this.hub.skate.on ? 8 : 0); }
@@ -546,7 +547,7 @@ export class Spots implements HubSystem {
   private faces(r: Renderer) {
     const h = this.hub, l = this.heads; l.length = 0; l.push({ x: h.x, y: h.y, top: this.crown });
     for (const p of h.folk.people) if (r.onScreen(p.x, p.y, 60)) l.push({ x: p.x, y: p.y, top: p === h.folk.near ? p.y - r.oy - this.tagLow(r, p.x, p.y, h.folk.tall(p.d), (p.d.name.length + p.d.role.length + 3) * 4 * this.big(r)) + 7 * this.big(r) : h.folk.tall(p.d) });
-    for (const n of h.named) if (r.onScreen(n.x, n.y, 60)) l.push({ x: n.x, y: n.y, top: n.y - r.oy - this.tagLow(r, n.x, n.y, topOf(speciesAtlas(n.npc.species).frames.idle[0], SP_FOOT), (n.npc.name.length + n.npc.title.length + 3) * 4) + 8 });
+    for (const n of h.named) if (r.onScreen(n.x, n.y, 60)) l.push({ x: n.x, y: n.y, top: n.y - r.oy - this.tagLow(r, n.x, n.y, crownOf(NPC_LOOKS[n.npc.id]), (n.npc.name.length + n.npc.title.length + 3) * 4) + 8 });
     for (const o of h.net?.others.values() ?? []) if (r.onScreen(o.x, o.y, 60)) l.push({ x: o.x, y: o.y, top: crownOf(o.look) + 8 });
   }
   /** Lower edge (buffer pixels) of a name w wide over somebody `tall`: above their own head, and above mine when I stand in its way. */

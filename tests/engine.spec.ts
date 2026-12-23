@@ -100,3 +100,33 @@ test("without workers the page paints by itself: refused, broken, or switched of
   await expect.poll(() => page.evaluate(() => (window as any).R.holes), { timeout: 60_000 }).toBe(0);
   expect(errors).toEqual([]);
 });
+
+// gfx/warm: every kind of drawing once before the first night, and the next boss painted long before it comes.
+test("the warm-up runs through, reaches no screen, leaves nothing behind and does not change a night", async ({ page }) => {
+  // Step by step over a still page: whatever is on its sheets at that moment, the picture stays the same to the pixel.
+  await bare(page);
+  await page.evaluate(async () => {
+    const w = window as any, at = (p: string) => import(/* @vite-ignore */ `/src/night/${p}`); await at("style.css"); const { Warm } = await at("gfx/warm.ts");
+    document.body.innerHTML = '<div style="position:fixed;inset:0;background:linear-gradient(90deg,#000,#fff)"></div><div style="position:fixed;inset:40% 0 0;background:linear-gradient(90deg,#07060d,#5af0ff,#ff8a3a)"></div>'; document.head.insertAdjacentHTML("beforeend", "<style>*{caret-color:transparent}</style>");
+    const big = '<div style="position:absolute;inset:0;background:#fff"></div><div style="position:absolute;inset:0 0 50%;background:#000"></div>', cut = '<div class="bcut play" style="--ult:#ffd25c"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash"></i><i class="bc-flash"></i></div>';
+    w.warm = new Warm(() => [{ html: big, at: [0] }, { html: cut, at: [0.05, 0.19, 0.5] }]);
+    w.step = async (n: number) => { for (let i = 0; i < n && !w.warm.done; i++) { w.warm.step(); await new Promise((r) => requestAnimationFrame(r)); } return { done: w.warm.done, ...w.warm.log, there: document.querySelectorAll("[inert]").length }; };
+  });
+  const clean = await page.screenshot(); let s = await page.evaluate(() => (window as any).step(1)), looks = 0, shown = 0;
+  while (!s.done && looks < 60) { s = await page.evaluate(() => (window as any).step(5)); shown += s.there; expect((await page.screenshot()).equals(clean), `after ${s.steps} steps`).toBe(true); looks++; }
+  expect(s).toMatchObject({ done: true, failed: "", there: 0 }); expect(shown).toBeGreaterThan(5);
+  await page.unrouteAll();
+
+  // In the game: done by itself in the town, its copies of the page never to be found; then a night up to its first boss.
+  const errors = await town(page);
+  await page.waitForFunction(() => (window as any).__night.warm.done, null, { timeout: 60_000 });
+  expect(await page.evaluate(() => ({ failed: (window as any).__night.warm.log.failed, left: document.querySelectorAll("[inert]").length, cuts: document.querySelectorAll(".bcut").length }))).toEqual({ failed: "", left: 0, cuts: 1 });
+  const night = await page.evaluate(async () => {
+    const N = (window as any).__night, wait = async (f: () => unknown, ms = 60000) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 20)); return !!f(); };
+    N.startRun(); await wait(() => N.run?.time > 0.5); const before = N.replayCheck(); await wait(() => N.ahead && !N.ahead.it); const kind = N.ahead?.kind, ready = !!N.ahead && !N.ahead.it;
+    N.run.devSkipWave(4); await wait(() => N.run.boss); const boss = N.run.boss?.kind; await new Promise((r) => setTimeout(r, 900));
+    const cv = document.getElementById("boss-art") as HTMLCanvasElement, d = new Uint32Array(cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data.buffer); let ink = 0; for (const v of d) if (v) ink++;
+    const t = N.run.time; await wait(() => N.run.time > t + 6 || N.run.phase !== "play", 20000); return { before: before.match, ready, kind, boss, ink, after: N.replayCheck().match };
+  });
+  expect(night).toMatchObject({ before: true, ready: true, after: true }); expect(night.kind).toBe(night.boss); expect(night.ink).toBeGreaterThan(2000); expect(errors).toEqual([]);
+});

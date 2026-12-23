@@ -21,11 +21,11 @@ const mix = blender(BASE, ["gun", "gas"]);
 const BRACE: Pose = { up: 0.15, bob: 4, hy: 3, nx: 44, ny: -44, sh: 1, fx: 30, fy: -30, ba: -0.5, lx: -26, rx: -4 };
 const BASH: Pose = { ...BRACE, fwd: 10, bob: 3, lx: -34, rx: 6, nx: 54, rush: 1, jaw: 3 };
 const LOB: Pose = { up: 0.75, fx: -14, fy: -128, gas: 1, ba: -2.4, nx: 30, ny: -6, hx: -2, hy: -2, jaw: 1 };
-const OVERHEAD: Pose = { up: 0.9, fx: 8, fy: -134, ba: -1.7, nx: 14, ny: -126, hy: -3, jaw: 4, zap: 0.4 };
+const OVERHEAD: Pose = { up: 0.9, fx: 2, fy: -136, ba: -1.9, nx: 34, ny: -40, hy: -3, jaw: 5, zap: 0.4 };
 const SLAM: Pose = { up: 0.05, fwd: 6, fx: 62, fy: -10, ba: 0.15, nx: 50, ny: -10, bob: 6, hy: 4, jaw: 5, lx: -26, rx: 0 };
 const AIM: Pose = { up: 0.55, gun: 1, fx: 56, fy: -78, nx: 44, ny: -74, lx: -24, rx: -2, bob: 1 };
 const POINT: Pose = { up: 0.5, fx: 60, fy: -82, ba: -0.1, zap: 0.5, nx: 30, ny: -6, hx: 2 };
-const ROAR: Pose = { up: 1, hy: -4, jaw: 6, nx: 22, ny: -96, fx: 36, fy: -98, ba: -2.2, beat: 0 };
+const ROAR: Pose = { up: 1, hy: -4, jaw: 7, nx: 38, ny: -50, fx: 50, fy: -92, ba: -2.2, beat: 0 }; // arms wide, the face free
 
 const ANIMS: Figure["anims"] = {
   idle: { n: 8, fps: 7, loop: true, at: (i) => { const p = (i / 8) * Math.PI * 2, b = Math.round(0.7 - 0.7 * Math.cos(p)); return { bob: b, hy: b, ba: -1.35 + 0.05 * Math.sin(p), zap: i === 3 ? 0.25 : 0, jaw: i === 6 ? 1.5 : 0 }; } },
@@ -43,8 +43,8 @@ const ANIMS: Figure["anims"] = {
   rel1: { n: 6, fps: 13, at: (i) => ([
     { up: 0.6, fx: 50, fy: -104, ba: -0.7, hx: 2, toss: 0.25 }, { up: 0.5, fx: 58, fy: -80, ba: -0.3, hx: 3, toss: 0.55, seed: 1 }, { up: 0.35, fx: 54, fy: -54, ba: -0.6, toss: 0.85, seed: 2 },
     { up: 0.2, fx: 50, fy: -30, ba: -1, toss: 1, seed: 3 }, mix({ up: 0.2, fx: 50, fy: -30, ba: -1 }, {}, 0.5), {} ] as Pose[])[i] },
-  // 2 Baton Quake: he stands, both fists on the baton overhead; down onto the street, which jumps.
-  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, OVERHEAD, ease(i / 4)) : { ...OVERHEAD, zap: i % 2 ? 1 : 0.7, fy: -134 - (i % 2), seed: i }) },
+  // 2 Baton Quake: he stands, the baton overhead, the shield before his knees; down onto the street, which jumps.
+  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, OVERHEAD, ease(i / 4)) : { ...OVERHEAD, zap: i % 2 ? 1 : 0.7, fy: -136 - (i % 2), seed: i }) },
   rel2: { n: 7, fps: 14, at: (i) => ([
     { ...SLAM, zap: 1, dust: 1 }, { ...SLAM, zap: 0.8, dust: 0.8, seed: 1 }, { ...SLAM, zap: 0.5, dust: 0.55, bob: 5, seed: 2 }, { ...SLAM, zap: 0.2, dust: 0.3, bob: 4, seed: 3 },
     mix(SLAM, {}, 0.4), mix(SLAM, {}, 0.7), {} ] as Pose[])[i] },
@@ -62,8 +62,8 @@ const ANIMS: Figure["anims"] = {
     { ...mix(SLAM, {}, 0.3), dust: 0.2 }, mix(SLAM, {}, 0.6), {} ] as Pose[])[i] },
   // The phase change: he rears up, flings the shield away and beats his chest; the roar.
   shift: { n: 10, fps: 8, hold: 8, at: (i) => ([
-    { up: 0.3, bob: 2, nx: 34, ny: -30 }, { up: 0.7, nx: 40, ny: -90, sh: 0.6 }, { up: 0.9, drop: 0.35, nx: 10, ny: -60 }, { up: 1, drop: 0.75, nx: 24, ny: -84, beat: 1, jaw: 3 },
-    { up: 1, drop: 1, nx: 30, ny: -90, fx: 34, fy: -80, beat: 0.5, jaw: 4 }, { up: 1, drop: 1, nx: 22, ny: -84, fx: 40, fy: -88, beat: 1, jaw: 5 },
+    { up: 0.3, bob: 2, nx: 34, ny: -30 }, { up: 0.7, nx: 40, ny: -90, sh: 0.6 }, { up: 0.9, drop: 0.35, nx: 10, ny: -60 }, { up: 1, drop: 0.75, nx: 18, ny: -66, beat: 1, jaw: 3 },
+    { up: 1, drop: 1, nx: 40, ny: -58, fx: 26, fy: -72, beat: 0.5, jaw: 4 }, { up: 1, drop: 1, nx: 16, ny: -68, fx: 46, fy: -70, beat: 1, jaw: 5 },
     { ...ROAR, drop: 1 }, { ...ROAR, drop: 1, hy: -5 }, { ...ROAR, drop: 1, seed: 1 }, { ...ROAR, drop: 1, hy: -5, seed: 2 } ] as Pose[])[i] },
 };
 
@@ -279,4 +279,39 @@ function paint(P: Pose, rage: boolean): Pix {
   return out;
 }
 
-export const SILVERBACK: Figure = { base: BASE, switches: ["gun", "gas"], anims: ANIMS, paint, scheme: "moves" };
+// What his moves throw, laid over the figure rendered in Blender (art/figures/silverback.py), at the same joints.
+function fx(P: Pose, rage: boolean): Pix {
+  const g = new Rig(FW, FH); g.ox = FCX - 10; g.oy = FGY;
+  const CAN = g.mat(["#1a2a10", "#2a4418", "#3e6222", "#548230", "#70a444", "#98c86a", "#cceaa0"], 1.5);
+  const L = (a: number, b: number) => a + (b - a) * P.up, f = P.fwd, sh = [L(12, -2) + f, L(-74, -100) + P.bob], fS = [sh[0] - L(6, 2), sh[1] - 2];
+  const fH = bend(fS[0], fS[1], P.fx + f, P.fy, 31, 31, P.fy < fS[1] - 10 ? -1 : 1), gun = rage && P.gun > 0.5, zap = Math.max(P.zap, rage ? 0.3 : 0);
+  if (!gun) {
+    const a = P.ba, d = [Math.cos(a), Math.sin(a)], tip = [fH[2] + d[0] * (38 - P.rc), fH[3] + d[1] * (38 - P.rc)];
+    if (zap > 0) {
+      for (let k = 0; k < 11; k++) { const an = rnd(k + P.seed * 7) * Math.PI * 2, l = 5 + rnd(k * 3 + P.seed) * 13 * zap; let x = tip[0], y = tip[1]; for (let j = 0; j < 3; j++) { const nx = x + (Math.cos(an + (j - 1) * 0.7) * l) / 3, ny = y + (Math.sin(an + (j - 1) * 0.7) * l) / 3; g.line(x, y, nx, ny, { em: k % 3 ? "#5af0ff" : "#ffffff", air: true }); x = nx; y = ny; } }
+      g.disc(tip[0], tip[1], 1.5 + zap * 2.5, { em: "#e0ffff", air: true });
+    }
+    if (P.swing > 0) for (let k = 0; k < 34; k++) { const an = a - 1.3 + k * 0.04, w = Math.round((k / 34) * 5 * P.swing); for (let i = 0; i <= w; i++) g.px(fS[0] + Math.cos(an) * (69 - i), fS[1] + Math.sin(an) * (69 - i), { em: (i ? "#5af0ff" : "#e0ffff") + hex2(210 * P.swing * (k / 34)), air: true }); }
+  } else if (P.fl > 0) {
+    const m = [fH[2] + 24 - P.rc, fH[3] + 1];
+    for (let k = 0; k < 9; k++) { const an = (k - 4) * 0.28, l = 8 + P.fl * 15 * (k % 2 ? 0.6 : 1); g.line(m[0], m[1], m[0] + Math.cos(an) * l, m[1] + Math.sin(an) * l, { em: k % 2 ? "#ffd25c" : "#fff6c8", air: true }, 2); }
+    g.disc(m[0], m[1], 2 + P.fl * 3, { em: "#ffffff", air: true });
+  }
+  if (P.beat > 0) { const c = [sh[0] + L(6, 10), sh[1] + L(16, 26)]; for (let k = 0; k < 14; k++) { const an = (k / 14) * Math.PI * 2, r0 = 24 + P.beat * 10; g.line(c[0] + Math.cos(an) * r0, c[1] + Math.sin(an) * r0 * 0.7, c[0] + Math.cos(an) * (r0 + 4), c[1] + Math.sin(an) * (r0 + 4) * 0.7, { em: "#ffffff" + hex2(210 * P.beat), air: true }); } }
+  if (P.toss > 0) {
+    const t = P.toss, x = fH[2] + t * 60, y = fH[3] - 30 * Math.sin(t * Math.PI) - t * 6;
+    for (let k = 0; k < 10; k++) g.disc(x - k * 5 - rnd(k + P.seed) * 3, y + Math.sin(k) * 2 + k * 1.5, 1.5 + k * 0.35, { em: "#9af06a" + hex2(170 - k * 14), air: true });
+    g.begin(13); g.limb(x - 3, y, x + 3, y - 2, 3.4, 3.4, CAN);
+  }
+  if (P.dust > 0) for (let k = 0; k < 20; k++) {
+    const side = k % 2 ? 1 : -1, d = 18 + (1 - P.dust) * 36 + rnd(k + P.seed * 3) * 36, hgt = rnd(k * 5 + P.seed) * 16 * P.dust + 1, r0 = 1 + rnd(k * 9) * 2.6 * P.dust;
+    g.disc(30 + side * d, -hgt, r0, { em: (k % 3 ? "#b8b0a8" : "#e8e0d4") + hex2(Math.min(150, 130 * P.dust + 50)), air: true });
+  }
+  if (P.rush > 0) for (let k = 0; k < 9; k++) {
+    const y = -12 - k * 11 + Math.round(rnd(k + P.seed * 5) * 4), x0 = -44 - rnd(k * 3 + P.seed) * 14, len = 12 + rnd(k * 7 + P.seed) * 24;
+    for (let i = 0; i < len; i++) g.px(x0 - i, y, { em: (k % 3 ? "#3a8aff" : "#e0ecff") + hex2(170 * (1 - i / len)), air: true });
+  }
+  return g.render();
+}
+
+export const SILVERBACK: Figure = { base: BASE, switches: ["gun", "gas"], anims: ANIMS, paint, fx, scheme: "moves" };

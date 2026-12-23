@@ -4,6 +4,7 @@
 // and release; the frames are built the first time they are needed and kept.
 // Drawing only: nothing in here is read by the simulation.
 import { Pix } from "./pixel";
+import { pen, surface } from "./surface";
 import { Rig, bend } from "./rig";
 import { bossArt } from "./bossatlas";
 import type { Figure, Pose as AnyPose } from "./figure";
@@ -362,11 +363,25 @@ export type BossRig = {
   has(anim: string): boolean;
   /** Frame number for an animation that started t seconds ago, and whether a play-once animation has finished. */
   at(anim: string, t: number): { k: number; done: boolean };
+  /** How many frames an animation has. */
+  count(anim: string): number;
   frame(anim: string, k: number): HTMLCanvasElement;
+  /** The same as a flat pale shape: painted only when somebody asks, so ask only while it is shown. */
   flash(anim: string, k: number): HTMLCanvasElement;
+  /** What is really in these animations, over a whole showing of `ms` milliseconds: the box around all their poses. */
+  reach(anims: string[], ms: number): Box | null;
   pix(anim: string, k: number): Pix;
 };
 const rigs = new Map<string, BossRig>();
+export type Box = { x: number; y: number; w: number; h: number };
+/** Lets go of the poses of every boss but these: a boss takes about 30 MB, a long night has eleven of them. */
+export function keepRigs(kinds: string[]) { for (const key of [...rigs.keys()]) if (!kinds.includes(key.split(":")[0])) rigs.delete(key); }
+/** The box around everything that is more than a haze; [x0, y0, x1, y1], x1 < 0: nothing. */
+function extent(p: Pix) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i++) if (p.data[i] >>> 24 > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, y0, x1, y1];
+}
 
 export function bossRig(kind: string, v = 0): BossRig | null {
   const fig = FIGURES[kind];
@@ -374,7 +389,7 @@ export function bossRig(kind: string, v = 0): BossRig | null {
   const key = `${kind}:${v}`;
   let rig = rigs.get(key);
   if (rig) return rig;
-  const pixes = new Map<string, Pix>(), frames = new Map<string, HTMLCanvasElement>(), flashes = new Map<string, HTMLCanvasElement>();
+  const pixes = new Map<string, Pix>(), frames = new Map<string, HTMLCanvasElement>(), flashes = new Map<string, HTMLCanvasElement>(), boxes = new Map<string, number[]>();
   const pix = (anim: string, k: number) => {
     const id = `${anim}:${k}`;
     let p = pixes.get(id);
@@ -383,7 +398,7 @@ export function bossRig(kind: string, v = 0): BossRig | null {
       if (v > 0 && anim !== "shift") Object.assign(pose, fig.rage); // what phase two changed stays changed
       const art = bossArt(kind, v, anim, k);
       if (art && fig.fx) art.draw(fig.fx(pose, v > 0), 0, 0);
-      p = art ?? fig.paint(pose, v > 0); pixes.set(id, p);
+      p = art ?? fig.paint(pose, v > 0); if (anim === "idle") pixes.set(id, p); // the still pictures (gfx/enemies) are made of these
     }
     return p;
   };
@@ -399,11 +414,22 @@ export function bossRig(kind: string, v = 0): BossRig | null {
       return d.hold !== undefined ? { k: d.hold + ((k - d.n) % (d.n - d.hold)), done: false } : { k: d.n - 1, done: true };
     },
     pix,
-    frame: (a, k) => { const id = `${a}:${k}`; let c = frames.get(id); if (!c) { c = pix(a, k).canvas(); frames.set(id, c); } return c; },
+    count: (a) => fig.anims[a].n,
+    frame: (a, k) => { const id = `${a}:${k}`; let c = frames.get(id); if (!c) { const p = pix(a, k); c = p.canvas(); frames.set(id, c); boxes.set(id, extent(p)); } return c; },
+    reach: (anims, ms) => {
+      // Eight looks into each animation are enough to know how far the poses go.
+      const b = [1e9, 1e9, -1, -1], per = ms / anims.length;
+      for (const a of anims) for (let i = 0; i < 8; i++) { const { k } = rig!.at(a, ((i / 8) * per) / 1000); rig!.frame(a, k); const q = boxes.get(`${a}:${k}`)!; for (const j of [0, 1]) { b[j] = Math.min(b[j], q[j]); b[j + 2] = Math.max(b[j + 2], q[j + 2]); } }
+      return b[2] < 0 ? null : { x: b[0], y: b[1], w: b[2] - b[0] + 1, h: b[3] - b[1] + 1 };
+    },
     flash: (a, k) => {
       const id = `${a}:${k}`;
       let c = flashes.get(id);
-      if (!c) { const p = pix(a, k), q = new Pix(p.w, p.h); for (let i = 0; i < p.data.length; i++) if (p.data[i] >>> 24 > 128) q.data[i] = 0xffeaf6ff; c = q.canvas(); flashes.set(id, c); }
+      if (!c) {
+        const f = rig!.frame(a, k), d = pen(f).getImageData(0, 0, f.width, f.height), q = new Uint32Array(d.data.buffer); // it lies in main memory
+        for (let i = 0; i < q.length; i++) q[i] = q[i] >>> 24 > 128 ? 0xffeaf6ff : 0;
+        c = surface(f.width, f.height); pen(c).putImageData(d, 0, 0); flashes.set(id, c);
+      }
       return c;
     },
   };

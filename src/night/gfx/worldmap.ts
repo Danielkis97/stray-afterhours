@@ -206,19 +206,29 @@ function house(p: Pix, x: number, y: number, w: number, h: number, seed: number,
 
 // ---------------------------------------------------------------- night clouds over what nobody has seen yet
 // One sheet for the whole world, painted from noise: a calm sea of cloud with the moon on it, frayed where it ends, and its
-// shadow on the land. Each region has its share of the sheet, which breaks up and is gone for good once one has been there.
+// shadow on the land. The sheet lies in hexagons (owner 23.12.): only the one somebody stands in breaks up, and it is gone for
+// good. The town is always clear. A hexagon is kept in the save as `hex:<number>` next to the other things seen.
+/** From the middle of a hexagon to its tips, in tiles; the rows lie one and a half of that apart. */
+const HEX = 10, HEX_W = HEX * Math.sqrt(3), HEX_H = HEX * 1.5, HEX_N = 16, CELLS = HEX_N * 19;
+const hexMid = (h: number): [number, number] => { const r = Math.floor(h / HEX_N); return [((h % HEX_N) + (r & 1) / 2) * HEX_W, r * HEX_H]; };
+/** The hexagon a point lies in (tiles): the one whose middle is nearest. */
+export function hexAt(u: number, v: number): number {
+  let b = 0, d = 1e9; const r0 = Math.floor(v / HEX_H);
+  for (let r = Math.max(0, r0); r <= Math.min(18, r0 + 1); r++) { const q = Math.max(0, Math.min(HEX_N - 1, Math.round(u / HEX_W - (r & 1) / 2))), x = (q + (r & 1) / 2) * HEX_W - u, y = r * HEX_H - v, n = x * x + y * y; if (n < d) { d = n; b = r * HEX_N + q; } }
+  return b;
+}
 const NIGHT = R4("#121029", "#181536", "#1f1c44", "#282553", "#343165", "#45427c", "#5e5c98"), RIM = rgba("#6f6dab"), LIFT = 2.4;
 class Clouds {
-  readonly size: number; private tone: Uint8Array; private reg: Uint8Array; private order: Uint8Array; private job: Generator<void, void, void>; private done = false; private cv: HTMLCanvasElement | null = null; private key = "";
-  constructor(private map: CityMap, readonly k: 2 | 4) { const n = (this.size = MAP_W * k) ** 2; this.tone = new Uint8Array(n); this.reg = new Uint8Array(n); this.order = new Uint8Array(n); this.job = this.paint(); }
+  readonly size: number; private tone: Uint8Array; private cell: Uint16Array; private order: Uint8Array; private limit = new Int16Array(CELLS + 1).fill(-1); private job: Generator<void, void, void>; private done = false; private cv: HTMLCanvasElement | null = null;
+  constructor(private map: CityMap, readonly k: 2 | 4) { const n = (this.size = MAP_W * k) ** 2; this.tone = new Uint8Array(n); this.cell = new Uint16Array(n); this.limit[0] = 256; this.order = new Uint8Array(n); this.job = this.paint(); }
   warm(ms: number): boolean { const t0 = performance.now(); while (!this.done && performance.now() - t0 < ms) if (this.job.next().done) this.done = true; return this.done; }
   private *paint(): Generator<void, void, void> {
-    const { size: S, k, map, tone, reg, order } = this, home = new Uint8Array(MAP_W * MAP_H), bank = [new Float32Array(S * S), new Float32Array(S * S)];
+    const { size: S, k, map, tone, cell, order } = this, home = new Uint8Array(MAP_W * MAP_H), bank = [new Float32Array(S * S), new Float32Array(S * S)];
     for (let y = 0; y < MAP_H; y++) { for (let x = 0; x < MAP_W; x++) home[y * MAP_W + x] = WILD.indexOf(regionAt(map, x * TILE + 8, y * TILE + 8).id) + 1; if (!(y & 7)) yield; }
     for (let y = 0; y < S; y++) {
       for (let x = 0; x < S; x++) {
         const u = x / k, v = y / k, i = y * S + x, tu = Math.floor(u + (vn(u, v, 9, 501) - 0.5) * 9 + (vn(u, v, 3.2, 502) - 0.5) * 4), tv = Math.floor(v + (vn(u, v, 9, 503) - 0.5) * 8 + (vn(u, v, 3.2, 504) - 0.5) * 3.4);
-        reg[i] = home[Math.max(0, Math.min(MAP_H - 1, tv)) * MAP_W + Math.max(0, Math.min(MAP_W - 1, tu))];
+        cell[i] = home[Math.max(0, Math.min(MAP_H - 1, tv)) * MAP_W + Math.max(0, Math.min(MAP_W - 1, tu))] ? hexAt(u, v) + 1 : 0; // 0: the town
         // Banks: slow swells, with round heads of all sizes along their rims.
         for (let n = 0; n < 2; n++) {
           const a = u * 0.74 + (vn(u, v, 13, 520 + n) - 0.5) * 7, b = v + n * 61; vor(a, b, 8.5, 530 + n); const dome = (d: number) => Math.max(0, 1 - d * d), p = dome(VO.d1 / 7), big = VO.id; vor(a, b, 3.6, 540 + n);
@@ -244,15 +254,21 @@ class Clouds {
       if (!(y & 7)) yield;
     }
   }
-  /** The sheet as it stands: `gone` says for every region how far it has broken up, 0 to 1. */
-  sheet(gone: number[]): HTMLCanvasElement | null {
-    if (!this.done) return null; const key = gone.map((g) => Math.round(g * 48)).join(); if (this.cv && key === this.key) return this.cv; this.key = key;
-    const { size: S, k, tone, reg, order } = this, cv = (this.cv ??= Object.assign(document.createElement("canvas"), { width: S, height: S })), c = pen(cv), im = c.createImageData(S, S), px = new Uint32Array(im.data.buffer), limit = [256, ...gone.map((g) => (g >= 1 ? 256 : g <= 0 ? -1 : g * 200 + 20))], on = (x: number, y: number) => { const i = Math.min(S - 1, Math.max(0, y)) * S + Math.min(S - 1, Math.max(0, x)); return order[i] > limit[reg[i]]; }, sx = 2 * k, sy = 3 * k;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = y * S + x; if (order[i] > limit[reg[i]]) { let t = tone[i]; if (!on(x - 1, y - 1) || !on(x, y - 1)) { px[i] = RIM; continue; } if (!on(x - k, y - k)) t = Math.min(6, t + 2); else if (!on(x + k, y + k)) t = Math.max(0, t - 2); px[i] = NIGHT[t]; }
-      else if (on(x - sx, y - sy) && BAYER[(y & 3) * 4 + (x & 3)] < 9) px[i] = 0xa0230f12;
+  /** The sheet as it stands: `gone` says for a hexagon how far it has broken up, 0 to 1. Only what changed is painted anew. */
+  sheet(gone: (cell: number) => number): HTMLCanvasElement | null {
+    if (!this.done) return null; const { size: S, k, limit } = this, first = !this.cv, cv = (this.cv ??= Object.assign(document.createElement("canvas"), { width: S, height: S })), c = pen(cv), todo: number[] = [];
+    for (let h = 0; h < CELLS; h++) { const g = gone(h), l = g >= 1 ? 256 : g <= 0 ? -1 : Math.round(g * 48) * 4 + 24; if (l !== limit[h + 1]) { limit[h + 1] = l; todo.push(h); } }
+    if (first) this.patch(c, 0, 0, S, S); else for (const h of todo) { const [u, v] = hexMid(h), r = HEX + 3; this.patch(c, Math.floor((u - r) * k), Math.floor((v - r) * k), Math.ceil((u + r) * k), Math.ceil((v + r + 1) * k)); }
+    return cv;
+  }
+  private patch(c: Ctx, x0: number, y0: number, x1: number, y1: number) {
+    const { size: S, k, tone, cell, order, limit } = this; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(S, x1); y1 = Math.min(S, y1); const w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return;
+    const im = c.createImageData(w, h), px = new Uint32Array(im.data.buffer), on = (x: number, y: number) => { const i = Math.min(S - 1, Math.max(0, y)) * S + Math.min(S - 1, Math.max(0, x)); return order[i] > limit[cell[i]]; }, sx = 2 * k, sy = 3 * k;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * S + x, o = (y - y0) * w + x - x0; if (order[i] > limit[cell[i]]) { let t = tone[i]; if (!on(x - 1, y - 1) || !on(x, y - 1)) { px[o] = RIM; continue; } if (!on(x - k, y - k)) t = Math.min(6, t + 2); else if (!on(x + k, y + k)) t = Math.max(0, t - 2); px[o] = NIGHT[t]; }
+      else if (on(x - sx, y - sy) && BAYER[(y & 3) * 4 + (x & 3)] < 9) px[o] = 0xa0230f12;
     }
-    c.putImageData(im, 0, 0); return cv;
+    c.putImageData(im, x0, y0);
   }
 }
 
@@ -263,7 +279,7 @@ type Btn = { x: number; y: number; w: number; h: number; act: () => void };
 
 export class WorldMap {
   readonly small: MapPaint; readonly large: MapPaint; private mist: Clouds; private fog: Clouds; // the clouds for either size
-  private t = 0; private lift = new Map<RegionId, number>();
+  private t = 0; private hexes = new Set<number>(); private lift = new Map<number, number>(); // what is open, and how long those have been lifting that nobody has watched yet
   // the large map
   open = false; private cv: HTMLCanvasElement | null = null; private s = 2; private css = 2; private W = 0; private H = 0; private near = 0; cx = 0; cy = 0; // cx, cy: tile in the middle
   private mx = -1; private my = -1; private inside = false; private drag: { x: number; y: number; cx: number; cy: number; moved: boolean; id: number } | null = null; private touch = false; private pick: { x: number; y: number } | null = null; private btns: Btn[] = [];
@@ -271,13 +287,18 @@ export class WorldMap {
   constructor(private hub: Hub, private link: MapLink) {
     this.small = new MapPaint(hub.map, 2); this.large = new MapPaint(hub.map, 4); this.mist = new Clouds(hub.map, 2); this.fog = new Clouds(hub.map, 4);
     for (const r of WILD) { let n = 0, x = 0, y0 = 999, y1 = 0; const m = hub.map; for (let ty = 2; ty < MAP_H; ty += 4) for (let tx = 2; tx < MAP_W; tx += 4) { const t = m.tiles[idx(tx, ty)]; if (t === T.Water || regionAt(m, tx * TILE, ty * TILE).id !== r) continue; n++; x += tx; y0 = Math.min(y0, ty); y1 = Math.max(y1, ty); } this.names.set(r, { x: x / Math.max(1, n), y: y0 + (y1 - y0) * (r === "beach" ? 0.62 : 0.17) }); }
-    // On the second look a cloud that has lifted stays away.
-    for (const r of WILD) if (link.seen().includes(`cloud:${r}`)) this.lift.set(r, 9);
+    for (const f of link.seen()) if (f.startsWith("hex:")) this.hexes.add(+f.slice(4));
+    // Saves from before the hexagons: whoever stamped the passport somewhere has stood at that post.
+    for (const s of hub.spots) if (s.kind === "stamp" && WILD.includes(s.region) && link.stamps().includes(s.region)) this.hexes.add(hexAt(s.x / TILE, s.y / TILE));
   }
   /** Called every frame of the town: a few milliseconds of drawing until both maps are done. */
   warm(ms: number) { void (this.mist.warm(ms) && this.small.warm(ms) && this.fog.warm(ms) && this.large.warm(ms)); }
   get ready() { return !!this.small.canvas && this.mist.warm(0); }
   known(r: RegionId) { return !WILD.includes(r) || this.link.seen().includes(`region:${r}`); }
+  /** Has somebody stood in the hexagon round this point? The town is no secret. */
+  clear(x: number, y: number) { return this.hexes.has(hexAt(x / TILE, y / TILE)) || !WILD.includes(regionAt(this.hub.map, x, y).id); }
+  /** Every step of the town: the hexagon underfoot is discovered, and no other. */
+  walk() { const { x, y } = this.hub, h = hexAt(x / TILE, y / TILE); if (this.hexes.has(h) || !WILD.includes(regionAt(this.hub.map, x, y).id)) return; this.hexes.add(h); this.lift.set(h, 0); this.link.mark(`hex:${h}`); }
 
   // ---------------------------------------------------------------- the small one
   mini(c: Ctx, w: number, h: number, dt: number) {
@@ -287,9 +308,9 @@ export class WorldMap {
     const X = (x: number) => Math.round((x / TILE) * k) - ox, Y = (y: number) => Math.round((y / TILE) * k) - oy, on = (x: number, y: number, m = 6) => x > -m && y > -m && x < w + m && y < h + m;
     this.clouds(c, ox, oy, k, dt);
     const dot = (x: number, y: number, col: string, r = 1) => { if (!on(x, y)) return; c.fillStyle = "#120e1c"; c.fillRect(x - r, y - r, r * 2 + 2, r * 2 + 2); c.fillStyle = col; c.fillRect(x - r + 1, y - r + 1, r * 2, r * 2); };
-    for (const s of hub.spots) { const q = SPOT[s.kind]; if (q && this.known(s.region)) dot(X(s.x), Y(s.y), s.kind === "stamp" && this.link.stamps().includes(s.region) ? "#7a7698" : q[1]); }
+    for (const s of hub.spots) { const q = SPOT[s.kind]; if (q && this.clear(s.x, s.y)) dot(X(s.x), Y(s.y), s.kind === "stamp" && this.link.stamps().includes(s.region) ? "#7a7698" : q[1]); }
     for (const s of hub.stations) { if (s.id === "statue") continue; const x = X(s.x), y = Y(s.y); if (on(x, y, 9)) { const b = badge(STATION[s.id][0], STATION[s.id][1], !!s.soon); c.drawImage(b, x - 7, y - 9); } }
-    for (const p of hub.folk.people) if (this.known(regionAt(hub.map, p.x, p.y).id)) { const x = X(p.x), y = Y(p.y); if (on(x, y)) { c.fillStyle = "#120e1c"; c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = p.d.star ? GOLD : "#e8dcff"; c.fillRect(x, y, 1, 1); } }
+    for (const p of hub.folk.people) if (this.clear(p.x, p.y)) { const x = X(p.x), y = Y(p.y); if (on(x, y)) { c.fillStyle = "#120e1c"; c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = p.d.star ? GOLD : "#e8dcff"; c.fillRect(x, y, 1, 1); } }
     for (const o of hub.net?.others.values() ?? []) dot(X(o.x), Y(o.y), "#ffffff");
     if (hub.travel) this.flag(c, X(hub.travel.x), Y(hub.travel.y));
     this.arrow(c, X(hub.x), Y(hub.y));
@@ -301,8 +322,9 @@ export class WorldMap {
     const k = (this.t * 0.9) % 1; c.globalAlpha = 1 - k; c.strokeStyle = "#8affc8"; ring(c, x, y, Math.round(4 + k * 9)); c.globalAlpha = 1; c.drawImage(b, x - 6, y - 6);
   }
   private clouds(c: Ctx, ox: number, oy: number, k: number, dt: number) {
-    const gone = WILD.map((r) => { let l = this.lift.get(r) ?? 0; if (l < 9 && this.known(r) && (this.open || l > 0)) { if (!l) this.link.mark(`cloud:${r}`); l += dt; this.lift.set(r, l > LIFT ? 9 : l); } else if (this.known(r)) return 1; else return 0; return l >= 9 ? 1 : l / LIFT; }); // the large map shows how they lift, the small one is simply clear
-    if (gone.every((g) => g >= 1)) return; const s = (k > 2 ? this.fog : this.mist).sheet(gone); if (s) c.drawImage(s, -ox, -oy);
+    // The large map shows how the new ones lift, the small one is simply clear.
+    if (this.open) for (const [h, l] of this.lift) if (l + dt > LIFT) this.lift.delete(h); else this.lift.set(h, l + dt);
+    const s = (k > 2 ? this.fog : this.mist).sheet((h) => (!this.hexes.has(h) ? 0 : this.open ? (this.lift.get(h) ?? LIFT) / LIFT : 1)); if (s) c.drawImage(s, -ox, -oy);
   }
 
   // ---------------------------------------------------------------- the large one
@@ -340,8 +362,8 @@ export class WorldMap {
 
   private places(): Place[] {
     const out: Place[] = [], st = this.link.stamps(); for (const s of this.hub.stations) if (s.id !== "statue") out.push({ x: s.x, y: s.y + 26, name: s.label, line: s.hint ?? s.prompt, color: STATION[s.id][1], sign: STATION[s.id][0], dim: !!s.soon });
-    const h = this.hub.stations.filter((s) => s.id === "statue"); if (h.length) out.push({ x: h.reduce((a, s) => a + s.x, 0) / h.length, y: h.reduce((a, s) => a + s.y, 0) / h.length + 34, name: "Hall of Strays", line: "Twelve statues. Walk up to one to play as that Stray.", color: GOLD, sign: "statue" });
-    for (const s of this.hub.spots) { const q = SPOT[s.kind]; if (!q || !this.known(s.region)) continue; const got = s.kind === "stamp" && st.includes(s.region); out.push({ x: s.x, y: s.y + 14, name: s.name, line: s.kind === "stamp" ? (got ? "You have this stamp in your passport." : "Your passport still misses this one.") : s.hint, color: q[1], sign: q[0], dim: s.kind === "stamp" && !got }); }
+    const h = this.hub.stations.filter((s) => s.id === "statue"); if (h.length) out.push({ x: h.reduce((a, s) => a + s.x, 0) / h.length, y: h.reduce((a, s) => a + s.y, 0) / h.length + 34, name: "Hall of Wakers", line: "Twelve statues. Walk up to one to play as that Waker.", color: GOLD, sign: "statue" });
+    for (const s of this.hub.spots) { const q = SPOT[s.kind]; if (!q || !this.clear(s.x, s.y)) continue; const got = s.kind === "stamp" && st.includes(s.region); out.push({ x: s.x, y: s.y + 14, name: s.name, line: s.kind === "stamp" ? (got ? "You have this stamp in your passport." : "Your passport still misses this one.") : s.hint, color: q[1], sign: q[0], dim: s.kind === "stamp" && !got }); }
     return out;
   }
   private place(x: number, y: number): Place | null { let b: Place | null = null, d = this.touch ? 15 : 9; for (const p of this.places()) { const u = (p.x / TILE) * this.k - this.ox, v = (p.y / TILE) * this.k - this.oy - 6, n = Math.hypot(u - x, v - y); if (n < d) { d = n; b = p; } } return b; }
@@ -360,7 +382,7 @@ export class WorldMap {
     this.way(c, aim, dt, X, Y);
     const all = this.places(), hp = hover && !this.touch ? this.place(this.mx, this.my) : this.pick ? all.find((p) => p.x === this.pick!.x && p.y === this.pick!.y) ?? null : null;
     for (const p of all) { const x = X(p.x), y = Y(p.y) - 6; if (x < -9 || y < -9 || x > W + 9 || y > H + 9) continue; const sel = hp && hp.x === p.x && hp.y === p.y, b = badge(p.sign, p.color, p.dim); c.drawImage(b, x - 7, y - 8 - (sel ? 2 : 0)); if (sel) { c.strokeStyle = "#ffffff"; ring(c, x, y - 3, 9); } }
-    for (const p of this.hub.folk.people) if (this.hub.folk.has(`met:${p.d.id}`) && this.known(regionAt(this.hub.map, p.x, p.y).id)) { const x = X(p.x), y = Y(p.y); c.fillStyle = "#120e1c"; c.fillRect(x - 2, y - 2, 4, 4); c.fillStyle = p.d.star ? GOLD : "#f0e4ff"; c.fillRect(x - 1, y - 1, 2, 2); }
+    for (const p of this.hub.folk.people) if (this.hub.folk.has(`met:${p.d.id}`) && this.clear(p.x, p.y)) { const x = X(p.x), y = Y(p.y); c.fillStyle = "#120e1c"; c.fillRect(x - 2, y - 2, 4, 4); c.fillStyle = p.d.star ? GOLD : "#f0e4ff"; c.fillRect(x - 1, y - 1, 2, 2); }
     for (const o of this.hub.net?.others.values() ?? []) { const x = X(o.x), y = Y(o.y); c.fillStyle = "#120e1c"; c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = "#ffffff"; c.fillRect(x - 1, y - 1, 3, 3); }
     this.clouds(c, ox, oy, k, dt);
     for (const r of WILD) { const n = this.names.get(r)!, ok = this.known(r), t = ok ? bigText(REGIONS[r].name.toUpperCase(), 2, REGIONS[r].color) : bigText("? ? ?", 2, "#8a88c0"), x = Math.max(4, Math.min(S - t.width - 4, Math.round(n.x * k) - (t.width >> 1))) - ox, y = Math.max(26, Math.round(n.y * k)) - oy; c.drawImage(t, x, y); if (ok) { const e = emblem(r); c.drawImage(e, x + (t.width >> 1) - 11, y - 21); } }
@@ -382,7 +404,7 @@ export class WorldMap {
     btn(W - m - B, m, "cross", () => this.link.close()); btn(W - m - B, m + B + 5, "plus", () => this.zoom(1, W / 2, H / 2), !!this.near); btn(W - m - B, m + B * 2 + 10, "minus", () => this.zoom(-1, W / 2, H / 2), !this.near);
     // The card: where the hand is, what is there, and what a click does.
     let name = "", line = "", col = "#ffffff", act = ""; const reg = aim ? regionAt(this.hub.map, aim.x, aim.y) : null, verb = this.pad ? "A" : this.touch ? "" : "CLICK";
-    if (this.no > 0) { name = "No way there"; line = "Neither on foot nor on wheels. Pick a place on dry ground."; col = "#ff8a7a"; } else if (hp) { name = hp.name; line = hp.line; col = hp.color; act = "RIDE THERE"; } else if (reg && !this.known(reg.id)) { name = "Somewhere else"; line = "Nobody has drawn this yet. Go and look."; col = "#a8a6e0"; act = "RIDE THERE"; } else if (reg) { name = reg.name; const story = Object.values(TALE).find((q) => q!.region === reg.id); line = story && this.hub.folk.has(`tale:${reg.id}`) ? story.note : reg.line; col = reg.color; act = "RIDE THERE"; } else { name = "Where to?"; line = this.touch ? "Tap a place. Two fingers zoom, one finger moves the map." : "Point at a place. The wheel zooms, dragging moves the map."; col = "#ffe0a0"; }
+    if (this.no > 0) { name = "No way there"; line = "Neither on foot nor on wheels. Pick a place on dry ground."; col = "#ff8a7a"; } else if (hp) { name = hp.name; line = hp.line; col = hp.color; act = "RIDE THERE"; } else if (reg && aim && !this.clear(aim.x, aim.y)) { name = this.known(reg.id) ? reg.name : "Somewhere else"; line = "Nobody has drawn this yet. Go and look."; col = "#a8a6e0"; act = "RIDE THERE"; } else if (reg) { name = reg.name; const story = Object.values(TALE).find((q) => q!.region === reg.id); line = story && this.hub.folk.has(`tale:${reg.id}`) ? story.note : reg.line; col = reg.color; act = "RIDE THERE"; } else { name = "Where to?"; line = this.touch ? "Tap a place. Two fingers zoom, one finger moves the map." : "Point at a place. The wheel zooms, dragging moves the map."; col = "#ffe0a0"; }
     const cw = Math.min(W - 16, fine ? 236 : 360), wrap = Math.floor((cw - 20) / (4 * ts)), ls: string[] = []; let cur = ""; for (const w of line.toUpperCase().split(" ")) { if ((cur + " " + w).trim().length > wrap) { ls.push(cur); cur = w; } else cur = (cur + " " + w).trim(); } ls.push(cur);
     const bh = act ? (this.touch ? 36 : 15) : 0, ch = 22 + ls.length * 7 * ts + 5 + bh, cx = Math.round((W - cw) / 2), cy = H - ch - (fine ? 12 : 16); this.panel(c, cx, cy, cw, ch); c.fillStyle = col; c.fillRect(cx + 5, cy + 5, 2, ch - 10); const big = bigText(name.toUpperCase(), 2, col); c.drawImage(big, cx + 9, cy + 4); ls.forEach((l, i) => ctxText(c, l, cx + 12, cy + 22 + i * 7 * ts, "#d8d4f0", ts));
     if (act && this.touch) { const w = 180, x = Math.round((W - w) / 2), y = cy + ch - 34; c.fillStyle = "#120e1c"; c.fillRect(x - 1, y - 1, w + 2, 30); c.fillStyle = "#e8a83a"; c.fillRect(x, y, w, 28); c.fillStyle = "#ffe08a"; c.fillRect(x, y, w, 2); c.fillStyle = "#a86a1e"; c.fillRect(x, y + 26, w, 2); ctxText(c, act, x + 50, y + 9, "#241c30", 2); this.btns.unshift({ x: x - 4, y: y - 8, w: w + 8, h: 42, act: () => this.pick && this.go(this.pick) }); }

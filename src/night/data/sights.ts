@@ -10,4 +10,4 @@ export const SIGHTS: Record<MarkKind, { district: number; tale: string; how: str
   crane: { district: 4, tale: "Its driver went home in 1998 and left the key in. It has been working the night shift alone since.", how: "Stand at the lever. It picks the target.", sky: ["#2a1a2c", "#c8702a"] },
 };
 export const sightPlace = (k: MarkKind) => { const s = DISTRICT_NAMES[SIGHTS[k].district].toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()); return s; };
-export const BELL_TALE = "They say there is a bell that strikes thirteen. Nobody has found the tower.";
+export const BELL_TALE = "They say these five were once the hammers of a bell that strikes thirteen. Nobody has found the tower.";

@@ -13,24 +13,24 @@ const COLOR_LABEL: Record<Paint, string> = { fur: "Fur", skin: "Skin", top: "Top
 const swatches = (k: Paint) => (k === "skin" ? SKINS : COLOURS[k]);
 /** The wardrobe: what is on each rail, and which colours belong to it. */
 const RAILS: { id: string; name: string; slots: AnySlot[]; colors: Paint[] }[] = [
-  { id: "stray", name: "Stray", slots: ["hair", "eyes", "brows", "mouth", "face", "build"], colors: ["fur", "skin", "hair", "eyes"] },
+  { id: "stray", name: "Body", slots: ["hair", "eyes", "brows", "mouth", "face", "build"], colors: ["fur", "skin", "hair", "eyes"] },
   { id: "outfit", name: "Outfit", slots: ["top", "pants", "shoes", "neck", "hands", "stance"], colors: ["top", "pants", "shoes", "accent"] },
   { id: "extras", name: "Extras", slots: ["headwear", "back", "held"], colors: ["accent", "top"] },
   { id: "ready", name: "Ready to go", slots: [], colors: [] },
 ];
 /** Which part of the figure shows an option best: x, y, width, height in its picture, the view, and how much larger it is shown. */
 const LENS: Record<AnySlot, [number, number, number, number, View, number]> = {
-  hair: [22, 9, 40, 36, "front", 2], eyes: [30, 23, 26, 24, "front", 3], brows: [30, 23, 26, 24, "front", 3], mouth: [30, 25, 26, 24, "front", 3], face: [30, 22, 26, 24, "front", 3], headwear: [22, 4, 40, 36, "front", 2], neck: [22, 24, 40, 36, "front", 2],
-  top: [22, 35, 40, 36, "front", 2], pants: [22, 40, 40, 36, "front", 2], shoes: [22, 42, 40, 36, "front", 2], hands: [22, 28, 40, 36, "front", 2], back: [22, 26, 40, 36, "back", 2], held: [22, 24, 40, 36, "front", 2], build: [2, 4, 80, 72, "front", 1], stance: [2, 4, 80, 72, "front", 1],
+  hair: [22, 18, 40, 36, "front", 2], eyes: [29, 30, 26, 24, "front", 3], brows: [29, 28, 26, 24, "front", 3], mouth: [29, 32, 26, 24, "front", 3], face: [29, 30, 26, 24, "front", 3], headwear: [22, 13, 40, 36, "front", 2], neck: [22, 34, 40, 36, "front", 2],
+  top: [22, 45, 40, 36, "front", 2], pants: [22, 50, 40, 36, "front", 2], shoes: [22, 52, 40, 36, "front", 2], hands: [22, 42, 40, 36, "front", 2], back: [22, 36, 40, 36, "back", 2], held: [22, 38, 40, 36, "front", 2], build: [2, 14, 80, 72, "front", 1], stance: [2, 14, 80, 72, "front", 1],
 };
-const KIND: [number, number, number, number] = [24, 14, 36, 28], FULL: [number, number, number, number] = [15, 3, 52, 74];
+const KIND: [number, number, number, number] = [23, 16, 38, 33], FULL: [number, number, number, number] = [15, 11, 52, 74];
 /** Beside fur and skin only the colour of what one is choosing right now. */
 const tints = (r: string, s: AnySlot, all: Paint[]) => (r !== "stray" ? all : all.filter((c) => c === "fur" || c === "skin" || c === (s === "eyes" ? "eyes" : "hair"))); // (a natural crop has the colour of the fur)
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const VIEWS: View[] = ["front", "side", "back"];
 
 // The stage (owner 21.11.: "der Bildschirm ist kack"): the Stray stands in a spotlight in a rainy back alley, a
-// neon STRAY sign buzzing on the brick wall behind, its reflection shivering in the puddle at its feet. Painted at
+// neon AWAKE sign buzzing on the brick wall behind, its reflection shivering in the puddle at its feet. Painted at
 // a low resolution and scaled up with hard pixels, like the game.
 const SW = 104, SH = 116, FEET = 94;
 // The part of the stage on show: cropped close so the Stray reads big.
@@ -56,14 +56,14 @@ function paintWall() {
   p.rect(74, 44, 18, 38, "#1a1622"); p.rect(75, 45, 16, 37, "#2e2638"); for (let y = 48; y < 80; y += 6) p.rect(77, y, 12, 1, "#3a3048"); p.set(88, 64, "#d8c27a");
   p.rect(16, 46, 13, 17, "#c8b898"); p.rect(17, 47, 11, 7, "#c84a4a"); p.rect(18, 56, 9, 1, "#3a3a3a"); p.rect(18, 58, 6, 1, "#3a3a3a"); p.set(28, 62, "#2a2230"); p.set(16, 62, "#2a2230");
   // The neon sign's tubes, dark: lit per frame.
-  p.rect(28, 15, 48, 15, "#120e1a"); p.rect(29, 16, 46, 13, "#1c1626");
+  p.rect(28, 26, 48, 15, "#120e1a"); p.rect(29, 27, 46, 13, "#1c1626");
   return (wall = p.canvas());
 }
 let sign: HTMLCanvasElement | null = null;
 function neonSign() {
   if (sign) return sign;
-  const w = textWidth("STRAY", 2) + 4, p = new Pix(w, 14);
-  text(p, "STRAY", 2, 2, "#ff7ae0", 2);
+  const w = textWidth("AWAKE", 2) + 4, p = new Pix(w, 14);
+  text(p, "AWAKE", 2, 2, "#ff7ae0", 2);
   return (sign = p.canvas());
 }
 type Drop = { x: number; y: number; v: number };
@@ -74,9 +74,9 @@ function drawStage(g: CanvasRenderingContext2D, img: HTMLCanvasElement, t: numbe
   // Neon sign: buzzing, with a stutter every few seconds.
   const flick = Math.sin(t * 2.1) > 0.97 || (Math.sin(t * 13) > 0.6 && Math.sin(t * 0.7) > 0.9) ? 0.25 : 1;
   g.globalCompositeOperation = "lighter";
-  const glow = g.createRadialGradient(52, 22, 2, 52, 22, 46); glow.addColorStop(0, `rgba(255,80,210,${0.55 * flick})`); glow.addColorStop(1, "rgba(255,80,210,0)");
-  g.fillStyle = glow; g.fillRect(0, 0, SW, 70);
-  g.globalAlpha = flick; g.drawImage(neonSign(), 52 - neonSign().width / 2, 16); g.globalAlpha = 1;
+  const glow = g.createRadialGradient(52, 33, 2, 52, 33, 46); glow.addColorStop(0, `rgba(255,80,210,${0.55 * flick})`); glow.addColorStop(1, "rgba(255,80,210,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, SW, 81);
+  g.globalAlpha = flick; g.drawImage(neonSign(), 52 - neonSign().width / 2, 27); g.globalAlpha = 1;
   // The spotlight from above: a cone of warm light and the pool it makes on the ground.
   const cone = g.createLinearGradient(0, 0, 0, FEET + 6); cone.addColorStop(0, "rgba(255,230,170,0.05)"); cone.addColorStop(1, "rgba(255,230,170,0.26)");
   g.fillStyle = cone; g.beginPath(); g.moveTo(44, 0); g.lineTo(60, 0); g.lineTo(80, FEET + 6); g.lineTo(24, FEET + 6); g.closePath(); g.fill();
@@ -118,7 +118,7 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
   const thumb = (i: number, cls = "") => `<canvas width="1" height="1" data-pic="${i}"${cls ? ` class="${cls}"` : ""}></canvas>`;
   root.innerHTML = `<div class="creator">
     <header class="cr-head">
-      <div><div class="eyebrow">${opts.first ? "WELCOME TO THE UNDERCITY · CREATE YOUR STRAY" : "MIRROR · EDIT YOUR STRAY"}</div>
+      <div><div class="eyebrow">${opts.first ? "WELCOME TO LOWBELL · WHO JUST WOKE UP?" : "MIRROR · CHANGE YOUR LOOK"}</div>
       <h2>${opts.first ? "Who are you tonight?" : "New look."}</h2></div>
       <label class="cr-name"><span>STREET NAME</span><input id="cr-name" maxlength="18" value="${esc(opts.name)}" autocomplete="off" placeholder="Type a name…"/></label>
     </header>
@@ -139,8 +139,8 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
         <div id="cr-colors" class="cr-colors"></div>
       </section>
     </div>
-    <div class="modal-actions"><button class="btn primary cr-go" id="cr-save">${opts.first ? "Enter the Undercity →" : "Save look"}</button>${opts.first ? "" : `<button class="btn" id="cr-cancel">Cancel</button>`}</div>
-    <p class="fine">Your look is yours: any kind, colours and outfit. In Night Shift your class adds its own silhouette, weapon and effects on top. Saved on this device only.</p>
+    <div class="modal-actions"><button class="btn primary cr-go" id="cr-save">${opts.first ? "Step into Lowbell →" : "Save look"}</button>${opts.first ? "" : `<button class="btn" id="cr-cancel">Cancel</button>`}</div>
+    <p class="fine">Your look is yours: any kind, colours and outfit. Up in the city your class adds its own silhouette, weapon and effects on top. Saved on this device only.</p>
   </div>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
   // Little pictures of what one can pick, always on the Stray as it looks right now. They are painted a few per frame.

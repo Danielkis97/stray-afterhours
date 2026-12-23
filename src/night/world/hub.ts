@@ -20,7 +20,7 @@ export const HUB_X0 = 68, HUB_Y0 = 84, HUB_W = 120, HUB_H = 88;
 const X0 = HUB_X0, Y0 = HUB_Y0;
 
 export const QUARTERS: Quarter[] = [
-  { name: "HALL OF STRAYS", x: 0, y: 0, w: 120, h: 24, color: "#ffd25c" },
+  { name: "HALL OF WAKERS", x: 0, y: 0, w: 120, h: 24, color: "#ffd25c" },
   { name: "NIGHT PLAZA", x: 40, y: 24, w: 40, h: 37, color: "#c39bff" },
   { name: "LANTERN MARKET", x: 0, y: 24, w: 40, h: 37, color: "#ff9a4a" },
   { name: "WORKSHOP ROW", x: 80, y: 24, w: 40, h: 37, color: "#5af0ff" },
@@ -76,7 +76,7 @@ function town(L: Land) {
   lane(4.6, T.Sidewalk, [80, 79], [80, 88]); lane(3.4, T.Sidewalk, [8, 74], [5, 81], [4, 88]); lane(3.4, T.Sidewalk, [112, 74], [115, 80], [117, 87]);
 
   // ---- houses
-  const signs = ["HALL OF STRAYS", "", "STATUES", "", "", "LEGENDS", "", ""]; let q = 0;
+  const signs = ["HALL OF WAKERS", "", "STATUES", "", "", "LEGENDS", "", ""]; let q = 0;
   for (const x of [15, 24, 34, 44]) house(x, -2, x === 15 ? 9 : 10, x < 24 ? 7 : 8, 4, D.Neon, signs[q++] || undefined); for (const x of [66, 76, 86, 96]) house(x, -2, 10, 8, 4, D.Neon, signs[q++] || undefined);
   for (const [x, w, sign] of [[0, 6, "BANK"], [6, 6, "MARKET"], [12, 7, "NOODLES"]] as [number, number, string][]) house(x, 20, w, 8, 4, D.Market, sign);
   house(23, 22, 9, 6, 4, D.Market, "TEA"); house(32, 22, 8, 6, 4, D.Market, "BAKERY"); house(40, 23, 10, 5, 4, D.Neon, "CAFE"); house(71, 23, 9, 5, 4, D.Neon, "RECORDS"); house(80, 22, 9, 6, 4, D.TrainYard, "TOOLS");
@@ -86,7 +86,7 @@ function town(L: Land) {
   house(9, 78, 12, 10, 4, D.Spillway, "ICE"); house(23, 78, 12, 10, 4, D.Spillway); house(37, 78, 12, 10, 4, D.Spillway, "BOATS"); house(108, 77, 5, 11, 4, D.Spillway);
 
   const stations: Station[] = [
-    { id: "portal", x: px(60), y: py(33), label: "Night Shift", prompt: "Enter Night Shift", hint: "The way up into the city. A night there is a run: fight, find gear, get out alive." },
+    { id: "portal", x: px(60), y: py(33), label: "The Way Up", prompt: "Go up into the city", hint: "At the thirteenth stroke the city is ours. A night there is a run: fight, find gear, get out alive." },
     { id: "merchant", x: px(18), y: py(38), label: "Merchant", prompt: "Browse today's gear", hint: "Sells five pieces of gear, new ones every midnight." },
     { id: "locker", x: px(10), y: py(52), label: "Bank", prompt: "Open your locker", hint: "Everything you brought home lies here. Put it on before you go up." },
     { id: "board", x: px(90), y: py(38), label: "Contracts", prompt: "Read the contract board", hint: "Three jobs a day. Do them on your next run and collect the pay here." },
@@ -97,7 +97,7 @@ function town(L: Land) {
     { id: "arena", x: px(97), y: py(84), label: "Sealed Gate", prompt: "Sealed. The chains are still warm.", hint: "This gate stays shut for now. Whoever locked it left in a hurry.", soon: true },
   ];
   // Twelve statues in two rows along the avenue.
-  SPECIES_IDS.forEach((sp, i) => stations.push({ id: "statue", species: sp, x: px(31 + (i % 6) * 11), y: py(i < 6 ? 12 : 20), label: sp, prompt: "Play as this Stray" }));
+  SPECIES_IDS.forEach((sp, i) => stations.push({ id: "statue", species: sp, x: px(31 + (i % 6) * 11), y: py(i < 6 ? 12 : 20), label: sp, prompt: "Play as this Waker" }));
   for (const st of stations) L.props.push({
     kind: (st.id === "depths" || st.id === "arena" ? "gate" : st.id) as Prop["kind"], x: st.x, y: st.y, r: 0,
     w: st.id === "portal" ? 132 : st.id === "statue" ? 22 : st.id === "depths" || st.id === "arena" ? 96 : st.id === "shelter" ? 88 : 24, h: st.id === "portal" ? 14 : st.id === "shelter" ? 16 : 10,

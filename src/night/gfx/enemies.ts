@@ -427,9 +427,15 @@ const SPECS: Partial<Record<EnemyKind, Spec>> = {
 /** The portrait of an enemy, without the room its sprite keeps for effects. */
 export const foeFace = (kind: EnemyKind) => { const s = foeSprite(kind); return s.face ?? s.frames[0]; };
 export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
-  const key = `${kind}:${elite}:${v}`;
-  const hit = cache.get(key);
+  const hit = cache.get(`${kind}:${elite}:${v}`);
   if (hit) return hit;
+  const it = paintFoe(kind, elite, v); let r = it.next(); while (!r.done) r = it.next();
+  return r.value;
+}
+/** The same in slices, one picture each, for a boss that comes later (gfx/warm). */
+export function* foeSlices(kind: EnemyKind, v = 0): Generator<void, void, void> { if (!cache.has(`${kind}:false:${v}`)) yield* paintFoe(kind, false, v); }
+function* paintFoe(kind: EnemyKind, elite: boolean, v: number): Generator<void, FoeSprite, void> {
+  const key = `${kind}:${elite}:${v}`;
   const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite) ?? structure(kind, elite);
   if (rigged) { cache.set(key, rigged); return rigged; }
   const spec = SPECS[kind] ?? SPECS.rat!;
@@ -449,8 +455,8 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
     p.outline(elite ? "#5a1020" : INK);
     return p;
   };
-  const frames = Array.from({ length: spec.frames }, (_, f) => make(f, false).canvas());
-  const tell = make(0, true).canvas();
+  const frames: HTMLCanvasElement[] = []; for (let f = 0; f < spec.frames; f++) { frames.push(make(f, false).canvas()); yield; }
+  const tell = make(0, true).canvas(); yield;
   const fl = make(0, false);
   fl.silhouette("#fff6ea");
   const s = { frames, tell, flash: fl.canvas(), w: spec.w + pad * 2, h: spec.h + pad * 2 + 8, ax: (spec.w + pad * 2) / 2, ay: spec.h + pad + 8 - 1 };

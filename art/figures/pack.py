@@ -2,9 +2,10 @@
 import glob, json, os, sys, importlib.util
 import numpy as np
 from PIL import Image
+from clarify import clarify, NEED
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, 'cache')
 sp = importlib.util.spec_from_file_location('streetpack', os.path.join(HERE, '..', 'street', 'pack.py')); sp_ = importlib.util.module_from_spec(sp); sp.loader.exec_module(sp_); S = sp_
-TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), ratking=dict(colors=56, sharp=.5, sat=1.15, gain=1.7), **{k: dict(colors=28, sharp=.4, sat=1.2, gain=1.45) for k in ('gran', 'fingers', 'pip', 'thimble', 'echo')}, duchess=dict(colors=20, sharp=.35, gain=1.05))
+TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), ratking=dict(colors=56, sharp=.5, sat=1.15, gain=1.7), mothmother=dict(colors=64, sharp=.3, sat=1.18, gain=1.35), scrapjaw=dict(colors=56, sharp=.3, sat=1.12, gain=1.25), landlord=dict(colors=56, sharp=.3, sat=1.2, gain=1.3), silverback=dict(colors=56, sharp=.3, sat=1.2, gain=1.5), **{k: dict(colors=28, sharp=.4, sat=1.2, gain=1.45) for k in ('gran', 'fingers', 'pip', 'thimble', 'echo')}, duchess=dict(colors=20, sharp=.35, gain=1.05))
 BOSS = dict(colors=56, sharp=.5, sat=1.15, gain=1.45)
 K = {'o': '14101c', 'W': 'ffffff'}
 STAMPS = dict(eye=(["oooo", "oIIW", ".ooo"], {'I': 'ffd23a'}), lit=(["oooo", "oIIW", ".oIo"], {'I': 'ff5a3a'}))
@@ -43,7 +44,7 @@ if __name__ == '__main__':
         if any(k < 0 for k, _, _ in fr): continue    # bosses are not in the game yet
         fr.sort(key=lambda t: t[0]); al = np.max([s[..., 3] for _, _, s in fr], 0); ys, xs = np.where(al.any(1))[0], np.where(al.any(0))[0]; y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
         if x0 == 0 or y0 == 0 or x1 == al.shape[1] or y1 == al.shape[0]: print('CUT OFF', n, x0, y0, x1, y1, al.shape)
-        items.append((n, np.concatenate([s[y0:y1, x0:x1] for _, _, s in fr], 1), int(x1 - x0), int(y1 - y0), int(fr[0][1]['ax'] - x0), int(fr[0][1]['ay'] - y0), len(fr)))
+        items.append((n, clarify(np.concatenate([s[y0:y1, x0:x1] for _, _, s in fr], 1), NEED.get(n, .7)), int(x1 - x0), int(y1 - y0), int(fr[0][1]['ax'] - x0), int(fr[0][1]['ay'] - y0), len(fr)))
     W = max(i[1].shape[1] for i in items); H = sum(i[1].shape[0] for i in items); A = np.zeros((H, W, 4), np.uint8); y = 0; box = {}
     for n, s, w, h, ax, ay, c in items: A[y:y + h, :s.shape[1]] = s; box[n] = [y, w, h, ax, ay, c]; y += h
     S.png(os.path.join(OUT, 'figures.png'), A); json.dump(box, open(os.path.join(OUT, 'figures.json'), 'w'), separators=(',', ':')); print('FIGURES', W, H, len(items))

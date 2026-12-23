@@ -26,7 +26,7 @@ const instances = []; // [{ id, players: Map<id, Player> }]
 
 function cleanName(v) {
   const s = String(v ?? "").replace(/[^A-Za-z0-9 _.-]/g, "").trim().slice(0, 16);
-  return s || "Stray";
+  return s || "Waker";
 }
 function cleanChat(v) {
   // Control characters, zero-width marks and direction overrides are dropped (code points, so this file stays ASCII).

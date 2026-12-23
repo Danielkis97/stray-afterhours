@@ -5,7 +5,7 @@ import { District, MAP_H, MAP_W, TILE, idx, type CityMap } from "./map";
 export type RegionId = "hall" | "plaza" | "market" | "workshop" | "canal" | "frost" | "springs" | "graves" | "woods" | "heights" | "meadow" | "beach" | "marsh";
 export type Region = { id: RegionId; name: string; line: string; color: string };
 export const REGIONS: Record<RegionId, Region> = {
-  hall: { id: "hall", name: "Hall of Strays", line: "Twelve legends, and one empty plinth.", color: "#ffd25c" },
+  hall: { id: "hall", name: "Hall of Wakers", line: "Twelve legends, and one empty plinth.", color: "#ffd25c" },
   plaza: { id: "plaza", name: "Night Plaza", line: "All ways out of the night begin here.", color: "#c39bff" },
   market: { id: "market", name: "Lantern Market", line: "Fresh at midnight, gone by one.", color: "#ff9a4a" },
   workshop: { id: "workshop", name: "Workshop Row", line: "If it rattles, it still works.", color: "#5af0ff" },
