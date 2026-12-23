@@ -4,18 +4,20 @@ export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" 
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
   | "pew" | "hack" | "clink" | "splat" | "glug" | "snore" | "thunk" | "quack" | "puff" | "scribble" | "spray" | "boing" | "buzz" | "scratch" | "tock" | "squirt" | "moo" | "warble" | "hum" | "rattle" | "squeak" | "slip" | "thud" | "jingle" | "achoo" | "hatch" | "dun" | "rumble" | "smash" | "ole" | "inhale" | "train" | "kettle" | "whistle" | "gong"
+  // What a hit says about itself: its element, a critical one, a heavy body.
+  | "hitfire" | "hitfrost" | "hitvolt" | "hittoxic" | "crit" | "heavy"
   // The skateboard (game/skate); its wheels are the loop in roll().
   | "sk_out" | "sk_in" | "sk_push" | "sk_pop" | "sk_flip" | "sk_land" | "sk_grind" | "sk_skid" | "sk_bump" | "sk_bail" | "sk_line" | "sk_best"
   // The things one can use in the open world (game/spots). lamp, note and echo carry a number: which one.
   | "hint" | "stamp" | "page" | "found" | "sit" | "splash" | "petals" | "toll" | "answer" | "owl" | "lens" | "star" | "feat" | "crackle" | "snow" | "thump" | "cork" | "sip" | "beacon" | "horn" | "brew" | "ghost" | `lamp:${number}` | `note:${number}` | `echo:${number}`
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
   | `s:${string}`;
-const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
+const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, hitfire: 0.045, hitfrost: 0.045, hitvolt: 0.045, hittoxic: 0.045, crit: 0.12, heavy: 0.1, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
   pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12, gong: 0.3 };
 
 // Small cues that fire by the dozen in a big fight; past the budget they are dropped so the mix stays clean.
-const CHATTER = new Set<Cue>(["hit", "kill", "gem", "shot", "shield", "crack", "pop", "blade", "gun", "zap", "coin"]);
+const CHATTER = new Set<Cue>(["hit", "hitfire", "hitfrost", "hitvolt", "hittoxic", "crit", "heavy", "kill", "gem", "shot", "shield", "crack", "pop", "blade", "gun", "zap", "coin"]);
 // Big moments duck the music for a beat so they read.
 const DUCK = new Set<Cue>(["hurt", "boss", "level", "roar", "end", "chest", "break"]);
 
@@ -159,6 +161,12 @@ export class Sound {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;
       case "throw": this.hiss(0.12, 0.04, 900); this.tone(300, 520, 0.08, 0.012); break;
       case "hit": this.tone(160 * r, 50, 0.07, 0.035); this.hiss(0.05, 0.05, 1600); break;
+      case "hitfire": this.tone(140 * r, 48, 0.07, 0.032); this.hiss(0.03, 0.045, 900); this.hiss(0.04, 0.03, 2400, 0.035); break; // a crackle
+      case "hitfrost": this.tone(165 * r, 60, 0.06, 0.028); this.tone(2100 * r, 1500, 0.05, 0.014, "sine", 0.01); this.hiss(0.03, 0.03, 5200); break; // a tick of ice
+      case "hitvolt": this.tone(150 * r, 55, 0.06, 0.03); this.tone(980 * r, 190, 0.035, 0.014, "square"); break; // a snap
+      case "hittoxic": this.tone(130 * r, 210, 0.07, 0.03, "sine"); this.hiss(0.06, 0.04, 620); break; // something wet
+      case "crit": this.tone(1240 * r, 860, 0.07, 0.032, "square"); this.tone(1860 * r, 1700, 0.12, 0.022, "sine", 0.012); this.hiss(0.025, 0.07, 4600); break; // metal, short and bright, over the thud
+      case "heavy": this.tone(92 * r, 38, 0.13, 0.06, "sine"); this.hiss(0.05, 0.035, 420); break; // more body behind it
       case "kill": this.tone(420 * r, 90, 0.09, 0.03, "square"); this.hiss(0.08, 0.05, 1200); break;
       case "dash": this.hiss(0.16, 0.08, 2000); this.tone(260, 780, 0.12, 0.02); break;
       case "tick": this.tone(1500, 1250, 0.025, 0.008, "square"); break;

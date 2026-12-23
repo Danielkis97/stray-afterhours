@@ -1436,7 +1436,9 @@ export class RunView {
     for (let i = 0; i < 3; i++) put(run.px + (i - 1) * 16, run.py - 6 - Math.round(Math.abs(Math.sin(this.t * 6 + i)) * 4), blaze(Math.floor(this.t * 14 + i * 2), "hell"), 2, 0.85);
     for (let i = 0; i < 10; i++) {
       const a = this.t * 2.6 + (i / 10) * Math.PI * 2;
-      put(run.px + Math.cos(a) * 24, run.py + Math.sin(a) * 10 - Math.round(Math.abs(Math.sin(this.t * 9 + i)) * 3), blaze(Math.floor(this.t * 14 + i * 1.3), "hell"), 1);
+      // Behind and beside the body the fire stands tall; in front it only licks round the feet, so the hero wears it like a crown.
+      const front = Math.sin(a) > 0.1 && Math.abs(Math.cos(a)) < 0.75;
+      put(run.px + Math.cos(a) * 24, run.py + Math.sin(a) * 10 - Math.round(Math.abs(Math.sin(this.t * 9 + i)) * (front ? 1 : 3)), front ? flame(Math.floor(this.t * 13 + i * 1.3), "hell") : blaze(Math.floor(this.t * 14 + i * 1.3), "hell"), 1);
     }
     for (let i = 0; i < 16; i++) {
       const a = -this.t * 1.8 + (i / 16) * Math.PI * 2;
@@ -1756,8 +1758,8 @@ export class RunView {
   private playerOnTop(dt: number) {
     const { run, r } = this, img = this.pImg;
     if (!img || !this.showPlayer || run.phase === "dead") { this.seen = 0; return; }
-    let n = 0;
-    for (const e of run.enemies) { if (e.def.structure || e.spawn > 0) continue; const dx = Math.abs(e.x - run.px), dy = e.y - run.py, w = 14 + e.r; if (dy > -3 && dy < 30 + e.r && dx < w && ++n >= 2) break; }
+    let n = run.skill("burningman") ? 2 : 0; // its own fire hides it as well as any crowd
+    if (n < 2) for (const e of run.enemies) { if (e.def.structure || e.spawn > 0) continue; const dx = Math.abs(e.x - run.px), dy = e.y - run.py, w = 14 + e.r; if (dy > -3 && dy < 30 + e.r && dx < w && ++n >= 2) break; }
     if (n < 2) for (const p of run.particles) if ((p.kind === "boom" || p.kind === "fx") && p.size >= 14 && p.text !== "dust" && Math.hypot(p.x - run.px, p.y - (run.py - 16)) < p.size + 8 && ++n >= 2) break;
     this.seen = Math.max(0, Math.min(1, this.seen + (n >= 2 ? dt * 7 : -dt * 3)));
     if (this.seen <= 0) return;

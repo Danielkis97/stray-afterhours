@@ -738,7 +738,8 @@ export class Run {
     if (opts.stun && !e.def.structure) e.stun = Math.max(e.stun, e.def.boss ? opts.stun * 0.3 : opts.stun);
     // Cash: now and then a hit makes the enemy stop to count the money, and a cash kill can shake loose a cap.
     if (el === "cash" && !e.def.boss && !e.def.structure && this.rng.chance(0.06)) { e.stun = Math.max(e.stun, 0.4); if (this.particles.length < 800) this.particles.push({ x: e.x, y: e.y - e.r * 2 - 4, vx: 0, vy: -26, life: 0.6, max: 0.6, color: "#ffd23a", size: 1, kind: "text", text: "$$", big: false }); }
-    this.sound?.play("hit");
+    this.sound?.play(el === "fire" ? "hitfire" : el === "frost" ? "hitfrost" : el === "volt" ? "hitvolt" : el === "toxic" ? "hittoxic" : "hit");
+    if (crit) this.sound?.play("crit"); else if (e.elite || e.def.boss) this.sound?.play("heavy");
     if (e.hp <= 0) {
       const excess = -e.hp;
       this.kill(e);

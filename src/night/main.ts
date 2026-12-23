@@ -1734,7 +1734,9 @@ const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pe
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
-  const def = ENEMIES[k as keyof typeof ENEMIES];
+  const def = ENEMIES[k as keyof typeof ENEMIES], foe = k === "rival" ? r.rivals.foe : null;
+  // One of your own kind has a face and a name, and says what it does before it does it.
+  if (foe) return `<div class="caught wise"><img class="px" src="${rivalPicture(foe.id, "strike", foe.angry)}" alt=""/><div><small>CAUGHT BY</small><b>${r.tower ? "Yourself" : esc(CLASSES[foe.id].title)}</b><em>${r.tower ? "the one who never left the top floor" : foe.angry ? "a rival, and still angry" : "a rival"}</em><p>Every move of theirs is marked on the ground first. Step out of the mark, then hit back while they catch their breath.</p></div></div>`;
   const name = def ? def.name : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
   const trick = def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k];
