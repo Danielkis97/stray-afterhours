@@ -338,7 +338,7 @@ function paint(kind: PropKind, v: number): Sprite {
     }
     default: {
       const p = new Pix(8, 8);
-      p.rect(0, 0, 8, 8, "#ff00ff");
+      if (!kind.startsWith("w_")) p.rect(0, 0, 8, 8, "#ff00ff"); // things of the open world whose art is not packed yet draw nothing
       return sprite(p, 4, 8);
     }
   }

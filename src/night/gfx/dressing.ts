@@ -17,6 +17,16 @@ const PETAL = [C("#f4e8f4"), C("#f0a0c8"), C("#f6dc7c"), C("#9cc4f4"), C("#f08a6
 const EARTH = C("#4a3a32"), STONE = C("#76727e"), STICK = C("#6a5040"), PAW = C("#2e241f"), STRAW = C("#c8a860");
 /** What each tree of the atlas drops: round green, olive, spruce needles, slim green, slim olive, cherry petals. */
 export const LEAF: RGB[][] = [[C("#5aa05a"), C("#3f8448"), C("#a8b04a")], [C("#c0b040"), C("#a89a34"), C("#d88a3a")], [C("#4a7a72"), C("#3a6260"), C("#7a6a48")], [C("#54a45c"), C("#408a4a"), C("#c0a83c")], [C("#ccb844"), C("#b0963a"), C("#e09a40")], [C("#f4b0cc"), C("#e890b4"), C("#fcd4e4")]];
+/** The same for the trees of the open world: colours by variant, and how far they fall. */
+const PINK = [C("#f4b8d0"), C("#e890b8"), C("#fbe0ea")], WHITE = [C("#f4e4ec"), C("#e8c0d4"), C("#fdf4f8")];
+const DROP: Record<string, { c: RGB[][]; n: number; r: number; float?: boolean }> = {
+  w_oak: { c: [[C("#4c8a44"), C("#6a9a44"), C("#3a6e3c")], [C("#a8963a"), C("#c0ac48"), C("#7c7a34")], [C("#3c7a70"), C("#56907c"), C("#2e5e5a")]], n: 46, r: 34 }, w_birch: { c: [[C("#8aa04a"), C("#c0b04c"), C("#d8c45a")], [C("#c89a34"), C("#e0b040"), C("#a87a30")]], n: 34, r: 28 },
+  w_maple: { c: [[C("#c8402e"), C("#e0603a"), C("#98302c")], [C("#d8842e"), C("#eca03c"), C("#a85c28")]], n: 170, r: 44, float: true }, w_cherry: { c: [WHITE, PINK, PINK], n: 300, r: 52, float: true }, w_blossom: { c: [PINK, WHITE], n: 80, r: 26, float: true }, w_apple: { c: [[C("#4c8a44"), C("#6a9a44"), C("#c84a3a")]], n: 30, r: 28 },
+  w_willow: { c: [[C("#6a8c48"), C("#86a04c"), C("#4c6e44")]], n: 40, r: 36, float: true }, w_bamboo: { c: [[C("#7a9a48"), C("#a8a85a"), C("#5a7a3c")], [C("#c0a850"), C("#a08a3c"), C("#d8c470")], [C("#4c8a78"), C("#6aa88c"), C("#3a6e60")]], n: 60, r: 26 }, w_fir: { c: [[C("#3a5a48"), C("#5a5038"), C("#2c4638")]], n: 54, r: 26 },
+  w_mangrove: { c: [[C("#4a5a30"), C("#6a6a34"), C("#38462a")]], n: 24, r: 30, float: true }, w_dead: { c: [[C("#5a4a3a"), C("#463a34"), C("#6e5c48")]], n: 12, r: 30 }, w_palm: { c: [[C("#8a7c44"), C("#6a6a38"), C("#a8945a")]], n: 9, r: 26 }, w_giant: { c: [[C("#4c8a44"), C("#7a9a44"), C("#c0a848")]], n: 420, r: 120 },
+};
+/** The bare ground round the foot of something, by what it stands on. */
+const BARE: Record<number, RGB> = { [T.Snow]: C("#66789e"), [T.Sand]: C("#7c6a4c"), [T.Mud]: C("#2a281c"), [T.Litter]: C("#30281f"), [T.Ice]: C("#8aa6c4") };
 export const cssOf = (c: RGB) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const WEEDS: Record<number, number> = { [District.Market]: 0.16, [District.Neon]: 0.1, [District.Park]: 0.5, [District.Spillway]: 0.2, [District.TrainYard]: 0.3 };
 
@@ -78,6 +88,27 @@ export function* dress(P: Pix, map: CityMap, tx0: number, ty0: number, mat: Uint
       } }
       if (a > 0.985) { const c = b > 0.5 ? C("#c85a4a") : C("#b89a78"); for (const [u, v, s] of [[0, 0, 2], [4, 2, 1], [-3, 3, 1]]) { const fx = px + u, fy = py + v; dim(fx - 1, fy + 1, 0.3); dim(fx + 1, fy + 1, 0.3); put(fx, fy, C("#e0d8c0")); put(fx, fy + 1, C("#a89a80")); for (let q = -s; q <= s; q++) put(fx + q, fy - 1, c); for (let q = 1 - s; q < s; q++) put(fx + q, fy - 2, q === 0 ? C("#f4e8d8") : c); } } // mushrooms
       else if (a > 0.955) { for (let v = 0; v < 3; v++) for (let u = 0; u < 5 - v; u++) put(px + u, py - v, v === 2 ? C("#9a96a4") : v === 1 ? STONE : C("#565260")); dim(px, py + 1, 0.4); dim(px + 1, py + 1, 0.4); dim(px + 2, py + 1, 0.4); dim(px + 5, py, 0.35); } // a stone
+    } else if (m === T.Snow) {
+      if (a < 0.05) { for (let q = -2; q <= 2; q++) { const len = 5 - Math.abs(q); for (let k = 0; k < len; k++) put(px + q + (k > 2 ? Math.sign(q) : 0), py - k, k === len - 1 ? C("#c8b478") : C("#8a7a54")); } dim(px, py + 1, 0.25); dim(px + 1, py + 1, 0.2); } // last year's grass
+      else if (a > 0.96) { for (let v = 0; v < 4; v++) for (let u = v; u < 9 - v; u++) put(px + u, py - v, v === 3 || u === v ? C("#d4e0f4") : C("#a4b4d4")); for (let u = 1; u < 11; u++) dim(px + u, py + 1, 0.22); } // a hump
+      else if (a > 0.945) for (let q = 0; q < 7; q++) { put(px + q, py - (q >> 1), STICK); put(px + q, py - (q >> 1) - 1, C("#d4e0f4"), 0.7); dim(px + q, py - (q >> 1) + 1, 0.2); }
+    } else if (m === T.Ice) {
+      if (a < 0.022) { for (let u = -4; u <= 4; u++) for (let v = -1; v <= 1; v++) if (Math.abs(u) + Math.abs(v) * 2 < 5) put(px + u, py + v, C("#1e4058"), 0.75); put(px + 5, py - 1, C("#1e4058"), 0.7); put(px + 5, py + 1, C("#1e4058"), 0.7); put(px - 2, py, C("#cfe8f4"), 0.7); } // a fish that was not quick enough
+      else if (a > 0.98) { const c = LEAF[1][Math.floor(b * 3)]; put(px, py, c, 0.7); put(px + 1, py, c, 0.7); put(px + 1, py + 1, c, 0.6); put(px - 1, py - 1, STICK, 0.6); }
+      else if (a > 0.95) for (let q = 0; q < 5; q++) { const u = px + Math.floor(hash2(q, tx, 61) * 9), v = py - q * 3; put(u, v, C("#d8f0fa"), 0.7); if (q < 3) { put(u + 1, v, C("#a8d4e8"), 0.6); put(u, v + 1, C("#a8d4e8"), 0.6); } } // bubbles on their way up
+    } else if (m === T.Sand) {
+      if (a < 0.05) { const c = b > 0.6 ? C("#f0dcc8") : b > 0.3 ? C("#d8a0a0") : C("#c8b8d8"); put(px, py, c); put(px + 1, py, c, 0.9); put(px, py - 1, C("#fff4e4")); dim(px + 1, py + 1, 0.3); dim(px, py + 1, 0.3); }
+      else if (a > 0.965) { for (let v = 0; v < 2; v++) for (let u = 0; u < 4 - v; u++) put(px + u, py - v, v ? C("#a89c90") : C("#7a7068")); dim(px, py + 1, 0.35); dim(px + 1, py + 1, 0.35); dim(px + 4, py, 0.3); }
+      else if (B.mixed(tx, ty) && a > 0.4 && a < 0.72) for (let q = 0; q < 6; q++) { const lean = (q - 2.5) * 0.7, len = 5 + Math.floor(hash2(px + q, py, 63) * 5); for (let k = 0; k < len; k++) put(px + q + Math.round(lean * k * 0.3), py - k, k > len - 3 ? C("#c8bc7c") : C("#7c8448")); dim(px + q + 2, py + 1, 0.16); } // marram grass where the dunes begin
+    } else if (m === T.Mud) {
+      if (a < 0.14) for (let q = 0; q < 4; q++) { const len = 3 + Math.floor(hash2(px + q, py, 65) * 5); for (let k = 0; k < len; k++) put(px + q * 2, py - k, k === len - 1 ? C("#a8a05a") : C("#5c6a34")); }
+      else if (a > 0.955) { for (let q = 0; q < 8; q++) put(px + q, py - (q >> 2), C("#4a3c2c")); put(px + 3, py - 3, C("#4a3c2c")); put(px + 4, py - 4, C("#4a3c2c")); }
+    } else if (m === T.Litter) {
+      if (a < 0.05) { const c = b > 0.5 ? C("#b8694a") : C("#c8b088"); for (const [u, v] of [[0, 0], [4, 1], [2, -3]]) { const fx = px + u, fy = py + v; put(fx, fy, C("#d8ccb0")); put(fx - 1, fy - 1, c); put(fx, fy - 1, c); put(fx + 1, fy - 1, c); put(fx, fy - 2, C("#e8d4b8")); dim(fx + 1, fy + 1, 0.35); } }
+      else if (a > 0.92) { const dx = b > 0.5 ? 1 : -1; for (let q = 0; q < 9; q++) { put(px + q * dx, py - (q >> 1), STICK); dim(px + q * dx, py - (q >> 1) + 1, 0.35); } put(px + 4 * dx, py - 3, STICK); put(px + 5 * dx, py - 4, STICK); }
+      else if (a > 0.6 && a < 0.72) tuft(px, py, 1, b);
+    } else if (m === T.Soil) {
+      if (a < 0.34) { const c = b > 0.5 ? C("#6aa04a") : C("#8ab85a"); put(px, py, c); put(px - 1, py - 1, c); put(px + 1, py - 1, c); dim(px + 1, py + 1, 0.3); }
     } else if (m === T.Path) {
       if (a < 0.16) { const s = a < 0.05 ? 3 : 2; for (let v = 0; v < s; v++) for (let u = 0; u <= s; u++) put(px + u, py - v, v === s - 1 ? C("#8a7e74") : C("#6a5e56")); dim(px, py + 1, 0.35); dim(px + 1, py + 1, 0.35); dim(px + s + 1, py, 0.3); }
       else if (a > 0.93) { const dx = b > 0.5 ? 1 : -1; for (let q = 0; q < 7; q++) { put(px + q * dx, py - (q >> 1), STICK); dim(px + q * dx, py - (q >> 1) + 1, 0.3); } }
@@ -106,8 +137,19 @@ export function* dress(P: Pix, map: CityMap, tx0: number, ty0: number, mat: Uint
   const stain = (p: Prop, rx: number, ry: number, dy: number, c: RGB, a: number, rough = 0.5) => {
     for (let v = -ry; v <= ry; v++) for (let u = -rx; u <= rx; u++) { const X = Math.round(p.x) + u, Y = Math.round(p.y + dy) + v, r = (u * u) / (rx * rx) + (v * v) / (ry * ry) + (vn(X, Y, 6, 611) - 0.5) * rough * 2; if (r < 1) put(X, Y, c, a * Math.min(1, (1 - r) * 2.4)); }
   };
+  const floats = (x: number, y: number, c: RGB, a: number) => { x -= x0; y -= y0; if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x, o = D[i]; if (mat[i] !== T.Water) return; D[i] = ((255 << 24) | (cl(((o >>> 16) & 255) * (1 - a) + c[2] * a) << 16) | (cl(((o >>> 8) & 255) * (1 - a) + c[1] * a) << 8) | cl((o & 255) * (1 - a) + c[0] * a)) >>> 0; };
+  const shed = (p: Prop) => { // what a tree of the open world has dropped, thick by the trunk; petals and leaves lie on water too
+    const q = DROP[p.kind]; if (!q) return false; const L = q.c[p.variant % q.c.length], m = ground(Math.round(p.x), Math.round(p.y)), snow = m === T.Snow; stain(p, p.kind === "w_giant" ? 60 : 12, p.kind === "w_giant" ? 24 : 6, 0, BARE[m] ?? EARTH, 0.7, 0.7);
+    scatter(p, snow ? q.n >> 2 : q.n, q.r, q.r * 0.6, 3, (x, y, r, h) => { if (h < r * 0.4) return; const c = L[Math.floor(h * 41) % 3], X = x - x0, Y = y - y0; if (q.float && X >= 0 && Y >= 0 && X < W && Y < H && mat[Y * W + X] === T.Water) { floats(x, y, c, 0.8); floats(x + 1, y, c, 0.6); return; } put(x, y, c, 0.92); if (h > 0.5) put(x + (h > 0.75 ? 1 : 0), y + (h > 0.75 ? 0 : 1), c, 0.7); dim(x, y + 1 + (h > 0.75 ? 0 : 1), 0.2); });
+    return true;
+  };
   for (const p of map.props) {
-    if (!near(p, 70)) continue;
+    if (!near(p, 140)) continue;
+    if (p.kind.startsWith("w_")) {
+      if (shed(p)) continue; const g = ground(Math.round(p.x), Math.round(p.y) + 1); if (!isNatural(g) || !(p.r > 0 || p.w)) continue; const half = (p.w ?? p.r * 2) >> 1;
+      if (half <= 16 && p.w && (p.h ?? 9) <= 5) { if (g === T.Grass) { tuft(Math.round(p.x) - 9, Math.round(p.y), 1, 0.4); tuft(Math.round(p.x) + 6, Math.round(p.y) + 1, 2, 0.7); } else stain(p, half, 3, 0, BARE[g] ?? EARTH, 0.4); continue; } // a fence: the scythe never gets that close
+      stain(p, half + 7, Math.max(4, Math.min(12, (p.h ?? p.r) >> 1)), 2, BARE[g] ?? EARTH, 0.62, 0.8); continue;
+    }
     const m = ground(Math.round(p.x), Math.round(p.y)), wild = isNatural(m);
     switch (p.kind) {
       case "tree": {

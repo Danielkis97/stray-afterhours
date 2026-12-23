@@ -39,10 +39,10 @@ def portal(v):
     for s in (-1, 1):
         for i in range(6): box(s * 18.2 - 3.6, s * 18.2 + 3.6, -.4, 11.4, i * 5.2 + .1, i * 5.2 + 5, (S1, S2)[i % 2], .5)
         box(s * 24 - 2.6, s * 24 + 2.6, -.2, 12, 0, 59, S2, .5); frustum((s * 24 - 3.6, s * 24 + 3.6, -1.2, 13), 59, (s * 24 - 1.4, s * 24 + 1.4, 3, 9), 63, S1, .4); ball((s * 24, 6, 64.4), 2.3, glow('#c39bff', 1.1), 3)
-    box(-25, 25, 0, 12, 56.4, 59, S1, .5); prism([(-4.4, z + 15), (-5.4, z + 24), (5.4, z + 24), (4.4, z + 15)], -1.6, 12, S1, .5); paw(0, -1.8, z + 18.2, 1.05, glow('#ff4fd8', 1.2)); n = 40
-    for s, c, r in ((1, '#ff4fd8', .62), (.88, '#a87aff', .5)): tube([(cos(i / n * tau) * 12.6 * s, .6, 26.6 + sin(i / n * tau) * 18.6 * s) for i in range(n + 1)], r, glow(c, 1.3), 6)
+    box(-25, 25, 0, 12, 56.4, 59, S1, .5); prism([(-4.4, z + 15), (-5.4, z + 24), (5.4, z + 24), (4.4, z + 15)], -1.6, 12, S1, .5); n = 40
+    for s, c, r in ((1, '#ff4fd8', .8), (.86, '#a87aff', .7)): tube([(cos(i / n * tau) * 12.6 * s, .6, 26.6 + sin(i / n * tau) * 18.6 * s) for i in range(n + 1)], r, glow(c, 1.3), 6)
     frustum((-21, 21, -6, 1), 0, (-20, 20, -5, 1), 2, S2, .4); frustum((-17, 17, -2.6, 1), 2, (-16.4, 16.4, -2, 1), 4, S1, .4)
-    box(-13, 13, 1.4, 4, 63, 73, F, .5); label('NIGHT', 0, 1.1, 68, 8., glow('#ff8ae6', 1.4), bold=.03)
+    box(-17.4, 17.4, 1.4, 4, 61.8, 74.2, F, .5)
     for x in (-9, 9): cyl((x, 5, 58), (x, 4, 64), .7, .7, F, 8)
 
 
@@ -91,29 +91,33 @@ def fountain(v):
     cyl((0, cy, 8), (0, cy, 19), 3.6, 2.5, S1, 12)
     for a, b, r0, r1, m in ((18.6, 22, 3, 10, S2), (22, 23, 10.2, 10.2, S1), (22.9, 23.2, 8.8, 8.8, W)): o = cyl((0, 0, a), (0, 0, b), r0, r1, m, 24); o.data.transform(Matrix.Translation((0, cy, 0)) @ Matrix.Diagonal((1, .6, 1, 1)))
     cyl((0, cy, 23), (0, cy, 27), 1.8, 1.5, S1, 12)
-    ball((0, cy, 29.6), (2.8, 2.4, 3.2), S1); ball((0, cy - 1, 33.6), (2.5, 2.2, 2.2), S1)    # a stone cat on top
-    for q in (-1, 1): cyl((q * 1.5, cy - 1, 35), (q * 2., cy - 1, 37.6), 1.1, .1, S1, 4, smooth=False)
-    for i in range(10):
-        a = i / 10 * tau; pts = [(cos(a) * q, cy + sin(a) * q * .52, z) for q, z in ((9.6, 23), (12, 22), (13.6, 18.6), (14.4, 13.6), (14.7, 9.4))]; tube(pts, .42, L, 6); e = pts[-1]
-        for r in (.9, 1.7): tube([(e[0] + cos(j / 8 * tau) * r * 1.3, e[1] + sin(j / 8 * tau) * r * .7, 9.4) for j in range(9)], .16, L, 5)
+    S3 = plain('#d4d8ea', .8); ball((0, cy, 29.4), (2.6, 2, 3.4), S3); ball((0, cy, 34), (2.4, 2, 2.2), S3)    # the stone cat on top is drawn in pack.py; this is its shadow
+    for i, (x, y) in enumerate(((-13, 7), (-10.4, 5.4), (9, 5), (15.6, 8.6), (12.6, 6.4), (-17, 12))): cyl((x, y, 9.3), (x, y, 9.8), 1.25, 1.25, plain('#ffd25c', .25, .7), 12)    # wishes
+    for i in range(8):
+        a = (i + .5) / 8 * tau; pts = [(cos(a) * q, cy + sin(a) * q * .52, z) for q, z in ((9.6, 23), (12, 22), (13.6, 18.6), (14.4, 13.6), (14.7, 9.4))]; tube(pts, .5, L, 6); e = pts[-1]
+        tube([(e[0] + cos(j / 10 * tau) * 2.4, e[1] + sin(j / 10 * tau) * 1.3, 9.4) for j in range(11)], .36, L, 5)
 
 
 def statue(v):
-    """The plinth; the playable Stray itself stands on it, 12 px up."""
+    """The plinth; the playable Stray itself stands on it, 12 px up. Somebody leaves flowers and a light here every night."""
     S1 = stone('#888ea8', seed=41); S2 = stone('#686e88', seed=42); Au = plain('#dcae50', .3, .8)
     box(-14.4, 14.4, 0, 12, 0, 2.2, S2, .5); frustum((-13, 13, .8, 11.2), 2.2, (-12, 12, 1.4, 10.6), 8, S1, .4); box(-13.4, 13.4, .2, 11.8, 7.8, 10, S2, .5); box(-10, 10, 2, 10, 9.9, 10.3, S1, .1)
-    box(-6.6, 6.6, .3, 1.4, 3.2, 7, Au, .3); box(-4.6, 4.6, .1, .6, 4.7, 5.5, plain('#4a3410'), 0)
+    box(-5.4, 5.4, .1, 1.4, 2.4, 7.8, Au, .3); box(-3.6, 3.6, -.2, .4, 4.4, 5.8, plain('#4a3410'), 0)
+    cyl((11, -1.6, 0), (11, -1.6, 3.6), 1.35, 1.25, plain('#f6ecd2', .5), 14); ball((11, -1.6, 5.3), (1.05, 1., 1.7), glow('#ffcf6a', 1.7), 2)
 
 
 def locker(v):
-    K = plain('#12131b'); Au = plain('#e8b848', .28, .85); S = plain('#aab0be', .35, .8); cols = ['#3f78b4', '#7a54b8', '#2f9a82']
-    box(-16.6, 16.6, 0, 11, 0, 1.6, K, .2); box(-16.8, 16.8, -.4, 11.4, 36, 38, painted('#7c8498', rust=.2, seed=50), .4)
+    """One, two, three. Somebody was late: a scarf is caught in the door of number three."""
+    K = plain('#0c0d14'); Au = plain('#ffc848', .28, .7); S = plain('#c4cad8', .35, .6); cols = ['#3f7cc0', '#8458c8', '#2fa286']
+    box(-16.6, 16.6, 0, 11, 0, 1.6, K, .2); box(-16.8, 16.8, -.4, 11.4, 36, 38, plain('#8a92a8', .5), .4); box(-16.4, 16.4, 1.4, 11, 1.4, 36.2, K, 0)
     for i in range(3):
-        x = -16 + i * 10.8; P = painted(cols[i], rust=.25, grime=.6, gloss=.3, wear=.7, seed=51 + i); box(x, x + 10.4, .4, 11, 1.4, 36.2, P, .4); box(x + .9, x + 9.5, -.5, .5, 2.6, 35, P, .35)
-        for k in range(4): box(x + 2.4, x + 8, -.8, -.4, 28 + k * 1.6, 28.8 + k * 1.6, K, 0)
-        label(str(i + 1), x + 5.2, -.7, 22.6, 5.6, plain('#f4ecd8', .5), bold=.05); cyl((x + 8, -.4, 14.6), (x + 8, -1.4, 14.6), .9, .9, S, 12); box(x + 7.6, x + 8.4, -1.6, -.6, 12, 14.6, S, .1)
-    box(4.2, 8.2, -2.2, -.9, 9.4, 13, Au, .5); tube([(4.9, -1.5, 13), (4.9, -1.5, 14.6), (6.2, -1.5, 15.6), (7.5, -1.5, 14.6), (7.5, -1.5, 13)], .45, S, 6); paw(-10.8, -.9, 8, .95, glow('#ff4fd8', 1.))
-    for x, w, h, c in ((-12, 8, 5, '#b07a48'), (4, 9, 4, '#8a6a50')): box(x, x + w, 2, 8.6, 38, 38 + h, plain(c, .85), .3); box(x + w / 2 - .7, x + w / 2 + .7, 1.8, 8.7, 37.9, 38.1 + h, plain('#d8c08a', .6), .1)
+        x = -16.2 + i * 10.8; P = plain(cols[i], .35); box(x + .3, x + 10.5, .2, 3, 1.6, 36, P, .5); box(x + 1.4, x + 9.4, -.4, .4, 2.8, 34.8, P, .3)
+        for k in range(3): box(x + 2.4, x + 8.4, -.9, -.2, 29.4 + k * 2.4, 30.6 + k * 2.4, K, 0)
+        box(x + 7.8, x + 9.2, -1.6, -.2, 13.6, 18.4, S, .2)
+    box(2.8, 8., -2.4, -.8, 7.4, 12.4, Au, .5); box(4.8, 6., -2.7, -2.2, 8.6, 10.8, K, 0); tube([(3.6, -1.5, 12), (3.6, -1.5, 14.8), (5.4, -1.5, 16), (7.2, -1.5, 14.8), (7.2, -1.5, 12)], .7, S, 6)
+    R = plain('#e8504a', .85); box(12.4, 15.6, -1.6, -.4, 2., 12, R, .3)
+    for q in (4.4, 8.4): box(12.3, 15.7, -1.9, -.4, q, q + 1.5, plain('#f6ecd2', .85), .1)
+    for x, w, h, c in ((-13, 9, 6, '#c88a50'), (4, 9, 4.4, '#a87c58')): box(x, x + w, 2, 8.6, 38, 38 + h, plain(c, .85), .3); box(x + w / 2 - 1.1, x + w / 2 + 1.1, 1.8, 8.7, 37.9, 38.1 + h, plain('#f0d8a0', .6), .1)
 
 
 def mirror(v):
@@ -122,57 +126,66 @@ def mirror(v):
     for s in (-1, 1): box(s * 8 - 1, s * 8 + 1, 2.6, 4.6, 1.6, 6.6, W, .3)
     for rx, rz, y0, y1, m in ((11, 18.4, 3.6, 6, Au), (9.2, 16.4, 3.2, 5, G)): prism([(cos(i / k * tau) * rx, z + sin(i / k * tau) * rz) for i in range(k)], y0, y1, m, .3)
     for i in range(11): a = pi * (-.12 + 1.24 * i / 10); ball((cos(a) * 11, 3, z + sin(a) * 18.2), 1.15, L, 2)
-    for a, b in (((-5.4, 22), (3.2, 41)), ((-3, 20), (4.6, 36))): cyl((a[0], 3., a[1]), (b[0], 3., b[1]), .55, .3, plain('#d8f4ff', .2), 6)
-    for x, h, c in ((-8, 4, '#ff6aa8'), (-5.4, 2.8, '#5ad0e0'), (7, 3.6, '#e8e0d0')): cyl((x, 2.6, 8.4), (x, 2.6, 8.4 + h), 1, .8, plain(c, .25), 12); cyl((x, 2.6, 8.4 + h), (x, 2.6, 9.6 + h), .5, .5, Au, 8)
+    for a, b, r in (((-5.6, 24), (2.8, 42), .95), ((-2.6, 20.6), (4.4, 35.6), .6)): cyl((a[0], 2.8, a[1]), (b[0], 2.8, b[1]), r, r, plain('#d8f4ff', .2), 6)
 
 
 def board(v):
-    W = wood('#7a5236', 'z', seed=14); F = wood('#94643e', 'x', seed=15); rnd = random.Random(5)
+    """The notices themselves are drawn in pixels (pack.py). One paper is half torn away, and one lost friend has been found."""
+    W = wood('#8a5e3c', 'z', seed=14); F = wood('#b07a48', 'x', seed=15); K = plain('#6a4630', .95); Pp = plain('#f6ecd6', .95)
     for s in (-1, 1): box(s * 16 - 1.5, s * 16 + 1.5, 2, 5, 0, 40, W, .4); box(s * 16 - 2.4, s * 16 + 2.4, .8, 6.2, 0, 1.6, stone('#7a7c88'), .3)
-    box(-17.6, 17.6, 2.2, 4.4, 11, 38, plain('#c0905e', .95), .2); frustum((-21, 21, .6, 8), 40.4, (-21, 21, 3.2, 4.4), 44.6, painted('#8a3a34', rust=.1, gloss=.5, seed=61), .3)
-    for z in (10, 37): box(-19, 19, 1.4, 4.8, z, z + 2.4, F, .4)
-    inks = ['#78d2ad', '#7a86b0', '#e8705a', '#82c48e', '#e0b040', '#b07ae0']; T = plain('#6a6070')
-    for i in range(6):
-        M = Matrix.Translation((-12 + (i % 3) * 12, 0, 31 - (i // 3) * 11.6)) @ Matrix.Rotation(rnd.uniform(-.12, .12), 4, 'Y')
-        for o in (box(-4.6, 4.6, 1.5, 1.9, -4.8, 4.8, plain('#f6ecd6', .9), .05), box(-3., 3., 1.2, 1.6, -1., 3.4, plain(inks[i], .7), .1), box(-3.4, 3.4, 1.2, 1.6, -2.6, -2, T, 0), box(-3.4, 1.4, 1.2, 1.6, -3.9, -3.3, T, 0), ball((0, 1.2, 4.2), .85, plain('#e84a4a', .3), 2)): o.matrix_world = M
+    box(-17.6, 17.6, 2.2, 4.4, 11, 38, K, .2); frustum((-21, 21, .6, 8), 40.4, (-21, 21, 3.2, 4.4), 44.6, plain('#a8443c', .7), .3)
+    for x in (-10.5, 0, 10.5): box(x - .5, x + .5, .4, 8, 40.6, 41.4, plain('#7a2c2c', .7), 0)
+    for z in (9.6, 36.6): box(-19, 19, 1.4, 4.8, z, z + 2.8, F, .4)
 
 
 def workshop(v):
-    W = wood('#a4733f', 'x', seed=16); L = wood('#7a5432', 'z', seed=17); S = plain('#b4bac8', .28, .85); K = plain('#22242e', .4, .5); R = painted('#d24a38', rust=.15, gloss=.28, seed=71); B = painted('#39689e', rust=.2, gloss=.3, seed=72); Au = plain('#e8b848', .25, .8)
+    """Somebody's board is being mended: it lies on its back, one wheel is off, the lamp is bent down over it."""
+    W = wood('#b8824a', 'x', seed=16); L = wood('#7a5432', 'z', seed=17); S = plain('#d4dae8', .3, .5); K = plain('#1a1c28', .5); R = plain('#e04c3a', .4); B = plain('#3f78c0', .35); Au = plain('#ffc848', .3, .5); D = plain('#4a3630', .95); Y = wood('#e0b070', 'z', seed=5)
     for x in (-16, 16):
         for y in (1, 10): box(x - 1.3, x + 1.3, y - 1, y + 1, 0, 12, L, .3)
-    box(-17, 17, 1, 11, 3.6, 4.8, W, .2); box(-18.4, 18.4, 0, 12, 12, 14.6, W, .4); box(-14, -4, 2, 9, 4.8, 10.4, R, .4); box(4, 13, 2, 9, 4.8, 9, plain('#8a6a4a', .8), .3)
-    for k in range(2): box(-13.4, -4.6, 1.6, 2.2, 5.2 + k * 2.6, 7.4 + k * 2.6, R, .2); box(-10, -8, 1.2, 1.8, 6 + k * 2.6, 6.6 + k * 2.6, S, .1)
-    # Back board with tools.
-    box(-18, 18, 11, 12.4, 14, 34, plain('#5a4632', .9), .3); box(-18.6, 18.6, 10.6, 12.8, 33, 35, L, .3)
-    tube([(-13, 10.6, 18), (-13, 10.6, 28)], .7, L, 8); box(-15.4, -10.6, 10, 11, 27, 30, S, .4); tube([(-5, 10.6, 18), (-5, 10.6, 27)], .8, S, 8); cyl((-5, 11, 28.4), (-5, 10, 28.4), 2.2, 2.2, S, 12); box(-5.8, -4.2, 9.6, 11, 28.6, 31, K, 0)
-    box(1, 1.8, 10.2, 10.8, 21, 31, S, 0); box(.2, 2.6, 10, 11, 17.6, 21.6, R, .3); box(6, 15, 10.4, 10.8, 25, 29, S, .1); box(13, 17, 10, 11, 23.6, 28, L, .4)
-    # A vice, a helmet under repair, screws, a lamp.
-    box(-16, -9, 2, 7, 14.6, 17.4, B, .4); box(-17.4, -15.6, 1.6, 7.4, 16.6, 20, B, .3); box(-11, -9.2, 1.6, 7.4, 16.6, 20, B, .3); cyl((-9, 4.4, 17), (-5.4, 4.4, 17), .5, .5, S, 8); cyl((-5.6, 2.8, 17), (-5.6, 6, 17), .35, .35, S, 8)
-    ball((4, 4.4, 15.6), (4.4, 4, 4.2), Au); cyl((4, 4.4, 14.6), (4, 4.4, 15.8), 5.4, 5, Au); box(1.6, 6.4, -.4, 1.2, 15.6, 17.4, K, .3)
-    for i in range(4): ball((10 + i * 1.6, 2 + (i % 2) * 1.4, 15), .7, S, 2)
-    tube([(14, 8, 14.6), (15.6, 8, 23), (11, 6, 29)], .55, K, 8); cyl((11, 6, 30), (10, 5, 26.6), 1, 3.2, R, 20); ball((10, 5, 26.6), 1.9, glow('#ffe2a0', 1.5), 2)
+    box(-17, 17, 1, 11, 3.2, 4.6, W, .2); box(-18.4, 18.4, 0, 12, 12, 14.6, W, .4)
+    box(-14, -3, 1.6, 9, 4.6, 11, R, .4); box(-13.4, -3.6, 1.2, 1.8, 7.4, 8.2, K, 0); box(-10.4, -6.6, .8, 1.8, 9, 10.2, S, .1); box(-10.4, -6.6, .8, 1.8, 5.4, 6.6, S, .1)
+    box(3, 13.6, 2, 9, 4.6, 9.4, plain('#c8965a', .85), .3); box(7, 9.6, 1.8, 9.1, 4.5, 9.6, plain('#f0d8a0', .6), .1)
+    # The wall of tools, each in its place; one hook is empty.
+    box(-18, 18, 11, 12.4, 14, 35, D, .3); box(-18.8, 18.8, 10.4, 12.8, 34, 36.4, L, .3)
+    box(-14.2, -12.4, 9.8, 10.8, 19, 29, Y, .3); box(-17, -9.6, 9.4, 11, 28, 32, S, .4)                                                         # hammer
+    box(-6.4, -4.2, 9.8, 10.8, 19, 28, S, .3); [box(-5.3 + q * 2.4 - 1.1, -5.3 + q * 2.4 + 1.1, 9.8, 10.8, 27.4, 32, S, .3) for q in (-1, 1)]; box(-7.6, -3, 9.8, 10.8, 26, 28.4, S, .3)    # spanner
+    box(.2, 3, 9.8, 10.8, 19, 25, R, .4); box(.9, 2.3, 9.8, 10.6, 25, 32, S, .1)                                                             # screwdriver
+    # The skateboard, wheels up.
+    Wh = plain('#fff2d8', .5); T = plain('#ff4f96', .4); k = 10
+    o = prism([(-14.6 + 3.4 * (1 - cos(a)), 3.4 * sin(a)) for a in (i / k * pi - pi / 2 for i in range(k + 1))][::-1] + [(5.4 + 3.4 * cos(a), 3.4 * sin(a)) for a in (i / k * pi - pi / 2 for i in range(k + 1))], 0, 1.4, T, .3); o.matrix_world = Matrix.Translation((0, 4.6, 16)) @ Matrix.Rotation(-pi / 2, 4, 'X')
+    for x in (-10, 2.4):
+        box(x - 1, x + 1, 1.6, 7.6, 16, 17.6, S, .2)
+    # Its wheels are drawn in pack.py: three on their axles, the fourth beside it.
+    tube([(16.4, 8, 14.6), (17, 8, 25), (11.6, 5.4, 31.4)], .8, K, 8); cyl((11.8, 5.2, 33), (9.8, 3.8, 27.6), 1.4, 4., R, 20); ball((9.6, 3., 26.2), 2.9, glow('#ffe2a0', 1.6), 2)
+    l = bpy.data.lights.new('p', 'POINT'); l.energy = 1500; l.color = (1, .76, .42); l.shadow_soft_size = 1; o = bpy.data.objects.new('p', l); bpy.context.scene.collection.objects.link(o); o.location = (7.6, .6, 23.4)
 
 
 def merchant(v):
-    """A travelling cart: gold and violet awning, curios on the counter."""
-    W = wood('#96643a', 'x', seed=18); D = wood('#5e4030', 'z', seed=19); Au = plain('#e8b848', .28, .85); K = plain('#241a30', .6); S = plain('#8e98aa', .3, .8); n = 8; w = 43 / n
-    box(-18, 18, 1, 13, 4, 13, W, .4); box(-19.4, 19.4, -.6, 13.6, 12.8, 14.8, W, .4); paw(0, .1, 7, 1.25, Au)
-    for i in range(7): box(-17.4 + i * 5, -13 + i * 5, .4, 1.2, 4.6, 12.4, W, .25)
-    for x in (-15, 15):
-        cyl((x, -.6, 5), (x, .6, 5), 5, 5, D, 24); cyl((x, -.9, 5), (x, -.5, 5), 1.4, 1.4, Au, 12); cyl((x, -.8, 5), (x, -.65, 5), 3.9, 3.9, K, 24)
-        for k in range(4): a = k * pi / 4; cyl((x - cos(a) * 4, -1, 5 - sin(a) * 4), (x + cos(a) * 4, -1, 5 + sin(a) * 4), .42, .42, W, 6)
-        for y in (1, 12.4): cyl((x * 1.227, y, 14), (x * 1.227, y, 37), .85, .75, D, 8)
-        q = x * .93; cyl((q, 2, 38), (q, 2, 34), .25, .25, K, 6); ball((q, 2, 31.4), (1.7, 1.7, 2), glow('#ffcf70', 1.5), 2); cyl((q, 2, 33.4), (q, 2, 32.8), 1.1, 1.3, Au, 10)
-        cyl((x / 2, 5, 39), (x / 2, 5, 46), .5, .5, D, 8)
+    """A travelling cart that has come a long way: bedroll and kettle on the outside, one wheel newer than the other, a stone under it so that it stays a while."""
+    W = wood('#a8703e', 'x', seed=18); W2 = wood('#8a5a34', 'z', seed=21); D = wood('#5e4030', 'z', seed=19); N = wood('#e0b070', 'z', seed=23); Au = plain('#ffc848', .3, .6); K = plain('#1c1424', .8); S = plain('#b8c4d8', .3, .6); n = 8; w = 43 / n
+    box(-18, 18, 1, 13, 4, 13, K, .2)
+    for i in range(6): box(-17.8 + i * 6, -12.8 + i * 6, -.2, 1.4, 4.4, 12.6, W, .3)
+    box(-19.4, 19.4, -.6, 13.6, 12.6, 15, W, .4)
+    for x, m in ((-15, D), (15, N)):
+        tube([(x + cos(i / 24 * tau) * 4.7, -.6, 5.2 + sin(i / 24 * tau) * 4.9) for i in range(25)], 1.05, m, 8); cyl((x, .2, 5.2), (x, .5, 5.2), 4.4, 4.4, K, 24)
+        for k in range(2): a = k * pi / 2 + .78; cyl((x - cos(a) * 4.4, -.7, 5.2 - sin(a) * 4.4), (x + cos(a) * 4.4, -.7, 5.2 + sin(a) * 4.4), .85, .85, m, 6)
+        cyl((x, -1.8, 5.2), (x, -.4, 5.2), 1.7, 1.7, Au, 12)
+        for y in (1, 12.4): cyl((x * 1.227, y, 14), (x * 1.227, y, 37), .95, .85, D, 8)
+        q = x * .93; cyl((q, 2, 38), (q, 2, 34), .3, .3, K, 6); ball((q, 2, 31.2), (2.2, 2.2, 2.6), glow('#ffcf70', 1.5), 2); cyl((q, 2, 34), (q, 2, 33), 1.3, 1.6, Au, 10)
+    ball((20.6, -2, 1.3), (2.6, 2, 1.6), plain('#8a90a8', .9), 2)
     for i in range(n):
-        m = painted(('#f0c348', '#7a4ccc')[i % 2], grime=.35, gloss=.85, wear=.1, seed=80); x = -21.5 + i * w
+        m = plain(('#ffc83e', '#7e4ed0')[i % 2], .85); x = -21.5 + i * w
         bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((x, 1, 38), (x + w, 1, 38), (x + w, 14, 43), (x, 14, 43))]); o = obj('awn', bm, m); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .5
         prism([(x, 38.4), (x + w, 38.4), (x + w, 36)] + [(x + w / 2 + cos(k / 8 * pi) * w / 2, 36 - sin(k / 8 * pi) * 2) for k in range(1, 8)] + [(x, 36)], .7, 1.2, m, 0)
-    box(-15.6, -7, 4, 10, 14.8, 21, painted('#5c6a84', rust=.2, seed=81), .6); cyl((-11.4, 3.8, 18), (-11.4, 3, 18), 1.8, 1.8, S, 16); cyl((-2, 5, 14.8), (-2, 5, 15.8), 2.2, 1.6, Au); ball((-2, 5, 18.6), 3.1, glass('#4a2a8a', '#b07aff', .8))
-    box(4, 15, 4, 10, 14.8, 18.6, wood('#7a4a2a', 'x', seed=20), .4); ball((9.5, 7, 18.4), (4.8, 2.6, 2), Au)
-    for i, c in enumerate(('#ff5a7a', '#5af0ff', '#8aff6a')): ball((6.8 + i * 2.6, 5.2, 19.8), 1., glass('#202030', c, .9), 2)
-    box(-10, 10, 4, 5.4, 45, 53, K, .5); label('GEAR', 0, 3.8, 49, 6.4, glow('#ffd25c', 1.3), bold=.04)
+    # On the counter: a helmet (drawn in pack.py), a crystal ball, a tray with three stones. Kettle and bedroll travel outside.
+    cyl((-.6, 5, 15), (-.6, 5, 16.8), 3, 2, Au, 14); ball((-.6, 5, 20), 3.6, glass('#5a2aa8', '#b07aff', .85)); ball((-1.8, 1.9, 21.4), .9, plain('#ffffff', .2), 2)
+    box(5, 17, 2, 9, 15, 16.8, plain('#5a2a5c', .8), .3)
+    for i, c in enumerate(('#ff4a72', '#4af0ff', '#7aff5a')): ball((7.2 + i * 3.8, 3.6, 18), (1.6, 1.4, 1.7), glass('#202030', c, .95), 2)
+    cyl((-23.6, 3, 24), (-17.6, 3, 24), 2.8, 2.8, plain('#d8644a', .9), 16); cyl((-21.4, 3, 24), (-19.8, 3, 24), 3., 3., plain('#f6e2b0', .9), 16)
+    cyl((22.8, 2, 24), (22.8, 2, 27.4), 2.4, 1.6, plain('#d08a4a', .3, .6), 14); tube([(21, 2, 27), (22.8, 2, 30.4), (24.6, 2, 27)], .5, K, 6)
+    box(-14.4, 14.4, 3.6, 5.4, 43.4, 55, plain('#3a1c4c', .6), .5)
+    for x in (-10, 10): cyl((x, 5, 39), (x, 5, 45), .8, .8, D, 8)
 
 
 def lantern_string(v):
@@ -190,7 +203,7 @@ def neon(v):
     """A little sign on a pole: crown, cup, arrow, paw."""
     S = plain('#5a6074', .35, .7); L = glow(['#ff4fd8', '#5af0ff', '#ffd25c', '#7ee08a'][v], 1.5); z = 40
     cyl((0, 3, 0), (0, 3, 30), 1.2, 1., S, 10); cyl((0, 3, 0), (0, 3, 1.6), 3.4, 3, S, 16); box(-14, 14, 1.4, 5, 29, 51, painted('#2c2440', rust=.1, gloss=.3, seed=90), 1.2)
-    tube([(-12, 1, 31), (12, 1, 31), (12, 1, 49), (-12, 1, 49), (-12, 1, 31)], .4, L, 6); P = lambda a: tube([(x, .8, z + q) for x, q in a], .75, L, 8)
+    tube([(-12, 1, 31), (12, 1, 31), (12, 1, 49), (-12, 1, 49), (-12, 1, 31)], .62, L, 6); P = lambda a: tube([(x, .8, z + q) for x, q in a], .85, L, 8)
     if v == 0: P([(-6.5, -5), (-7.5, 4.6), (-3.4, 0), (0, 5.6), (3.4, 0), (7.5, 4.6), (6.5, -5), (-6.5, -5)])
     elif v == 1: P([(-6, 5), (-5, -5), (3, -5), (4, 5), (-6, 5)]); P([(4, 3), (7.6, 2.4), (6.6, -2.4), (3.4, -2.6)])
     elif v == 2: P([(-8, 0), (7, 0)]); P([(2, 5), (8, 0), (2, -5)])
@@ -198,9 +211,8 @@ def neon(v):
 
 
 def billboard(v):
-    """Posters of the city."""
-    bg, t, c = (('#2c4a9a', 'CATNIP', '#ffd25c'), ('#8e2a62', 'DERBY', '#ffe8f4'), ('#1f7a5c', 'FISH', '#fff0a0'), ('#a8521e', 'STRAY', '#fff2d8'))[v]; S = plain('#555b6c', .4, .7); W = glow('#e8e4dc', .6)
-    for x in (-12, 12): cyl((x, 4, 0), (x, 4, 26), 1.1, 1., S, 10); cyl((x, 4, 0), (x, 4, 1.4), 2.4, 2.2, S, 12)
-    cyl((-12, 4, 6), (12, 4, 22), .45, .45, S, 6); box(-21, 21, 2, 5, 24, 51, painted('#2a2838', rust=.3, gloss=.4, seed=95), .8); box(-19.4, 19.4, 1.6, 2.4, 25.6, 49.4, glass(bg, bg, .75), .1)
-    label(t, 0, 1.4, 42.4, 9. if len(t) > 5 else 10.4, glow(c, .95), bold=.05); box(-16, 4, 1.3, 1.7, 34.6, 36, W, 0); box(-16, -1, 1.3, 1.7, 30.6, 32, W, 0); paw(11, 1.4, 30.4, 1.6, glow(c, .95))
-    for x in (-13, 0, 13): tube([(x, 4, 51), (x, -2, 54)], .4, S, 6); cyl((x, -2, 54.4), (x, -2, 53), .8, 1.8, S, 12); ball((x, -2, 53), .9, glow('#fff0c8', 1.3), 2)
+    """The steel, the lamps and an empty board; the posters are drawn in pixels (pack.py)."""
+    bg = ('#2c4a9a', '#8e2a62', '#1f7a5c', '#a8521e')[v]; S = plain('#6a7086', .4, .5)
+    for x in (-12, 12): cyl((x, 4, 0), (x, 4, 26), 1.3, 1.2, S, 10); cyl((x, 4, 0), (x, 4, 1.6), 2.6, 2.4, S, 12)
+    cyl((-12, 4, 6), (12, 4, 22), .6, .6, S, 6); box(-21.4, 21.4, 2, 5, 23, 52, plain('#3a3850', .5), .8); box(-19.4, 19.4, 1.6, 2.4, 25.2, 49.8, glow(bg, .8), 0)
+    for x in (-13, 0, 13): tube([(x, 4, 52), (x, -1, 56)], .6, S, 6); cyl((x, -1, 56.6), (x, -1, 54.6), 1., 2.2, S, 12); ball((x, -1, 54.4), 1.3, glow('#fff0c8', 1.4), 2)

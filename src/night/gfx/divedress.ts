@@ -6,6 +6,7 @@ import type { DiveMap, Room } from "../world/depths";
 import { T, TILE, idx, MAP_W, MAP_H, type CityMap } from "../world/map";
 import { atlasFrame, glowOf } from "./streetatlas";
 import { blaze, flame } from "./vfx";
+import { pen } from "./surface";
 
 type Num = (v: number) => number;
 type Ctx = CanvasRenderingContext2D;
@@ -91,7 +92,7 @@ function dress(map: CityMap): Piece[] {
 const mirrored = new Map<string, HTMLCanvasElement>();
 function side(key: string, img: HTMLCanvasElement) {
   let c = mirrored.get(key);
-  if (!c) { c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const e = c.getContext("2d")!; e.translate(img.width, 0); e.scale(-1, 1); e.drawImage(img, 0, 0); mirrored.set(key, c); }
+  if (!c) { c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const e = pen(c); e.translate(img.width, 0); e.scale(-1, 1); e.drawImage(img, 0, 0); mirrored.set(key, c); }
   return c;
 }
 

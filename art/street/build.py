@@ -16,7 +16,9 @@ s = kit.setup()
 if os.environ.get('FIG_CPU'): s.cycles.device = 'CPU'   # beside a game the graphics card stays free
 for name, (fn, variants, w, h, ax, ay) in models.PROPS.items():
     if want and name not in want: continue
+    size = (w, h, ax, ay)
     for v in variants:
+        if isinstance(size[0], dict): w, h, ax, ay = size[0][v]    # {variant: (w, h, ax, ay)} for variants of different sizes
         t = time.time(); kit.clear(); fn(v); p = os.path.join(CACHE, f'{name}-{v}')
         kit.render(w, h, ax, ay, p, 24 if fast else 128)
         json.dump(dict(name=name, v=v, w=w, h=h, ax=ax, ay=ay), open(p + '.json', 'w'))

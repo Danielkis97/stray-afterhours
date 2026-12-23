@@ -7,9 +7,12 @@
 // glows is also written to an emission layer the renderer adds after the night has darkened the frame.
 import { hash2, Rng } from "../core/rng";
 import { Pix, rgba } from "./pixel";
+import { lay, pen, pixelsOf } from "./surface";
 import { text, textWidth } from "./font";
 import { VO, fbm, vn, vor } from "./noise";
-import { Borders, isNatural, isSoft } from "./borders";
+import { Borders, groundOf, isNatural, isSoft } from "./borders";
+import { cliffs, concrete, decks, frosted, grassOf, motifAt, soilNear, soilOf, waterOf, wildGround } from "./terrain";
+import { propSprite } from "./props";
 import { dress } from "./dressing";
 import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
@@ -98,9 +101,11 @@ class Surf {
 }
 
 // --- Ground --------------------------------------------------------------------------------------------------------
-const ROAD: RGB[] = [C("#2f2c35"), C("#272939"), C("#2b2f35"), C("#283037"), C("#2e2b2f")];
-const WALK: RGB[] = [C("#62606a"), C("#555a6e"), C("#646660"), C("#5a6468"), C("#625c5a")];
-const FLAG: RGB[] = [C("#6e5d56"), C("#4c4560"), C("#6a6458"), C("#56606a"), C("#665a50")];
+// The first five are the districts of the night city, then the regions of the open world: Frost, Springs, Graves, Woods,
+// Heights, Meadow, Beach, Marsh.
+const ROAD: RGB[] = [C("#2f2c35"), C("#272939"), C("#2b2f35"), C("#283037"), C("#2e2b2f"), C("#4a566c"), C("#3a3440"), C("#2c3434"), C("#2e322c"), C("#3a3844"), C("#38342e"), C("#4a4438"), C("#2a302a")];
+const WALK: RGB[] = [C("#62606a"), C("#555a6e"), C("#646660"), C("#5a6468"), C("#625c5a"), C("#7484a0"), C("#70606e"), C("#56625e"), C("#5a5e50"), C("#6c6a7a"), C("#6a6250"), C("#847458"), C("#50584a")];
+const FLAG: RGB[] = [C("#6e5d56"), C("#4c4560"), C("#6a6458"), C("#56606a"), C("#665a50"), C("#6e7e9a"), C("#74626e"), C("#4e5c58"), C("#545a4a"), C("#62606e"), C("#6c6450"), C("#86785c"), C("#4c5644")];
 const GRASS: RGB = C("#33503d"), DIRT: RGB = C("#5a4a42"), GRAVEL: RGB = C("#4e4842"), WOOD: RGB = C("#5a4434");
 const STEEL: RGB = C("#9aa0ac"), WATER: RGB = C("#173048"), SKY: RGB = C("#2e3a5e"), MOSS: RGB = C("#3a5a3a");
 const ALLEY: RGB = C("#3a3b48"), YARD: RGB = C("#4c505a"), QUAY: RGB = C("#535866"), PAINT: RGB = C("#d8c27a"), WHITE: RGB = C("#c8c6bc");
@@ -221,9 +226,14 @@ function deepWall(f: number, wx: number, wy: number, ly: number, tx: number, ty:
   else if (vn(wx, wy * 0.5, 7, seed + 429) > 0.82) { c = D.slime; k = -0.1; }
   void tx; return [c, k];
 }
+/** Do the planks of a bridge lie across a way that runs left to right? */
+function bridgeAcross(tAt: (x: number, y: number) => number, tx: number, ty: number) {
+  let a = 0, b = 0, u = 0, v = 0; while (a < 9 && tAt(tx - a - 1, ty) === T.Bridge) a++; while (b < 9 && tAt(tx + b + 1, ty) === T.Bridge) b++; while (u < 9 && tAt(tx, ty - u - 1) === T.Bridge) u++; while (v < 9 && tAt(tx, ty + v + 1) === T.Bridge) v++;
+  if (a + b === u + v) return tAt(tx, ty - u - 1) === T.Water || tAt(tx, ty + v + 1) === T.Water; return a + b > u + v;
+}
 function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders, mat: Uint8Array, j0 = 0, j1 = CHUNK) {
   const seed = map.seed | 0, W = P.w, data = P.data;
-  const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]);
+  const tAt = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : groundOf(map, idx(x, y)));
   const raised = (t: number) => t === T.Sidewalk || t === T.Plaza || t === T.Quay;
   for (let j = j0; j < j1; j++)
     for (let i = 0; i < CHUNK; i++) {
@@ -296,6 +306,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               if (edge < 1.3) { k = -0.3; if (hash2(wx, wy, seed + 53) > 0.8 - q * 1.3) { c = MOSS; k = -0.08; } }
               else if (edge < 2.6) k += VO.dx + VO.dy > 0 ? 0.11 : -0.1;
               if (sh > 0.93 && edge > 4) k -= 0.08; // a worn dip
+              if (map.motifs && edge >= 1.3) { const z = motifAt(map.motifs, wx + VO.dx, wy + VO.dy, wx, wy); if (z) { c = lerp(c, z.c, z.a); k += z.k; } } // a picture laid in stones
               if (q > 0.02) { c = lerp(c, MOSS, Math.min(0.4, q * 0.55)); k += 0.03; }
               { const pw = vn(wx, wy, 23, seed + 57) * 0.75 + vn(wx, wy, 7, seed + 59) * 0.25; // rainwater standing in the hollows
                 if (pw > 0.79) { c = lerp(c, SKY, 0.32); k = (vn(wx, wy - 1, 23, seed + 57) * 0.75 + vn(wx, wy - 1, 7, seed + 59) * 0.25) <= 0.79 ? 0.18 : -0.04 + (edge < 1.3 ? -0.12 : 0); } }
@@ -309,25 +320,27 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
                 if (GROUND.cobble) k = stoneAt(GROUND.cobble, wx, wy) * 0.42 + (fbm(wx, wy, seed + 61) - 0.5) * 0.3 - 0.04;
                 else if (ax === 0 || ay === 0 || (ax === 5 && ay === 4)) k -= 0.36; else if (ax === 1 && ay === 1) k += 0.22; else if (ax === 4 || ay === 4) k -= 0.1;
                 if (vn(wx, wy, 19, seed + 67) > 0.7) { c = lerp(c, SKY, 0.35); k += 0.05; }
-              } else {
+              } else if (d === 9) [c, k] = concrete(wx, wy, seed, h, map.motifs);
+              else {
                 c = YARD; const ax = wx & 31, ay = wy & 31;
                 k = (fbm(wx, wy, seed + 71) - 0.5) * 0.34 + (GROUND.conc ? wild(GROUND.conc, wx, wy, seed + 205) * 0.11 : (h - 0.5) * 0.06) + (hash2(wx >> 5, wy >> 5, seed + 73) - 0.5) * 0.08;
                 if (ax === 0 || ay === 0) k -= 0.28; else if (ax === 1 || ay === 1) k += 0.08;
-                if (vn(wx, wy, 13, seed + 79) > 0.74) { c = C("#2a2a30"); k = -0.1; }
-                if (th > 0.8 && ly >= 7 && ly <= 8 && h > 0.25) { c = C("#b89a3a"); k = -0.12; }
+                if (vn(wx, wy, 13, seed + 79) > (map.baked ? 0.84 : 0.74)) { c = C("#2a2a30"); k = -0.1; }
+                if (!map.baked && th > 0.8 && ly >= 7 && ly <= 8 && h > 0.25) { c = C("#b89a3a"); k = -0.12; }
               }
               break;
             }
             case T.Grass:
             case T.Path: {
               if (m === T.Path) {
-                c = DIRT; k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 207) * 0.26 : h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
+                c = mix && map.baked ? soilNear(map, wx, wy, seed, DIRT) : soilOf(d, DIRT); k = (fbm(wx, wy, seed + 107) - 0.5) * 0.36 + (GROUND.dirt ? wild(GROUND.dirt, wx, wy, seed + 207) * 0.26 : h > 0.9 ? 0.18 : h < 0.08 ? -0.18 : 0);
                 if (vn(wx, wy, 11, seed + 109) > 0.73) k -= 0.12; // ruts
                 break;
               }
-              c = lerp(GRASS, vn(wx, wy, 71, seed + 95) > 0.5 ? C("#4a6238") : C("#28503f"), Math.abs(vn(wx, wy, 71, seed + 95) - 0.5) * 1.3); k = (fbm(wx, wy, seed + 97) - 0.5) * 0.34;
+              c = d > 4 || B.has(5) ? grassOf(mix ? (p) => B.tint(p) : (p) => p[d] ?? p[0], vn(wx, wy, 71, seed + 95)) : lerp(GRASS, vn(wx, wy, 71, seed + 95) > 0.5 ? C("#4a6238") : C("#28503f"), Math.abs(vn(wx, wy, 71, seed + 95) - 0.5) * 1.3); k = (fbm(wx, wy, seed + 97) - 0.5) * 0.34;
               { const worn = (1 - g) * 0.8 + (1 - q) * 0.35 * (mix ? 1 : 0); if (worn > 0.02) c = lerp(c, C("#5c6138"), Math.min(0.6, worn)); }
               if (vn(wx, wy, 7, seed + 101) > 0.7) k -= 0.14; // clumps
+              if (B.snow > 0.01) { const z = frosted(c, B.snow, wx, wy, seed); c = z[0]; k += z[1]; }
               // Tufts on a 4 px lattice, each at a random spot in its cell: a lit tip, two lit blades, a shadow under.
               const gx4 = wx >> 2, gy4 = wy >> 2, tf = hash2(gx4, gy4, seed + 89), ddx = wx - ((gx4 << 2) + Math.floor(tf * 4)), ddy = wy - ((gy4 << 2) + Math.floor(hash2(gx4, gy4, seed + 91) * 4));
               if (GROUND.grass) k += wild(GROUND.grass, wx, wy, seed + 209) * 0.3;
@@ -344,6 +357,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
                 const big = fbm(wx, wy, seed + 117), v = stoneAt(GROUND.gravel, wx, wy);
                 c = lerp(GRAVEL, big > 0.5 ? RUSTY : ASH, Math.min(0.7, Math.abs(big - 0.5) * 3));
                 k = v * 0.5 + (big - 0.5) * 0.16;
+                if (d > 4) { c = lerp(c, soilOf(d, GRAVEL), 0.6); k = v * 0.3 + (big - 0.5) * 0.1; }
               }
               break;
             }
@@ -357,8 +371,8 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               break;
             }
             case T.Water: {
-              c = WATER; k = (vn(wx, wy * 3, 17, seed + 131) - 0.5) * 0.24 + (vn(wx, wy, 41, seed + 137) - 0.5) * 0.2;
-              if (vn(wx * 0.35, wy, 4, seed + 139) > 0.82) { c = lerp(WATER, SKY, 0.45); k = 0.08; }
+              c = map.baked ? waterOf(map, wx, wy, seed) : WATER; k = (vn(wx, wy * 3, 17, seed + 131) - 0.5) * 0.24 + (vn(wx, wy, 41, seed + 137) - 0.5) * 0.2;
+              if (vn(wx * 0.35, wy, 4, seed + 139) > 0.82) { c = lerp(c, SKY, 0.45); k = 0.08; }
               if (NN !== T.Water && NN !== T.Bridge) { if (ly < 4) k -= 0.5 - ly * 0.06; else if (ly === 4) { c = C("#5a8aa0"); k = 0.1; } }
               if (WW !== T.Water && WW !== T.Bridge && lx < 2) k -= 0.4;
               if (EE !== T.Water && EE !== T.Bridge && lx > 13) k -= 0.3;
@@ -367,13 +381,17 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               break;
             }
             case T.Bridge: {
-              const across = N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
+              const across = map.baked ? bridgeAcross(tAt, tx, ty) : N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
               c = WOOD; k = (vn(v, row * 13, 7, seed + 149) - 0.5) * 0.3 + (hash2(Math.floor(v / 24), row, seed + 151) - 0.5) * 0.14;
               if (GROUND.plank) k = stoneAt(GROUND.plank, v, u) * 0.34 + (fbm(wx, wy, seed + 211) - 0.5) * 0.24;
               else if (ay === 0) k = -0.5; else if (ay === 1) k += 0.14; else if (ay === 3) k -= 0.1;
               if (!GROUND.plank && ay === 2 && v % 24 === 2) { c = STEEL; k = 0; }
+              if (across && map.baked) { if (N !== T.Bridge && ly < 3) { c = C("#3a2c24"); k = ly === 1 ? 0.35 : -0.2; } if (S !== T.Bridge && ly > 10) { c = C("#3a2c24"); k = ly === 11 ? 0.32 : ly < 14 ? 0.02 : -0.5; } }
+              else {
               if (Wt !== T.Bridge && lx < 3) { c = C("#3a2c24"); k = lx === 1 ? 0.35 : -0.2; }
               if (E !== T.Bridge && lx > 12) { c = C("#3a2c24"); k = lx === 14 ? 0.25 : -0.3; }
+              if (map.baked && S !== T.Bridge && isNatural(S) === false && ly > 12) k -= 0.3;
+              }
               break;
             }
             case T.Quay: {
@@ -468,11 +486,13 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               }
               break;
             }
+            case T.Snow: case T.Ice: case T.Sand: case T.Mud: case T.Litter: case T.Soil:
+              [c, k] = wildGround(m, d, wx, wy, seed, h, mix ? B.mud : 0); break;
             default:
               c = C("#0b0c16"); k = 0;
           }
           if (mix && !B.edge) k += B.k;
-          if (m !== T.Water && mix && B.mud > 0.22 && isNatural(m)) { c = lerp(c, C("#2c2a22"), Math.min(0.6, (B.mud - 0.22) * 1.6)); } // wet earth by the water
+          if (m !== T.Water && m !== T.Sand && m !== T.Snow && m !== T.Ice && mix && B.mud > 0.22 && isNatural(m)) { c = lerp(c, C("#2c2a22"), Math.min(0.6, (B.mud - 0.22) * 1.6)); } // wet earth by the water
           if ((N === T.Building || (N === T.Rock && t !== T.Rock)) && ly < 7) k -= (7 - ly) * 0.065;
           if ((Wt === T.Building || Wt === T.Rock) && lx < 4 && t !== T.Rock) k -= (4 - lx) * 0.06;
           if (E === T.Building && lx > 13) k -= (lx - 13) * 0.04;
@@ -525,8 +545,9 @@ function frontLights(b: Building): SignLight[] {
   return out;
 }
 
-type Art = { img: HTMLCanvasElement; emit: HTMLCanvasElement | null };
-const artCache = new Map<Building, Art>();
+type Art = { img: Pix; emit: Pix | null };
+// The houses painted last: a house lies on up to four pieces of ground, and nobody needs a whole city of them.
+const artCache = new Map<Building, Art>(), HOUSES = 72;
 const SIGN_WORDS = ["STRAY", "24/7", "NOODLE", "RAMEN", "LOTTO", "BAR", "HOTEL", "VIDEO", "PAWN", "ARCADE"];
 
 function roofPixel(rm: Roof, base: RGB, x: number, y: number, rh: number, s: number): [RGB, number] {
@@ -639,7 +660,8 @@ const ROOF_ART: Record<string, [number, number, string?]> = {
 };
 function paintBuilding(b: Building): Art {
   const hit = artCache.get(b);
-  if (hit) return hit;
+  if (hit) { artCache.delete(b); artCache.set(b, hit); return hit; }
+  if (artCache.size >= HOUSES) artCache.delete(artCache.keys().next().value!);
   const w = b.w * TILE, h = b.h * TILE, wallH = b.wall * TILE, roofH = h - wallH;
   const S = new Surf(w, h), r = new Rng(b.seed ^ 0x2b9a), look = lookOf(b, new Rng(b.seed)), s = b.seed % 100000;
   const front = frontOf(b);
@@ -889,18 +911,19 @@ function paintBuilding(b: Building): Art {
   // Base contact shadow.
   S.hl(0, h - 1, w, C("#0e0f18"));
   for (const l of lamps) void l;
-  const art: Art = { img: S.p.canvas(), emit: S.lit ? S.e.canvas() : null };
+  const art: Art = { img: S.p, emit: S.lit ? S.e : null };
   artCache.set(b, art);
   return art;
 }
 
 export function buildingArt(b: Building, lights?: SignLight[]): HTMLCanvasElement {
   if (lights) lights.push(...frontLights(b));
-  return paintBuilding(b).img;
+  return paintBuilding(b).img.canvas();
 }
 
 // --- Chunks --------------------------------------------------------------------------------------------------------
-export type ChunkArt = { base: HTMLCanvasElement; emit: HTMLCanvasElement | null };
+/** `rough`: the same piece at one pixel a tile, for the moment it has to be painted again. */
+export type ChunkArt = { base: HTMLCanvasElement; emit: HTMLCanvasElement | null; rough: Uint32Array };
 // Painting a chunk takes a while (every pixel is shaded), so it runs as a job the renderer advances a few
 // milliseconds per frame while you walk; a chunk needed right now is simply finished on the spot.
 export function paintChunkArt(map: CityMap, cx: number, cy: number): ChunkArt {
@@ -921,7 +944,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
   const paint = (x: number, y: number, w: number, h: number, col: RGB) => {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const px = x + i, py = y + j, wx = tx0 * 16 + px, wy = ty0 * 16 + py;
-      if (px < 0 || py < 0 || px >= CHUNK_PX || py >= CHUNK_PX || hash2(wx, wy, seed + 211) < 0.1 || vn(wx, wy, 7, seed + 213) < 0.16) continue;
+      if (px < 0 || py < 0 || px >= CHUNK_PX || py >= CHUNK_PX || mat[py * CHUNK_PX + px] !== T.Road || hash2(wx, wy, seed + 211) < 0.1 || vn(wx, wy, 7, seed + 213) < 0.16) continue;
       const o = unpack(P.data[py * CHUNK_PX + px]), lum = (o[0] + o[1] + o[2]) / 3 / 60;
       P.data[py * CHUNK_PX + px] = pack(tone(lerp(o, col, 0.78), (lum - 0.7) * 0.3 + (j === 0 || i === 0 ? 0.06 : 0)));
     }
@@ -937,25 +960,60 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
       if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 2; k < 16; k += 8) paint(ox + 2, oy + k, 12, 4, WHITE);
     }
   if (!map.dive) yield* dress(P, map, tx0, ty0, mat, B);
-  const base = P.canvas();
-  const c = base.getContext("2d")!;
-  c.imageSmoothingEnabled = false;
-  let emit: HTMLCanvasElement | null = null, ec: CanvasRenderingContext2D | null = null;
+  if (map.baked) { yield; cliffs(P, map, tx0, ty0, mat); }
+  if (map.decks) { yield; decks(P, map, tx0, ty0, mat); }
+  let E: Pix | null = null;
   const x0 = cx * CHUNK_PX, y0 = cy * CHUNK_PX;
   for (const b of map.buildings) {
     const bx = b.x * TILE - x0, by = b.y * TILE - y0;
     if (bx >= CHUNK_PX || by >= CHUNK_PX || bx + b.w * TILE <= 0 || by + b.h * TILE <= 0) continue;
     if (!artCache.has(b)) yield;
     const art = paintBuilding(b);
-    c.drawImage(art.img, bx, by);
-    if (art.emit) {
-      if (!emit) { emit = document.createElement("canvas"); emit.width = emit.height = CHUNK_PX; ec = emit.getContext("2d")!; ec.imageSmoothingEnabled = false; }
-      ec!.drawImage(art.emit, bx, by);
-    }
+    lay(P.data, CHUNK_PX, CHUNK_PX, art.img.data, art.img.w, art.img.h, bx, by);
+    if (art.emit) { E ??= new Pix(CHUNK_PX, CHUNK_PX); lay(E.data, CHUNK_PX, CHUNK_PX, art.emit.data, art.emit.w, art.emit.h, bx, by); }
   }
-  return { base, emit };
+  // Trees deep in a closed wood: nobody walks behind them, so they are part of the picture.
+  if (map.baked) { yield; let n = 0; for (const t of map.baked) {
+    const X = t.x - x0, Y = t.y - y0; if (X < -70 || Y < -4 || X > CHUNK_PX + 70 || Y > CHUNK_PX + 110) continue;
+    const s = propSprite({ kind: t.kind, variant: t.variant, x: t.x, y: t.y, r: 0 }); lay(P.data, CHUNK_PX, CHUNK_PX, pixelsOf(s.img), s.img.width, s.img.height, X - s.ax, Y - s.ay); if (++n % 24 === 0) yield;
+  } }
+  yield; const rough = shrink(P); yield;
+  return { base: P.canvas(), emit: E?.canvas() ?? null, rough };
 }
 export function paintChunk(map: CityMap, cx: number, cy: number): HTMLCanvasElement { return paintChunkArt(map, cx, cy).base; }
+
+/** The mean colour of every tile of a painted piece. */
+function shrink(P: Pix) {
+  const out = new Uint32Array(CHUNK * CHUNK);
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    let r = 0, g = 0, b = 0;
+    for (let y = 1; y < TILE; y += 2) for (let x = (y >> 1) & 1, k = (j * TILE + y) * CHUNK_PX + i * TILE + x; x < TILE; x += 2, k += 2) { const v = P.data[k]; r += v & 255; g += (v >>> 8) & 255; b += (v >>> 16) & 255; }
+    const n = (TILE * TILE) / 4; out[j * CHUNK + i] = pack([r / n, g / n, b / n]);
+  }
+  return out;
+}
+/** A guess at the same for a piece nobody has painted yet, from the map alone: done in no time. */
+export function roughChunk(map: CityMap, cx: number, cy: number): Uint32Array {
+  const out = new Uint32Array(CHUNK * CHUNK), seed = map.seed | 0, D = map.dive ? DEEP[map.dive.floor % 5] : null;
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const x = cx * CHUNK + i, y = cy * CHUNK + j; if (x >= MAP_W || y >= MAP_H) continue;
+    const d = map.district[idx(x, y)], t = groundOf(map, idx(x, y)), own = map.tiles[idx(x, y)], wx = x * TILE + 8, wy = y * TILE + 8, big = vn(wx, wy, 90, seed + 31); let c: RGB = [12, 12, 20], k = (vn(wx, wy, 37, seed) - 0.5) * 0.12;
+    if (own === T.Canopy) { c = grassOf((p) => p[d] ?? p[0], 0.2); k -= 0.3; } else if (own === T.Cliff) c = STONE_GREY;
+    else switch (t) {
+      case T.Road: case T.Parking: c = ROAD[d] ?? ROAD[0]; break; case T.Sidewalk: c = WALK[d] ?? WALK[0]; k -= 0.12; break; case T.Plaza: c = FLAG[d] ?? FLAG[0]; k -= 0.14; break;
+      case T.Alley: c = ALLEY; break; case T.Yard: c = YARD; break; case T.Quay: c = QUAY; break; case T.Bridge: c = WOOD; break; case T.Gravel: case T.Rail: c = GRAVEL; break; case T.Grass: c = grassOf((p) => p[d] ?? p[0], big); break;
+      case T.Path: c = soilOf(d, DIRT); break; case T.Water: c = map.baked ? waterOf(map, wx, wy, seed) : WATER; break; case T.Snow: case T.Ice: case T.Sand: case T.Mud: case T.Litter: case T.Soil: { const [w, q] = wildGround(t, d, wx, wy, seed, 0.5, 0); c = w; k += q * 0.5; break; }
+      case T.Tunnel: c = (D ?? DEEP[0]).slab; k -= 0.1; break; case T.Chamber: c = (D ?? DEEP[0]).slab; break; case T.Grate: c = IRON; k -= 0.3; break; case T.Sewage: c = (D ?? DEEP[0]).water; break; case T.Rock: c = WALLTOP; k = 0; break;
+    }
+    out[j * CHUNK + i] = pack(tone(c, k));
+  }
+  for (const b of map.buildings) {
+    const x0 = b.x - cx * CHUNK, y0 = b.y - cy * CHUNK; if (x0 >= CHUNK || y0 >= CHUNK || x0 + b.w <= 0 || y0 + b.h <= 0) continue; const L = lookOf(b, new Rng(b.seed)), roof = pack(tone(L.roof, -0.05)), wall = pack(tone(L.wall, -0.2));
+    for (let j = Math.max(0, y0); j < Math.min(CHUNK, y0 + b.h); j++) for (let i = Math.max(0, x0); i < Math.min(CHUNK, x0 + b.w); i++) out[j * CHUNK + i] = j - y0 < b.h - b.wall ? roof : wall;
+  }
+  return out;
+}
+const STONE_GREY: RGB = C("#4a4854");
 
 export function buildingLights(map: CityMap) {
   const out: SignLight[] = [];
@@ -968,7 +1026,7 @@ export function paintMinimap(map: CityMap) {
   const canvas = document.createElement("canvas");
   canvas.width = MAP_W;
   canvas.height = MAP_H;
-  const c = canvas.getContext("2d")!;
+  const c = pen(canvas);
   const img = c.createImageData(MAP_W, MAP_H);
   const colors: Record<number, number[]> = {
     [T.Road]: [40, 43, 56], [T.Sidewalk]: [74, 78, 92], [T.Plaza]: [110, 92, 84], [T.Grass]: [44, 76, 56], [T.Path]: [90, 76, 68],

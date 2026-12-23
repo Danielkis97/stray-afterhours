@@ -417,7 +417,7 @@ function rawIcon(index: number): HTMLCanvasElement {
     default: p.disc(12, 12, 8, "#ff00ff");
   }
   p.outline(INK);
-  return p.canvas(true);
+  return p.canvas();
 }
 
 /** Small signs for the interface, in the game's own pixels instead of the system's emoji. */

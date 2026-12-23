@@ -19,52 +19,46 @@ def dumpster(v):
     for x in (-10, 10):
         for y in (1.4, 9.8): cyl((x - .8, y, 1.3), (x + .8, y, 1.3), 1.4, 1.4, plain(TYRE, .8)); box(x - 1.1, x + 1.1, y - .7, y + .7, 1.8, 3, S, .1)
     frustum((-12, 12, .9, 11), 2.6, (-13.4, 13.4, 0, 12), 12, P, .5)
-    for x in (-9, -4.5, 0, 4.5, 9): frustum((x - .6, x + .6, .2, 1.4), 3.4, (x - .6, x + .6, -.8, .6), 11, P, .2)
+    for x in (-10.4, 10.4): frustum((x - .8, x + .8, .2, 1.4), 3.4, (x - .8, x + .8, -.8, .6), 11, P, .2)
     box(-14, 14, -.7, .6, 11.2, 12.8, P, .3); box(-14, 14, 11.4, 12.6, 12.4, 14.4, P, .3)
     for x in (-14.8, 13): box(x, x + 1.8, 2.4, 9, 7.4, 9.4, S, .3)
     frustum((-13.6, 13.6, -.6, 12.4), 12.6, (-13.4, 13.4, 0, 12.4), 13.4, K, .2)
     if v % 2:
-        bag = plain('#23222e', .22)
+        bag = plain('#3a3a52', .3)
         frustum((-13.6, -.4, 1, 13), 12.8, (-13.6, -.4, 4, 13), 15, L, .4)
-        for x, y, r in ((4, 4, 3.6), (9.4, 5.4, 3.3), (6.8, 8, 3.2)): ball((x, y, 13.6), (r, r * .9, r * .95), bag)
-        for x, y in ((4, 4), (9.4, 5.4)): cyl((x, y, 16.6), (x + .4, y, 18.6), .5, 1.1, bag)
+        for x, y, r in ((4, 4, 3.9), (10, 5.4, 3.5)): ball((x, y, 13.6), (r, r * .9, r * .95), bag); cyl((x, y, 16.6), (x + .4, y, 19), .7, 1.5, plain('#ff8a3a', .5))
         box(10.4, 13, 1, 2, 12.4, 17, wood('#8a6a44', 'z'), .1)
     else:
         for a, b in ((-13.6, -.3), (.3, 13.6)):
             frustum((a, b, -.8, 12.4), 13, (a + .3, b - .3, 1, 12.4), 15.2, L, .5); box((a + b) / 2 - 2, (a + b) / 2 + 2, -1.2, -.4, 13, 13.9, S, .2)
             for x in (a + 4, b - 4): box(x - .5, x + .5, 1, 12, 14.9, 15.7, L, .2)
-    label('BAU' if v % 3 == 2 else 'RAT', 0, -1, 7.4, 5.4, plain('#e8e0c8', .6), bold=.05)
 
 
 def trash(v):
-    P = painted('#a4aec2', rust=.3, grime=.6, gloss=.32, metal=.2, wear=.5, seed=50 + v); K = plain('#101117'); B = plain('#1f2029', .25); y = 4.6
-    for i in range(16):
-        a = i / 16 * math.tau; cyl((math.cos(a) * 4.1, y + math.sin(a) * 4.1, .8), (math.cos(a) * 4.8, y + math.sin(a) * 4.8, 10.4), .62, .62, P, 8)
-    cyl((0, y, .3), (0, y, 10.6), 3.9, 4.6, K if v % 2 else P)
-    for z, r in ((.6, 4.5), (5.6, 4.95), (10.6, 5.2)): cyl((0, y, z - .5), (0, y, z + .5), r, r, P, bevel=.2)
+    P = plain('#a8b2c8', .4, .3); D = plain('#737d96', .5, .3); K = plain('#101117'); B = plain('#34344a', .35); y = 4.6
+    cyl((0, y, .3), (0, y, 10.6), 3.9, 4.4, K if v % 2 else D)
+    for i in range(10): a = (i + .5) / 10 * math.tau; cyl((math.cos(a) * 4.1, y + math.sin(a) * 4.1, .8), (math.cos(a) * 4.8, y + math.sin(a) * 4.8, 10.4), .75, .75, P, 8)
+    for z, r in ((.7, 4.6), (10.4, 5.3)): cyl((0, y, z - .7), (0, y, z + .7), r, r, P, bevel=.2)
     if v % 2:
-        ball((0, y, 10.8), (4.6, 4.6, 3), B); cyl((.4, y, 13), (.9, y, 15.4), .5, 1.2, B)
-        cyl((-3.2, 2.2, 11.4), (-4.4, 1.6, 14.4), .9, 1.1, plain('#c8552e', .5)); box(1.4, 4.6, 1.2, 2, 11, 13.6, plain('#d8c48a', .7), .1)
+        ball((-.6, y, 10.8), (4.6, 4.4, 3.4), B); cyl((-1, y, 13.4), (-1.4, y, 16.4), .7, 1.6, plain('#ff8a3a', .5)); box(1.8, 5.2, 1.4, 2.6, 10.6, 14.6, plain('#f6d27a', .7), .1)
     else:
-        cyl((0, y, 11), (0, y, 12.2), 5.5, 5, P, bevel=.3); cyl((0, y, 12.2), (0, y, 13.6), 4.6, 2, P); cyl((-1.8, y, 13.8), (1.8, y, 13.8), .55, .55, P)
+        cyl((0, y, 11), (0, y, 12.4), 5.7, 5.3, P, bevel=.3); cyl((0, y, 12.4), (0, y, 14), 4.8, 2.4, D); cyl((-2, y, 14.4), (2, y, 14.4), .8, .8, P)
 
 
 def crate(v):
-    v %= 3; a0 = ['#a87442', '#8e6a4c', '#b08850'][v]; b0 = ['#8a5a32', '#74543c', '#96703e'][v]
-    W1 = wood(a0, 'x', seed=v); W2 = wood(b0, 'z', seed=v + 4); S = plain('#b8bcc6', .4, .8); K = plain('#0c0a0e')
+    v %= 3; a0 = ['#a06a3c', '#8a6040', '#a8783e'][v]; b0 = ['#d8a060', '#c08c58', '#e0b468'][v]
+    W1 = wood(a0, 'x', seed=v); W2 = wood(b0, 'x', seed=v + 4); W3 = wood(b0, 'z', seed=v + 6); K = plain('#1a1014')
 
-    def one(cx, cy, z, s, h):
-        a, b = cx - s, cx + s; n = 4; box(a + .5, b - .5, cy + .5, cy + 2 * s - .5, z + .2, z + h - .4, K, 0)
-        for i in range(n):
-            q = h / n; d = 2 * s / n
-            box(a + .3, b - .3, cy, cy + .9, z + i * q + .14, z + (i + 1) * q - .14, W1, .12); box(a + .2, b - .2, cy + i * d + .14, cy + (i + 1) * d - .14, z + h - .7, z + h, W1, .12)
-        for x in (a, b - 1.7): box(x, x + 1.7, cy - .55, cy + .5, z, z + h, W2, .15)
-        for zz in (z, z + h - 1.7): box(a, b, cy - .5, cy + .5, zz, zz + 1.7, W1, .15)
-        br = box(-1., 1., 0, .6, -s * 1.25, s * 1.25, W2, .12); br.matrix_world = Matrix.Translation((cx, cy - .4, z + h / 2)) @ Matrix.Rotation(.86 if v != 1 else -.86, 4, 'Y')
-        for x in (a + .85, b - .85):
-            for zz in (z + .85, z + h - .85): ball((x, cy - .6, zz), .34, S, 2)
-    one(0, 0, 0, 7, 12.4)
-    if v == 2: one(-1.4, 2.6, 12.4, 4.4, 7.4)
+    def one(cx, cy, z, s, h, slant):
+        """Dark boards behind a light frame, every joint a clear line."""
+        a, b = cx - s, cx + s; n = 3; f = 1.9; box(a + .5, b - .5, cy + .7, cy + 2 * s - .5, z + .2, z + h - .6, K, 0)
+        for i in range(n): q = h / n; d = 2 * s / 4; box(a + .4, b - .4, cy + .1, cy + .9, z + i * q + .4, z + (i + 1) * q - .4, W1, .1)
+        for i in range(4): box(a + .2, b - .2, cy + i * d + .4, cy + (i + 1) * d - .3, z + h - .9, z + h, W2 if i % 3 == 0 else W1, .12)
+        for x in (a, b - f): box(x, x + f, cy - .6, cy + .5, z, z + h, W3, .15)
+        for zz in (z, z + h - f): box(a, b, cy - .5, cy + .5, zz, zz + f, W2, .15)
+        if slant: l = math.hypot(2 * s - 2 * f, h - 2 * f) / 2; br = box(-l, l, 0, .7, -1., 1., W2, .12); br.matrix_world = Matrix.Translation((cx, cy - .5, z + h / 2)) @ Matrix.Rotation(-slant * math.atan2(h - 2 * f, 2 * s - 2 * f), 4, 'Y')
+    one(0, 0, 0, 7.5, 13, 1 if v != 1 else -1)
+    if v == 2: one(-1.4, 2.6, 13, 5, 8.4, 0)
 
 
 def barrel(v):
@@ -74,10 +68,7 @@ def barrel(v):
     cyl((0, y, 14.2), (0, y, 14.75), 4.6, 4.6, painted(col, rust=.9, grime=.7, seed=63 + v), 40)
     cyl((1.8, y - 1.4, 14.4), (1.8, y - 1.4, 15.4), 1, 1, S, 14); cyl((-2, y + 1.6, 14.4), (-2, y + 1.6, 15.2), .6, .6, S, 10)
     if v % 3 == 0:
-        bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((-2.6, -.05, 5.3), (2.6, -.05, 5.3), (0, -.05, 9.5))]); obj('tri', bm, glow('#ffd23a', .45)); box(-.45, .45, -.35, -.08, 5.8, 8.2, K, 0)
-    elif v % 3 == 1: box(-2.6, 2.6, -.1, .3, 5.7, 9, plain('#e8e4d4', .6), .1)
-    else:
-        for i in range(-2, 3): box(i * 1.9 - .6, i * 1.9 + .2, -.1 + abs(i) * .38, .5 + abs(i) * .38, 5.6, 8.9, K, 0)
+        pass    # its sign is a stamp (pack.py)
 
 
 def hydrant(v):
@@ -90,55 +81,46 @@ def hydrant(v):
 
 # --- Street fixtures ---------------------------------------------------------------------------------------------------
 def vending(v):
-    c = ['#d8342e', '#2a78d0', '#e0a020'][v % 3]; P = painted(c, grime=.4, gloss=.25, coat=.7, rust=.08, seed=80 + v); K = plain('#14161e', .35); S = plain('#b8bec8', .3, .8); H = 27.; D = 8.
-    box(-7.4, 7.4, 0, D, .8, H, P, .7); box(-6.8, 6.8, .4, D - .4, 0, 1, K, 0); box(-6.6, 3.4, -.1, .5, 8.2, 22, K, .1)
-    cols = ['#ff5a4a', '#ffd24a', '#5ae88a', '#4aa8ff', '#ff8ad0', '#f4f4f4']
-    for j in range(4):
-        box(-6.2, 3, -.25, .1, 8.6 + j * 3.4, 8.95 + j * 3.4, glow('#d8f6ff', 1.), 0)
-        for i in range(4): cyl((-5.1 + i * 2.4, -.2, 9.1 + j * 3.4), (-5.1 + i * 2.4, -.2, 11.4 + j * 3.4), .86, .86, glow(cols[(i * 2 + j + v) % 6], .8), 12)
-    box(-6.6, 6.6, -.15, .4, 22.8, 26.2, glow(['#fff0e0', '#e0f4ff', '#fff6d0'][v % 3], 1.1), .15); label(['COLA', 'H2O', 'KOFI'][v % 3], 0, -.3, 24.4, 3.8, plain(c, .5), bold=.08)
-    box(4.3, 6.5, -.2, .3, 13, 20.6, S, .2); box(4.7, 6.1, -.35, 0, 18.2, 19.8, glow('#5affb0', 1.2), 0)
-    for k in range(3): box(4.7, 6.1, -.35, 0, 14 + k * 1.3, 14.7 + k * 1.3, K, 0)
-    box(-5.8, 2.6, -.2, .5, 2.6, 6, K, .3); box(-5.2, 2, -.4, 0, 5, 5.7, S, .1)
-    for i in range(4): box(-5 + i * 3, -3.2 + i * 3, 2, D - 2, H, H + .4, K, 0)
+    """The body; the glowing front (name, cans, one that fell) is drawn in pixels in pack.py."""
+    P = plain(['#e0382e', '#2f80e0', '#eba51e'][v % 3], .3); D2 = plain(['#8e1c22', '#1a4a94', '#a8680e'][v % 3], .5); K = plain('#14161e', .35); S = plain('#c4ccda', .3, .6); H = 28.4; D = 8.
+    box(-8.2, 8.2, 0, D, .8, H, P, .7); box(-7.6, 7.6, .4, D - .4, 0, 1, K, 0); box(-7.6, 7.6, 1.4, D - 1.2, H - .1, H + .3, D2, 0)
+    for i in range(3): box(-5.6 + i * 4, -3.2 + i * 4, 2.6, D - 2.4, H + .1, H + .6, K, 0)
+    box(5.2, 7.2, -.3, .3, 12.6, 19.6, S, .2); box(5.6, 6.8, -.5, 0, 17, 18.8, glow('#5affb0', 1.2), 0); box(5.6, 6.8, -.5, 0, 13.4, 14.6, K, 0)
 
 
 def phone(v):
-    P = painted('#b02a2a', rust=.2, grime=.5, gloss=.28, coat=.5, seed=90); K = plain('#14161e', .4); S = plain('#b8bec8', .3, .8); H = 30.; D = 10.
-    box(-7, 7, 0, D, 0, 1.6, P, .3); box(-6.2, 6.2, D - .8, D, 1, H - 3, P, 0)
-    for x in (-6.4, 6.4):
-        for y in (.5, D - .6): box(x - .75, x + .75, y - .6, y + .6, 1, H - 3, P, .15)
-    box(-5.6, 5.6, D - 1.2, D - .9, 2, H - 4, glow('#ffd9a0', .55), 0)
-    box(-1.6, 3.2, D - 3, D - 1, 10, 18.6, K, .2); box(-1, .4, D - 3.6, D - 3, 11, 17.4, S, .3); box(1, 2.8, D - 3.2, D - 2.9, 12.6, 15.6, S, 0)
-    for z in (1.6, 7.4, 13.2, 19, 24.8): box(-6, 6, .1, .7, z, z + .75, P, .1)
-    for x in (-2.1, 2.1): box(x - .3, x + .3, .1, .7, 1.6, 25, P, .1)
-    box(-7.4, 7.4, -.4, D + .4, H - 4, H - .4, P, .4); box(-5.6, 5.6, -.6, 0, H - 3.4, H - 1.1, glow('#fff0c8', 1.2), 0); label('PHONE', 0, -.75, H - 2.25, 2.3, K, bold=.09)
-    frustum((-6.8, 6.8, 0, D), H - .4, (-4, 4, 2.6, D - 2.6), H + 2.2, P, .5)
+    """Somebody left in a hurry: the light is on and the receiver hangs on its cord."""
+    P = plain('#c83434', .3); P2 = plain('#8e2028', .5); K = plain('#14101c', .5); S = plain('#c4ccda', .3, .6); H = 30.; D = 10.; u = 1 / .839
+    box(-7.2, 7.2, 0, D, 0, 1.8, P2, .3); box(-6.2, 6.2, D - .8, D, 1, H - 3, P2, 0)
+    for x in (-6.6, 6.6): box(x - .9, x + .9, -.2, .9, 1, H - 3, P, .15); box(x - .6, x + .6, D - 1.2, D, 1, H - 3, P2, 0); box(x - .3, x + .3, .8, D, 1, 4.4, P2, 0)
+    box(-5.8, 5.8, D - 1.6, D - .9, 2, H - 4, glow('#ffd894', .8), 0)
+    # the telephone and its hanging receiver are drawn in pack.py
+    box(-6, 6, -.1, .8, 1.4, 4.6, P, .2); box(-6, 6, -.1, .7, 13.2, 14.4, P, .1)
+    box(-7.6, 7.6, -.5, D + .4, H - 8.4, H, P, .4); frustum((-7, 7, 0, D), H - .1, (-4, 4, 2.6, D - 2.6), H + 2.4, P, .5)
 
 
 def stall(v):
-    c = ['#c03a34', '#2f8a68', '#d8901e', '#6a42b4'][v % 4]; W1 = wood('#8f6238', 'x', seed=v); WZ = wood('#6a4628', 'z', seed=v + 2); WD = wood('#7a5230', 'x', seed=v + 5); D = 12.
-    for x in (-16, 16):
-        for y in (1, D - .5): box(x - .9, x + .9, y - .8, y + .8, 0, 32 if y > 5 else 28, WZ, .2)
-    for i in range(4): box(-15.4, 15.4, .4, 1.3, .6 + i * 2.4, 2.8 + i * 2.4, W1, .15)
-    for i in range(3): box(-16, 16, -.6 + i * 2.5, 1.7 + i * 2.5, 10, 10.9, WD, .15); box(-15, 15, D - 1.4, D - .6, 11 + i * 4.2, 15 + i * 4.2, WZ, .1); box(-15, 15, D - 3.4, D - 1.2, 15 + i * 5, 15.7 + i * 5, W1, .1) if i < 2 else None
-    goods = [['#e2482e', '#f0b428', '#7cc23c', '#f08aa8', '#e8e0cc'], ['#f2f2ea', '#c8d8e0', '#f0a08a', '#8ab0c0', '#e8e0cc'], ['#f0c050', '#e07a30', '#f6e6b0', '#b0482e', '#8ad070'], ['#e060c0', '#60c0f0', '#f0e060', '#80f0a0', '#f09050']][v % 4]
-    rnd = random.Random(v)
-    for b in range(4):    # goods in shallow boxes
-        x0 = -15 + b * 7.6; box(x0, x0 + 7, -.4, 6.2, 10.8, 12.6, WZ, .15)
-        for i in range(14): ball((x0 + 1.1 + (i % 5) * 1.2 + rnd.uniform(-.2, .2), .6 + (i // 5) * 1.9 + rnd.uniform(-.2, .2), 12.9 + rnd.uniform(0, .5)), rnd.uniform(.85, 1.1), plain(goods[(b + v) % 5], .4), 2)
-    for b in range(13): cyl((-13.4 + b * 2.2, D - 2.4, 15.7), (-13.4 + b * 2.2, D - 2.4, 18.6 + (b % 3) * .5), .85, .7, plain(goods[(b * 2 + v) % 5], .35), 10)
-    A = plain(c, .75); B = plain('#eadfc6', .75); n = 9; w = 37 / n    # awning with a scalloped hem
+    """0: fruit, and a mouse that helps itself. 1: fish on ice, and somebody on the roof who is only resting. 2: steamed buns. 3: potions."""
+    v %= 4; c = ['#d8443a', '#2f9a72', '#e89a24', '#7a4ccc'][v]; W1 = wood('#a87444', 'x', seed=v); WZ = wood('#6a4628', 'z', seed=v + 2); WD = wood('#8a5c36', 'x', seed=v + 5); K = plain('#1c1216', .9); D = 12.
+    for x in (-15.6, 15.6):
+        for y in (1, D - .5): box(x - 1, x + 1, y - .8, y + .8, 0, 32 if y > 5 else 28, WZ, .2)
+    box(-15, 15, .8, 2, .6, 10, K, 0); [box(-15.2, 15.2, .1, 1.1, .8 + i * 3.2, 3.2 + i * 3.2, W1, .15) for i in range(3)]
+    for i in range(3): box(-16.6, 16.6, -.8 + i * 2.5, 1.7 + i * 2.5, 9.8, 11.2, WD, .15); box(-15, 15, D - 1.4, D - .6, 11 + i * 4.2, 14.8 + i * 4.2, WZ, .1)
+    box(-15, 15, D - 4, D - 1.2, 17.4, 18.6, W1, .1)
+    jars = [['#f0b428', '#d8443a', '#7cc23c'], ['#8ad8f0', '#f6ecd2', '#f0a08a'], ['#f6ecd2', '#e07a30', '#c8482e'], ['#ff6ad0', '#5ad0ff', '#8aff9a']][v]
+    for b in range(6): x = -12.6 + b * 5; cyl((x, D - 2.8, 18.6), (x, D - 2.8, 22), 1.5, 1.4, plain(jars[b % 3], .35), 12); cyl((x, D - 2.8, 22), (x, D - 2.8, 23), 1.1, 1.1, plain('#f6ecd2', .6), 10)
+    for b in range(3):    # three trays on the counter; what lies in them is drawn in pack.py
+        x0 = -15.6 + b * 10.5; box(x0, x0 + 10, -1, 6.4, 11, 13, WZ, .15); box(x0 + 1, x0 + 9, -.2, 5.6, 12.4, 13.2, plain('#d8f0fa', .3) if v == 1 else K, 0)
+    A = plain(c, .75); B = plain('#f6e8cc', .75); n = 9; w = 4.    # awning with a scalloped hem
     for i in range(n):
-        x = -18.5 + i * w; m = B if i % 2 else A; bm = bmesh.new(); pts = [(-1.2, 27.2), (-.4, 28.4), (5, 31.2), (D + .6, 33)]
+        x = -18 + i * w; m = B if i % 2 else A; bm = bmesh.new(); pts = [(-1.2, 27.2), (-.4, 28.4), (5, 31.2), (D + .6, 33)]
         lo = [bm.verts.new((x, y, z)) for y, z in pts]; hi = [bm.verts.new((x + w, y, z)) for y, z in pts]
         for k in range(3): bm.faces.new((lo[k], hi[k], hi[k + 1], lo[k + 1]))
         s = obj('awn', bm, m).modifiers.new('s', 'SOLIDIFY'); s.thickness = .4
-        box(x + .05, x + w - .05, -1.5, -1.1, 25.8, 27.4, m, 0); cyl((x + w / 2, -1.5, 25.8), (x + w / 2, -1.1, 25.8), w * .46, w * .46, m, 16)
-    for x, g in ((-10, '#ffcf7a'), (10, '#ffb45c')):
-        cyl((x, .6, 23.6), (x, .6, 27), .25, .25, plain('#22252f')); ball((x, .6, 21.8), (1.9, 1.9, 2.1), glow(g, 1.5)); cyl((x, .6, 23.6), (x, .6, 24.2), 1.2, .9, plain('#14151b'))
-    l = bpy.data.lights.new('p', 'POINT'); l.energy = 2600; l.color = (1, .72, .4); l.shadow_soft_size = 2
-    o = bpy.data.objects.new('p', l); bpy.context.scene.collection.objects.link(o); o.location = (0, -1, 22)
+        box(x, x + w, -1.5, -1.1, 25.4, 27.4, m, 0); cyl((x + w / 2, -1.5, 25.5), (x + w / 2, -1.1, 25.5), w * .47, w * .47, m, 16)
+    for x, g in ((-5.4, '#ffcf7a'), (5.2, '#ffb45c')): ball((x, -.4, 22.6), (1.7, 1.7, 1.8), glow(g, 1.5)); cyl((x, -.4, 24), (x, -.4, 25), 1.3, .9, K)
+    l = bpy.data.lights.new('p', 'POINT'); l.energy = 3000; l.color = (1, .76, .46); l.shadow_soft_size = 2
+    o = bpy.data.objects.new('p', l); bpy.context.scene.collection.objects.link(o); o.location = (0, -2.4, 22.6)
 
 
 def lamp(kind):
@@ -159,10 +141,10 @@ def lamp(kind):
 
 
 def bench(v):
-    W1 = wood('#a06c3c', 'x', seed=3); I = painted('#2c3242', rust=.2, gloss=.3, metal=.6, wear=.7)
+    W1 = wood('#b87c46', 'x', seed=3); I = plain('#343a50', .4, .4)
     for x in (-10.4, 10.4):
-        box(x - .8, x + .8, 0, 1.5, 0, 6.4, I, .3); box(x - .8, x + .8, 6, 7.4, 0, 14.4, I, .3); box(x - .8, x + .8, 0, 7, 5, 6.2, I, .3); box(x - .9, x + .9, -.5, 6.4, 9, 10, I, .35); box(x - .7, x + .7, -.2, 1, 6, 9.4, I, .2)
-    for i in range(3): box(-13.4, 13.4, -.2 + i * 2.2, 1.7 + i * 2.2, 6.2, 7.2, W1, .25); box(-13.4, 13.4, 5.6 + i * .25, 6.5 + i * .25, 8.6 + i * 2.2, 10.5 + i * 2.2, W1, .25)
+        box(x - .9, x + .9, 0, 1.6, 0, 6.4, I, .3); box(x - .9, x + .9, 6.6, 8, 0, 15, I, .3); box(x - .9, x + .9, 0, 7, 4.8, 6, I, .3); box(x - 1, x + 1, -.6, 6.8, 9, 10.4, I, .35); box(x - .8, x + .8, -.4, .9, 6, 9.4, I, .2)
+    for i in range(3): box(-13.4, 13.4, -.4 + i * 2.5, 1.3 + i * 2.5, 6.2, 7.3, W1, .2); box(-13.4, 13.4, 5.9 + i * .2, 6.7 + i * .2, 8.8 + i * 2.7, 10.7 + i * 2.7, W1, .2)
 
 
 # --- Greenery ------------------------------------------------------------------------------------------------------------
@@ -194,16 +176,15 @@ def shadeleaf(h): return '#' + ''.join(f'{int(int(h[i:i + 2], 16) * .5):02x}' fo
 def bush(v):
     L = leaf(*[('#2a6a40', '#7ccc6a'), ('#566e2a', '#b4d45c')][v % 2], v); rnd = random.Random(v)
     leaves([(-4.6, 3, 4, 4.4, 4), (4.4, 3.2, 3.8, 4.4, 3.8), (0, 4.4, 5.8, 5, 4.8), (.6, 1, 3.4, 4.4, 3.2)], 2600, 1.8, L, v)
-    if v % 3 == 0:
-        for i in range(9): an = rnd.uniform(0, 6.3); ball((math.cos(an) * rnd.uniform(2, 7), 1 - rnd.uniform(0, 1.5), rnd.uniform(4, 9)), .95, plain(['#ff8ac0', '#ffe07a', '#ffffff'][i % 3], .5), 2)
+    # 0 and 3 are in flower: drawn in pack.py (BEDS)
 
 
 def planter(v):
     S = plain('#84766c', .85); L = leaf('#1e5034', '#66ae5a', 9); rnd = random.Random(v)
     box(-12.4, 12.4, 0, 10, 0, 7, S, .7); box(-13, 13, -.6, 10.6, 6, 7.8, S, .5); box(-11.4, 11.4, 1, 9, 7.4, 8, plain('#1c1512', .9), 0)
-    for i in range(3): box(-10.6 + i * 7.4, -4.2 + i * 7.4, -.2, .4, 1.4, 4.8, S, .2)
+    for i in range(3): box(-10.8 + i * 7.6, -4.4 + i * 7.6, -.4, .4, 1.4, 4.8, plain('#a4968a', .85), .3)
     leaves([(-8, 5, 10.4, 3.9, 3.4), (-2.6, 5, 11.6, 3.9, 4), (3, 5, 11, 4, 3.6), (8.4, 5, 10.4, 3.6, 3.4)], 2300, 1.8, L, v)
-    for i in range(11): ball((rnd.uniform(-10, 10), rnd.uniform(1, 4), rnd.uniform(11.4, 15)), 1., plain(['#ff7ab0', '#ffd86a', '#ffffff', '#c88aff'][(i + v) % 4], .5), 2)
+    # its flowers are drawn in pack.py (BEDS)
 
 
 def cone(v):
@@ -290,7 +271,6 @@ PROPS = {
     'roof_laundry': (roof_laundry, range(2), 44, 24, 20, 19),
     'roof_pipe': (roof_pipe, range(2), 68, 18, 32, 14),
     # Night Plaza
-    'portal': (portal, range(1), 72, 86, 32, 76),
     'gate': (gate, range(2), 132, 148, 58, 136),
     'chains': (chains, range(1), 60, 84, 30, 2),
     'fountain': (fountain, range(1), 64, 54, 30, 48),
@@ -310,6 +290,8 @@ import marks  # noqa: E402  the landmarks of the city
 PROPS.update(marks.PROPS)
 import pound  # noqa: E402  Animal Control's trailer and the Shelter
 PROPS.update(pound.PROPS)
+import moongate  # noqa: E402  the way up into the city
+PROPS.update(moongate.PROPS)
 import importlib, traceback  # noqa: E402
 for _m in ('trees', 'plants', 'homely', 'outland', 'sights'):    # the open world: what grows there, and what people left there
     try: PROPS.update(importlib.import_module(_m).PROPS)

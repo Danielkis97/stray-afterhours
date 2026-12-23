@@ -361,8 +361,9 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await page.click("#cr-save");
   await expect(page.locator("#hub-portal")).toBeVisible();
   // Walk north into the portal and use it with E.
-  await page.keyboard.down("w"); await page.waitForTimeout(800); await page.keyboard.up("w");
-  await expect(page.locator("#hub-prompt")).toContainText("Night Shift");
+  await page.keyboard.down("w"); // until one is there: a busy machine takes longer for the way
+  await expect(page.locator("#hub-prompt")).toContainText("Night Shift", { timeout: 20_000 });
+  await page.keyboard.up("w");
   await page.keyboard.press("e");
   await expect(page.locator("#start")).toBeVisible();
   await page.click("#start");
@@ -410,6 +411,12 @@ test("death loses unsecured run loot", async ({ page }) => {
   expect(await stashCount(page)).toBe(before);
 });
 
+/** Presses the key as a player does: once the town says what it is for. On a busy machine that can take a few pictures. */
+async function useAt(page: Page, id: string) {
+  await page.waitForFunction((id) => (window.__night as unknown as { hub: { near: { id: string } | null } }).hub.near?.id === id, id, { timeout: 15_000 });
+  await page.keyboard.press("e");
+}
+
 test("undercity town: merchant, contract board and statues work", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -429,24 +436,24 @@ test("undercity town: merchant, contract board and statues work", async ({ page 
   const stash = () => page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!) as { stash: unknown[]; caps: number });
   // Merchant: buy the first offer.
   const before = await stash();
-  await go("merchant"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  await go("merchant"); await useAt(page, "merchant");
   await page.click('[data-buy="0"]');
   const after = await stash();
   expect(after.stash.length).toBe(before.stash.length + 1);
   expect(after.caps).toBeLessThan(before.caps);
   await page.click("#shop-close");
   // Contract board: claim the finished contract.
-  await go("board"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  await go("board"); await useAt(page, "board");
   await page.click('[data-claim="0"]');
   expect((await stash()).caps).toBeGreaterThan(after.caps);
   await page.click("#contracts-close");
   // Statue: walk up to the dragon and pick it.
-  await go("statue", "dragon"); await page.waitForTimeout(200); await page.keyboard.press("e");
+  await go("statue", "dragon"); await useAt(page, "statue");
   expect(await page.evaluate(() => (window.__night as unknown as { hub: H }).hub.selected)).toBe("dragon");
   expect(errors).toEqual([]);
 });
 
-test("undercity fast travel walks toward a spot picked on the minimap", async ({ page }) => {
+test("undercity fast travel walks toward a spot picked on the map", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/night.html?all");
@@ -456,10 +463,13 @@ test("undercity fast travel walks toward a spot picked on the minimap", async ({
   type H = { x: number; y: number; travel: unknown; stations: { id: string; x: number; y: number }[] };
   const dist = () => page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return Math.hypot(s.x - h.x, s.y - h.y); });
   const start = await dist();
-  // Click the merchant on the minimap (canvas maps 180 px to the 120-tile town).
-  const box = (await page.locator("#hub-map").boundingBox())!;
-  const pos = await page.evaluate(() => { const h = (window.__night as unknown as { hub: H }).hub; const s = h.stations.find((q) => q.id === "merchant")!; return { x: ((s.x - 68 * 16) * 180) / (120 * 16), y: ((s.y + 12 - 84 * 16) * 180) / (120 * 16) }; });
-  await page.mouse.click(box.x + (pos.x * box.width) / 180, box.y + (pos.y * box.height) / 132);
+  // The small map opens the drawn world map; a click on the merchant there travels.
+  type M = { ready: boolean; warm(ms: number): void; screen(x: number, y: number): { x: number; y: number } };
+  await page.evaluate(() => { const m = (window.__night as unknown as { worldMap: M }).worldMap; for (let i = 0; i < 400 && !m.ready; i++) m.warm(50); });
+  await page.click("#hub-map");
+  await expect(page.locator("#world-map")).toBeVisible();
+  const pos = await page.evaluate(() => { const n = window.__night as unknown as { hub: H; worldMap: M }; const s = n.hub.stations.find((q) => q.id === "merchant")!; return n.worldMap.screen(s.x, s.y + 20); });
+  await page.mouse.click(pos.x, pos.y);
   await page.waitForTimeout(4000);
   expect(await dist()).toBeLessThan(start * 0.5);
   expect(errors).toEqual([]);
@@ -482,8 +492,7 @@ test("workshop: upgrade, salvage and craft use materials", async ({ page }) => {
   await expect(page.locator("#hub-map")).toBeVisible({ timeout: 15_000 });
   const prof = () => page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!) as { caps: number; materials: Record<string, number>; stash: { id: string; upgrade?: number; stats: { value: number }[] }[] });
   await page.evaluate(() => { const h = (window.__night as unknown as { hub: { x: number; y: number; stations: { id: string; x: number; y: number }[] } }).hub; const s = h.stations.find((q) => q.id === "workshop")!; h.x = s.x; h.y = s.y + 12; });
-  await page.waitForTimeout(200);
-  await page.keyboard.press("e");
+  await useAt(page, "workshop");
   // Upgrade item a twice.
   await page.click('[data-up="a"]');
   await page.click('[data-up="a"]');
@@ -1123,8 +1132,7 @@ test("the Shelter shows who is home, and somebody with two hearts can come along
   await page.waitForFunction(() => !!window.__night);
   if (await page.locator("#cr-save").isVisible()) await page.click("#cr-save");
   await page.evaluate(() => { const h = (window.__night as unknown as { hub: unknown }).hub as { x: number; y: number; stations: { id: string; x: number; y: number }[] }, s = h.stations.find((q) => q.id === "shelter")!; h.x = s.x; h.y = s.y + 24; });
-  await page.waitForTimeout(300);
-  await page.keyboard.press("e");
+  await useAt(page, "shelter");
   await expect(page.locator(".shelter article.unmet")).toHaveCount(6);
   await expect(page.locator('[data-pal="pip"]')).toBeDisabled();
   await page.click('[data-pal="biscuit"]');

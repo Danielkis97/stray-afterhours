@@ -1,5 +1,7 @@
 // A tiny pixel-painting library. Everything is painted into an RGBA buffer
 // without anti-aliasing so sprites stay crisp when the low-res frame is scaled.
+import { pen, surface } from "./surface";
+
 export type Color = string;
 
 const parsed = new Map<string, number>();
@@ -185,12 +187,9 @@ export class Pix {
   }
   /** As a picture address for the interface. Painted in main memory: reading a canvas back from a busy graphics card
    *  can stall the game for a quarter of a second. */
-  url(): string { return this.canvas(true).toDataURL(); }
-  canvas(read = false): HTMLCanvasElement {
-    const c = document.createElement("canvas");
-    c.width = this.w;
-    c.height = this.h;
-    const ctx = c.getContext("2d", read ? { willReadFrequently: true } : undefined)!;
+  url(): string { return this.canvas().toDataURL(); }
+  canvas(): HTMLCanvasElement {
+    const c = surface(this.w, this.h), ctx = pen(c);
     const img = ctx.createImageData(this.w, this.h);
     new Uint32Array(img.data.buffer).set(this.data);
     ctx.putImageData(img, 0, 0);

@@ -41,8 +41,7 @@ def car(v):
         for y in (-.12, W - .28):
             box(3.2, 9.4, y, y + .4, 10.2, 14.8, G, .15); box(2.1, 2.5, y - .05, y + .4, 4, 16, K, 0)
         frustum((L - 8.6, L - 4.3, 1.6, W - 1.6), 10.6, (L - 9.6, L - 8.2, 2.2, W - 2.2), 16.2, G, .2)
-        white = plain('#f2ecd8', .5)
-        label('FISH', -7.5, -.1, 9.6, 5.4, white); box(-L + 2, 1.2, -.1, .1, 5.1, 5.9, white, 0)
+        box(-L + 2, 1.2, -.1, .1, 4.2, 5.4, plain('#f2ecd8', .5), 0)
         for x in (-12, -4): box(x - 2.5, x + 2.5, 5, 12, 17, 18.2, R, .4)
     elif kind == 'pickup':
         cabin(-3, 9.6, -1.4, 5.6)
@@ -57,9 +56,6 @@ def car(v):
     else: cabin(-11.4, 8.6, -7.6, 2.8)
     if kind == 'taxi':
         box(-4.8, -.2, 5, W - 5, roof - .1, roof + 2.4, glow('#ffe9a0', 1.), .5)
-        for i in range(14):
-            for j in (0, 1):
-                if (i + j) % 2 == 0: box(-9 + i * 1.5, -7.5 + i * 1.5, -.1, .2, 6 + j * 1.3, 7.3 + j * 1.3, K, 0)
     # Doors, handles, mirrors, sills, bumpers, lights.
     if kind != 'van':
         two = kind in ('sport', 'pickup')
@@ -98,19 +94,13 @@ def bogies():
     for s in (-1, 1): box(s * 46 - 2, s * 46 + 2, 12, 17, 4.4, 6.4, K, .5)
 
 
-def tag(txt, x, y, z, size, face, back, power=.3, bold=.06):
-    """Spray paint: a dark drop shadow and a face that keeps a little of its colour at night."""
-    label(txt, x + size * .06, y, z - size * .06, size, plain(back, .5), bold=bold + .04)
-    label(txt, x, y - .25, z, size, glow(face, power), bold=bold)
-
-
 def wagon(v):
     v %= 4; bogies(); cream = plain('#e6dcc2', .7)
     if v == 0:    # a boxcar with a sliding door, rust and stencils
         P = painted('#8f3b2c', rust=.75, grime=.7, gloss=.5, seed=1); Q = painted('#7a3226', rust=.65, grime=.6, gloss=.5, seed=2)
         box(-45, 45, 2.6, 28, 6, 22, P, .5)
-        for x in range(-43, 44, 5):
-            if abs(x) > 11: box(x - .7, x + .7, 1.7, 2.8, 6.6, 21.2, P, .25)
+        for x in range(-43, 44, 4):
+            if abs(x) > 11 and not -43 < x < -13 and not 19 < x < 39: box(x - .7, x + .7, 1.7, 2.8, 6.6, 21.2, P, .25)
         box(-10, 10, 1.4, 2.8, 7, 21, Q, .3); box(-16, 16, 1.1, 1.9, 21, 21.8, painted('#5a5e68', rust=.4), 0)
         for x in (-5, 0, 5): box(x - .4, x + .4, 1, 1.6, 7.6, 20.4, P, 0)
         for z in (11, 16.6): box(-9.4, 9.4, 1, 1.5, z, z + .8, P, 0)
@@ -121,15 +111,13 @@ def wagon(v):
             frustum((x - .5, x + .5, 2, 15), 22.4, (x - .5, x + .5, 14.6, 15), 25.2, F, .1); frustum((x - .5, x + .5, 15, 28.4), 22.4, (x - .5, x + .5, 15, 15.4), 25.2, F, .1)
         B = wood('#8a7050')
         for x in range(-44, 42, 6): box(x, x + 5.6, 13.2, 17.2, 25, 25.8, B, .1)
-        label('STRAY', -27.5, 1.5, 13.6, 9.2, cream, bold=.04); label('421', 29, 1.5, 13.6, 9.2, cream, bold=.04)
+        box(-9.4, -3, .6, 1.4, 7.4, 20.6, plain('#0c0810', 1), 0)    # the door stands open a hand, and somebody looks out
     elif v == 1:  # a blue boxcar a writer found
         P = painted('#3f5a74', rust=.45, grime=.6, gloss=.45, seed=7)
-        corrugated(-45, 45, 6, 22, 2.2, P, 5, 1.); box(-45, 45, 3.4, 28, 6, 22, P, .4); box(-45.4, 45.4, 1.6, 2.8, 21.4, 22.6, P, .2)
+        corrugated(-45, 45, 6, 22, 2.2, P, 6, 1.); box(-45, 45, 3.4, 28, 6, 22, P, .4); box(-45.4, 45.4, 1.6, 2.8, 21.4, 22.6, P, .2)
         for x in (-44.4, 44.4): box(x - .8, x + .8, 1.6, 3, 6, 22.4, P, .2)
         corrugated(-45, 45, 2, 28, 23, painted('#4a6076', rust=.5, grime=.6, gloss=.5, seed=8), 6, .8, 'top')
         for x in (-30, 30): cyl((x, 15, 22.5), (x, 15, 25), 3.4, 3.4, P, bevel=.4); cyl((x, 15, 25), (x, 15, 25.6), 4.2, 3, P)
-        tag('STRAY', 0, 1.6, 14, 15.5, '#ff3fa0', '#1a1030'); tag('404', 33, 1.5, 13, 10, '#48e0ff', '#10202c')
-        for x, z, r in ((-35.5, 10.8, 3.1), (-40, 13.6, 1.35), (-37.2, 16.4, 1.45), (-33.8, 16.4, 1.45), (-31, 13.6, 1.35)): cyl((x, 1.5, z), (x, 1.7, z), r, r, glow('#ffd23c', .3))    # a paw
     elif v == 2:  # a tank car
         P = painted('#c9cbc6', rust=.55, grime=.8, gloss=.3, seed=5); B = painted('#39404c', rust=.5, seed=6); Y = plain('#d8a020', .5)
         z, r, y = 15.6, 10.2, 15
@@ -142,7 +130,7 @@ def wagon(v):
         for x in (-5.4, -2.4): cyl((x, 2.6, 5), (x, 4.4, 24), .5, .5, B)
         for zz in range(7, 24, 3): cyl((-5.4, 2.6 + (zz - 5) * .09, zz), (-2.4, 2.6 + (zz - 5) * .09, zz), .42, .42, B)
         for x in (-34, 34): box(x - 3.6, x + 3.6, 5, 25, 5, 9.6, B, .4)
-        label('OIL', 22, 4.5, 15.5, 10, plain('#b03024', .6), bold=.05)
+        box(14, 30, 4.6, 5.4, 10.6, 21, plain('#e4e0d2', .6), .2)
         d = box(-2.6, 2.6, 0, .3, -2.6, 2.6, Y, .1); d.matrix_world = Matrix.Translation((-22, 4.3, 15.5)) @ Matrix.Rotation(math.pi / 4, 4, 'Y')
     else:         # an open wagon full of coal
         P = painted('#54506a', rust=.8, grime=.8, gloss=.55, seed=9); I = painted('#3c3a48', rust=.8, seed=10)
@@ -159,7 +147,7 @@ def wagon(v):
             for q in bmesh.ops.create_icosphere(bm, subdivisions=1, radius=s)['verts']:
                 q.co = Vector((q.co.x * rnd.uniform(.7, 1.1) + x, q.co.y * rnd.uniform(.7, 1.1) + y, q.co.z * rnd.uniform(.6, 1) + z))
         obj('coal', bm, g.m)
-        label('77', -35, .9, 12.4, 8.4, cream, bold=.05); tag('NITE', 10, .9, 12.4, 11.5, '#a8ff4a', '#120c20')
+        cyl((36, -1, 0), (36, -1, 4.6), 1.5, 1.5, plain('#a8ff4a', .4), 12); cyl((36, -1, 4.6), (36, -1, 6), .8, .8, plain('#f4f0e6', .5), 8)    # the can of the one who had to run before the last letter was done
 
 
 # --- Containers -------------------------------------------------------------------------------------------------------
@@ -167,19 +155,22 @@ CONT = [('#a8402c', 'KAT'), ('#2a5ea8', 'NOVA'), ('#2f8456', 'GRN'), ('#c8922a',
 
 
 def container(v):
+    """The names are stamped (pack.py). Number 4 is somebody's home: a door stands open, there is a curtain and a light."""
     col, name = CONT[v % 5]; H = 17.5; D = 17.
-    P = painted(col, rust=.6, grime=.65, gloss=.42, seed=20 + v); F = painted(col, rust=.75, grime=.8, gloss=.5, seed=30 + v); K = plain('#15161d')
-    corrugated(-21.6, 21.6, 1.6, H - 1.4, .5, P, 3.6, 1.); box(-21.8, 21.8, 1.8, D, 1, H - 1, P, 0)
-    corrugated(-21.6, 21.6, 1.2, D - 1, H - .4, P, 4.5, .6, 'top')
+    P = plain(col, .5); P2 = painted(col, rust=.35, grime=.4, gloss=.5, wear=.3, seed=20 + v); F = painted(col, rust=.5, grime=.5, gloss=.5, wear=.8, seed=30 + v); K = plain('#15161d')
+    corrugated(-21.5, 21.5, 1.6, H - 1.4, .5, P2, 4., 1.1); box(-21.8, 21.8, 1.8, D, 1, H - 1, P, 0)
+    box(-21.5, 21.5, 1.2, D - 1, H - .6, H, P2, 0); dk = plain('#%02x%02x%02x' % tuple(int(int(col[k:k + 2], 16) * .66) for k in (1, 3, 5)), .6); lt = plain('#%02x%02x%02x' % tuple(int(255 - (255 - int(col[k:k + 2], 16)) * .8) for k in (1, 3, 5)), .5)
+    for i in range(8): x = -17.5 + i * 5; box(x - .5, x + .5, 1.4, D - 1.2, H - .2, H + .12, dk, 0); box(x + .5, x + 1.5, 1.4, D - 1.2, H - .2, H + .2, lt, 0)    # ribs, two whole pixels each
     for x in (-22, 22):
-        box(x - 1, x + 1, 0, 1.7, 0, H, F, .25); box(x - 1, x + 1, D - 1.2, D + .4, 0, H, F, .25); box(x - .9, x + .9, 0, D, H - 1.3, H, F, .25)
-        for z in (0, H - 1.9): box(x - 1.3, x + 1.3, -.25, 1.1, z, z + 2, F, .2); box(x - .5, x + .5, -.4, -.2, z + .6, z + 1.4, K, 0)
+        box(x - 1.1, x + 1.1, 0, 1.7, 0, H, F, .25); box(x - 1.1, x + 1.1, D - 1.2, D + .4, 0, H, F, .25); box(x - 1, x + 1, 0, D, H - 1.3, H + .2, F, .25)
+        for z in (0, H - 1.9): box(x - 1.4, x + 1.4, -.35, 1.1, z, z + 2, plain('#c4c8d0', .5, .5), .2)
     for z0, z1 in ((0, 1.8), (H - 1.6, H)): box(-22.6, 22.6, 0, 1.2, z0, z1, F, .25)
-    box(-22.6, 22.6, D - .9, D + .4, H - 1.4, H, F, .25)
-    white = plain('#ece6d6', .65); big = len(name) < 5
-    label(name, -8 if big else -5, .3, 9.4, 9 if big else 8, white, bold=.05)
-    S = plain('#c4c8d0', .35, .6)    # door end: two lock rods with handles
-    for x in (12.6, 17.4): cyl((x, -.1, 1.6), (x, -.1, H - 1.6), .55, .55, S, 10); box(x - .2, x + 2.2, -.7, -.1, 7.4, 8.8, S, .1)
+    box(-22.6, 22.6, D - .9, D + .4, H - 1.4, H + .1, F, .25); box(-20.6, 11, .2, 1, 1.6, 15.9, P, 0)
+    S = plain('#d4d8e0', .35, .5)
+    if v % 5 == 4:
+        box(12, 20.6, -.1, 1, 1.8, 15.6, K, 0); box(12.6, 20, -.3, 0, 2, 15, glow('#ffb85a', .9), 0); box(12.6, 15.8, -.8, -.2, 2.4, 15.2, plain('#ff7ab0', .9), .3); box(18.8, 20.4, -.8, -.2, 2.4, 15.2, plain('#ff7ab0', .9), .3)
+        o = box(0, 8, -.5, .5, 1.6, 15.6, P, .3); o.matrix_world = Matrix.Translation((20.8, -.4, 0)) @ Matrix.Rotation(-.95, 4, 'Z'); box(10.4, 13, -4, -1.4, 0, 3, plain('#c8794a', .8), .3); ball((11.7, -2.7, 4.4), (1.9, 1.7, 1.9), plain('#6ac06a', .8), 2)
+    else:
+        for x in (12.6, 17.6): cyl((x, -.3, 1.6), (x, -.3, H - 1.6), .75, .75, S, 10); box(x - .2, x + 2.6, -1., -.2, 7., 8.8, S, .1)
     if v % 5 in (1, 3):    # a couple of tyres somebody left on the roof
-        for i, (x, y) in enumerate(((12, 8), (13.2, 8.6))):
-            cyl((x, y, H + i * 2), (x, y, H + 2 + i * 2), 3.5, 3.5, plain(TYRE, .85), bevel=.6); cyl((x, y, H + 1.9 + i * 2), (x, y, H + 2.1 + i * 2), 1.7, 1.7, K)
+        for i, (x, y) in enumerate(((12, 8), (13.2, 8.6))): cyl((x, y, H + i * 2), (x, y, H + 2 + i * 2), 3.8, 3.8, plain('#2a2b38', .85), bevel=.6); cyl((x, y, H + 1.9 + i * 2), (x, y, H + 2.1 + i * 2), 1.8, 1.8, K)

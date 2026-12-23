@@ -13,6 +13,7 @@ import type { Reward, Room } from "../world/depths";
 import { TILE } from "../world/map";
 import { CAR_RUN, CAR_TIME, KETTLE_R, TOWEL } from "../game/ai";
 import type { Run } from "../game/run";
+import { pen } from "./surface";
 
 const ramp = (c: string, dark = "#0c0a1c", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -188,7 +189,7 @@ function slipstream(c: Ctx, x: number, y: number, s: Surge, t: number) {
 const turned = new Map<number, HTMLCanvasElement>();
 function mirror(v: number, img: HTMLCanvasElement) {
   let m = turned.get(v); if (m) return m;
-  m = document.createElement("canvas"); m.width = img.width; m.height = img.height; const e = m.getContext("2d")!; e.translate(img.width, 0); e.scale(-1, 1); e.drawImage(img, 0, 0); turned.set(v, m); return m;
+  m = document.createElement("canvas"); m.width = img.width; m.height = img.height; const e = pen(m); e.translate(img.width, 0); e.scale(-1, 1); e.drawImage(img, 0, 0); turned.set(v, m); return m;
 }
 function train(list: List, c: Ctx, X: Num, Y: Num, s: Surge) {
   if (s.t < 0) return;

@@ -24,7 +24,7 @@ def supply(v):
 
 
 def chute(v):
-    R = plain('#d8483a', .75); C = plain('#f4ead6', .75); K = plain('#3a3a48', .7); n = 10; m = 7; cz = 23
+    R = plain('#d8483a', .75); C = plain('#f4ead6', .75); K = plain('#c8bca4', .7); n = 10; m = 7; cz = 23
     for i in range(n):    # a canopy of ten panels, each bulging between its seams
         bm = bmesh.new(); g = []
         for a in range(5):
@@ -33,7 +33,7 @@ def chute(v):
         for a in range(4):
             for j in range(m): bm.faces.new((g[a][j], g[a + 1][j], g[a + 1][j + 1], g[a][j + 1]))
         o = obj('p', bm, R if i % 2 else C, smooth=True); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .5
-        t = i / n * tau; tube([(cos(t) * 18, sin(t) * 9, cz), (cos(t) * 3, sin(t) * 2, 0)], .28, K, 5)
+        t = i / n * tau; tube([(cos(t) * 18, sin(t) * 9, cz), (cos(t) * 3, sin(t) * 2, 0)], .5, K, 5)
     ball((0, 0, cz + 14), (1.6, 1.2, .8), K, 2)
 
 
@@ -55,7 +55,7 @@ def truck(v):
     for i, c in enumerate(('#e85a4a', '#7cc85a', '#f2a0c4', '#f4f0e4')): x = -11 + i * 3.1 + (12 if i > 1 else 0); cyl((x - 1.3, -2, 12.2), (x + 1.3, -2, 12.2), 1.5, 1.5, plain('#f0b850', .7), 14); box(x - 1.1, x + 1.1, -2.6, -1.4, 13, 14.2, plain(c, .7), .3)
     n = 9; w = 37 / n    # striped awning
     for i in range(n): x = -14.5 + i * w; prism_awn(x, x + w, R if i % 2 == 0 else C)
-    box(-11, 21, 4, 5.2, 28, 38, K, .5); label('TACO', 5, 3.8, 33, 8.6, glow('#ff4fd8', 1.3), bold=.0)
+    box(-13, 23, 4, 5.2, 27.4, 40, K, .5)
     for x in (-9, 19): cyl((x, 5, 26.6), (x, 5, 29), .6, .6, S, 8)
     cyl((24, 10, 26.6), (24, 10, 30), 1.6, 1.6, S, 12); cyl((24, 10, 30), (24, 10, 30.8), 2.4, 2, S, 12); ball((-24.4, 7, 22), .1, K, 1)
 
@@ -68,13 +68,11 @@ def prism_awn(x0, x1, m):
 
 
 def atm(v):
-    S = painted('#6c7890', rust=.2, grime=.5, gloss=.3, metal=.4, seed=410); D = plain('#2a2e3c', .5); K = plain('#101018'); Y = glow('#ffd25c', 1.3)
-    prism([(-6.6, 0), (6.6, 0), (6.6, 25), (-6.6, 25)], .8, 8, S, .7); box(-7, 7, .2, 8.4, 25, 30, D, .6); label('ATM', 0, 0, 27.5, 4.6, glow('#5affa8', 1.7), bold=.06)
-    box(-5.2, 5.2, .2, 1, 14.6, 23, K, .3); box(-4.4, 4.4, -.1, .6, 15.4, 22.2, glow('#2a9a64', 1.), .1); label('$', 0, -.3, 18.8, 6.4, glow('#d8ffe8', 1.5), bold=.02)
-    frustum((-5.4, 5.4, -2.4, 1), 9.4, (-5.4, 5.4, -.2, 1), 12.6, D, .3)
-    for i in range(3):
-        for j in range(2): box(-3.8 + i * 1.7, -2.6 + i * 1.7, -2 + j * 1., -1.2 + j * 1., 11 + j * .8, 12 + j * .9, S, .1)
-    box(2.2, 4.4, -1.6, -.6, 11.2, 12.2, Y, .1); box(-4, 4, .1, 1, 5, 6.8, K, .2); box(-2.8, 2.8, -1.2, .6, 5.6, 6.2, plain('#7ec87a', .8), .1); box(-7, 7, .2, 8.4, 0, 1.6, D, .3)
+    S = plain('#7c8aa8', .4, .2); D = plain('#343a50', .5); K = plain('#101018'); L = plain('#aab8d4', .4, .3)
+    prism([(-7.4, 0), (7.4, 0), (7.4, 23), (-7.4, 23)], .8, 8, S, .7); box(-8, 8, -.2, 8.4, 22.4, 32, D, .6); box(-6.4, 6.4, .1, 1, 12.4, 21.6, K, .3)
+    frustum((-6.2, 6.2, -2.6, 1), 7.4, (-6.2, 6.2, -.2, 1), 11, L, .3)
+    for i in range(3): box(-4.8 + i * 2.6, -3. + i * 2.6, -2.2, -.6, 8.8, 10.6, K, .1)
+    box(3.4, 5.4, -2, -.6, 9, 10.4, glow('#ffd25c', 1.3), .1); box(-4.6, 4.6, .1, 1, 3.4, 5.6, K, .2); box(-3.2, 3.2, -1.6, .6, 3.8, 5, plain('#8ae08a', .7), .1); box(-7.6, 7.6, .2, 8.4, 0, 1.6, D, .3)
 
 
 def claw(v):
@@ -85,16 +83,14 @@ def claw(v):
     box(-9.6, 9.6, d - 1.4, d, 14, 31, glow('#4a2a78', .7), 0)
     for x in (-10.2, 9.2):
         for y in (.2, d - 1): box(x, x + 1, y, y + 1, 14, 31.4, S, .2)
-    for i in range(26):    # plush toys
-        x, y = rnd.uniform(-8, 8), rnd.uniform(1.6, d - 2.4); z = 15.4 + rnd.uniform(0, 2.4) + y * .35; c = plain(('#ff8ac8', '#7ad0ff', '#ffe07a', '#8ae48a', '#c8a0ff', '#ffffff')[i % 6], .85); r = rnd.uniform(1.5, 2.1); ball((x, y, z), r, c, 2)
-        if i % 2:
-            for q in (-1, 1): ball((x + q * r * .7, y, z + r * .9), r * .42, c, 2)
-            for q in (-.4, .4): ball((x + q * r, y - r * .92, z + r * .2), .28, K, 1)
-    cyl((-9, 5, 30), (9, 5, 30), .5, .5, S, 8); cyl((1.4, 5, 30), (1.4, 5, 25.6), .45, .45, S, 8); ball((1.4, 5, 25.4), 1.3, S, 2)
-    for a in range(3): t = a / 3 * tau + .4; tube([(1.4, 5, 25), (1.4 + cos(t) * 2.4, 5 + sin(t) * 2, 23.6), (1.4 + cos(t) * 1.5, 5 + sin(t) * 1.3, 21.6)], .35, S, 6)
-    tube([(-7, .1, 18), (-2.6, .1, 28.6)], .22, glow('#c8e8ff', .9), 5); tube([(-5, .1, 17.6), (-1.6, .1, 25.8)], .15, glow('#c8e8ff', .8), 5)
-    box(-11.6, 11.6, -.8, 3.4, 31, 39, P, 1); box(-10.6, 10.6, 3, d + .2, 31, 32.6, D, .4); box(-10, 10, -1.2, -.4, 32.2, 37.8, glow('#ffe27a', 1.25) if v else plain('#2a1030', .4), .3); label('CLAW', 0, -1.4, 35, 5.6, glow('#e8307a', 1.2) if v else glow('#ff6ae0', 1.7), bold=.06)
-    for i in range(8): x = -9.8 + i * 2.8; ball((x, -.4, 39.6), .8, glow(('#ffe27a', '#5af0ff')[(i + v) % 2], 1.5), 2)
+    for i, (x, y, z) in enumerate(((-7, 1.8, 16), (-2.2, 1.6, 15.8), (2.8, 1.8, 16), (7.2, 1.8, 16), (-4.8, 4.6, 18.6), (.4, 4.8, 19), (5.4, 4.6, 18.4))):    # plush toys, big enough to have a face
+        c = plain(('#ff7ac0', '#6ac8ff', '#ffe06a', '#7ae08a', '#b48aff', '#ffffff', '#ff9a5a')[i], .85); r = 2.3; ball((x, y, z), r, c, 2)
+        for q in (-1, 1): ball((x + q * r * .75, y, z + r * .95), r * .45, c, 2); ball((x + q * .9, y - r * .9, z + .3), .5, K, 1)
+    cyl((-9, 5, 30), (9, 5, 30), .5, .5, S, 8); cyl((1.4, 5, 30), (1.4, 5, 25.6), .7, .7, S, 8); ball((1.4, 5, 25.8), 1.6, S, 2)
+    for a in range(3): t = a / 3 * tau + .4; tube([(1.4, 5, 25.4), (1.4 + cos(t) * 3, 5 + sin(t) * 2, 24), (1.4 + cos(t) * 2, 5 + sin(t) * 1.3, 21.8)], .6, S, 6)
+    tube([(-8, .1, 22), (-5.4, .1, 28.6)], .5, glow('#c8e8ff', .9), 5)
+    box(-13.4, 13.4, -.8, 3.4, 30.4, 42.6, P, 1); box(-10.6, 10.6, 3, d + .2, 31, 32.6, D, .4); box(-12.4, 12.4, -1.2, -.4, 31.6, 41.4, glow('#ffe27a', 1.1) if v else plain('#2a1030', .4), .3)
+    for i in range(7): x = -12 + i * 4; ball((x, -.4, 43.4), 1.15, glow(('#ffe27a', '#5af0ff')[(i + v) % 2], 1.5), 2)
 
 
 def dealer(v):
@@ -203,7 +199,6 @@ def cardbox(v):
     big, v = v > 1, v % 2
     C = plain('#cf9450', .95); C2 = plain('#b47c3c', .95); D = plain('#8a5a28', .95); T = plain('#ecdcae', .4); K = plain('#16121f')
     box(-9.4, 9.4, 0, 7, 0, 12, C, .3); box(-9.4, 9.4, 0, 7, 11.8, 12.3, C2, .1); box(-1.6, 1.6, -.2, 7.2, 11.9, 12.6, T, .1); box(-1.6, 1.6, -.2, .4, 7, 12.5, T, .1)
-    box(-7.4, -2.4, -.3, .4, 4.4, 8, D if not v else K, .5); label('FISH', 5, -.2, 3.6, 4., D, bold=.04); paw(5.4, -.1, 8, .7, D)
-    if v:
-        for x in (-6, -3.8): ball((x, -.5, 6.4), (.95, .4, 1), glow('#fff6c0', 1.5), 2); ball((x + .2, -.9, 6.3), (.35, .2, .7), K, 2)
+    box(-7.8, -1.8, -.3, .4, 4.4, 8.6, D if not v else K, .5)
+    # 1, 3: whose eyes those are is drawn in pack.py
     if big: bpy.context.view_layer.update(); scale(1.5, 1.4, 1.4)

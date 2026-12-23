@@ -8,6 +8,7 @@ import { atlasFrame, glowOf } from "./streetatlas";
 import { PALS, type PalId } from "../data/pals";
 import { LOCK_HITS, PAL_FLIES, type Pal, type Pals, type Wagon } from "../game/pals";
 import type { Run } from "../game/run";
+import { pen } from "./surface";
 
 type Num = (v: number) => number;
 type Ctx = CanvasRenderingContext2D;
@@ -113,7 +114,7 @@ const faces = new Map<string, string>();
 /** A picture for the interface; one you have not met stays a shadow. */
 export function palPicture(id: PalId, met = true, frame = 0): string {
   const key = `${id}${met}${frame}`, hit = faces.get(key), s = palSprite(id); if (hit || !s) return hit ?? "";
-  const c = document.createElement("canvas"); c.width = 56; c.height = 44; const x = c.getContext("2d")!;
+  const c = document.createElement("canvas"); c.width = 56; c.height = 44; const x = pen(c);
   x.drawImage(s.frames[frame], Math.round(28 - s.w / 2), 42 - s.ay - (PAL_FLIES[id] ? 6 : 0));
   if (!met) { x.globalCompositeOperation = "source-in"; x.fillStyle = "#05050c"; x.fillRect(0, 0, 56, 44); }
   const url = c.toDataURL(); faces.set(key, url); return url;

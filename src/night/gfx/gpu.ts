@@ -100,7 +100,7 @@ export class Gpu {
     const info = gl.getExtension("WEBGL_debug_renderer_info"), name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
     if (!force && /swiftshader|llvmpipe|software|basic render/i.test(name)) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.ok = this.init(); });
+    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
   private init() {
@@ -154,12 +154,16 @@ export class Gpu {
   private upload(tex: WebGLTexture, src: HTMLCanvasElement) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
 
   // ---- the map as a distance field: how far to the next wall, and for wall pixels how far down its foot is
-  setMap(map: CityMap) {
+  setMap(map: CityMap) { this.redo = null; const it = this.measure(map); while (!it.next().done); }
+  /** Some tiles of the same map changed: measured anew over the next frames, the old shadows stand until then. */
+  change(map: CityMap) { this.redo = this.measure(map); }
+  private redo: Generator<void, void, void> | null = null;
+  private *measure(map: CityMap): Generator<void, void, void> {
     this.map = map;
     const INF = 1e9, wall = (tx: number, ty: number) => { const t = map.tiles[idx(tx, ty)]; return t === T.Building || t === T.Rock; };
     const solid = new Uint8Array(GW * GH);
     for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) solid[y * GW + x] = wall(x >> 1, y >> 1) ? 1 : 0;
-    const field = (on: number) => {
+    const drop = new Uint8Array(GW * GH), field = function* (on: number): Generator<void, Float32Array, void> {
       const f = new Float32Array(GW * GH); for (let i = 0; i < f.length; i++) f[i] = solid[i] === on ? 0 : INF;
       const n = Math.max(GW, GH), v = new Int32Array(n), z = new Float32Array(n + 1), g = new Float32Array(n);
       const line = (at: (i: number) => number, len: number) => {
@@ -168,12 +172,13 @@ export class Gpu {
         for (let q = 1; q < len; q++) { let s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]); while (s <= z[k]) { k--; s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]); } k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
         k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; f[at(q)] = (q - v[k]) ** 2 + g[v[k]]; }
       };
-      for (let x = 0; x < GW; x++) line((i) => i * GW + x, GH);
-      for (let y = 0; y < GH; y++) line((i) => y * GW + i, GW);
+      for (let x = 0; x < GW; x++) { line((i) => i * GW + x, GH); if ((x & 15) === 15) yield; }
+      for (let y = 0; y < GH; y++) { line((i) => y * GW + i, GW); if ((y & 15) === 15) yield; }
       return f;
     };
-    const out = field(1), inn = field(0);
-    for (let y = GH - 1; y >= 0; y--) for (let x = 0; x < GW; x++) { const i = y * GW + x; this.drop[i] = !solid[i] ? 0 : y === GH - 1 ? 255 : Math.min(255, this.drop[i + GW] + 1); }
+    yield; const out = yield* field(1), inn = yield* field(0);
+    for (let y = GH - 1; y >= 0; y--) for (let x = 0; x < GW; x++) { const i = y * GW + x; drop[i] = !solid[i] ? 0 : y === GH - 1 ? 255 : Math.min(255, drop[i + GW] + 1); }
+    yield; this.drop.set(drop);
     for (let i = 0; i < out.length; i++) {
       const d = solid[i] ? -(Math.sqrt(inn[i]) * 8 - 4) : Math.sqrt(out[i]) * 8 - 4;
       this.bytes[i * 2] = Math.max(0, Math.min(255, Math.round((0.5 + d / 128) * 255)));
@@ -183,6 +188,7 @@ export class Gpu {
     this.uploaded = null;
   }
   private fieldReady() {
+    if (this.redo) for (const t0 = performance.now(); performance.now() - t0 < 1.5;) if (this.redo.next().done) { this.redo = null; break; }
     if (this.uploaded === this.map) return;
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.field); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, GW, GH, 0, gl.RG, gl.UNSIGNED_BYTE, this.bytes); this.uploaded = this.map;

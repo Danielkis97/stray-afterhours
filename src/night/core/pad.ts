@@ -40,6 +40,7 @@ export class Pad {
     if (dir !== this.navDir) { this.navDir = dir; this.navT = 0.38; if (dir) this.nav = dir as Pad["nav"]; }
     else if (dir) { this.navT -= dt; if (this.navT <= 0) { this.navT = 0.12; this.nav = dir as Pad["nav"]; } }
   }
+  down(i: number) { return !!this.held[i]; }
   take(i: number) { const had = this.pressed.has(i); this.pressed.delete(i); return had; }
 }
 

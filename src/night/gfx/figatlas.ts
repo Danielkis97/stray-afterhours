@@ -5,6 +5,7 @@ import figuresUrl from "./figures/figures.png?inline";
 import boxes from "./figures/figures.json";
 import { Pix } from "./pixel";
 import type { CritterSprite } from "./critters";
+import { pen } from "./surface";
 
 type Box = [y: number, w: number, h: number, ax: number, ay: number, n: number];
 const BOX = boxes as unknown as Record<string, Box>;
@@ -51,7 +52,7 @@ export function figureSprite(kind: string, walk: number, elite: boolean, pad = 0
   // The body's own box in the first frame: bars, shields and portraits go by it, not by the room left for effects.
   let x0 = fig.w, x1 = 0, y0 = fig.h, y1 = 0;
   for (let y = 0; y < fig.h; y++) for (let x = 0; x < fig.w; x++) if (fig.frames[0].data[y * fig.w + x] >>> 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
-  const cut = (c: HTMLCanvasElement) => { const o = document.createElement("canvas"); o.width = x1 - x0 + 2; o.height = y1 - y0 + 2; o.getContext("2d")!.drawImage(c, 1 - x0, 1 - y0); return o; };
+  const cut = (c: HTMLCanvasElement) => { const o = document.createElement("canvas"); o.width = x1 - x0 + 2; o.height = y1 - y0 + 2; pen(o).drawImage(c, 1 - x0, 1 - y0); return o; };
   const all = fig.frames.map((p, f) => {
     if (elite) eliteDress(p);
     p.ox = fig.ax; p.oy = fig.ay; fx?.(p, f < walk ? -1 : f - walk, f);

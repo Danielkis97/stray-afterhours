@@ -9,6 +9,7 @@ import { RIVAL_COLOR, RIVAL_HOLD, type Rivals } from "../game/rivals";
 import { speciesAtlas, SP_FOOT, SP_FPS, SP_FRAMES, type SpAnim, type SpeciesId } from "./species";
 import type { Run } from "../game/run";
 import type { Enemy } from "../game/types";
+import { pen } from "./surface";
 
 type Num = (v: number) => number;
 type Ctx = CanvasRenderingContext2D;
@@ -16,7 +17,7 @@ type On = (x: number, y: number, m: number) => boolean;
 const flat = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
 function tint(img: HTMLCanvasElement, col: string) {
   let m = flat.get(img); if (!m) flat.set(img, (m = new Map())); const hit = m.get(col); if (hit) return hit;
-  const o = document.createElement("canvas"); o.width = img.width; o.height = img.height; const c = o.getContext("2d")!;
+  const o = document.createElement("canvas"); o.width = img.width; o.height = img.height; const c = pen(o);
   c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = col; c.fillRect(0, 0, o.width, o.height); m.set(col, o); return o;
 }
 export const rivalLook = (id: ClassId, up: boolean) => lookFor(id, up ? 3 : 1, SKILLS[CLASSES[id].start].element ?? "none");
@@ -87,5 +88,5 @@ export function rivalPicture(id: ClassId, mode: "stand" | "strike" | "dark" = "s
   let img = mode === "strike" ? frame(id, up, "attack", (SP_FRAMES.attack / SP_FPS.attack) * 0.5) : frame(id, up, "idle", 0); if (mode === "dark") img = tint(img, "#05050c");
   const g = document.createElement("canvas"); g.width = img.width; g.height = img.height; const x = g.getContext("2d", { willReadFrequently: true })!; x.drawImage(img, 0, 0);
   const a = x.getImageData(0, 0, g.width, g.height).data; let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let j = 0; j < g.height; j++) for (let i = 0; i < g.width; i++) if (a[(j * g.width + i) * 4 + 3] > 60) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-  const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext("2d")!.drawImage(img, -x0, -y0); const url = o.toDataURL(); pics.set(key, url); return url;
+  const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; pen(o).drawImage(img, -x0, -y0); const url = o.toDataURL(); pics.set(key, url); return url;
 }

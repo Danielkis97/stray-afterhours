@@ -138,10 +138,10 @@ def roof_solar(v):
         bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((x0, -.2, 1.6), (x1, -.2, 1.6), (x1, 11.4, 9.2), (x0, 11.4, 9.2))]); o = obj('pv', bm, C1); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .5; s.offset = 0
         at = lambda a, b: (x0 + (x1 - x0) * a, -.2 + 11.6 * b - .25, 1.6 + 7.6 * b + .45)
         for x in (x0 + 1, x1 - 1): cyl((x, 10.6, 0), (x, 10.6, 8.4), .4, .4, F, 6); cyl((x, 1, 0), (x, 1, 2), .4, .4, F, 6)
-        for a in (0, 1): cyl(at(a, 0), at(a, 1), .4, .4, F, 6)
-        for b in (0, 1): cyl(at(0, b), at(1, b), .4, .4, F, 6)
-        cyl(at(.5, 0), at(.5, 1), .2, .2, L, 6)
-        for b in (.25, .5, .75): cyl(at(0, b), at(1, b), .2, .2, L, 6)
+        for a in (0, 1): cyl(at(a, 0), at(a, 1), .6, .6, F, 6)
+        for b in (0, 1): cyl(at(0, b), at(1, b), .6, .6, F, 6)
+        cyl(at(.5, 0), at(.5, 1), .5, .5, L, 6)
+        for b in (1 / 3, 2 / 3): cyl(at(0, b), at(1, b), .5, .5, L, 6)
 
 
 def roof_garden(v):
