@@ -2,6 +2,7 @@ import type { PalSave } from "../data/pals";
 import type { RivalSave } from "../data/rivals";
 import { CRED_CAPS, TIERS, credFor, credLevel, credOf, type TalentId } from "../data/mastery";
 import { Rng } from "../core/rng";
+import { kept } from "../core/store";
 import type { OrdersRecord } from "../data/orders";
 import type { Feats } from "../data/achievements";
 import { ELEMENTS, RARITIES, SLOTS, SLOT_NAMES, SLOT_STATS, type Rarity, type Slot, type Stat } from "../data/content";
@@ -160,12 +161,9 @@ export const DAILY_RUNS = 3;
 const localId = () => `local-${Math.floor(Math.random() * 1e12).toString(36)}`;
 const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0, characters: [], activeCharacter: null, unseen: 0 });
 
-// Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile.
-export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): void };
-export const localStore: ProfileStore = {
-  read: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  write: (k, v) => { try { localStorage.setItem(k, v); } catch { /* quota or privacy mode */ } },
-};
+// Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile. write says whether it worked.
+export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): boolean | void };
+export const localStore: ProfileStore = { read: (k) => kept.read(k), write: (k, v) => kept.write(k, v) };
 let store: ProfileStore = localStore;
 export const setProfileStore = (s: ProfileStore) => { store = s; };
 
@@ -184,9 +182,12 @@ export function loadProfile(): Profile {
   try {
     const cur = store.read(KEY);
     if (cur) {
-      const p = parseSave(cur) ?? parseSave(store.read(BACKUP) ?? "");
-      if (p) return p;
+      const good = parseSave(cur);
+      if (good) return good;
+      const back = parseSave(store.read(BACKUP) ?? "");
       store.write(KEY + ".broken", cur); // keep what could not be read; never overwrite it silently
+      rescue = { text: cur, from: back ? "backup" : "nothing" };
+      if (back) return back;
     }
     for (const k of LEGACY_KEYS) {
       const old = store.read(k);
@@ -200,6 +201,8 @@ export function loadProfile(): Profile {
 // Save safety (Steam plan 8): once a day the last good save is copied aside, a save that cannot be read falls back to
 // that copy, and the player can export and import the whole profile from the settings.
 const BACKUP = KEY + ".bak";
+/** Set once a save could not be read: its text, and whether yesterday's copy took its place. */
+export let rescue: { text: string; from: "backup" | "nothing" } | null = null;
 function parseSave(text: string): Profile | null {
   try { const p = JSON.parse(text); return p?.version === 3 && Array.isArray(p.stash) && typeof p.caps === "number" ? { ...empty(), ...p } : null; } catch { return null; }
 }
@@ -213,12 +216,28 @@ export function importProfile(text: string): boolean {
   store.write(KEY, JSON.stringify(p));
   return true;
 }
-export function saveProfile(p: Profile) {
+/** False if the browser did not take it; the profile is then held in memory (core/store) and tried again later. */
+export function saveProfile(p: Profile): boolean {
   const cur = store.read(KEY), day = new Date().toISOString().slice(0, 10);
   if (cur && store.read(BACKUP + ".day") !== day && parseSave(cur)) { store.write(BACKUP, cur); store.write(BACKUP + ".day", day); }
-  p.stash = p.stash.slice(-400);
+  const gone = trimStash(p);
   for (const i of p.stash) i.state = Object.values(p.equipped).includes(i.id) ? "equipped" : "stash";
-  store.write(KEY, JSON.stringify(p));
+  const ok = store.write(KEY, JSON.stringify(p)) !== false;
+  if (gone.length) onTrim(gone);
+  return ok;
+}
+export const STASH_MAX = 400, STASH_WARN = 350;
+let onTrim: (gone: Item[]) => void = () => {};
+/** Who tells the player that the locker had to let something go. */
+export const onStashTrim = (f: (gone: Item[]) => void) => { onTrim = f; };
+/** A full locker lets the weakest common things go first, upgraded ones later. What is worn, legendary or locked stays, and so does the newest find. */
+export function trimStash(p: Profile): Item[] {
+  const over = p.stash.length - STASH_MAX; if (over <= 0) return [];
+  const worn = new Set(Object.values(p.equipped)), newest = p.stash[p.stash.length - 1], rank = (i: Item) => RARITIES.indexOf(i.rarity);
+  const gone = new Set(p.stash.filter((i) => !worn.has(i.id) && i.rarity !== "legendary" && !(i as Item & { locked?: boolean }).locked && i !== newest)
+    .sort((a, b) => Number(!!a.upgrade) - Number(!!b.upgrade) || rank(a) - rank(b) || itemPower(a) - itemPower(b) || a.found - b.found).slice(0, over));
+  p.stash = p.stash.filter((i) => !gone.has(i));
+  return [...gone];
 }
 const today = () => new Date().toISOString().slice(0, 10);
 // Owner 26.10.: no daily limit while the game is in testing. Set to false to bring the 3 runs per day back.

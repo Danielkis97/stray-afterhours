@@ -49,6 +49,34 @@ test("every place and every station explains itself in one plain sentence", asyn
   expect(errors).toEqual([]);
 });
 
+test("no house stands across a way", async ({ page }) => {
+  await page.goto("/night.html");
+  const bad = await page.evaluate(async () => {
+    const at = (f: string) => import(/* @vite-ignore */ f), { generateHub } = await at("/src/night/world/hub.ts"), { Collision } = await at("/src/night/world/collision.ts"), { T, MAP_W } = await at("/src/night/world/map.ts");
+    const m = generateHub().map, g = new Collision(m), way = new Set([T.Bridge, T.Path]), R = 13, out: string[] = [];
+    const isWay = (x: number, y: number) => way.has(m.tiles[(y >> 1) * MAP_W + (x >> 1)]);
+    for (const q of m.props) {
+      const w = q.w ?? q.r * 2, h = q.h ?? q.r; if (!w || !h || w < 10) continue;
+      const box = [q.x - w / 2, q.y - h, q.x + w / 2, q.y], c0 = Math.floor(q.x / 8), r0 = Math.floor((q.y - h / 2) / 8); let on = 0;
+      for (let y = box[1]; y <= box[3]; y += 6) for (let x = box[0]; x <= box[2]; x += 6) if (isWay(Math.floor(x / 8), Math.floor(y / 8))) on++;
+      if (on < 2) continue;
+      // How many pieces is the way in, with it and without it?
+      const pieces = (without: boolean) => {
+        const seen = new Set<number>(), open = (cx: number, cy: number) => { const x = cx * 8 + 4, y = cy * 8 + 4; return without && x >= box[0] - 6 && x <= box[2] + 6 && y >= box[1] - 6 && y <= box[3] + 6 || !g.circleBlocked(x, y, 5); }; let n = 0;
+        for (let y = r0 - R; y <= r0 + R; y++) for (let x = c0 - R; x <= c0 + R; x++) {
+          if (seen.has(y * 4096 + x) || !isWay(x, y) || !open(x, y)) continue; let size = 0; const todo = [[x, y]]; seen.add(y * 4096 + x);
+          while (todo.length) { const [a, b] = todo.pop()!; if (isWay(a, b)) size++; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = a + u, Y = b + v, j = Y * 4096 + X; if (Math.abs(X - c0) > R || Math.abs(Y - r0) > R || seen.has(j) || !open(X, Y)) continue; seen.add(j); todo.push([X, Y]); } }
+          if (size > 12) n++;
+        }
+        return n;
+      };
+      if (pieces(false) > pieces(true)) out.push(`${q.kind} at ${(q.x / 16).toFixed(1)}, ${(q.y / 16).toFixed(1)}`);
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});
+
 test("the first time is a big card, afterwards the sentence stays small", async ({ page }) => {
   const errors = await enter(page), pr = page.locator("#hub-prompt");
   await stand(page, { id: "portal" }, 12);

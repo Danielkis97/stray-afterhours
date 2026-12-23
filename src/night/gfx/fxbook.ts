@@ -407,22 +407,65 @@ export function fxFrames(book: string, pal: string, r: number, angle = 0): HTMLC
 
 // ---------------------------------------------------------------- weapon sweep
 // Big melee swings (katana, tail swipe, spin attacks): a crescent that opens over the first frames with a white
-// cutting edge on the outside, a colour band, a dim afterimage trailing behind, then thins and frays.
-// Quantised to 32 directions and 0.2 rad of arc so a handful of bakes cover every swing. 6 frames.
-export function sweepFx(col: string, r: number, angle: number, arc: number) {
-  const R = bucket(r, [12, 18, 26, 36, 50, 70, 96, 130, 180, 240]);
-  const dir = ((Math.round((angle / (Math.PI * 2)) * 32) % 32) + 32) % 32, A = Math.min(Math.PI * 2, Math.max(0.2, Math.round(arc * 5) / 5));
-  const P = ramp(col);
-  return bake(`sweep:${col}:${R}:${dir}:${A}`, 6, R * 2 + 6, (p, k, f, c) => {
-    const a0 = (dir / 32) * Math.PI * 2 - A / 2, sweep = A * Math.min(1, (f + 1) / 2.4);
-    const thick = Math.min(0.45, 0.24 + R / 700) * (f >= 4 ? 0.55 : 1);
-    for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
-      const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy);
-      if (d > R || d < R * (1 - thick) - 1) continue;
+// cutting edge on the outside, a colour band, a dim afterimage trailing behind, then thins and frays. 6 frames.
+// Quantised to 32 directions and 0.2 rad of arc. A swing at full reach is half a thousand pixels wide, so only eight
+// directions are painted: the others are the same picture in exact quarter turns, which move every pixel onto a pixel
+// (a full circle needs one direction only). Each frame is painted when it is first shown, no larger than its own part of
+// the circle, and the ones not seen for longest make room.
+type Sweep = { img: HTMLCanvasElement; x: number; y: number }; // x, y: where its corner lies from the centre
+const sweeps = new Map<string, Sweep>(), SWEEP_ROOM = 60 << 20, TAU = Math.PI * 2;
+/** For tests and measuring: bytes kept, pictures painted. */
+export const sweepBook = { bytes: 0, painted: 0 };
+/** Draws the swing around (x, y), whole pixels; k: 0 to 1 through its life. */
+export function drawSweep(c: CanvasRenderingContext2D, x: number, y: number, col: string, r: number, angle: number, arc: number, k: number) {
+  const R = bucket(r, [12, 18, 26, 36, 50, 70, 96, 130, 180, 240]), A = Math.min(TAU, Math.max(0.2, Math.round(arc * 5) / 5));
+  const dir = ((Math.round((angle / TAU) * 32) % 32) + 32) % 32, turn = dir >> 3, f = Math.max(0, Math.min(5, Math.floor(k * 6)));
+  const s = sweep(col, R, A >= TAU ? 0 : dir & 7, A, f);
+  if (!turn) { c.drawImage(s.img, x + s.x, y + s.y); return; }
+  c.save(); c.translate(x, y); if (turn === 1) c.transform(0, 1, -1, 0, 0, 0); else if (turn === 2) c.transform(-1, 0, 0, -1, 0, 0); else c.transform(0, -1, 1, 0, 0, 0);
+  c.drawImage(s.img, s.x, s.y); c.restore();
+}
+type SweepJob = [col: string, R: number, dir: number, A: number, f: number];
+const seen = new Set<string>(), queue: SweepJob[] = []; let making: { key: string; it: Generator<void, Sweep, void> } | null = null;
+function sweep(...job: SweepJob): Sweep {
+  const key = job.join(":"), hit = sweeps.get(key);
+  if (hit) { sweeps.delete(key); sweeps.set(key, hit); return hit; } // the last in the row is the one seen last
+  // The first swing of a kind: its other directions will be wanted soon.
+  const [col, R, , A] = job, kind = `${col}:${R}:${A}`;
+  if (R > 60 && !seen.has(kind)) { seen.add(kind); for (let dir = 0; dir < (A >= TAU ? 1 : 8); dir++) for (let f = 0; f < 6; f++) queue.push([col, R, dir, A, f]); }
+  const it = making?.key === key ? making.it : paintSweep(key, ...job); if (making?.key === key) making = null;
+  let r = it.next(); while (!r.done) r = it.next();
+  return r.value;
+}
+/** Paints what the swings of this night will show next, for some milliseconds of a frame. */
+export function sweepsAhead(ms: number) {
+  for (const t0 = performance.now(); performance.now() - t0 < ms;) {
+    if (!making) { const job = queue.shift(); if (!job) return; const key = job.join(":"); if (sweeps.has(key)) continue; making = { key, it: paintSweep(key, ...job) }; }
+    if (making.it.next().done) making = null;
+  }
+}
+function* paintSweep(key: string, col: string, R: number, dir: number, A: number, f: number): Generator<void, Sweep, void> {
+  const P = ramp(col), c = R + 3, a0 = (dir / 32) * TAU - A / 2, open = A * Math.min(1, (f + 1) / 2.4);
+  const thick = Math.min(0.45, 0.24 + R / 700) * (f >= 4 ? 0.55 : 1), rim = R * (1 - thick) - 1;
+  // The part of the square this frame can touch: the ends of the arc, the sides of the circle it passes, and the sparks.
+  let x0 = 0, y0 = 0, x1 = 0, y1 = 0, first = true;
+  const take = (a: number, d: number) => { const x = Math.cos(a) * d, y = Math.sin(a) * d; if (first) { x0 = x1 = x; y0 = y1 = y; first = false; } x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (const a of [a0, a0 + open]) for (const d of [rim, R]) take(a, d);
+  for (let q = Math.ceil(a0 / (TAU / 4)); q * (TAU / 4) <= a0 + open; q++) take(q * (TAU / 4), R);
+  if (f < 3) for (const a of [a0 + open, a0 + open + 0.08]) take(a, R * 1.06);
+  const bx = Math.max(0, Math.floor(x0 + c) - 3), by = Math.max(0, Math.floor(y0 + c) - 3), bw = Math.min(c * 2, Math.ceil(x1 + c) + 4) - bx, bh = Math.min(c * 2, Math.ceil(y1 + c) + 4) - by;
+  const p = new Pix(bw, bh); p.ox = -bx; p.oy = -by;
+  for (let y = by; y < by + bh; y++) {
+    if ((y & 15) === 15) yield;
+    const dy = y + 0.5 - c, out = Math.sqrt(Math.max(0, R * R - dy * dy)), hole = rim > 0 && Math.abs(dy) < rim ? Math.sqrt(rim * rim - dy * dy) : 0;
+    for (let x = Math.max(bx, Math.floor(c - out) - 1), end = Math.min(bx + bw, Math.ceil(c + out) + 1); x < end; x++) {
+      const dx = x + 0.5 - c; if (dx > -hole + 1 && dx < hole - 1) { x = Math.floor(c + hole - 1.5); continue; } // over the empty middle in one step
+      const d = Math.hypot(dx, dy);
+      if (d > R || d < rim) continue;
       let rel = Math.atan2(dy, dx) - a0;
-      rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      if (rel > sweep) continue;
-      const u = rel < 0 ? 0 : rel / Math.max(0.01, sweep);
+      rel = ((rel % TAU) + TAU) % TAU;
+      if (rel > open) continue;
+      const u = rel / Math.max(0.01, open);
       // The blade is fullest close to its tip and runs out into brush strokes behind it, like an inked anime cut.
       const w = R * thick * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, u)), 1.5)), 0.7);
       const depth = R - d;
@@ -435,9 +478,13 @@ export function sweepFx(col: string, r: number, angle: number, arc: number) {
       const idx = depth < 1.2 ? (f < 3 ? 0 : 1) : depth < w * 0.45 ? 1 + tail : depth < w * 0.8 ? 2 + tail : 4;
       p.set(x, y, P[Math.min(5, idx + (f >= 3 ? 1 : 0))]);
     }
-    // Sparks off the leading tip while it is still sweeping.
-    if (f < 3) { const tip = a0 + sweep; for (let i = 0; i < 3; i++) { const dd = R * (0.86 + i * 0.1); p.rect(Math.round(c + Math.cos(tip + i * 0.04) * dd), Math.round(c + Math.sin(tip + i * 0.04) * dd), 2, 2, i ? P[2] : P[0]); } }
-  });
+  }
+  // Sparks off the leading tip while it is still sweeping.
+  if (f < 3) { const tip = a0 + open; for (let i = 0; i < 3; i++) { const dd = R * (0.86 + i * 0.1); p.rect(Math.round(c + Math.cos(tip + i * 0.04) * dd), Math.round(c + Math.sin(tip + i * 0.04) * dd), 2, 2, i ? P[2] : P[0]); } }
+  p.outline(INK, false);
+  const s = { img: p.canvas(), x: bx - c, y: by - c }; sweeps.set(key, s); sweepBook.bytes += bw * bh * 4; sweepBook.painted++;
+  for (const [old, o] of sweeps) { if (sweepBook.bytes <= SWEEP_ROOM || o === s) break; sweeps.delete(old); sweepBook.bytes -= o.img.width * o.img.height * 4; }
+  return s;
 }
 
 // ---------------------------------------------------------------- cut mark

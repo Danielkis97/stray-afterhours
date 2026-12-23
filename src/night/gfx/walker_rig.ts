@@ -27,6 +27,8 @@ export class Lit {
   lights: { x: number; y: number; z: number; v: number; p: number; r: number }[] = [];
   readonly sf: Surf = { tn: 0, em: 0, x: 0, y: 0, dx: 0, dy: 0, dz: 0 };
   private rc = 1; private rs = 0; private rot = 0;
+  /** Picture pixels per pixel of the figure: a bust is painted larger, not scaled up. bc and bs lead from the picture back to the figure. */
+  zoom = 1; private bc = 1; private bs = 0;
   private lift = 0; private cur = 0;
   private m: Uint8Array; private nx: Float32Array; private ny: Float32Array; private nz: Float32Array;
   private z: Float32Array; private part: Uint16Array; private adj: Float32Array; private em: Uint32Array;
@@ -35,18 +37,19 @@ export class Lit {
     this.m = new Uint8Array(n); this.nx = new Float32Array(n); this.ny = new Float32Array(n); this.nz = new Float32Array(n);
     this.z = new Float32Array(n); this.part = new Uint16Array(n); this.adj = new Float32Array(n); this.em = new Uint32Array(n);
   }
-  reset(ox: number, oy: number, mats: Mat[]) {
+  reset(ox: number, oy: number, mats: Mat[], zoom = 1) {
+    this.zoom = zoom;
     this.ox = ox; this.oy = oy; this.mats = mats; this.bias = 0; this.cur = 0; this.lift = 0; this.lights.length = 0; this.lo = 0; this.hi = 1e9; this.turn(0);
     this.m.fill(0); this.em.fill(0); this.adj.fill(0); this.part.fill(0); this.z.fill(-999);
   }
   /** Tips the whole figure over in the picture (lying on the street, a fall). */
-  turn(a: number) { this.rot = a; this.rc = Math.cos(a); this.rs = Math.sin(a); }
+  turn(a: number) { this.rot = a; this.rc = Math.cos(a); this.rs = Math.sin(a); this.bc = this.rc / this.zoom; this.bs = this.rs / this.zoom; }
   /** A new part. `lift` pushes it towards the viewer without moving it: cloth over a body, a hand over a sleeve. */
   begin(lift = 0) { this.cur++; this.lift = lift; }
   get partNow() { return this.cur; }
 
-  private X(x: number, y: number) { return x * this.rc - y * this.rs + this.ox; }
-  private Y(x: number, y: number) { return x * this.rs + y * this.rc + this.oy; }
+  private X(x: number, y: number) { return (x * this.rc - y * this.rs) * this.zoom + this.ox; }
+  private Y(x: number, y: number) { return (x * this.rs + y * this.rc) * this.zoom + this.oy; }
   /** Picture pixel of a point (not rounded). */
   at(p: V3): [number, number] { const y = p[1] + p[2] * PITCH; return [this.X(p[0], y), this.Y(p[0], y)]; }
 
@@ -59,7 +62,7 @@ export class Lit {
   }
   private box(xs: number, ys: number, xe: number, ye: number): [number, number, number, number] {
     // the bounding box of a box that may be tipped over
-    if (!this.rot) return [Math.max(0, Math.floor(xs + this.ox)), Math.max(0, Math.floor(ys + this.oy)), Math.min(this.w - 1, Math.ceil(xe + this.ox)), Math.min(this.h - 1, Math.ceil(ye + this.oy))];
+    const k = this.zoom; if (!this.rot) return [Math.max(0, Math.floor(xs * k + this.ox)), Math.max(0, Math.floor(ys * k + this.oy)), Math.min(this.w - 1, Math.ceil(xe * k + this.ox)), Math.min(this.h - 1, Math.ceil(ye * k + this.oy))];
     const X = [this.X(xs, ys), this.X(xe, ys), this.X(xs, ye), this.X(xe, ye)], Y = [this.Y(xs, ys), this.Y(xe, ys), this.Y(xs, ye), this.Y(xe, ye)];
     return [Math.max(0, Math.floor(Math.min(...X))), Math.max(0, Math.floor(Math.min(...Y))), Math.min(this.w - 1, Math.ceil(Math.max(...X))), Math.min(this.h - 1, Math.ceil(Math.max(...Y)))];
   }
@@ -67,7 +70,7 @@ export class Lit {
   /** A tube between two joints with round ends (cut: how far they may stand out, for the straight edge of a cuff). tex: a is the angle round it (0 towards the viewer), b runs 0..1 along it. */
   limb(p: V3, q: V3, r0: number, r1: number, mat: number, tex?: Tex, round = 0.95, cut = 99) {
     const x0 = p[0], y0 = p[1] + p[2] * PITCH, x1 = q[0], y1 = q[1] + q[2] * PITCH, R = Math.max(r0, r1) + 1;
-    const vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1e-6, s = this.sf, { rc, rs, ox, oy } = this;
+    const vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1e-6, s = this.sf, { bc: rc, bs: rs, ox, oy } = this;
     const [bx, by, ex, ey] = this.box(Math.min(x0, x1) - R, Math.min(y0, y1) - R, Math.max(x0, x1) + R, Math.max(y0, y1) + R);
     // Seen end on, the nearer end is what one sees.
     const flat = L2 < 0.5, near = q[2] >= p[2] ? 1 : 0;
@@ -84,7 +87,7 @@ export class Lit {
   }
   /** An egg. tex gets a and b as the direction on it: a to the right -1..1, b down -1..1. */
   ball(c: V3, rx: number, ry: number, rz: number, mat: number, rot = 0, tex?: Tex) {
-    const cx = c[0], cy = c[1] + c[2] * PITCH, R = Math.max(rx, ry) + 1, co = Math.cos(rot), si = Math.sin(rot), s = this.sf, { rc, rs, ox, oy } = this;
+    const cx = c[0], cy = c[1] + c[2] * PITCH, R = Math.max(rx, ry) + 1, co = Math.cos(rot), si = Math.sin(rot), s = this.sf, { bc: rc, bs: rs, ox, oy } = this;
     const [bx, by, ex, ey] = this.box(cx - R, cy - R, cx + R, cy + R);
     for (let y = by; y <= ey; y++) for (let x = bx; x <= ex; x++) {
       const u = x + 0.5 - ox, v = y + 0.5 - oy, dx = u * rc + v * rs - cx, dy = -u * rs + v * rc - cy;
@@ -103,7 +106,7 @@ export class Lit {
    */
   lathe(p: V3, q: V3, prof: (b: number) => [number, number], yaw: number, yaw1: number, mat: number, tex?: Tex, over = 0, under = 0) {
     const x0 = p[0], y0 = p[1] + p[2] * PITCH, vx = q[0] - x0, vy = q[1] + q[2] * PITCH - y0, len = Math.hypot(vx, vy) || 1e-3, ux = vx / len, uy = vy / len;
-    const real = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), R = 9 + over, s = this.sf, { rc, rs, ox, oy } = this;
+    const real = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), R = 9 + over, s = this.sf, { bc: rc, bs: rs, ox, oy } = this;
     const [bx, by, ex, ey] = this.box(Math.min(x0, x0 + vx) - R, Math.min(y0, y0 + vy) - R, Math.max(x0, x0 + vx) + R, Math.max(y0, y0 + vy) + R);
     for (let y = by; y <= ey; y++) for (let x = bx; x <= ex; x++) {
       const pu = x + 0.5 - ox, pv = y + 0.5 - oy, dx = pu * rc + pv * rs - x0, dy = -pu * rs + pv * rc - y0;
@@ -129,7 +132,7 @@ export class Lit {
    * round q. open: does the cloth exist at angle a and height b (0 top .. 1 hem)? Through a gap one sees its inside.
    */
   shell(p: V3, q: V3, w0: number, d0: number, w1: number, d1: number, yaw: number, mat: number, inside: number, o: { has?: (a: number, b: number) => boolean; folds?: number; fold?: number; phase?: number; wave?: number; tex?: Tex; bell?: number } = {}) {
-    const x0 = p[0], y0 = p[1] + p[2] * PITCH, x1 = q[0], y1 = q[1] + q[2] * PITCH, len = y1 - y0 || 1e-3, s = this.sf, { rc, rs, ox, oy } = this;
+    const x0 = p[0], y0 = p[1] + p[2] * PITCH, x1 = q[0], y1 = q[1] + q[2] * PITCH, len = y1 - y0 || 1e-3, s = this.sf, { bc: rc, bs: rs, ox, oy } = this;
     const R = Math.max(w0, w1, d0, d1) + 2, [bx, by, ex, ey] = this.box(Math.min(x0, x1) - R, Math.min(y0, y1) - 3, Math.max(x0, x1) + R, Math.max(y0, y1) + 4);
     const cf = Math.cos(yaw), sf = Math.sin(yaw), nf = o.folds ?? 7, amp = o.fold ?? 0.35, ph = o.phase ?? 0, wave = o.wave ?? 0.6, bell = o.bell ?? 1;
     for (let y = by; y <= ey; y++) for (let x = bx; x <= ex; x++) {
@@ -225,7 +228,7 @@ export class Lit {
   solid(i: number) { return this.m[i] > 0; }
 
   render(rim: string, rimK: number, outline = "#14111f"): Pix {
-    const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim), L = this.lights, O = out.data;
+    const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim), L = this.lights, O = out.data, zk = 0.95 / this.zoom;
     const rr = rv & 255, rg = (rv >>> 8) & 255, rb = (rv >>> 16) & 255;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, mi = m[i];
@@ -234,7 +237,7 @@ export class Lit {
       let tone = 0.12 + 0.94 * Math.max(0, a * KEY[0] + b * KEY[1] + c * KEY[2]) + adj[i], shade = false;
       for (let k = 1; k <= 5 && !shade; k++) {
         const qx = Math.round(x - k * 0.8), qy = Math.round(y - k); if (qx < 0 || qy < 0) break;
-        const q = qy * w + qx; if (m[q] && part[q] !== pi && z[q] - zi >= k * 0.95 + 0.4) shade = true;
+        const q = qy * w + qx; if (m[q] && part[q] !== pi && z[q] - zi >= k * zk + 0.4) shade = true;
       }
       const l = x > 0 ? i - 1 : -1, u = y > 0 ? i - w : -1, r = x < w - 1 ? i + 1 : -1, d = y < h - 1 ? i + w : -1;
       if (shade) tone = tone * 0.6;

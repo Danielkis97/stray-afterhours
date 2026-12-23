@@ -9,22 +9,28 @@ import { icon, iconCanvas, elementIcon, pixelSign, slotIcon, type Sign } from ".
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
 import { credRank, lookFor } from "./gfx/look";
+import { sweepsAhead } from "./gfx/fxbook";
 import { foeFace, foeSprite } from "./gfx/enemies";
-import { bossRig } from "./gfx/bossrig";
+import { bossRig, type Box } from "./gfx/bossrig";
+import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
 import { mix } from "./gfx/pixel";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
 import { openCreator } from "./ui/creator";
+import { type Host } from "./ui/host";
+import { openShop as shopStation } from "./ui/shop";
+import { openContracts as boardStation } from "./ui/board";
+import { openWorkshop as workStation, type Tool } from "./ui/workshop";
 import { Hub, emoteIcon } from "./game/hub";
 import { Input, gameKey } from "./core/input";
-import { PAD, focusables, stepFocus, focusEl } from "./core/pad";
+import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
-import { ROOMS_PER_FLOOR, type Dive } from "./game/dive";
+import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
 import { signIcon } from "./gfx/diveart";
 import type { Room } from "./world/depths";
 import { ULTIMATES } from "./game/ultimates";
@@ -34,19 +40,21 @@ import { cardArtReady } from "./gfx/cardart";
 import { BOSSES } from "./game/bossdefs";
 import { ordersFor, weekEnds, type Orders } from "./data/orders";
 import type { StageId } from "./world/map";
-import { buyOffer, claimContract, contractState, recordContracts, shopStock } from "./game/town";
+import { recordContracts } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
-import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost, reforgeCost, reforgeItem } from "./game/workshop";
+import { mats } from "./game/workshop";
 import { pickupSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, DEPTHS_ONLY, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
+import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, DEPTHS_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
-import { settings, saveSettings, applyUi } from "./core/settings";
+import { settings, saveSettings, applyUi, easeLight, pickLight } from "./core/settings";
+import { kept } from "./core/store";
+import { faultLines, safely } from "./core/faults";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
 import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } from "./data/boards";
 import { TRICKS } from "./game/skate";
@@ -67,7 +75,7 @@ import { dropSprite, stampSprite, type Device } from "./gfx/spotart";
 import { HANDS, TOYS, pageFacts } from "./data/placetexts";
 import { REGIONS, regionAt, type RegionId } from "./world/places";
 import { propSprite } from "./gfx/props";
-import { portrait as faceOf } from "./gfx/walker";
+import { bustOf } from "./gfx/walker_bust";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
@@ -78,6 +86,8 @@ const TOUCH = matchMedia("(pointer: coarse)").matches;
 // The key hints follow the player's bindings (core/keys).
 const keyOf = (id: string) => keyLabel(keyFor(KEY_ACTIONS.find((a) => a.id === id)!));
 const KEY_E = { toString: () => (TOUCH ? "TAP" : keyOf("use")) };
+/** The walking keys as one word when they are letters (WASD), else side by side. */
+function moveKeys() { const k = ["up", "left", "down", "right"].map(keyOf); return k.includes("unbound") ? "↑ ← ↓ →" : k.join(k.every((x) => x.length === 1 && x > "@" && x < "[") ? "" : " "); }
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -135,12 +145,11 @@ document.getElementById("app")!.innerHTML = `
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
-  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><img id="boss-art" alt=""/></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
+  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
-  <div class="toasts" id="toasts"></div>
   <div class="coach hidden" id="coach"></div>
   <div class="loot-feed" id="loot"></div>
   <div class="intel-feed" id="intel"></div>
@@ -158,7 +167,9 @@ document.getElementById("app")!.innerHTML = `
   <div class="hub-help">${hubHelp(false)}</div>
   <div class="joystick" id="hub-stick"><span id="hub-knob"></span></div>
 </section>
-<div class="overlay hidden" id="overlay"></div>`;
+<div class="overlay hidden" id="overlay"></div>
+<div class="toasts" id="toasts" role="status"></div>
+<div class="savenote hidden" id="savenote" role="alert"></div>`;
 
 const renderer = new Renderer($<HTMLCanvasElement>("world"));
 const input = new Input($("world"));
@@ -173,7 +184,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" | "map" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "wallet" | "creator" | "settings" | "map" | "restore" | "trip" | "away" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -355,6 +366,22 @@ function startRun(orders: Orders | null = null) {
   attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile)), orders);
   if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
+// The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
+// What the player does or feels stays in the middle.
+let boomX: number | null = null;
+const MINE = new Set<string>(["hit", "kill", "hurt", "shield", "break", "gem", "coin", "key", "dash", "level", "end", "chest", "click", "tick"]);
+sound.where = (cue) => {
+  const r = run; if (!r || scene !== "run" || MINE.has(cue)) return 0;
+  let x: number | null = cue === "boom" ? boomX : cue === "honk" ? r.exfil?.x ?? null : null;
+  if (x === null && cue !== "boom") {
+    if (r.boss && r.src === r.boss.kind) x = r.boss.x;
+    else if (r.src in ENEMIES) {
+      const t = r.telegraphs[r.telegraphs.length - 1], own = t && !t.t ? t.own : undefined; // its mark was put down a moment ago
+      x = (own !== undefined ? r.enemies.find((e) => e.id === own) : r.enemies.find((e) => e.kind === r.src && e.state !== 0 && (e.t <= 0 || e.t === 1.5)))?.x ?? null;
+    }
+  }
+  return x === null ? 0 : (x - renderer.camX) / (renderer.w / 2) - 1;
+};
 // Puts a new or restored Run on screen.
 function attachRun(r: Run, orders: Orders | null) {
   ordersRun = orders;
@@ -363,9 +390,11 @@ function attachRun(r: Run, orders: Orders | null) {
   net?.pause();
   $("hubhud").classList.add("hidden");
   run = r;
+  clearStage();
   lastSuspend = r.time;
   run.sound = sound;
-  run.onEvent = onEvent;
+  const boom = r.explodeFx; r.explodeFx = function (x, ...rest) { boomX = x; boom.call(r, x, ...rest); boomX = null; };
+  run.onEvent = (kind, text, data) => safely(() => onEvent(kind, text, data)); // a slip in a card or a message must not cut a step of the simulation in half
   view = new RunView(run, renderer);
   view.baseRank = credRank(credLevel(credOf(classRecord(profile, run.classId as SpeciesId))));
   view.look = activeCharacter(profile)?.appearance ?? null;
@@ -398,23 +427,39 @@ function packInputs(a: number[]) {
   return btoa(out);
 }
 function unpackInputs(t: string) { const s = atob(t), b = new Int8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = (s.charCodeAt(i) << 24) >> 24; return Array.from(b); }
-function saveSuspend() {
-  if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return;
+/** False if there was nothing to save or the browser did not take it; core/store then keeps it for as long as the tab lives. */
+function saveSuspend(): boolean {
+  if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return false;
+  lastSuspend = run.time;
   const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
     inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
-  try { localStorage.setItem(SUSPEND, JSON.stringify(st)); lastSuspend = run.time; } catch { /* storage full: the run just is not saved */ }
+  return kept.write(SUSPEND, JSON.stringify(st));
 }
-function loadSuspend(): Suspend | null { try { const s = JSON.parse(localStorage.getItem(SUSPEND) ?? "null"); return s?.v === 1 ? s : null; } catch { return null; } }
-function clearSuspend() { try { localStorage.removeItem(SUSPEND); } catch { /* nothing to clear */ } }
+function loadSuspend(): Suspend | null { try { const s = JSON.parse(kept.read(SUSPEND) ?? "null"); return s?.v === 1 && s.classId in CLASSES && typeof s.inputs === "string" && Array.isArray(s.events) ? s : null; } catch { return null; } }
+function clearSuspend() { kept.remove(SUSPEND); }
 function saveAndQuit() {
-  saveSuspend();
+  const b = $("save-quit");
+  if (!saveSuspend() && b.dataset.sure !== "1") {
+    b.dataset.sure = "1"; b.textContent = "Go to town anyway";
+    b.parentElement!.insertAdjacentHTML("afterend", `<p class="fine warn" id="save-why">This browser did not take the save: its storage is full or blocked. Play on and try again later, or go to town now. The night then waits in this tab only, until you close it.</p>`);
+    return;
+  }
+  const only = kept.failing;
+  quitToTown();
+  toast(only ? "NIGHT KEPT IN THIS TAB ONLY" : "NIGHT SAVED · CONTINUE IT FROM THE TOWN", true);
+}
+/** Leaves the night as it is; what was saved of it stays saved. */
+function quitToTown() {
   $("world").classList.remove("dying");
   renderer.setWide(false);
-  run = null; view = null; ordersRun = null;
+  run = null; view = null; ordersRun = null; halted = false; restoring++;
   $("hud").classList.add("hidden");
   closeOverlay();
-  toast("NIGHT SAVED · CONTINUE IT FROM THE TOWN", true);
   enterHub(true);
+}
+/** A loss asks twice. The second half of a double click does not count as the answer. */
+function askTwice(b: HTMLElement, ask: string, act: () => void) {
+  b.onclick = (e) => { if (b.dataset.sure === "1") { if (e.detail < 2) act(); return; } b.dataset.sure = "1"; b.classList.add("sure"); b.textContent = ask; };
 }
 function offerResume() {
   const st = loadSuspend();
@@ -424,45 +469,152 @@ function offerResume() {
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
-  $("drop-run").onclick = () => {
-    if (fresh && $("drop-run").dataset.sure !== "1") { $("drop-run").dataset.sure = "1"; $("drop-run").textContent = "Click again: lose its loot"; return; }
-    clearSuspend(); closeOverlay();
-  };
+  const drop = () => { clearSuspend(); closeOverlay(); };
+  if (fresh) askTwice($("drop-run"), "Click again: lose its loot", drop); else $("drop-run").onclick = drop;
 }
+let restoring = 0; // counts up with every restore; the one before it, or one that was called off, stops at its next slice
 function resumeRun(st: Suspend) {
-  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div></div>`, "help");
-  let blessingsR: Blessing[] = [];
-  const it = Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
-    openShrine: (r) => { blessingsR = rollBlessings(r); },
-    pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
-  }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? [], st.pal ?? null);
+  const me = ++restoring;
+  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div><div class="modal-actions"><button class="btn" id="resume-stop">Not now</button></div></div>`, "restore");
+  $("resume-stop").onclick = stopRestore;
+  const failed = (e: unknown) => { if (me !== restoring) return; restoring++; run = null; view = null; reportError(e); restoreFailed(st); };
+  const start = () => {
+    let blessingsR: Blessing[] = [];
+    return Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
+      openShrine: (r) => { blessingsR = rollBlessings(r); },
+      pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
+    }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? [], st.pal ?? null);
+  };
+  let it: ReturnType<typeof start> | null = null;
   const slice = () => {
-    const t0 = performance.now();
-    let n = it.next();
-    while (!n.done && performance.now() - t0 < 40) n = it.next();
-    if (!n.done) { const bar = document.getElementById("resume-bar"); if (bar) bar.style.width = `${Math.round(n.value * 100)}%`; setTimeout(slice, 0); return; }
-    const r = n.value;
-    closeOverlay();
-    $("overlay").classList.remove("scene");
-    attachRun(r, st.orders);
-    if (r.phase === "levelup") openLevelUp();
-    else if (r.phase === "arcana") openArcana();
-    else { r.phase = "play"; openPause(); }
+    if (me !== restoring) return;
+    try {
+      const t0 = performance.now(); it ??= start();
+      let n = it.next();
+      while (!n.done && performance.now() - t0 < 40) n = it.next();
+      if (!n.done) { const bar = document.getElementById("resume-bar"); if (bar) bar.style.width = `${Math.round(n.value * 100)}%`; setTimeout(slice, 0); return; }
+      const r = n.value;
+      closeOverlay();
+      attachRun(r, st.orders);
+      if (r.phase === "levelup") openLevelUp();
+      else if (r.phase === "arcana") openArcana();
+      else { r.phase = "play"; openPause(); }
+    } catch (e) { failed(e); }
   };
   setTimeout(slice, 30);
 }
+function stopRestore() { restoring++; if (scene === "run") quitToTown(); else closeOverlay(); }
+function restoreFailed(st: Suspend) {
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A TORN PAGE</div><h2>This night will not open.</h2><p class="lede">Something in its record does not add up. It stays saved: try once more, leave it for later, or let it go. Your locker, caps and records are fine.</p>
+    <div class="modal-actions"><button class="btn primary" id="resume-run">Try again</button><button class="btn" id="resume-stop">Back to town</button><button class="btn" id="drop-run">Abandon it</button>${COPY_REPORT}</div></div>`, "restore");
+  $("resume-run").onclick = () => resumeRun(st); $("resume-stop").onclick = stopRestore; bindReport();
+  askTwice($("drop-run"), "Click again: lose its loot", () => { clearSuspend(); stopRestore(); });
+}
+
+// ---------------------------------------------------------------- when something goes wrong
+// A picture that throws is skipped and the next one comes anyway. Three in a short time, or a step of the simulation cut
+// off half way, stop the game: the night is saved up to the last whole step and rebuilt from there.
+let halted = false, faultN = 0, stepping = false, tripAt = -1e9;
+const COPY_REPORT = `<button class="btn" id="copy-report">Copy report</button>`;
+function report() {
+  const st = loadSuspend();
+  return [`Night Shift ${CONTENT_VERSION} · ${scene}${st ? ` · ${st.classId} ${st.stage ?? "city"} seed ${st.seed} wave ${st.wave} at ${clock(st.time)}` : ""}`, `${navigator.userAgent} · ${innerWidth}x${innerHeight} at ${devicePixelRatio}`, faultLines()].join("\n");
+}
+function bindReport() {
+  $("copy-report").onclick = async () => {
+    const b = $("copy-report");
+    try { await navigator.clipboard.writeText(report()); b.textContent = "Copied"; } catch { saveText("night-shift-report.txt", report(), "text/plain"); b.textContent = "Saved as a file"; }
+  };
+}
+function stumble(e: unknown) {
+  reportError(e);
+  const torn = stepping; stepping = false;
+  if (torn && run) { const t = run.tick, log = run.log; log.inputs.length = Math.min(log.inputs.length, (t - 1) * 3); log.events = log.events.filter((ev) => ev[0] < t); }
+  safely(() => renderer.resize()); // whatever was left half drawn: canvases back to a clean state
+  if (torn || ++faultN >= 3) trip();
+}
+function trip() {
+  if (halted) return;
+  halted = true; faultN = 0; acc = 0; dashQueued = false;
+  const again = performance.now() - tripAt < 60_000, over = !!run && isOver(run); tripAt = performance.now();
+  let saved = false;
+  if (over) safely(() => { bookRun(run!); }); else if (run) safely(() => { saved = saveSuspend(); });
+  safely(() => closeOverlay());
+  const night = !!run && !over, stage = night ? saved ? "Your night is saved." : "This browser did not take the save, so keep this tab open: the night is still in it." : over ? "The night was over and is in your books." : "Your save is not touched by it.";
+  overlay(`<div style="max-width:600px"><div class="eyebrow">THE LIGHTS FLICKERED</div><h2>Something tripped.</h2><p class="lede">${stage}${night ? again ? " It tripped twice now: the town may be the safer way, the night will wait." : " Pick it up where it stopped, or go back to town and continue later." : ""}</p>
+    <div class="modal-actions">${night ? `<button class="btn primary" id="trip-on">Continue the night ▶</button><button class="btn" id="trip-town">Back to town</button>` : over ? `<button class="btn primary" id="trip-on">See the report</button>` : `<button class="btn primary" id="trip-on">Try again</button><button class="btn" id="trip-load">Load the page fresh</button>`}${COPY_REPORT}</div></div>`, "trip");
+  $("trip-on").onclick = () => {
+    halted = false; last = performance.now();
+    if (over) { closeOverlay(); openEnd(); return; }
+    const st = night ? loadSuspend() : null; closeOverlay();
+    if (st) { run = null; view = null; resumeRun(st); }
+  };
+  document.getElementById("trip-town")?.addEventListener("click", quitToTown);
+  document.getElementById("trip-load")?.addEventListener("click", () => location.reload());
+  bindReport();
+}
+
+// ---------------------------------------------------------------- saves that do not reach the disk, and other tabs
+function saveText(name: string, text: string, type = "application/json") {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const exportSave = () => saveText(`night-shift-save-${new Date().toISOString().slice(0, 10)}.json`, exportProfile());
+let rescueRead = false;
+/** The note at the bottom edge: what is wrong with the save, and what helps. It waits until no fight is on. */
+function saveNote() {
+  const el = $("savenote"), torn = rescue && !rescueRead ? rescue : null;
+  if (torn) {
+    el.innerHTML = `<div><b>YOUR SAVE COULD NOT BE READ</b><span>${torn.from === "backup" ? "Its last daily copy took its place." : "There was no copy, so this is a fresh start."} The torn one is kept.</span></div><button class="btn" id="note-get">Download the torn save</button><button class="btn" id="note-ok">OK</button>`;
+    $("note-get").onclick = () => saveText("night-shift-torn-save.txt", torn.text, "text/plain");
+    $("note-ok").onclick = () => { rescueRead = true; saveProfile(profile); saveNote(); };
+  } else if (kept.failing) {
+    el.innerHTML = `<div><b>THIS BROWSER DOES NOT KEEP YOUR SAVE</b><span>Its storage is full or blocked. All you do lives in this tab until you close it.</span></div><button class="btn primary" id="note-get">Export save</button><button class="btn" id="note-ok">Try again</button>`;
+    $("note-get").onclick = exportSave;
+    $("note-ok").onclick = () => { if (kept.retry()) toast("SAVED", true); else $("note-ok").textContent = "Still not"; };
+  } else el.innerHTML = "";
+}
+function noteStep() { $("savenote").classList.toggle("hidden", !$("savenote").firstChild || (scene === "run" && !overlayMode) || ["levelup", "arcana", "shrine", "away"].includes(overlayMode)); }
+kept.onTrouble = () => saveNote();
+onStashTrim((gone) => toast(`LOCKER FULL · ${gone.length} WEAK ITEM${gone.length > 1 ? "S" : ""} GIVEN AWAY`, true));
+addEventListener("beforeunload", (e) => { if (kept.failing) e.preventDefault(); });
+// One tab plays, the one opened last. Two would write over each other: the town of one saves its own idea of the locker
+// over what the other has just brought home.
+let tabs: BroadcastChannel | null = null;
+const sayHello = () => { try { tabs?.postMessage("hello"); } catch { /* closed */ } };
+function watchTabs() {
+  if (!kept.works()) return;
+  try { tabs = new BroadcastChannel("stray-night-tabs"); } catch { return; }
+  tabs.onmessage = () => stepAside();
+  const d = document as Document & { prerendering?: boolean };
+  if (d.prerendering) d.addEventListener("prerenderingchange", sayHello, { once: true }); else sayHello();
+  addEventListener("pageshow", (e) => { if (e.persisted && !kept.closed) sayHello(); });
+}
+function stepAside() {
+  if (kept.closed) return;
+  safely(() => { if (run && isOver(run)) bookRun(run); else saveSuspend(); });
+  kept.closed = true; halted = true; restoring++; net?.pause(); sound.rest(true);
+  safely(() => closeOverlay()); saveNote();
+  overlay(`<div style="max-width:560px"><div class="eyebrow">OPEN IN ANOTHER TAB</div><h2>The night moved next door.</h2><p class="lede">You opened the game a second time, so this tab stands still and saves nothing more. Everything up to now is safe.</p><div class="modal-actions"><button class="btn primary" id="play-here">Play here</button></div></div>`, "away");
+  $("play-here").onclick = () => location.reload();
+}
+
 // Ends the expedition. Only an extraction secures the run bag; death or abandoning loses it.
 // Progress (best wave, bosses, kills, unlocks) and score pay always count.
-function endRun() {
-  if (!run) return { secured: false, pay: 0, carried: 0 };
-  clearSuspend();
+// It is booked in the very frame the night is over, not when the report comes up: closing the page in between neither
+// loses the result nor brings the night back. `news` waits for the report.
+type Booked = { run: Run; secured: boolean; pay: number; carried: number; news: (() => void)[] };
+let booked: Booked | null = null;
+const isOver = (r: Run) => r.phase === "dead" || r.phase === "victory" || r.phase === "extracted";
+function bookRun(run: Run): Booked {
+  const news: Booked["news"] = [];
+  if (booked?.run === run) return booked;
   profile = loadProfile();
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
   // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
   const deep = !!run.dive, cityWave = deep ? 0 : run.wave + 1;
-  const done = recordContracts(profile, { wave: cityWave, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
-  if (done.length) setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300);
+  booked = { run, secured, pay, carried, news };
+  // Loot and caps first. Everything after them stands on its own, so a fault in one of the extras costs only that one.
   if (secured) {
     for (const it of run.found) { it.state = "stash"; profile.stash.push(it); }
     for (const s of SLOTS) { const it = run.gear[s]; if (it && run.found.includes(it)) profile.equipped[s] = it.id; }
@@ -479,34 +631,38 @@ function endRun() {
   profile.bestWave = Math.max(profile.bestWave, cityWave);
   profile.kills += run.kills;
   for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
-  const before = lockedFor(run.classId);
+  freshCred = null; freshSkills = []; freshUnlocks = []; freshBond = []; freshFeats = [];
+  safely(() => { const done = recordContracts(profile, { wave: cityWave, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
+    if (done.length) news.push(() => setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300)); });
+  let before: SkillId[] = []; safely(() => { before = lockedFor(run.classId); });
   // Cred first: the record it starts from must not hold this run yet.
-  freshCred = run.wave || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null;
-  recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned);
-  freshSkills = before.filter((id) => !lockedFor(run!.classId).includes(id));
-  freshUnlocks = checkUnlocks(profile);
-  freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id));
-  payRivals(profile, run.rivals.met);
-  recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, extracted: secured,
-    legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run!.gear[s]) });
+  safely(() => { freshCred = run.wave || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
+  safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
+  safely(() => { freshUnlocks = checkUnlocks(profile); });
+  safely(() => { freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
+  safely(() => payRivals(profile, run.rivals.met));
+  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, extracted: secured,
+    legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
     o.tries++;
-    if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600); }
+    if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; news.push(() => setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600)); }
     profile.orders = o;
   }
   const how = secured ? "extracted" : run.abandoned ? "abandoned" : "died";
   profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
-  freshFeats = checkAchievements(profile);
-  announceFeats(freshFeats, 900);
+  safely(() => { freshFeats = checkAchievements(profile); }); news.push(() => announceFeats(freshFeats, 900));
+  // The saved night goes last, once its result is on the books.
   saveProfile(profile);
-  return { secured, pay, carried };
+  clearSuspend();
+  return booked;
 }
 function leaveRun() {
   $("world").classList.remove("dying");
   renderer.setWide(false);
   run = null;
   view = null;
+  booked = null;
   $("hud").classList.add("hidden");
   closeOverlay();
   renderClass();
@@ -579,69 +735,20 @@ function syncHub() {
     g.prompt = open ? "Go down into the sewers" : `Sealed. Last to wave ${DEPTHS_AT} up in the city and Rivets lets you through.`;
   }
 }
-function openShop() {
-  profile = loadProfile();
-  const offers = shopStock(profile);
-  overlay(`<div style="max-width:820px"><div class="eyebrow">LANTERN MARKET · TODAY'S STOCK · NEW GEAR EVERY DAY</div><h2>The Merchant</h2>${npcHeader("merchant")}
-    <div class="shop">${offers.map((o, i) => `<div class="offer ${o.sold ? "sold" : ""}">${itemHtml(o.item)}<button class="btn ${o.sold ? "" : "primary"}" data-buy="${i}" ${o.sold || profile.caps < o.price ? "disabled" : ""}>${o.sold ? "Sold" : `Buy · ${o.price} caps`}</button></div>`).join("")}</div>
-    <p class="fine">You have ${profile.caps} caps. Bought gear goes straight into your bank locker. Local playtest economy; nothing here is worth real money.</p>
-    <div class="modal-actions"><button class="btn" id="shop-close">Leave</button></div></div>`, "stash");
-  document.querySelectorAll<HTMLButtonElement>("[data-buy]").forEach((b) => (b.onclick = () => { if (buyOffer(profile, Number(b.dataset.buy))) { saveProfile(profile); toast("BOUGHT · IN YOUR LOCKER"); renderLockerBadge(); openShop(); } }));
-  $("shop-close").onclick = closeOverlay;
-}
-function openContracts() {
-  profile = loadProfile();
-  const list = contractState(profile);
-  overlay(`<div style="max-width:640px"><div class="eyebrow">WORKSHOP ROW · DAILY CONTRACTS · RESET AT MIDNIGHT UTC</div><h2>Contract Board</h2>${npcHeader("fixer")}
-    <div class="contracts">${list.map((c, i) => `<div class="contract ${c.claimed ? "claimed" : c.done ? "done" : ""}"><span>${esc(c.text)}</span><b>${c.reward} caps</b><button class="btn ${c.done && !c.claimed ? "primary" : ""}" data-claim="${i}" ${c.done && !c.claimed ? "" : "disabled"}>${c.claimed ? "Claimed" : c.done ? "Claim" : "Open"}</button></div>`).join("")}</div>
-    <p class="fine">Contracts complete at the end of a run, whether you extract or not (except the extraction contract).</p>
-    <div class="modal-actions"><button class="btn" id="contracts-close">Leave</button></div></div>`, "stash");
-  document.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => { const got = claimContract(profile, Number(b.dataset.claim)); if (got) { const f = feats(profile); f.contracts = (f.contracts ?? 0) + 1; announceFeats(checkAchievements(profile), 400); saveProfile(profile); toast(`+${got} CAPS`, true); openContracts(); } }));
-  $("contracts-close").onclick = closeOverlay;
-}
+// The stations of the town are painted places (ui/stage); this is what they need from here.
+const host: Host = {
+  load: () => (profile = loadProfile()), profile: () => profile, save: () => saveProfile(profile), overlay: (html, mode) => overlay(html, mode), close: () => closeOverlay(),
+  claim: (i, pay) => { const got = pay(i); if (got) { const f = feats(profile); f.contracts = (f.contracts ?? 0) + 1; announceFeats(checkAchievements(profile), 400); saveProfile(profile); } return got; },
+  sound: (c) => sound.play(c), toast: (t, big) => toast(t, big), badge: () => renderLockerBadge(), gear: () => { if (!$("lobby").classList.contains("hidden")) renderGear(); },
+};
+const openShop = () => shopStation(host);
+const openContracts = () => boardStation(host);
 // ---------------------------------------------------------------- workshop
 const matIcon = (m: string) => pickupSprite(`mat:${m}`).toDataURL();
 function matChips(m: Partial<Mats>, have?: Mats) {
   return MAT_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span class="mat ${have && have[id] < (m[id] ?? 0) ? "short" : ""}" title="${MATERIALS[id].name}"><img class="px" src="${matIcon(id)}" alt=""/>${m[id]}</span>`).join("");
 }
-const costHtml = (c: Cost, have: Mats) => `${matChips(c.mats, have)}<span class="mat ${profile.caps < c.caps ? "short" : ""}">● ${c.caps}</span>`;
-let craftSlot: Slot = "jacket";
-function openWorkshop(tab: "upgrade" | "craft" | "salvage" | "reforge") {
-  profile = loadProfile();
-  const have = mats(profile);
-  const eq = new Set(Object.values(profile.equipped));
-  const items = [...profile.stash].sort((a, b) => itemPower(b) - itemPower(a));
-  let body = "";
-  if (tab === "upgrade") body = items.length ? items.map((it) => {
-    const u = it.upgrade ?? 0, c = upgradeCost(it), max = u >= MAX_UPGRADE;
-    return `<div class="ws-row">${itemHtml(it)}<div class="ws-act">${max ? `<span class="fine">MAX +${MAX_UPGRADE}</span>` : `<div class="cost">${costHtml(c, have)}</div><button class="btn primary" data-up="${it.id}" ${affordable(profile, c) ? "" : "disabled"}>Upgrade to +${u + 1}</button>`}</div></div>`;
-  }).join("") : `<p class="fine">Your locker is empty. Extract with gear first.</p>`;
-  if (tab === "reforge") body = items.length ? items.map((it) => {
-    const c = reforgeCost(it);
-    return `<div class="ws-row">${itemHtml(it)}<div class="ws-act"><div class="cost">${costHtml(c, have)}</div><button class="btn primary" data-reforge="${it.id}" ${affordable(profile, c) ? "" : "disabled"}>Reforge</button></div></div>`;
-  }).join("") : `<p class="fine">Your locker is empty. Extract with gear first.</p>`;
-  if (tab === "salvage") body = items.filter((i) => !eq.has(i.id)).map((it) => `<div class="ws-row">${itemHtml(it)}<div class="ws-act"><div class="cost">${matChips(salvageYield(it))}</div><button class="btn" data-salv="${it.id}">Salvage</button></div></div>`).join("") || `<p class="fine">Nothing to salvage. Equipped gear can't be salvaged.</p>`;
-  if (tab === "craft") body = `<div class="ws-slots">${SLOTS.map((s) => `<button class="${s === craftSlot ? "on" : ""}" data-slot-pick="${s}" title="${s}"><img src="${slotIcon(s, "#e8e4dc")}" alt=""/></button>`).join("")}</div>
-    <div class="ws-recipes">${RECIPES.map((r, i) => `<div class="recipe" style="--rarity:${RARITY_COLOR[r.rarity]}"><b>${r.rarity.toUpperCase()} ${craftSlot.toUpperCase()}</b><div class="cost">${costHtml(r.cost, have)}</div><button class="btn primary" data-craft="${i}" ${affordable(profile, r.cost) ? "" : "disabled"}>Craft</button></div>`).join("")}</div>`;
-  overlay(`<div style="max-width:820px"><div class="eyebrow">WORKSHOP ROW · UPGRADE, SALVAGE AND CRAFT</div><h2>The Workshop</h2>${npcHeader("tinker")}
-    <div class="mat-row bank">${MAT_IDS.map((m) => `<span class="mat" title="${MATERIALS[m].blurb}"><img class="px" src="${matIcon(m)}" alt=""/>${MATERIALS[m].name} <b>${have[m]}</b></span>`).join("")}<span class="mat">● Caps <b>${profile.caps}</b></span></div>
-    <div class="ws-tabs">${(["upgrade", "craft", "reforge", "salvage"] as const).map((t) => `<button class="btn ${t === tab ? "primary" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
-    <div class="ws-body">${body}</div>
-    <p class="fine">Materials drop in Night Shift: scrap from crates and enemies, wire and neon from elites, cores from bosses, Sewer Pearls only in The Depths. Reforge rolls an item's stats anew and keeps its upgrades. Like items, they only count once you extract.</p>
-    <div class="modal-actions"><button class="btn" id="ws-close">Leave</button></div></div>`, "stash");
-  document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => (b.onclick = () => openWorkshop(b.dataset.tab as "upgrade")));
-  document.querySelectorAll<HTMLButtonElement>("[data-up]").forEach((b) => (b.onclick = () => { if (upgradeItem(profile, b.dataset.up!)) { saveProfile(profile); toast("UPGRADED", true); openWorkshop("upgrade"); } }));
-  document.querySelectorAll<HTMLButtonElement>("[data-reforge]").forEach((b) => (b.onclick = () => { if (reforgeItem(profile, b.dataset.reforge!)) { saveProfile(profile); toast("REFORGED", true); openWorkshop("reforge"); } }));
-  document.querySelectorAll<HTMLButtonElement>("[data-salv]").forEach((b) => (b.onclick = () => { if (salvageItem(profile, b.dataset.salv!)) { saveProfile(profile); toast("SALVAGED"); openWorkshop("salvage"); } }));
-  document.querySelectorAll<HTMLButtonElement>("[data-slot-pick]").forEach((b) => (b.onclick = () => { craftSlot = b.dataset.slotPick as Slot; openWorkshop("craft"); }));
-  document.querySelectorAll<HTMLButtonElement>("[data-craft]").forEach((b) => (b.onclick = () => { const it = craftItem(profile, craftSlot, Number(b.dataset.craft)); if (it) { saveProfile(profile); renderLockerBadge(); toast(`CRAFTED: ${it.name.toUpperCase()}`, true); openWorkshop("craft"); } }));
-  $("ws-close").onclick = closeOverlay;
-}
-// A named NPC's portrait and a line, shown at the top of their service window.
-function npcHeader(id: NpcId) {
-  const n = NAMED_NPCS[id];
-  return `<div class="npc-head"><img class="px" src="${portrait(n.species as ClassId)}" alt=""/><div><b>${esc(n.name)}</b><small>${esc(n.title.toUpperCase())}</small><q>${esc(n.lines[Math.floor(Math.random() * n.lines.length)])}</q></div></div>`;
-}
+const openWorkshop = (tab: Tool) => workStation(host, tab);
 // The drawn map (gfx/worldmap): a small one that moves along in the corner, the whole world on M or a tap on the small one.
 let worldMap: WorldMap | null = null, banner: RegionBanner | null = null;
 function mapUp() {
@@ -670,7 +777,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
-  if (kind === "ultready") { toast("ULTIMATE READY · PRESS Q", true); }
+  if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
@@ -694,7 +801,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
-  if (kind === "dead" || kind === "victory" || kind === "extracted") setTimeout(openEnd, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900);
+  if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900); }
   if (kind === "room") { const r = data as Room; $("place").classList.remove("play"); toast(text, true); const hint = r.kind === "flood" && run?.dive?.rails ? "IT STILL RUNS · STEP ON A VALVE TO CALL IT YOURSELF" : ROOM_HINT[r.kind]; if (hint) toast(hint); renderAffinity(); }
   if (kind === "note") foundNote(data as number);
   if (kind === "roomclear") toast(text, true);
@@ -735,9 +842,9 @@ function versus(id: ClassId, angry: boolean) {
   const el = $("versus"), me = run.classId, up = (view?.waking?.rank ?? 0) >= 3;
   el.style.setProperty("--a", RIVAL_COLOR[me]); el.style.setProperty("--b", RIVAL_COLOR[id]);
   el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
-  $("place").classList.remove("play"); $("toasts").classList.add("hush");
+  $("place").classList.remove("play");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
-  clearTimeout(versusTimer); versusTimer = window.setTimeout(() => { el.classList.add("hidden"); $("toasts").classList.remove("hush"); }, VERSUS_SECONDS * 1000 + 150);
+  clearTimeout(versusTimer); versusTimer = window.setTimeout(() => el.classList.add("hidden"), VERSUS_SECONDS * 1000 + 150);
 }
 function introduce(color: string, over: string, name: string, line: string) {
   const el = $("place"); el.style.setProperty("--c", color);
@@ -765,10 +872,9 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
   let art = ultArt.get(key);
   if (!art) { const f = speciesAtlas(cls as SpeciesId, look).frames.ult; art = f[Math.min(SP_KEY.ult ?? 3, f.length - 1)].toDataURL(); ultArt.set(key, art); }
   ($("ult-art") as HTMLImageElement).src = iconArt ?? art;
-  $("toasts").classList.add("hush");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(cardTimer);
-  cardTimer = window.setTimeout(() => { el.classList.add("hidden"); $("toasts").classList.remove("hush"); }, 1700);
+  cardTimer = window.setTimeout(() => el.classList.add("hidden"), 1700);
 }
 function bossCard(name: string) {
   const el = $("boss-card");
@@ -788,7 +894,7 @@ function bossCard(name: string) {
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   bossName(name, def?.kind);
   $("boss-cut-title").textContent = def?.title ?? "";
-  cut.classList.remove("p2"); if (def) { stillArt(def.kind, 0); playArt(def.kind, 0, ["idle", "wind0", "rel0", "idle"], BOSS_CUT_SECONDS * 1000); }
+  cut.classList.remove("p2"); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
@@ -796,27 +902,12 @@ function bossCard(name: string) {
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play");
 }
 // The boss in the cut-in moves (owner 17.11.: "a short cinematic, 3-5 seconds"): its posed figure plays the given
-// animations one after the other across the cut-in. Frames are painted once and kept as pictures.
-const artCache = new Map<string, string>();
-// Poses carry empty room for leaps and swings, a different amount each. The band shows what is in them: every pose of
-// one entrance is cut to the same box, so the boss sits in the middle of the band and does not jump between poses.
-function artBox(frames: HTMLCanvasElement[]) {
-  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-  for (const f of frames) {
-    const c = document.createElement("canvas"); c.width = f.width; c.height = f.height;
-    const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(f, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  }
-  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-}
-function cutArt(f: HTMLCanvasElement, b: NonNullable<ReturnType<typeof artBox>>) {
-  const c = document.createElement("canvas"); c.width = b.w; c.height = b.h; c.getContext("2d", { willReadFrequently: true })!.drawImage(f, -b.x, -b.y); return c.toDataURL();
-}
+// animations one after the other across the cut-in, on a canvas of its own. Its poses are painted long before
+// (bossAhead); what is missing is painted when it is shown.
 let artRaf = 0;
-type ArtBox = NonNullable<ReturnType<typeof artBox>>;
 /** The boss at whole pixels, as large as its half of the screen takes, measured by how it stands. Swings reach out past
  *  that; the box is even around the standing figure and its feet, so it does not jump between poses. */
-function fitArt(stand: ArtBox, reach: ArtBox): ArtBox {
+function fitArt(stand: Box, reach: Box): Box {
   const img = $("boss-art"), p2 = $("boss-cut").classList.contains("p2"), tall = innerHeight > innerWidth;
   const k = Math.max(1, Math.min(Math.floor((innerHeight * (tall ? (p2 ? 0.2 : 0.4) : p2 ? 0.42 : 0.66)) / stand.h), Math.floor((innerWidth * (tall ? 0.86 : p2 ? 0.34 : 0.56)) / stand.w)));
   const cx = stand.x + stand.w / 2, hw = Math.ceil(Math.max(cx - reach.x, reach.x + reach.w - cx)), feet = stand.y + stand.h, low = Math.max(0, reach.y + reach.h - feet);
@@ -828,33 +919,32 @@ function bossName(name: string, kind?: string) {
   $("boss-cut-name").innerHTML = name.toUpperCase().split(" ").map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" ");
   $("boss-cut").style.setProperty("--ult", (kind && BOSSES[kind as keyof typeof BOSSES]?.color) || "#ffd25c");
 }
-function stillArt(kind: string, v: number) {
-  const f = foeSprite(kind as never, false, v).frames[0], b = artBox([f]); if (!b) return;
-  ($("boss-art") as HTMLImageElement).src = cutArt(f, fitArt(b, b));
-}
 function playArt(kind: string, v: number, anims: string[], ms: number) {
-  const rig = bossRig(kind, v), img = $("boss-art") as HTMLImageElement;
+  const rig = bossRig(kind, v), cv = $<HTMLCanvasElement>("boss-art");
   cancelAnimationFrame(artRaf);
-  if (!rig) return;
-  const list = anims.filter((a) => rig.has(a));
-  if (!list.length) return;
-  // Eight looks into the animations are enough to know how far the poses reach.
-  const per = ms / list.length, seen = new Set<HTMLCanvasElement>();
-  for (const a of list) for (let i = 0; i < 8; i++) seen.add(rig.frame(a, rig.at(a, ((i / 8) * per) / 1000).k));
-  const reach = artBox([...seen]), stand = artBox([rig.frame("idle", 0)]) ?? reach; if (!reach || !stand) return;
-  const box = fitArt(stand, reach);
-  const t0 = performance.now(), tag = `${kind}:${v}:${list.join()}`;
+  const list = rig ? anims.filter((a) => rig.has(a)) : [], reach = list.length ? rig!.reach(list, ms) : null, stand = rig?.reach(["idle"], 0) ?? reach;
+  if (!rig || !reach || !stand) { cv.width = cv.height = 1; return; }
+  // Every pose is cut to the same box, so the boss sits in the middle of its half and does not jump between them.
+  const box = fitArt(stand, reach), per = ms / list.length, t0 = performance.now(), c = cv.getContext("2d")!; let shown = "";
+  cv.width = box.w; cv.height = box.h;
   const step = () => {
     const t = performance.now() - t0;
     if (t > ms) return;
     const i = Math.min(list.length - 1, Math.floor(t / per)), a = list[i], { k } = rig.at(a, (t - i * per) / 1000);
-    const key = `${tag}:${a}:${k}`;
-    let src = artCache.get(key);
-    if (!src) { src = cutArt(rig.frame(a, k), box); artCache.set(key, src); }
-    if (img.src !== src) img.src = src;
+    if (shown !== `${a}:${k}`) { shown = `${a}:${k}`; c.clearRect(0, 0, box.w, box.h); c.drawImage(rig.frame(a, k), -box.x, -box.y); }
     artRaf = requestAnimationFrame(step);
   };
   step();
+}
+// The next boss is known long before it comes: its poses, its still pictures and the picture of its lair are made ready a
+// few milliseconds per frame, both phases (gfx/warm). Looks only, the run does not notice.
+let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadKind: EnemyKind | undefined;
+function bossAhead(r: Run, ms: number) {
+  const i = r.wave + 5 - ((r.wave + 1) % 5);
+  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
+  if (!aheadKind) return;
+  if (ahead?.kind !== aheadKind) { const lair = new Image(); if (SCENES.has(aheadKind)) lair.src = asset(`brand/scene/${aheadKind}.webp`); ahead = { kind: aheadKind, it: bossSlices(aheadKind), lair }; }
+  for (const t0 = performance.now(); ahead.it && performance.now() - t0 < ms;) if (ahead.it.next().done) ahead.it = null;
 }
 // Phase two gets its own cut-in: the screen shakes, the band comes in black and burning in the boss's colour, and the
 // boss transforms in it (its phase-change animation), with the line of the moment under its name.
@@ -866,8 +956,8 @@ function phaseCut(line: string, kind: string) {
   $("boss-cut-wave").textContent = "PHASE 2";
   bossName(def?.name ?? "", kind);
   $("boss-cut-title").textContent = line;
-  cut.classList.remove("hidden", "play"); cut.classList.add("p2"); stillArt(kind, 1);
-  playArt(kind, 1, ["shift", "idle"], BOSS_PHASE_CUT_SECONDS * 1000);
+  cut.classList.remove("hidden", "play"); cut.classList.add("p2");
+  playArt(kind, 1, CHANGE, BOSS_PHASE_CUT_SECONDS * 1000);
   cut.style.setProperty("--scene", "none");
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
   cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
@@ -877,8 +967,11 @@ function phaseCut(line: string, kind: string) {
 const TIPS_KEY = "stray-night-tips";
 const seenTips = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? "[]") as string[]; } catch { return []; } })());
 const saveTips = () => { try { localStorage.setItem(TIPS_KEY, JSON.stringify([...seenTips])); } catch { /* private mode */ } };
-let coachT = 0;
-function btn(key: string, pad: string) { return input.pad.active ? `<kbd data-btn='${pad}'>${pad}</kbd>` : TOUCH ? "" : `<kbd>${key}</kbd>`; }
+let coachT = 0, bossSeen = 0; // bossSeen: 1 while a boss's first attack is on its way, 2 once it is over
+/** What does it on the device in the player's hands: the bound key, the pad's button, or the button on the screen. */
+function btn(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `<kbd data-btn='${pad}'>${pad}</kbd>` : `<kbd>${device === "touch" || k === "unbound" ? esc(screen) : k}</kbd>`; }
+/** The same in plain words, for the big messages. */
+function pressHint(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `PRESS ${pad}` : device === "touch" ? `TAP ${screen}` : k === "unbound" ? `CLICK ${screen}` : `PRESS ${k}`; }
 function tip(id: string, html: string) {
   if (!settings.tips || seenTips.has(id) || coachT > 0) return;
   seenTips.add(id); saveTips();
@@ -892,11 +985,12 @@ const MARK_TIP: Record<MarkKind, string> = {
   crane: "The <b>night crane</b> still has power. Stand at the lever and it drops a container on the thickest crowd nearby.",
 };
 function coachStep(r: Run, dt: number) {
-  if (coachT > 0) { coachT -= dt; if (coachT <= 0) $("coach").classList.add("hidden"); }
-  if (r.phase !== "play" || overlayMode) return;
-  if (r.time > 1.5) tip("move", `Move with ${input.pad.active ? "the stick" : TOUCH ? "the stick" : "<kbd>WASD</kbd>"}. Your skills fire on their own. ${btn("SPACE", "A")} dashes you through enemies.`);
+  if (coachT > 0 && !mayNotSpeak("intel")) { coachT -= dt; if (coachT <= 0) $("coach").classList.add("hidden"); }
+  if (r.phase !== "play" || overlayMode || r.bossIntro > 0) return;
+  if (!r.boss || r.boss.dead) bossSeen = 0; else if (!bossSeen && r.boss.state === 1) bossSeen = 1; else if (bossSeen === 1 && r.boss.state === 0) bossSeen = 2;
+  if (r.time > 1.5) tip("move", `Move with ${input.pad.active || device === "touch" ? "the stick" : `<kbd>${moveKeys()}</kbd>`}. Your skills fire on their own. ${btn("dash", "A", dashFor(r.classId).name.toUpperCase())} dashes you through enemies.`);
   if (r.time > 3 && r.enemies.some((e) => e.shield && !e.def.boss)) tip("shield", "Some enemies carry an element shield. Hit them with the <b>matching element</b> and it shatters; other elements barely scratch it.");
-  if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn(String(KEY_E), "X")} for a blessing.`);
+  if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn("use", "X", "A TAP")} for a blessing.`);
   if (r.dive) {
     if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
     if (r.dive.state === "clear" && r.dive.secrets.some((s) => !s.open && s.room === r.dive!.cur.id)) tip("crack", "There is a draught in here. Look for a <b>cracked wall</b> at the side and dash into it.");
@@ -913,9 +1007,9 @@ function coachStep(r: Run, dt: number) {
   if (!r.dive) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
   if (r.rivals.foe) tip("rival", "A <b>rival</b> wants a duel. Red lines and circles show the next attack. Win, and you choose how it ends.");
   if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back angrier.");
-  if (r.boss) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
+  if (bossSeen === 2) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
-  if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("Q", "Y")} unleashes it.`);
+  if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("ult", "Y", "ULT")} unleashes it.`);
 }
 
 // ---------------------------------------------------------------- Night Orders (weekly run)
@@ -963,36 +1057,81 @@ function openTrophies() {
   $("close").onclick = closeOverlay;
 }
 
+// Messages, foe cards and loot cards wait while somebody stands in front of them (cards on the table, a boss walking in,
+// an ultimate's band) and only start to count once they can be read. What got too old meanwhile is not said any more.
+type Word = { feed: "toasts" | "intel" | "loot"; text: string; big: boolean; life: number; at: number; make: () => HTMLElement };
+const FEED_ROOM = { toasts: 2, intel: 2, loot: 3 }, FEEDS = Object.keys(FEED_ROOM) as Word["feed"][], STALE = 9;
+const words: Word[] = [], spoken = new Map<Element, { w: Word; t: number }>();
+const wordClock = () => (run ? run.time : performance.now() / 1000); // stands still while cards are up
+const isUp = (id: string) => !$(id).classList.contains("hidden");
+function mayNotSpeak(feed: Word["feed"]) {
+  if (["levelup", "arcana", "shrine"].includes(overlayMode)) return true;
+  return !!run && (isUp("boss-cut") || (feed === "toasts" && (isUp("ult-cut") || isUp("versus"))));
+}
+function say(feed: Word["feed"], text: string, life: number, make: () => HTMLElement, big = false) {
+  const w = { feed, text, big, life, at: wordClock(), make }, same = (q: Word) => q.feed === feed && q.text === text;
+  if (words.some(same) || Array.from($(feed).children).some((c) => { const s = spoken.get(c); return s && same(s.w); })) return;
+  if (!mayNotSpeak(feed) && !words.some((q) => q.feed === feed)) { speak(w); return; }
+  words.push(w);
+  const mine = words.filter((q) => q.feed === feed);
+  if (mine.length > 4) words.splice(words.indexOf(mine.find((q) => !q.big) ?? mine[0]), 1);
+}
+function speak(w: Word) {
+  const box = $(w.feed), el = w.make();
+  box.appendChild(el); spoken.set(el, { w, t: performance.now() });
+  setTimeout(() => el.remove(), w.life);
+  while (box.children.length > FEED_ROOM[w.feed]) box.firstElementChild!.remove();
+  for (const e of spoken.keys()) if (!e.isConnected) spoken.delete(e);
+}
+/** Every picture: who may speak now, and where the messages stand. */
+function feedStep() {
+  const fight = !!run && scene === "run", now = wordClock();
+  for (const feed of FEEDS) {
+    const box = $(feed), hush = mayNotSpeak(feed); box.classList.toggle("hush", hush);
+    if (hush) for (const el of Array.from(box.children)) { const s = spoken.get(el); if (s && performance.now() - s.t < s.w.life * 0.4) { words.unshift(s.w); el.remove(); } } // cut off in mid-sentence: say it again
+    while (!hush && words.length && box.children.length < FEED_ROOM[feed]) { const i = words.findIndex((q) => q.feed === feed); if (i < 0) break; const [w] = words.splice(i, 1); if (Math.abs(now - w.at) < STALE) speak(w); }
+  }
+  $("coach").classList.toggle("hush", mayNotSpeak("intel"));
+  const at = $("toasts").classList; at.toggle("boss", fight && isUp("boss")); at.toggle("plate", !fight || !!overlayMode); at.toggle("menu", !!overlayMode);
+}
+/** A new night, or back in town: nothing of the last fight is left standing or waiting. */
+function clearStage() {
+  words.length = 0; bossSeen = 0; coachT = 0; $("coach").classList.add("hidden");
+  bossBannerStartsAt = bossBannerEndsAt = bossCutEndsAt = Number.POSITIVE_INFINITY; bossCutHushed = false; cancelAnimationFrame(artRaf); clearTimeout(cardTimer); clearTimeout(versusTimer);
+  for (const id of ["boss-cut", "boss-card", "ult-cut", "versus", "boss"]) { $(id).classList.add("hidden"); $(id).classList.remove("play", "p2", "paused", "under"); }
+  for (const id of ["place", "note"]) $(id).classList.remove("play");
+  for (const id of FEEDS) { $(id).classList.remove("hush"); if (id !== "toasts") $(id).innerHTML = ""; }
+}
 function toast(text: string, big = false, mark?: Sign) {
-  // Two lines at most and never the same one twice: the fight behind them matters more.
-  if (Array.from($("toasts").children).some((c) => c.textContent === text)) return;
-  const el = document.createElement("div");
-  el.className = `toast${big ? " big" : ""}`;
-  el.textContent = text;
-  if (mark) el.insertAdjacentHTML("afterbegin", sign(mark));
-  $("toasts").appendChild(el);
-  setTimeout(() => el.remove(), 2600);
-  while ($("toasts").children.length > 2) $("toasts").firstElementChild!.remove();
+  // In a boss fight only the big lines stand at the top, where the boss is; the small ones go to the left edge.
+  const side = !big && scene === "run" && !!run?.boss && !run.boss.dead;
+  say(side ? "intel" : "toasts", text, side ? 3500 : 2600, () => {
+    const el = document.createElement("div");
+    el.className = side ? "intel-card frame word" : `toast${big ? " big" : ""}`;
+    if (side) el.innerHTML = `<b>${esc(text)}</b>`; else el.textContent = text;
+    if (mark) el.insertAdjacentHTML("afterbegin", sign(mark));
+    return el;
+  }, big);
 }
 // New street types arrive as a small card on the left edge (owner 27.10.: big yellow lines over the fight were noise).
 function foeCard(kind: keyof typeof ENEMIES) {
   const d = ENEMIES[kind];
   if (!d) return;
-  const el = document.createElement("div");
-  el.className = "intel-card frame";
-  el.innerHTML = `<img src="${foeFace(kind).toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
-  $("intel").appendChild(el);
-  setTimeout(() => el.remove(), 3500);
-  while ($("intel").children.length > 2) $("intel").firstElementChild!.remove();
+  say("intel", d.name, 3500, () => {
+    const el = document.createElement("div");
+    el.className = "intel-card frame";
+    el.innerHTML = `<img src="${foeFace(kind).toDataURL()}" alt=""/><div><small>NEW TONIGHT</small><b>${esc(d.name)}</b>${d.blurb ? `<span>${esc(d.blurb)}</span>` : ""}</div>`;
+    return el;
+  }, true);
 }
 function lootCard(d: { item: Item; equipped: boolean; jackpot: boolean }) {
+  say("loot", d.item.id, 4000, () => {
   const el = document.createElement("div");
   el.className = "loot-card frame";
   el.style.setProperty("--rarity", RARITY_COLOR[d.item.rarity]);
   el.innerHTML = `<img src="${slotIcon(d.item.slot, RARITY_COLOR[d.item.rarity])}" alt=""/><div><b>${esc(d.item.name)}</b>${d.item.rarity.toUpperCase()} · LV ${d.item.level}${d.equipped ? " · EQUIPPED" : ""}<br>${d.item.stats.map((s) => `${STAT_LABEL[s.stat]} ${formatStat(s.stat, s.value)}`).join(" · ")}</div>`;
-  $("loot").appendChild(el);
-  while ($("loot").children.length > 3) $("loot").firstElementChild!.remove();
-  setTimeout(() => el.remove(), 4000);
+  return el;
+  }, true);
   if (d.jackpot) toast("JACKPOT!", true);
 }
 function renderAffinity() {
@@ -1012,6 +1151,11 @@ function renderSkills() {
 let lastHud = 0;
 let hudHp = 0, hudLv = 0;
 let lastBeat = 0;
+/** A bar somebody stands under fades back so that they can be seen, and comes again once they are well clear of it. Figures: feet x, y, half width, height. */
+function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
+  const b = el.getBoundingClientRect(), k = innerWidth / renderer.display.width * renderer.scale, was = el.classList.contains("under"), m = was ? 10 : -2;
+  el.classList.toggle("under", who.some(([x, y, w, h]) => { const X = (x - renderer.ox) * k, Y = (y - renderer.oy) * k; return X + w * k > b.left - m && X - w * k < b.right + m && Y > b.top - m && Y - h * k < b.bottom + m; }));
+}
 function updateHud(now: number) {
   if (!run) return;
   const banner = $("boss-card"), showBanner = run.time >= bossBannerStartsAt && run.time < bossBannerEndsAt;
@@ -1072,6 +1216,7 @@ function updateHud(now: number) {
   $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
   const foe = run.rivals.foe, boss = run.boss && !run.boss.dead ? run.boss : foe ? foe.e : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
+  if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16]]);
   if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive);
   const obj = run.objectives;
@@ -1173,14 +1318,28 @@ function drawFloorPlan(c: CanvasRenderingContext2D, d: Dive, r: Run, t: number) 
 }
 
 // ---------------------------------------------------------------- overlays
+// Cards and the report come up in the middle of a fight: whoever is still hammering dash must not take one by accident.
+// For this long nothing on them answers to A, a tap or a click. The number keys do.
+const GUARD_MS = 450, GUARDED = ["levelup", "arcana", "shrine", "end"];
+let guardUntil = 0, guardTimer = 0;
 function overlay(html: string, mode: typeof overlayMode) {
+  const box = $("overlay"), again = overlayMode === mode && !box.classList.contains("hidden");
   overlayMode = mode;
-  $("overlay").innerHTML = html;
-  $("overlay").classList.remove("hidden");
-  if (input.pad.active) requestAnimationFrame(() => { const l = focusables($("overlay")); if (l[0]) focusEl(l[0]); });
+  box.innerHTML = html;
+  box.classList.remove("hidden");
+  if (!again && GUARDED.includes(mode)) { guardUntil = performance.now() + GUARD_MS; box.classList.add("guard"); clearTimeout(guardTimer); guardTimer = window.setTimeout(() => box.classList.remove("guard"), GUARD_MS); }
+  // A row whose button is out of reach can still be walked to: that is how one reads what is missing.
+  for (const b of box.querySelectorAll<HTMLButtonElement>("button:disabled")) { const row = b.parentElement!; if (row !== box && !row.closest("[data-pad]") && !row.querySelector("button:not(:disabled)")) { row.dataset.pad = ""; row.tabIndex = -1; } }
+  if (input.pad.active) requestAnimationFrame(() => { if (box.contains(document.activeElement)) return; const l = focusables(box); if (again) refocus(l); else if (l[0]) focusEl(l[0]); });
+}
+/** What a row with a dead button lacks, read off its price. */
+function tellMissing(row: HTMLElement) {
+  const b = row.querySelector<HTMLButtonElement>("button:disabled"); if (!b) return;
+  const short = Array.from(row.querySelectorAll<HTMLElement>(".mat.short")).map((m) => (m.title || "Caps").toUpperCase());
+  toast(short.length ? `NOT ENOUGH ${short.join(", ")}` : (b.title || b.textContent || "Not yet").trim().toUpperCase()); sound.play("thunk");
 }
 function closeOverlay() {
-  $("overlay").classList.remove("scene", "map"); worldMap?.hide();
+  $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide();
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
@@ -1309,13 +1468,13 @@ function openArcana() {
   tiltCards();
 }
 function pickArcana(i: number) {
-  if (!run || run.phase !== "arcana") return;
+  if (!run || run.phase !== "arcana" || !run.arcanaChoices[i]) return;
   closeOverlay();
   run.chooseArcana(i);
   renderSkills();
 }
 function pick(i: number) {
-  if (!run || run.phase !== "levelup") return;
+  if (!run || run.phase !== "levelup" || !run.choices[i]) return;
   closeOverlay();
   run.choose(i);
   renderSkills();
@@ -1339,8 +1498,7 @@ function openPause() {
   $("save-quit").onclick = saveAndQuit;
   $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
   $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
-  $("btn-ult").onclick = () => { run?.triggerUltimate(); };
-$("quit").onclick = () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); };
+  askTwice($("quit"), "Click again: lose its loot", () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); });
 }
 function resume() {
   if (!run || run.phase !== "paused") return;
@@ -1357,10 +1515,11 @@ function openShrine() {
   overlay(`<div class="levelup"><div class="eyebrow">LUCKY CAT SHRINE · ${run.keys} KEY${run.keys === 1 ? "" : "S"}</div><h2 class="lvtitle">THE CAT WAVES BACK</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn" id="leave-shrine">Not now</button></div></div>`, "shrine");
   tiltCards();
   document.querySelectorAll<HTMLButtonElement>("[data-bless]").forEach((b) => (b.onclick = () => chooseBlessing(Number(b.dataset.bless))));
-  $("leave-shrine").onclick = () => { run!.phase = "play"; closeOverlay(); };
+  $("leave-shrine").onclick = leaveShrine;
 }
+function leaveShrine() { if (run) run.phase = "play"; closeOverlay(); }
 function chooseBlessing(i: number) {
-  if (!run) return;
+  if (!run || !blessings[i]) return;
   const o = nearShrine(run);
   if (o && blessings[i]) { useShrine(run, o, blessings[i], i); toast(`${blessings[i].name.toUpperCase()}`); }
   run.phase = "play";
@@ -1387,15 +1546,15 @@ function openShelter() {
 }
 // ---------------------------------------------------------------- the skateboard (game/skate, data/boards)
 function hubHelp(rides: boolean, pipe = false) {
-  if (pipe) return TOUCH ? "Lean along to pump · Jump in the air for a trick · down to ride out" : `<kbd data-btn='L'>WASD</kbd> lean along to pump, down to ride out · <kbd data-btn='A'>${keyOf("dash")}</kbd> trick in the air`;
+  if (pipe) return TOUCH ? "Lean along to pump · Jump in the air for a trick · down to ride out" : `<kbd data-btn='L'>${moveKeys()}</kbd> lean along to pump, down to ride out · <kbd data-btn='A'>${keyOf("dash")}</kbd> trick in the air`;
   if (TOUCH) return rides ? "Stick to steer · Jump, then Jump again for a trick" : "Stick to walk · whatever has a paw drop over it can be tapped";
-  return rides ? `<kbd data-btn='L'>WASD</kbd> steer · <kbd data-btn='A'>${keyOf("dash")}</kbd> jump, twice for a trick · <kbd data-btn='Y'>${keyOf("skate")}</kbd> put away`
-    : `<kbd data-btn='L'>WASD</kbd> walk · <kbd data-btn='X' data-act="use">${keyOf("use")}</kbd> use what glows · <kbd data-btn='Y'>${keyOf("skate")}</kbd> skateboard · <kbd data-btn='V'>${keyOf("map")}</kbd> map`;
+  return rides ? `<kbd data-btn='L'>${moveKeys()}</kbd> steer · <kbd data-btn='A'>${keyOf("dash")}</kbd> jump, twice for a trick · <kbd data-btn='Y'>${keyOf("skate")}</kbd> put away`
+    : `<kbd data-btn='L'>${moveKeys()}</kbd> walk · <kbd data-btn='X' data-act="use">${keyOf("use")}</kbd> use what glows · <kbd data-btn='Y'>${keyOf("skate")}</kbd> skateboard · <kbd data-btn='V'>${keyOf("map")}</kbd> map`;
 }
 let rideShown = "";
 /** The buttons and the help line follow the board: out or away. */
 function rideUi() {
-  const on = !!hub?.skate.on, pipe = !!hub?.skate.pipe, key = `${on}${pipe}${keyOf("map")}${keyOf("skate")}${keyOf("dash")}${keyOf("use")}`; if (key === rideShown) return; rideShown = key;
+  const on = !!hub?.skate.on, pipe = !!hub?.skate.pipe, key = `${on}${pipe}${moveKeys()}${keyOf("map")}${keyOf("skate")}${keyOf("dash")}${keyOf("use")}`; if (key === rideShown) return; rideShown = key;
   document.body.classList.toggle("riding", on); $("hub-pop").classList.toggle("hidden", !TOUCH || !on); if (!on) popHeld = false;
   $("hub-board").classList.toggle("on", on); $("hub-board").querySelector("span")!.textContent = on ? "Put away" : "Skate"; $("hub-board").querySelector("kbd")!.textContent = keyOf("skate");
   document.querySelector(".hub-help")!.innerHTML = hubHelp(on, pipe);
@@ -1437,8 +1596,8 @@ export function openBoards() {
 }
 // ---------------------------------------------------------------- what one can use out there (game/spots)
 let device: Device = TOUCH ? "touch" : "key"; // what was used last decides how the signs look
-addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") device = "touch"; else if (e.pointerType === "mouse" && device === "touch") device = "key"; }, true);
-addEventListener("keydown", (e) => { if (e.isTrusted) device = "key"; }, true);
+addEventListener("pointerdown", (e) => { if (e.isTrusted) input.pad.active = false; if (e.pointerType === "touch") device = "touch"; else if (e.pointerType === "mouse" && device === "touch") device = "key"; }, true);
+addEventListener("keydown", (e) => { if (e.isTrusted) { device = "key"; input.pad.active = false; } }, true);
 // The browser lets a page be heard only after a click or a key: without this the open world stayed silent until the first run.
 for (const ev of ["pointerup", "keydown"]) addEventListener(ev, (e) => { if (e.isTrusted && sound.enabled) sound.unlock(); }, true);
 const placeHost = {
@@ -1481,7 +1640,7 @@ function readCard(c: PlaceCard | null) {
 function openPassport(at?: RegionId, fresh = false) {
   const w = worldOf(profile), ids = Object.keys(REGIONS) as RegionId[], id = at ?? (hub ? regionAt(hub.map, hub.x, hub.y).id : "plaza"), R = REGIONS[id], has = w.stamps.includes(id), hand = HANDS[id], me = activeCharacter(profile);
   const pic = (r: RegionId, on: boolean) => (on ? stampSprite(r) : stampSprite(r, "#cfbf9c", false)).toDataURL(), toy = (n: number) => propSprite({ kind: "w_toy", variant: n, x: 0, y: 0, r: 0 } as Parameters<typeof propSprite>[0]).img;
-  const here = hub?.spots.filter((s) => s.kind === "toy" && s.region === id).map((s) => s.n ?? 0) ?? [], facts = pageFacts(id, w), i = ids.indexOf(id), face = me ? faceOf(me.appearance).toDataURL() : "";
+  const here = hub?.spots.filter((s) => s.kind === "toy" && s.region === id).map((s) => s.n ?? 0) ?? [], facts = pageFacts(id, w), i = ids.indexOf(id), face = me ? bustOf(me.appearance).toDataURL() : "";
   overlay(`<div class="passport"><div class="eyebrow">STRAY PASSPORT · ${w.stamps.length} / ${ids.length} STAMPS</div>
     <div class="pp-book${fresh ? " fresh" : ""}"><section class="pp-id"><small>THIS STRAY BELONGS TO NOBODY</small><div class="pp-me"><img class="px" src="${face}" alt=""/></div><dl><dt>Name</dt><dd>${esc(me?.name ?? "Nobody")}</dd><dt>Runs as</dt><dd>${esc(CLASSES[classId].title)}</dd><dt>Address</dt><dd>${w.stamps.length === ids.length ? "Everywhere" : "None"}</dd></dl>
       <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div></section>
@@ -1507,7 +1666,8 @@ function renderCrew() {
 function openEnd() {
   if (!run || overlayMode === "end") return;
   const r = run;
-  const { secured, pay, carried } = endRun();
+  const { secured, pay, carried, news } = bookRun(r);
+  for (const say of news.splice(0)) say();
   const died = r.phase === "dead" && !r.abandoned;
   // The end screen sits over a mood picture: dawn over the rooftops when the loot got out, a wet empty alley when not.
   $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
@@ -1522,7 +1682,7 @@ function openEnd() {
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to the Undercity</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.dive ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p></div>`, "end");
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.dive ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -1725,6 +1885,7 @@ function openSettings(back?: () => void) {
   const opt = (id: string, label: string, on: boolean) => `<button class="btn${on ? " primary" : ""}" data-set="${id}" aria-pressed="${on}">${label}</button>`;
   overlay(`<div class="settings" style="max-width:640px"><div class="eyebrow">SETTINGS</div><h2>Make it yours.</h2>
     <div class="set-row"><b>Sound</b><div class="vols"><label>EFFECTS <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="set-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
+    <div class="set-row"><b>In the background</b><div class="set-opts">${opt("far-off", "Quiet", !settings.farSound)}${opt("far-on", "Keep playing", settings.farSound)}</div></div>
     <div class="set-row"><b>Screen shake</b><div class="vols"><label>${Math.round(settings.shake * 100)}% <input type="range" id="set-shake" min="0" max="1" step="0.1" value="${settings.shake}"/></label></div></div>
     <div class="set-row"><b>Damage numbers</b><div class="set-opts">${opt("num-all", "All hits", settings.numbers === "all")}${opt("num-crits", "Crits only", settings.numbers === "crits")}${opt("num-off", "Off", settings.numbers === "off")}</div></div>
     <div class="set-row"><b>Screen flashes</b><div class="set-opts">${opt("flash-full", "Full", !settings.calmFlash)}${opt("flash-calm", "Soft", settings.calmFlash)}</div></div>
@@ -1749,14 +1910,15 @@ function openSettings(back?: () => void) {
     else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
     else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
     else if (k === "tips-on" || k === "tips-off") settings.tips = k === "tips-on";
-    else if (k === "light-full" || k === "light-simple") settings.light = k === "light-full" ? "full" : "simple";
+    else if (k === "light-full" || k === "light-simple") pickLight(k === "light-full" ? "full" : "simple");
     else if (k === "marks-on" || k === "marks-off") settings.marks = k === "marks-on";
     else if (k.startsWith("ui-")) { settings.ui = +k.slice(3); applyUi(); }
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
-    else if (k === "export") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportProfile()], { type: "application/json" })); a.download = `night-shift-save-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+    else if (k === "export") { exportSave(); return; }
+    else if (k === "far-on" || k === "far-off") settings.farSound = k === "far-on";
     else if (k === "import") { if (!importArmed) { importArmed = true; again(); return; } importArmed = false; $<HTMLInputElement>("set-file").click(); return; }
-    else if (k === "fullscreen") { const done = () => again(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(done, done); return; }
+    else if (k === "fullscreen") { const done = () => again(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => { holdEscape(); done(); }, done); return; }
     again();
   }));
   $<HTMLInputElement>("set-file").onchange = async (ev) => {
@@ -1783,7 +1945,7 @@ function openSettings(back?: () => void) {
 function openHelp() {
   overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
     <div class="cards">
-      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>WASD</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.</p></div>
+      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>${moveKeys()}</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.</p></div>
       <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
       <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
       <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
@@ -1827,7 +1989,11 @@ $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();
 $("hub-portal").onclick = enterPrep;
 $("hub-locker").onclick = () => openStash();
-function renderLockerBadge() { $("hub-locker").textContent = profile.unseen ? `Locker (${profile.unseen} new)` : "Locker"; }
+const nearlyFull = () => profile.stash.length >= STASH_WARN;
+function renderLockerBadge() {
+  const b = $("hub-locker"); b.textContent = `Locker${profile.unseen ? ` (${profile.unseen} new)` : ""}${nearlyFull() ? ` ${profile.stash.length}/${STASH_MAX}` : ""}`;
+  b.classList.toggle("full", nearlyFull()); b.title = nearlyFull() ? "Nearly full. Salvage what you never wear, or the weakest things are given away." : "";
+}
 $("hub-mirror").onclick = () => openCharacter(false);
 $("hub-codex").onclick = () => openCodex();
 $("hub-passport").onclick = () => openPassport();
@@ -1843,6 +2009,7 @@ $("open-help").onclick = openHelp;
 $("open-wallet").onclick = openWallet;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
 $("btn-dash").onclick = () => input.pressed.add(" ");
+$("btn-ult").onclick = () => { run?.triggerUltimate(); };
 
 // Touch sticks: one in the run HUD, one in the Undercity (phones had no way to walk there).
 function bindStick(stick: HTMLElement, knob: HTMLElement) {
@@ -1865,12 +2032,27 @@ $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = useNear;
 // A paw drop in the picture can be tapped: near ones are used, far ones walked to.
 $("world").addEventListener("click", (e) => {
-  if (scene !== "hub" || overlayMode || !hub) return; const u = hub.spotter.tap(renderer, e.clientX / renderer.scale, e.clientY / renderer.scale);
+  if (scene !== "hub" || overlayMode || !hub) return; const k = renderer.display.width / innerWidth / renderer.scale, u = hub.spotter.tap(renderer, e.clientX * k, e.clientY * k); // the picture counts in device pixels, the finger does not
   if (u === "here") useNear(); else if (u) hub.travelTo(u.x, u.y + 8);
 });
 
+/** Escape and B: one step back, from everywhere. Only cards that must be chosen stay. */
+function goBack() {
+  if (overlayMode === "pause") resume();
+  else if (overlayMode === "settings") { importArmed = false; settingsBack(); }
+  else if (overlayMode === "shrine") leaveShrine();
+  else if (overlayMode === "restore") stopRestore();
+  else if (overlayMode === "end") { if (performance.now() > guardUntil) leaveRun(); }
+  else if (overlayMode === "creator") { if (activeCharacter(profile)) closeOverlay(); }
+  else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay();
+  else if (overlayMode) return;
+  else if (run) { if (run.phase === "play") openPause(); else if (run.phase === "paused") { run.phase = "play"; openPause(); } }
+  else if (scene === "prep") enterHub();
+}
 addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement)?.closest?.("input,textarea") || keyCapture) return;
+  if (halted || keyCapture) return;
+  const field = (e.target as HTMLElement)?.closest?.<HTMLInputElement>("input,textarea");
+  if (field) { if (e.key !== "Escape") return; if (field.type !== "range") { field.blur(); return; } }
   const k = gameKey(e);
   if (k === "enter" && scene === "hub" && !overlayMode && net?.state === "online") { e.preventDefault(); openChat(); return; }
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
@@ -1878,7 +2060,7 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (overlayMode === "map") { e.preventDefault(); if (["escape", "m", "b"].includes(k)) { if (!e.repeat) closeOverlay(); } else worldMap?.key(k); return; }
   if (k === "m" && !e.repeat) openMap();
-  if (k === "escape") { if (overlayMode === "pause") resume(); else if (run && run.phase === "play") openPause(); else if (overlayMode === "settings") settingsBack(); else if (["stash", "help", "wallet"].includes(overlayMode)) closeOverlay(); }
+  if (k === "escape" && !e.repeat) goBack();
   if (k === "e" && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "b" && !e.repeat) toggleBoard();
@@ -1886,13 +2068,17 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => worldMap?.keyUp(gameKey(e)));
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
+// In full screen the browser takes Escape for itself: ask for it, so that it pauses and only holding it leaves full screen.
+// Where that is not granted, leaving full screen pauses.
+function holdEscape() { const kb = (navigator as Navigator & { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard; if (document.fullscreenElement) kb?.lock?.(["Escape"]).catch(() => {}); }
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && run?.phase === "play" && !overlayMode) openPause(); });
 // Menus answer: a soft tick on what you point at, a click on what you press.
 const BTN = "button:not(:disabled), a[href], select, input[type=range]";
 document.addEventListener("pointerover", (e) => { const b = (e.target as Element).closest?.(BTN); if (b && !b.contains(e.relatedTarget as Node | null)) sound.play("tick"); });
 document.addEventListener("focusin", () => { if (input.pad.active) sound.play("tick"); });
 document.addEventListener("click", (e) => { if ((e.target as Element).closest?.(BTN)) sound.play("click"); }, true);
 addEventListener("pagehide", () => saveSuspend());
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveSuspend(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveSuspend(); if (!kept.closed) sound.rest(document.hidden && !settings.farSound); });
 // A pad that drops out mid-run (battery, cable) pauses the game, as consoles do.
 addEventListener("gamepaddisconnected", () => { if (run?.phase === "play") { openPause(); toast("CONTROLLER DISCONNECTED", true); } });
 
@@ -1968,6 +2154,7 @@ function padStep(dt: number) {
     worldMap.stick(p.vec.x, p.vec.y, dt); if (p.take(PAD.A)) worldMap.key("enter"); if (p.take(PAD.RB) || p.take(PAD.RT)) worldMap.padZoom(1); if (p.take(PAD.LB) || p.take(PAD.LT)) worldMap.padZoom(-1);
     if (p.take(PAD.B) || p.take(PAD.VIEW) || p.take(PAD.MENU)) closeOverlay(); p.vec.x = p.vec.y = 0; return;
   }
+  if (p.scroll) { const page = isUp("overlay") ? $("overlay") : scene === "prep" || scene === "intro" ? $("lobby") : null; if (page) scrollPage(page, p.scroll * dt * 1100); }
   if (!p.pressed.size && !p.nav) return;
   const key = (k: string) => dispatchEvent(new KeyboardEvent("keydown", { key: k }));
   const ovl = !$("overlay").classList.contains("hidden");
@@ -1981,7 +2168,8 @@ function padStep(dt: number) {
     const slider = cur instanceof HTMLInputElement && cur.type === "range" ? cur : null;
     if (slider && (p.nav === "left" || p.nav === "right")) { slider.value = String(+slider.value + (p.nav === "right" ? 1 : -1) * (+slider.step || 0.05)); slider.dispatchEvent(new Event("input")); slider.dispatchEvent(new Event("change")); }
     else if (p.nav) stepFocus(list, p.nav);
-    if (p.take(PAD.A)) { if (cur && list.includes(cur)) cur.click(); else if (list[0]) focusEl(list[0]); }
+    if (ovl && performance.now() < guardUntil) p.take(PAD.A);
+    if (p.take(PAD.A)) { if (cur && list.includes(cur)) { cur.click(); if (ovl && "pad" in cur.dataset) tellMissing(cur); } else refocus(list); }
     if (p.take(PAD.B)) { if (walking) cur?.blur(); else key("escape"); }
     if (p.take(PAD.MENU)) key("escape");
     if (p.take(PAD.Y)) key("r");
@@ -2004,7 +2192,19 @@ function padStep(dt: number) {
 }
 
 let deckT = 0; // when the save was last searched for newly earned decks
-let frameEma = 16, slowT = 0, fastT = 0;
+let frameEma = 16, slowT = 0, fastT = 0, heavyT = 0, low = false, upWait = 8, upAt = -1e9;
+/** Measured in the town and in the night alike, and kept on the way from one to the other. First fewer effects, then, if
+ *  that is not enough, the simple light for this session. Back up only in a quiet moment, and later each time it did not last. */
+function pace(dt: number) {
+  frameEma += (dt * 1000 - frameEma) * 0.05;
+  const quiet = !run || (!(run.boss && !run.boss.dead) && run.enemies.length < 60);
+  if (frameEma > 19) { slowT += dt; fastT = 0; if (!low && slowT > 1.25) { low = true; if (performance.now() - upAt < 60_000) upWait = Math.min(240, upWait * 4); } }
+  else if (frameEma < 17.2) { fastT += dt; slowT = 0; if (low && quiet && fastT > upWait) { low = false; upAt = performance.now(); } }
+  else { slowT = 0; fastT = 0; }
+  heavyT = low && frameEma > 24 ? heavyT + dt : 0;
+  if (heavyT > 4) { heavyT = 0; if (easeLight()) toast("SIMPLE LIGHT FOR NOW · THIS KEEPS IT SMOOTH · SETTINGS > LIGHT"); }
+  if (view) view.lowFx = low; if (hub) hub.lowFx = low;
+}
 // The first picture of a new place waits until its ground is painted (Renderer.waiting). Nothing moves meanwhile: no step
 // of the run, no input is used up, and the curtain in front of it stays closed.
 function groundwork() {
@@ -2014,18 +2214,23 @@ function groundwork() {
   return true;
 }
 function frame(now: number) {
+  requestAnimationFrame(frame); // first, so that nothing below can stop the pictures
+  if (halted) { last = now; safely(() => padStep(0)); input.endFrame(); return; }
+  try { picture(now); faultN = Math.max(0, faultN - 0.1); } catch (e) { stumble(e); }
+}
+function picture(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (groundwork()) { requestAnimationFrame(frame); return; }
+  if (groundwork()) { if (run) bossAhead(run, 8); warm.step(); return; }
+  warm.step(!overlayMode);
   padStep(dt);
   if (run && view) {
+    // A choice without cards on the table would stand still for good: deal them again.
+    if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
     coachStep(run, dt);
     if (run.phase === "play" && run.time - lastSuspend > 30) saveSuspend();
-    frameEma += (dt * 1000 - frameEma) * 0.05;
-    if (frameEma > 19) { slowT += dt; fastT = 0; if (slowT > 1.25) view.lowFx = true; }
-    else if (frameEma < 17.2) { fastT += dt; slowT = 0; if (fastT > 8) view.lowFx = false; }
-    else { slowT = 0; fastT = 0; }
-    const particleCap = view.lowFx ? 700 : 1300;
+    pace(dt);
+    const particleCap = low ? 700 : 1300;
     if (run.particleCap !== particleCap) run.setParticleCap(particleCap);
     acc += dt;
     // On screens above 60 Hz many frames run no simulation step; a dash press is held until the next step
@@ -2033,14 +2238,16 @@ function frame(now: number) {
     if (input.take(" ") || input.take("shift")) dashQueued = true;
     while (acc >= STEP) {
       const m = input.move();
+      acc -= STEP; stepping = true;
       run.step(STEP, m.x, m.y, dashQueued);
-      dashQueued = false;
-      acc -= STEP;
+      stepping = dashQueued = false;
     }
+    if (isOver(run) && booked?.run !== run) bookRun(run);
     if (run.phase === "dead") run.afterlife(dt);
     renderer.setWide(!!run.arena);
     view.draw(dt);
     updateHud(now);
+    if (run.phase !== "dead") { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); }
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;
     // The song steps back while the fight stands still, and thins out when health runs low.
@@ -2049,6 +2256,7 @@ function frame(now: number) {
     sound.ambience(run.stage, run.sky);
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
+    if (scene === "hub") pace(dt);
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
     if (scene === "hub" && !overlayMode) {
       const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && input.pad.down(PAD.A));
@@ -2070,14 +2278,45 @@ function frame(now: number) {
     showcase.view.draw(dt);
     drawStage(dt);
   }
+  noteStep(); feedStep();
   input.endFrame();
-  requestAnimationFrame(frame);
 }
 
-(async () => {
+// The programs of the graphics card, made while there is nothing to see yet (gfx/warm): every kind of drawing once, then
+// the HUD and the large cards as they will come, at an opacity that reaches no screen.
+let streetReady = false;
+function warmScenes(): WarmScene[] | null {
+  if (!streetReady || !cardArtReady()) return null;
+  const copy = (id: string, cls: string, style = "", fill: Record<string, string> = {}) => { const el = $(id).cloneNode(true) as HTMLElement; el.className = cls; el.style.cssText += style; for (const k in fill) { const q = el.querySelector(k); if (q) q.innerHTML = fill[k]; } return el; };
+  const hud = copy("hud", "", "", { "#toasts": `<div class="toast big">SURVIVE THE NIGHT</div><div class="toast">${sign("key")} KEY</div>`, "#boss-name": "BIG CHEESE", "#coach": "<b>TIP</b> Go on", "#combo-n": "24",
+    "#loot": `<div class="loot-card frame" style="--rarity:#b47cf0"><img src="${slotIcon("hat", "#b47cf0")}" alt=""/><div><b>Hat</b>EPIC · LV 3</div></div>`, "#intel": `<div class="intel-card frame"><img src="${icon(20)}" alt=""/><div><small>NEW TONIGHT</small><b>Rat</b><span>Bites</span></div></div>`,
+    "#skills": `<div class="slot evo" style="--el:#ff8a3a"><img src="${icon(20)}" alt=""/><span class="pips"><i class="on"></i><i></i></span></div><div class="slot ready" style="--el:#5af0ff"><img src="${icon(7)}" alt=""/></div><div class="slot arcana" style="--accent:#ff4fd8"><img src="${icon(23)}" alt=""/><b>IV</b></div>` });
+  for (const id of ["boss-cut", "ult-cut", "boss-card", "versus", "place"]) hud.querySelector(`#${id}`)!.remove();
+  for (const e of hud.querySelectorAll(".hidden")) e.classList.remove("hidden");
+  const art = portrait(classId), lit = "--ult:#ffd25c;", lair = `--scene:url("${asset("brand/scene/ratking.webp")}");`, words = { "#boss-cut-wave": "BOSS · WAVE 5", "#boss-cut-name": `<span style="--i:0">BIG</span> <span style="--i:1">CHEESE</span>`, "#boss-cut-title": "THE RAT KING" };
+  const cut = (cls: string) => { const el = copy("boss-cut", cls, lit + lair, words), c = el.querySelector("canvas")!; c.width = 128; c.height = 118; c.style.cssText = "width:512px;height:472px"; return el.outerHTML; };
+  const band = (cls: string) => { const el = copy("ult-cut", cls, lit, { "#ult-who": "CAT · ULTIMATE", "#ult-name": "NINE LIVES" }); el.querySelector("img")!.src = art; return el.outerHTML; };
+  const card = epicCardHtml(arcanaCard(Object.values(ARCANA)[0], 0));
+  return [
+    { html: hud.outerHTML, at: [0.5, 1] },
+    { html: cut("bcut play"), at: [0.03, 0.12, 0.175, 0.185, 0.21, 0.26, 0.5, 0.95] },
+    { html: copy("boss-card", "boss-card play", "", { "#boss-card-name": "NO WAY OUT", "#boss-card-title": "THE FIRE CLOSES IN" }).outerHTML, at: [0.1, 0.5, 0.95] },
+    { html: band("ult-cut play"), at: [0.05, 0.2, 0.5, 0.9] },
+    { html: `<div class="overlay"><div class="levelup"><div class="eyebrow">LEVEL 2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${card}${card.replace("r-epic", "r-legendary")}${card.replace("r-epic", "r-rare")}</div><button class="btn teal">Reroll</button></div></div>`, at: [0.04, 0.12, 0.25, 0.45, 0.7, 1] },
+    { html: cut("bcut play p2"), at: [0.1, 0.185, 0.3, 0.6] },
+    { html: band("ult-cut evo play"), at: [0.1, 0.3, 0.6] },
+    { html: copy("place", "place play", "--c:#8af4ff", { small: "THE DEPTHS · FLOOR 1", b: "The Drain", em: "Built to hold the rain." }).outerHTML + `<div class="versus play" style="--a:#ff8a3a;--b:#5af0ff"><div class="half a"><img src="${art}" alt=""/><b>Cat</b></div><div class="half b"><img src="${art}" alt=""/><b>Dog</b></div><strong>VS</strong></div>`, at: [0.1, 0.4, 0.8] },
+  ];
+}
+const warm = new Warm(warmScenes);
+
+async function boot() {
   applyUi();
+  watchTabs();
+  let early = true; const first = () => { if (!early) return; warm.step(); requestAnimationFrame(first); }; first();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
-  await loadStreet();
+  await loadStreet(); streetReady = true; early = false;
+  profile = loadProfile(); saveNote(); // another tab may just have put its night away
   renderPicks();
   renderClass();
   renderDaily();
@@ -2086,5 +2325,6 @@ function frame(now: number) {
   if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; } };
-})();
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
+}
+boot().catch((e) => { reportError(e); trip(); requestAnimationFrame(frame); });

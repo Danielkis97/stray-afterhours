@@ -19,6 +19,7 @@ export const REST: WPose = {
   gx: 2.7, gy: 0, gz: 2.4, ga: 0, go: 0.28, gkx: 0.25,
   wind: 0, swx: 0, ear: 0, tail: 0, t: 0,                               // what swings: back with the run, sideways, ears, tail, clock
   blink: 0, eye: 0, mo: 0,                                              // lids; mood 1 fierce 2 squeezed 3 glad; mouth open
+  glance: 0, gust: 0,                                                   // 1: the head looks aside (at us, when the body does not); wind from outside, across the picture
   seat: 0, grip: 0,                                                     // sitting (cloth lies on the thighs), 1: the free hand helps to hold
 };
 
@@ -27,9 +28,15 @@ export const BUILDS: Record<string, Build> = {
   slim: { leg: 17.2, torso: 10.8, neck: 6.1, arm: 13, armR: 1.75, legR: 2.05, shW: 4.7, hipW: 2.2, w: 0.95, d: 0.95, waist: 0.88, head: 1.12 },
   athletic: { leg: 17.2, torso: 11.2, neck: 6.1, arm: 13.2, armR: 2, legR: 2.25, shW: 5.5, hipW: 2.4, w: 1.08, d: 1.02, waist: 0.94, head: 1.12 },
   broad: { leg: 16.8, torso: 11.8, neck: 6.2, arm: 13.8, armR: 2.5, legR: 2.7, shW: 6.6, hipW: 2.8, w: 1.32, d: 1.22, waist: 1.12, head: 1.14 },
-  small: { leg: 11.4, torso: 8.4, neck: 5.8, arm: 9.6, armR: 1.55, legR: 1.9, shW: 3.7, hipW: 1.8, w: 0.8, d: 0.86, waist: 0.98, head: 1.08 },
+  tall: { leg: 20, torso: 12, neck: 6.3, arm: 14.6, armR: 1.7, legR: 2, shW: 5.1, hipW: 2.2, w: 0.96, d: 0.92, waist: 0.86, head: 1.1 },
+  stout: { leg: 13.6, torso: 11.4, neck: 5.7, arm: 12.6, armR: 2.5, legR: 2.7, shW: 6.2, hipW: 3.1, w: 1.4, d: 1.45, waist: 1.36, head: 1.14 },
+  /** Only the people of the town: the old ones have grown shorter, the children are a head and a half smaller than anybody else. */
+  old: { leg: 14.6, torso: 9.6, neck: 5.4, arm: 12.4, armR: 1.65, legR: 1.9, shW: 4.4, hipW: 2.1, w: 0.98, d: 1, waist: 1.02, head: 1.1 },
+  small: { leg: 9.6, torso: 7.7, neck: 5.4, arm: 8.8, armR: 1.45, legR: 1.75, shW: 3.4, hipW: 1.7, w: 0.76, d: 0.84, waist: 1, head: 1 },
 };
 
+/** The leg the poses are written for. */
+export const LEG = 17.2;
 /** Which way chest and face look in each view. The side view is a three-quarter view, like the fighters'. */
 export const YAW: Record<View, { body: number; head: number }> = { front: { body: 0, head: 0 }, side: { body: 0.98, head: 0.56 }, back: { body: Math.PI, head: Math.PI } };
 
@@ -50,9 +57,10 @@ export type Bones = {
 const turned = (x: number, y: number, z: number, yaw: number): V3 => { const c = Math.cos(yaw), s = Math.sin(yaw); return [x * c + z * s, y, -x * s + z * c]; };
 
 export function bones(p0: WPose, B: Build, view: View): Bones {
-  const p = { ...REST, ...p0 }, yaw = YAW[view].body + p.turn, yawTop = yaw + p.twist, yawHead = YAW[view].head + p.hyaw + p.turn * 0.4;
+  const p = { ...REST, ...p0 }, yaw = YAW[view].body + p.turn, yawTop = yaw + p.twist, gl = p.glance > 0.5, yawHead = (gl ? (view === "front" ? YAW.side.head : view === "side" ? 0.04 : Math.PI - 0.62) : YAW[view].head) + p.hyaw + p.turn * 0.4, face: View = gl && view !== "back" ? (view === "front" ? "side" : "front") : view;
   const dir = (x: number, y: number, z: number) => turned(x, y, z, yaw);
-  const P0: V3 = [p.px, -B.leg + p.py, p.pz], P = dir(P0[0], P0[1], P0[2]);
+  // Steps and bends are written for the usual legs; shorter ones take shorter steps.
+  const lk = B.leg / LEG, P0: V3 = [p.px, -B.leg + p.py * lk, p.pz], P = dir(P0[0], P0[1], P0[2]);
   // up along the spine: forward by lean, sideways by side
   const up: V3 = [Math.sin(p.side), -Math.cos(p.lean) * Math.cos(p.side), Math.sin(p.lean)], fw: V3 = [0, Math.sin(p.lean), Math.cos(p.lean)];
   const tb = (a: number, b: number, z: number): V3 => [P0[0] + up[0] * b + a, P0[1] + up[1] * b + fw[1] * z + a * Math.sin(p.side), P0[2] + up[2] * b + fw[2] * z];
@@ -77,31 +85,42 @@ export function bones(p0: WPose, B: Build, view: View): Bones {
   const l = (B.leg - 1.8) / 2 + 0.25;
   const legOf = (s: number, fx: number, fy: number, fz: number, kx: number): [V3, V3, V3] => {
     const q: V3 = [P0[0] + s * B.hipW, P0[1] + 0.6 + s * B.hipW * Math.sin(p.side) * -0.4, P0[2]];
-    const [k, f] = reach(q, [s * fx, -1.9 - fy, fz], l, l, [s * kx, 0, 1]);
+    const [k, f] = reach(q, [s * fx, -1.9 - fy * lk, fz * lk], l, l, [s * kx, 0, 1]);
     return [dir(...q), dir(...k), dir(...f)];
   };
   const [LA, KA, FA] = legOf(-1, p.fx, p.fy, p.fz, p.fkx), [LB, KB, FB] = legOf(1, p.gx, p.gy, p.gz, p.gkx);
   const toe = (s: number, pitch: number, out: number): V3 => dir(s * Math.sin(out) * Math.cos(pitch), Math.sin(pitch), Math.cos(out) * Math.cos(pitch));
+  const wd = dir(p.swx, -Math.max(0, p.wind) * 0.45, -p.wind); wd[0] += p.gust * (0.6 + 0.14 * Math.sin(p.t * 1.571)); wd[1] -= Math.abs(p.gust) * 0.2;
   return {
-    B, p, view, face: view, yaw, yawTop, yawHead, P, N, H, SA, EA, HA, SB, EB, HB, LA, KA, FA, LB, KB, FB, dir, tp, hp,
-    w: dir(p.swx, -Math.max(0, p.wind) * 0.45, -p.wind), toeA: toe(-1, p.fa, p.fo), toeB: toe(1, p.ga, p.go),
+    B, p, view, face, yaw, yawTop, yawHead, P, N, H, SA, EA, HA, SB, EB, HB, LA, KA, FA, LB, KB, FB, dir, tp, hp,
+    w: wd, toeA: toe(-1, p.fa, p.fo), toeB: toe(1, p.ga, p.go),
   };
 }
 
 // ---------------------------------------------------------------- animations
+/** How far a foot reaches forward and back, and how much of the time it stands on the ground. */
+const STRIDE = { walk: 6.3, run: 10.2 }, DUTY = { walk: 0.55, run: 0.36 };
+/** Pictures a second at which no foot slides over the ground, for somebody who gets along `v` pixels a second. Seen from the
+ *  side a figure is turned a little towards us, so its steps look that much shorter. */
+export const strideFps = (anim: "walk" | "run", v: number, leg = LEG) => (WANIMS[anim].n * DUTY[anim] * v * LEG) / (2 * STRIDE[anim] * leg * Math.sin(YAW.side.body));
 const SIN = (u: number) => Math.sin(u * TAU), COS = (u: number) => Math.cos(u * TAU);
-/** One foot through a stride: on the ground it slides back, then it swings through with a lifted knee. */
-function step(ph: number, stride: number, lift: number): [z: number, y: number, pitch: number] {
+/** One foot through a stride: on the ground it slides back, then it swings through with a lifted knee.
+ *  `duty`: how much of the time it is on the ground, more than half when walking, less when running. */
+function step(ph: number, stride: number, lift: number, duty = DUTY.walk): [z: number, y: number, pitch: number] {
   ph = ((ph % 1) + 1) % 1;
-  if (ph < 0.55) { const s = ph / 0.55; return [stride * (1 - 2 * s), s > 0.72 ? (s - 0.72) * 3.2 : 0, s > 0.68 ? (s - 0.68) * 2.6 : s < 0.14 ? -0.4 * (1 - s / 0.14) : 0]; }
-  const s = (ph - 0.55) / 0.45;
+  if (ph < duty) { const s = ph / duty; return [stride * (1 - 2 * s), s > 0.72 ? (s - 0.72) * 3.2 : 0, s > 0.68 ? (s - 0.68) * 2.6 : s < 0.14 ? -0.4 * (1 - s / 0.14) : 0]; }
+  const s = (ph - duty) / (1 - duty);
   return [-stride + 2 * stride * ease(s), 0.9 * (1 - s) + lift * Math.sin(Math.PI * s), 0.83 * (1 - s) - 0.42 * s];
 }
+/** Standing and sitting take longer than their pictures: loops of eight breaths of which one has a blink in it and one a look
+ *  aside. Pictures that are the same have the same number here, so each one is painted only once. */
+export const LOOP = 8, BLINKS = [14, 38, 43], ASIDE = 16;
+export const canon = (anim: WAnim, i: number) => (anim === "idle" ? (i >= ASIDE && i < ASIDE + LOOP || BLINKS.includes(i) ? i : i % LOOP) : anim === "sit" || anim === "ground" || anim === "soak" ? (i === BLINKS[0] ? i : i % LOOP) : i);
 export type WAnim = "idle" | "walk" | "run" | "cast" | "hurt" | "gesture" | "wave" | "dance" | "sit" | "ground" | "cheer" | "soak";
 /** Frames, pictures a second, and whether it plays once. */
 export const WANIMS: Record<WAnim, { n: number; fps: number; once?: boolean }> = {
-  idle: { n: 8, fps: 6 }, walk: { n: 8, fps: 10 }, run: { n: 8, fps: 15 }, cast: { n: 6, fps: 12 }, hurt: { n: 3, fps: 10, once: true },
-  gesture: { n: 10, fps: 8, once: true }, wave: { n: 6, fps: 9 }, dance: { n: 16, fps: 11 }, sit: { n: 8, fps: 5 }, ground: { n: 8, fps: 5 }, cheer: { n: 8, fps: 10 }, soak: { n: 8, fps: 5 },
+  idle: { n: 48, fps: 5 }, walk: { n: 10, fps: 12 }, run: { n: 10, fps: 22.3 }, cast: { n: 6, fps: 12 }, hurt: { n: 3, fps: 10, once: true },
+  gesture: { n: 10, fps: 8, once: true }, wave: { n: 6, fps: 9 }, dance: { n: 16, fps: 11 }, sit: { n: 24, fps: 5 }, ground: { n: 24, fps: 5 }, cheer: { n: 8, fps: 10 }, soak: { n: 24, fps: 5 },
 };
 /** Standing at ease, the weight on one leg. */
 const STAND: WPose = { px: -0.7, side: 0.045, tilt: -0.05, twist: 0.1, fx: 2.9, fz: -1.4, fo: 0.4, gx: 4, gz: 2.2, go: 0.6, ax: 2, ay: 11.2, az: 0.9, bx: 2.6, by: 10.7, bz: 0.4 };
@@ -115,23 +134,23 @@ export const STANCES: Record<string, { name: string; pose: WPose }> = {
 };
 
 export function wpose(anim: WAnim, i: number, stance = "easy"): WPose {
-  const n = WANIMS[anim].n, u = (i % n) / n;
+  const n = canon(anim, LOOP) ? WANIMS[anim].n : LOOP, u = (i % n) / n, shut = BLINKS.includes(i) ? 1 : 0;
   switch (anim) {
     case "idle": case "soak": {
-      const b = SIN(u), S = { ...STAND, ...(STANCES[stance] ?? STANCES.easy).pose };
-      return { ...S, br: b, hy: -0.4 * b, ay: S.ay - 0.4 * b, by: S.by - 0.35 * SIN(u - 0.08), swx: -0.55 + 0.6 * SIN(u - 0.12), tail: SIN(u - 0.15), ear: i === 5 ? 1 : 0, wind: 0.62 + 0.24 * SIN(u - 0.3), blink: i === 6 ? 1 : 0, t: i, ...(anim === "soak" ? { eye: 3, blink: 0 } : {}) };
+      const b = SIN(u), S = { ...STAND, ...(STANCES[stance] ?? STANCES.easy).pose }, j = i - ASIDE, off = anim === "idle" && j >= 0 && j < LOOP - 1; // the head turns behind closed eyes, there and back
+      return { ...S, br: b, hy: -0.4 * b, ay: S.ay - 0.4 * b, by: S.by - 0.35 * SIN(u - 0.08), swx: -0.6 + 0.26 * SIN(u - 0.12), tail: SIN(u - 0.15), ear: anim === "idle" && (i === ASIDE + 5 || i === BLINKS[1]) ? 1 : 0, wind: 0.52 + 0.16 * SIN(u - 0.3), blink: shut || (off && (j === 0 || j === LOOP - 2)) ? 1 : 0, glance: off && j > 0 && j < LOOP - 2 ? 1 : 0, t: i % LOOP, ...(anim === "soak" ? { eye: 3, blink: 0 } : {}) };
     }
     case "walk": {
-      const [fz, fy, fa] = step(u, 5.8, 3), [gz, gy, ga] = step(u + 0.5, 5.8, 3), c = COS(u);
-      return { fx: 1.7, fz, fy, fa, fo: 0.12, gx: 1.7, gz, gy, ga, go: 0.12, py: 0.55 + 0.55 * COS(u * 2 + 0.06), px: -0.55 * SIN(u + 0.02), lean: 0.06, twist: 0.16 * c, side: 0.03 * SIN(u),
+      const [fz, fy, fa] = step(u, STRIDE.walk, 3), [gz, gy, ga] = step(u + 0.5, STRIDE.walk, 3), c = COS(u);
+      return { fx: 1.7, fz, fy, fa, fo: 0.12, gx: 1.7, gz, gy, ga, go: 0.12, py: 0.55 + 0.55 * COS(u * 2 - 0.06), px: -0.55 * SIN(u + 0.02), lean: 0.06, twist: 0.16 * c, side: 0.03 * SIN(u),
         ax: 1.5, ay: 10.8 - 0.6 * Math.abs(c), az: 0.7 - 4.2 * c, bx: 1.5, by: 10.8 - 0.6 * Math.abs(c), bz: 0.7 + 4.2 * c, hy: 0.25 * COS(u * 2 - 0.1), hyaw: -0.05 * c, tilt: 0.02 * SIN(u),
-        wind: 1.05 + 0.2 * SIN(u * 2), swx: 0.9 * SIN(u - 0.1), tail: SIN(u - 0.2), ear: 0.35 * SIN(u * 2), blink: i === 5 ? 1 : 0, t: i };
+        wind: 1.05 + 0.2 * SIN(u * 2), swx: 0.4 * SIN(u - 0.1), tail: SIN(u - 0.2), ear: 0.35 * SIN(u * 2), blink: i === 5 ? 1 : 0, t: i };
     }
     case "run": {
-      const [fz, fy, fa] = step(u, 9, 6), [gz, gy, ga] = step(u + 0.5, 9, 6), c = COS(u);
-      return { fx: 1.4, fz: fz - 1.6, fy, fa: fa * 1.4, fo: 0.06, gx: 1.4, gz: gz - 1.6, gy, ga: ga * 1.4, go: 0.06, py: 1.4 + 1.5 * COS(u * 2 + 0.1), pz: 0.6, px: -0.4 * SIN(u), lean: 0.42, twist: 0.36 * c, side: 0.03 * SIN(u), nod: -0.2,
-        ax: 2.2, ay: 7 - 1.8 * Math.abs(c), az: 0.8 - 7.6 * c, bx: 2.2, by: 7 - 1.8 * Math.abs(c), bz: 0.8 + 7.6 * c, hy: 0.45 * COS(u * 2 - 0.12) + 0.6, hz: 0.3, hyaw: -0.1 * c,
-        wind: 2.3 + 0.35 * SIN(u * 2), swx: 1 * SIN(u - 0.1), tail: 1.3 * SIN(u - 0.2), ear: -0.9 + 0.4 * SIN(u * 2), t: i };
+      const [fz, fy, fa] = step(u, STRIDE.run, 6, DUTY.run), [gz, gy, ga] = step(u + 0.5, STRIDE.run, 6, DUTY.run), c = COS(u);
+      return { fx: 1.4, fz: fz - 1.6, fy, fa: fa * 1.4, fo: 0.06, gx: 1.4, gz: gz - 1.6, gy, ga: ga * 1.4, go: 0.06, py: 1.3 + 1.6 * COS(u * 2 - 0.34), pz: 0.6, px: -0.4 * SIN(u), lean: 0.42, twist: 0.36 * c, side: 0.03 * SIN(u), nod: -0.2,
+        ax: 2.2, ay: 7 - 1.8 * Math.abs(c), az: 0.8 - 7.6 * c, bx: 2.2, by: 7 - 1.8 * Math.abs(c), bz: 0.8 + 7.6 * c, hy: 0.5 * COS(u * 2 - 0.5) + 0.6, hz: 0.3, hyaw: -0.1 * c,
+        wind: 2.3 + 0.35 * SIN(u * 2 - 0.2), swx: 0.55 * SIN(u - 0.12), tail: 1.3 * SIN(u - 0.2), ear: -0.9 + 0.4 * SIN(u * 2), t: i };
     }
     case "cast": { // a snap of the fingers, a push of the open hand: whatever the moment needs
       const k = [0.25, 0.8, 1, 1, 0.7, 0.3][i % 6], s = i > 1 ? 1 : 0;
@@ -164,7 +183,7 @@ export function wpose(anim: WAnim, i: number, stance = "easy"): WPose {
       const b = SIN(u), low = anim === "ground";
       return { seat: 1, py: low ? 14.6 : 9.4, pz: low ? -3 : -4.4, lean: low ? 0.1 : 0.12, br: b, hy: -0.35 * b, nod: 0.05,
         ...(low ? { fx: 3.6, fz: 7.4, fa: -0.35, gx: 2.4, gz: 5, gy: 0.2, fkx: 0.7, gkx: 0.3, fo: 0.4 } : { fx: 2.6, fz: 3.4, gx: 3, gz: 5.2, fo: 0.3, go: 0.45, fkx: 0.3, gkx: 0.45 }),
-        ax: -0.4, ay: low ? 6.6 : 8, az: low ? 7.4 : 6.6, aox: 1, aoz: -0.6, bx: 0.6, by: low ? 7.6 : 8.2, bz: low ? 5 : 6, box: 1, boz: -0.6, swx: 0.7 * SIN(u - 0.12), tail: SIN(u - 0.1), ear: i === 3 ? 1 : 0, blink: i === 6 ? 1 : 0, wind: 0.12, t: i };
+        ax: -0.4, ay: low ? 6.6 : 8, az: low ? 7.4 : 6.6, aox: 1, aoz: -0.6, bx: 0.6, by: low ? 7.6 : 8.2, bz: low ? 5 : 6, box: 1, boz: -0.6, swx: 0.7 * SIN(u - 0.12), tail: SIN(u - 0.1), ear: shut, blink: shut, wind: 0.12, t: i % LOOP };
     }
   }
 }

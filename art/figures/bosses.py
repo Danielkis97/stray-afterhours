@@ -9,7 +9,7 @@ def load(kind):
     for v in (0, 1):
         for n, q in D[v].items():
             if getattr(m, 'never', lambda n, v: False)(n, v): continue      # a move this phase does not have
-            q = {**m.norm(q, v), 'rage': v}; key = json.dumps(q, sort_keys=True); name = f'{v}{n}'
+            q = {**(m.norm(q, v, n) if getattr(m, 'named', False) else m.norm(q, v)), 'rage': v}; key = json.dumps(q, sort_keys=True); name = f'{v}{n}'
             if key not in seen: seen[key] = name; F[name] = q
             link[name] = seen[key]
     return m, F, link

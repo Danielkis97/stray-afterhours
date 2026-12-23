@@ -6,6 +6,7 @@ import { hash2 } from "../core/rng";
 import { District, MAP_H, MAP_W, T, idx, type CityMap, type Prop } from "../world/map";
 import type { Borders } from "./borders";
 import { isNatural, isSoft } from "./borders";
+import { litter } from "./litter";
 import { vn } from "./noise";
 import type { Pix } from "./pixel";
 
@@ -129,6 +130,7 @@ export function* dress(P: Pix, map: CityMap, tx0: number, ty0: number, mat: Uint
   }
   yield;
 
+  if (!map.baked) yield* litter(map, x0, y0, W, H, put, dim, ground); // the open world is swept
   // --- The marks of what stands here.
   const near = (p: Prop, r: number) => p.x > x0 - r && p.y > y0 - r && p.x < x0 + W + r && p.y < y0 + H + r;
   const scatter = (p: Prop, n: number, rx: number, ry: number, dy: number, f: (x: number, y: number, k: number, h: number) => void) => {

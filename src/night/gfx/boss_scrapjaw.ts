@@ -281,7 +281,7 @@ function fx(P: Pose, rage: boolean): Pix {
       for (let j = 0; j < d * 0.8; j += 1) { const tx = x - Math.cos(a) * (8 + j), ty = y - Math.sin(a) * (8 + j); g.px(tx + Math.sin(j * 0.5 + k) * (j / 12), ty, { em: (j < 4 ? "#ffd25c" : "#c8c0b8") + hex2(Math.max(0, 200 - j * 4)), air: true }); }
     } }
   // sparks off the screaming saw
-  if (P.saw > 0.5 && P.spin > 3) { const s = F(10, -94), [ex, ey] = bend(s[0], s[1], P.sx, P.sy + P.bob, 24, 24, -1), hx = P.sx, hy = P.sy + P.bob, l = Math.hypot(hx - ex, hy - ey) || 1, sc = [hx + ((hx - ex) / l) * 8, hy + ((hy - ey) / l) * 8];
+  if (P.saw > 0.5 && P.spin > 3) { const s = F(28, -90), [ex, ey] = bend(s[0], s[1], P.sx, P.sy + P.bob, 26, 26, -1), hx = P.sx, hy = P.sy + P.bob, l = Math.hypot(hx - ex, hy - ey) || 1, sc = [hx + ((hx - ex) / l) * 8, hy + ((hy - ey) / l) * 8];
     for (let k = 0; k < 10; k++) { const a = P.seed + k * 0.5 - 0.6, d = 17 + rnd(k + P.seed) * 14; g.rect(sc[0] + Math.cos(a) * d, sc[1] + Math.sin(a) * d, k % 3 ? 1 : 2, 1, { em: k % 2 ? "#fff0a0" : "#ffb03a", air: true }); } }
   // the thrown blade
   if (P.fly > 0) {
@@ -292,9 +292,8 @@ function fx(P: Pose, rage: boolean): Pix {
     for (let j = 0; j < 3; j++) for (let k = 0; k < 18; k++) { const a = -Math.PI * 0.2 - k * 0.12, r = 18 + j * 2; g.px(x + Math.cos(a + Math.PI) * r * 0.9 - k * 1.2, y + Math.sin(a) * r * 0.5, { em: "#e8ecff" + hex2(120 - k * 6), air: true }); }
   }
   // the headlights: where they are on the car-front head
-  const HX = 27, HY = -100, ch = Math.cos(P.hp), sh = Math.sin(P.hp);
-  const Hd = (x: number, y: number) => { x = HX + (x - HX) * 1.3; y = HY + (y - HY) * 1.3; const dx = x - 14, dy = y - (-100); return F(14 + dx * ch - dy * sh, -100 + dx * sh + dy * ch); };
-  const eyes = [Hd(HX + 10, HY - 4), Hd(HX - 1, HY - 5)];
+  const neck = F(9, -104), ch = Math.cos(P.lean + P.hp), sh = Math.sin(P.lean + P.hp), Hd = (x: number, y: number) => [neck[0] + x * ch - y * sh, neck[1] + x * sh + y * ch];
+  const eyes = [Hd(18.5, -4), Hd(-4, -1.5)];
   for (const e of eyes) g.lights.push({ x: e[0], y: e[1], z: 20, c: P.laser > 0 || rage ? "#ff3a3a" : "#ffe08a", p: 0.35 + P.laser * 0.6, r: 34 });
   { const c = F(4, -74), open = Math.max(P.open, rage ? 1 : 0); g.lights.push({ x: c[0], y: c[1], z: 24, c: rage ? "#ffd25c" : "#ff7a2a", p: (open >= 1 ? 0.7 : 0.25) + heat * 0.5, r: 60 + heat * 30 }); }
   // ---- what he puts into the air.

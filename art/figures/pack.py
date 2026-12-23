@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, 'cache')
 sp = importlib.util.spec_from_file_location('streetpack', os.path.join(HERE, '..', 'street', 'pack.py')); sp_ = importlib.util.module_from_spec(sp); sp.loader.exec_module(sp_); S = sp_
-TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), ratking=dict(colors=56, sharp=.5, sat=1.15, gain=1.7), **{k: dict(colors=28, sharp=.4, sat=1.2, gain=1.45) for k in ('gran', 'fingers', 'pip', 'thimble', 'echo')}, duchess=dict(colors=20, sharp=.35, gain=1.05))
+TUNE = dict(**{k: dict(colors=20, sharp=.35, sat=1.2, gain=1.35) for k in ('hound', 'k9', 'bulldog', 'bandit')}, skunk=dict(colors=16, sharp=.3, gain=1.5), crow=dict(gain=2.1), possum=dict(colors=16, sharp=.35, gain=1.25), ghostcat=dict(colors=14, sharp=.3, gain=1.1), ratking=dict(colors=56, sharp=.5, sat=1.15, gain=1.7), mothmother=dict(colors=64, sharp=.3, sat=1.18, gain=1.35), scrapjaw=dict(colors=56, sharp=.3, sat=1.12, gain=1.25), landlord=dict(colors=56, sharp=.3, sat=1.2, gain=1.3), silverback=dict(colors=56, sharp=.3, sat=1.2, gain=1.5), **{k: dict(colors=28, sharp=.4, sat=1.2, gain=1.45) for k in ('gran', 'fingers', 'pip', 'thimble', 'echo')}, duchess=dict(colors=20, sharp=.35, gain=1.05))
 BOSS = dict(colors=56, sharp=.5, sat=1.15, gain=1.45)
 K = {'o': '14101c', 'W': 'ffffff'}
 STAMPS = dict(eye=(["oooo", "oIIW", ".ooo"], {'I': 'ffd23a'}), lit=(["oooo", "oIIW", ".oIo"], {'I': 'ff5a3a'}))

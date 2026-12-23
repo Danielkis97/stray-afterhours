@@ -11,7 +11,7 @@ from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
 
 EL = math.radians(14); SS = int(os.environ.get('FIG_SS') or 10); V = Vector
-MARKS = []; EMIT = 0
+MARKS = []; EMIT = 0; GRIME = .75      # how dark the gaps between the hairs are
 
 
 def lin(c): return V(kit.rgb(c)) if isinstance(c, str) else V(c)
@@ -65,7 +65,7 @@ class Skin:
         m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = vox; m.use_smooth_shade = True
         m = o.modifiers.new('s', 'SMOOTH'); m.factor = .5; m.iterations = relax
         dg = bpy.context.evaluated_depsgraph_get(); me2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me2; me2.materials.clear(); me2.materials.append(mat or fur_mat())
-        info = [s.at(v.co) for v in me2.vertices]; at = me2.attributes.new('col', 'FLOAT_COLOR', 'POINT')
+        plain = not strands and not s.paints and len({(tuple(q[5]), q[6]) for q in s.parts}) == 1; info = [(s.parts[0][5], None, 0)] * len(me2.vertices) if plain else [s.at(v.co) for v in me2.vertices]; at = me2.attributes.new('col', 'FLOAT_COLOR', 'POINT')
         for i, (c, f, l) in enumerate(info): at.data[i].color = (*c, 1)
         me2.polygons.foreach_set('use_smooth', [True] * len(me2.polygons))
         if strands: s.grow(me2, info, strands, width, seed, length, var)
@@ -90,10 +90,10 @@ class Skin:
 
 
 def fur_mat(rough=.62, sheen=.25):
-    key = ('fur', rough, sheen, EMIT)
+    key = ('fur', rough, sheen, EMIT, GRIME)
     if key in kit.MATS: return kit.MATS[key]
     g = kit.N('fur'); a = g.n('ShaderNodeAttribute', attribute_name='col').outputs['Color']
-    b = g.mix(g.mul(g.step(g.ao(2.5), .85, .2), .75), a, (.012, .008, .03)); g.set('Base Color', b); g.set('Roughness', rough); g.set('Sheen Weight', sheen); g.set('Specular IOR Level', .3)
+    b = g.mix(g.mul(g.step(g.ao(2.5), .85, .2), GRIME), a, (.012, .008, .03)); g.set('Base Color', b); g.set('Roughness', rough); g.set('Sheen Weight', sheen); g.set('Specular IOR Level', .3)
     if EMIT: g.set('Emission Color', a); g.set('Emission Strength', EMIT)
     kit.MATS[key] = g.m; return g.m
 
@@ -142,6 +142,31 @@ def skin(o):
 
 
 def mark(p, stamp, dx=0, dy=0): MARKS.append((V(p), stamp, dx, dy))
+
+
+def tidy():
+    """Last touch of a figure: single hairs throw no specks of shadow, and an eye behind an arm is not marked."""
+    ray = V((0, math.cos(EL), -math.sin(EL)))
+    for o in bpy.data.objects:
+        if o.name.startswith('fur'): o.visible_shadow = False
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    def seen(q):
+        o = q - ray * 300
+        for _ in range(12):
+            hit, at, _n, _i, ob, _m = bpy.context.scene.ray_cast(dg, o, ray)
+            if not hit or (q - at).dot(ray) < 7: return True
+            if not ob.hide_render: return False
+            o = at + ray * .01      # cutting tools are not in the picture
+        return True
+    MARKS[:] = [m for m in MARKS if seen(m[0])]
+
+
+def grown(C, K, n0, m0):
+    """Everything built since n0 and m0 becomes K times as big around C: heads that can be read from far away."""
+    T = Matrix.Translation(C) @ Matrix.Scale(K, 4) @ Matrix.Translation(-C)
+    for o in bpy.data.objects:
+        if o not in n0: o.matrix_world = T @ o.matrix_world
+    MARKS[m0:] = [(T @ q[0], *q[1:]) for q in MARKS[m0:]]
 
 
 def setup():

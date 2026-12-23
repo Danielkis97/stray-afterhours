@@ -243,7 +243,7 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
       if (t === T.Building) continue;
       const mix = B.mixed(tx, ty), own = map.district[idx(tx, ty)];
       const N = tAt(tx, ty - 1), S = tAt(tx, ty + 1), Wt = tAt(tx - 1, ty), E = tAt(tx + 1, ty);
-      const th = hash2(tx, ty, seed + 3);
+      const th = hash2(tx, ty, seed + 3), square = t === T.Plaza && !map.baked ? map.plazas.find((p) => tx >= p.x && ty >= p.y && tx < p.x + p.w && ty < p.y + p.h) : undefined;
       // Which way a channel of The Depths runs here, and how many tiles in from its first bank this one lies.
       let chH = true, chV = 0;
       if (t === T.Sewage || t === T.Grate) {
@@ -306,6 +306,11 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               if (edge < 1.3) { k = -0.3; if (hash2(wx, wy, seed + 53) > 0.8 - q * 1.3) { c = MOSS; k = -0.08; } }
               else if (edge < 2.6) k += VO.dx + VO.dy > 0 ? 0.11 : -0.1;
               if (sh > 0.93 && edge > 4) k -= 0.08; // a worn dip
+              if (square) { // trodden pale where everybody crosses it, mended with small cobbles where stones went missing
+                const off = Math.min(Math.abs(wx - (square.x + square.w / 2) * 16 + (vn(wx, wy, 90, seed + 63) - 0.5) * 60), Math.abs(wy - (square.y + square.h / 2) * 16 + (vn(wx, wy, 90, seed + 65) - 0.5) * 60)), mend = vn(wx, wy, 52, seed + 67) * 0.8 + vn(wx, wy, 11, seed + 69) * 0.2;
+                if (off < 34) { const z = 1 - off / 34; c = lerp(c, C("#857468"), z * 0.3); k += z * 0.07; }
+                if (mend > 0.73) { c = lerp(pal(FLAG), RUSTY, 0.55); k = mend < 0.742 ? -0.34 : (GROUND.cobble ? stoneAt(GROUND.cobble, wx, wy) * 0.4 : (h - 0.5) * 0.1) + (fbm(wx, wy, seed + 71) - 0.5) * 0.2; }
+              }
               if (map.motifs && edge >= 1.3) { const z = motifAt(map.motifs, wx + VO.dx, wy + VO.dy, wx, wy); if (z) { c = lerp(c, z.c, z.a); k += z.k; } } // a picture laid in stones
               if (q > 0.02) { c = lerp(c, MOSS, Math.min(0.4, q * 0.55)); k += 0.03; }
               { const pw = vn(wx, wy, 23, seed + 57) * 0.75 + vn(wx, wy, 7, seed + 59) * 0.25; // rainwater standing in the hollows

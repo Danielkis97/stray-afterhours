@@ -153,9 +153,9 @@ HELD.cane = { name: "Cane", folk: true, pose: { ax: 2.4, ay: 8.6, az: 2.4 }, pai
 
 /** The apron people wear at work. */
 export function apron(c: Ctx) {
-  const { g, M, B } = c, T = B.torso, f = facing(c, 0);
-  g.begin(1); g.lathe(c.tp(0, -4.4, 0), c.tp(0, T - 2, 0), (b) => { const q = c.prof(b - 4.4); return [Math.max(q[0], 4) + 1.4, Math.max(q[1], 3) + 1.4]; }, c.yaw, c.yaw, M.white, (a, b, s) => { const k = Math.abs(a); if (b > 5.4 && b < 6.6 && k > 0.9) return 0; if (k > (b > 6.6 ? 0.62 : 0.95)) return -1; s.tn = b > 2.2 && b < 2.9 && k < 0.5 ? -0.24 : 0; return 0; });
-  if (f < 0) { const q = onBody(c, Math.PI, 1.6, 1.8); g.begin(1.4); g.ball(add(q, [-1.4, 0, 0]), 1.5, 1.1, 0.8, M.white); g.ball(add(q, [1.4, 0, 0]), 1.5, 1.1, 0.8, M.white); }
+  const { g, M, B } = c, T = B.torso, f = facing(c, 0), mat = c.L.apron === "leather" ? M.lea2 : M.white;
+  g.begin(1); g.lathe(c.tp(0, -4.4, 0), c.tp(0, T - 2, 0), (b) => { const q = c.prof(b - 4.4); return [Math.max(q[0], 4) + 1.4, Math.max(q[1], 3) + 1.4]; }, c.yaw, c.yaw, mat, (a, b, s) => { const k = Math.abs(a); if (b > 5.4 && b < 6.6 && k > 0.9) return 0; if (k > (b > 6.6 ? 0.62 : 0.95)) return -1; s.tn = b > 2.2 && b < 2.9 && k < 0.5 ? -0.24 : 0; return 0; });
+  if (f < 0) { const q = onBody(c, Math.PI, 1.6, 1.8); g.begin(1.4); g.ball(add(q, [-1.4, 0, 0]), 1.5, 1.1, 0.8, mat); g.ball(add(q, [1.4, 0, 0]), 1.5, 1.1, 0.8, mat); }
 }
 /** Marks out which way hand A points away from the body and which way is forward, then paints what it holds. */
 export function held(c: Ctx, id: string) {

@@ -19,6 +19,7 @@ const CHATTER = new Set<Cue>(["hit", "kill", "gem", "shot", "shield", "crack", "
 // Big moments duck the music for a beat so they read.
 const DUCK = new Set<Cue>(["hurt", "boss", "level", "roar", "end", "chest", "break"]);
 
+const LOUD = 0.7; // the whole mix, before the compressor
 const PREFS = "stray-night-sound";
 type Prefs = { enabled: boolean; music: boolean; sfxVol: number; musicVol: number };
 function loadPrefs(): Prefs {
@@ -57,12 +58,37 @@ export class Sound {
   private beat = 0;
   private nextBeat = 0;
   intensity = 0;
+  private resting = false;
+  private restT: ReturnType<typeof setTimeout> | undefined;
+  /** Nobody is looking (a hidden tab): a short fade, then the whole engine sleeps. Back again it fades in. */
+  rest(on: boolean) {
+    this.resting = on; clearTimeout(this.restT);
+    const c = this.ctx, g = this.master?.gain; if (!c || !g) return;
+    if (!on) void c.resume().catch(() => {});
+    const t = c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0 : LOUD, t + (on ? 0.2 : 0.35));
+    if (on) this.restT = setTimeout(() => { if (this.resting) void c.suspend().catch(() => {}); }, 260);
+  }
+  /** Where on the screen a cue comes from, -1 left to 1 right; 0 for everything without a place of its own. */
+  where: ((cue: Cue) => number) | null = null;
+  /** The side the last cue was played on, for tests. */
+  side = 0;
+  private sides = new Map<number, StereoPannerNode>();
+  private sink: AudioNode | null = null;
+  // Seven fixed places from left to right instead of a node per sound; at most 60 % to one side.
+  private place(at: number): AudioNode {
+    const i = Math.round(Math.max(-1, Math.min(1, at || 0)) * 3); this.side = i * 0.2;
+    if (!i) return this.sfx!;
+    let p = this.sides.get(i); if (p) return p;
+    // A panner turns a mono voice down by 3 dB; made up for, so a sound from the side is as loud as one from the middle.
+    p = this.ctx!.createStereoPanner(); p.pan.value = this.side; const up = this.ctx!.createGain(); up.gain.value = Math.SQRT2; p.connect(up); up.connect(this.sfx!); this.sides.set(i, p);
+    return p;
+  }
   unlock() {
     try {
       if (!this.ctx) {
         this.ctx = new AudioContext();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.7;
+        this.master.gain.value = LOUD;
         // A gentle bus compressor: forty enemies dying at once used to clip.
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
@@ -74,7 +100,7 @@ export class Sound {
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      void this.ctx.resume().catch(() => {});
+      if (!this.resting) void this.ctx.resume().catch(() => {});
     } catch {
       // Silent play still works.
     }
@@ -95,7 +121,7 @@ export class Sound {
     g.gain.linearRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(this.sfx!);
+    g.connect(this.sink ?? this.sfx!);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -111,7 +137,7 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     n.connect(f);
     f.connect(g);
-    g.connect(this.sfx!);
+    g.connect(this.sink ?? this.sfx!);
     n.start(t, Math.random() * 0.5);
     n.stop(t + dur);
   }
@@ -127,6 +153,7 @@ export class Sound {
       const g = this.mus.gain;
       g.cancelScheduledValues(now); g.setTargetAtTime(this.vol.music * 0.45, now, 0.02); g.setTargetAtTime(this.vol.music, now + 0.35, 0.25);
     }
+    this.sink = this.place(this.where?.(cue) ?? 0);
     const r = 0.92 + Math.random() * 0.16;
     switch (cue) {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;

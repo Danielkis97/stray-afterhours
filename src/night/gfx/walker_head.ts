@@ -81,7 +81,7 @@ function mouthSide(c: Ctx, key: Record<string, Brush>, o: V3) {
   g.stamp(o, m.s, key, id === "wide" ? 3 : 1, 0); extras(c, o, 1);
 }
 /** Something between the lips. */
-function extras(c: Ctx, o: V3, dx: number) {
+export function extras(c: Ctx, o: V3, dx: number) {
   const { g, M } = c, id = c.L.mouth, a: V3 = [o[0] + dx, o[1] + 0.6, o[2]];
   if (id === "lolly") { g.begin(0); g.line(a, [a[0] + 3, a[1] + 1, a[2]], { make: true, mat: M.white }); g.ball([a[0] + 4.4, a[1] + 1.4 - a[2] * 0.26 + a[2] * 0.26, a[2]], 1.7, 1.7, 1, M.accm); }
   else if (id === "straw") { g.begin(0); g.line(a, [a[0] + 5, a[1] - 1.4, a[2]], { make: true, mat: M.green }); g.dot([a[0] + 6, a[1] - 2.2, a[2]], { make: true, mat: M.yellow }); }
@@ -160,7 +160,7 @@ export function tail(c: Ctx) {
   const root = c.tp(0.6, 0.2, -c.prof(0)[1] - 0.2), D = (x: number, y: number, z: number) => dir(x, y, z);
   /** n bones, first out and down, then curling up and to one side so that one sees it past the legs from every side. */
   const curl = (n: number, seg: number, r0: number, r1: number, mat: number | ((i: number) => number), lift = 0.34, sideways = 0.5) => {
-    g.begin(0);
+    g.begin(0); lift *= 1 - 0.5 * Math.min(1, up / 2.2); // it streams behind when they run
     return chain(c, root, D(0.35 + sit * 0.8, 0.55 - up * 0.3 - sit * 0.3, -1), n, seg, r0, r1, mat, (i) => D(sideways * (i < n * 0.6 ? 0.55 : -0.2) + 0.16 * Math.sin(w * 1.2 + i * 0.7), -lift * (i < 1 ? 0.3 : 1) + (i > n * 0.75 ? lift * 0.4 : 0), 0.1 * Math.sin(w + i * 0.8) + (i > n * 0.5 ? 0.08 : -0.05) - up * 0.1));
   };
   if (A === "whiskered") curl(11, 2.1, 1.35, 0.95, (i) => (i > 8 ? M.fur2 : M.fur), 0.3);
@@ -192,7 +192,7 @@ export function faceWear(c: Ctx) {
   if (bk) { if (["eyepatch", "bandit", "mask", "goggles", "visor", "facemask", "oni"].includes(id)) band(id === "facemask" ? 2.6 : -0.6, id === "visor" || id === "goggles" ? 0.9 : 0.55, id === "visor" ? M.dark : M.ink); return; }
   const at = (x: number, y: number): V3 => { const q = hp(x / c.B.head, y, 5.6); return [q[0], q[1] + (q[2] - Z) * PITCH, Z]; };
   const o = at(0, -0.6), n: V3 = [Math.round(g.at(o)[0]) - 3 - g.ox, o[1], Z];
-  const put = (front: string[], fx: number, side: string[], sx: number, y: number, key: Record<string, Brush>) => { g.begin(0); if (fr) g.stamp(at(0, y), front, key, fx, 0); else g.stamp([n[0], at(0, y)[1], Z], side, key, sx, 0); };
+  const put = (front: string[], fx: number, side: string[], sx: number, y: number, key: Record<string, Brush>) => { if (g.zoom > 1) return; g.begin(0); if (fr) g.stamp(at(0, y), front, key, fx, 0); else g.stamp([n[0], at(0, y)[1], Z], side, key, sx, 0); };
   const acc = { make: true, mat: M.accm }, k = { make: true, mat: M.shade }, dk = { make: true, mat: M.ink }, wh = { em: "#ffffff" }, gl = { em: "#a8c8ff" };
   switch (id) {
     case "aviators": put(["aaaaaaaaaaaa", ".kkgk..kkgk.", ".kkkk..kkkk.", "..kk....kk.."], 6, ["aaaaaaaaaa", ".kkgk.kgk.", ".kkkk.kkk.", "..kk...k.."], 4, -0.8, { a: acc, k, g: gl }); break;
@@ -200,7 +200,7 @@ export function faceWear(c: Ctx) {
     case "specs": put([".aaaa..aaaa.", "a....aa....a", "a....aa....a", "a....aa....a", ".aaaa..aaaa."], 6, [".aaaa.aaa.", "a....a...a", "a....a...a", "a....a...a", ".aaaa.aaa."], 4, -1.6, { a: { make: true, mat: M.gold } }); break;
     case "visor": put(["vvvvvvvvvvvvvv", "vwwvvvvvvvvvvv", "vvvvvvvvvvvvvv", ".vvvvv..vvvvv."], 7, ["vvvvvvvvvvv", "vwwvvvvvvvv", "vvvvvvvvvvv", ".vvvv.vvvv."], 5, -0.8, { v: { em: mix(C.eyes === "#1a1a24" ? C.accent : C.eyes, "#20104a", 0.12) }, w: wh }); g.light(o, C.eyes === "#1a1a24" ? C.accent : C.eyes, 0.4, 12); band(-0.4, 0.8, M.dark, 0.2); break;
     case "mask": case "bandit": put(["mmmmmmmmmmmmmm", "mm....mm....mm", "mm....mm....mm", "mmm..mmmm..mmm", ".mmmm....mmmm."], 7, ["mmmmmmmmmmm", "m....mm...m", "m....mm...m", "mm..mmmm.mm", ".mmm...mmm."], 5, -1.6, { m: { em: id === "mask" ? "#1e1a2a" : C.accent } }); break;
-    case "eyepatch": put(["..kkkkk...", "...kkkk...", "...kkkk...", "....kk....", ], 8, ["kkkkk", ".kkkk", ".kkkk", "..kk."], 3, -0.8, { k: dk }); g.line(hp(fr ? -5.6 : -3, -1.4, 4), hp(5.4, -5.4, 3), { make: true, mat: M.ink }); break;
+    case "eyepatch": if (g.zoom > 1) break; put(["..kkkkk...", "...kkkk...", "...kkkk...", "....kk....", ], 8, ["kkkkk", ".kkkk", ".kkkk", "..kk."], 3, -0.8, { k: dk }); g.line(hp(fr ? -5.6 : -3, -1.4, 4), hp(5.4, -5.4, 3), { make: true, mat: M.ink }); break;
     case "facemask": g.begin(0.9); g.limb(hp(0, 2.8, fr ? 1.4 : 2), hp(0, 5.4, fr ? 2 : 3.2), 5.5, 2.9, M.dark, (_a, _t, s) => (s.y - c.H[1] - c.H[2] * 0.26 < 2.4 ? -1 : 0)); put(["a..........a"], 6, ["a......"], 4, 3, { a: { mat: M.acc } }); break;
     case "bandaid": put([".........bb", "........bwb"], 6, ["..bbb", "..bwb"], 1, 2.4, { b: { em: "#e8c8a0" }, w: { em: "#fbf0dc" } }); break;
     case "nose": put(["bbbb", "bwwb"], 2, ["bbb", "bwb"], -2, 2.2, { b: { em: "#e8c8a0" }, w: { em: "#fbf0dc" } }); break;

@@ -371,7 +371,7 @@ test("Undercity: walk to the portal, run, return to the hub", async ({ page }) =
   await page.waitForTimeout(1500);
   // Leave through the pause menu, then go home from the results screen.
   await page.click("#btn-pause");
-  await page.click("#quit");
+  await page.click("#quit"); await page.click("#quit"); // it asks twice
   await expect(page.locator("#home")).toBeVisible();
   await page.click("#home");
   await expect(page.locator("#hub-portal")).toBeVisible();
@@ -698,7 +698,7 @@ test("skill codex: new own skills start locked, stay out of the deck, and the fi
   // Quit the run: one finished Night Shift opens Ball of Yarn.
   await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string }; r.phase = "play"; });
   await page.keyboard.press("Escape");
-  await page.click("#quit");
+  await page.click("#quit"); await page.click("#quit"); // it asks twice
   await expect(page.locator(".unlocked-banner.skill")).toContainText("BALL OF YARN");
   await page.click("#home");
   await page.click("#hub-codex");
