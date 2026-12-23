@@ -1,3 +1,5 @@
+import { FoeView, WINDS } from "./foeview";
+import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
 import { pen } from "../gfx/surface";
 import { settings, rumble } from "../core/settings";
@@ -173,7 +175,9 @@ function dwellerPose(e: Enemy) {
   if (e.kind === "conductor") return e.state === 1 ? (e.t > 0.9 ? 0 : 1 + (Math.floor(e.t * 8) & 1)) : e.state === 2 ? 3 : -1;
   return -1;
 }
+const POPS = 60; // above so many enemies on screen the short pop is enough
 export class RunView {
+  private foes = new FoeView();
   lowFx = false; // set by the frame loop on slow devices
   private lastHurt = 0;
   private lastUlt = 0;
@@ -1125,6 +1129,11 @@ export class RunView {
       if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60)) continue;
       const f = foeSprite(p.text as Enemy["kind"], !!p.big), k = 1 - p.life / p.max;
       if (p.text === "ratking" || BOSSES[p.text as Enemy["kind"]]) { this.bossFall(p, f, k); continue; }
+      if (run.enemies.length <= POPS && !this.lowFx) {
+        const img = f.frames[0], how = (p.el ?? "hit") as Fall;
+        drawFallen(c, X(p.x), Y(p.y), { img, pale: tinted(img, "#fff6ea"), dark: wash(img, "#17100f", 0.84), tint: how === "frost" ? iced(img, f.ax, f.ay, ENEMIES[p.text as Enemy["kind"]].flying ? 0 : (f.wide ?? f.w * 0.6) * 0.85) : how === "toxic" ? wash(img, "#4aa03a", 0.62) : how === "fire" ? wash(img, "#ffa83a", 0.9) : img, ax: f.ax, ay: f.ay, w: f.w, h: f.h, top: f.top ?? f.ay, wide: f.wide ?? f.w }, k, p.size, how, Math.cos(p.angle ?? 0), Math.sin(p.angle ?? 0), p.arc ?? 0.3);
+        continue;
+      }
       const sy = k < 0.25 ? 1 + k * 1.2 : Math.max(0.05, 1.3 - (k - 0.25) * 1.7), sx = k < 0.25 ? 1 - k * 0.4 : 0.9 + (k - 0.25) * 0.8;
       const lift = k < 0.25 ? -k * 24 : -6 * (1 - k);
       c.save(); c.translate(X(p.x), Y(p.y + lift)); c.scale((p.size < 0 ? -1 : 1) * sx, sy);
@@ -1665,6 +1674,8 @@ export class RunView {
       }
     }
   }
+  private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
+  private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
@@ -1673,13 +1684,17 @@ export class RunView {
     const tint = look.rank ? look.cols[1] : TRAIL[run.classId] ?? "#ffffff";
     if (look.rank > this.lastRank && this.lastRank >= 0) this.awaken(look);
     this.lastRank = look.rank;
+    // The picture keeps its own clock for the two moments that matter: when the ultimate goes off, and when it hurts.
+    if (run.ultFlash > this.ultWas + 0.3 && this.t - this.ultAt > 0.9) this.ultAt = this.t;
+    if (run.hurtT > this.hurtWas + 0.05) { this.hurtAt = this.t; let near = 90, from: Enemy | null = null; for (const e of run.enemies) { const d = Math.hypot(e.x - run.px, e.y - run.py); if (d < near) { near = d; from = e; } } this.shove = from ? Math.sign(run.px - from.x) || 1 : -run.face; }
+    this.ultWas = run.ultFlash; this.hurtWas = run.hurtT;
     // Pick the animation, then play it from its own start: one-shots run once and hold, the rest loop.
     let anim: SpAnim = "idle";
     if (run.phase === "dead") anim = "die";
     else if (run.phase === "victory" || run.phase === "extracted") anim = "victory";
     else if (run.dashT > 0) anim = "dash";
-    else if (run.ultT > 0 && run.castT > 0.3) anim = "ult";
-    else if (run.hurtT > 0.1) anim = "hurt";
+    else if (this.t - this.ultAt < (run.moving ? 0.5 : SP_FRAMES.ult / SP_FPS.ult)) anim = "ult"; // the whole of it, landing included; whoever runs on lands running
+    else if (this.t - this.hurtAt < (run.moving ? 0.16 : SP_FRAMES.hurt / SP_FPS.hurt)) anim = "hurt";
     // A cast starts the swing, and the swing plays to its end even when the cast itself was shorter. A new cast
     // only restarts it once the last one is mostly through, or rapid fire would hold it on its first frames.
     const swing = SP_FRAMES.attack / SP_FPS.attack, fresh = run.castT > this.lastCast + 0.05 && this.t - this.atkStart > swing * 0.6;
@@ -1688,16 +1703,21 @@ export class RunView {
     if (anim !== "idle") { /* dead, won, dashing, ultimate or hurt */ }
     else if (swinging && !run.moving) anim = "attack";
     else if (run.moving) anim = "run";
+    // Weight: out of a run the body needs four pictures to stand, and one to turn round. Whoever does anything else at once skips them.
+    const heads = Math.sign(run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : 0);
+    if (anim === "run") { this.ranT += dt; if (heads && heads !== this.runDir) { if (this.runDir && this.ranT > 0.2) this.turnAt = this.t; this.runDir = heads; } if (this.t - this.turnAt < 0.075 && !swinging) anim = "stop"; }
+    else { if (anim === "idle" && this.ranT > 0.25) this.stopAt = this.t; this.ranT = 0; this.runDir = 0; if (anim === "idle" && this.t - this.stopAt < SP_FRAMES.stop / SP_FPS.stop) anim = "stop"; }
     this.stillT = anim === "idle" ? this.stillT + dt : 0;
     if (anim === "idle" && this.stillT > 5) { anim = "idle2"; if (this.stillT > 5.75) this.stillT = 0; }
     // A fresh cast restarts the attack swing.
     if (anim !== this.pAnim || (anim === "attack" && fresh)) { this.pAnim = anim; this.pStart = anim === "attack" ? this.atkStart : this.t; }
     this.lastCast = run.castT;
     const frames = atlas.frames[anim], k = Math.floor((this.t - this.pStart) * SP_FPS[anim]);
-    let img = run.hurtT > 0.15 && Math.floor(run.hurtT * 30) % 2 ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
+    const ache = this.t - this.hurtAt;
+    let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
     // On the run the legs keep their stride while arms and weapon play the attack.
     if (anim === "run" && swinging && img !== atlas.flash) img = atlas.runAttack(k, Math.floor((this.t - this.atkStart) * SP_FPS.attack));
-    const x = Math.round(run.px - r.ox), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
+    const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
@@ -2000,11 +2020,13 @@ export class RunView {
     ellipse(c, x, y, Math.max(5, e.r), Math.max(2, e.r * 0.4));
     const disguised = e.kind === "mimic" && e.state === 0;
     const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0 && !disguised && !(e.kind === "possum" && e.state === 9);
-    const frame = moving ? Math.floor(e.anim) % s.frames.length : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
+    const now = this.run.time, small = !e.boss && !e.def.structure; if (small) this.foes.look(e, now, this.run.px, this.run.py, this.run.tower?.state === "rewind");
+    const rests = small && !e.def.flying && this.foes.rests(e), pace = small && !e.def.flying ? this.foes.step(e) : e.anim;
+    const frame = moving ? (rests ? 0 : Math.floor(pace) % s.frames.length) : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
     // A rigged enemy plays its own move through the wind-up instead of holding one frame.
-    const pose = s.atk && s.atk.length > 3 ? dwellerPose(e) : -1;
-    let img = pose >= 0 ? s.atk![pose] : e.tell ? (s.atk ? s.atk[Math.min(s.atk.length - 1, Math.floor((this.t * 9 + e.id * 0.37) % (s.atk.length + 2)))] : s.tell) : s.frames[frame];
-    const bounce = moving && !e.def.flying ? (Math.floor(e.anim) % 2) : 0;
+    const own = s.atk && s.atk.length > 3 ? dwellerPose(e) : -1, pose = own >= 0 ? own : s.atk && s.atk.length > 3 && small && moving ? this.foes.pose(e, now, s.atk.length) : -1;
+    let img = pose >= 0 ? s.atk![pose] : e.tell && !(small && WINDS[e.kind]) ? (s.atk ? s.atk[Math.min(s.atk.length - 1, Math.floor((this.t * 9 + e.id * 0.37) % (s.atk.length + 2)))] : s.tell) : s.frames[frame];
+    const bounce = moving && !e.def.flying ? (pose >= 0 ? 0 : rests ? (Math.sin(this.t * (e.kind === "hound" ? 13 : 3) + e.id) > 0.4 ? 1 : 0) : Math.floor(pace) & 1) : 0;
     // Phase two: a pulsing red aura behind the boss.
     // Posed bosses bring their own frame for every moment; the others get the strip treatment below.
     const rig = e.boss ? bossRig(e.kind, e.boss.phase) : null, rf = rig ? this.bossFrame(e, rig) : null;
@@ -2027,7 +2049,7 @@ export class RunView {
     if (e.flash > 0) {
       // Brief white flash on top; bosses only tint so they stay readable.
       c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;
-      if (rf) c.drawImage(bs.flash, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, s.flash); else c.drawImage(s.flash, -s.ax, -s.ay, s.w, s.h);
+      if (rf) c.drawImage(bs.flash, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, s.flash); else c.drawImage(img === s.frames[0] || img.width !== s.w ? s.flash : tinted(img, "#fff6ea"), -s.ax, -s.ay, s.w, s.h);
     }
     c.restore();
     c.globalAlpha = 1;

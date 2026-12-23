@@ -14,11 +14,11 @@ export const SP_FOOT = HGY;
 // Ten animations per Stray (owner 26.10.: far more animation). attack is each Stray's own move with its own weapon,
 // dash a low sprint, ult gathers and rises into the light, die staggers and falls, idle2 is a flourish played now and
 // then while standing, victory a jump with a fist in the air. cast is the middle of the attack.
-export type SpAnim = "idle" | "run" | "cast" | "hurt" | "attack" | "dash" | "ult" | "die" | "idle2" | "victory";
+export type SpAnim = "idle" | "run" | "cast" | "hurt" | "attack" | "dash" | "ult" | "die" | "idle2" | "victory" | "stop";
 export const SP_FRAMES: Record<SpAnim, number> = HERO_FRAMES;
 export const SP_FPS: Record<SpAnim, number> = HERO_FPS;
 // One-shot animations play once and hold their last frame; the rest loop.
-export const SP_ONCE: Partial<Record<SpAnim, boolean>> = { attack: true, ult: true, die: true, hurt: true, idle2: true };
+export const SP_ONCE: Partial<Record<SpAnim, boolean>> = { attack: true, ult: true, die: true, hurt: true, idle2: true, stop: true };
 /** The frame that shows a move at its peak (card art, the ultimate banner). */
 export const SP_KEY = HERO_KEY;
 

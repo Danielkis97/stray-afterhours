@@ -313,6 +313,13 @@ export const MOTION = {
       hx: 0.6, hy: 0.5 * Math.cos(u * 2 * TAU - 0.6), tail: 1.2 * SIN(u - 0.2), cloth: 1.2 + 0.35 * Math.sin(u * 2 * TAU), ear: -0.6 + 0.3 * Math.sin(u * 2 * TAU), t: i,
     };
   },
+  // Out of a run: the front foot plants, the weight falls back, coat and tail swing on past the body and settle.
+  // (ax to by are added to the figure's own stance.)
+  stop: (i: number): HPose & { ax: number; ay: number; bx: number; by: number } => {
+    const k = [1, 0.72, 0.34, 0.1][i], on = [-0.5, -1.7, -0.7, 0.5][i];
+    return { lean: -0.16 * k, px: -0.9 * k, py: 1.5 * k, fx: -2.6 - 1.2 * k, fy: 0, fa: 0.45 * k, gx: 3 + 2.6 * k, gy: 0.5 * (i === 0 ? 1 : 0), ga: -0.4 * k,
+      ax: 1.8 * k, ay: -1.6 * k, bx: 1.4 * k, by: -1.8 * k, hx: 0.7 * k, hy: 0.4 * k, tilt: 0.08 * k, tail: on, ear: 0.8 * k, cloth: on * 0.9, t: i };
+  },
   dash: (i: number): HPose => {
     const k = i % 2 ? 1 : -1;
     return { lean: 0.52, px: 2, py: 2.6 + (i % 2) * 0.5, fx: 2 + 6.5 * k, fy: k > 0 ? 0.4 : 2.6, fa: k > 0 ? -0.3 : 0.9, gx: 1 - 6.5 * k, gy: k > 0 ? 2.8 : 0.3, ga: k > 0 ? 0.9 : -0.3,

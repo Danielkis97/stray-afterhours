@@ -94,6 +94,8 @@ const SECTION_PX = (MAP_W * TILE) / SECTIONS;
 const HW = (MAP_W * TILE) / HASH;
 // Separation grid: fine cells; a neighbour can only overlap within its own radius, and regular enemies stay under
 // SEP_REACH (bosses are larger but rare, and they still get pushed by what overlaps them).
+/** What the picture of a fall needs to know: what did it, from where, how hard. No dice, nothing the rules read. */
+const fell = (e: Enemy, px: number, py: number) => { const v = Math.hypot(e.vx, e.vy), far = v > 12; return { el: e.freeze > 0 ? "frost" : e.burnT > 0 ? "fire" : e.poisonT > 0 ? "toxic" : "hit", angle: far ? Math.atan2(e.vy, e.vx) : Math.atan2(e.y - py, e.x - px), arc: Math.min(1, 0.25 + v / 260) }; };
 const SEP = 16, SW = (MAP_W * TILE) / SEP, SEP_REACH = 14;
 
 export class Run {
@@ -853,7 +855,7 @@ export class Run {
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
     // The body pops, flashes white and squashes flat before it fades (drawn by the renderer).
-    if (!e.def.boss && !e.def.structure && this.particles.length < 880) this.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.38, max: 0.38, color: "#ffffff", size: e.face, kind: "corpse", text: e.kind, big: e.elite });
+    if (!e.def.boss && !e.def.structure && this.particles.length < 880) this.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.46, max: 0.46, color: "#ffffff", size: e.face, kind: "corpse", text: e.kind, big: e.elite, ...fell(e, this.px, this.py) });
     // A painted poof where it stood (gfx/fxbook), like the death puffs in Vampire Survivors.
     if (!e.def.boss && !e.def.structure && this.particles.length < 760) this.particles.push({ x: e.x, y: e.y - e.r * 0.6, vx: 0, vy: -10, life: 0.45, max: 0.45, color: "#c8c0d8", size: Math.max(5, e.r * 0.9), kind: "fx", text: "puff", el: e.elite ? "#ffd25c" : "#b8b0c8" });
     if (this.stats.burnHeal && e.burnT > 0) this.burnHeal(1);
