@@ -170,8 +170,9 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
       const s = dealer(), fade = Math.min(1, h.t * 2, (h.life - h.t) * 2);
       push(h.y, () => {
         c.globalAlpha = fade; c.drawImage(s.img, X(h.x - s.ax), Y(h.y - s.ay)); c.globalAlpha = 1; if (fade === 1) shineOf(s, X(h.x - s.ax), Y(h.y - s.ay), shine);
-        if (!h.done) DEALS[h.deal ?? 0].name.split(" · ").forEach((txt, i) => { const tx = X(h.x) - txt.length * 2, ty = Y(h.y) - 53 + i * 8; ctxText(c, txt, tx + 1, ty + 1, "#16121f"); ctxText(c, txt, tx, ty, i ? "#ff8a7a" : "#8aff8a"); }); // what you get, what it costs
       });
+      // What you get and what it costs, over everybody's head, also over the one who stands there and thinks.
+      if (!h.done) push(h.y + 48, () => DEALS[h.deal ?? 0].name.split(" · ").forEach((txt, n) => { const tx = X(h.x) - txt.length * 2, ty = Y(h.y) - 68 + n * 8; ctxText(c, txt, tx + 1, ty + 1, "#16121f"); ctxText(c, txt, tx, ty, n ? "#ff8a7a" : "#8aff8a"); }));
     } else if (h.kind === "bounty" && h.target && !h.target.dead) {
       const e = h.target, left = Math.max(0, Math.ceil(h.life - h.t));
       push(e.y + 0.5, () => {
