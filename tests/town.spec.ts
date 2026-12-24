@@ -56,3 +56,14 @@ test("on a phone every service of the town keeps its buttons on the screen, held
   }
   expect(lost).toEqual([]); expect(errors).toEqual([]);
 });
+
+test("the books of the town fit the width of a phone: nothing of them stands out to the side", async ({ page }) => {
+  test.setTimeout(180_000); const errors = await town(page), lost: string[] = [];
+  for (const [w, h] of [[390, 844], [360, 740], [740, 360]]) for (const tab of ["Journal", "Passport", "Orders", "Trophies", "Codex"]) {
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => document.querySelector<HTMLElement>("#overlay")!.replaceChildren()); await page.keyboard.press("Escape");
+    await page.evaluate((tab) => Array.from(document.querySelectorAll<HTMLButtonElement>(".hub-actions button")).find((b) => b.textContent!.trim().startsWith(tab))!.click(), tab); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/book-${w}-${tab}.png` });
+    lost.push(...(await page.evaluate((w) => Array.from(document.querySelectorAll<HTMLElement>("#overlay > *, #overlay > * > *")).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > w + 1); }).map((e) => e.className || e.tagName), w)).map((t) => `${w}x${h} ${tab}: ${t}`));
+  }
+  expect(lost).toEqual([]); expect(errors).toEqual([]);
+});

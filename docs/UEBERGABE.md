@@ -33,6 +33,9 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
   kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
 - **Großer Auftritt** (`gfx/cutin.ts`): Ultimates, Evolutionen und erwachte Rivalen laufen auf einem gemalten Band ein, das Gesicht groß darin.
 - **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw und Madame Nine. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Trophäen des Hafens**: sieben Stück in der Gruppe "Rope's End" (`data/achievements.ts`), dazu das sechzehnte Brett "One That Got Away" (zehn Arten im Fischbuch).
+- **Handy**: alle Seiten der Stadt passen hochkant und quer bis 720 x 320 (`setScale` in `ui/stage.ts`, Klasse `low`). Der Test "on a phone every service..." in `tests/town.spec.ts` prüft es; `SHOTS=<ordner>` legt Bilder ab.
+- **Glocke** (`gfx/bellart.ts`): gegossene Krone, Klöppel aus Eisen. Sie schwingt nur seitlich, sonst verschwinden Zeilen der Zahlen.
 - **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
   mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).
 
