@@ -50,7 +50,7 @@ test("all five waters can be reached on foot, and each hands out a rod", async (
 test("throw beside a shadow, pull on the beat: it lands in the book, and the book shows it", async ({ page }) => {
   const errors = await enter(page); await start(page, 2);
   const got = await fish(page, "broad"); expect(got).toMatch(/^show:/); const id = got.split(":")[1], first = await log(page);
-  expect(first[id][0]).toBe(1); expect(first[id][1]).toBeGreaterThan(0); await expect(page.locator("#hub-read")).toBeVisible(SLOW);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!).world.fish), "it is in the save").toEqual(first); expect(first[id][0]).toBe(1); expect(first[id][1]).toBeGreaterThan(0); await expect(page.locator("#hub-read")).toBeVisible(SLOW);
   await page.evaluate(() => { const h = window.hub; h.fishing.press(); for (let i = 0; i < 40; i++) window.real(1 / 60, 0, 0); });
   expect(await fish(page, "small")).toMatch(/^show:/); expect(Object.keys(await log(page)).length).toBe(2);
   await page.evaluate(() => { const h = window.hub; h.fishing.press(); for (let i = 0; i < 260 && h.fishing.busy; i++) window.real(1 / 60, -1, 0); });
