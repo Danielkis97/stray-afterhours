@@ -434,7 +434,7 @@ export class RunView {
     c.globalAlpha = 1;
   }
   // A laser: wide soft halo, a flickering coloured body, a white-hot core and glowing ends.
-  private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number) {
+  private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number, former = false) {
     const { run, r } = this, c = r.ctx, ox0 = r.ox, oy0 = r.oy, X = (x: number) => x - ox0, Y = (y: number) => y - oy0;
     if (run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
       const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
@@ -452,7 +452,7 @@ export class RunView {
       c.globalAlpha = 0.5; c.drawImage(softBlob("#fff2a0"), X(ox) - 5, Y(oy) - 5, 10, 10);
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     }
-    if (!this.flames.length) return;
+    if (former || !this.flames.length) return; // one list of flames for all of them: only the living one ages and paints it
     const drag = Math.pow(0.9, dt * 60);
     // Three layers: smoke under everything, crisp shaded pixel flames, then a white-hot core and a soft bloom
     // added on top so dense fire burns white like in Tollan.
@@ -1608,7 +1608,7 @@ export class RunView {
         }
         { const u = ufoSprite(Math.floor(this.t * 6)); c.drawImage(u.img, X(ux + 13 - u.ax), Y(uy + 8 - u.ay)); }
       }
-      if (sk.id === "breath") this.drawBreath(sk, dt);
+      if (sk.id === "breath") this.drawBreath(sk, dt, former);
       // Fine Print: a signed contract floats over every enemy that has one, smouldering faster as it runs out.
       if (sk.id === "fineprint") for (let i = 0; i + 1 < sk.data.length; i += 2) {
         const e = run.enemies.find((q) => q.id === sk.data[i]);

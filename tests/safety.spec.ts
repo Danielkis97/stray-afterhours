@@ -150,10 +150,12 @@ test("export and import bring a save back", async ({ page }) => {
     const path = "/src/night/game/loot.ts", l = await import(/* @vite-ignore */ path);
     const p = l.loadProfile(); p.caps = 555; l.saveProfile(p); const text = l.exportProfile();
     p.caps = 1; l.saveProfile(p);
-    const no = l.importProfile("{\"hello\":1}"), yes = l.importProfile(text);
-    return { no, yes, caps: l.loadProfile().caps, kept: JSON.parse(localStorage.getItem(k + ".bak")!).caps };
+    const no = l.importProfile("{\"hello\":1}"), yes = l.importProfile(text), caps = l.loadProfile().caps, kept = JSON.parse(localStorage.getItem(k + ".bak")!).caps;
+    // A file from somebody else: nothing in it can become a piece of the page.
+    const bad = JSON.parse(text); bad.world = { ...bad.world, fish: { perch: ["<img src=x onerror=alert(1)>", 2] } }; const took = l.importProfile(JSON.stringify(bad)), tags = /[<>]/.test(l.exportProfile());
+    return { no, yes, caps, kept, took, tags };
   }, KEY);
-  expect(r).toEqual({ no: false, yes: true, caps: 555, kept: 1 });
+  expect(r).toEqual({ no: false, yes: true, caps: 555, kept: 1, took: true, tags: false });
 });
 
 test("a full locker gives the weakest away, never what is worn, legendary or locked", async ({ page }) => {

@@ -11,7 +11,7 @@ import { pen, surface } from "./surface";
 import { bossRig, keepRigs } from "./bossrig";
 import { foeSlices } from "./enemies";
 import { FireRing } from "./firering";
-import { flareFx } from "./flare";
+import { flareFx, warmFlares } from "./flare";
 import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
 
 type Pen = CanvasRenderingContext2D;
@@ -79,7 +79,8 @@ function* canvases(): Generator<void, void, void> {
     for (const start of ["load", "clear"] as const) for (const t of TABLE) if (t.round) for (let i = 0; i < t.round.length; i += 4) { draw(t.mode, t.round.slice(i, i + 4), start); yield; }
     const ring = new FireRing(); for (let i = 0; i < 3; i++) { ring.update(0.05); ring.draw(pair[on].c, W / 2, H / 2, 110, W, H); turn(); yield; }
     turn(); yield; turn(); yield;
-    // The big flashes every night has: a dash, a level, a heal, the five elements. The first of a kind costs a few milliseconds.
+    // The big flashes every night has: a dash, a level, a heal, the five elements.
+    for (const _ of warmFlares()) yield;
     for (const [color, size] of [["#ffffff", 70], ["#ffd25c", 110], ["#7ee08a", 70], ...Object.values(ELEMENT_COLOR).map((q) => [q, 80])] as [string, number][]) { flareFx(color, size); yield; }
   } finally { for (const q of pair) q.cv.width = q.cv.height = 0; }
 }

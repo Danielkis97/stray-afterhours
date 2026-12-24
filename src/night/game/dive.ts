@@ -2,6 +2,7 @@
 // floors. Step into a room and the grates fall; clear it, take what its door promised, pick the next door. Every
 // fifth room is a boss hall, and under it waits a camp with a lift: ride up with the loot, or go deeper.
 // All of it runs inside Run.step on the run's own dice, so replays and saves work like in the city.
+import { ARCANA_IDS } from "../data/arcana";
 import { BOSS_CYCLE, DWELLERS, waveDef, type EnemyKind, type Rarity } from "../data/content";
 import { generateDepths, type Gate, type Reward, type Room, type Secret } from "../world/depths";
 import { T, TILE, idx } from "../world/map";
@@ -302,7 +303,7 @@ export class Dive {
   }
   private pay(what: Reward, x: number, y: number, k: number) {
     const run = this.run, n = (v: number) => Math.max(1, Math.round(v * k));
-    if (what === "arcana") run.later(1.1, () => run.openArcana());
+    if (what === "arcana") run.later(1.1, () => (run.arcana.length < ARCANA_IDS.length ? run.openArcana() : this.chest(x, y, run.wave >= 9 ? "epic" : "rare")));
     if (what === "gear") this.chest(x, y, run.wave >= 9 ? "epic" : "rare");
     if (what === "heal") { run.heal(run.stats.maxHp * 0.35 * k); run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#7ee08a", size: 60, kind: "flash" }); }
     if (what === "caps") for (let i = 0; i < 6; i++) { run.drop("caps", run.px, run.py - 10, n(3 + run.wave * 0.6)); run.pickups[run.pickups.length - 1].pulled = true; }

@@ -4,6 +4,7 @@
 // wounds, your loot and what you know. A room is solved when one single stroke, with all your former selves in it, does
 // what the room asks for. Three rooms, then a keeper; and at the very top somebody who knows every move you make.
 // All of it runs inside Run.step on the run's own dice, so replays and saves work like everywhere else.
+import { ARCANA_IDS } from "../data/arcana";
 import { BOSS_CYCLE, ENEMIES, waveDef, type EnemyKind, type Rarity, type Element } from "../data/content";
 import type { Reward } from "../world/depths";
 import { CLIMB, TOWER_NAMES, dialAt, generateTower, quarterOf, type Goal, type TowerMap, type Works } from "../world/tower";
@@ -275,7 +276,7 @@ export class Tower {
     for (const q of run.enemies) q.dead = true; // their pending blows die with them
     run.enemies = []; run.boss = null; run.telegraphs = [];
     const s = dialAt(this.dial, 6, 0.8); run.px = s.x; run.py = s.y; run.moving = false;
-    if (this.slip) { const n: Next = { goal: "minute", reward: "none", works: "none" }; this.open(n); return; } // between twelve and one
+    if (this.slip) { while (run.pickups.length) { run.collect(run.pickups.shift()!); if (run.phase !== "play") return; } const n: Next = { goal: "minute", reward: "none", works: "none" }; this.open(n); return; } // between twelve and one
     if (this.stroke >= STROKES) this.toll();
     else { this.selves.push(this.self(this.from, this.stroke)); this.stroke++; }
     this.begin();
@@ -495,7 +496,7 @@ export class Tower {
     for (const e of run.enemies) if (!e.dead) { e.dead = true; run.burst(e.x, e.y - 6, "#8a7a68", 6, 60, "smoke"); }
     for (const q of run.pickups) q.pulled = true;
     for (const s of run.shots) if (s.hostile) s.life = 0;
-    run.telegraphs = []; run.zones = run.zones.filter((z) => !z.hostile);
+    run.telegraphs = []; run.zones = run.zones.filter((z) => !z.hostile); run.rings = run.rings.filter((q) => !q.hostile); // a room that is won hurts nobody any more
     for (const s of this.selves) run.particles.push({ x: s.x, y: s.y - 14, vx: 0, vy: -16, life: 0.7, max: 0.7, color: "#ffe9a8", size: 60, kind: "ring" });
     run.score += 400 * (run.wave + 1) * run.heat + Math.max(0, 7 - this.stroke) * 150;
     if (this.has("change")) { const n = Math.max(0, 9 - this.stroke); for (let i = 0; i < n; i++) { run.drop("caps", run.px, run.py - 10, 2 + Math.round(run.wave * 0.3)); run.pickups[run.pickups.length - 1].pulled = true; } }
@@ -511,7 +512,7 @@ export class Tower {
   private chest(rarity: Rarity) { const run = this.run; run.drop("chest", run.px, run.py - 20, 0); const p = run.pickups[run.pickups.length - 1]; p.rarity = rarity; p.pulled = true; }
   private pay(what: Reward) {
     const run = this.run;
-    if (what === "arcana") run.later(1.1, () => run.openArcana());
+    if (what === "arcana") run.later(1.1, () => (run.arcana.length < ARCANA_IDS.length ? run.openArcana() : this.chest(run.wave >= 9 ? "epic" : "rare")));
     if (what === "gear") this.chest(run.wave >= 9 ? "epic" : "rare");
     if (what === "heal") { run.heal(run.stats.maxHp * 0.4); run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#7ee08a", size: 60, kind: "flash" }); }
     if (what === "caps") for (let i = 0; i < 6; i++) { run.drop("caps", run.px, run.py - 10, Math.max(1, Math.round(4 + run.wave * 0.8))); run.pickups[run.pickups.length - 1].pulled = true; }

@@ -127,6 +127,25 @@ test("whoever stands on the hour that is painted wrong when the bell goes sits d
   expect(errors).toEqual([]);
 });
 
+test("nothing gets stuck or lost: a full hand of arcana, what lies on the floor before the odd hour, rings after a room is won", async ({ page }) => {
+  const errors = await open(page);
+  const out = await rules<Record<string, any>>(page, `
+    // All twelve cards in hand: no table without cards, a chest instead, in the Tower and in the canal.
+    const { ARCANA_IDS } = await import(P + "data/arcana.ts"), full = [];
+    for (const stage of ["tower", "depths"]) { const r = new Run("cat", {}, 5, 1, [], [], stage); r.onEvent = () => {}; if (stage === "tower") { room(r, "weights", 9); empty(r); } r.skills.length = 0; r.arcana = [...ARCANA_IDS]; r.pickups.length = 0; r.enemies.length = 0; const caps0 = r.found.length;
+      if (stage === "tower") r.tower.pay("arcana"); else r.dive.pay("arcana", r.px, r.py - 20, 1); let chest = 0; const was = []; for (let i = 0; i < 90; i++) { r.hp = r.stats.maxHp; r.enemies.length = 0; if (r.phase !== "play") was.push(r.phase); if (r.phase === "levelup") r.choose(0); r.step(1 / 60, 0, 0, false); if (r.pickups.some((q) => q.kind === "chest")) chest = 1; }
+      full.push([was.includes("arcana"), chest || r.found.length > caps0]); r.openArcana(); full.push(r.phase !== "arcana"); }
+    // Loot on the floor when somebody steps through the odd hour.
+    let r, w, n = 0; do { r = make("cat", 100 + n); w = room(r, "weights", 2); } while (!w.odd && ++n < 80);
+    const p = dialAt(w.dial, w.odd, 0.84); empty(r); r.skills.length = 0; steps(r, 2); const caps = r.caps; for (let i = 0; i < 3; i++) r.drop("caps", w.dial.cx - 60 + i * 60, w.dial.cy - 90, 10); r.px = p.x; r.py = p.y; r.strikeBell(); steps(r, 1.2);
+    // A ring that is still running when the room is won.
+    const q = make(), v = room(q, "weights", 9); empty(q); q.skills.length = 0; q.ring(q.px + 30, q.py, 60, 120, 9, "none", "#fff", { hostile: true }); q.ring(q.px, q.py, 60, 120, 9, "none", "#fff", {}); const before = q.rings.length; v.solve();
+    return { full, minute: w.goal, got: r.caps - caps >= 30, left: r.pickups.length, before, rings: q.rings.filter((x) => x.hostile).length, own: q.rings.length };`);
+  expect(out, JSON.stringify(out)).toMatchObject({ minute: "minute", got: true, left: 0, before: 2, rings: 0, own: 1 });
+  expect(out.full.map((f: unknown) => (Array.isArray(f) ? [f[0], !!f[1]] : f))).toEqual([[false, true], true, [false, true], true]);
+  expect(errors).toEqual([]);
+});
+
 test("Perpetua: eight moves in two phases, each does something, her way back can be jammed, and her fall opens the landing", async ({ page }) => {
   const errors = await open(page);
   const out = await rules<Record<string, any>>(page, `

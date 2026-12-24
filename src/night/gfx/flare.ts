@@ -23,17 +23,19 @@ const shades = (pal: string) => (/^#fff/i.test(pal) ? COLD : ramp(pal));
 const STEPS = [22, 32, 46, 64, 90, 124];
 const flares = new Map<string, HTMLCanvasElement[]>();
 const HEART = [0.82, 0.62, 0.36, 0.16, 0.06, 0, 0, 0], HALO = [0.5, 0.62, 0.52, 0.4, 0.27, 0.16, 0.08, 0.03], NEEDLE = [0.7, 1, 0.95, 0.82, 0.66, 0.48, 0.3, 0.14], STREAK = [1, 1, 0.8, 0.58, 0.4, 0.24, 0.12, 0.04], RING = [0, 0.5, 0.62, 0.55, 0.42, 0.3, 0.18, 0.08];
-export function flareFx(pal: string, r: number): HTMLCanvasElement[] {
-  const R = STEPS.find((s) => r <= s) ?? STEPS[STEPS.length - 1], key = `${pal}:${R}`, hit = flares.get(key); if (hit) return hit;
-  const P = shades(pal), W = Math.ceil(R * 1.5) * 2 + 1, H = Math.ceil(R * 1.04) * 2 + 1, cx = W >> 1, cy = H >> 1, n = 8;
-  const lut = [0, abgr(P[3], 0.13), abgr(P[3], 0.27), abgr(P[3], 0.5), abgr(P[2], 0.72), abgr(P[1], 0.86), abgr(P[0], 0.95), abgr(P[0], 1)];
+/** How bright every pixel of the eight pictures is, 0 to 7: the same for every colour, painted once for each size. */
+type Levels = { W: number; H: number; at: (Uint8Array | undefined)[]; bake: (f: number) => Uint8Array };
+const levels = new Map<number, Levels>();
+function levelsOf(R: number): Levels {
+  const hit = levels.get(R); if (hit) return hit;
+  const W = Math.ceil(R * 1.5) * 2 + 1, H = Math.ceil(R * 1.04) * 2 + 1, cx = W >> 1, cy = H >> 1, n = BURST;
   // The needles, sorted into a table of directions: every pixel only asks the one it could belong to.
   const N = 13 + Math.round(R / 9), T = 720, needle = Array.from({ length: N }, (_, i) => { const h = hash2(i, R, 11), q = hash2(i, R, 23); return { a: ((i + 0.15 + hash2(i, R, 5) * 0.7) / N) * Math.PI * 2, l: R * (0.38 + 0.62 * h * h), w: 0.7 + q * (R > 40 ? 1.5 : 0.9), d: hash2(i, R, 31) * 0.22 }; });
   const near = new Int16Array(T); for (let i = 0; i < T; i++) { const a = (i / T) * Math.PI * 2; let b = 9; needle.forEach((q, j) => { const d = Math.abs(Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a))); if (d < b) { b = d; near[i] = j; } }); }
   const sparks = Array.from({ length: 8 + Math.round(R / 6) }, (_, i) => ({ a: hash2(i, R, 41) * Math.PI * 2, v: 0.35 + hash2(i, R, 43) * 0.75, s: hash2(i, R, 47) > 0.72 ? 2 : 1, d: hash2(i, R, 53) * 0.35 }));
-  const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < n; f++) {
-    const k = f / (n - 1), d = new Uint32Array(W * H), heart = R * (0.44 - k * 0.14), far = R * (0.9 + k * 0.1), ring = R * (0.24 + 0.74 * out(k)), half = R * 1.46 * (0.55 + 0.45 * out(Math.min(1, k * 1.6)));
+  const L: Levels = { W, H, at: new Array(n), bake: (f) => {
+    const done = L.at[f]; if (done) return done;
+    const k = f / (n - 1), d = new Uint8Array(W * H), heart = R * (0.44 - k * 0.14), far = R * (0.9 + k * 0.1), ring = R * (0.24 + 0.74 * out(k)), half = R * 1.46 * (0.55 + 0.45 * out(Math.min(1, k * 1.6)));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const dx = x - cx, dy = y - cy, q = Math.sqrt(dx * dx + dy * dy); let v = 0;
       if (q < heart) { const g = 1 - q / heart; v += HEART[f] * 1.5 * g * Math.sqrt(g); }
@@ -44,11 +46,21 @@ export function flareFx(pal: string, r: number): HTMLCanvasElement[] {
         const o = Math.abs(q - ring); if (o < 0.75) v += RING[f] * (hash2(Math.round(Math.atan2(dy, dx) * 9), f, 7) < k * 0.75 ? 0 : 0.8);
       }
       const s = Math.abs(dx) / half; if (s < 1 && Math.abs(dy) <= 1) v += STREAK[f] * (1 - s) * (dy === 0 ? 1.15 : (1 - s) * 0.55 - k * 0.2);
-      const l = Math.min(7, seam(v * 6, x, y)); if (l > 0) d[y * W + x] = lut[l];
+      const l = Math.min(7, seam(v * 6, x, y)); if (l > 0) d[y * W + x] = l;
     }
-    for (const q of sparks) { const t = k - q.d * 0.4; if (t <= 0 || t > 0.98 - q.d * 0.3) continue; const e = out(t) * q.v * R, x = Math.round(cx + Math.cos(q.a) * e), y = Math.round(cy + Math.sin(q.a) * e * 0.9 + t * t * R * 0.12), c = t < 0.4 ? lut[7] : t < 0.75 ? lut[5] : lut[4]; for (let j = 0; j < q.s; j++) for (let i = 0; i < q.s; i++) if (x + i > 0 && x + i < W && y + j > 0 && y + j < H) d[(y + j) * W + x + i] = c; }
-    frames.push(canvasOf(d, W, H));
-  }
+    for (const q of sparks) { const t = k - q.d * 0.4; if (t <= 0 || t > 0.98 - q.d * 0.3) continue; const e = out(t) * q.v * R, x = Math.round(cx + Math.cos(q.a) * e), y = Math.round(cy + Math.sin(q.a) * e * 0.9 + t * t * R * 0.12), c = t < 0.4 ? 7 : t < 0.75 ? 5 : 4; for (let j = 0; j < q.s; j++) for (let i = 0; i < q.s; i++) if (x + i > 0 && x + i < W && y + j > 0 && y + j < H) d[(y + j) * W + x + i] = c; }
+    return (L.at[f] = d);
+  } };
+  levels.set(R, L); return L;
+}
+const BURST = 8;
+/** Paints the brightness of all sizes ahead of the night, one picture at a time; the colours are quick after that. */
+export function* warmFlares(): Generator<void, void, void> { for (const R of STEPS) for (let f = 0; f < BURST; f++) { levelsOf(R).bake(f); yield; } }
+export function flareFx(pal: string, r: number): HTMLCanvasElement[] {
+  const R = STEPS.find((s) => r <= s) ?? STEPS[STEPS.length - 1], key = `${pal}:${R}`, hit = flares.get(key); if (hit) return hit;
+  const P = shades(pal), { W, H, bake } = levelsOf(R);
+  const lut = [0, abgr(P[3], 0.13), abgr(P[3], 0.27), abgr(P[3], 0.5), abgr(P[2], 0.72), abgr(P[1], 0.86), abgr(P[0], 0.95), abgr(P[0], 1)];
+  const frames = Array.from({ length: BURST }, (_, f) => { const l = bake(f), d = new Uint32Array(W * H); for (let i = 0; i < d.length; i++) if (l[i]) d[i] = lut[l[i]]; return canvasOf(d, W, H); });
   flares.set(key, frames); return frames;
 }
 

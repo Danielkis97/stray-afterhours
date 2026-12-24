@@ -793,6 +793,7 @@ export class Run {
     this.arcanaGuard = false;
   }
   openArcana() {
+    if (this.arcana.length >= ARCANA_IDS.length) return; // all twelve in hand: a table without cards could never be left
     this.arcanaReroll = 1;
     this.arcanaChoices = this.rng.shuffle(ARCANA_IDS.filter((a) => !this.has(a))).slice(0, 3);
     this.phase = "arcana";

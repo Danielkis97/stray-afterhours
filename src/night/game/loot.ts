@@ -217,7 +217,9 @@ function parseSave(text: string): Profile | null {
 export function exportProfile(): string { return store.read(KEY) ?? JSON.stringify(empty()); }
 /** Replaces the profile with an exported one; the current one is kept as the backup. False if the file is not a save. */
 export function importProfile(text: string): boolean {
-  const p = parseSave(text);
+  // The file comes from outside: nothing in it may ever be read as a piece of the page.
+  let clean: string; try { clean = JSON.stringify(JSON.parse(text, (_k, v) => (typeof v === "string" ? v.replace(/[<>"]/g, "") : v))); } catch { return false; }
+  const p = parseSave(clean);
   if (!p) return false;
   const cur = store.read(KEY);
   if (cur) store.write(BACKUP, cur);

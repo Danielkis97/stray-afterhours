@@ -502,7 +502,7 @@ function askTwice(b: HTMLElement, ask: string, act: () => void) {
 function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
-  const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh ? null : payBag(st);
+  const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh || !st.bag ? null : payBag(st); // a night without a list of its loot stays until its end has been read
   overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : st.stage === "tower" ? "The Tower, hour" : "wave"} ${st.wave}</h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
@@ -678,10 +678,12 @@ function bookRun(run: Run): Booked {
     if (done.length) news.push(() => setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300)); });
   let before: SkillId[] = []; safely(() => { before = lockedFor(run.classId); });
   // Cred first: the record it starts from must not hold this run yet.
-  safely(() => { freshCred = run.wave || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
+  // Two keepsakes begin a climb further up: what they skip is no night's work yet.
+  const head = run.cross?.has("token") ? 5 : run.cross?.has("crowkey") ? 4 : 0;
+  safely(() => { freshCred = run.wave > head || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
   safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
   safely(() => { freshUnlocks = checkUnlocks(profile); });
-  safely(() => { freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
+  safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
   safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
@@ -2058,7 +2060,12 @@ function openSettings(back?: () => void) {
   }));
   $<HTMLInputElement>("set-file").onchange = async (ev) => {
     const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return;
-    if (importProfile(await f.text())) { profile = loadProfile(); toast("SAVE IMPORTED", true); location.reload(); } else toast("THAT FILE IS NOT A THIRTEEN TOLLS SAVE", true);
+    if (importProfile(await f.text())) {
+      profile = loadProfile();
+      // A browser that keeps nothing would forget it with the reload: then it is used as it is, in this tab.
+      if (kept.failing) { settingsBack(); if (scene !== "run") { renderPicks(); renderClass(); renderDaily(); enterHub(); } toast("SAVE IMPORTED FOR THIS TAB ONLY · THE BROWSER DID NOT TAKE IT", true); }
+      else { toast("SAVE IMPORTED", true); location.reload(); }
+    } else toast("THAT FILE IS NOT A THIRTEEN TOLLS SAVE", true);
   };
   document.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach((b) => (b.onclick = () => {
     keyCapture = b.dataset.bind!; last = ""; openSettings(settingsBack);
@@ -2176,7 +2183,7 @@ addEventListener("keydown", (e) => {
   else if (k === "j" && !e.repeat) openBook();
   if (k === "m" && !e.repeat) openMap();
   if (k === "escape" && !e.repeat) goBack();
-  if (k === "e" && run?.phase === "play") openShrine();
+  if (k === "e" && !e.repeat && run?.phase === "play") openShrine();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "b" && !e.repeat) toggleBoard();
   if (k === "e" && !e.repeat) useNear();
