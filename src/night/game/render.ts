@@ -519,6 +519,7 @@ export class RunView {
     c.globalAlpha = 1;
     if (run.dive) {
       for (const s of run.dive.secrets) if (s.open && !this.brokenIn.has(s)) { this.brokenIn.add(s); r.refresh(Math.min(s.x, s.gx) - 1, s.y - 1, 9, s.h + 2); }
+      for (const s of run.dive.nooks.sides) if (s.way && !this.brokenIn.has(s)) { this.brokenIn.add(s); const x = Math.min(s.x, s.way.way.x), x1 = Math.max(s.x + s.w, s.way.way.x + s.way.way.w); r.refresh(x - 1, s.y - 1, x1 - x + 2, s.h + 2); }
       diveGround(c, X, Y, run.dive, run, this.t);
     }
     streetGround(c, X, Y, run.street.list, this.t);

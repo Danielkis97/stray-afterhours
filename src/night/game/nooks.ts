@@ -156,8 +156,8 @@ export class Nooks {
       if (first) this.put("gadget", this.finds.drawGadget(), cx, y + 54); // everybody gets something to hold
     }
     if (s.kind === "shop") {
-      const at = (i: number) => cx + (i - 2) * 54, yy = (s.y + 7) * TILE, low = this.dice.int(2);
-      for (let i = 0; i < 2; i++) this.offer(at(i), yy, 0, { cost: this.price(i === low ? 18 : 26) });
+      const at = (i: number) => cx + (i - 2) * 54, yy = (s.y + 7.2) * TILE, low = this.dice.int(2);
+      for (let i = 0; i < 2; i++) this.offer(at(i), yy, 0, { cost: this.price(i === low ? 22 : 34) });
       this.put("gadget", this.finds.drawGadget(), at(2), yy, { cost: this.price(16) }); this.put("tin", "", at(3), yy, { cost: this.price(5) }); this.put("stitch", "", at(4), yy, { cost: this.price(9) });
     }
     if (s.kind === "hollow") { this.offer(cx, y - 8, 0); for (let i = 0; i < 4; i++) run.drop("caps", cx + (i - 1.5) * 14, y + 22, 2 + this.dive.floor); run.pickups[run.pickups.length - 1].rarity = undefined; }

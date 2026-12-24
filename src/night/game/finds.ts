@@ -137,9 +137,9 @@ export class Finds {
     let k = 1;
     if (this.rooted) k *= 1.3;
     if (this.snowT > 0 && e.slowT > 0 && this.near(e, SNOW_R)) k *= 1.2;
-    if (this.circle && this.run.time < 1e9 && Math.hypot(this.run.px - this.circle.x, (this.run.py - this.circle.y) * 1.3) < CHALK_R) k *= 1.2;
+    if (this.circle && Math.hypot(this.run.px - this.circle.x, (this.run.py - this.circle.y) * 1.3) < CHALK_R) k *= 1.2;
     const w = this.rang.get(e.id); if (w !== undefined && this.run.time - w < 3) k *= 1.15;
-    return k;
+    return e.def.boss ? 1 + (k - 1) * 0.5 : k;
   }
   private near(e: Enemy, r: number) { const dx = e.x - this.run.px, dy = (e.y - this.run.py) * 1.2; return dx * dx + dy * dy < r * r; }
   private deal(e: Enemy, base: number, el: Element | null = null, o: Hit = {}) {
@@ -173,7 +173,7 @@ export class Finds {
     if (run.time - this.beatT < 0.07) return;
     this.beatT = run.time; const n = ++this.beat;
     if (this.has("eel") && this.eelT <= 0) this.discharge(e);
-    if (this.has("wishes") && this.stock > 0 && this.wishT <= 0) { this.stock--; this.wishT = 0.12; const a = Math.atan2(e.y - e.r - run.py + 16, e.x - run.px), pin = this.knows("pinball"); this.mote("wish", run.px, run.py - 16, a, 300, pin ? 9 : 11, { hops: pin ? 4 : 0, r: 5, seek: 1 }); }
+    if (this.has("wishes") && this.stock > 0 && this.wishT <= 0) { this.stock--; this.wishT = 0.12; const a = Math.atan2(e.y - e.r - run.py + 16, e.x - run.px), pin = this.knows("pinball"); this.mote("wish", run.px, run.py - 16, a, 300, pin ? 13 : 18, { hops: pin ? 4 : 0, r: 5, seek: 1 }); }
     if (this.has("matches") && n % 3 === 0) this.light(e);
     if (this.has("mirror") && n % 6 === 0) {
       const hands = this.knows("fourhands") ? 2 : 1, side = Math.sign(e.x - run.px) || 1;
@@ -209,7 +209,7 @@ export class Finds {
       for (let i = 0; i < 6; i++) run.particles.push({ x: e.x + (i - 2.5) * 7, y: e.y - 6, vx: (i - 2.5) * 14, vy: -26, life: 0.8, max: 0.8, color: i % 2 ? "#e8f8ff" : "#ffd8c0", size: 9, kind: "smoke" });
       run.eachEnemyNear(e.x, e.y, 60, (o) => { if (Math.hypot(o.x - e.x, o.y - e.y) < 44 + o.r) this.deal(o, 11, null, { knock: 90, kx: Math.sign(o.x - e.x), ky: 0 }); }); return;
     }
-    e.burn = Math.max(e.burn, 1.7 * this.S * (e.def.boss ? 0.5 : 1)); e.burnT = Math.max(e.burnT, 3);
+    e.burn = Math.max(e.burn, 2.6 * this.S * (e.def.boss ? 0.5 : 1)); e.burnT = Math.max(e.burnT, 3);
   }
   private slap(e: Enemy) {
     const run = this.run, dx = e.x - run.px, dy = e.y - run.py; let best: Enemy | null = null, bd = 105 * 105;
@@ -238,8 +238,8 @@ export class Finds {
     const run = this.run; if (!this.owned.length || e.def.boss) return;
     this.tied = this.tied.filter((q) => q !== e); this.kills++;
     if (this.has("cog") && !e.def.structure) { this.wind = Math.min(24, this.wind + 2); this.dirty = true; }
-    if (this.has("marsh") && this.kills % (this.knows("nightread") ? 2 : 4) === 0) this.mote("light", e.x, e.y - e.r, this.dice.range(0, Math.PI * 2), 60, 13, { seek: this.knows("nightread") ? 9 : 5, life: 4, el: null, r: 6 });
-    if (this.has("matches") && e.burnT > 0 && this.burstT <= 0) { this.burstT = 0.1; run.explodeFx(e.x, e.y - 4, 26, "fire"); run.eachEnemyNear(e.x, e.y, 50, (o) => { if (o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 32 + o.r) this.deal(o, 10, "fire", { burn: 1.5 * this.S }); }); }
+    if (this.has("marsh") && this.kills % (this.knows("nightread") ? 2 : 4) === 0) this.mote("light", e.x, e.y - e.r, this.dice.range(0, Math.PI * 2), 60, 22, { seek: this.knows("nightread") ? 9 : 5, life: 4, el: null, r: 6 });
+    if (this.has("matches") && e.burnT > 0 && this.burstT <= 0) { this.burstT = 0.1; run.explodeFx(e.x, e.y - 4, 26, "fire"); run.eachEnemyNear(e.x, e.y, 50, (o) => { if (o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 32 + o.r) this.deal(o, 14, "fire", { burn: 2.2 * this.S }); }); }
     if (this.has("letter") && this.love > 0 && !e.def.structure && !e.tier) {
       this.love--; const S = this.S;
       run.allies.push({ id: run.nextId++, kind: e.kind, x: e.x, y: e.y, r: e.def.radius, life: 14, max: 14, cd: 0.4, dmg: 9 * S, boom: false, target: null, retarget: 0, face: 1, t: 0, charm: true, src: "finds", el: null });
