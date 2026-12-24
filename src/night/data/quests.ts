@@ -172,7 +172,7 @@ export const QUESTS: Quest[] = [
         "Not 'Hope'. They are always called 'Hope', and then they are always being towed.",
         ["", "She paints. She does not step back once to have a look at it. When it is dry, it is still there."],
       ] } },
-      { id: "end", kind: "talk", only: "wall", line: "See Odessa on the beach.", done: "She floats.", talk: { who: "odessa", say: [
+      { id: "end", kind: "talk", only: "wall", line: "See Odessa in the yard.", done: "She floats.", talk: { who: "odessa", say: [
         "She floats. I had a speech ready in case she did not. It was a good speech.",
         "Kiln asked about the wall. Fuse said: which wall. That boy will go far. Not in one piece, but far.",
         "The cushions are in. When the old lady is ready, we cast off. Until then she lies there with her lamp on, and anybody may come and look at a boat that is on the water. I do.",

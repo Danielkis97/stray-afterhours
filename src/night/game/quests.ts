@@ -55,6 +55,9 @@ class Way {
   }
 }
 
+/** How near one has to come to a moth that waits at a lamp: some lamps stand in thickets nobody can enter (80 pixels at most). */
+const LOST_REACH = 120;
+
 export class Quests implements HubSystem {
   link: QuestLink | null = null;
   private t = 0; private later: { t: number; f: () => void }[] = [];
@@ -157,7 +160,8 @@ export class Quests implements HubSystem {
   private block(l: Body[]) {
     const g = this.col.grid, w = (MAP_W * TILE) / CELL; for (const i of this.walls) g[i] = 0; this.walls.clear();
     for (const b of l) { const x = b.x * TILE, y = b.y * TILE; for (let v = Math.floor((y - b.h) / CELL); v < Math.ceil(y / CELL); v++) for (let u = Math.floor((x - b.w / 2) / CELL); u < Math.ceil((x + b.w / 2) / CELL); u++) { const i = v * w + u; if (!g[i]) { g[i] = 1; this.walls.add(i); } } }
-    const h = this.hub; if (this.col.circleBlocked(h.x, h.y, 6)) { const q = this.snap(h.x, h.y); h.x = q.x; h.y = q.y; }
+    // Whoever sits stays seated: what has to be free is the place where they will stand up.
+    const h = this.hub, o = h.spotter.rest?.from ?? h; if (this.col.circleBlocked(o.x, o.y, 6)) { const q = this.snap(o.x, o.y); o.x = q.x; o.y = q.y; }
   }
 
   // ---------------------------------------------------------------- every moment
@@ -165,6 +169,7 @@ export class Quests implements HubSystem {
     const p = this.p; if (!p) return; this.t += dt; this.busy -= dt; const h = this.hub; if (!this.shown) this.refresh();
     this.still = near(h.x, h.y, this.lx, this.ly) < 0.6 && !h.skate.on ? this.still + dt : 0; this.lx = h.x; this.ly = h.y;
     if (this.later.length) { for (const l of this.later) l.t -= dt; const due = this.later.filter((l) => l.t <= 0); if (due.length) { this.later = this.later.filter((l) => l.t > 0); for (const l of due) l.f(); } }
+    if (this.partner && !this.hub.quiet) this.partner = null; // the talk was closed by something else
     if (this.partner) { this.partner.busy = Math.max(this.partner.busy, 0.3); this.partner.hush = 2; }
     this.listen(p, dt); this.dogStep(p, dt); this.mothStep(p, dt); this.errands(p, dt);
     this.list = this.offers(p);
@@ -192,7 +197,7 @@ export class Quests implements HubSystem {
       if (s.kind === "find") for (const f of openFinds(p, Q.id)) { const a = this.at(f); if (f.by === "bram" && this.who("bram").mode === "walk") continue; out.push({ id: `q:${Q.id}:${f.id}`, x: a.x, y: a.y, up: f.art === "" ? 52 : 30, reach: f.still ? (f.by ? 74 : 46) : 30, name: f.name, use: f.use, hint: f.riddle ?? s.line, quiet: !!f.still, act: () => this.got(Q, f) }); }
       else if (s.kind === "work") { const w = this.workAt(p, Q.id, s), n = Math.min(s.use.length - 1, this.work.get(Q.id) ?? 0); if (this.busy <= 0) out.push({ id: `q:${Q.id}:${s.id}`, x: w.x, y: w.y, up: 44, reach: 38, name: s.name, use: s.use[n], hint: s.line, act: () => this.press(Q, s) }); }
       else if (s.kind === "follow" && this.dog.on) out.push({ id: "q:monday", x: this.dog.x, y: this.dog.y, up: 34, reach: 60, name: "Monday", use: this.dog.scare > 0 ? "He cannot bear wheels" : "Go where he goes", hint: s.line, quiet: true, act() {} });
-      else if (s.kind === "lead") out.push({ id: "q:moth", x: this.moth.x, y: this.moth.y + 12, up: 34, reach: 44, name: "A small moth", use: this.moth.lost ? "She has found a lamp" : "She comes along", hint: s.line, quiet: true, act() {} });
+      else if (s.kind === "lead") out.push({ id: "q:moth", x: this.moth.x, y: this.moth.y + 12, up: 34, reach: this.moth.lost ? LOST_REACH : 44, name: "A small moth", use: this.moth.lost ? "She has found a lamp" : "She comes along", hint: s.line, quiet: true, act() {} });
     }
     const st = (q: QuestId) => stateOf(p, q);
     if (this.doorOpen(p)) { const f = DOOR_FAR[pickOf(p, "door") ?? "sea"], n = DOOR_NAME[pickOf(p, "door") ?? "sea"], go = (to: [number, number], where: string, from: [number, number]) => out.push({ id: `q:door:${from[0]}`, x: from[0] * TILE, y: (from[1] + 0.7) * TILE, up: 74, reach: 28, name: "A whole door", use: `To ${where}`, hint: "Door here, door there. It is one door.", done: true, act: () => this.pass(to) }); go(f, n, DOOR_TOWN); go(DOOR_TOWN, "the Night Plaza", f); }
@@ -257,14 +262,14 @@ export class Quests implements HubSystem {
     const go = (x: number, y: number, v: number) => { const l = near(m.x, m.y, x, y); if (l > 1) { const k = Math.min(l, v * dt); m.x += ((x - m.x) / l) * k; m.y += ((y - m.y) / l) * k; } return l; };
     if (m.up > 0) { m.up += dt; m.z += dt * 46; go(173 * TILE, 230 * TILE, 30); if (m.up > 3.4) { m.on = false; setCount(p, "mothx", 0); setCount(p, "mothy", 0); this.turned(advance(p, "lamp"), "lamp"); } return; }
     const me = this.far(m.x, m.y); m.cool -= dt; m.z += ((m.rest > 0 ? 44 : 30) - m.z) * Math.min(1, dt * 3);
-    if (m.lost) { if (me < 44) { m.lost = false; m.cool = 4; h.life.cry("shimmer", m.x, m.y, 0.9); h.spotter.pop(m.x, m.y - m.z - 8, "she comes along", "#ffe0a0"); } return; }
+    if (m.lost) { if (me < LOST_REACH) { m.lost = false; m.cool = 4; h.life.cry("shimmer", m.x, m.y, 0.9); h.spotter.pop(m.x, m.y - m.z - 8, "she comes along", "#ffe0a0"); } return; }
     if (m.rest > 0) { m.rest -= dt; if (me > 230) this.lose(p); return; }
     if (me > 230) { this.lose(p); return; } go(h.x - (h.view === "side" ? (h.flip ? -1 : 1) * 18 : 14), h.y - 2, 128);
     if (m.cool <= 0) for (const l of h.map.lights) if (Math.abs(l.x - m.x) < 40 && Math.abs(l.y - m.y) < 46 && !m.seen.has(l)) { m.seen.add(l); m.rest = 1.7; m.cool = 5; m.x = l.x; setCount(p, "mothx", m.x / TILE); setCount(p, "mothy", m.y / TILE); break; }
     if (near(m.x, m.y, s.to[0] * TILE, s.to[1] * TILE) < 60) { m.up = 0.01; this.play("beacon"); this.card("Up there", s.arrive, QUEST.lamp.title, "story"); }
   }
   /** Too fast for her: she stays at the nearest light and waits there. */
-  private lose(p: Profile) { const m = this.moth; m.lost = true; m.rest = 0; let b = 400; for (const l of this.hub.map.lights) { const d = near(l.x, l.y, m.x, m.y); if (d < b) { b = d; m.x = l.x; m.y = l.y + 14; } } const q = this.snap(m.x, m.y); m.x = q.x; m.y = q.y; setCount(p, "mothx", m.x / TILE); setCount(p, "mothy", m.y / TILE); this.hub.spotter.pop(this.hub.x, this.hub.y - 60, "she has found a lamp. go back for her.", "#ffe0a0"); this.link!.changed(); }
+  private lose(p: Profile) { const m = this.moth; m.lost = true; m.rest = 0; const x0 = m.x, y0 = m.y; let b = 400; for (const l of this.hub.map.lights) { const d = near(l.x, l.y, x0, y0); if (d < b) { b = d; m.x = l.x; m.y = l.y + 14; } } const q = this.snap(m.x, m.y); m.x = q.x; m.y = q.y; setCount(p, "mothx", m.x / TILE); setCount(p, "mothy", m.y / TILE); this.hub.spotter.pop(this.hub.x, this.hub.y - 60, "she has found a lamp. go back for her.", "#ffe0a0"); this.link!.changed(); }
 
   // ---------------------------------------------------------------- small things on the way
   private carry: { id: "ember" | "cup"; t: number; full: number } | null = null;

@@ -243,7 +243,7 @@ function paint(P: Pose, rage: boolean, live = false): Pix {
   arm(8, -90, P.nx, P.ny, 10, false);
 
   // ---- tip flames.
-  for (const [x, y, k] of tips) { fl(x, y, 0.55 + P.lives * 1.2 + (rage ? 0.5 : 0), k); if (P.lives > 0.3) g.lights.push({ x, y, z: 10, c: flame[2], p: 0.25 * P.lives, r: 30 }); }
+  for (const [x, y, k] of tips) { if (live && Math.hypot(x - hb[0], y - hb[1]) < 27) continue; /* a tail behind the head burns behind it */ fl(x, y, 0.55 + P.lives * 1.2 + (rage ? 0.5 : 0), k); if (P.lives > 0.3) g.lights.push({ x, y, z: 10, c: flame[2], p: 0.25 * P.lives, r: 30 }); }
   // ---- what she casts.
   if (P.claw > 0) for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) {
     // Blink Claws: an X of three-line slashes in front of her.

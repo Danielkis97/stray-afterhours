@@ -345,6 +345,8 @@ export class Spots implements HubSystem {
   // ---- the telescope
   private lens: { x: number; y: number; t: number; s: Spot; found: string; ft: number; moon: number; stars: { x: number; y: number; t: number }[]; next: number } | null = null;
   private intoSky(s: Spot) { const h = this.hub; h.view = "back"; h.moving = false; h.travel = null; h.skate.stow(true); this.lens = { x: 470, y: 210, t: 0, s, found: "", ft: 0, moon: 0, stars: [], next: 2.4 }; this.host.play("lens"); }
+  /** The hero is taken elsewhere: whatever was going on here ends without walking back to it. */
+  leave() { this.acts.finish(); this.rest = null; this.tale = null; this.lens = null; this.close(); this.look(0, 0); }
   private leaveSky() { this.lens = null; this.host.play("lens"); }
   private stepSky(dt: number) {
     const l = this.lens; if (!l) return; l.t += dt; l.ft += dt; let best = "", bd = 40;
@@ -392,12 +394,13 @@ export class Spots implements HubSystem {
     const e = this.eye; if (e.hold > 0 && (e.hold -= dt) <= 0) { e.tx = e.ty = 0; } const f = e.tx || e.ty ? 2.6 : 3.6, q = Math.min(dt, 1 / 30); e.vx += (f * f * (e.tx - e.x) - 2 * f * e.vx) * q; e.vy += (f * f * (e.ty - e.y) - 2 * f * e.vy) * q; e.x += e.vx * q; e.y += e.vy * q; if (!e.tx && !e.ty && Math.hypot(e.x, e.y) < 0.5 && Math.hypot(e.vx, e.vy) < 4) e.x = e.y = e.vx = e.vy = 0; // starts softly and comes to rest softly
     if (this.card && Math.hypot(h.x - this.cardAt.x, h.y - this.cardAt.y) > this.cardAt.r) this.close();
     this.acts.step(dt); if (this.rest) { this.rest.t += dt; if (h.travel) this.getUp(); }
+    if (this.lens && (h.travel || h.skate.on)) this.leaveSky();
     if (this.koi) { this.koi.t += this.rest ? dt : -dt * 2; if (this.koi.t < 0) this.koi = null; else this.koi.t = Math.min(6, this.koi.t); }
     if (this.tale) { this.tale.t += dt; if (this.tale.t > 9.5) this.nextBeat(); }
     if (this.hold && (this.hold.t -= dt) <= 0) this.hold = null;
     if (this.scene && (this.scene.t += dt) > ACT_TIME[this.scene.e.act]) this.scene = null;
     if (this.eight && (this.eight.t += dt) > 11) this.eight = null;
-    if (this.slam) { const s = this.slam, t0 = s.t; s.t += dt; if (t0 < 0.62 && s.t >= 0.62) { this.host.play("thump"); this.burst(s.s.x, s.s.y - 22, 22, [REGIONS[s.s.region].color, "#ffffff"], 80); if (!w.stamps.includes(s.s.region)) w.stamps.push(s.s.region); this.host.changed(); } if (s.t > 1.05) { this.slam = null; this.host.passport(s.s.region, true); } }
+    if (this.slam) { const s = this.slam, t0 = s.t; s.t += dt; if (t0 < 0.62 && s.t >= 0.62) { this.host.play("thump"); this.burst(s.s.x, s.s.y - 22, 22, [REGIONS[s.s.region].color, "#ffffff"], 80); if (!w.stamps.includes(s.s.region)) w.stamps.push(s.s.region); this.host.changed(); } if (s.t > 1.05) { if (h.quiet) s.t = 1.05; /* the book waits until the talk is over */ else { this.slam = null; this.host.passport(s.s.region, true); } } }
     if (this.hop && (this.hop.t += dt) > 0.7) this.hop = null;
     if (this.ringing && (this.ringing.t += dt) > 9) this.ringing = null;
     if (this.storm > 0) this.storm = Math.max(0, this.storm - dt);
