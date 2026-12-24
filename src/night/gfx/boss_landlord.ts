@@ -271,7 +271,7 @@ function fx(P: Pose, rage: boolean): Pix {
     if (P.smoke > 0) for (let k = 0; k < 7; k++) { const up = ((P.seed * 3 + k * 4) % 22), x = c1[0] + 2 + Math.sin(k + P.seed * 0.5 + up * 0.2) * 3, y = c1[1] - 2 - up; g.disc(x, y, 1 + up * 0.08, { em: "#d8d4dc" + hex2(150 * P.smoke * (1 - up / 24)), air: true }); } }
   const hand = [P.nx, P.ny + P.bob], cd = [Math.sin(P.ca), Math.cos(P.ca)], long = cd[1] > 0.1 ? Math.min(40, (2.5 - hand[1]) / cd[1]) : 40; // a blow ends in the street (as in art/figures/landlord.py)
   const tip = [hand[0] + cd[0] * long, hand[1] + cd[1] * long];
-  if (hot) for (let k = 4; k < 40; k += 1) for (const w of [-1, 0, 1]) { const x = hand[0] + cd[0] * k + cd[1] * w, y = hand[1] + cd[1] * k - cd[0] * w; g.px(x, y, { em: (k > 28 ? "#fff0a0" : k > 14 ? "#ffb03a" : "#ff5a1a") + hex2(120 + k * 3) }); }
+  if (hot) for (let k = 4; k < long; k += 1) for (const w of [-1, 0, 1]) { const x = hand[0] + cd[0] * k + cd[1] * w, y = hand[1] + cd[1] * k - cd[0] * w; g.px(x, y, { em: (k > 28 ? "#fff0a0" : k > 14 ? "#ffb03a" : "#ff5a1a") + hex2(120 + k * 3) }); }
   void coat; void blobT; void slabT; void SPAT; void WOOD; void GOLD; void HAT; void RED; void PIG;
   // ---- what he throws at the city.
   if (P.notes > 0) for (let k = 0; k < 3; k++) {
