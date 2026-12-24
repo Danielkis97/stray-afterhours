@@ -22,6 +22,9 @@ import { openShop as shopStation } from "./ui/shop";
 import { openContracts as boardStation } from "./ui/board";
 import { openWorkshop as workStation, type Tool } from "./ui/workshop";
 import { openStash as lockerStation } from "./ui/locker";
+import { bellWatch, clearCards, crossCard, endBell, endings, openBell as bellStation, prepBell } from "./ui/bell";
+import { gild, loose, markBell, packBits, type Mark } from "./data/bell";
+import { WORKS_SRC } from "./data/works";
 import { Hub, emoteIcon } from "./game/hub";
 import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
@@ -336,7 +339,7 @@ function renderPlace() {
     ? `Room by room, floor by floor. Clear a room, take what its door promised, pick the next one. A boss guards every way down, and only the lift behind it brings your loot home.${best ? ` Deepest so far: room ${best}.` : ""}`
     : up ? `Every room lasts one stroke: thirteen seconds. Then time runs back, and whoever you just were fights beside you. Hold, wind, ring and strike together with yourself, floor by floor, up to the keeper nobody talks about.${top ? ` Highest so far: floor ${top}.` : ""}`
     : "The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.";
-  $("lobby").classList.toggle("deep", down); $("lobby").classList.toggle("tower", up);
+  $("lobby").classList.toggle("deep", down); $("lobby").classList.toggle("tower", up); prepBell(host, place);
 }
 
 let stageT = 0;
@@ -370,8 +373,10 @@ function startRun(orders: Orders | null = null) {
   const seed = orders ? orders.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   // Night Orders: the same for everyone, so no gear and 1x heat.
   const where: StageId = orders || !placeOpen(place) ? "city" : place;
-  attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile)), orders);
-  if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else if (where === "tower") quarterCard(0); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  const night = orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile));
+  if (!orders) night.pack(packBits(profile, where)); // keepsakes and a wound night (game/crossings), before the first step
+  attachRun(night, orders);
+  if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
 // The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
 // What the player does or feels stays in the middle.
@@ -613,10 +618,13 @@ function stepAside() {
 type Booked = { run: Run; secured: boolean; pay: number; carried: number; news: (() => void)[] };
 let booked: Booked | null = null;
 const isOver = (r: Run) => r.phase === "dead" || r.phase === "victory" || r.phase === "extracted";
+let bellWas: Mark | null = null; // the bell before this night
+const bellTime = () => { let on = false; safely(() => { on = endings(host); }); return on; };
+let bellTold = false; // whoever loads a save with strokes lying about is told once where they are
 function bookRun(run: Run): Booked {
   const news: Booked["news"] = [];
   if (booked?.run === run) return booked;
-  profile = loadProfile();
+  profile = loadProfile(); bellWas = markBell(profile);
   const secured = run.phase === "extracted";
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
   // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
@@ -651,6 +659,7 @@ function bookRun(run: Run): Booked {
   safely(() => payRivals(profile, run.rivals.met));
   safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
+  safely(() => { if (run.cross?.wound) gild(profile, run.bossKinds, run.tower?.best ?? 0, run.tower?.climbs ?? 0); });
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
     o.tries++;
@@ -671,7 +680,7 @@ function leaveRun() {
   run = null;
   view = null;
   booked = null;
-  $("hud").classList.add("hidden");
+  $("hud").classList.add("hidden"); clearCards();
   closeOverlay();
   renderClass();
   renderDaily();
@@ -693,6 +702,8 @@ function enterHub(arrive = false) {
   $("hub-name").textContent = ch.name;
   joinTown();
   renderLockerBadge();
+  // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
+  if (arrive || !bellTold) setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, arrive ? 1100 : 2600); bellTold = true;
 }
 // Expedition prep: the class and loadout screen, opened from the portal.
 function enterPrep() {
@@ -731,6 +742,7 @@ function syncHub() {
   if (!hub) return;
   hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
   hub.spotter.host = placeHost;
+  hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh();
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }) };
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
   hub.selected = classId;
@@ -817,6 +829,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
+  if (kind === "crossing") crossCard(text);
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
   if (kind === "rival") versus(text as ClassId, !!data);
   if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], rivalPicture(text as ClassId, "strike", true));
@@ -1223,6 +1236,7 @@ function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
 }
 function updateHud(now: number) {
   if (!run) return;
+  bellWatch(run, profile);
   const banner = $("boss-card"), showBanner = run.time >= bossBannerStartsAt && run.time < bossBannerEndsAt;
   if (showBanner && banner.classList.contains("hidden")) { banner.classList.remove("hidden", "play"); void banner.offsetWidth; banner.classList.add("play"); }
   else if (!showBanner) { banner.classList.add("hidden"); banner.classList.remove("play"); }
@@ -1768,7 +1782,7 @@ function openEnd() {
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    ${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
+    ${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip">${sign("trophy")}${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -1779,7 +1793,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", hand: "The long hand", bells: "The three bells" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", hand: "The long hand", bells: "The three bells", ...WORKS_SRC };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1847,13 +1861,14 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
   $("to-bestiary").onclick = () => openBestiary();
   $("to-notes").onclick = () => openNotes();
   $("to-sights").onclick = () => openSights();
   $("to-rivals").onclick = () => openRivals();
+  $("to-bell").onclick = () => bellStation(host, "how");
   wireArsenal("codex-tip", ".codex");
 }
 // ---------------------------------------------------------------- notes from below

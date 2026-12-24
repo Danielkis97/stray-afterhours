@@ -1,6 +1,7 @@
 // Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
 // feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
 import { FINDS, PAIRS } from "./finds";
+import { goldStrokes, homeStrokes, ownKeeps } from "./bell";
 import { NOTES } from "./notes";
 import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
@@ -128,6 +129,13 @@ add("Lost property", "kept-18", "Half the Shelf", "Carry 18 different things the
 add("Lost property", "kept-all", "Returned to Owner", "Carry every single thing the water kept.", FINDS.length, (_, f) => f.kept?.length ?? 0);
 add("Lost property", "pairs-1", "They Have Met", "Carry two finds that know each other.", 1, (_, f) => f.pairs?.length ?? 0);
 add("Lost property", "pairs-all", "The Matchmaker", "Introduce all 15 pairs.", PAIRS.length, (_, f) => f.pairs?.length ?? 0);
+// the bell (data/bell)
+add("The Bell", "bell-1", "A Start", "Bring the first stroke home to the bell.", 1, (p) => homeStrokes(p).length);
+add("The Bell", "bell-7", "Half Past", "Bring seven strokes home.", 7, (p) => homeStrokes(p).length);
+add("The Bell", "bell-13", "Free of Charge", "Bring all thirteen strokes home.", 13, (p) => homeStrokes(p).length);
+add("The Bell", "bell-gold", "They Asked for It", "Turn all thirteen strokes to gold.", 13, (p) => goldStrokes(p).length);
+add("The Bell", "bell-keeps", "Deep Pockets", "Find all ten keepsakes.", 10, (p) => ownKeeps(p).length);
+add("The Bell", "bell-hour", "The Thirteenth Hour", "Wear clockwork, tidework and neonwork at once.", 3, (p) => new Set(p.stash.filter((i) => i.works && Object.values(p.equipped).includes(i.id)).map((i) => i.works)).size);
 export const ACHIEVEMENTS = A;
 
 /** Marks every newly reached achievement as earned and returns them. */

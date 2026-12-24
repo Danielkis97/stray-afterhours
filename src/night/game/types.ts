@@ -150,6 +150,7 @@ export type Item = {
   found: number;
   upgrade?: number; // workshop level 0..5
   base?: { stat: Stat; value: number }[]; // stats before any upgrade
+  works?: import("../data/works").WorksId; // what Kiln has set into it (data/works)
 };
 
 export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[]; fused?: boolean };

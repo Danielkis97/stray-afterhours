@@ -35,6 +35,7 @@ import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { crossGlow, crossGround, crossLights, crossObjects, crossTargets } from "../gfx/bellart";
 import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
 import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, streetObjects } from "../gfx/streetart";
@@ -536,6 +537,7 @@ export class RunView {
     rivalGround(c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     palGround(c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.cross) crossGround(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
     this.dress?.ground(c, X, Y, this.t, r.w, r.h);
     if (!run.tower) this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
@@ -788,6 +790,7 @@ export class RunView {
     rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.cross) crossObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
       diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
       fireObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive.fires, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1001,6 +1004,7 @@ export class RunView {
     streetLights(lights, run.street.list, this.t);
     palLights(lights, run.pals, this.t); rivalLights(lights, run.rivals);
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.cross) crossLights(lights, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
     // An awakened Stray lights the street in the colour of its build.
@@ -1052,6 +1056,7 @@ export class RunView {
     }
     streetGlow(c, X, Y, run.street.list, this.t);
     markGlow(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.cross) crossGlow(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.tower) towerGlow(c, X, Y, run.tower, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
@@ -1512,6 +1517,7 @@ export class RunView {
     const targets: { x: number; y: number; color: string }[] = [];
     if (run.tower) for (const s of run.tower.stairs) targets.push({ x: s.x, y: s.y, color: "#ffcf6a" });
     if (run.exfil && !run.indoors) targets.push({ x: run.exfil.x, y: run.exfil.y, color: "#5af0a0" });
+    if (run.cross) targets.push(...crossTargets(run.cross, run));
     if (run.dive) {
       const d = run.dive;
       if (d.state !== "fight" && !d.shaft) for (const g of d.gates) if (g.exit && g.open && g.from === d.cur.id) targets.push({ x: (g.x + g.w / 2) * 16, y: g.y * 16, color: "#ffd25c" });
