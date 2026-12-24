@@ -132,20 +132,22 @@ export function flashFx(pal: string, r: number) {
 }
 
 // ---------------------------------------------------------------- shockwave ring
-// A pixel ring with a bright leading edge that thins and breaks into dashes as it widens. 6 frames.
+// A front that swells and thins on its way round like a brush stroke, with a bright leading edge and streaks dragged
+// along behind it; it breaks into pieces as it widens. 6 frames.
 export function ringFx(pal: string, r: number) {
   const R = bucket(r, [12, 20, 30, 44, 62, 90, 130]);
   const P = ramp(pal);
   return bake(`ring:${pal}:${R}`, 6, R * 2 + 6, (p, k, f, c) => {
-    const rad = R * (0.45 + k * 0.55), th = Math.max(1, Math.round((R > 40 ? 4 : 3) * (1 - k * 0.7)));
-    const n = Math.max(32, Math.round(rad * 7));
+    const rad = R * (0.45 + k * 0.55), full = (R > 40 ? 4.6 : 3.4) * (1 - k * 0.55), n = Math.max(32, Math.round(rad * 7)), rays = Math.max(7, Math.round(R / 4));
+    const swell = (a: number) => 0.52 + 0.3 * Math.sin(a * 3 + R) + 0.2 * Math.sin(a * 7 + R * 2) + 0.12 * Math.sin(a * 13 + 4);
+    if (R > 16) for (let i = 0; i < rays; i++) {
+      const a = ((i + hash2(i, R, 61) * 0.7) / rays) * Math.PI * 2, from = rad - full - 1.5, len = R * (0.08 + 0.2 * hash2(i, R, 67)) * (1 - k * 0.4);
+      for (let t = 0; t < len; t++) if (t < len * 0.6 || t % 2 < 1) p.set(c + Math.cos(a) * (from - t), c + Math.sin(a) * (from - t) * 0.72, t < len * 0.35 ? P[2] : P[3]);
+    }
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      if (f >= 3 && noise(a * 3, f, R) < 0.2 + (f - 3) * 0.17) continue;
-      for (let t = 0; t < th; t++) {
-        const rr = rad - t, col = t === 0 ? P[f < 2 ? 0 : 1] : t === 1 ? P[2] : P[3];
-        p.set(c + Math.cos(a) * rr, c + Math.sin(a) * rr * 0.72, col);
-      }
+      const a = (i / n) * Math.PI * 2, s = swell(a); if (s < k * 0.62 - 0.02) continue;
+      const th = Math.max(1, Math.round(full * (0.3 + s * 0.9) * (Math.sin(a) < 0 ? 0.75 : 1)));
+      for (let t = th - 1; t >= 0; t--) p.set(c + Math.cos(a) * (rad - t), c + Math.sin(a) * (rad - t) * 0.72, t === 0 ? P[f < 2 || s > 0.6 ? 0 : 1] : t === 1 ? P[2] : P[3]);
     }
   }, false);
 }
@@ -182,8 +184,13 @@ export function blastFx(pal: string, r: number) {
   const lobes = Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2 + hash2(i, R, 1) * 0.7, d: 0.3 + hash2(i, R, 2) * 0.35, s: 0.4 + hash2(i, R, 3) * 0.25 }));
   return bake(`blast:${pal}:${R}`, 12, R * 2 + 14, (p, k, f, c) => {
     if (f === 0) {
-      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.1, d = Math.hypot(dx, dy) / (R * 1.05 * burst(Math.atan2(dy, dx), R, 13)); if (d < 1) p.set(x, y, P[band(d * 3.2, x, y, 4)]); }
-      p.line(c - R, c, c + R, c, P[0], 2); p.line(c, c - R * 0.8, c, c + R * 0.8, P[0], 2);
+      // The bang: a hot ball with a ragged rim, and needles of light of every length thrown clear of it.
+      const N = 10 + Math.round(R / 5);
+      for (let i = 0; i < N; i++) {
+        const a = ((i + hash2(i, R, 71) * 0.8) / N) * Math.PI * 2, h = hash2(i, R, 73), l = R * (0.62 + 0.44 * h * h), w = 1 + hash2(i, R, 79) * (R > 30 ? 2.2 : 1.2), cos = Math.cos(a), sin = Math.sin(a);
+        for (let t = R * 0.3; t < l; t += 0.7) { const q = Math.max(0, w * (1 - t / l)); for (let o = -q; o <= q; o += 0.7) p.set(c + cos * t - sin * o, c + (sin * t + cos * o) * 0.92, P[t < l * 0.7 ? 0 : t < l * 0.88 ? 1 : 2]); }
+      }
+      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.08, d = Math.hypot(dx, dy) / (R * 0.66 * (0.86 + 0.28 * noise(x * 0.35, y * 0.35, R))); if (d < 1) p.set(x, y, P[band(Math.max(0, d * d * 4.2 - 0.6), x, y, 4)]); }
       return;
     }
     const grow = Math.min(1, 0.5 + k * 1.5), rise = Math.max(0, k - 0.45) * R * 0.6, cool = Math.max(0, (k - 0.38) / 0.62);

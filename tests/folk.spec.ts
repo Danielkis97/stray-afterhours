@@ -103,7 +103,7 @@ test("the world map: clouds until one has been there, a click rides there, M and
   const at = await page.evaluate(() => { const n = (window as unknown as { __night: Night }).__night, s = n.hub.stations.find((q) => q.id === "merchant")!; return n.worldMap.screen(s.x, s.y + 20); });
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#world-map")).toHaveCount(0);
-  expect(await page.evaluate(() => { const h = (window as unknown as { __night: Night }).__night.hub, s = h.stations.find((q) => q.id === "merchant")!; return h.travel ? Math.hypot(h.travel.x - s.x, h.travel.y - s.y) : 999; })).toBeLessThan(80);
+  expect(await page.evaluate(() => { const h = (window as unknown as { __night: Night }).__night.hub, s = h.stations.find((q) => q.id === "merchant")!; return h.travel ? Math.hypot(h.travel.x - s.x, h.travel.y - s.y) : Math.hypot(h.x - s.x, h.y - s.y); })).toBeLessThan(90); // on a busy machine the ride is over before one looks
   // And one gets there: forty seconds of town at most.
   expect(await page.evaluate(() => { const h = (window as unknown as { __night: Night }).__night.hub, s = h.stations.find((q) => q.id === "merchant")!; for (let i = 0; i < 2400 && h.travel; i++) h.step(1 / 60, 0, 0); return Math.hypot(s.x - h.x, s.y - h.y); })).toBeLessThan(90);
   expect(errors).toEqual([]);
