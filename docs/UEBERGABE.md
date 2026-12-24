@@ -32,7 +32,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
   lässt ein Foto zurück, Druckwellen schwellen an und brechen auseinander. Regel: keine Zackensterne, keine glatten Linien der Zeichenfläche (`c.stroke()`),
   kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
 - **Großer Auftritt** (`gfx/cutin.ts`): Ultimates, Evolutionen und erwachte Rivalen laufen auf einem gemalten Band ein, das Gesicht groß darin.
-- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw und Madame Nine. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw, Madame Nine und Dogcatcher. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Trophäen des Hafens**: sieben Stück in der Gruppe "Rope's End" (`data/achievements.ts`), dazu das sechzehnte Brett "One That Got Away" (zehn Arten im Fischbuch).
 - **Handy**: alle Seiten der Stadt passen hochkant und quer bis 720 x 320 (`setScale` in `ui/stage.ts`, Klasse `low`). Der Test "on a phone every service..." in `tests/town.spec.ts` prüft es; `SHOTS=<ordner>` legt Bilder ab.
 - **Glocke** (`gfx/bellart.ts`): gegossene Krone, Klöppel aus Eisen. Sie schwingt nur seitlich, sonst verschwinden Zeilen der Zahlen.
@@ -41,11 +41,12 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 ## Offen, in dieser Reihenfolge
 
-1. **Bosse in Blender**: Dogcatcher, Landlord, Mother Moth. Modelle fertig, Bilder fehlen. Rendern, `py art/figures/pack_boss.py <name>`, im Kampf ansehen.
+1. **Bosse in Blender**: Landlord und Mother Moth. Modelle fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`, hält bei einem Spiel an). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
+   Meldet der Packer "CUT OFF", ragt etwas aus dem Rahmen von 208 x 178: die Pose im Modell anpassen, nicht den Rahmen.
    Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
-2. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
-3. Kleinigkeiten: Hexenhütte neu rendern, abgeschnittene Pflanzen, hohe Ohren und Hörner oben am Porträt.
-4. Tests für Mitfahrer auf dem Brett und Namensschilder.
+2. **Bilder der Stadt mit mehr Rand** (Hexenhütte, Tannen, Portal und 110 andere): die Tabelle `ROOM` in `art/street/models.py` ist fertig. Rendern (`work/tools/street-guard.ps1 <datei mit namen>`), dann `py art/street/pack.py`, dann in der Stadt ansehen.
+3. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
+4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
 5. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
 
 ## Neue Regeln in einer Nacht: so geht es
