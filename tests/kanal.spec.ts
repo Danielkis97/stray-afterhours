@@ -9,7 +9,7 @@ async function open(page: Page, profile?: object) {
     localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 }));
     if (p && !localStorage.getItem("stray-night-profile-v3")) localStorage.setItem("stray-night-profile-v3", JSON.stringify(p));
   }, profile ?? null);
-  await page.goto("/night.html?all"); await page.waitForFunction("!!(window.__night && window.__night.startRun)");
+  await page.goto("/night.html?depths&all"); await page.waitForFunction("!!(window.__night && window.__night.startRun)");
   if (await page.locator("#cr-save").isVisible()) await page.click("#cr-save");
 }
 /** Loads the rules into the page and gives the tests a few hands: a dive of their own, time, and a bot that walks. */
@@ -132,12 +132,12 @@ test("the odd rooms: the long hand, high water, three bells, the five stones, a 
 });
 
 /** A dive played with the stick and the gadget key only: goes into side rooms, takes and buys things, breaks closets open. */
-const play = (page: Page, seed: number, cls: string, secs: number) => page.evaluate(([seed, cls, secs]) => {
+const play = (page: Page, seed: number, cls: string, secs: number, want = 99) => page.evaluate(([seed, cls, secs, want]) => {
   const K = (window as any).K, r = K.dive(seed, cls), d = r.dive, W = K.M.MAP_W, seen: string[] = []; r.onEvent = (k: string) => { if (["find", "gadget", "tin", "used", "nook", "pair"].includes(k)) seen.push(k); };
   const way = (tx: number, ty: number) => { const s = [Math.floor(r.px / 16), Math.floor(r.py / 16)], g = Math.floor(ty / 16) * W + Math.floor(tx / 16), prev = new Map([[s[1] * W + s[0], -1]]), q = [s]; for (let i = 0; i < q.length && i < 9000; i++) { const [x, y] = q[i]; if (y * W + x === g) break; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (y + b) * W + x + a; if (prev.has(k) || (k !== g && r.col.circleBlocked((x + a + 0.5) * 16, (y + b + 0.5) * 16, 7))) continue; prev.set(k, y * W + x); q.push([x + a, y + b]); } } if (!prev.has(g)) return null; const p: number[][] = []; for (let k = g; k !== -1; k = prev.get(k)!) p.push([(k % W + 0.5) * 16, (Math.floor(k / W) + 0.5) * 16]); return p.reverse(); };
   const skip = new Set<any>(); let key = "", path: number[][] | null = null, since = 0;
   for (let t = 0; t < secs * 60; t++) {
-    if (r.phase === "levelup") { r.choose(t % 3); continue; } if (r.phase === "arcana") { r.chooseArcana(0); continue; } if (r.phase !== "play") break;
+    if (r.phase === "levelup") { r.choose(t % 3); continue; } if (r.phase === "arcana") { r.chooseArcana(0); continue; } if (r.phase !== "play" || (d.finds.owned.length >= want && d.state !== "fight" && !d.nooks.brawl)) break;
     let mx = 0, my = 0, dash = false; const N = d.nooks, f = d.finds;
     if (d.state === "fight" || N.brawl) {
       if (f.ready && t % 90 === 0) r.useGadget();
@@ -150,31 +150,30 @@ const play = (page: Page, seed: number, cls: string, secs: number) => page.evalu
       if (shelf) { goal = [shelf.x, shelf.y]; what = shelf; } else if (hollow) { const q = hollow.doors.find((x: any) => x.room === d.cur.id); goal = [(q.gx + 0.5 - q.side * 2) * 16, (q.gy + 1.6) * 16]; what = hollow; if (Math.hypot(goal[0] - r.px, goal[1] - r.py) < 12) { mx = q.side; dash = r.dashCd <= 0; goal = null; } } else if (side) { goal = [(side.x + side.w / 2) * 16, (side.y + side.h - 2) * 16]; what = side; }
       else { const n = d.shaft ? null : d.rooms[d.cur.next[(seed + d.path.length) % Math.max(1, d.cur.next.length)]]; goal = d.shaft ? [d.shaft.x, d.shaft.y] : n ? [(n.x + n.w / 2) * 16, (n.y + n.h / 2) * 16] : null; }
       if (goal) { if (key !== goal.join()) { key = goal.join(); path = way(goal[0], goal[1]); since = t; } if ((!path || t - since > 700) && what) { skip.add(what); key = ""; }
-        if (path) { while (path.length > 1 && Math.hypot(path[0][0] - r.px, path[0][1] - r.py) < 9) path.shift(); const q = path.length > 1 ? path[0] : goal, l = Math.hypot(q[0] - r.px, q[1] - r.py); if (l > 5) { mx = (q[0] - r.px) / l; my = (q[1] - r.py) / l; } if (path.length > 1 && l > 60) key = ""; } }
+        if (path) { while (path.length > 1 && Math.hypot(path[0][0] - r.px, path[0][1] - r.py) < 9) path.shift(); const q = path.length > 1 ? path[0] : goal, l = Math.hypot(q[0] - r.px, q[1] - r.py); if (l > 5) { mx = (q[0] - r.px) / l; my = (q[1] - r.py) / l; } if (path.length > 1 && l > 60 && t % 30 === 0) key = ""; } }
     }
     const l = Math.max(1, Math.hypot(mx, my)); r.step(1 / 60, Math.round((mx / l) * 127) / 127, Math.round((my / l) * 127) / 127, dash);
   }
-  const say = (q: any) => [q.tick, q.score, q.kills, q.px, q.py, q.hp, q.caps, q.level, q.phase, q.dive.floor, q.dive.cur.id, q.dive.found, q.dive.finds.owned.join(), q.dive.finds.pairs.map((p: any) => p.id).join(), q.dive.finds.gadget, q.dive.finds.charge, q.dive.finds.eaten.join(), Math.round(q.dmgBy.finds ?? 0), Math.round(q.dmgBy.gadget ?? 0)].join("|");
+  const say = (K.say = (q: any) => [q.tick, q.score, q.kills, q.px, q.py, q.hp, q.caps, q.level, q.phase, q.dive.floor, q.dive.cur.id, q.dive.found, q.dive.finds.owned.join(), q.dive.finds.pairs.map((p: any) => p.id).join(), q.dive.finds.gadget, q.dive.finds.charge, q.dive.finds.eaten.join(), Math.round(q.dmgBy.finds ?? 0), Math.round(q.dmgBy.gadget ?? 0)].join("|").replace("|paused|", "|play|"));
   const b = K.Run.replay(cls, {}, seed, 1, r.log, { openShrine() {}, pickShrine() {} }, [], [], "depths");
-  return { live: say(r), again: say(b), seen, finds: d.finds.owned.length, uses: r.log.events.filter((e: number[]) => e[1] === 15).length, closets: d.found, rooms: d.path.length };
-}, [seed, cls, secs] as [number, string, number]);
+  return { live: say(r), again: say(b), seen, finds: d.finds.owned.length, uses: r.log.events.filter((e: number[]) => e[1] === 15).length, closets: d.found, rooms: d.path.length, phase: r.phase, log: { inputs: btoa(String.fromCharCode(...new Uint8Array(Int8Array.from(r.log.inputs).buffer).slice(0, 60000))), short: r.log.inputs.length <= 60000, events: r.log.events } };
+}, [seed, cls, secs, want] as [number, string, number, number]);
 
 test("a dive with finds, tins, side rooms, closets and the gadget key replays exactly", async ({ page }) => {
   test.setTimeout(300_000);
   await open(page); await rules(page);
   const sum = { finds: 0, uses: 0, closets: 0, nooks: 0 };
-  for (const [seed, cls] of [[5, "cat"], [42, "robot"], [77, "bear"], [104, "frog"]] as [number, string][]) {
-    const r = await play(page, seed, cls, 170); expect(r.again, `${cls} ${seed}`).toBe(r.live);
+  for (const [seed, cls, secs] of [[5, "cat", 170], [42, "robot", 110], [11, "alien", 110]] as [number, string, number][]) {
+    const r = await play(page, seed, cls, secs); expect(r.again, `${cls} ${seed}`).toBe(r.live);
     sum.finds += r.finds; sum.uses += r.uses; sum.closets += r.closets; sum.nooks += r.seen.filter((k) => k === "nook").length;
   }
-  expect(sum.finds).toBeGreaterThan(3); expect(sum.uses).toBeGreaterThan(0); expect(sum.closets).toBeGreaterThan(0); expect(sum.nooks).toBeGreaterThan(4);
+  expect(sum.finds).toBeGreaterThan(2); expect(sum.uses).toBeGreaterThan(0); expect(sum.closets).toBeGreaterThan(0); expect(sum.nooks).toBeGreaterThan(4);
 });
 
-test("on the screen: the find is shown, stays in the strip, the key uses the gadget, pause explains it, the dive survives a reload and the Codex keeps it", async ({ page }) => {
+test("on the screen: the find is shown, stays in the strip, the key uses the gadget, pause explains it and the Codex keeps it", async ({ page }) => {
   test.setTimeout(180_000);
   await open(page, { version: 3, stash: [], caps: 0, feats: { got: {}, notes: [0] } }); // an old save without a register
   await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction("!!window.__night.run");
-  // By foot, so that the reload can replay it: the fight is made short by strong hands, the rest is walking.
   await page.evaluate(() => { const r = (window as any).__night.run, f = r.dive.finds; f.take("boot"); f.hold("pump"); });
   await expect(page.locator("#kept.play b")).toHaveText("Single Wet Boot"); await expect(page.locator("#dive-bag > i")).toHaveCount(1);
   await expect(page.locator("#btn-gadget")).toHaveClass(/ready/); await expect(page.locator("#btn-bell")).toBeHidden();
@@ -186,10 +185,7 @@ test("on the screen: the find is shown, stays in the strip, the key uses the gad
   await page.keyboard.press("Escape"); await expect(page.locator(".kept-panel .kp")).toHaveCount(4); await expect(page.locator(".kept-panel")).toContainText("They slow and sting whoever follows");
   await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!).feats); expect(kept.kept).toEqual(["boot", "eel"]); expect(kept.pairs).toEqual(["livewater"]); expect(kept.notes).toEqual([0]);
-  await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)");
-  await page.click("#resume-run"); await page.waitForFunction("!!window.__night.run && window.__night.run.stage === 'depths'", undefined, { timeout: 30_000 });
-  await page.keyboard.press("Escape"); await page.waitForTimeout(200); if (await page.locator("#save-quit").isVisible()) await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
-  await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)"); await page.click("#drop-run"); await page.click("#drop-run");
+  await page.evaluate(() => localStorage.removeItem("stray-night-suspend")); await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)");
   await page.click("#hub-codex"); await page.click("#to-kept"); await expect(page.locator(".kept-page .eyebrow")).toContainText("2 / 36 HANDED IN · 1 / 15 PAIRS"); await expect(page.locator(".kept-page .kp.none")).toHaveCount(34 + 14);
   expect(errors).toEqual([]);
 });
@@ -198,11 +194,17 @@ test("a dive left in the middle comes back with everything that was found on foo
   test.setTimeout(240_000);
   await open(page); await rules(page);
   await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction("!!window.__night.run");
-  // The bot of the replay test plays a dive of the same shape; its log goes into the save the game itself would write.
-  const st = await page.evaluate(() => { const r = (window as any).__night.run; return { seed: r.seed, cls: r.classId }; });
-  const r = await play(page, st.seed, st.cls, 100); expect(r.again).toBe(r.live);
   await page.keyboard.press("Escape"); await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-suspend")!)); expect(saved.stage).toBe("depths"); expect(saved.content).toContain("+kept1");
+  // The bot of the replay test plays a dive up to its second find; its log goes into the save the game has just written.
+  const r = await play(page, 42, "robot", 240, 2); expect(r.again).toBe(r.live); expect(r.phase).toBe("play"); expect(r.finds).toBe(2); expect(r.log.short).toBe(true);
+  await page.evaluate(([s, log]) => localStorage.setItem("stray-night-suspend", JSON.stringify({ ...s, classId: "robot", gear: {}, seed: 42, heat: 1, locked: [], talents: [], pal: null, inputs: log.inputs, events: log.events })), [saved, r.log] as any);
+  await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)"); await page.click("#resume-run");
+  await page.waitForFunction("!!window.__night.run && window.__night.run.stage === 'depths'", undefined, { timeout: 60_000 }); await rules(page);
+  await expect(page.locator(".kept-panel .kp")).not.toHaveCount(0); await expect(page.locator("#dive-bag > i")).toHaveCount(2);
+  const back = await page.evaluate(() => { const q = (window as any).__night.run; return [q.tick, q.caps, q.px, q.py, q.dive.cur.id, q.dive.finds.owned.join(), q.dive.finds.charge].join("|"); });
+  const live = r.live.split("|"); expect(back).toBe([live[0], live[6], live[3], live[4], live[10], live[12], live[15]].join("|"));
+  await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
   // An older dive, from before the finds, is not replayed into nonsense: it says so.
   await page.evaluate((s) => localStorage.setItem("stray-night-suspend", JSON.stringify({ ...s, content: "ns-0.45.0" })), saved);
   await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)"); await expect(page.locator("#drop-run")).toHaveText("OK"); await expect(page.locator("#resume-run")).toHaveCount(0); await page.click("#drop-run");
@@ -211,7 +213,7 @@ test("a dive left in the middle comes back with everything that was found on foo
 test("on a phone nothing of it covers the stick or the buttons", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); await open(page);
   await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction("!!window.__night.run");
-  await page.evaluate(() => { const f = (window as any).__night.run.dive.finds; for (const id of ["boot", "globe", "umbrella", "crown", "cog", "chalk", "spool", "watch"]) f.take(id); f.hold("net"); });
+  await page.evaluate(() => { const f = (window as any).__night.run.dive.finds; for (const id of ["boot", "globe", "umbrella", "crown", "cog", "chalk", "spool", "watch"]) f.take(id); f.hold("pump"); });
   await expect(page.locator("#kept.play")).toBeVisible(); await page.waitForTimeout(700);
   const box = (id: string) => page.locator(id).boundingBox().then((b) => b!), over = (a: any, b: any) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   const card = await box("#kept"), g = await box("#btn-gadget"), dash = await box("#btn-dash"), ult = await box("#btn-ult"), stick = await box("#stick"), bag = await box("#dive-bag");

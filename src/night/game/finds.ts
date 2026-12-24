@@ -508,7 +508,7 @@ export class Finds {
       const at = d.farSide(); if (!at) return this.no("NO OTHER SIDE HERE");
       const x = run.px, y = run.py; own(() => { run.explodeFx(x, y - 8, 44, null); run.eachEnemyNear(x, y, 90, (e) => { if (Math.hypot(e.x - x, e.y - y) < 66 + e.r) run.dealDamage(e, 30 * S * (e.def.boss ? 0.5 : 1), null, { noCrit: true, stun: 1.2, knock: 200, kx: Math.sign(e.x - x) || 1, ky: 0 }); }); });
       run.px = at.x; run.py = at.y; run.dashT = 0; run.iframes = Math.max(run.iframes, 0.9); run.sound?.play("slam"); run.shake = Math.max(run.shake, 0.4);
-      run.particles.push({ x: at.x, y: at.y - 10, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#c89a5a", size: 80, kind: "ring" }); this.trail = []; this.gate = [{ x, y, t: 0.8 }, { x: at.x, y: at.y, t: 0.55 }];
+      run.particles.push({ x: at.x, y: at.y - 10, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#c89a5a", size: 80, kind: "ring" }); this.trail = []; this.gate = [{ x, y, t: 1.3 }, { x: at.x, y: at.y, t: 1.05 }];
     } else if (id === "crab") {
       if (!fight) return this.no("NOBODY TO CHASE IT");
       this.crab = { x: run.px + run.face * 16, y: run.py + 4, t: 5, a: run.face > 0 ? 0 : Math.PI }; run.sound?.play("rattle");
