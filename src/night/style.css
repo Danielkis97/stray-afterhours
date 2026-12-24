@@ -1088,3 +1088,6 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 @media (max-height: 480px) { .hub-read { bottom: 96px; } .hub-prompt { bottom: 40px; } .pp-book { max-height: 58vh; overflow: auto; } .pp-tabs { display: none; } }
 /* A tip on a low screen: small enough that the fight stays in view. */
 @media (max-height: 500px) { .coach { bottom: 96px; max-width: min(460px, 70vw); padding: 5px 11px; gap: 8px; font-size: 11px; line-height: 1.35; } }
+
+/* uhrwerk: the clockwork of the Tower stands taller than the street, so its shelf in the bestiary is higher */
+.foe-grid.works .foe-pic { height: 122px; } .foe-grid.works .foe-pic img { max-height: none; }

@@ -179,12 +179,13 @@ export class Tower {
     const n = Math.round(late * (this.goal === "swarm" ? Math.max(1, 1.7 - q * 0.15) : this.goal === "twins" ? 0.3 : this.floor ? 0.5 : 0.35)), pushes = this.goal === "swarm" ? 3 : 4;
     // The clock's own people among them, more of them the higher it goes; whoever is new comes first.
     const kin = kinOn(this.floor, this.goal === "swarm"), share = kinShare(this.floor), count = new Map<EnemyKind, number>(), fresh = kin.filter((k) => !this.met.has(k.kind)).pop()?.kind ?? debut(this.floor);
+    const chain = this.goal === "relay" || this.goal === "flame"; // where one of you waits for the other, one hound is plenty
     for (let k = 0, left = n; k < pushes; k++) {
       let m = k === pushes - 1 ? left : Math.round(n / pushes); left -= m;
       // A swarm has to be over in one stroke: nobody in it plays dead, hides behind a shield or takes all night.
       const swarm = this.goal === "swarm", pool = swarm ? this.pool().filter(([k]) => ENEMIES[k].hp <= 50 && k !== "possum") : this.pool();
       while (m > 0) {
-        const own = kin.filter((o) => (count.get(o.kind) ?? 0) < o.most), one = own.length ? (k === 0 && !count.get(fresh!) && own.find((o) => o.kind === fresh)) || (rng.chance(share) ? rng.weighted(own.map((o) => [o, o.weight] as [typeof o, number])) : null) : null;
+        const own = kin.filter((o) => (count.get(o.kind) ?? 0) < (chain && o.kind === "yesterhound" ? 1 : o.most)), one = own.length ? (k === 0 && !count.get(fresh!) && own.find((o) => o.kind === fresh)) || (rng.chance(share) ? rng.weighted(own.map((o) => [o, o.weight] as [typeof o, number])) : null) : null;
         if (one) {
           const at = this.spot(120); m -= one.pack * one.cost; count.set(one.kind, (count.get(one.kind) ?? 0) + one.pack);
           for (let i = 0; i < one.pack; i++) { const x = at.x + (i - (one.pack - 1) / 2) * 15, ok = !run.col.circleBlocked(x, at.y, 6); this.roster.push({ kind: one.kind, x: ok ? x : at.x, y: at.y, at: k * (swarm ? 2.2 : 2.8), elite: !swarm && rng.chance(S), shield: null, hp: 1, paid: false, out: false }); }

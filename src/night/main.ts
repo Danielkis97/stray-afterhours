@@ -1886,12 +1886,12 @@ function openBestiary() {
     const n = kills[e.kind] ?? 0, seen = n > 0 || (e.boss && profile.bosses.includes(e.kind));
     const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.kind === "winder" ? "Waits on the twelfth floor of The Tower" : TOWER_ONLY.includes(e.kind) ? "Lives in The Tower" : e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : DWELLERS.includes(e.kind) ? `Lives in ${NOTE_PLACES[DWELLERS.indexOf(e.kind)]}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
     const img = foeImg(e.kind);
-    return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
+    return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure || e.kind === "regulator" ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
       <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
       <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}</div>`;
   };
   overlay(`<div class="bestiary" style="max-width:900px"><div class="eyebrow">BESTIARY · ${met} / ${all.length} MET</div><h2>Know the night.</h2>
-    ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : ""}">${list.map(card).join("")}</div>`).join("")}
+    ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : g === "Clockwork" ? " works" : ""}">${list.map(card).join("")}</div>`).join("")}
     <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-codex").onclick = () => openCodex();
