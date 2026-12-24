@@ -71,7 +71,8 @@ function dress(map: CityMap): Piece[] {
       const w = WIDE[name] ?? 2, tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
       for (let i = -1; i <= 1; i++) if (!dry(tx + i, ty)) return false;
       return !dive.gates.some((g) => Math.abs((g.x + 2) * TILE - x) < (3 + w) * TILE && Math.abs(g.y * TILE - y) < 5.5 * TILE) && !r.valves.some((q) => Math.hypot(q.x - x, q.y - y) < (w + 1) * TILE)
-        && !dive.secrets.some((s) => Math.abs((s.gx + 0.5) * TILE - x) < 4 * TILE && Math.abs((s.gy + 1.5) * TILE - y) < 4 * TILE) && !map.props.some((p) => Math.abs(p.x - x) < (w / 2 + 0.6) * TILE && Math.abs(p.y - y) < 2.3 * TILE)
+        && !dive.secrets.some((s) => Math.abs((s.gx + 0.5) * TILE - x) < 4 * TILE && Math.abs((s.gy + 1.5) * TILE - y) < 4 * TILE)
+        && !(dive.nooks ?? []).some((n) => n.doors.some((d) => Math.abs((d.gx + 0.5) * TILE - x) < (3 + w) * TILE && y > (d.gy - 0.6) * TILE && y < (d.gy + 5) * TILE)) && !map.props.some((p) => Math.abs(p.x - x) < (w / 2 + 0.6) * TILE && Math.abs(p.y - y) < 2.3 * TILE)
         && !(r.fires ?? []).some((q) => Math.hypot(q.x - x, q.y - y) < (w + 2) * TILE) && !here.some((p) => Math.abs(p.x - x) < ((WIDE[p.name] ?? 2) + w) * TILE * 0.55 && Math.abs(p.y - y) < 2 * TILE);
     };
     for (const [name, vs, back, edge] of theme(r, dive.floor, rng)) {

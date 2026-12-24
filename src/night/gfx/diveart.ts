@@ -14,6 +14,7 @@ import { TILE } from "../world/map";
 import { CAR_RUN, CAR_TIME, KETTLE_R, TOWEL } from "../game/ai";
 import type { Run } from "../game/run";
 import { pen } from "./surface";
+import { nookGlow, nookGround, nookLights, nookObjects } from "./nookart";
 
 export const ramp = (c: string, dark = "#0c0a1c", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -120,7 +121,7 @@ const TIDES = [
   tide("#4a3a2a", "#8a6a4a", "#ffd88a", "#ffb02a", "#ffe08a", "#fff6d8", "#ffd88a", "#ffd07a"),
 ];
 const abgr = (h: string, a: number) => ((a << 24) | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16)) >>> 0;
-const waterTile = (f: number, q: number) => pic(`w${q}-${f}`, 32, 32, (p) => {
+export const waterTile = (f: number, q: number) => pic(`w${q}-${f}`, 32, 32, (p) => {
   const T0 = TIDES[q]; p.rect(0, 0, 32, 32, `${T0.body}d8`);
   for (let k = 0; k < 9; k++) { const y = (k * 11 + 3) % 32, x = (k * 17 + f * 4) % 32, w = 5 + (k * 5) % 9; for (let i = 0; i < w; i++) p.data[y * 32 + ((x + i) % 32)] = i < 2 || i > w - 3 ? abgr(T0.streak, 0xd8) : abgr(T0.glint, 0xf0); }
   for (let k = 0; k < 5; k++) { const y = (k * 13 + 8) % 32, x = (k * 23 + f * 8) % 32; for (let i = 0; i < 4; i++) p.data[y * 32 + ((x + i) % 32)] = 0xffffffe8; }
@@ -143,7 +144,7 @@ export function waterWall(c: Ctx, X: Num, Y: Num, s: Surge, t: number, floor: nu
     chev(0.5 + k * 0.5); c.globalAlpha = 1;
     return;
   }
-  if (floor === 4) { slipstream(c, x, y, s, t); return; }
+  if (floor === 4 || s.mine) { slipstream(c, x, y, s, t); return; }
   const len = s.dx ? s.w : s.h, f = Math.min(1, s.t / 0.55) * len, end = Math.max(0, (s.t - (SURGE_FLOW - 0.45)) / 0.45) * len, d = s.dx || s.dy;
   const a0 = d > 0 ? end : len - f, a1 = d > 0 ? f : len - end;
   if (a1 - a0 < 2) return;
@@ -250,7 +251,8 @@ function steam(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, t: number) {
 
 /** Flat things: water, the shaft, the rings of the stall and the valves. */
 export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number) {
-  if (dive.surge) waterWall(c, X, Y, dive.surge, t, dive.floor % 5);
+  nookGround(c, X, Y, dive, run, t, (x, y, m) => X(x) > -m && X(x) < c.canvas.width + m && Y(y) > -m && Y(y) < c.canvas.height + m);
+  if (dive.surge) waterWall(c, X, Y, dive.surge, t, dive.surge.mine ? 4 : dive.floor % 5);
   if (dive.toys.length) toyGround(c, X, Y, dive, t);
   // Cracked wall in front of a walled-off cell: loose bricks, a zigzag of cracks with light behind it, falling dust.
   for (const s of dive.secrets) {
@@ -363,7 +365,8 @@ export function stalls(list: List, c: Ctx, X: Num, Y: Num, offers: Offer[], t: n
 export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
   if (dive.toys.length) steam(list, c, X, Y, dive, t);
   dwellers(list, c, X, Y, run, t, on);
-  if (dive.surge && dive.floor % 5 === 4) train(list, c, X, Y, dive.surge);
+  nookObjects(list, c, X, Y, dive, run, t, on);
+  if (dive.surge && (dive.surge.mine || dive.floor % 5 === 4)) train(list, c, X, Y, dive.surge);
   for (const g of dive.gates) {
     const x = gx(g), y = (g.y + 1) * TILE;
     if (!on(x, y, 80)) continue;
@@ -387,6 +390,19 @@ export function diveObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run:
   });
   stalls(list, c, X, Y, dive.offers, t, on);
 }
+Object.assign(ICON, {
+  clock: ["#ffc86a", (p) => { p.disc(7, 7, 7, "#8a5a24"); p.disc(7, 7, 6, "#ffd88a"); p.disc(7, 7, 5, "#2a1a24"); p.vline(7, 3, 5, "#fff4c8"); p.hline(7, 7, 3, "#fff4c8"); p.set(7, 1, "#5a3010"); p.set(12, 7, "#5a3010"); p.set(1, 7, "#5a3010"); }],
+  tide: ["#4ab8e8", (p) => { p.rect(4, 2, 6, 4, "#a8a4b8"); p.rect(4, 5, 6, 2, "#56526a"); for (const y of [7, 10, 13]) for (let x = 0; x < 14; x++) p.set(x, y - ((x >> 1) & 1), y === 7 ? "#d8f8ff" : "#4ab8e8"); p.rect(0, 8, 14, 2, "#2a7ab8"); p.rect(0, 11, 14, 1, "#2a7ab8"); }],
+  bells: ["#ffc04a", (p) => { p.rect(6, 0, 2, 2, "#8a5a24"); p.poly([[5, 2], [9, 2], [11, 8], [13, 11], [1, 11], [3, 8]], "#e8a83a"); p.poly([[5, 2], [7, 2], [6, 10], [2, 10], [4, 7]], "#ffe8a0"); p.hline(1, 11, 12, "#8a5a24"); p.rect(6, 12, 3, 2, "#5a3818"); }],
+  steps: ["#8af4ff", (p) => { p.ellipse(7, 7, 7, 5, "#143a56"); for (const [x, y] of [[4, 9], [9, 4]]) { p.rect(x - 1, y - 2, 3, 4, "#c8f8ff"); p.rect(x - 1, y - 4, 1, 1, "#c8f8ff"); p.rect(x + 1, y - 4, 1, 1, "#c8f8ff"); } }],
+  lodger: ["#ff9a4a", (p) => { p.rect(2, 1, 10, 13, "#6a3a24"); p.rect(3, 2, 8, 12, "#a8643a"); p.rect(4, 3, 6, 4, "#5a2c1a"); p.set(6, 5, "#ffe05a"); p.set(8, 5, "#ffe05a"); p.rect(4, 9, 6, 4, "#8a4c2a"); p.set(10, 8, "#ffd25c"); }],
+  nfind: ["#8ad8ff", (p) => { p.rect(2, 6, 10, 7, "#8a6040"); p.hline(2, 6, 10, "#c89a62"); p.rect(1, 4, 12, 2, "#b07a4a"); p.rect(5, 0, 4, 1, "#8ad8ff"); p.rect(8, 1, 2, 2, "#8ad8ff"); p.rect(6, 3, 2, 1, "#8ad8ff"); p.rect(6, 8, 3, 3, "#ffd25c"); }],
+  nshop: ["#ffd25c", (p) => { p.rect(1, 6, 12, 8, "#8a6040"); for (let i = 0; i < 6; i++) p.rect(1 + i * 2, 1, 2, 5, i & 1 ? "#f0ece0" : "#e8505a"); p.hline(1, 6, 12, "#5a2a2a"); p.rect(5, 8, 4, 4, "#ffd25c"); p.rect(6, 9, 2, 2, "#a86a1c"); }],
+  nhollow: ["#5ab8c8", (p) => { p.rect(0, 1, 14, 12, "#5a4a52"); p.hline(0, 5, 14, "#2a2028"); p.hline(0, 9, 14, "#2a2028"); p.rect(4, 3, 6, 10, "#0a1a24"); p.rect(6, 7, 2, 3, "#8ae0f0"); p.set(6, 6, "#8ae0f0"); }],
+  nlockers: ["#b8c0d8", (p) => { p.disc(4, 4, 4, "#ffd25c"); p.disc(4, 4, 1, "#2a2030"); p.rect(7, 6, 2, 2, "#ffd25c"); p.rect(8, 7, 2, 2, "#ffd25c"); p.rect(10, 9, 2, 2, "#ffd25c"); p.rect(12, 11, 2, 2, "#ffd25c"); p.rect(9, 11, 2, 2, "#c8882a"); p.rect(11, 13, 2, 1, "#c8882a"); p.set(2, 2, "#fff8d0"); }],
+  ntoll: ["#ff8a6a", (p) => { p.rect(5, 2, 4, 12, "#b84a3a"); p.vline(5, 2, 12, "#ff9a7a"); for (const [x, y] of [[13, 5], [0, 7], [12, 11]]) p.line(7, 8, x, y, "#d8dce8"); p.disc(7, 8, 1, "#ffd25c"); p.rect(4, 0, 6, 2, "#d8a84a"); }],
+  npump: ["#7af0c8", (p) => { p.rect(5, 3, 4, 10, "#3f8a78"); p.vline(5, 3, 10, "#a8f0d8"); p.line(7, 2, 13, 0, "#d8a84a"); p.rect(2, 5, 4, 2, "#3f8a78"); p.rect(1, 6, 2, 3, "#3f8a78"); p.set(1, 11, "#8ae0ff"); p.set(2, 13, "#8ae0ff"); p.rect(3, 13, 8, 1, "#d8a84a"); }],
+} satisfies typeof ICON);
 ICON.reroll = ["#8ad8ff", (p) => { p.rect(1, 1, 12, 12, "#e8f0ff"); p.rect(2, 12, 11, 1, "#8a98b8"); p.rect(12, 2, 1, 11, "#8a98b8"); for (const [x, y] of [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]]) p.rect(x, y, 2, 2, "#2a3a6a"); }];
 
 /** The lift in place of the city's van. */
@@ -419,6 +435,7 @@ export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
     if (Math.hypot(run.px - x, run.py - (g.y + 1) * TILE) < 110) { label(r.kind === "boss" ? "THE BOSS" : r.kind === "vault" || r.kind === "altar" ? ROOM_NAME[r.kind] : REWARD_NAME[r.reward].toUpperCase(), x, y + 15, main); if (d && rew) label(ROOM_NAME[r.kind], x, y + 24, ICON[d][0]); }
   }
   prices(c, X, Y, dive.offers, run, on);
+  nookGlow(c, X, Y, dive, run, t, on);
   if (run.exfil && on(run.exfil.x, run.exfil.y, 60)) label("LIFT UP: KEEP EVERYTHING", run.exfil.x, run.exfil.y - 96, "#5af0a0");
   for (const s of dive.stones) if (on(s.x, s.y, 80)) {
     const near = Math.hypot(run.px - s.x, run.py - s.y) < 40, y = s.y + 22, x = X(s.x), k = s.hold / PACT_HOLD;
@@ -437,6 +454,7 @@ export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
 }
 
 export function diveLights(lights: L[], dive: Dive, run: Run, t: number) {
+  nookLights(lights, dive, run, t);
   for (const g of dive.gates) if (g.exit && g.from === dive.cur.id && g.open) { const r = dive.rooms[g.to]; lights.push({ x: gx(g), y: g.y * TILE - 20, r: 92, color: r.kind === "boss" ? "#ff3a5a" : REW_COL[r.reward], a: 0.85 }); }
   const camp = dive.rooms[0]; lights.push({ x: (camp.x + camp.w / 2) * TILE - 44, y: (camp.y + camp.h * 0.5) * TILE - 4, r: 150 + Math.sin(t * 11) * 7 + Math.sin(t * 17) * 5, color: "#ff9a4a", a: 1 });
   for (const o of dive.offers) if (!o.sold) lights.push({ x: o.x, y: o.y - 26, r: 50, color: "#ffd89a", a: 0.7 });

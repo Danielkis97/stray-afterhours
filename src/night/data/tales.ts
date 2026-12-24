@@ -23,4 +23,6 @@ export const FLOOR_TRICKS: Record<string, string> = {
   train: "The rails are marked before the last train comes. Get off them, or dash right through it.",
   vent: "A vent glows and hisses for a second before it blows. Be gone by then, and leave somebody else on the plate.",
   plug: "The pull is strongest in the middle. Walk out early, or dash: no whirl holds a dash.",
+  hand: "The long hand waits, then takes the next hour in one go. Stand behind it, or dash through.",
+  tide: "High water leaves five stones dry, and arrows show them before it comes. No stone near? Dash, and dash again.",
 };
