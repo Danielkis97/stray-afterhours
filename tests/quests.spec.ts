@@ -68,7 +68,7 @@ test("all nine stories can be played from the first word to the last, both ways,
     for (const way of [0, 1]) {
       fresh(); const before = p.caps, a0 = checkAchievements(p).length; for (const q of D.QUESTS) { const c = q.steps.flatMap((s) => s.kind === "talk" ? s.talk.choice ?? [] : []); if (c.length) answers[q.id] = c[Math.min(way, c.length - 1)].id; }
       for (const q of D.QUESTS) { const free = Q.walls.size, e = story(q.id); if (e) bad.push((answers[q.id] ?? "") + " " + e); else { (ends[q.id] ??= []).push(B.pickOf(p, q.id) ?? "-"); if (!notes.some((n) => n.kind === "done" && n.title === q.title && n.text)) bad.push(q.id + " ends in silence"); } }
-      caps = p.caps - before; walls = Q.walls.size; feats = checkAchievements(p).length; decks = claimDecks(p); seen = p.world.seen.filter((s) => s.startsWith("q:")); steps(20); Q.refresh();
+      caps = p.caps - before; walls = Q.walls.size; feats = checkAchievements(p).length; claimDecks(p); decks = p.world.boards ?? []; seen = p.world.seen.filter((s) => s.startsWith("q:")); steps(20); Q.refresh();
     }
     return { bad, ends, caps, walls, feats, decks, seen };`);
   expect(out.bad).toEqual([]); expect(Object.keys(out.ends).length).toBe(9); expect(Object.values(out.ends).filter((e) => e[0] !== e[1]).length).toBeGreaterThanOrEqual(5);

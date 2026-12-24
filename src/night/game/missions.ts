@@ -27,7 +27,9 @@ export type Mission = {
 };
 export type NightThing = { bit: number; x: number; y: number; t: number };
 export const NET_R = 50, PLATE_AT: [number, number][] = [[-52, 8], [-19, 44], [19, 44], [52, 8]], BOOM_R = 84;
-const BOSS_EVERY = 5, WAVE = 60, ROOM = 112;
+const BOSS_EVERY = 5, WAVE = 60;
+/** Seconds a job may take at the most. Nobody asks when a Tollkeeper would be there before it is done. */
+const NEED: Record<MissionKind, number> = { parcel: 66, walk: 72, net: 52, wire: 50, liar: 42, thief: 34, shutter: 32, bet: 27 };
 const near = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
 export class Missions {
@@ -72,7 +74,7 @@ export class Missions {
 
   // ---------------------------------------------------------------- somebody stands there
   private offer(run: Run): boolean {
-    if (!this.bag.length) this.bag = this.rng.shuffle(MISSION_KINDS.slice()); const kind = this.solo ?? this.bag[this.bag.length - 1];
+    if (!this.bag.length) this.bag = this.rng.shuffle(MISSION_KINDS.slice()); const kind = this.solo ?? this.bag[this.bag.length - 1]; if (this.room(run) < NEED[kind] + 22) { if (!this.solo) this.rng.shuffle(this.bag); return false; }
     const at = kind === "shutter" ? this.door(run, 7, 16, 2) : this.spot(run, 110, 210, kind === "net" || kind === "wire" ? 62 : kind === "liar" ? 48 : 20); if (!at) { if (!this.solo) this.rng.shuffle(this.bag); return false; }
     let to = { x: at.x, y: at.y }; if (kind === "parcel" || kind === "walk") { const d = kind === "walk" ? this.door(run, 18, 34) : this.door(run, 22, 42); if (!d) return false; to = d; }
     if (!this.solo) this.bag.pop();
@@ -108,7 +110,7 @@ export class Missions {
     m.state = "on"; m.t = 0; this.hp = run.hp; this.say(MISSION[m.kind].yes, "giver"); run.sound?.play("found"); run.onEvent("job", m.kind, "on"); const time = (s: number) => { m.left = m.full = s; };
     if (m.kind === "parcel") { time(this.clock(run, m)); if (m.ticking) m.next = m.full * 0.55; }
     if (m.kind === "walk") { time(70); m.walk = this.body(m.x, m.y); m.walk.hurt = 1.5; m.next = 4; }
-    if (m.kind === "thief") { time(32); const a = Math.atan2(m.y - run.py, m.x - run.px); m.walk = this.body(m.x + Math.cos(a) * 42, m.y + Math.sin(a) * 30); m.next = 1.6; if (run.col.circleBlocked(m.walk.x, m.walk.y, 6)) { m.walk.x = m.x; m.walk.y = m.y; } }
+    if (m.kind === "thief") { time(32); const a = Math.atan2(m.y - run.py, m.x - run.px); m.walk = this.body(m.x, m.y); m.next = 2.4; for (const d of [130, 100, 70, 45]) { const x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d * 0.8; if (this.free(run, x, y, 6) && run.flow.at(x, y) < 24) { m.walk.x = x; m.walk.y = y; break; } } /* he has a head start */ }
     if (m.kind === "shutter") { time(30); m.next = 0.6; }
     if (m.kind === "liar") { time(40); m.next = 2.4; }
     if (m.kind === "wire") { time(48); m.order = this.rng.shuffle([0, 1, 2, 3]); m.plates = PLATE_AT.map(([x, y]) => ({ x: m.x + x, y: m.y + y, lit: 0, on: false })); m.show = -1.2; }
@@ -130,15 +132,15 @@ export class Missions {
     if (!this.on) return;
     for (const q of this.items) { q.t += dt; if (near(q.x, q.y, run.px, run.py) < 24) { this.found |= 1 << q.bit; const it = NIGHT_ITEMS.find((n) => n.bit === q.bit)!; this.items = this.items.filter((o) => o !== q); run.burst(q.x, q.y - 10, "#ffe9a0", 18, 90); run.sound?.play("star"); run.onEvent("questitem", it.name, it); break; } }
     const m = this.cur; if (m) this.play(run, m, dt); this.hp = run.hp;
-    if (!this.cur && run.time >= this.nextT) { this.nextT = run.time + 2; if (this.calm(run) && run.wave >= 1 && this.room(run) > ROOM && run.waveT > 4) this.offer(run); }
+    if (!this.cur && run.time >= this.nextT) { this.nextT = run.time + 2; if (this.calm(run) && run.wave >= 1 && this.room(run) > 50 && run.waveT > 4) this.offer(run); }
   }
   private play(run: Run, m: Mission, dt: number) {
     m.t += dt; if (m.say) { m.say.t += dt; if (m.say.t > (m.state === "offer" ? 7 : 4.4)) m.say = null; }
     if (m.state === "offer") {
       if (!m.say && m.t % 9 < dt && near(run.px, run.py, m.x, m.y) < 150) this.say(MISSION[m.kind].ask, "giver");
-      if (!this.calm(run) || m.t > m.left && near(run.px, run.py, m.x, m.y) > 90 || m.t > m.left + 12 || near(run.px, run.py, m.x, m.y) > 620) { this.cur = null; this.nextT = run.time + 38 + this.rng.range(0, 14); } return;
+      if (!this.calm(run) || this.room(run) < NEED[m.kind] || m.t > m.left && near(run.px, run.py, m.x, m.y) > 90 || m.t > m.left + 12 || near(run.px, run.py, m.x, m.y) > 620) { this.cur = null; this.nextT = run.time + 26 + this.rng.range(0, 12); } return;
     }
-    if (m.state !== "on") { if (m.walk) this.walker(run, m, dt, true); if (m.t > 4.6) { this.cur = null; this.nextT = run.time + 62 + this.rng.range(0, 26); } return; }
+    if (m.state !== "on") { if (m.walk) this.walker(run, m, dt, true); if (m.t > 4.6) { this.cur = null; this.nextT = run.time + 34 + this.rng.range(0, 16); } return; }
     if (run.arena || run.bossIntro > 0 || run.boss) { m.state = "off"; m.t = 0; this.say(MISSION[m.kind].off, m.kind === "walk" ? "walk" : "giver"); run.onEvent("job", m.kind, "off"); return; }
     if (run.rivals.foe) return; // two of them want to fight it out: everybody else holds their breath
     m.left -= dt; if (m.kind !== "parcel") m.next -= dt; /* there it is the moment when the parcel begins to tick */ const hit = run.hp < this.hp - 0.5, late = m.left <= 0;
@@ -176,14 +178,14 @@ export class Missions {
     const w = m.walk!; w.hurt = Math.max(0, w.hurt - dt); if (m.kind !== "walk" || over) { w.moving = false; return; }
     const d = near(w.x, w.y, run.px, run.py), goal = near(w.x, w.y, m.tx, m.ty + 10), ox = w.x, oy = w.y; let vx = 0, vy = 0;
     if (goal < 60) { vx = (m.tx - w.x) / goal; vy = (m.ty + 10 - w.y) / goal; } else if (d > 26 && d < 260) { const f = run.col.clearLine(w.x, w.y, run.px, run.py) ? null : run.flow.dir(w.x, w.y); vx = f ? f.x : (run.px - w.x) / d; vy = f ? f.y : (run.py - w.y) / d; }
-    const v = d > 60 ? 76 : 60; if (vx || vy) run.col.move(w, vx * v * dt, vy * v * dt, 5); w.moving = near(ox, oy, w.x, w.y) > 0.2 * dt * v; if (Math.abs(w.x - ox) > 0.05) w.face = w.x > ox ? 1 : -1; w.vx = vx; w.vy = vy;
+    const v = d > 34 ? run.stats.speed * 0.9 : 60; if (vx || vy) run.col.move(w, vx * v * dt, vy * v * dt, 5); w.moving = near(ox, oy, w.x, w.y) > 0.2 * dt * v; if (Math.abs(w.x - ox) > 0.05) w.face = w.x > ox ? 1 : -1; w.vx = vx; w.vy = vy;
     if (d > 200 && !m.say) this.say("Not so fast. I have got short legs.", "walk");
-    if (w.hurt <= 0) { let e: Enemy | null = null; run.eachEnemyNear(w.x, w.y, 22, (q) => { if (!e && !q.def.structure && q.spawn <= 0 && q.stun <= 0 && near(q.x, q.y, w.x, w.y) < q.r + 7) e = q; }); if (e) { w.hurt = 3.4; m.hearts--; run.eachEnemyNear(w.x, w.y, 34, (q) => { if (!q.def.boss && !q.def.structure) q.stun = Math.max(q.stun, 0.9); }); /* he shouts, and they flinch */ run.burst(w.x, w.y - 16, "#ff6a7a", 10, 80); run.sound?.play("hurt"); if (m.hearts <= 0) this.end(run, false); else this.say(m.hearts === 2 ? "OW. That one started it." : "I would like to be at home NOW.", "walk"); } }
+    if (w.hurt <= 0) { /* right next to one the crowd does not see him; only those who came for him do */ const held = d < 46; let e: Enemy | null = null; run.eachEnemyNear(w.x, w.y, 22, (q) => { if (!e && (!held || m.foes.has(q)) && !q.def.structure && q.spawn <= 0 && q.stun <= 0 && near(q.x, q.y, w.x, w.y) < q.r + 7) e = q; }); if (e) { w.hurt = 3.4; m.hearts--; run.eachEnemyNear(w.x, w.y, 34, (q) => { if (!q.def.boss && !q.def.structure) q.stun = Math.max(q.stun, 0.9); }); /* he shouts, and they flinch */ run.burst(w.x, w.y - 16, "#ff6a7a", 10, 80); run.sound?.play("hurt"); if (m.hearts <= 0) this.end(run, false); else this.say(m.hearts === 2 ? "OW. That one started it." : "I would like to be at home NOW.", "walk"); } }
   }
   /** The one with the case runs to wherever the player is not, and stumbles. */
   private thief(run: Run, m: Mission, dt: number) {
     const w = m.walk!; if (w.trip > 0) { w.trip -= dt; w.moving = false; return; }
-    if (m.next <= 0) { m.next = 2.3 + this.rng.range(0, 1.1); w.trip = 0.85; run.burst(w.x, w.y - 2, "#c8b8a0", 6, 50, "smoke"); if (this.rng.chance(0.4)) this.say(this.rng.pick(["My shoe!", "Whose bin is THIS?", "I am NOT stumbling. I am dancing.", "It smells so GOOD."]), "walk"); return; }
+    if (m.next <= 0) { m.next = 3 + this.rng.range(0, 1.4); w.trip = 0.6; run.burst(w.x, w.y - 2, "#c8b8a0", 6, 50, "smoke"); if (this.rng.chance(0.4)) this.say(this.rng.pick(["My shoe!", "Whose bin is THIS?", "I am NOT stumbling. I am dancing.", "It smells so GOOD."]), "walk"); return; }
     const tx = Math.floor(w.x / TILE), ty = Math.floor(w.y / TILE), l = Math.hypot(w.vx, w.vy) || 1; let best = -1e9, bx = 0, by = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const x = (tx + i + 0.5) * TILE, y = (ty + j + 0.5) * TILE, f = run.flow.at(x, y); if (f > 60000 || run.col.circleBlocked(x, y, 6) || i && j && (run.col.circleBlocked((tx + i + 0.5) * TILE, w.y, 5) || run.col.circleBlocked(w.x, (ty + j + 0.5) * TILE, 5))) continue; const s = f * 1.6 + ((i * w.vx + j * w.vy) / l / Math.hypot(i, j)) * 1.4 + near(x, y, run.px, run.py) * 0.02; if (s > best) { best = s; bx = x - w.x; by = y - w.y; } }
     const d = Math.hypot(bx, by) || 1, k = Math.min(1, dt * 9); w.vx += (bx / d - w.vx) * k; w.vy += (by / d - w.vy) * k; const v = run.stats.speed * (m.left > 14 ? 1.04 : 0.9), ox = w.x, oy = w.y; run.col.move(w, w.vx * v * dt, w.vy * v * dt, 5); w.moving = true; if (Math.abs(w.vx) > 0.2) w.face = w.vx > 0 ? 1 : -1;
