@@ -120,7 +120,9 @@ export class Dive {
       run.onEvent("note", "", this.floor);
     }
   }
-  private openExits() { for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); } this.nooks.openFor(this.cur.id); }
+  private openExits() { let n = 0; for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); this.dust(g, 4, 26); n++; } this.nooks.openFor(this.cur.id); if (n) this.run.sound?.play("rattle"); }
+  /** What a grate shakes loose when it moves. For the eye only. */
+  private dust(g: { x: number; y: number }, n: number, v: number) { for (let i = 0; i < n * 2; i++) { const s = i % 2 ? 1 : -1, k = (i >> 1) / n; this.run.particles.push({ x: (g.x + 2) * TILE + s * (6 + k * 24), y: (g.y + 1) * TILE - 4, vx: s * v * (0.5 + k), vy: -6 - ((i * 7) % 5) * 3, life: 0.45 + ((i * 5) % 4) * 0.12, max: 0.8, color: i % 3 ? "#8a8498" : "#b8b0c4", size: 4 + ((i * 3) % 4), kind: "smoke" }); } }
 
   // The camp under a boss hall: the lift up, and three things to buy with the caps found on the way.
   private pitchCamp() {
@@ -149,7 +151,8 @@ export class Dive {
   private enter(r: Room) {
     const run = this.run;
     // The grates fall behind the player; the doors not taken stay shut for good.
-    for (const g of this.gates) if (g.open) { g.open = false; this.shut(g, true); }
+    let fell = 0; for (const g of this.gates) if (g.open) { g.open = false; this.shut(g, true); this.dust(g, 7, 60); fell++; }
+    if (fell) { run.sound?.play("slam"); run.sound?.play("rattle"); }
     this.nooks.shutAll(); this.nooks.shelves = [];
     run.exfil = null; this.offers = []; this.stones = []; this.fires = (r.fires ?? []).map((f) => ({ ...f, lit: false, hold: 0, tick: 0 }));
     this.cur = r; this.path.push(r.id); this.roomT = 0; this.surge = null; this.surgeT = 5; this.valveCd = 0;
