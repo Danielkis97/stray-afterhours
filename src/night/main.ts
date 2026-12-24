@@ -614,6 +614,7 @@ let booked: Booked | null = null;
 const isOver = (r: Run) => r.phase === "dead" || r.phase === "victory" || r.phase === "extracted";
 let bellWas: Mark | null = null; // the bell before this night
 const bellTime = () => { let on = false; safely(() => { on = endings(host); }); return on; };
+let bellTold = false; // whoever loads a save with strokes lying about is told once where they are
 function bookRun(run: Run): Booked {
   const news: Booked["news"] = [];
   if (booked?.run === run) return booked;
@@ -696,7 +697,7 @@ function enterHub(arrive = false) {
   joinTown();
   renderLockerBadge();
   // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
-  if (arrive) setTimeout(() => { if (scene === "hub" && !overlayMode && !bellTime() && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, 1100);
+  if (arrive || !bellTold) setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, arrive ? 1100 : 2600); bellTold = true;
 }
 // Expedition prep: the class and loadout screen, opened from the portal.
 function enterPrep() {
@@ -1815,7 +1816,7 @@ function openCodex(focus: ClassId = classId) {
   $("to-notes").onclick = () => openNotes();
   $("to-sights").onclick = () => openSights();
   $("to-rivals").onclick = () => openRivals();
-  $("to-bell").onclick = () => bellStation(host);
+  $("to-bell").onclick = () => bellStation(host, "how");
   wireArsenal("codex-tip", ".codex");
 }
 // ---------------------------------------------------------------- notes from below

@@ -13,7 +13,7 @@ export const WORKS: Record<WorksId, WorksDef> = {
   neon: { id: "neon", name: "Neonwork", mat: "neon", color: "#ff6ae0", does: "A dash leaves a tube of light behind, and it bursts.", more: "Bigger and more often with every piece", src: "neonwork" },
 };
 /** All three kinds worn at once. */
-export const HOUR = { name: "The Thirteenth Hour", color: "#fff0b8", does: "Wear all three works: the strike grows, stops the crowd for a breath and calls everything on the ground to you." };
+export const HOUR = { name: "The Thirteenth Hour", color: "#fff0b8", does: "Wear all three: a bigger strike stops the crowd and calls in the loot." };
 /** Damage meter: what the works are called there. */
 export const WORKS_SRC: Record<string, string> = { clockwork: "Clockwork", tidework: "Tidework", neonwork: "Neonwork" };
 

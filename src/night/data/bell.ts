@@ -39,7 +39,7 @@ export const giftOf = (n: number) => GIFTS[n - 1];
 
 export function homeStrokes(p: Profile): number[] {
   const f = feats(p); // the Tower keeps the last two: 12 is its last landing, 13 is whoever waits above it
-  return [...strokesOf(p.bosses), ...((f.tower ?? 0) >= 12 ? [12] : []), ...((f.climbs ?? 0) >= 1 ? [13] : [])];
+  return [...new Set([...strokesOf(p.bosses), ...((f.tower ?? 0) >= 12 ? [12] : []), ...((f.climbs ?? 0) >= 1 ? [13] : [])])].sort((a, b) => a - b);
 }
 export const isHome = (p: Profile, n: number) => homeStrokes(p).includes(n);
 export const hasGift = (p: Profile, k: GiftKind) => { const home = homeStrokes(p); return GIFTS.some((g, i) => g.kind === k && home.includes(i + 1)); };
@@ -61,9 +61,10 @@ export function whereOf(n: number): { stage: StageId; text: string }[] {
   if (t >= 0) out.push({ stage: "tower", text: `the Tower, floor ${(t + 1) * 4}` });
   return out;
 }
-export const keeperName = (n: number) => (n === 12 ? "Whoever winds it up" : n === 13 ? "The Thirteenth Keeper" : ENEMIES[TOLLS[n - 1].keeper!].name);
+export const keeperName = (n: number) => { const k = TOLLS[n - 1].keeper; return k ? ENEMIES[k].name : n === 12 ? "Whoever winds it up" : "The Thirteenth Keeper"; };
+const known = (n: number) => !!TOLLS[n - 1].keeper;
 /** What is said of the keeper: the rumour while they have the stroke, the truth of the last two once it is home. */
-export const tookLine = (n: number, home: boolean) => (home && n === 12 ? "An empty chair and a warm key. The last name in the book is in your handwriting." : home && n === 13 ? "You. It was always you. You climbed up every night, and forgot." : TOLLS[n - 1].took);
+export const tookLine = (n: number, home: boolean) => (home && n === 12 ? "A warm chair, and a key that somebody signs for every night. The handwriting is yours." : home && n === 13 ? "You. It was always you. You climbed up every night, and forgot." : TOLLS[n - 1].took);
 
 // ---------------------------------------------------------------- keepsakes
 export type KeepId = "cellkey" | "tooth" | "watch" | "seconds" | "token" | "ball" | "clapper" | "crowkey" | "hook" | "tide";
@@ -129,12 +130,12 @@ export const packBits = (p: Profile, to: StageId) => packed(p, to).reduce((n, id
 export function missing(p: Profile, stage: StageId): { icon: string; text: string }[] {
   const home = homeStrokes(p), out: { icon: string; text: string }[] = [];
   const order = Array.from({ length: 13 }, (_, i) => i + 1).map((n) => ({ n, w: whereOf(n).find((w) => w.stage === stage) })).filter((q) => q.w && !home.includes(q.n)).sort((a, b) => depth(a.w!.text) - depth(b.w!.text));
-  if (order.length) { const { n, w } = order[0], at = w!.text.split(", ")[1]; out.push({ icon: `stroke:${n}`, text: `${strokeName(n)[0].toUpperCase()}${strokeName(n).slice(1)}: ${n > 11 ? "nobody knows who" : keeperName(n)}, ${at}` }); }
+  if (order.length) { const { n, w } = order[0], at = w!.text.split(", ")[1]; out.push({ icon: `stroke:${n}`, text: `${strokeName(n)[0].toUpperCase()}${strokeName(n).slice(1)}: ${known(n) ? keeperName(n) : "nobody knows who"}, ${at}` }); }
   const f = feats(p), k = KEEPS.find((q) => q.from === stage && !q.have(f));
   if (k) out.push({ icon: `keep:${k.id}`, text: `${k.name}: ${k.find.replace(/ (up top|in the Depths|of the Depths|of the Tower)\b/, "").replace(/\. .*$/, "").replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}` });
   if (!order.length && !out.length) {
     const gold = goldStrokes(p), again = Array.from({ length: 13 }, (_, i) => i + 1).filter((n) => !gold.includes(n) && whereOf(n).some((w) => w.stage === stage));
-    if (again.length && canWind(p)) out.push({ icon: `stroke:${again[0]}`, text: `Gold: ${again[0] > 11 ? `the ${strokeName(again[0])}` : keeperName(again[0])} on a wound night` });
+    if (again.length && canWind(p)) out.push({ icon: `stroke:${again[0]}`, text: `Gold: ${known(again[0]) ? keeperName(again[0]) : `the ${strokeName(again[0])}`} on a wound night` });
   }
   return out;
 }
@@ -156,12 +157,12 @@ export function gild(p: Profile, bosses: Iterable<string>, floor: number, climbs
 // ---------------------------------------------------------------- the endings
 export type Ending = { id: string; n: number; over: string; title: string; lines: string[]; go: string };
 export const ENDINGS: Record<string, Ending> = {
-  "12": { id: "12", n: 12, over: "THE TWELFTH STROKE", title: "Nobody is up here.", go: "Take the key",
-    lines: ["A chair, a lamp, a cup of tea that is still warm. The winding key lies where a paw has worn the wood hollow.", "Next to it a book. Everybody who ever wound the clock has signed for the night.", "Every line is in the same handwriting. You know it. The last one is dated tomorrow."] },
+  "12": { id: "12", n: 12, over: "THE TWELFTH STROKE", title: "The chair is still warm.", go: "Take the key",
+    lines: ["A lamp, a cup of tea, and the winding key in a hollow that a paw has worn into the wood.", "Next to it a book. Whoever hands out the key has to sign for it, night after night.", "Every line is in the same handwriting. You know it. The last one is dated tomorrow."] },
   "13": { id: "13", n: 13, over: "THE THIRTEENTH STROKE", title: "So it was you.", go: "Let it ring",
     lines: ["Every night you climbed up, wound the hour for everybody, kept the last stroke for yourself so that nobody could sell it, and forgot.", "Down in the Hall they never knew what to carve on the thirteenth plinth. They did look at you a lot.", "This time you do not wind it. You let it ring."] },
   all: { id: "all", n: 0, over: "ALL THIRTEEN", title: "The bell is whole.", go: "Stay awake",
-    lines: ["Thirteen strokes over Lowbell, one after the other, and nobody holds out a hand.", "The people sleep. The street is full. An hour every night, free of charge, for whoever is awake.", "The keepers want their old jobs back, of course. Wind a night up and see who comes: they will bring gold."] },
+    lines: ["Thirteen strokes over Lowbell, one after the other, and nobody holds out a hand.", "The people sleep. The street is full. An hour every night, free of charge, for whoever is awake.", "The keepers want their old jobs back, of course. Wind a night up: they will bring gold."] },
 };
 /** Which ending is due, if any: first the chair, then the mirror, then the whole bell. */
 export function dueEnding(p: Profile): Ending | null {
