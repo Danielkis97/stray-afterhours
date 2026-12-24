@@ -325,7 +325,7 @@ export class Quests implements HubSystem {
   pins(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, w: number, h: number, k: number, big: boolean) {
     const pin = this.p?.quests?.pin; for (const t of this.targets(big)) {
       let x = X(t.x), y = Y(t.y); const on = x > -4 && y > -4 && x < w + 4 && y < h + 4, mine = t.quest === pin; if (t.sign === "!" && !big) continue;
-      if (t.wide) { const r = Math.round((t.wide / TILE) * k), a = 0.55 + Math.sin(this.t * 3) * 0.2; if (on || x > -r && y > -r && x < w + r && y < h + r) { c.globalAlpha = a * (mine ? 0.26 : 0.14); c.fillStyle = t.color; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); c.globalAlpha = a; for (let i = 0; i < 16; i++) { const g = i / 16 * 6.283 + this.t * 0.25; c.fillRect(Math.round(x + Math.cos(g) * r) - 1, Math.round(y + Math.sin(g) * r) - 1, 2, 2); } c.globalAlpha = 1; continue; } }
+      if (t.wide) { const r = Math.round((t.wide / TILE) * k), a = 0.55 + Math.sin(this.t * 3) * 0.2; if (on || x > -r && y > -r && x < w + r && y < h + r) { c.globalAlpha = a * (mine ? 0.42 : 0.24); c.fillStyle = t.color; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); c.globalAlpha = Math.min(1, a * 1.4); for (let i = 0; i < 16; i++) { const g = i / 16 * 6.283 + this.t * 0.25, u = Math.round(x + Math.cos(g) * r), v = Math.round(y + Math.sin(g) * r); c.fillStyle = "#120e1c"; c.fillRect(u - 2, v - 2, 4, 4); c.fillStyle = t.color; c.fillRect(u - 1, v - 1, 2, 2); } c.globalAlpha = 1; continue; } }
       if (!on) { if (big || !mine) continue; x = Math.max(7, Math.min(w - 8, x)); y = Math.max(12, Math.min(h - 4, y)); }
       const b = t.sign === "!" ? pic.questSign("!", t.color) : pic.mapPin(t.color, big && mine), up = mine && Math.sin(this.t * 5) > 0 ? 1 : 0; c.globalAlpha = on || Math.sin(this.t * 6) > -0.4 ? 1 : 0.4; c.drawImage(b, x - (b.width >> 1), y - b.height + (t.sign === "!" ? -6 : 1) - up); c.globalAlpha = 1;
     }
@@ -381,7 +381,7 @@ export class Quests implements HubSystem {
   }
   labels(r: Renderer) {
     const p = this.p; if (!p) return; const c = r.ctx, h = this.hub, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy), z = innerWidth / r.w < 1.5 ? 2 : 1, t = this.t;
-    if (h.spotter.rest || h.skate.v > 200) return;
+    if (h.spotter.rest || h.skate.v > 200 || this.partner) return;
     // Over heads: "!" somebody has something on their mind, "?" somebody waits for an answer.
     for (const q of h.folk.people) {
       if (q.say || !r.onScreen(q.x, q.y, 80)) continue; let col = "", s: "!" | "?" = "?"; for (const Q of active(p)) if (talkOf(p, Q.id, q.d.id)) col = Q.color; if (!col && carriedFor(p, q.d.id)) col = GOLD; if (!col) { const Q = this.offer(q.d.id); if (Q) { col = Q.color; s = "!"; } } if (!col) continue;

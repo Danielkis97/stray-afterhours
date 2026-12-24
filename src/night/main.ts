@@ -2287,7 +2287,7 @@ function picture(now: number) {
   } else if (hub && (scene === "hub" || scene === "prep")) {
     if (scene === "hub") pace(dt);
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
-    if (scene === "hub" && overlayMode === "talk") hub.step(dt, 0, 0); // whoever is talked to breathes, and the rain falls on
+    if ((hub.quiet = scene === "hub" && overlayMode === "talk")) hub.step(dt, 0, 0); // whoever is talked to breathes, and the rain falls on
     if (scene === "hub" && !overlayMode) {
       const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && input.pad.down(PAD.A));
       hub.step(dt, m.x, m.y);

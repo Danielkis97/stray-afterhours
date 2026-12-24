@@ -83,6 +83,8 @@ export class Hub {
   near: Station | null = null;
   private own = 0.5; // how bright one's own light is right now
   arrival = 0;
+  /** During a talk at the foot of the picture: no keys over anything. */
+  quiet = false;
   // Set by the app: which species can be played, and which one is selected.
   unlocked = new Set<string>();
   // Shown on the plaza records screen; set by the app.
@@ -437,7 +439,7 @@ export class Hub {
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
     for (const s of this.systems) s.glow?.(r, dt);
-    for (const s of this.systems) s.labels?.(r);
+    for (const s of this.systems) if (!this.quiet || s !== this.spotter) s.labels?.(r);
     // Names and speech, drawn last so they stay readable.
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 60)) continue;
