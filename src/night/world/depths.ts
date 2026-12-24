@@ -3,8 +3,9 @@
 // the way down is a choice. Everything comes from the seed and the floor number, so replays and saves rebuild it.
 import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type CityMap, type Light, type Prop, type PropKind } from "./map";
+import { inTheWay, oddRooms, sideRooms } from "./nooks";
 
-export type RoomKind = "camp" | "fight" | "elite" | "flood" | "nest" | "vault" | "altar" | "dark" | "boss";
+export type RoomKind = "camp" | "fight" | "elite" | "flood" | "nest" | "vault" | "altar" | "dark" | "boss" | "clock" | "tide" | "bells" | "steps" | "lodger";
 export type Reward = "none" | "skill" | "arcana" | "gear" | "pearl" | "caps" | "heal";
 /** Tiles. `from` is the room above it, `to` the one below; `exit` gates hang at the bottom of `from`, the others at the top of `to`. */
 export type Gate = { x: number; y: number; w: number; h: number; from: number; to: number; exit: boolean };
@@ -15,10 +16,16 @@ export type Room = {
   kind: RoomKind; reward: Reward; next: number[];
   channel?: Channel; valves: { x: number; y: number }[]; // valves in pixels
   fires?: { x: number; y: number }[]; // a dark room's four cold braziers, in pixels
+  spots?: { x: number; y: number }[]; // what an odd room is built around: dry stones, bells, stepping stones (pixels)
 };
+/** A side room between two rooms of a row, or beside the outer one: no fight, no reward on the door, something to decide. `hollow` has no door. */
+export type NookKind = "find" | "shop" | "hollow" | "lockers" | "toll" | "pump";
+/** A doorway in the side wall of a room, one tile thick at `gx`, three tall from `gy`; `way` is the passage behind it. */
+export type NookDoor = { room: number; side: 1 | -1; gx: number; gy: number; way: { x: number; y: number; w: number; h: number } };
+export type Nook = { id: number; kind: NookKind; row: number; col: number; x: number; y: number; w: number; h: number; doors: NookDoor[] };
 /** A walled-off cell beside a room: `x,y,w,h` its floor, the cracked piece of wall is one tile thick at `gx`, three tall from `gy`. */
 export type Secret = { room: number; side: 1 | -1; x: number; y: number; w: number; h: number; gx: number; gy: number; loot: "stash" | "pearls" | "spring" };
-export type DiveMap = { floor: number; rooms: Room[]; gates: Gate[]; secrets: Secret[] };
+export type DiveMap = { floor: number; rooms: Room[]; gates: Gate[]; secrets: Secret[]; nooks: Nook[] };
 
 const GLOW = ["#ffb46a", "#9fe08a", "#8fd8ff", "#7af0d0", "#ff9a6a"]; // caged bulbs per floor: warm, sickly green, cold, teal, rust
 const CELL_W = 48, CELL_H = 40, ORG = 8;
@@ -118,6 +125,9 @@ export function generateDepths(seed: number, floor = 0): CityMap {
     } else for (const a of A) for (const b of B) if (Math.abs(a.col - b.col) <= 1) link(a, b);
   }
 
+  // ---- odd rooms, other pillars and side rooms, all with dice of their own (world/nooks)
+  oddRooms(seed, floor, rooms, { at, set, fill });
+
   // ---- walled-off cells: about one room in four hides one behind a cracked piece of side wall, and every floor has one.
   // Dice of their own, so they never change the layout above.
   const secrets: Secret[] = [], dice = new Rng((seed ^ 0x5ec2e7) + floor * 9176), hosts = dice.shuffle(rooms.filter((r) => r.kind !== "camp" && r.kind !== "boss"));
@@ -136,6 +146,8 @@ export function generateDepths(seed: number, floor = 0): CityMap {
     }
   }
 
+  const nooks = sideRooms(seed, floor, rooms, secrets, { at, set, fill }, lights, glow);
+
   // ---- breakable junk along the walls
   const kinds: [PropKind, number][] = [["barrel", 3], ["crate", 3], ["trash", 2]];
   for (const r of rooms) {
@@ -150,5 +162,6 @@ export function generateDepths(seed: number, floor = 0): CityMap {
     }
   }
   const camp = rooms[0], spawn = { x: (camp.x + camp.w / 2) * TILE, y: (camp.y + 6) * TILE };
-  return { seed: (seed + floor * 7919) | 0, tiles, district, buildings: [], props, lights, spawn, plazas: [], lots: [], roadsV: [], roadsH: [], stage: "depths", dive: { floor, rooms, gates, secrets } };
+  for (let i = props.length - 1; i >= 0; i--) if (inTheWay(props[i], nooks, rooms)) props.splice(i, 1);
+  return { seed: (seed + floor * 7919) | 0, tiles, district, buildings: [], props, lights, spawn, plazas: [], lots: [], roadsV: [], roadsH: [], stage: "depths", dive: { floor, rooms, gates, secrets, nooks } };
 }

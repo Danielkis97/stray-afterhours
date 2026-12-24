@@ -8,14 +8,16 @@ import { T, TILE, idx } from "../world/map";
 import { Rng } from "../core/rng";
 import type { Run } from "./run";
 import type { Enemy, Pickup } from "./types";
+import { Finds } from "./finds";
+import { Nooks } from "./nooks";
 
 // Who guards which floor. Their health follows the city's boss ladder by place, not by name, so the curve is the same.
 export const DEPTHS_BOSSES: EnemyKind[] = ["gatorking", "broodmother", "mothmother", "scrapjaw", "madamenine", "dogcatcher", "fatcat", "silverback", "pigeonqueen", "landlord", "ratking"];
 export const ROOMS_PER_FLOOR = 5;
-export const ROOM_NAME: Record<Room["kind"], string> = { camp: "CAMP", fight: "AMBUSH", elite: "THE DEN", flood: "OVERFLOW", nest: "NESTS", vault: "THE VAULT", altar: "THE IDOL", dark: "BLACKOUT", boss: "BOSS HALL" };
+export const ROOM_NAME: Record<Room["kind"], string> = { camp: "CAMP", fight: "AMBUSH", elite: "THE DEN", flood: "OVERFLOW", nest: "NESTS", vault: "THE VAULT", altar: "THE IDOL", dark: "BLACKOUT", boss: "BOSS HALL", clock: "ON THE HOUR", tide: "HIGH WATER", bells: "THREE BELLS", steps: "WHAT THE PUDDLE SAW", lodger: "SOMEBODY LIVES HERE" };
 export const REWARD_NAME: Record<Reward, string> = { none: "", skill: "Level up", arcana: "Arcana", gear: "Gear", pearl: "Sewer Pearls", caps: "Caps", heal: "Healing" };
 
-export type Surge = { x: number; y: number; w: number; h: number; dx: number; dy: number; t: number; tick: number; hitPlayer: boolean }; // pixels; t < 0 is the warning
+export type Surge = { x: number; y: number; w: number; h: number; dx: number; dy: number; t: number; tick: number; hitPlayer: boolean; mine?: boolean }; // pixels; t < 0 is the warning; `mine`: whistled for by the player, a train on any floor
 export type Offer = { kind: "soup" | "chest" | "reroll"; label: string; cost: number; x: number; y: number; hold: number; sold: boolean };
 /** A bargain with the stone cat: something for the whole run, paid for the whole run. One per idol. */
 export type Pact = { id: string; name: string; give: string; take: string; color: string; hp?: number; apply: (r: Run, d: Dive) => void };
@@ -66,8 +68,10 @@ export class Dive {
   gloom = 0; // 0 lamps on .. 1 pitch black, for the picture
   shaft: { x: number; y: number; k: number } | null = null; // the way to the next floor, once the boss is down
   private bait: Pickup | null = null; // the vault's chest: lifting it springs the trap
+  finds: Finds; // what was carried out of the water (game/finds)
+  nooks: Nooks; // side rooms and odd rooms (game/nooks)
 
-  constructor(private run: Run) { this.setup(); }
+  constructor(private run: Run) { this.finds = new Finds(run, this); this.nooks = new Nooks(run, this); this.setup(); }
 
   /** Rooms cleared so far plus the one being played: what the HUD calls depth. */
   get depth() { return this.run.wave + 1; }
@@ -86,6 +90,7 @@ export class Dive {
     this.cur = this.rooms[0]; this.path = [0]; this.cleared.clear();
     this.state = "calm"; this.pulses = []; this.surge = null; this.shaft = null; this.bait = null;
     this.offers = []; this.stones = []; this.fires = []; this.toys = []; this.gloom = 0;
+    this.nooks.lay();
     this.openExits();
     if (this.floor > 0) this.pitchCamp();
   }
@@ -98,7 +103,7 @@ export class Dive {
   }
   /** A dash or a blast at (x, y): cracked walls it reaches come down and show the cell behind them. */
   crack(x: number, y: number, r: number) {
-    const run = this.run;
+    const run = this.run; this.nooks.burst(x, y, r);
     for (const s of this.secrets) {
       const wx = (s.gx + 0.5) * TILE, wy = (s.gy + 1.5) * TILE;
       if (s.open || s.room !== this.cur.id || Math.abs(wx - x) > r + 13 || Math.abs(wy - y) > r + 24) continue;
@@ -115,7 +120,7 @@ export class Dive {
       run.onEvent("note", "", this.floor);
     }
   }
-  private openExits() { for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); } }
+  private openExits() { for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); } this.nooks.openFor(this.cur.id); }
 
   // The camp under a boss hall: the lift up, and three things to buy with the caps found on the way.
   private pitchCamp() {
@@ -145,11 +150,13 @@ export class Dive {
     const run = this.run;
     // The grates fall behind the player; the doors not taken stay shut for good.
     for (const g of this.gates) if (g.open) { g.open = false; this.shut(g, true); }
+    this.nooks.shutAll(); this.nooks.shelves = [];
     run.exfil = null; this.offers = []; this.stones = []; this.fires = (r.fires ?? []).map((f) => ({ ...f, lit: false, hold: 0, tick: 0 }));
     this.cur = r; this.path.push(r.id); this.roomT = 0; this.surge = null; this.surgeT = 5; this.valveCd = 0;
     this.state = "fight"; this.toys = this.layToys(r);
     run.startWave(this.floor * ROOMS_PER_FLOOR + r.row - 1);
     run.shake = Math.max(run.shake, 0.5); run.sound?.play("boss");
+    this.finds.room();
     if (r.kind === "boss") return; // startWave brought the boss
     run.onEvent("room", r.kind === "flood" && this.rails ? "LAST TRAIN" : ROOM_NAME[r.kind], r);
     if (r.kind === "altar") {
@@ -169,6 +176,8 @@ export class Dive {
       n = Math.round(n * 0.4);
       for (let i = 0; i < 3 + Math.min(2, Math.floor(w / 6)); i++) { const p = this.nestSpot(); const e = run.addEnemy("nest", p.x, p.y); e.max = e.hp *= 1 + w * 0.22; e.cd = 1 + i; }
     }
+    if (r.kind === "lodger") n = Math.round(n * 0.45);
+    this.nooks.begin(r);
     if (r.kind === "vault") {
       run.drop("chest", (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE, 0);
       this.bait = run.pickups[run.pickups.length - 1];
@@ -178,6 +187,23 @@ export class Dive {
     const k = 3 + (w >= 5 ? 1 : 0) + (w >= 11 ? 1 : 0);
     this.pulses = Array.from({ length: k }, () => Math.max(2, Math.round(n / k)));
     this.pulseT = 0.8;
+  }
+  /** Whoever happens to be about: what the side rooms and guests send for. */
+  anyone() { return this.pickKind(); }
+  /** The far side of the room, seen from the player; null where there is none (Folding Door). */
+  farSide(): { x: number; y: number } | null {
+    const run = this.run, r = this.cur; if (this.nooks.inside || !this.inside(r, 0.5)) return null;
+    const cx = (r.x + r.w / 2) * TILE, cy = (r.y + r.h / 2) * TILE + 4, dx = cx - run.px, dy = cy - run.py, l = Math.hypot(dx, dy), a = l < 24 ? (run.face > 0 ? 0 : Math.PI) : Math.atan2(dy, dx), R = Math.max(l, 110);
+    for (let k = 0; k < 40; k++) {
+      const s = R - (k >> 2) * 14, b = a + [0, 0.35, -0.35, 0.7][k & 3], x = cx + Math.cos(b) * s, y = cy + Math.sin(b) * s * 0.8;
+      if (x > (r.x + 1.5) * TILE && x < (r.x + r.w - 1.5) * TILE && y > (r.y + 2) * TILE && y < (r.y + r.h - 1.5) * TILE && Math.hypot(x - run.px, y - run.py) > 80 && !run.col.circleBlocked(x, y, 9)) return { x, y };
+    }
+    return null;
+  }
+  /** The last train again, wherever the player happens to look (Conductor's Whistle). It knows who called it. */
+  callTrain(ax: number, ay: number) {
+    const run = this.run, r = this.cur, m = 2.6 * TILE, flat = Math.abs(ax) >= Math.abs(ay);
+    this.surge = { x: flat ? r.x * TILE : run.px - m, y: flat ? run.py - m : r.y * TILE, w: flat ? r.w * TILE : m * 2, h: flat ? m * 2 : r.h * TILE, dx: flat ? Math.sign(ax) || 1 : 0, dy: flat ? 0 : Math.sign(ay) || 1, t: -0.6, tick: 0, hitPlayer: true, mine: true };
   }
   /** What a bargain pays out on the spot. */
   gift(what: "epic" | "pearls") {
@@ -253,6 +279,7 @@ export class Dive {
     for (const s of run.shots) if (s.hostile) s.life = 0;
     run.telegraphs = [];
     run.score += 400 * (run.wave + 1) * run.heat;
+    this.nooks.end(r); this.finds.cleared(r.kind === "elite" || r.kind === "nest" || r.kind === "boss" || r.kind === "lodger");
     const x = (r.x + r.w / 2) * TILE, y = (r.y + r.h / 2) * TILE;
     if (r.kind === "boss") { this.shaft = { x, y: (r.y + r.h - 6) * TILE, k: 0 }; run.onEvent("roomclear", "THE WAY DOWN IS OPEN", r); return; }
     this.openExits();
@@ -286,6 +313,7 @@ export class Dive {
     this.gloom += (night - this.gloom) * Math.min(1, dt * 3);
     for (const s of this.secrets) if (s.open && s.k < 1) s.k = Math.min(1, s.k + dt * 3);
     for (const g of this.gates) g.k += ((g.open ? 1 : 0) - g.k) * Math.min(1, dt * (g.open ? 5 : 14));
+    this.finds.step(dt); this.nooks.step(dt); if (run.phase !== "play") return;
     // Through a door: the room beyond takes over as soon as the player stands in it.
     if (this.state !== "fight") {
       for (const id of this.cur.next) if (this.inside(this.rooms[id])) { this.enter(this.rooms[id]); return; }
@@ -301,14 +329,14 @@ export class Dive {
     }
     if (this.bait) {
       this.bait.age = Math.min(this.bait.age, 1);
-      if (run.pickups.includes(this.bait) && this.bait.age >= 0) return;
+      if (run.pickups.includes(this.bait) && this.bait.age >= 0) { if (this.surge) this.surges(dt); return; }
       // The chest is gone: the bins and the walls wake up.
       this.bait = null; run.onEvent("toast", "IT WAS A TRAP"); run.shake = 1;
       for (let i = 0; i < 3 + Math.floor(run.wave / 4); i++) { const p = this.spot(80), e = run.addEnemy("mimic", p.x, p.y); e.state = 2; }
       this.pulses = [Math.round(8 + run.wave * 1.5)]; this.pulseT = 1.5;
     }
     if (r.kind === "boss") {
-      if (run.boss) return;
+      if (run.boss) { if (this.surge) this.surges(dt); return; }
       for (const e of run.enemies) if (!e.dead) { e.dead = true; run.burst(e.x, e.y - 6, "#8a7a68", 6, 60, "smoke"); } // the crew scatters
       this.clear(); return;
     }
@@ -391,8 +419,8 @@ export class Dive {
   // Overflow rooms do it on their own; in every room with a channel the valves let the player do it to them.
   private surges(dt: number) {
     const run = this.run, r = this.cur, c = r.channel;
-    if (!c || this.state !== "fight") return;
-    if (r.kind === "flood" && !this.surge && (this.surgeT -= dt) <= 0) { this.flood(); this.surgeT = Math.max(7, 12 - run.wave * 0.25); }
+    if ((!c && !this.surge) || this.state !== "fight") return;
+    if (c && r.kind === "flood" && !this.surge && (this.surgeT -= dt) <= 0) { this.flood(); this.surgeT = Math.max(7, 12 - run.wave * 0.25); }
     let on = false;
     for (const v of r.valves) if (Math.hypot(run.px - v.x, (run.py - v.y) * 1.3) < 15) on = true;
     this.valveHold = on && this.valveCd <= 0 && !this.surge ? this.valveHold + dt : 0;
@@ -401,12 +429,13 @@ export class Dive {
     if (!s) return;
     const was = s.t; s.t += dt;
     if (s.t < 0) return;
-    if (was < 0) { run.shake = Math.max(run.shake, 0.7); run.sound?.play(this.rails ? "train" : "boss"); }
+    const rail = s.mine || this.rails;
+    if (was < 0) { run.shake = Math.max(run.shake, 0.7); run.sound?.play(rail ? "train" : "boss"); }
     if (s.t > SURGE_FLOW) { this.surge = null; return; }
     // The front runs down the channel first; only what it has reached gets swept.
     const len = s.dx ? s.w : s.h, front = Math.min(1, s.t / 0.55) * len;
     const wet = (x: number, y: number) => { if (x < s.x || x > s.x + s.w || y < s.y || y > s.y + s.h) return false; const a = s.dx ? (s.dx > 0 ? x - s.x : s.x + s.w - x) : s.dy > 0 ? y - s.y : s.y + s.h - y; return a <= front; };
-    if (wet(run.px, run.py) && run.dashT <= 0) {
+    if (!s.mine && wet(run.px, run.py) && run.dashT <= 0) {
       const p = { x: run.px, y: run.py }; run.col.move(p, s.dx * 95 * dt, s.dy * 95 * dt, 6); run.px = p.x; run.py = p.y;
       if (!s.hitPlayer) { s.hitPlayer = true; run.src = this.rails ? "train" : "flood"; run.hurtPlayer((run.stats.maxHp * 0.1) / (1 + run.wave * 0.035), { x: run.px - s.dx * 20, y: run.py - s.dy * 20 }); run.src = ""; }
     }
@@ -415,7 +444,7 @@ export class Dive {
       if (e.dead || e.def.flying || e.def.structure || e.def.phasing || !wet(e.x, e.y)) continue;
       const k = (e.def.boss ? 0 : 1500 * dt) / Math.sqrt(e.def.mass);
       e.vx += s.dx * k; e.vy += s.dy * k;
-      if (hit) { run.src = this.rails ? "train" : "flood"; run.dealDamage(e, 9 * run.waveScale(), null, { noCrit: true }); run.src = ""; }
+      if (hit) { run.src = s.mine ? "gadget" : this.rails ? "train" : "flood"; run.dealDamage(e, (s.mine ? (e.def.boss ? 9 : 18) : 9) * run.waveScale(), null, { noCrit: true }); run.src = ""; }
     }
   }
   /** On the Lost Line no water comes down the channel but the last train. Same rules, louder. */

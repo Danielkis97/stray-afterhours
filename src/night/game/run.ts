@@ -392,6 +392,7 @@ export class Run {
       noRegen: !!m.noRegen,
       levelCap: this.classId === "robot" ? 75 : 60, // owner 26.10.: room to grow over 50 waves
     };
+    this.dive?.finds.stats(this.stats);
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
@@ -693,6 +694,7 @@ export class Run {
     if (e.freeze > 0 || (opts.freeze && e.slowT > 0)) dmg *= 1.25;
     if (e.def.boss && (e.boss?.phase ?? 0) > 0) dmg *= 0.75; // a harder second phase
     if (e.kind === "officer" && e.state !== 2) dmg *= 0.6;
+    if (this.dive) dmg *= this.dive.finds.might(e);
     if (e.shield) {
       const match = el === e.shield.el;
       const amt = dmg * (match ? 1.2 : Math.max(0.12, opts.shieldPierce ?? 0));
@@ -710,6 +712,7 @@ export class Run {
         if (this.time - this.lastBreakText > 0.35) { this.lastBreakText = this.time; this.particles.push({ x: e.x, y: e.y - e.r * 2 - 6, vx: 0, vy: -20, life: 0.8, max: 0.8, color: col, size: 1, kind: "text", text: "BREAK", big: false }); }
         this.score += 25;
       }
+      this.dive?.finds.hit(e, amt, crit);
       return amt;
     }
     this.meter(Math.min(dmg, Math.max(0, e.hp)));
@@ -749,6 +752,7 @@ export class Run {
       }
     }
     if (!this.arcanaGuard && this.arcana.length) this.arcanaOnHit(e, dmg, crit, el);
+    this.dive?.finds.hit(e, dmg, crit);
     return dmg;
   }
   // Arcana on-hit rules. Guarded so their own damage never re-triggers them.
@@ -819,7 +823,7 @@ export class Run {
       return;
     }
     e.dead = true;
-    this.tower?.fell(e);
+    this.tower?.fell(e); this.dive?.finds.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
     // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
     if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
@@ -984,6 +988,11 @@ export class Run {
     const at = this.tick; if (!this.tower?.strike()) return false;
     this.log.events.push([at, 14, 0]); return true;
   }
+  /** The Depths: use the thing in the hand (game/finds). */
+  useGadget() {
+    const at = this.tick; if (!this.dive?.finds.use()) return false;
+    this.log.events.push([at, 15, 0]); return true;
+  }
   triggerUltimate() {
     if (this.phase !== "play" || this.bossIntro > 0 || this.ult < 1 || this.ultT > 0) return false;
     this.log.events.push([this.tick, 5, 0]);
@@ -1034,6 +1043,7 @@ export class Run {
   }
   heal(n: number) {
     if (this.hp <= 0) return;
+    this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
     // Healing works at three quarters strength while a boss lives.
     this.hp = Math.min(this.stats.maxHp, this.hp + n * (this.boss ? 0.75 : 1));
   }
@@ -1046,12 +1056,14 @@ export class Run {
       return;
     }
     if (!pure && this.pals.block(this)) return;
+    if (!pure && this.dive?.finds.block(src)) return;
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.35 : 1);
     const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.lastHit = (src as Enemy | undefined)?.def ? (src as Enemy).kind : (src as { src?: string } | undefined)?.src || this.src || this.lastHit;
     this.hp -= d;
     if (this.hp <= 0) this.tower?.borrow();
+    if (this.dive) { this.dive.finds.hurt(d); if (this.hp <= 0) this.dive.finds.ferry(); }
     if (this.hp <= 0 && this.passive("undying") && this.undyingWave !== this.wave) {
       this.undyingWave = this.wave;
       this.hp = Math.max(1, this.stats.maxHp * this.passive("undying") * 0.06);
@@ -2162,6 +2174,7 @@ export class Run {
         else if (type === 12) r.rerollArcana();
         else if (type === 13) r.devBossPhase();
         else if (type === 14) r.strikeBell();
+        else if (type === 15) r.useGadget();
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }
