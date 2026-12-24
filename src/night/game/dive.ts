@@ -363,10 +363,10 @@ export class Dive {
       out.push({ kind, x: Math.round(x), y: Math.round(y), t: 0, hot: 0 }); return true;
     };
     const want = kind === "burrow" ? 2 : kind === "vent" ? 4 : 1, wide = r.w * TILE, high = r.h * TILE;
-    for (let i = 0; i < 90 && out.length < want; i++) {
+    for (let i = 0; i < (kind === "vent" ? 150 : 90) && out.length < want; i++) { // other pillars leave less room: the last vents may stand closer
       if (kind === "plug") lay((r.x + r.w / 2) * TILE + dice.range(-40 - i, 40 + i), (r.y + r.h / 2) * TILE + dice.range(-24 - i, 24 + i), 0);
       else if (kind === "burrow") lay(r.x * TILE + wide * (out.length ? dice.range(0.7, 0.86) : dice.range(0.14, 0.3)), r.y * TILE + high * dice.range(0.26, 0.76), wide * 0.36);
-      else lay(r.x * TILE + wide * dice.range(0.16, 0.84), r.y * TILE + high * dice.range(0.26, 0.78), 100);
+      else lay(r.x * TILE + wide * dice.range(0.16, 0.84), r.y * TILE + high * dice.range(0.26, 0.78), Math.min(100, 190 - i));
     }
     if (kind === "burrow" && out.length < 2) return [];
     out.forEach((q, i) => { q.t = kind === "vent" ? 3 + (i * VENT_EVERY) / out.length : 5; });
