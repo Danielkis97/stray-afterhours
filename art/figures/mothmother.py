@@ -108,7 +108,7 @@ def sheet(poly, colf, W, eye, up):
 
 def reach(root, a, s):
     """How far a wing may stretch before it leaves the picture (the same rule as in the game's effects)."""
-    c = math.cos(a); up = (root[1] + 163) / (62 * SW * c) if c > .05 else 9; return max(.55, min(s, up, 1.12 if math.sin(a) > .9 else 9))
+    c = math.cos(a); up = (root[1] + 164 - 13.2 * SW * math.sin(a)) / (61 * SW * c) if c > .05 else 9; return max(.5, min(s, up, 1.12 if math.sin(a) > .9 else 9))
 
 
 def build(pose):

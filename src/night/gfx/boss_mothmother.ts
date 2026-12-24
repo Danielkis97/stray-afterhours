@@ -242,8 +242,13 @@ function fx(P: Pose, rage: boolean): Pix {
   const blobT = (x: number, y: number, rx: number, ry: number, m: number, round = 1) => { const a = F(x, y); g.blob(a[0], a[1], rx * S, ry * S, m, P.lean, round); };
   const eye = Math.max(P.eye, rage ? 1 : 0);
 
-  const d = [-Math.sin(P.wa), -Math.cos(P.wa)], n = [d[1], -d[0]], root = F(0, -92);
-  const Wn = (u: number, v: number) => [root[0] + (d[0] * u * P.ws + n[0] * v) * S, root[1] + (d[1] * u * P.ws + n[1] * v) * S];
+  // Both wings of the rendered figure (art/figures/mothmother.py): the same root, size and reach, so dust and rays sit on them.
+  const SW = 1.24, wingAt = (sd: number, turn: number) => {
+    const a = Math.max(turn, 0.1), r = F(sd * 6, -92), c = Math.cos(a), si = Math.sin(a), up = c > 0.05 ? (r[1] + 164 - 13.2 * SW * si) / (61 * SW * c) : 9;
+    const s = Math.max(0.5, Math.min(P.ws, up, si > 0.9 ? 1.12 : 9));
+    return (u: number, v: number) => [r[0] + (sd * si * u * s + sd * c * v) * SW, r[1] + (-c * u * s + si * v) * SW];
+  };
+  const wings = [wingAt(-1, P.wa), wingAt(1, P.wb)];
   const segs: number[][] = [];
   for (let i = 0; i < 6; i++) { const t = i / 5, ang = 2.0 - P.cu * 0.9 * t, r = 8 + i * 6.4; segs.push([-6 + Math.cos(ang) * r * 0.9 - 2, -78 + Math.sin(ang) * r]); }
   // the lamp: brighter as it flares
@@ -251,7 +256,7 @@ function fx(P: Pose, rage: boolean): Pix {
   { const a = F(segs[2][0], segs[2][1]); g.lights.push({ x: a[0], y: a[1], z: 16, c: "#ffe08a", p: 0.3 + P.lamp * 0.7, r: 40 + P.lamp * 30 }); }
   if (P.scales > 0) for (let k = 0; k < 14; k++) {
     // wing dust drifting down
-    const q = Wn(10 + rnd(k * 3) * 50, -6 + rnd(k * 7) * 30), fall = ((P.seed * 3 + k * 5) % 16) * P.scales;
+    const q = wings[k % 2](10 + rnd(k * 3) * 50, -6 + rnd(k * 7) * 30), fall = ((P.seed * 3 + k * 5) % 16) * P.scales;
     g.px(q[0] + Math.sin(k + P.seed) * 2, q[1] + fall, { em: (k % 3 ? "#d8c098" : "#fff0c8") + hex2(200 * P.scales * (1 - fall / 20)), air: true });
   }
   if (P.ring > 0) for (let k = 0; k < 2; k++) {
@@ -285,9 +290,9 @@ function fx(P: Pose, rage: boolean): Pix {
     const fl = (P.seed + k) % 2 ? 2 : 1;
     g.px(x, y, { em: "#5a4430", air: true }); g.px(x - fl, y - 1, { em: "#c8a878", air: true }); g.px(x + fl, y - 1, { em: "#c8a878", air: true }); g.px(x - 1, y - fl, { em: "#d8c098", air: true }); g.px(x + 1, y - fl, { em: "#d8c098", air: true });
   }
-  if (P.rays > 0) for (const [u, v] of [[34, 2], [20, 21]]) {
+  if (P.rays > 0) for (const W of wings) for (const [u, v] of [[36, 2], [20, 20]]) {
     // Eyes Open: rays out of the staring eyespots
-    const c = Wn(u, v);
+    const c = W(u, v);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + P.seed * 0.15; for (let j = 4; j < 10 + P.rays * 40; j++) g.px(c[0] + Math.cos(a) * j, c[1] + Math.sin(a) * j, { em: (j % 4 ? "#ffd25c" : "#fff6d0") + hex2(230 * P.rays * (1 - j / 52)), air: true }); }
   }
   void eye; void blobT; void ct; void st;
