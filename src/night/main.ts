@@ -561,7 +561,7 @@ function report() {
 function bindReport() {
   $("copy-report").onclick = async () => {
     const b = $("copy-report");
-    try { await navigator.clipboard.writeText(report()); b.textContent = "Copied"; } catch { saveText("night-shift-report.txt", report(), "text/plain"); b.textContent = "Saved as a file"; }
+    try { await navigator.clipboard.writeText(report()); b.textContent = "Copied"; } catch { saveText("thirteen-tolls-report.txt", report(), "text/plain"); b.textContent = "Saved as a file"; }
   };
 }
 function stumble(e: unknown) {
@@ -596,14 +596,14 @@ function trip() {
 function saveText(name: string, text: string, type = "application/json") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const exportSave = () => saveText(`night-shift-save-${new Date().toISOString().slice(0, 10)}.json`, exportProfile());
+const exportSave = () => saveText(`thirteen-tolls-save-${new Date().toISOString().slice(0, 10)}.json`, exportProfile());
 let rescueRead = false;
 /** The note at the bottom edge: what is wrong with the save, and what helps. It waits until no fight is on. */
 function saveNote() {
   const el = $("savenote"), torn = rescue && !rescueRead ? rescue : null;
   if (torn) {
     el.innerHTML = `<div><b>YOUR SAVE COULD NOT BE READ</b><span>${torn.from === "backup" ? "Its last daily copy took its place." : "There was no copy, so this is a fresh start."} The torn one is kept.</span></div><button class="btn" id="note-get">Download the torn save</button><button class="btn" id="note-ok">OK</button>`;
-    $("note-get").onclick = () => saveText("night-shift-torn-save.txt", torn.text, "text/plain");
+    $("note-get").onclick = () => saveText("thirteen-tolls-torn-save.txt", torn.text, "text/plain");
     $("note-ok").onclick = () => { rescueRead = true; saveProfile(profile); saveNote(); };
   } else if (kept.failing) {
     el.innerHTML = `<div><b>THIS BROWSER DOES NOT KEEP YOUR SAVE</b><span>Its storage is full or blocked. All you do lives in this tab until you close it.</span></div><button class="btn primary" id="note-get">Export save</button><button class="btn" id="note-ok">Try again</button>`;
@@ -2332,7 +2332,8 @@ function groundwork() {
 function frame(now: number) {
   requestAnimationFrame(frame); // first, so that nothing below can stop the pictures
   if (halted) { last = now; safely(() => padStep(0)); input.endFrame(); return; }
-  try { picture(now); faultN = Math.max(0, faultN - 0.1); } catch (e) { stumble(e); }
+  const good = Math.min(100, now - last) * 0.006; // forgotten by the clock, not by the picture: on a fast screen a fault that kept coming back was forgiven in between
+  try { picture(now); faultN = Math.max(0, faultN - good); } catch (e) { stumble(e); }
 }
 function picture(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
