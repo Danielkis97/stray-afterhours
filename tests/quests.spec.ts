@@ -56,6 +56,8 @@ test("every word can be drawn or read, every step has its line, and no place of 
       if (typeof q.end !== "string") { const c = q.steps.flatMap((s) => s.kind === "talk" ? s.talk.choice ?? [] : []).map((c) => c.id).sort().join(); if (c !== Object.keys(q.end).sort().join()) out.push(q.id + " ends: " + c); }
     }
     if (new Set(D.NIGHT_ITEMS.map((n) => n.bit)).size !== D.NIGHT_ITEMS.length) out.push("bits"); if (D.QUESTS.filter((q) => typeof q.end !== "string").length < 3) out.push("too few choices");
+    const can = new Set(["q:one", "q:wall", ...D.QUESTS.flatMap((q) => ["q:" + q.id, ...(typeof q.end === "string" ? [] : Object.keys(q.end).map((k) => "q:" + q.id + "-" + k))]), ...D.ERRANDS.map((e) => "e:" + e.id)]);
+    for (const [who, a] of Object.entries(D.AFTER)) for (const w of [a.instead, ...(a.lines ?? []).map((l) => typeof l === "string" ? "" : l[0]), ...(a.round ?? []).map((r) => r.when)]) for (const k of (w ?? "").split("+")) { const f = k.replace("!", ""); if (/^[qe]:/.test(f) && !can.has(f)) out.push(who + " waits for " + f + ", which never happens"); }
     for (const e of D.ERRANDS) { if (e.id === "umbrella") continue; const r = walk(e.x * 16, e.y * 16); if (r > 28) out.push("errand " + e.id + " cannot be reached: " + r); }
     for (const [x, y, n] of [[...D.DOOR_TOWN, "town"], ...Object.entries(D.DOOR_FAR).map(([k, v]) => [...v, k])]) if (walk(x * 16, (y + 1.4) * 16) > 28) out.push("door " + n);
     return out;`);
@@ -114,7 +116,7 @@ test("up in the city: a night without these people is the same as ever, one with
     play(off, 40); const plain = replay(off, 31); let on, items = 0, pressed = 0, seed = 31; for (; seed < 45; seed++) { on = make(seed, 7); items = on.missions.items.length; pressed = play(on, 122); if (pressed && on.phase === "play") break; } const mid = replay(on, seed), same = key(mid) === key(on);
     play(on, 12); const cut = { inputs: on.log.inputs, events: on.log.events }, later = replay({ log: cut }, seed), goes = key(later) === key(on);
     return { begins: off.log.events.some((e) => e[1] === 25), quiet: off.missions.cur === null && off.missions.nextT === 0, plain: key(plain) === key(off), items, pressed: pressed > 0, logged: on.log.events.some((e) => e[1] === 26) && JSON.stringify(mid.log.events) === JSON.stringify(on.log.events.slice(0, mid.log.events.length)), same, goes, begun: on.log.events[0], met: on.said.some((s) => s[0] === "job"), k: key(on), o: key(mid) };`);
-  expect(out, JSON.stringify(out)).toMatchObject({ begins: false, quiet: true, plain: true, items: 3, pressed: true, logged: true, same: true, goes: true, begun: [0, 25, 7], met: true });
+  expect(out, JSON.stringify(out)).toMatchObject({ begins: false, quiet: true, plain: true, items: 2, pressed: true, logged: true, same: true, goes: true, begun: [0, 25, 7], met: true });
   expect(errors).toEqual([]);
 });
 

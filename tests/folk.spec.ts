@@ -34,7 +34,7 @@ test("every word fits the pixel font, and every condition is one the game knows"
     const text = (who: string, s: string, max: number) => { if (!ok.test(s.toUpperCase())) out.push(`${who}: letters: ${s}`); if (s.length > max) out.push(`${who}: ${s.length} long: ${s}`); for (const [, k] of s.matchAll(/\{(\w+)\}/g)) if (!["boss", "pal", "known", "lit", "unseen", "hint", "tries"].includes(k)) out.push(`${who}: {${k}}`); };
     const flags = new Set<string>(["landed", "stage1", "followed", "watched", "wheels", "ourbench", "urchin1"]); for (const d of m.FOLK) for (const l of [...d.lines, ...(d.pass ?? [])]) if (Array.isArray(l) && l[2]) flags.add(l[2]);
     for (const q of m.SCENES) if (q.sets) flags.add(q.sets);
-    const cond = (who: string, c?: string) => { for (const k0 of (c ?? "").split("+").filter(Boolean)) { const k = k0.replace("!", ""); if (!/^(first|again|late|dawn|stamp|stamps\d+|seen\d+|known\d+|know\d+|lit\d+|boss|boss:\w+|pal|pal:\w+|pals\d+|wave\d+|ride|unseen|allseen|ninth|wait9|know:\w+|met:\w+)$/.test(k) && !flags.has(k)) out.push(`${who}: when ${k}`); } };
+    const cond = (who: string, c?: string) => { for (const k0 of (c ?? "").split("+").filter(Boolean)) { const k = k0.replace("!", ""); if (!/^(first|again|late|dawn|stamp|stamps\d+|seen\d+|known\d+|know\d+|lit\d+|boss|boss:\w+|pal|pal:\w+|pals\d+|wave\d+|ride|unseen|allseen|ninth|wait9|know:\w+|met:\w+|[qe]:[\w-]+)$/.test(k) && !flags.has(k)) out.push(`${who}: when ${k}`); } };
     const ids = new Set<string>(), all = new Set<string>();
     for (const d of m.FOLK) {
       if (ids.has(d.id)) out.push(`twice: ${d.id}`); ids.add(d.id); text(d.id, `${d.name} ${d.role}`, 44); text(d.id, d.hop, 40); if (d.lines.length < 5) out.push(`${d.id}: only ${d.lines.length} lines`);
