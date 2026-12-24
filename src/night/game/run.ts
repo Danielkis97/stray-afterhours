@@ -12,6 +12,7 @@ import { TOWER_NAMES, generateTower } from "../world/tower";
 import { Landmarks } from "./landmarks";
 import { Pals } from "./pals";
 import { Rivals } from "./rivals";
+import { Missions } from "./missions";
 import type { PalId } from "../data/pals";
 import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
@@ -169,6 +170,7 @@ export class Run {
   readonly marks: Landmarks;
   readonly pals: Pals;
   readonly rivals: Rivals;
+  readonly missions: Missions; // people who need a hand for a minute; asleep until the app calls begin()
   private breakBuckets = new Map<number, Prop[]>();
   nextId = 1;
 
@@ -294,6 +296,7 @@ export class Run {
     if (stage === "depths") this.dive = new Dive(this); else if (stage === "tower") this.tower = new Tower(this); else this.objectives = setupObjectives(this);
     this.pals = new Pals(this, pal);
     this.rivals = new Rivals(this);
+    this.missions = new Missions(this);
     this.startWave(0);
     this.flow.update(this.px, this.py);
   }
@@ -1383,6 +1386,7 @@ export class Run {
     this.marks.step(this, dt);
     this.pals.step(this, dt);
     this.rivals.step(this, dt);
+    this.missions.step(this, dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
@@ -2162,6 +2166,8 @@ export class Run {
         else if (type === 12) r.rerollArcana();
         else if (type === 13) r.devBossPhase();
         else if (type === 14) r.strikeBell();
+        else if (type === 25) r.missions.begin(r, value);
+        else if (type === 26) r.missions.replay(r, value);
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);
         else if (type === 9) r.devSetSkill((Object.keys(SKILLS) as SkillId[])[Math.floor(value / 10)], value % 10);
       }
