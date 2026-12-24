@@ -27,6 +27,7 @@ import { Spots, type HeroLook, type Usable } from "./spots";
 import { Falls } from "../gfx/falls";
 import { MoonGate } from "../gfx/moongate";
 import { BellTown } from "./belltown";
+import { DECK_TOP } from "../gfx/skateart";
 import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
@@ -472,19 +473,22 @@ export class Hub {
     }
     for (const o of this.net?.others.values() ?? []) {
       if (!r.onScreen(o.x, o.y, 60)) continue;
-      const tag = o.name.toUpperCase(), w = tag.length * 4;
-      ctxText(c, tag, X(o.x) - w / 2 + 1, Y(o.y) - AV_TOP - 5, "#16121f"); ctxText(c, tag, X(o.x) - w / 2, Y(o.y) - AV_TOP - 6, "#ffffff");
-      if (o.emote) emote(c, X(o.x), Y(o.y) - AV_TOP - 16, o.emote.e, o.emote.life, this.t);
-      if (o.say) bubble(c, X(o.x), Y(o.y) - AV_TOP - (o.emote ? 26 : 10), o.say.text, Math.min(1, o.say.life * 2));
+      const tag = o.name.toUpperCase(), w = tag.length * 4, top = Y(o.y) - crownAt(o.ride);
+      ctxText(c, tag, X(o.x) - w / 2 + 1, top - 5, "#16121f"); ctxText(c, tag, X(o.x) - w / 2, top - 6, "#ffffff");
+      if (o.emote) emote(c, X(o.x), top - 16, o.emote.e, o.emote.life, this.t);
+      if (o.say) bubble(c, X(o.x), top - (o.emote ? 26 : 10), o.say.text, Math.min(1, o.say.life * 2));
     }
-    if (this.myEmote) emote(c, X(this.x), Y(this.y) - AV_TOP - 6, this.myEmote.e, this.myEmote.life, this.t);
-    if (this.mySay) bubble(c, X(this.x), Y(this.y) - AV_TOP - (this.myEmote ? 16 : 2), this.mySay.text, Math.min(1, this.mySay.life * 2));
+    const mine = Y(this.y) - crownAt(this.skate.on ? this.skate : null);
+    if (this.myEmote) emote(c, X(this.x), mine - 6, this.myEmote.e, this.myEmote.life, this.t);
+    if (this.mySay) bubble(c, X(this.x), mine - (this.myEmote ? 16 : 2), this.mySay.text, Math.min(1, this.mySay.life * 2));
     r.vignette();
     for (const s of this.systems) s.over?.(r, dt);
     r.present();
   }
 }
 
+/** How far above the ground a head ends: a name and a word go up with whoever jumps on a board. */
+export const crownAt = (ride: { z: number } | null) => AV_TOP + (ride ? DECK_TOP + Math.round(ride.z) : 0);
 /** What somebody does right now, and since when: on the move, showing a feeling, or standing about with a small gesture now and then. */
 const SHOWN: Record<string, WAnim> = { wave: "wave", dance: "dance", gg: "cheer", laugh: "cheer", heart: "gesture" };
 function doing(t: number, moving: boolean, e: { e: string; life: number } | null): [WAnim, number] {

@@ -223,3 +223,24 @@ test("the town server lets riders be fast, walkers not, and passes a clean ride 
     const c = await join(10); await expect.poll(() => b.got.filter((m) => m.t === "join").length).toBeGreaterThan(0); expect((b.got.filter((m) => m.t === "join").at(-1) as unknown as { p: { x: number } }).p.x).toBe(32); c.ws.close(); a.ws.close(); b.ws.close();
   } finally { wss.close(); }
 });
+
+test("another player on a board: the deck and the jump arrive, and the name goes up with it", async ({ page, baseURL }) => {
+  process.env.ORIGINS ??= new URL(baseURL!).origin; const path = "../server/undercity.mjs?names", { start } = await import(path), lib = "ws", { WebSocket } = await import(lib), wss = start(3154);
+  type Ride = { deck: string; z: number } | null; type Net = { others: Map<number, { name: string; x: number; y: number; ride: Ride }>; update(): void };
+  try {
+    const errors = await town(page, "ws://127.0.0.1:3154"), at = await page.evaluate(() => { const t = (window as unknown as { __town: Town }).__town; return { x: Math.round(t.x), y: Math.round(t.y) }; });
+    const ws = new WebSocket("ws://127.0.0.1:3154"), move = (r?: unknown) => ws.send(JSON.stringify({ t: "move", x: at.x + 40, y: at.y, f: 1, m: 0, r })); await new Promise((r) => ws.on("open", r)); ws.send(JSON.stringify({ t: "hello", name: "Alpha", x: at.x + 40, y: at.y }));
+    const seen = () => page.evaluate(() => { const o = [...(window as unknown as { __town: { net: Net } }).__town.net.others.values()][0]; return o ? { name: o.name, ride: o.ride } : null; });
+    await expect.poll(seen).toEqual({ name: "Alpha", ride: null }); // on foot at first
+    move(["koi", 2, 9, 60]); await expect.poll(seen).toEqual({ name: "Alpha", ride: { deck: "koi", eighth: 2, pose: 9, z: 60 } });
+    // Only the height changes now: the rows of the white letters have to follow it.
+    const rows = await page.evaluate(async () => {
+      const t = (window as unknown as { __town: Town & { net: Net } }).__town, o = [...t.net.others.values()][0]; t.net.update = () => {}; const P = CanvasRenderingContext2D.prototype, was = P.fillRect; let hits: number[] = [];
+      P.fillRect = function (x, y, w, h) { if (w === 1 && h === 1 && this.fillStyle === "#ffffff") hits.push(y); was.call(this, x, y, w, h); };
+      const f = () => new Promise((r) => requestAnimationFrame(r)), top = async (z: number) => { o.ride!.z = z; await f(); await f(); hits = []; await f(); await f(); let best = 0, at = 0; for (const y of new Set(hits)) { const k = hits.filter((q) => q >= y && q < y + 5).length; if (k > best) { best = k; at = y; } } return { at, best }; };
+      try { return [await top(0), await top(60), await top(0)]; } finally { P.fillRect = was; }
+    });
+    for (const r of rows) expect(r.best).toBeGreaterThan(20); // the letters were really found
+    expect(Math.abs(rows[0].at - rows[1].at - 60)).toBeLessThanOrEqual(2); expect(Math.abs(rows[0].at - rows[2].at)).toBeLessThanOrEqual(2); expect(errors).toEqual([]); ws.close();
+  } finally { wss.close(); }
+});
