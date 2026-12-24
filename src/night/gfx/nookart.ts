@@ -38,6 +38,13 @@ const jamb = () => lit("nk-jamb", 20, 46, 10, 42, (g) => {
   g.begin(1); g.slab([[-5, 0], [5, 0], [5, -31], [-5, -31]], st, 1.6); for (const y of [-9, -20]) g.line(-5, y, 5, y, { tone: -0.28 });
   g.begin(2); g.slab([[-7, -31], [7, -31], [6, -36], [-6, -36]], st, 1.2); g.slab([[-7, 2], [7, 2], [6, -4], [-6, -4]], st, 1.2); g.begin(3); g.blob(0, -38, 2.6, 2.4, br);
 });
+/** The folding door: standing ajar with somewhere else behind it, or shut. */
+const leaf = (shut: boolean) => lit(`nk-leaf${shut}`, 44, 66, 22, 60, (g) => {
+  const w = g.mat(ramp("#a8683a", "#1c0c0a", "#ffd8a0")), fr = g.mat(ramp("#6a4a3a", "#120a0c", "#e0b088")), br = g.mat(ramp("#d8a84a", "#2a1608", "#fff0b8"), 4), sky = g.mat(ramp("#ffd88a", "#b8702a", "#fffbe0", 0.95, 0.3));
+  g.begin(1); g.slab([[-15, 1], [15, 1], [15, -52], [-15, -52]], fr, 1.6); g.begin(1.2); g.slab([[-11, 0], [11, 0], [11, -48], [-11, -48]], shut ? w : sky, 1.2);
+  const x0 = -11, x1 = shut ? 11 : -1, dy = shut ? 0 : 4; g.begin(2); g.slab([[x0, 0], [x1, dy], [x1, -48 - dy], [x0, -48]], w, 1.4);
+  for (const y of [-7, -29]) g.line(x0 + 3, y, x1 - 3, y + (shut ? 0 : 1), { tone: -0.3 }); for (const y of [-22, -43]) g.line(x0 + 3, y, x1 - 3, y - (shut ? 0 : 1), { tone: 0.24 }); g.begin(3); g.blob(x1 - 3, -24, 1.7, 1.7, br);
+});
 const plinth = (wood: boolean) => lit(`nk-pl${wood}`, 40, 28, 20, 24, (g) => {
   if (wood) {
     const w = g.mat(ramp("#8a6040", "#160a0c", "#ffdca8")), cl = g.mat(ramp("#2f6a78", "#06141c", "#b8f0f0")), n = g.mat(ramp("#c8ccd8", "#181c2a"), 4);
@@ -227,6 +234,7 @@ export function nookObjects(list: List, c: Ctx, X: Num, Y: Num, dive: Dive, run:
   if (f.has("diver") && !f.knows("navy")) list(f.diver.y, () => { const d = f.diver, m = diverSprite(d.walk ? Math.floor(t * 7) & 1 : 0); c.fillStyle = "#0008"; disc(c, X(d.x), Y(d.y), 8, 3); c.save(); c.translate(X(d.x), Y(d.y)); if (d.face < 0) c.scale(-1, 1); c.drawImage(m.img, -m.ax, -m.ay - (d.bite > 0.6 ? 2 : 0)); c.restore(); });
   if (f.has("goldfish")) list(run.py + (f.fish.face > 0 ? 1 : -1), () => { const q = f.fish, img = findIcon("goldfish"); c.save(); c.translate(X(q.x), Y(q.y)); if (q.face > 0) c.scale(-1, 1); c.drawImage(img, -12, -12); c.restore(); });
   if (f.has("shadow") && f.trail.length > 60) { const q = f.trail[0], m = shade(q.moving ? Math.floor(t * 8) & 1 : 0); if (Math.hypot(q.x - run.px, q.y - run.py) > 6) list(q.y, () => { c.save(); c.translate(X(q.x), Y(q.y)); if (q.face < 0) c.scale(-1, 1); c.globalAlpha = 0.72; c.drawImage(m, -13, -44); c.restore(); c.fillStyle = "#8a6ad8"; for (let i = 0; i < 5; i++) { const u = (t * 0.8 + i * 0.2) % 1; c.globalAlpha = (1 - u) * 0.6; c.fillRect(X(q.x) - 8 + i * 4, Y(q.y) - Math.round(u * 40), 2, 3); } c.globalAlpha = 1; }); }
+  for (const q of f.gate) if (on(q.x, q.y, 60)) list(q.y - 6, () => { const s = leaf(q.t < 0.42), k = Math.min(1, q.t * 5); c.globalAlpha = k; c.drawImage(s.img, X(q.x) - s.ax, Y(q.y) - s.ay); c.globalAlpha = 1; });
   if (f.crab) list(f.crab.y, () => { const q = f.crab!, img = gadgetIcon("crab"), hot = q.t < 1.4 && Math.floor(t * 16) & 1; c.fillStyle = "#0008"; disc(c, X(q.x), Y(q.y), 10, 4); c.drawImage(img, X(q.x) - 12, Y(q.y) - 21 + (Math.floor(t * 10) & 1)); if (hot) { c.globalCompositeOperation = "lighter"; c.drawImage(img, X(q.x) - 12, Y(q.y) - 21 + (Math.floor(t * 10) & 1)); c.globalCompositeOperation = "source-over"; } c.fillStyle = "#ffd25c"; const w = Math.floor(t * 9) & 1; c.fillRect(X(q.x) - (w ? 4 : 1), Y(q.y) - 24, w ? 8 : 2, 2); });
   // ---- worn
   if (run.phase !== "play") return;

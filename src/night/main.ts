@@ -27,7 +27,7 @@ import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
-import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
+import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, rulesOf } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
@@ -432,7 +432,7 @@ function unpackInputs(t: string) { const s = atob(t), b = new Int8Array(s.length
 function saveSuspend(): boolean {
   if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return false;
   lastSuspend = run.time;
-  const st: Suspend = { v: 1, content: CONTENT_VERSION, classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
+  const st: Suspend = { v: 1, content: rulesOf(run.stage), classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
     inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
   return kept.write(SUSPEND, JSON.stringify(st));
 }
@@ -465,7 +465,7 @@ function askTwice(b: HTMLElement, ask: string, act: () => void) {
 function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
-  const fresh = st.content === CONTENT_VERSION;
+  const fresh = st.content === rulesOf(st.stage);
   overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : st.stage === "tower" ? "The Tower, hour" : "wave"} ${st.wave}</h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");

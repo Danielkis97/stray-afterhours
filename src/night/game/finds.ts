@@ -56,6 +56,8 @@ export class Finds {
   trail: { x: number; y: number; face: number; moving: boolean }[] = []; private shadeT = 0;
   crab: { x: number; y: number; t: number; a: number } | null = null;
   net: { x: number; y: number; t: number } | null = null;
+  /** The folding door, where one went in and where one came out. For the picture. */
+  gate: { x: number; y: number; t: number }[] = [];
   chimes = 0; // kills towards the hour (The Bell's Tongue)
   private eelT = 0; private bellT = 0; private burstT = 0; private wishT = 0; private bucketT = 0; private pail = 0; private boil = 0; private caps = 0; private moved = 0;
   private busy = 0; private debt = 0; private dashing = false; private dirty = false; private kills = 0; private rang = new Map<number, number>(); private met = new Set<number>(); private ram = new Map<number, number>();
@@ -338,6 +340,7 @@ export class Finds {
       if (this.snowT > 0 && Math.floor(run.time * 5) !== Math.floor((run.time - dt) * 5)) run.eachEnemyNear(run.px, run.py, SNOW_R + 10, (e) => { if (!e.def.boss && !e.def.structure && this.near(e, SNOW_R)) { e.slow = Math.max(e.slow, 0.45); e.slowT = Math.max(e.slowT, 0.6); } });
     }
     this.soak(dt); this.fly(dt);
+    if (this.gate.length) { for (const q of this.gate) q.t -= dt; this.gate = this.gate.filter((q) => q.t > 0); }
     if (this.crab) this.scuttle(dt);
     if (this.net) this.haul(dt);
     if (this.dirty) { this.dirty = false; run.recompute(); }
@@ -505,7 +508,7 @@ export class Finds {
       const at = d.farSide(); if (!at) return this.no("NO OTHER SIDE HERE");
       const x = run.px, y = run.py; own(() => { run.explodeFx(x, y - 8, 44, null); run.eachEnemyNear(x, y, 90, (e) => { if (Math.hypot(e.x - x, e.y - y) < 66 + e.r) run.dealDamage(e, 30 * S * (e.def.boss ? 0.5 : 1), null, { noCrit: true, stun: 1.2, knock: 200, kx: Math.sign(e.x - x) || 1, ky: 0 }); }); });
       run.px = at.x; run.py = at.y; run.dashT = 0; run.iframes = Math.max(run.iframes, 0.9); run.sound?.play("slam"); run.shake = Math.max(run.shake, 0.4);
-      run.particles.push({ x: at.x, y: at.y - 10, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#c89a5a", size: 80, kind: "ring" }); this.trail = [];
+      run.particles.push({ x: at.x, y: at.y - 10, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#c89a5a", size: 80, kind: "ring" }); this.trail = []; this.gate = [{ x, y, t: 0.8 }, { x: at.x, y: at.y, t: 0.55 }];
     } else if (id === "crab") {
       if (!fight) return this.no("NOBODY TO CHASE IT");
       this.crab = { x: run.px + run.face * 16, y: run.py + 4, t: 5, a: run.face > 0 ? 0 : Math.PI }; run.sound?.play("rattle");

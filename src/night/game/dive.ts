@@ -122,7 +122,7 @@ export class Dive {
   }
   private openExits() { let n = 0; for (const g of this.gates) if (g.from === this.cur.id && !g.open) { g.open = true; this.shut(g, false); this.dust(g, 4, 26); n++; } this.nooks.openFor(this.cur.id); if (n) this.run.sound?.play("rattle"); }
   /** What a grate shakes loose when it moves. For the eye only. */
-  private dust(g: { x: number; y: number }, n: number, v: number) { for (let i = 0; i < n * 2; i++) { const s = i % 2 ? 1 : -1, k = (i >> 1) / n; this.run.particles.push({ x: (g.x + 2) * TILE + s * (6 + k * 24), y: (g.y + 1) * TILE - 4, vx: s * v * (0.5 + k), vy: -6 - ((i * 7) % 5) * 3, life: 0.45 + ((i * 5) % 4) * 0.12, max: 0.8, color: i % 3 ? "#8a8498" : "#b8b0c4", size: 4 + ((i * 3) % 4), kind: "smoke" }); } }
+  private dust(g: { x: number; y: number }, n: number, v: number) { for (let i = 0; i < n * 2; i++) { const s = i % 2 ? 1 : -1, k = (i >> 1) / n, life = 0.45 + ((i * 5) % 4) * 0.12; this.run.particles.push({ x: (g.x + 2) * TILE + s * (6 + k * 24), y: (g.y + 1) * TILE - 4, vx: s * v * (0.5 + k), vy: -6 - ((i * 7) % 5) * 3, life, max: life, color: i % 3 ? "#8a8498" : "#b8b0c4", size: 4 + ((i * 3) % 4), kind: "smoke" }); } }
 
   // The camp under a boss hall: the lift up, and three things to buy with the caps found on the way.
   private pitchCamp() {

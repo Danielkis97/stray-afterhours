@@ -138,7 +138,7 @@ export function diveEvent(run: Run, kind: string, text: string, data: unknown, h
   if (kind === "tide" && tides++ < 2) host.toast(text, true);
   if (kind === "nook") host.toast(NOOK_HINT[(data as Side).kind]);
   if (kind === "lodger") host.introduce("#ffb84a", "SOMEBODY LIVES HERE", text, String(data));
-  if (kind === "undertow") host.introduce("#ff5a7a", text.toUpperCase(), "The undertow noticed", "Three things from further down. It takes its price out of you.");
+  if (kind === "undertow") show({ over: text.toUpperCase(), name: "The undertow noticed", line: "It does not often do that.", does: "Three things from further down. It takes the price out of you.", color: "#ff5a7a", pics: [], secs: 5 });
 }
 /** Learned once each, like all tips. */
 export function diveTips(run: Run, tip: (id: string, html: string) => void, press: string) {
