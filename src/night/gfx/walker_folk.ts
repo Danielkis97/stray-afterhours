@@ -81,7 +81,7 @@ const KEEPERS: Record<NpcId, Row> = {
   tinker: ["dragon", "#d8582a #f0a030 #c98a62 #ffd84a #3a3a4a #4a3a34 #2a2420 #5af0ff", "hair:spikes headwear:goggles top:tank pants:cargo shoes:boots eyes:slit brows:angry mouth:fang hands:gloves apron:leather stance:hip build:athletic"],
   banker: ["smooth", "#8ad0b8 #e8e4f4 #8ad0b8 #1a1a24 #3a2a6a #24203a #101016 #f0c860", "hair:slick top:tux pants:leather shoes:loafers neck:bow eyes:dark brows:none mouth:flat hands:gloves stance:crossed build:slim"],
 };
-const dress = (rows: Record<string, Row>) => Object.fromEntries(Object.entries(rows).map(([id, [archetype, cols, layers]]) => {
+export const dress = (rows: Record<string, Row>) => Object.fromEntries(Object.entries(rows).map(([id, [archetype, cols, layers]]) => {
   const [fur, hair, skin, eyes, top, pants, shoes, accent] = cols.split(" "), l = { ...BASE }; for (const x of layers.split(" ")) { const [k, v] = x.split(":"); l[k] = v; }
   return [id, { archetype, colors: { fur, hair, skin, eyes, top, pants, shoes, accent }, layers: l }];
 }));

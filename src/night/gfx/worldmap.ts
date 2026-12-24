@@ -312,6 +312,7 @@ export class WorldMap {
     for (const s of hub.stations) { if (s.id === "statue") continue; const x = X(s.x), y = Y(s.y); if (on(x, y, 9)) { const b = badge(STATION[s.id][0], STATION[s.id][1], !!s.soon); c.drawImage(b, x - 7, y - 9); } }
     for (const p of hub.folk.people) if (this.clear(p.x, p.y)) { const x = X(p.x), y = Y(p.y); if (on(x, y)) { c.fillStyle = "#120e1c"; c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = p.d.star ? GOLD : "#e8dcff"; c.fillRect(x, y, 1, 1); } }
     for (const o of hub.net?.others.values() ?? []) dot(X(o.x), Y(o.y), "#ffffff");
+    hub.quests.pins(c, X, Y, w, h, k, false);
     if (hub.travel) this.flag(c, X(hub.travel.x), Y(hub.travel.y));
     this.arrow(c, X(hub.x), Y(hub.y));
   }
@@ -386,6 +387,7 @@ export class WorldMap {
     for (const o of this.hub.net?.others.values() ?? []) { const x = X(o.x), y = Y(o.y); c.fillStyle = "#120e1c"; c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = "#ffffff"; c.fillRect(x - 1, y - 1, 3, 3); }
     this.clouds(c, ox, oy, k, dt);
     for (const r of WILD) { const n = this.names.get(r)!, ok = this.known(r), t = ok ? bigText(REGIONS[r].name.toUpperCase(), 2, REGIONS[r].color) : bigText("? ? ?", 2, "#8a88c0"), x = Math.max(4, Math.min(S - t.width - 4, Math.round(n.x * k) - (t.width >> 1))) - ox, y = Math.max(26, Math.round(n.y * k)) - oy; c.drawImage(t, x, y); if (ok) { const e = emblem(r); c.drawImage(e, x + (t.width >> 1) - 11, y - 21); } }
+    this.hub.quests.pins(c, X, Y, W, H, k, true);
     if (aim) this.flag(c, X(aim.x), Y(aim.y)); this.arrow(c, X(this.hub.x), Y(this.hub.y));
     this.chrome(c, W, H, aim, hp);
   }

@@ -84,6 +84,10 @@ import { figureNow } from "./gfx/walker";
 import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement } from "./data/achievements";
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
+import { jobLine, noteTick, openJournal, questLine, TalkView, tellNote, turnJournal, type JournalHost } from "./ui/journal";
+import { nightMask, questRun } from "./game/questbook";
+import { QUEST } from "./data/quests";
+import { MISSION, type MissionKind } from "./data/missions";
 const sign = (which: Sign) => `<img class="px sign" src="${pixelSign(which)}" alt=""/>`;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -142,6 +146,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
+  <div class="hud-job hidden" id="job"></div>
   <div class="hud-crew" id="crew"></div>
   <div class="hud-skills" id="skills"></div>
   <div class="hud-buttons"><button class="frame hidden" id="btn-bell" title="Strike the bell now: this self stays where it stands"><span>BELL</span><kbd data-btn='X'>${keyOf("use")}</kbd><i class="cd" id="bell-cd"></i></button><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
@@ -161,7 +166,9 @@ document.getElementById("app")!.innerHTML = `
 </section>
 <section id="hubhud" class="hidden" aria-label="Lowbell">
   <div class="hub-id frame"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span><b id="hub-name"></b><small id="hub-net">LOWBELL · LOCAL</small></span></div>
-  <div class="hub-actions"><button class="btn primary" id="hub-portal">Up top ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-passport">Passport</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
+  <div class="hub-actions"><button class="btn primary" id="hub-portal">Up top ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-journal">Journal</button><button class="btn" id="hub-passport">Passport</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
+  <button class="hub-quest hidden" id="hub-quest"></button>
+  <div class="quest-note" id="quest-note" role="status"></div>
   <div class="hub-read hidden" id="hub-read" aria-live="polite"></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
   <div class="hub-social hidden" id="hub-social"><div class="hub-emotes" id="hub-emotes"></div><button class="btn" id="hub-chat-btn">Chat <kbd>Enter</kbd></button></div>
@@ -185,7 +192,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -365,6 +372,7 @@ function startRun(orders: Orders | null = null) {
   // Night Orders: the same for everyone, so no gear and 1x heat.
   const where: StageId = orders || !placeOpen(place) ? "city" : place;
   attachRun(orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile)), orders);
+  if (!orders && where === "city") run!.missions.begin(run!, nightMask(profile)); // people by the road, and what the town needs from up there
   if (where === "depths") placeCard(0, DEPTHS_NAMES[0]); else if (where === "tower") quarterCard(0); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
 }
 // The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
@@ -645,6 +653,7 @@ function bookRun(run: Run): Booked {
   safely(() => payRivals(profile, run.rivals.met));
   safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
+  safely(() => { for (const t of questRun(profile, run)) tellNote({ kind: "step", title: QUEST[t.quest].title, text: t.next?.line ?? t.done.done, color: QUEST[t.quest].color, who: QUEST[t.quest].who }); });
   if (ordersRun) {
     const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
     o.tries++;
@@ -725,7 +734,8 @@ function syncHub() {
   if (!hub) return;
   hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
   hub.spotter.host = placeHost;
-  hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }) };
+  hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
+  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => talkView.show(s), tell: tellNote, changed: () => questLine(profile, bookHost) }; hub.quests.refresh(); questLine(profile, bookHost);
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
@@ -797,6 +807,8 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
   if (kind === "levelup") openLevelUp();
   if (kind === "arcana") openArcana();
+  if (kind === "job") { const D = MISSION[text as MissionKind]; if (data === "offer") toast(`${D.who.toUpperCase()} NEEDS A HAND`); else if (data === "won") toast(`${D.name.toUpperCase()} · DONE`, true); }
+  if (kind === "questitem") { toast(`${text.toUpperCase()} · IT GOES DOWN TO LOWBELL WITH YOU`, true); }
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
   if (kind === "rival") versus(text as ClassId, !!data);
   if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], rivalPicture(text as ClassId, "strike", true));
@@ -1269,7 +1281,9 @@ function updateHud(now: number) {
   renderSkills(); renderCrew();
   const shrine = nearShrine(run);
   const hint = $("interact");
-  hint.classList.toggle("hidden", !shrine);
+  const job = run.missions.can(run); jobLine(run);
+  hint.classList.toggle("hidden", !shrine && !job);
+  if (job) hint.innerHTML = `<kbd data-btn='X'>${KEY_E}</kbd> ${job.use}`; else
   if (shrine) hint.innerHTML = run.keys > 0 ? `<kbd data-btn='X'>${KEY_E}</kbd> Offer a key to the Lucky Cat` : `The Lucky Cat wants a key. Lookout towers drop them.`;
   drawMinimap();
 }
@@ -1380,7 +1394,7 @@ function tellMissing(row: HTMLElement) {
   toast(short.length ? `NOT ENOUGH ${short.join(", ")}` : (b.title || b.textContent || "Not yet").trim().toUpperCase()); sound.play("thunk");
 }
 function closeOverlay() {
-  $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide();
+  $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide(); talkView.stop();
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
@@ -1549,6 +1563,7 @@ function resume() {
 function openShrine() {
   if (!run || run.phase !== "play" || run.bossIntro > 0) return;
   if (run.tower) { run.strikeBell(); return; }
+  if (run.missions.press(run)) return;
   const o = nearShrine(run);
   if (!o || run.keys <= 0) return;
   run.phase = "paused";
@@ -1678,6 +1693,11 @@ function readCard(c: PlaceCard | null) {
   el.className = `hub-read ${c.kind}`; void el.offsetWidth; el.classList.add("in");
   el.innerHTML = `${c.pic ? `<img class="px" src="${c.pic.toDataURL()}" width="${c.pic.width * 4}" height="${c.pic.height * 4}" alt=""/>` : ""}<div><b>${esc(c.title)}</b>${c.lines.map((l) => `<p>${esc(l.text)}${l.from ? `<em>${esc(l.from)}</em>` : ""}</p>`).join("")}${c.foot ? `<small>${esc(c.foot)}</small>` : ""}</div>`;
 }
+// The stories of the town (game/quests): the talk at the foot of the picture and the book.
+const bookHost: JournalHost = { profile: () => profile, save: () => saveProfile(profile), overlay: (html, mode) => overlay(html, mode), close: () => closeOverlay(), sound: (c) => sound.play(c), key: keyOf, touch: () => device === "touch", map: () => openMap(), changed: () => questLine(profile, bookHost) };
+const talkView = new TalkView(bookHost);
+function openBook() { if (scene === "hub" && !overlayMode) { sound.play("page"); openJournal(bookHost); } }
+$("hub-journal").onclick = openBook;
 /** The Stray Passport: who you are on the left, one page per region on the right. */
 function openPassport(at?: RegionId, fresh = false) {
   const w = worldOf(profile), ids = Object.keys(REGIONS) as RegionId[], id = at ?? (hub ? regionAt(hub.map, hub.x, hub.y).id : "plaza"), R = REGIONS[id], has = w.stamps.includes(id), hand = HANDS[id], me = activeCharacter(profile);
@@ -2043,7 +2063,8 @@ function goBack() {
   else if (overlayMode === "restore") stopRestore();
   else if (overlayMode === "end") { if (performance.now() > guardUntil) leaveRun(); }
   else if (overlayMode === "creator") { if (activeCharacter(profile)) closeOverlay(); }
-  else if (["stash", "help"].includes(overlayMode)) closeOverlay();
+  else if (overlayMode === "talk") talkView.back();
+  else if (["stash", "help", "journal"].includes(overlayMode)) closeOverlay();
   else if (overlayMode) return;
   else if (run) { if (run.phase === "play") openPause(); else if (run.phase === "paused") { run.phase = "play"; openPause(); } }
   else if (scene === "prep") enterHub();
@@ -2058,6 +2079,9 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
   if (overlayMode === "map") { e.preventDefault(); if (["escape", "m", "b"].includes(k)) { if (!e.repeat) closeOverlay(); } else worldMap?.key(k); return; }
+  if (overlayMode === "talk") { e.preventDefault(); if (!e.repeat) talkView.key(k); return; }
+  if (overlayMode === "journal") { if (k === "j" && !e.repeat) closeOverlay(); if (["arrowleft", "arrowright", "a", "d"].includes(k)) turnJournal(bookHost, k === "a" || k === "arrowleft" ? -1 : 1); }
+  else if (k === "j" && !e.repeat) openBook();
   if (k === "m" && !e.repeat) openMap();
   if (k === "escape" && !e.repeat) goBack();
   if (k === "e" && run?.phase === "play") openShrine();
@@ -2172,6 +2196,7 @@ function padStep(dt: number) {
     if (p.take(PAD.B)) { if (walking) cur?.blur(); else key("escape"); }
     if (p.take(PAD.MENU)) key("escape");
     if (p.take(PAD.Y)) key("r");
+    if (overlayMode === "journal") { if (p.take(PAD.RB) || p.take(PAD.RT)) turnJournal(bookHost, 1); if (p.take(PAD.LB) || p.take(PAD.LT)) turnJournal(bookHost, -1); }
     return;
   }
   if (playing) {
@@ -2186,6 +2211,7 @@ function padStep(dt: number) {
     if (hub?.skate.on && p.take(PAD.A)) input.pressed.add(" "); // on the board A jumps, X still uses things
     if (p.take(PAD.A) || p.take(PAD.X)) key("e");
     if (p.take(PAD.VIEW)) { openMap(); return; }
+    if (p.take(PAD.RB) || p.take(PAD.LB)) { openBook(); return; }
     if (p.take(PAD.MENU)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
   }
 }
@@ -2261,6 +2287,7 @@ function picture(now: number) {
   } else if (hub && (scene === "hub" || scene === "prep")) {
     if (scene === "hub") pace(dt);
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
+    if (scene === "hub" && overlayMode === "talk") hub.step(dt, 0, 0); // whoever is talked to breathes, and the rain falls on
     if (scene === "hub" && !overlayMode) {
       const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && input.pad.down(PAD.A));
       hub.step(dt, m.x, m.y);
@@ -2271,6 +2298,7 @@ function picture(now: number) {
     else { hub.draw(renderer, dt); worldMap?.warm(2.5); drawHubMap(now); }
     renderNet();
     hubPrompt(now);
+    if (scene === "hub") noteTick(now, !overlayMode && hub.arrival <= 0 && $("hub-read").classList.contains("hidden"), bookHost);
     if (scene === "prep") drawStage(dt);
   } else if (showcase) {
     showcase.t += dt;

@@ -11,8 +11,8 @@ import type { QuestId, KeepId } from "../data/quests";
 type Ctx = CanvasRenderingContext2D;
 export type Art = { img: HTMLCanvasElement; ax: number; ay: number };
 const INK = "#120e1c", memo = new Map<string, unknown>();
-function once<T>(k: string, make: () => T): T { let v = memo.get(k) as T | undefined; if (v === undefined) memo.set(k, (v = make())); return v; }
-const art = (k: string, w: number, h: number, paint: (p: Pix) => void, ax = w >> 1, ay = h - 2, ink = true): Art => once(k, () => { const p = new Pix(w, h); paint(p); if (ink) p.selout(INK, 0.4, 0.2); return { img: p.canvas(), ax, ay }; });
+export function once<T>(k: string, make: () => T): T { let v = memo.get(k) as T | undefined; if (v === undefined) memo.set(k, (v = make())); return v; }
+export const art = (k: string, w: number, h: number, paint: (p: Pix) => void, ax = w >> 1, ay = h - 2, ink = true): Art => once(k, () => { const p = new Pix(w, h); paint(p); if (ink) p.selout(INK, 0.4, 0.2); return { img: p.canvas(), ax, ay }; });
 const rows = (p: Pix, l: string[], pal: Record<string, Color>, x = 1, y = 1) => l.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = pal[r[i]]; if (c) p.set(x + i, y + j, c); } });
 
 // ---------------------------------------------------------------- Monday

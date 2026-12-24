@@ -20,7 +20,7 @@ import { topOf } from "../gfx/spotart";
 import type { View } from "../gfx/avatar";
 
 /** What the app lends the people: the save, how to keep it, and where a finished story is announced. */
-export type FolkLink = { profile(): Profile; save(): void; tale(title: string, text: string, all: boolean): void; board?(): boolean };
+export type FolkLink = { profile(): Profile; save(): void; tale(title: string, text: string, all: boolean): void; board?(): boolean; /** Stories come first (game/quests): true when it was about one. */ quest?(p: Person): boolean };
 export const OUTER: RegionId[] = ["frost", "springs", "graves", "woods", "heights", "meadow", "beach", "marsh"];
 type Goal = { x: number; y: number; ax: number; ay: number; seat: number; who?: Person }; // ax, ay: what it is about; seat: height of a bench, 0 for none
 type Say = { text: string; t: number; life: number };
@@ -347,6 +347,7 @@ export class Folk implements HubSystem {
     if (this.scene?.at.includes(p)) this.scene = null;
     if (!p.step.back || p.mode === "walk") { if (Math.abs(dx) > 10) { p.view = "side"; p.face = dx > 0 ? 1 : -1; } else p.view = "front"; }
     if (p.page >= 0) { this.tell(p); return; }
+    if (this.link?.quest?.(p)) return;
     const met = this.has(`met:${id}`), tale = TALE[id];
     const nine = id === "tansy" && this.is("wait9", p);
     if (nine && !(p.i === 0 && p.mode === "act")) { // she tells it up there and nowhere else

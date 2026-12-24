@@ -89,7 +89,7 @@ export class Missions {
     if (m.state === "offer") return d < 42 ? { act: 0, use: MISSION[m.kind].use } : null; if (m.state !== "on") return null;
     if (m.kind === "liar") { const l = near(run.px, run.py, m.x - 46, m.y + 6), r = near(run.px, run.py, m.x + 46, m.y + 6); return Math.min(l, r) > 28 ? null : l < r ? { act: 1, use: "It was this one" } : { act: 2, use: "It was this one" }; }
     if (m.kind === "parcel" && m.armed > 0) return { act: 3, use: TICKING.use };
-    if (m.kind === "net" && m.fall <= 0 && near(run.px, run.py, m.tx, m.ty) < 170) return { act: 4, use: "Let the net go" };
+    if (m.kind === "net" && m.fall <= 0 && m.armed <= 0 && near(run.px, run.py, m.tx, m.ty) < 170) return { act: 4, use: "Let the net go" };
     return null;
   }
   /** The key was pressed: true when it was for this. */
@@ -159,7 +159,7 @@ export class Missions {
       case "liar": if (m.next <= 0) { const c = CASES[m.n]; m.count++; m.next = 5; const g = m.count % 2 ? m.guilty : 3 - m.guilty; this.say(g === m.guilty ? c.liar : c.other, g === 1 ? "left" : "right"); } if (late) this.end(run, false); return;
       case "wire": this.wires(run, m, dt); if (m.state === "on" && late) this.end(run, false); return;
       case "net": {
-        if (m.next <= 0) { m.next = 7; if (run.enemies.length < 30) this.send(run, m, 4); } m.count = 0; run.eachEnemyNear(m.tx, m.ty, NET_R + 10, (e) => { if (!e.def.structure && !e.def.boss && this.inRing(m, e.x, e.y)) m.count++; });
+        m.armed = Math.max(0, m.armed - dt); if (m.next <= 0) { m.next = 7; if (run.enemies.length < 30) this.send(run, m, 4); } m.count = 0; run.eachEnemyNear(m.tx, m.ty, NET_R + 10, (e) => { if (!e.def.structure && !e.def.boss && this.inRing(m, e.x, e.y)) m.count++; });
         if (m.fall > 0 && (m.fall -= dt) <= 0) this.drop(run, m); else if (late && m.state === "on") this.end(run, false); return;
       }
       case "bet": if (m.next <= 0) { m.next = 6; this.send(run, m, 3); } if (hit) this.end(run, false); else if (late) this.end(run, true); return;

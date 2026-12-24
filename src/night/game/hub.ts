@@ -28,6 +28,7 @@ import { MoonGate } from "../gfx/moongate";
 import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
+import { Quests } from "./quests";
 import { bubble } from "../gfx/speech";
 import { crownOf, topOf } from "../gfx/spotart";
 import { NPC_LOOKS } from "../gfx/walker_folk";
@@ -115,6 +116,8 @@ export class Hub {
   readonly life: Life;
   /** Everybody who lives out here, in the town and in the regions (game/folk). */
   readonly folk: Folk;
+  /** The stories of the town: talks, finds, errands and what they change (game/quests). */
+  readonly quests: Quests;
   /** The same people for other systems: where they are and whether they walk. They shout for themselves (barkCd). */
   get npcs(): { x: number; y: number; moving: boolean; barkCd: number; say: { text: string; life: number } | null }[] { return this.folk?.people ?? []; }
   constructor(public look: Appearance) {
@@ -135,6 +138,7 @@ export class Hub {
     this.systems.push((this.skate = new Skate(this, this.col)));
     this.systems.push((this.life = new Life(this)));
     this.systems.push((this.folk = new Folk(this, this.col)));
+    this.systems.push((this.quests = new Quests(this, this.col)));
     this.systems.push(new Falls());
     this.systems.push(new MoonGate(this));
   }

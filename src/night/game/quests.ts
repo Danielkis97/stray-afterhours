@@ -29,7 +29,7 @@ export type Note = { kind: "new" | "step" | "done" | "errand"; title: string; te
 export type QuestLink = { profile(): Profile; save(): void; open(place: "depths" | "tower"): boolean; talk(s: TalkScene): void; tell(n: Note): void; changed(): void };
 export type Target = { quest: QuestId; x: number; y: number; color: string; sign: "!" | "?"; /** Somewhere in this circle: one has to look. */ wide?: number };
 
-const GOLD = "#ffd25c", MINT = "#8ce0b4", CHALK = "#fff4e4";
+const GOLD = "#ffd25c", CHALK = "#fff4e4";
 type Thing = { art: Art; x: number; y: number; flat?: boolean; bob?: number; lift?: number };
 type Body = { x: number; y: number; w: number; h: number };
 const near = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
@@ -395,4 +395,3 @@ export class Quests implements HubSystem {
     const pin = this.targets(false)[0]; if (pin && !pin.wide) { const x = pin.x - r.ox, y = pin.y - 30 - r.oy; if (x < 0 || y < 0 || x > r.w || y > r.h) { const m = 24 * z, dx = x - r.w / 2, dy = y - r.h / 2, k = Math.min((r.w / 2 - m) / Math.abs(dx || 1), (r.h / 2 - m * 1.6) / Math.abs(dy || 1)), px = Math.round(r.w / 2 + dx * k), py = Math.round(r.h / 2 + dy * k), b = pic.mapPin(pin.color); c.globalAlpha = 0.8; c.drawImage(b, px - (b.width * z >> 1), py - (b.height * z >> 1) + (Math.sin(t * 4) > 0 ? 1 : 0), b.width * z, b.height * z); const a = Math.atan2(dy, dx); c.fillStyle = pin.color; for (let i = 0; i < 3; i++) c.fillRect(px + Math.round(Math.cos(a) * (14 + i * 3) * z), py + Math.round(Math.sin(a) * (14 + i * 3) * z), 2 * z, 2 * z); c.globalAlpha = 1; } }
   }
 }
-export { MINT };
