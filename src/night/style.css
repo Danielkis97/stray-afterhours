@@ -446,21 +446,25 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .ult-cut { position: absolute; inset: 0; pointer-events: none; --ult: #fff; overflow: hidden; z-index: 5; }
 .ult-cut .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; }
 .ult-cut .bar.top { top: 0; } .ult-cut .bar.bot { bottom: 0; }
-.ult-cut .flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fff, var(--ult) 40%, transparent 75%); opacity: 0; mix-blend-mode: screen; }
-.ult-cut .band { position: absolute; left: -10%; right: -10%; top: 30%; height: 150px; transform: skewY(-6deg) translateX(-110%); display: flex; align-items: center; gap: 24px; padding-left: 22%;
-  background: linear-gradient(90deg, #05050a 0%, color-mix(in srgb, var(--ult) 85%, #000) 18%, var(--ult) 50%, color-mix(in srgb, var(--ult) 85%, #000) 82%, #05050a 100%); box-shadow: 0 0 0 4px #05050a, 0 0 40px var(--ult); }
-.ult-cut .band::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 26px, #ffffff22 26px 30px); animation: cutslide .4s linear infinite; }
-.ult-cut img { height: 230px; image-rendering: pixelated; transform: skewY(6deg); margin-top: -70px; filter: drop-shadow(0 0 0 #000) drop-shadow(4px 4px 0 #05050a); position: relative; z-index: 1; }
-.ult-cut .txt { display: grid; transform: skewY(6deg) skewX(-10deg); position: relative; z-index: 1; }
-.ult-cut small { font-family: var(--mono); font-size: 13px; letter-spacing: .4em; color: #05050a; font-weight: 700; }
-.ult-cut b { font-family: var(--display); font-size: 84px; line-height: .95; color: #fff; text-shadow: 4px 4px 0 #05050a, -2px -2px 0 #05050a, 2px -2px 0 #05050a, -2px 2px 0 #05050a; }
+.ult-cut .flash { position: absolute; inset: 0; background: var(--ult); opacity: 0; mix-blend-mode: screen; }
+.ult-cut canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.ult-cut img { display: none; }
+/* The words lie on the slope of the band (gfx/cutin), each lands on its own. --high is the height of the band on the screen. */
+.ult-cut .txt { position: absolute; left: var(--x, 40%); top: var(--y, 40%); display: grid; gap: calc(var(--high) * .02); transform: translateY(-54%) rotate(-6deg) skewX(-10deg); transform-origin: 0 50%; white-space: nowrap; }
+.ult-cut small { font-family: var(--mono); font-size: max(9px, calc(var(--high) * .084)); letter-spacing: .34em; color: color-mix(in srgb, var(--ult) 60%, #fff); font-weight: 700; justify-self: start; padding: .28em .5em .28em .8em; background: #07060d; }
+.ult-cut b { justify-self: start; font-family: var(--display); font-size: calc(var(--high) * .56 * var(--fit, 1)); line-height: .95; text-transform: uppercase; color: #fff; --o: calc(var(--high) * .018); --u: calc(var(--o) * -1); text-shadow: calc(var(--o) * 1.7) calc(var(--o) * 1.7) 0 #07060d, var(--u) var(--u) 0 #07060d, var(--o) var(--u) 0 #07060d, var(--u) var(--o) 0 #07060d, var(--o) var(--o) 0 #07060d, 0 var(--u) 0 #07060d, var(--u) 0 0 #07060d; }
+@media (max-aspect-ratio: 1/1) { .ult-cut small { letter-spacing: .06em; } }
+.ult-cut b span { display: inline-block; }
 .ult-cut.play .bar { animation: cutbars 1.7s ease forwards; }
-.ult-cut.play .flash { animation: cutflash .5s ease-out forwards; }
-.ult-cut.play .band { animation: cutband 1.7s cubic-bezier(.2, .9, .2, 1) forwards; }
+.ult-cut.play .flash { animation: cutflash .22s ease-out forwards; }
+.ult-cut.play .txt { animation: cutaway 1.7s linear both; }
+.ult-cut.play small { animation: cutsmall .3s .2s cubic-bezier(.2, .9, .2, 1) both; }
+.ult-cut.play b span { animation: cutword .24s calc(.16s + var(--i, 0) * .07s) cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes cutbars { 0% { height: 0; } 12%, 80% { height: 9vh; } 100% { height: 0; } }
-@keyframes cutflash { 0% { opacity: .9; } 100% { opacity: 0; } }
-@keyframes cutband { 0% { transform: skewY(-6deg) translateX(-110%); } 14% { transform: skewY(-6deg) translateX(3%); } 22% { transform: skewY(-6deg) translateX(0); } 78% { transform: skewY(-6deg) translateX(4%); opacity: 1; } 100% { transform: skewY(-6deg) translateX(120%); opacity: 0; } }
-@keyframes cutslide { to { background-position: 30px 0; } }
+@keyframes cutflash { 0% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes cutaway { 0% { translate: 0 0; } 82% { translate: 14px -1.5px; animation-timing-function: cubic-bezier(.6, 0, .9, .4); } 97%, 100% { translate: 110vw -11.5vw; } }
+@keyframes cutsmall { 0% { opacity: 0; translate: 60px -6px; } 100% { opacity: 1; translate: 0 0; } }
+@keyframes cutword { 0% { opacity: 0; scale: 2.1; } 40% { opacity: 1; } 100% { opacity: 1; scale: 1; } }
 .toasts.hush, .intel-feed.hush, .loot-feed.hush, .coach.hush { opacity: 0; transition: opacity .1s; }
 /* While cards are on the table nothing else may talk: messages and the boss bar stood right behind the headline. */
 body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .coach) { opacity: 0; transition: opacity .1s; }
@@ -517,10 +521,9 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
   .bcut.p2 .bc-shade { background: linear-gradient(180deg, #05050af0 0%, #05050ac0 34%, #05050a00 60%); } .bcut.p2 .bc-slash { top: 23%; width: 90%; right: 5%; height: 21%; } .bcut.p2 .bc-fig { right: 50%; bottom: 56%; } .bcut.p2 .bc-txt { top: 7%; }
 }
 @media (prefers-reduced-motion: reduce) { .bc-flash { display: none; } .bc-scene, .bc-fig { animation: none; } }
-.ult-cut.evo img { height: 128px; margin-top: 0; filter: drop-shadow(0 0 12px #fff) drop-shadow(4px 4px 0 #05050a); animation: evospin 1.7s ease-out; }
-@keyframes evospin { 0% { transform: skewY(6deg) scale(.2) rotate(-200deg); } 25% { transform: skewY(6deg) scale(1.25) rotate(8deg); } 35%, 100% { transform: skewY(6deg) scale(1); } }
-@media (max-width: 760px) { .ult-cut.evo img { height: 78px; } }
-@media (max-width: 760px) { .ult-cut .band { height: 96px; padding-left: 8%; gap: 10px; } .ult-cut img { height: 140px; margin-top: -40px; } .ult-cut b { font-size: 40px; } .ult-cut small { font-size: 9px; letter-spacing: .22em; white-space: nowrap; } .ult-cut .txt { max-width: 62vw; } }
+.ult-cut.evo img { display: block; position: absolute; left: calc(var(--x) - var(--high) * .5); top: calc(var(--y) + var(--high) * .05); width: calc(var(--high) * .76); height: calc(var(--high) * .76); margin: calc(var(--high) * -.38) 0 0 calc(var(--high) * -.38); image-rendering: pixelated; filter: drop-shadow(0 0 0 #07060d) drop-shadow(4px 4px 0 #07060d); }
+.ult-cut.evo.play img { animation: evospin 1.7s ease-out both; }
+@keyframes evospin { 0%, 5% { opacity: 0; scale: .2; rotate: -200deg; } 9% { opacity: 1; } 18% { scale: 1.25; rotate: 8deg; } 25%, 82% { scale: 1; rotate: 0deg; translate: 0 0; animation-timing-function: cubic-bezier(.6, 0, .9, .4); } 97%, 100% { scale: 1; rotate: 0deg; translate: 110vw -11.5vw; } }
 .ult-card, .boss-card { position: absolute; left: 0; right: 0; top: 30%; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 3px 0 #000, 0 0 24px #000; }
 .ult-card { --ult: #fff; }
 .ult-card.play, .boss-card.play { animation: namecard 1.8s cubic-bezier(.2, .9, .2, 1) forwards; }
@@ -675,7 +678,6 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .lvcard .ribbon { top: -14px; font-size: 9px; padding: 2px 8px; }
   .lvcard:hover, .lvcard:focus-visible { transform: none; }
   .levelup .modal-actions { margin-top: 2px; } .levelup .modal-actions .btn { font-size: 15px; padding: 5px 12px; }
-  .ult-cut .band { height: 90px; } .ult-cut img { height: 130px; margin-top: -30px; } .ult-cut b { font-size: 44px; }
 }
 
 /* New enemy intel: small cards on the left edge, out of the fight. */

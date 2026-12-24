@@ -83,6 +83,8 @@ export function rivalWords(c: Ctx, X: Num, Y: Num, rv: Rivals, run: Run, t: numb
 }
 const pics = new Map<string, string>();
 /** For the interface: the figure in a pose, cut to what is painted. */
+/** The awakened rival standing, without the ring of light behind it (for the band of gfx/cutin). */
+export const rivalStand = (id: ClassId) => speciesAtlas(id as SpeciesId, { ...rivalLook(id, true), rank: 2 }).frames.idle[0];
 export function rivalPicture(id: ClassId, mode: "stand" | "strike" | "dark" = "stand", up = false): string {
   const key = `${id}${mode}${up}`, hit = pics.get(key); if (hit) return hit;
   let img = mode === "strike" ? frame(id, up, "attack", (SP_FRAMES.attack / SP_FPS.attack) * 0.5) : frame(id, up, "idle", 0); if (mode === "dark") img = tint(img, "#05050c");

@@ -74,7 +74,8 @@ import { CREW_MAX, LOCK_HITS } from "./game/pals";
 import { palPicture, palReady } from "./gfx/palart";
 import { RIVALS, payRivals } from "./data/rivals";
 import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
-import { rivalPicture } from "./gfx/rivalart";
+import { rivalPicture, rivalStand } from "./gfx/rivalart";
+import { cutFigure, cutIn } from "./gfx/cutin";
 import { heard } from "./game/keepers";
 import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
@@ -165,7 +166,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
   <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
-  <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><div class="band"><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div></div>
+  <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><canvas id="ult-band" width="1" height="1"></canvas><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
   <div class="interact-hint frame hidden" id="interact"></div>
@@ -848,7 +849,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
-  if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
+  if (kind === "ultready") { if (run) cutFace(run.classId, ULTIMATES[run.classId].color); toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
@@ -861,7 +862,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "questitem") { toast(`${text.toUpperCase()} · IT GOES DOWN TO LOWBELL WITH YOU`, true); }
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
   if (kind === "rival") versus(text as ClassId, !!data);
-  if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], rivalPicture(text as ClassId, "strike", true));
+  if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], cutFigure(`rival:${text}`, () => rivalStand(text as ClassId), RIVAL_COLOR[text as ClassId]));
   if (kind === "rivaldown") introduce(RIVAL_COLOR[text as ClassId], "DUEL WON · WALK TO YOUR CHOICE", CLASSES[text as ClassId].title, `"${RIVALS[text as ClassId].beaten}"`);
   if (kind === "rivalhand") { introduce(RIVAL_COLOR[text as ClassId], "THEY WILL TURN UP AT THE NEXT BOSS", "Handshake", `"${RIVALS[text as ClassId].hand}"`); crewKey = "-"; }
   if (kind === "rivalbag") introduce("#ffcf4a", "THEY WILL BE BACK FOR IT", "The bag is yours", `"${RIVALS[text as ClassId].bag}"`);
@@ -949,24 +950,28 @@ function introduce(color: string, over: string, name: string, line: string) {
 let cardTimer = 0;
 let bossBannerStartsAt = Number.POSITIVE_INFINITY, bossBannerEndsAt = Number.POSITIVE_INFINITY;
 let bossCutEndsAt = Number.POSITIVE_INFINITY, bossCutHushed = false;
-// Ultimates fire with a fighting-game cut-in (owner 26.10.: "epic, a great feel"): a colour flash, cinema bars,
-// and a slanted band that slams across the screen with the Stray in its ultimate pose and the move's name.
-const ultArt = new Map<string, string>();
-// Evolutions and fusions reuse the band in gold with the skill's icon instead of the Stray.
-function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color, iconArt?: string) {
-  const el = $("ult-cut");
-  el.classList.toggle("evo", !!iconArt && label !== "RIVAL");
+// Ultimates fire with a fighting-game cut-in (owner 26.10.: "epic, a great feel"): cinema bars, a slanted band that opens
+// like a blade cut (gfx/cutin) with the Waker's face large in it, and the name of the move beside it, word by word.
+let cutRaf = 0;
+const CUT_MS = 1700;
+/** The face of the Waker as awakened as it is right now, large, on a band of this colour. */
+const cutFace = (cls: ClassId, color: string) => { const look = view?.waking, rank = Math.min(2, look?.rank ?? 0); return cutFigure(`${cls}:${rank}:${look?.el ?? ""}`, () => speciesAtlas(cls as SpeciesId, look && { ...look, rank }).frames.idle[0], color); };
+// Evolutions and fusions reuse the band in gold with the skill's icon instead of the Waker.
+function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color, art?: string | ReturnType<typeof cutFigure>) {
+  const el = $("ult-cut"), cv = $<HTMLCanvasElement>("ult-band"), title = $("ult-name"), icon = typeof art === "string" ? art : "";
+  el.classList.toggle("evo", !!icon);
   el.style.setProperty("--ult", color);
   $("ult-who").textContent = `${CLASSES[cls].title.toUpperCase()} · ${label}`;
-  $("ult-name").textContent = name;
-  // The band shows the Stray as awakened as it is right now.
-  const look = view?.waking, key = `${cls}:${look?.rank ?? 0}:${look?.el ?? ""}`;
-  let art = ultArt.get(key);
-  if (!art) { const f = speciesAtlas(cls as SpeciesId, look).frames.ult; art = f[Math.min(SP_KEY.ult ?? 3, f.length - 1)].toDataURL(); ultArt.set(key, art); }
-  ($("ult-art") as HTMLImageElement).src = iconArt ?? art;
-  el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
+  title.innerHTML = name.split(" ").map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" ");
+  const cut = cutIn(cv, innerWidth, innerHeight, CUT_MS, color, icon ? null : typeof art === "object" ? art : cutFace(cls, color));
+  if (icon) ($("ult-art") as HTMLImageElement).src = icon;
+  el.style.setProperty("--x", `${Math.round(cut.x)}px`); el.style.setProperty("--y", `${Math.round(cut.y)}px`); el.style.setProperty("--high", `${cut.high}px`); el.style.setProperty("--fit", "1");
+  el.classList.remove("hidden", "play"); void el.offsetWidth;
+  // Long names are set smaller until they stand on the band.
+  el.style.setProperty("--fit", String(Math.min(1, cut.wide / Math.max(1, title.offsetWidth)))); el.classList.add("play");
+  cancelAnimationFrame(cutRaf); const t0 = performance.now(), step = () => { const t = performance.now() - t0; cut.draw(t); if (t < CUT_MS) cutRaf = requestAnimationFrame(step); }; step();
   clearTimeout(cardTimer);
-  cardTimer = window.setTimeout(() => el.classList.add("hidden"), 1700);
+  cardTimer = window.setTimeout(() => el.classList.add("hidden"), CUT_MS);
 }
 function bossCard(name: string) {
   const el = $("boss-card");
@@ -2332,11 +2337,11 @@ function groundwork() {
 function frame(now: number) {
   requestAnimationFrame(frame); // first, so that nothing below can stop the pictures
   if (halted) { last = now; safely(() => padStep(0)); input.endFrame(); return; }
-  const good = Math.min(100, now - last) * 0.006; // forgotten by the clock, not by the picture: on a fast screen a fault that kept coming back was forgiven in between
+  const good = Math.max(0, Math.min(100, now - last)) * 0.006; // forgotten by the clock, not by the picture: on a fast screen a fault that kept coming back was forgiven in between
   try { picture(now); faultN = Math.max(0, faultN - good); } catch (e) { stumble(e); }
 }
 function picture(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the time of a picture may lie a little before the click that set `last`
   last = now;
   if (groundwork()) { if (run) bossAhead(run, 8); warm.step(); return; }
   warm.step(!overlayMode);

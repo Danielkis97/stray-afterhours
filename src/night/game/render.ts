@@ -1703,7 +1703,7 @@ export class RunView {
     // A fresh cast restarts the attack swing.
     if (anim !== this.pAnim || (anim === "attack" && fresh)) { this.pAnim = anim; this.pStart = anim === "attack" ? this.atkStart : this.t; }
     this.lastCast = run.castT;
-    const frames = atlas.frames[anim], k = Math.floor((this.t - this.pStart) * SP_FPS[anim]);
+    const frames = atlas.frames[anim], k = Math.max(0, Math.floor((this.t - this.pStart) * SP_FPS[anim]));
     const ache = this.t - this.hurtAt;
     let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
     // On the run the legs keep their stride while arms and weapon play the attack.
