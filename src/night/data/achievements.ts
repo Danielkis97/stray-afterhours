@@ -5,6 +5,9 @@ import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
 import type { Profile } from "../game/loot";
 import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
+import { ERRANDS, QUESTS } from "./quests";
+import { MISSION_KINDS } from "./missions";
+import { errandsDone, finished as told } from "../game/questbook";
 
 /** Lifetime counters the profile does not keep elsewhere. */
 export type Feats = {
@@ -120,6 +123,16 @@ add("Out there", "world-stories", "Until the Embers", "Stay to the end of every 
 add("Out there", "world-sky", "Joined-Up Stars", "Find every picture in the sky over Moon Meadow.", PICTURES.length, (p) => noted(p, "sky:"));
 add("Out there", "world-choir", "Sung Back", "Play the wood a tune it can remember.", 1, (p) => (p.world?.notes?.includes("choir") ? 1 : 0));
 add("Out there", "world-line", "Still Standing On It", "Land your first line of tricks on the skateboard.", 1, (p) => ((p.world?.best ?? 0) > 0 ? 1 : 0));
+// The people of the town (data/quests) and those by the road up in the city (data/missions).
+const jobs = (p: Profile) => Object.values(p.quests?.jobs ?? {}).reduce<number>((a, b) => a + (b ?? 0), 0);
+add("Lowbell", "story-1", "Somebody Asked", "See the first story of the town through to its end.", 1, (p) => told(p).length);
+add("Lowbell", "story-5", "One of Us", "See five stories of the town through to their end.", 5, (p) => told(p).length);
+add("Lowbell", "story-all", "Everybody's Business", "See every story of the town through to its end.", QUESTS.length, (p) => told(p).length);
+add("Lowbell", "small-5", "Nobody Asked", "Put five small things right around the town.", 5, errandsDone);
+add("Lowbell", "small-all", "Not One Left Lying", "Put every small thing right around the town.", ERRANDS.length, errandsDone);
+add("Lowbell", "road-1", "Got a Minute?", "Help somebody by the road, up in the city.", 1, jobs);
+add("Lowbell", "road-25", "Known on Every Corner", "Help people by the road 25 times.", 25, jobs);
+add("Lowbell", "road-kinds", "All Kinds of People", "Help every kind of person by the road once.", MISSION_KINDS.length, (p) => MISSION_KINDS.filter((k) => p.quests?.jobs?.[k]).length);
 export const ACHIEVEMENTS = A;
 
 /** Marks every newly reached achievement as earned and returns them. */

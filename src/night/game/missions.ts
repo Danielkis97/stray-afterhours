@@ -87,7 +87,7 @@ export class Missions {
   can(run: Run): { act: Act; use: string } | null {
     const m = this.cur; if (!m || run.phase !== "play" || run.bossIntro > 0) return null; const d = near(run.px, run.py, m.x, m.y);
     if (m.state === "offer") return d < 42 ? { act: 0, use: MISSION[m.kind].use } : null; if (m.state !== "on") return null;
-    if (m.kind === "liar") { const l = near(run.px, run.py, m.x - 46, m.y + 6), r = near(run.px, run.py, m.x + 46, m.y + 6); return Math.min(l, r) > 28 ? null : l < r ? { act: 1, use: "It was this one" } : { act: 2, use: "It was this one" }; }
+    if (m.kind === "liar") { if (m.t < 3.2) return null; /* let them speak first */ const l = near(run.px, run.py, m.x - 46, m.y + 6), r = near(run.px, run.py, m.x + 46, m.y + 6); return Math.min(l, r) > 28 ? null : l < r ? { act: 1, use: "It was this one" } : { act: 2, use: "It was this one" }; }
     if (m.kind === "parcel" && m.armed > 0) return { act: 3, use: TICKING.use };
     if (m.kind === "net" && m.fall <= 0 && m.armed <= 0 && near(run.px, run.py, m.tx, m.ty) < 170) return { act: 4, use: "Let the net go" };
     return null;
@@ -105,7 +105,7 @@ export class Missions {
     m.fall = 0.42; run.sound?.play("whoosh");
   }
   private accept(run: Run, m: Mission) {
-    m.state = "on"; m.t = 0; this.hp = run.hp; this.say(MISSION[m.kind].yes, "giver"); run.sound?.play("found"); run.onEvent("job", m.kind, "on");     const time = (s: number) => { m.left = m.full = s; };
+    m.state = "on"; m.t = 0; this.hp = run.hp; this.say(MISSION[m.kind].yes, "giver"); run.sound?.play("found"); run.onEvent("job", m.kind, "on"); const time = (s: number) => { m.left = m.full = s; };
     if (m.kind === "parcel") { time(this.clock(run, m)); if (m.ticking) m.next = m.full * 0.55; }
     if (m.kind === "walk") { time(70); m.walk = this.body(m.x, m.y); m.next = 4; }
     if (m.kind === "thief") { time(32); const a = Math.atan2(m.y - run.py, m.x - run.px); m.walk = this.body(m.x + Math.cos(a) * 42, m.y + Math.sin(a) * 30); m.next = 1.6; if (run.col.circleBlocked(m.walk.x, m.walk.y, 6)) { m.walk.x = m.x; m.walk.y = m.y; } }
@@ -141,7 +141,7 @@ export class Missions {
     if (m.state !== "on") { if (m.walk) this.walker(run, m, dt, true); if (m.t > 4.6) { this.cur = null; this.nextT = run.time + 62 + this.rng.range(0, 26); } return; }
     if (run.arena || run.bossIntro > 0 || run.boss) { m.state = "off"; m.t = 0; this.say(MISSION[m.kind].off, m.kind === "walk" ? "walk" : "giver"); run.onEvent("job", m.kind, "off"); return; }
     if (run.rivals.foe) return; // two of them want to fight it out: everybody else holds their breath
-    m.left -= dt; m.next -= dt; const hit = run.hp < this.hp - 0.5, late = m.left <= 0;
+    m.left -= dt; if (m.kind !== "parcel") m.next -= dt; /* there it is the moment when the parcel begins to tick */ const hit = run.hp < this.hp - 0.5, late = m.left <= 0;
     switch (m.kind) {
       case "parcel": {
         if (m.fall > 0) { if ((m.fall -= dt) <= 0) this.bang(run, m, true); return; }

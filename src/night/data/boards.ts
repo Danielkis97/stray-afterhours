@@ -3,8 +3,10 @@
 // gfx/skateart from the palette next to it ("." is the wood).
 import type { Profile } from "../game/loot";
 import { emptyWorld, type WorldSave } from "../world/places";
+import type { QuestId } from "./quests";
+import { stateOf } from "../game/questbook";
 
-export type DeckId = "alley" | "milk" | "koi" | "noodle" | "cheese" | "paint" | "petal" | "nine" | "trip" | "toybox" | "tag" | "comet";
+export type DeckId = "alley" | "milk" | "koi" | "noodle" | "cheese" | "paint" | "petal" | "nine" | "trip" | "toybox" | "tag" | "comet" | "forty" | "small" | "way";
 export type Deck = {
   id: DeckId; name: string; line: string;
   /** One plain line: how to get it. */
@@ -18,6 +20,7 @@ export type Deck = {
 /** The open-world part of a save; older saves get an empty one. */
 export const worldOf = (p: Profile): WorldSave => (p.world ??= emptyWorld());
 const n = (v: unknown[] | undefined) => v?.length ?? 0;
+const told = (p: Profile, id: QuestId) => (stateOf(p, id) === "done" ? 1 : 0);
 
 export const DECKS: Record<DeckId, Deck> = {
   alley: {
@@ -210,6 +213,54 @@ export const DECKS: Record<DeckId, Deck> = {
       "....eeeeddddddccbbbaaa..",
       "..f........ddddccbb.....",
       ".......f..........f.....",
+    ],
+  },
+  forty: {
+    id: "forty", name: "Forty Feet", line: "Three dead boards and one good reason. She counted the feet.",
+    how: "Finish Odessa's story.", need: 1, have: (p) => told(p, "boat"),
+    wood: "#6a4a34", edge: "#e8c088", grip: "#3a3a3a", tip: "#e8a060", wheel: "#c8d8d0", trail: ["#fff0d0", "#e8a060"],
+    pal: { a: "#c8543a", b: "#4a8a8a", c: "#e0b04a", d: "#d8d4c8", e: "#f4ead0" },
+    art: [
+      "aaaaaa.bbbbbbb.ccccccccc",
+      "a.aaaa.b..bbbb.cccc.cccc",
+      "aaaaaadbbbbbbbdccccccccc",
+      "aeaaaaddbbb.bbddcccceccc",
+      "aaaeaadbbbbbbbdccecccccc",
+      "aaaaaa.bbbb..b.ccccccccc",
+      "aa.aaa.bbbbbbb.cccccc.cc",
+      "aaaaaa.bbbbbbb.ccccccccc",
+    ],
+  },
+  small: {
+    id: "small", name: "Small Things", line: "Nobody asked for any of it.",
+    how: "Put 9 small things right around the town.", need: 9, have: (p) => Object.values(p.quests?.errands ?? {}).filter((v) => v === 2).length,
+    wood: "#2f3a5a", edge: "#8ab0e0", grip: "#242a40", tip: "#f4ead0", wheel: "#ffd25c", trail: ["#ffffff", "#8ab0e0"],
+    pal: { a: "#ffd25c", b: "#f4ead0", c: "#e87a8a", d: "#8ce0b4", e: "#8ab0e0" },
+    art: [
+      "........................",
+      "..a.....bbb.......c.....",
+      "..a....b.b.b.....ccc....",
+      "aaaaa..bbbbb.dd.ccccc...",
+      "..a....b.b.b.dd..ccc....",
+      "..a.....bbb.......c.....",
+      "....e...........e.......",
+      "........................",
+    ],
+  },
+  way: {
+    id: "way", name: "Right of Way", line: "Somebody up there needed a minute. You had one.",
+    how: "Help 12 people by the road, up in the city.", need: 12, have: (p) => Object.values(p.quests?.jobs ?? {}).reduce<number>((a, b) => a + (b ?? 0), 0),
+    wood: "#3a3a48", edge: "#c8c8d8", grip: "#24242e", tip: "#ffd23a", wheel: "#f0f0f0", trail: ["#ffffff", "#ffd23a"],
+    pal: { a: "#f0ece0", b: "#ff5a4a", c: "#e8a060", d: "#ffd23a" },
+    art: [
+      "dddddddddddddddddddddddd",
+      "........................",
+      "aaa..aaa..aaa..aaa.....b",
+      "........................",
+      ".............ccc.......b",
+      "aaa..aaa..aaaccc..aaa..b",
+      ".............ccc........",
+      "dddddddddddddddddddddddd",
     ],
   },
 };
