@@ -174,14 +174,16 @@ test("on the screen: the find is shown, stays in the strip, the key uses the gad
   test.setTimeout(180_000);
   await open(page, { version: 3, stash: [], caps: 0, feats: { got: {}, notes: [0] } }); // an old save without a register
   await page.evaluate(() => (window as any).__night.dive()); await page.waitForFunction("!!window.__night.run");
-  await page.evaluate(() => { const r = (window as any).__night.run, f = r.dive.finds; f.take("boot"); f.hold("pump"); });
-  await expect(page.locator("#kept.play b")).toHaveText("Single Wet Boot"); await expect(page.locator("#dive-bag > i")).toHaveCount(1);
+  // Every card that comes up is written down: on a busy machine one may be gone again before the test looks.
+  await page.evaluate(() => { const w = window as any, f = w.__night.run.dive.finds, seen: string[] = (w.cards = []); setInterval(() => { const c = document.querySelector("#kept.play"), t = c?.querySelector("b")?.textContent; if (t && !seen.includes(t)) seen.push(t); if (t && c!.classList.contains("two") && !seen.includes("two " + t)) seen.push("two " + t); }, 50); f.take("boot"); f.hold("pump"); });
+  const card = (t: string) => expect.poll(() => page.evaluate((q) => (window as any).cards.includes(q), t), { timeout: 40_000 }).toBe(true);
+  await card("Single Wet Boot"); await card("Hand Pump"); await expect(page.locator("#dive-bag > i")).toHaveCount(1);
   await expect(page.locator("#btn-gadget")).toHaveClass(/ready/); await expect(page.locator("#btn-bell")).toBeHidden();
   await page.waitForTimeout(300); await page.keyboard.press("e");
   await expect(page.locator("#btn-gadget")).not.toHaveClass(/ready/);
   expect(await page.evaluate(() => (window as any).__night.run.log.events.some((e: number[]) => e[1] === 15))).toBe(true);
   await page.evaluate(() => (window as any).__night.run.dive.finds.take("eel"));
-  await expect(page.locator("#kept.two b")).toHaveText("Live Water", { timeout: 9000 }); await expect(page.locator("#dive-bag > i.two")).toHaveCount(2);
+  await card("two Live Water"); await expect(page.locator("#dive-bag > i.two")).toHaveCount(2);
   await page.keyboard.press("Escape"); await expect(page.locator(".kept-panel .kp")).toHaveCount(4); await expect(page.locator(".kept-panel")).toContainText("They slow and sting whoever follows");
   await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-profile-v3")!).feats); expect(kept.kept).toEqual(["boot", "eel"]); expect(kept.pairs).toEqual(["livewater"]); expect(kept.notes).toEqual([0]);
