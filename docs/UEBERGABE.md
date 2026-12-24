@@ -1,4 +1,4 @@
-# Übergabe, 23. Dezember 2026, 22 Uhr
+# Übergabe, 24. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -9,57 +9,40 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 ## Wo der Code liegt
 
-- `claude/playtest-fixes`: letzter geprüfter Stand.
-- Auf dem Rechner des Besitzers liegt derselbe Stand (oder ein neuerer) unverbucht im Projektordner. Vor dem Weiterarbeiten
-  `git status` ansehen: nichts verwerfen, nichts überschreiben. **Nie zwei Sitzungen gleichzeitig im selben Ordner.**
+- `claude/playtest-fixes`: letzter geprüfter und veröffentlichter Stand.
+- Auf dem Rechner des Besitzers kann ein neuerer Stand liegen (`wip/...`). Vor dem Weiterarbeiten `git status` ansehen:
+  nichts verwerfen, nichts überschreiben. **Nie zwei Sitzungen gleichzeitig im selben Ordner.**
 - Privates (Test-Link, Deploy-Schritte): nur lokal in `work/PRIVAT.md`. Werkzeuge: `work/tools/` (beide nicht auf GitHub).
 
-## Fertig seit dem 23.12.
+## Fertig
 
-- Eigener Name und eigene Geschichte (`docs/LORE.md`, `data/lore.ts`, `ui/wordmark.ts`): Stadt **Lowbell**, die Spieler sind **Wakers**,
-  die Bosse **Tollkeepers**, linkes Tor **The Depths**, rechtes Tor **The Tower**. Kein Wallet-Knopf. Kennungen in Spielständen sind unverändert.
-- Karte in Sechsecken, nur das betretene wird frei; ruhiger Dampf über den heißen Quellen.
-- **Gesichter** (wichtigster Wunsch): Spielfigur (`walker_face.ts`, `walker_head.ts`) und die zwölf Kämpfer (`anime.ts` `skull`, `face`; `HEAD` in
-  `hero.ts`) haben größere Köpfe, ruhige Haut (`calm`), klare Augen, Haare als eine große Fläche (`mass`). Regel: wenige Töne, keine
-  einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
-- Saubere Linien zwischen den Teilen: `gfx/crisp.ts` (Kämpfer, Spielfigur), `art/figures/clarify.py` (Blender-Figuren).
+- **Name und Geschichte** (`docs/LORE.md`, `data/lore.ts`): Stadt **Lowbell**, Spieler sind **Wakers**, Bosse **Tollkeepers**, linkes Tor
+  **The Depths**, rechtes Tor **The Tower**. Kein Wallet-Knopf. Kennungen in Spielständen sind unverändert.
+- **The Tower** (`game/tower.ts`, `towergames.ts`, `clockwork.ts`, `winder.ts`): dreizehn Sekunden je Schlag, frühere Ichs spielen mit,
+  sieben Uhrwerk-Gegner, Räume mit Waage, Flamme und Wächterauge, Perpetua im zwölften Stock, ein Geheimnis ("The Minute That Is Missing").
+- **The Depths** (`game/finds.ts`, `nooks.ts`, `world/nooks.ts`): Kammern mit Nebenräumen, Funde, die man trägt, ein Gerät auf einer Taste, Plan der Kammern.
+- **Die Glocke verbindet die Welten** (`game/belltown.ts`, `data/bell.ts`, `data/works.ts`, `ui/bell.ts`): jeder Tollkeeper gibt einen von dreizehn Schlägen
+  zurück, jeder Schlag öffnet etwas in einer anderen Welt. Andenken zum Mitnehmen, Werke in Ausrüstung, Tollwork-Stücke, aufgezogene Nächte.
+- **Quests** (`data/quests.ts`, `game/quests.ts`, `ui/journal.ts`): neun Geschichten mit Wahl und sichtbaren Folgen, dreizehn kleine Aufträge,
+  acht Arten kurzer Aufträge oben in der Stadt (`data/missions.ts`), Tagebuch auf Taste J.
+- **Angeln am Strand** (`game/fishing.ts`, `data/fish.ts`): Hafen "Rope's End", fünf Stellen, Fische nach dem Takt eines Glockenseils, eigenes Fischbuch.
+- **Offene Welt**: Sitzen, Baden und Klettern mit eigenen Bewegungen, Kamera ohne Sprünge, Tierseite im Pass, freie Wände, Karte sofort offen.
+- **Kampfbild**: Gegner holen aus und schlagen sichtbar, vier Arten zu fallen, Figuren bremsen mit Gewicht, Treffer klingen nach Element.
+- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback und Scrapjaw. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
+  mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).
 
-## Gerade in Arbeit
+## Offen, in dieser Reihenfolge
 
-| Was | Stand | Nächster Schritt |
-|---|---|---|
-| Silverback | alle 156 Bilder gerendert | `py art/figures/pack_boss.py silverback`, im Kampf ansehen, Test, sichern |
-| Scrapjaw, Landlord, Mother Moth | Modell fertig, Gesichter gut | rendern mit `FIG_CPU=1 FIG_SS=6 ... --queue --fast`, einpacken, `fx` prüfen |
-| Madame Nine | echter Katzenkopf modelliert (Tuch, Münzen, Stein), lebende Effekte `fx` und `finish` im Spielcode | rendern, einpacken, im Kampf ansehen |
-| Dogcatcher | alt gezeichnet | gleiche Machart |
-| Rechtes Tor, **The Tower** | Entwurf steht (unten) | bauen |
-| Kanal, Verbindung der Welten, Quests | offen | nach dem Turm |
+1. **Bosse in Blender**: Madame Nine, Dogcatcher, Landlord, Mother Moth. Modelle fertig, Bilder fehlen. Rendern, `py art/figures/pack_boss.py <name>`, im Kampf ansehen.
+2. Coolere **Namen für die Figuren** (`data/folk.ts`, Ladenbesitzer, Kämpfer). Kennungen (`id`) nicht ändern, sonst gehen Spielstände kaputt. Wunsch vom 23.12.
+3. Kleinigkeiten: Hexenhütte neu rendern, abgeschnittene Pflanzen, hohe Ohren und Hörner oben am Porträt.
+4. Tests für Sechsecke mit altem Spielstand, Mitfahrer auf dem Brett, Namensschilder.
 
-### The Tower, der Entwurf
+## Neue Regeln in einer Nacht: so geht es
 
-Runde Uhrenräume, der Boden ist ein Zifferblatt. **Dreizehn Sekunden je Schlag, dreizehn Schläge.** Ein großer Zeiger läuft über den Boden
-und ist die Uhr. Beim Glockenschlag spult der Raum zurück: dieselben Gegner, man selbst wieder am Eingang, Wunden und Beute bleiben, und das
-eigene frühere Ich läuft den aufgezeichneten Weg noch einmal neben einem und setzt die eigene Fähigkeit ein. Räume: Gewichte und Platten,
-Aufziehräder, ein Wächter in einem einzigen Schlag, eine Glockenstafel, ein Schwarm. Zwischen den Stockwerken Verbesserungen ("movements").
-Alle vier Stockwerke ein Absatz mit Aufzug. Boss 12 ist der Uhrmacher, Boss 13 das eigene erste Ich.
-
-## Wünsche des Besitzers, die gelten
-
-1. **Pixel-Bild insgesamt** auf das höchste Niveau (`docs/QUALITY_PLAN.md`).
-2. **Kanal (linkes Tor)**: mehr aufgebaut wie Binding of Isaac (Räume, Türen, Karte aus Kammern), aber im eigenen Stil und nichts kopiert.
-3. **Rechtes Tor**: ein eigenes neues Spiel, darf komplex sein.
-4. **Alle drei Welten verbinden**: Gegenstände oder Freischaltungen aus einer Welt zählen in den anderen.
-5. **Offene Welt**: mehr Nebenmissionen und Quests, die Sinn ergeben.
-
-Maßstab: Steam-würdig. Entscheidungen zur Gestaltung trifft Claude.
-
-## Danach, in dieser Reihenfolge
-
-1. Coolere, passendere **Namen für die Figuren** (Bewohner in `data/folk.ts`, Ladenbesitzer, Kämpfer). Kennungen (`id`) nicht ändern, sonst gehen Spielstände kaputt. Wunsch vom 23.12.
-2. Runde 2 des Plans: Gegner holen aus, wenn sie zuschlagen (W1), Laufen ohne Rutschen (W3), Ultimate bis zur Landung (W4), Tode nach Art (W6), Kampfgefühl (G3, G13).
-3. Runde 3: Regelnummer (G12), dann bessere Ausrüstung bleibt (G2), Element-Reaktionen (G4), verlorene Tasche (G5), spätes Spiel (G10).
-4. Runde 4: Tierseite im Pass (W5), Titel über Hinweisen (W7), freie Wände (W8), Karte sofort (W9), lebendige Ladenbesitzer (W11).
-5. Kleinigkeiten: Hexenhütte neu rendern, abgeschnittene Pflanzen, hohe Ohren und Hörner oben am Porträt.
+`RULES` um eins erhöhen, das neue Verhalten hinter `this.rules >= n` stellen, das alte daneben stehen lassen. Änderungen nur in der Tiefe oder im Turm:
+Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ablehnt, steht nicht im Protokoll und darf deshalb nichts verändern.
 
 ## Bosse in Blender, die Lehren
 
@@ -73,11 +56,13 @@ Maßstab: Steam-würdig. Entscheidungen zur Gestaltung trifft Claude.
 ## Entscheidungen des Besitzers
 
 - Der private Test bleibt nur unter dem geheimen Link mit Passwort und soll aktuell gehalten werden (Freigabe vom 23.12.). Nichts auf der normalen Seite verlinkt darauf.
-- Grafikkarte höchstens 80 %. Keine Higgsfield-Bilder mehr (Guthaben).
+- Grafikkarte höchstens 80 %. Während er spielt: kein Blender, Tests sanft. Keine Higgsfield-Bilder mehr (Guthaben).
 - Bosse dürfen neu gezeichnet werden, auch Silverback.
+- Angeln ist seit dem 24.12. gewünscht und gehört an den Strand. Die Karte darf dafür wachsen.
 
 ## Noch offen beim Besitzer
 
 1. Dürfen Hintergrund-Maler auf der geheimen Seite laufen? Das ändert eine Sicherheitseinstellung (CSP) und braucht ein klares Ja.
 2. Soll der neue Stand auch auf `main`? Besucher des Repos sehen dort noch einen sehr alten Stand.
 3. Hosting für echte Mitspieler in der Stadt.
+4. Drei Regeln, die Werte verändern: Reaktionen zwischen Elementen (G4), die verlorene Tasche wartet in der nächsten Nacht (G5), Bosse im zweiten Durchgang (G10).

@@ -36,7 +36,7 @@ State: **good** = leave alone, **better** = worth improving, **faulty** = contai
 | Skills and synergy | better | 6 | Elements only coexist (G4) |
 | Progression, orders, cred | good | 8 | A loss could give more reason to return (G5) |
 | Late game, heat | better | 5 | After wave 20 nothing new (G10) |
-| Items, workshop | faulty | 6 | A weaker find replaces an upgraded piece (G2) |
+| Items, workshop | good | 8 | Since 24 December: upgraded gear stays on (G2) |
 | Head-up display, cards, passport, map | good | 9 | |
 | Station menus | better | 4 | Web boxes over a pixel world (I4) |
 | Sound mix | good | 7 | Plays on in a hidden tab, everything from the middle (I12) |
@@ -76,7 +76,7 @@ Value for the player 1 to 5. R = rendering, W = world and figures, G = gameplay,
 | G13 | Critical and heavy hits sound like it | audio.ts | low | cue list test | 3 |
 | G9, G14 | Cards name fusions; three texts say what is true | main.ts, content.ts | low | test | 4 |
 
-### Round 3: depth, behind a rules number
+### Round 3: depth, behind a rules number (G12, G2, G8, G11 done on 24 December; G4, G5, G10 wait for the owner)
 
 | Point | What | Files | Risk | Proof | Value |
 |---|---|---|---|---|---|
