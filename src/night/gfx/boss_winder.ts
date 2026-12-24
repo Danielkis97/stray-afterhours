@@ -10,33 +10,33 @@ const TAU = Math.PI * 2;
 const BASE: Pose = {
   bob: 0, lean: 0, hx: 0, hy: 0, jaw: 0, lid: 0.45, // body, pitch of the front (forward positive), head, mouth, how far the eyes are shut
   st: 0, sw: 0, rp: 0, // stalks forward, their sway, the ripple running along the foot
-  nx: 54, ny: -47, ka: 0.04, kt: 0, // near hand on the key, its lean from upright, how far it is turned about itself
-  fx: 38, fy: -46, // the far hand
+  nx: 66, ny: -40, ka: 0.24, kt: 0, // near hand on the key, its lean from upright, how far it is turned about itself
+  fx: 46, fy: -40, // the far hand
   sh: 0, glow: 0, coil: 0, cap: 0, curl: 0, roll: 0, // shell turned, ember between the coils, the end that has jumped out, the cap in the air, rolled up, how far
   bell: 0, dust: 0, back: 0, red: 0, mice: 0, rush: 0, seed: 0,
 };
 const mix = blender(BASE);
 const seq = (...p: Pose[]) => (i: number) => p[Math.min(p.length - 1, i)];
-const LIFT: Pose = { lean: -0.16, nx: 40, ny: -92, ka: 0.25, fx: 32, fy: -86, hy: -5, st: -4, jaw: 0.3, lid: 0.15 };
-const POINT: Pose = { lean: 0.2, nx: 56, ny: -66, ka: 1.5, fx: 40, fy: -58, hx: 6, hy: 2, st: 5, jaw: 0.6, lid: 0.1 };
-const KNOCK: Pose = { lean: 0.1, nx: 54, ny: -40, ka: 0.02, fx: 50, fy: -56, hy: 5, jaw: 0.4, lid: 0.2, bob: 2 };
+const LIFT: Pose = { lean: -0.14, nx: 56, ny: -86, ka: 0.36, fx: 40, fy: -40, hy: -4, st: -4, jaw: 0.3, lid: 0.15 };
+const POINT: Pose = { lean: 0.2, nx: 58, ny: -56, ka: 1.5, fx: 46, fy: -44, hx: 6, hy: 2, st: 5, jaw: 0.6, lid: 0.1 };
+const KNOCK: Pose = { lean: 0.1, nx: 70, ny: -36, ka: 0.12, fx: 66, fy: -50, hx: -2, hy: 4, jaw: 0.4, lid: 0.2, bob: 2 };
 const TUCK: Pose = { curl: 0.45, lean: 0.35, hx: -10, hy: 24, bob: 6, lid: 1, nx: 34, ny: -44, ka: -0.9, fx: 24, fy: -40 };
-const STOOP: Pose = { lean: 0.32, hx: 12, hy: 14, nx: 62, ny: -30, ka: 1.2, fx: 64, fy: -20, st: 4, lid: 0.3, bob: 3 };
+const STOOP: Pose = { lean: 0.3, hx: 8, hy: 12, nx: 58, ny: -26, ka: 1.25, fx: 64, fy: -20, st: 4, lid: 0.3, bob: 3 };
 const PLUG: Pose = { lean: -0.2, hx: -8, hy: -2, nx: 8, ny: -62, ka: 1.45, fx: 20, fy: -58, st: -5, lid: 0.2, jaw: 0.2 };
-const AXLE: Pose = { lean: 0.22, hx: 10, hy: 8, nx: 60, ny: -52, ka: 0, fx: 66, fy: -54, st: 3, lid: 0.1, jaw: 0.5, bob: 2 };
-const BECKON: Pose = { lean: -0.06, nx: 46, ny: -52, ka: -0.12, fx: 72, fy: -84, hy: -3, st: 2, lid: 0.25, jaw: 0.4, red: 1 };
-const HIGH: Pose = { lean: -0.2, nx: 34, ny: -112, ka: 0.05, fx: 26, fy: -108, hy: -7, st: -5, lid: 0, jaw: 0.8 };
-const DOWN: Pose = { lean: 0.24, nx: 60, ny: -34, ka: 0, fx: 56, fy: -46, hx: 8, hy: 8, jaw: 0.9, lid: 0.1, bob: 3 };
+const AXLE: Pose = { lean: 0.2, hx: 2, hy: 8, nx: 76, ny: -38, ka: 0.04, fx: 78, fy: -52, st: 3, lid: 0.1, jaw: 0.5, bob: 2 };
+const BECKON: Pose = { lean: -0.04, nx: 16, ny: -44, ka: -0.62, fx: 74, fy: -78, hy: -3, st: 2, lid: 0.25, jaw: 0.4, red: 1 };
+const HIGH: Pose = { lean: -0.18, nx: 48, ny: -98, ka: 0.22, fx: 44, fy: -92, hy: -7, st: -5, lid: 0, jaw: 0.8 };
+const DOWN: Pose = { lean: 0.2, nx: 74, ny: -36, ka: 0.08, fx: 70, fy: -50, hx: 0, hy: 8, jaw: 0.9, lid: 0.1, bob: 3 };
 
 const ANIMS: Figure["anims"] = {
-  idle: { n: 8, fps: 7, loop: true, at: (i) => { const p = (i / 8) * TAU; return { bob: Math.sin(p) * 1.2, st: Math.sin(p) * 1.4, sw: Math.cos(p) * 1.4, lid: i === 5 ? 1 : 0.45, sh: i / 8, ka: 0.04 + 0.02 * Math.sin(p), rp: i / 8 }; } },
-  walk: { n: 8, fps: 9, loop: true, at: (i) => { const p = (i / 8) * TAU; return { rp: i / 8, bob: Math.sin(p) * 2, lean: 0.06 + 0.05 * Math.sin(p), hx: Math.sin(p) * 3, st: 2 * Math.cos(p), sw: Math.sin(p) * 2, nx: 55 + 6 * Math.sin(p), ny: -48 - 4 * Math.max(0, Math.cos(p)), ka: 0.05 + 0.16 * Math.sin(p), sh: i / 8 }; } },
+  idle: { n: 8, fps: 7, loop: true, at: (i) => { const p = (i / 8) * TAU; return { bob: Math.sin(p) * 1.2, st: Math.sin(p) * 1.4, sw: Math.cos(p) * 1.4, lid: i === 5 ? 1 : 0.45, sh: i / 8, ka: 0.24 + 0.02 * Math.sin(p), rp: i / 8 }; } },
+  walk: { n: 8, fps: 9, loop: true, at: (i) => { const p = (i / 8) * TAU; return { rp: i / 8, bob: Math.sin(p) * 2, lean: 0.06 + 0.05 * Math.sin(p), hx: Math.sin(p) * 3, st: 2 * Math.cos(p), sw: Math.sin(p) * 2, nx: 67 + 5 * Math.sin(p), ny: -40 - 4 * Math.max(0, Math.cos(p)), ka: 0.22 + 0.1 * Math.sin(p), sh: i / 8 }; } },
   // 0 Quarter Past: the key goes up, turns once in the light, and comes down pointing.
-  wind0: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, LIFT, ease(i / 4)), kt: i / 8 } : { ...LIFT, kt: 0.5 + (i % 2) * 0.1, ny: -92 - (i % 2), seed: i }) },
+  wind0: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, LIFT, ease(i / 4)), kt: i / 8 } : { ...LIFT, kt: 0.5 + (i % 2) * 0.1, ny: -86 - (i % 2), seed: i }) },
   rel0: { n: 7, fps: 13, at: (i) => ({ ...(i < 3 ? { ...POINT, hx: 6 + (i ? 0 : 3) } : mix(POINT, {}, ease((i - 2) / 4))), bell: i < 5 ? 1 - i / 5 : 0, seed: i }) },
   // 1 Strike Twelve: she knocks on the floor with it, and the floor answers.
-  wind1: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, { ...KNOCK, ny: -62, bob: -2 }, ease(i / 3)) : { ...KNOCK, ny: -62 - (i % 2) * 2, bob: -2 }) },
-  rel1: { n: 14, fps: 11, at: (i) => (i < 11 ? { ...KNOCK, ny: i % 4 < 2 ? -38 : -50 - (i % 4) * 2, bob: i % 4 < 2 ? 3 : 0, bell: i % 4 < 2 ? 1 - (i % 4) * 0.4 : 0, dust: i % 4 === 0 ? 0.8 : i % 4 === 1 ? 0.4 : 0, seed: i } : mix(KNOCK, {}, ease((i - 10) / 3))) },
+  wind1: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, { ...KNOCK, ny: -56, bob: -2 }, ease(i / 3)) : { ...KNOCK, ny: -56 - (i % 2) * 2, bob: -2 }) },
+  rel1: { n: 14, fps: 11, at: (i) => (i < 11 ? { ...KNOCK, ny: i % 4 < 2 ? -35 : -46 - (i % 4) * 2, bob: i % 4 < 2 ? 3 : 0, bell: i % 4 < 2 ? 1 - (i % 4) * 0.4 : 0, dust: i % 4 === 0 ? 0.8 : i % 4 === 1 ? 0.4 : 0, seed: i } : mix(KNOCK, {}, ease((i - 10) / 3))) },
   // 2 Unwinding: head first into the coils; what rolls is only the spring.
   wind2: { n: 7, fps: 13, hold: 5, at: (i) => (i < 4 ? mix({}, TUCK, ease(i / 3)) : { ...TUCK, curl: 1, roll: -(i - 4) * 0.12, bob: i % 2, glow: 0.4, seed: i }) },
   go2: { n: 6, fps: 18, loop: true, at: (i) => ({ curl: 1, roll: (i / 6) * TAU, rush: 1, dust: 0.6, glow: 0.6, seed: i }) },
@@ -51,20 +51,21 @@ const ANIMS: Figure["anims"] = {
   wind5: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, AXLE, ease(i / 4)) : { ...AXLE, kt: (i % 2) * 0.08, bob: 2 + (i % 2), seed: i }) },
   rel5: { n: 12, fps: 9, at: (i) => (i < 10 ? { ...AXLE, kt: i / 6, lean: 0.22 + 0.06 * Math.sin(i), hx: 10 + 3 * Math.sin(i), dust: i % 3 ? 0.2 : 0.5, bell: 0.3, seed: i } : mix(AXLE, {}, (i - 9) / 2)) },
   // 6 Old Company: a crooked finger, and one of you comes.
-  wind6: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, BECKON, ease(i / 4)), red: i / 4 } : { ...BECKON, fy: -84 + (i % 2) * 3, seed: i }) },
-  rel6: { n: 6, fps: 12, at: (i) => ({ ...(i < 2 ? { ...BECKON, fx: 62, fy: -70, jaw: 0.8 } : mix(BECKON, {}, ease((i - 1) / 4))), red: Math.max(0, 1 - i / 5), seed: i }) },
+  wind6: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, BECKON, ease(i / 4)), red: i / 4 } : { ...BECKON, fy: -78 + (i % 2) * 3, seed: i }) },
+  rel6: { n: 6, fps: 12, at: (i) => ({ ...(i < 2 ? { ...BECKON, fx: 62, fy: -64, jaw: 0.8 } : mix(BECKON, {}, ease((i - 1) / 4))), red: Math.max(0, 1 - i / 5), seed: i }) },
   // 7 One Hour Left: as high as it goes, everything in the spring, down.
-  wind7: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, HIGH, ease(i / 4)), glow: i / 4 } : { ...HIGH, ny: -112 - (i % 2) * 2, glow: 1, seed: i }) },
+  wind7: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, HIGH, ease(i / 4)), glow: i / 4 } : { ...HIGH, ny: -98 - (i % 2) * 2, glow: 1, seed: i }) },
   rel7: { n: 9, fps: 13, at: (i) => ({ ...(i < 5 ? DOWN : mix(DOWN, {}, ease((i - 4) / 4))), bell: i < 6 ? 1 - i / 6 : 0, dust: Math.max(0, 1 - i * 0.18), glow: Math.max(0, 1 - i * 0.15), seed: i }) },
   // The phase change: one turn too many. The cap goes first, then the spring.
   shift: { n: 11, fps: 8, hold: 9, at: seq({ ...PLUG, sh: 0.1 }, { ...PLUG, kt: 0.2, sh: 0.3, glow: 0.2, seed: 1 }, { ...PLUG, kt: 0.5, sh: 0.6, glow: 0.4, lid: 0, bob: 2, seed: 2 }, { ...PLUG, kt: 0.8, sh: 0.9, glow: 0.6, lid: 0, bob: -2, jaw: 0.5, seed: 3 },
-    { lean: -0.3, hx: -8, hy: -10, st: -8, lid: 0, jaw: 1, cap: 0.25, coil: 0.4, glow: 0.8, dust: 1, nx: 30, ny: -84, ka: -0.4, seed: 4 }, { lean: -0.2, hy: -10, st: -6, lid: 0, jaw: 1, cap: 0.5, coil: 0.8, glow: 1, dust: 0.8, nx: 38, ny: -90, ka: -0.1, seed: 5 },
-    { ...HIGH, cap: 0.7, coil: 1, glow: 1, dust: 0.5, seed: 6 }, { ...HIGH, cap: 0.85, coil: 1, glow: 1, bell: 1, seed: 7 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.7, ny: -115, seed: 8 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.4, seed: 9 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.4, ny: -114, seed: 10 }) },
+    { lean: -0.3, hx: -8, hy: -10, st: -8, lid: 0, jaw: 1, cap: 0.25, coil: 0.4, glow: 0.8, dust: 1, nx: 54, ny: -80, ka: 0.6, seed: 4 }, { lean: -0.2, hy: -10, st: -6, lid: 0, jaw: 1, cap: 0.5, coil: 0.8, glow: 1, dust: 0.8, nx: 54, ny: -88, ka: 0.4, seed: 5 },
+    { ...HIGH, cap: 0.7, coil: 1, glow: 1, dust: 0.5, seed: 6 }, { ...HIGH, cap: 0.85, coil: 1, glow: 1, bell: 1, seed: 7 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.7, ny: -101, seed: 8 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.4, seed: 9 }, { ...HIGH, cap: 1, coil: 1, glow: 1, bell: 0.4, ny: -100, seed: 10 }) },
 };
 
 function paint(P: Pose, rage: boolean): Pix {
-  const g = new Rig(FW, FH); g.ox = FCX - 8; g.oy = FGY - 2; g.ink = 0.14;
+  const g = new Rig(FW, FH); g.ox = FCX - 16; g.oy = FGY - 2; g.ink = 0.14;
   const SKIN = g.mat(["#33203c", "#4e3456", "#6e4c70", "#93698c", "#b88ca8", "#dab4c4", "#f6dce0"], 2), SOLE = g.mat(["#241630", "#3a2646", "#543a5c", "#745478", "#96749a", "#b898b6", "#dcc4d8"], 1);
+  const SPR = rage || P.glow > 0.6 ? ["#1c1018", "#3c2028", "#7a3c30", "#b4683c", "#e09a54", "#f8c884", "#fff2d0"] : ["#0c1024", "#1e2a50", "#34508c", "#5478b8", "#80a4dc", "#b4d0f4", "#f0faff"];
   const STEEL = g.mat(rage || P.glow > 0.6 ? ["#1c1018", "#3c2028", "#6a3830", "#9a5a3c", "#cc8650", "#f0bc7c", "#fff0c8"] : ["#0c1024", "#1a2444", "#2e4070", "#4a64a0", "#7492cc", "#a8c4f0", "#eaf6ff"], 7), BRASS = g.mat(["#241008", "#4a2410", "#7a4216", "#a86a20", "#d49a36", "#f4cc66", "#fff4b8"], 6);
   const SHAWL = g.mat(["#0c1c18", "#16302a", "#224a3c", "#326a50", "#4a8e66", "#70b484", "#b0e0b4"], 0), FRINGE = g.mat(["#3a1c10", "#6a3818", "#9a5c22", "#c88832", "#e8b45a", "#fadc94", "#fff6d0"]), DRESS = g.mat(["#1c0a1e", "#321232", "#4c1e48", "#6a2e60", "#8a4680", "#ac68a0", "#d49cc8"], 1);
   const LINEN = g.mat(["#4a4460", "#6e6884", "#968fa8", "#bab4c6", "#d8d4de", "#efecef", "#ffffff"], 0), NAVY = g.mat(["#0a0e24", "#141c40", "#22305e", "#364884", "#5468ac", "#7e94d0", "#b8c8f0"], 0), EYE = g.mat(["#6a5a68", "#948490", "#beb0b4", "#e0d6d0", "#f6f0e6", "#ffffff", "#ffffff"], 6), DARK = g.mat(["#08060c", "#0e0a14", "#16101e", "#20182a", "#2c2238", "#403450", "#5c5070"], 1);
@@ -77,14 +78,20 @@ function paint(P: Pose, rage: boolean): Pix {
     g.begin(z); g.blob(cx, cy, R, R, BRASS, 0, 0.8); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + T, c = Math.cos(a), s = Math.sin(a), t = 0.06; g.slab([[cx + Math.cos(a - t) * (R - 1), cy + Math.sin(a - t) * (R - 1)], [cx + Math.cos(a + t) * (R - 1), cy + Math.sin(a + t) * (R - 1)], [cx + c * (R + 4) - s * 1.6, cy + s * (R + 4) + c * 1.6], [cx + c * (R + 4) + s * 1.6, cy + s * (R + 4) - c * 1.6]], BRASS, 0.8); }
     for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU + T; g.px(cx + Math.cos(a) * (R - 2.6), cy + Math.sin(a) * (R - 2.6), { tone: -0.5 }); g.px(cx + Math.cos(a) * (R - 2.6) - 1, cy + Math.sin(a) * (R - 2.6) - 1, { tone: 0.3 }); }
     g.begin(z - 0.6); const r0 = R - 5.4; g.blob(cx, cy, r0, r0, DARK, 0, -0.5); if (hot > 0) for (let y = -r0; y <= r0; y++) for (let x = -r0; x <= r0; x++) { const d = Math.hypot(x, y) / r0; if (d < 1 && (hot > 0.7 || (x + y) & 1 || d < 0.5 + hot * 0.3)) g.px(cx + x, cy + y, { em: pit(d) }); }
-    // One band of steel, six times round, closer to the heart with every turn.
-    const n = 150, turns = 5.6, at = (u: number): [number, number] => { const a = T * 1.5 + u * turns * TAU, r = r0 - 2.4 - u * (r0 - 10); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
-    g.begin(z + 0.6); let [x0, y0] = at(0); for (let i = 1; i <= n; i++) { const [x1, y1] = at(i / n); g.limb(x0, y0, x1, y1, 1.9, 1.9, STEEL); x0 = x1; y0 = y1; }
+    // One band of steel, six times round, closer to the heart with every turn. Polished along its length, so the light
+    // lies on it in two fans, the way it does on a record.
+    const turns = 5.4, wide = (r0 - 8) / turns;
+    for (let y = -r0; y <= r0; y++) for (let x = -r0; x <= r0; x++) {
+      const px = Math.round(cx + x) - cx, py = Math.round(cy + y) - cy, d = Math.hypot(px, py); if (d > r0 - 1.4 || d < 7) continue;
+      const a = Math.atan2(py, px), u = (r0 - 1.4 - d) / wide + (a - T * 1.5) / TAU, f = u - Math.floor(u); if (f > 0.68) continue;
+      const b = f / 0.68, fan = Math.pow(Math.abs(Math.cos(a - 2.5)), 7), k = 0.42 + 0.26 * Math.cos(a + 2.3) * (1 - b * 1.7) + 0.5 * fan * (1 - Math.abs(b - 0.4)) - (b > 0.8 ? 0.16 : 0);
+      g.px(cx + x, cy + y, { em: SPR[Math.max(0, Math.min(6, Math.round(k * 6 + (((Math.round(px) + Math.round(py)) & 1) - 0.5) * 0.5)))] });
+    }
     g.begin(z + 1.4); g.blob(cx, cy, 8, 8, BRASS); g.begin(z + 1.6); const q = T * 1.5, k = 3.6; g.slab([0, 1, 2, 3].map((i) => [cx + Math.cos(q + (i / 4) * TAU) * k, cy + Math.sin(q + (i / 4) * TAU) * k]), DARK, 0.6);
     if (hot > 0.3) g.lights.push({ x: cx, y: cy, z: z + 14, c: "#ff8a3a", p: 0.5 * hot, r: R + 26 });
   };
   /** The end of the spring that has jumped out: a whip of steel over her back. */
-  const loose = (cx: number, cy: number, k: number, z: number) => { g.begin(z); let x0 = cx - 24, y0 = cy - 30; for (let i = 1; i <= 26; i++) { const u = i / 26, x1 = cx - 24 - u * 44 * k + Math.sin(u * 9 + P.seed * 0.8) * 5 * u, y1 = cy - 30 - Math.sin(u * 2.6) * 34 * k + u * 12 * k; g.limb(x0, y0, x1, y1, 2.2 - u * 0.7, 2.1 - u * 0.7, STEEL); x0 = x1; y0 = y1; } g.px(x0, y0, { em: "#fff6d0", make: true }); };
+  const loose = (cx: number, cy: number, k: number, z: number) => { g.begin(z); let x0 = cx - 22, y0 = cy - 30; for (let i = 1; i <= 26; i++) { const u = i / 26, x1 = cx - 22 - u * 34 * k + Math.sin(u * 9 + P.seed * 0.8) * 4 * u, y1 = cy - 30 - Math.sin(u * 2.6) * 34 * k + u * 12 * k; g.limb(x0, y0, x1, y1, 2.2 - u * 0.7, 2.1 - u * 0.7, STEEL); x0 = x1; y0 = y1; } g.px(x0, y0, { em: "#fff6d0", make: true }); };
 
   if (curl) {
     const y = -46 + Math.abs(Math.sin(P.roll * 2)) * -2;
@@ -114,7 +121,7 @@ function paint(P: Pose, rage: boolean): Pix {
   };
   const both = P.fx > 60 || P.fy < -80; // the far hand comes round to the front of everything when it has work to do
   const farHand = arm(38, -62, P.fx, P.fy, both ? 3.4 : 3, true);
-  { const a = F(18, -20), b = F(30, -48), c = F(36 + P.hx * 0.5, -70 + P.hy * 0.5); g.begin(4); g.limb(20, -9, a[0], a[1], 13, 17, SKIN); g.limb(a[0], a[1], b[0], b[1], 17, 15, DRESS); g.begin(4.4); g.limb(b[0], b[1], c[0], c[1], 12, 9.6, SKIN); g.limb(c[0], c[1], hx - 2, hy + 4, 9.6, 10, SKIN); for (let i = 0; i < 5; i++) { const y = -52 - i * 6, q = F(30 + i * 1.6 + P.hx * 0.1 * i, y + P.hy * 0.1 * i); g.line(q[0] + 3, q[1], q[0] + 10, q[1] + 1, { tone: -0.16, own: true }); } }
+  { const a = F(18, -20), b = F(30, -48), c = F(36 + P.hx * 0.5, -70 + P.hy * 0.5); g.begin(4); g.limb(20, -15, a[0], a[1], 12, 16, SKIN); g.limb(a[0], a[1], b[0], b[1], 17, 15, DRESS); g.begin(4.4); g.limb(b[0], b[1], c[0], c[1], 12, 9.6, SKIN); g.limb(c[0], c[1], hx - 2, hy + 4, 9.6, 10, SKIN); for (let i = 0; i < 5; i++) { const y = -52 - i * 6, q = F(30 + i * 1.6 + P.hx * 0.1 * i, y + P.hy * 0.1 * i); g.line(q[0] + 3, q[1], q[0] + 10, q[1] + 1, { tone: -0.16, own: true }); } }
   { // the hem of the dress, its apron and the ring with the small keys
     const a = F(36, -26); g.begin(4.8); g.slab([F(24, -48), F(42, -46), F(40, -16), F(20, -14)], LINEN, 2); for (const y of [-22, -19]) g.line(...F(21, y), ...F(39, y - 1), { tone: -0.24, own: true }); for (let i = 0; i < 6; i++) g.px(...F(22 + i * 3.2, -40 + i % 2), { tone: -0.2, own: true });
     g.begin(5.4); for (let i = 0; i < 12; i++) { const q = (i / 12) * TAU; g.blob(a[0] + 7 + Math.cos(q) * 4, a[1] - 14 + Math.sin(q) * 4, 0.9, 0.9, BRASS); } for (let i = 0; i < 3; i++) { const x = a[0] + 4 + i * 3, y = a[1] - 9 + (i % 2); g.limb(x, y, x - 1 + i, y + 8, 0.8, 0.8, i === 1 ? STEEL : BRASS); g.px(x + i, y + 7, { mat: BRASS, make: true }); }
@@ -127,32 +134,33 @@ function paint(P: Pose, rage: boolean): Pix {
   }
 
   // ---- the head: soft, wide, and a mouth that has not been pleased since the clock was built
-  g.begin(6.6); g.blob(hx, hy, 14.5, 12.4, SKIN); g.begin(6.8); g.blob(hx + 8, hy + 3.4, 9.6, 8, SKIN); g.begin(6.7); g.blob(hx - 5, hy + 6, 8, 6, SKIN);
-  for (const [x, y] of [[-8, 2], [-5, -3], [-10, -2], [-2, 5], [-7, 7]]) { g.px(hx + x, hy + y, { tone: -0.22 }); g.px(hx + x + 1, hy + y, { tone: -0.12 }); }
-  g.px(hx + 6, hy + 5, { em: "#e88a9a" }); g.px(hx + 7, hy + 5, { em: "#e88a9a" }); g.px(hx + 6, hy + 6, { em: "#d87888" });
-  g.begin(7.2); for (const s of [0, 1]) g.limb(hx + 13 + s * 2, hy + 4 + s * 2, hx + 21 + s * 2 + P.sw * 0.4, hy + 5 + s * 5, 2, 1.5, SKIN); // the lower feelers
-  if (P.jaw > 0.12) { const w = 5 + P.jaw * 2, h = 1.4 + P.jaw * 5; g.begin(7.4); g.blob(hx + 10, hy + 8 + h * 0.4, w, h, DARK, 0.1, 0.2); g.disc(hx + 10, hy + 9 + h * 0.4, Math.max(1, h * 0.55), { em: rage ? "#c8401c" : "#8a2a48" }); g.rect(hx + 8, hy + 7 - h * 0.2, 2, 2, { em: "#fff6e0" }); }
-  else { g.line(hx + 5, hy + 9, hx + 9, hy + 8, { em: "#4e2a48" }); g.line(hx + 9, hy + 8, hx + 15, hy + 10, { em: "#4e2a48" }); }
+  g.begin(6.6); g.blob(hx, hy, 15.5, 13, SKIN); g.blob(hx + 7, hy + 2, 13, 11, SKIN); g.begin(6.7); g.blob(hx + 1, hy + 9, 11, 5.4, SKIN); // a second chin
+  for (const [x, y] of [[-3, 5], [-6, 2], [-2, 1]]) { g.px(hx + x, hy + y, { tone: -0.22 }); g.px(hx + x + 1, hy + y, { tone: -0.12 }); } // age
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) if ((x + y) % 2 === 0) g.px(hx + 1 + x, hy + 4 + y, { em: "#e07c92" }); // the red of somebody who climbs stairs
+  g.line(hx - 1, hy - 1, hx + 4, hy - 3, { tone: -0.3 }); g.line(hx + 13, hy - 3, hx + 17, hy - 1, { tone: -0.3 });
+  g.begin(7.2); for (const s of [0, 1]) g.limb(hx + 17 - s, hy + 3 + s * 4, hx + 24 - s * 2 + P.sw * 0.4, hy + 3 + s * 8, 2.1, 1.3, SKIN); // the lower feelers
+  if (P.jaw > 0.12) { const w = 5 + P.jaw * 2, h = 1.4 + P.jaw * 5; g.begin(7.1); g.blob(hx + 10, hy + 8 + h * 0.4, w, h, DARK, 0.1, 0.2); g.disc(hx + 10, hy + 9 + h * 0.4, Math.max(1, h * 0.55), { em: rage ? "#c8401c" : "#8a2a48" }); g.rect(hx + 8, hy + 7 - h * 0.2, 2, 2, { em: "#fff6e0" }); }
+  else { g.line(hx + 6, hy + 9, hx + 9, hy + 7, { em: "#4e2a48" }); g.line(hx + 9, hy + 7, hx + 14, hy + 7, { em: "#4e2a48" }); g.line(hx + 14, hy + 7, hx + 16, hy + 9, { em: "#4e2a48" }); g.line(hx + 9, hy + 9, hx + 13, hy + 9, { tone: -0.2 }); }
   // The cap, with the bobble on its shoulder; when it goes, it goes up.
   const cap = (x: number, y: number, a: number, z: number) => {
     const c = Math.cos(a), s = Math.sin(a), T = (u: number, v: number): [number, number] => [x + u * c - v * s, y + u * s + v * c];
-    g.begin(z); let [x0, y0] = T(0, -4); const way = [[-7, -9], [-15, -11], [-23, -8], [-28, 0], [-30, 9]] as const; way.forEach(([u, v], i) => { const [x1, y1] = T(u, v); g.begin(z + i * 0.05); g.limb(x0, y0, x1, y1, 10.6 - i * 1.9, 8.7 - i * 1.9, i & 1 ? NAVY : LINEN); x0 = x1; y0 = y1; });
-    g.begin(z + 0.5); for (let i = -4; i <= 4; i++) { const [p, q] = T(i * 2.9, -3.4 - Math.cos(i * 0.36) * 2.2); g.blob(p, q, 2.9, 2.6, LINEN); } g.begin(z + 0.7); const [p, q] = T(-30, 13); g.blob(p, q, 4.6, 4.4, FRINGE); g.px(p - 2, q - 2, { tone: 0.3 }); g.px(p + 1, q + 1, { tone: -0.3 }); g.px(p + 2, q - 1, { tone: -0.2 });
+    g.begin(z); let [x0, y0] = T(0, -4); const way = [[-7, -9], [-15, -11], [-23, -8], [-28, 0], [-30, 9]] as const; way.forEach(([u, v], i) => { const [x1, y1] = T(u, v); g.begin(z + i * 0.05); g.limb(x0, y0, x1, y1, 9.6 - i * 1.7, 7.9 - i * 1.7, i & 1 ? NAVY : LINEN); x0 = x1; y0 = y1; });
+    g.begin(z + 0.5); for (let i = -4; i <= 4; i++) { const [p, q] = T(i * 2.5 + 1, -2.6 - Math.cos(i * 0.36) * 2.2); g.blob(p, q, 2.8, 2.5, LINEN); } g.begin(z + 0.7); const [p, q] = T(-30, 13); g.blob(p, q, 4.6, 4.4, FRINGE); g.px(p - 2, q - 2, { tone: 0.3 }); g.px(p + 1, q + 1, { tone: -0.3 }); g.px(p + 2, q - 1, { tone: -0.2 });
   };
   const gone = rage && P.cap === 0 ? 1 : P.cap;
-  if (gone <= 0) cap(hx - 3, hy - 6 + down * 3, -0.12 - P.lean * 0.3, 7.6); else if (gone < 1) cap(hx - 10 - gone * 46, hy - 14 - Math.sin(gone * 2.6) * 34, -gone * 5, 9);
+  if (gone <= 0) cap(hx - 6, hy - 7 + down * 3, -0.3 - P.lean * 0.3, 7.6); else if (gone < 1) cap(hx - 10 - gone * 46, hy - 14 - Math.sin(gone * 2.6) * 34, -gone * 5, 9);
   else { g.begin(7.4); for (let i = 0; i < 5; i++) g.limb(hx - 8 + i * 2.4, hy - 9 - (i % 2), hx - 14 + i * 3 + Math.sin(P.seed + i) * 1.5, hy - 17 - (i % 3) * 3, 1.2, 0.5, LINEN); } // thin white hair, on end
   // Two stalks, and the spectacles she has had to have made.
-  const eyes = [[hx + 2, hy - 8, hx - 1 + P.st + P.sw, hy - 29 + down * 18], [hx + 10, hy - 6, hx + 15 + P.st * 1.2 + P.sw, hy - 26 + down * 18]] as const;
+  const eyes = [[hx + 5, hy - 8, hx + 2 + P.st + P.sw, hy - 29 + down * 18], [hx + 13, hy - 5, hx + 19 + P.st * 1.2 + P.sw, hy - 25 + down * 18]] as const;
   eyes.forEach(([x0, y0, x1, y1], i) => {
     g.begin(8 + i * 0.6); const mx = (x0 + x1) / 2 + (i ? 2.4 : -1.6), my = (y0 + y1) / 2; g.limb(x0, y0, mx, my, 4.2, 3.2, SKIN); g.limb(mx, my, x1, y1 + 2, 3.2, 3, SKIN);
     g.begin(8.3 + i * 0.6); g.blob(x1, y1, 7, 6.8, SKIN); g.begin(8.5 + i * 0.6); g.blob(x1 + 1.4, y1 + 0.4, 5.6, 5.4, EYE, 0, 0.6);
     const shut = Math.min(1, P.lid * (rage ? 0.4 : 1)); for (let y = -6; y <= 6; y++) for (let x = -6; x <= 7; x++) if (Math.hypot(x / 6, y / 5.8) < 1) { const v = (y + 6) / 12; if (v < shut * 0.96) g.px(x1 + 1.4 + x, y1 + 0.4 + y, { mat: SKIN, tone: v > shut * 0.96 - 0.14 ? -0.4 : -0.08 }); }
     if (shut < 0.9) { const px = x1 + 3.4, py = y1 + 1 + shut * 2; if (rage) { g.disc(px, py, 2.2, { em: "#ff9a3a" }); g.px(px, py, { em: "#fffbe0" }); g.px(px - 1, py, { em: "#fff0a0" }); g.lights.push({ x: px, y: py, z: 18, c: "#ff8a3a", p: 0.5, r: 13 }); } else { g.disc(px, py, 1.9, { em: "#2a1a3a" }); g.px(px - 1, py - 1, { em: "#ffffff" }); } }
-    for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU; g.px(x1 + 1.6 + Math.cos(a) * 7.2, y1 + 0.6 + Math.sin(a) * 7, { em: Math.sin(a) < -0.2 ? "#ffe89a" : Math.sin(a) > 0.6 ? "#8a5a1c" : "#d8a040", make: true }); }
+    for (const r of [7.3, 8.1]) for (let k = 0; k < 60; k++) { const a = (k / 60) * TAU, s = Math.sin(a) - Math.cos(a) * 0.4; g.px(x1 + 1.4 + Math.cos(a) * r, y1 + 0.6 + Math.sin(a) * r, { em: s < -0.5 ? "#fff0b0" : s > 0.6 ? "#7a4a18" : "#d89a38", make: true }); }
     g.px(x1 - 2, y1 - 3, { em: "#ffffffb0" }); g.px(x1 - 1, y1 - 4, { em: "#ffffffb0" });
   });
-  { const a = eyes[0], b = eyes[1]; g.line(a[2] + 8.6, a[3] + 0.4, b[2] - 5.4, b[3] - 0.4, { em: "#e0b050", make: true }); }
+  { const a = eyes[0], b = eyes[1]; g.line(a[2] + 9, a[3] + 0.4, b[2] - 6.4, b[3] - 0.4, { em: "#ffe08a", make: true }); g.line(a[2] + 9, a[3] + 1.4, b[2] - 6.4, b[3] + 0.6, { em: "#a06a24", make: true }); }
 
   // ---- the key: as tall as she is
   const d = [Math.sin(P.ka), -Math.cos(P.ka)], hand = [P.nx, P.ny + P.bob], K = (along: number, off = 0): [number, number] => [hand[0] + d[0] * along - d[1] * off, hand[1] + d[1] * along + d[0] * off], wide = Math.cos(P.kt * TAU), w = Math.max(0.22, Math.abs(wide));

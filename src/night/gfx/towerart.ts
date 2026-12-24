@@ -9,6 +9,7 @@ import { GOAL_NAME, STROKES, TOWER_REWARD, WORKS_NAME, type Self, type Stair, ty
 import type { Goal, TowerMap } from "../world/tower";
 import type { Run } from "../game/run";
 import type { SpeciesAtlas } from "./species";
+import { EXTRA_ICONS, extraGlow, extraGround, extraLights, extraObjects } from "./towerextra";
 
 type Num = (v: number) => number;
 type List = (y: number, draw: () => void) => void;
@@ -43,13 +44,13 @@ function wind(tw: Tower, t: number) { const dt = Math.min(0.1, Math.max(0, t - s
 const born = new WeakMap<object, number>();
 /** Seconds since this thing was first seen. */
 const age = (o: object, t: number) => { let b = born.get(o); if (b === undefined || b > t) born.set(o, (b = t)); return t - b; };
-const put = (c: Ctx, img: HTMLCanvasElement, x: number, y: number) => c.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
+export const put = (c: Ctx, img: HTMLCanvasElement, x: number, y: number) => c.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
 /** A ring of hard pixels lying on the dial; k of it full. */
-function hoop(c: Ctx, x: number, y: number, r: number, col: string, k = 1, size = 2, gap = 0, turn = 0) {
+export function hoop(c: Ctx, x: number, y: number, r: number, col: string, k = 1, size = 2, gap = 0, turn = 0) {
   const n = Math.max(12, Math.round(r * 2.2)); c.fillStyle = col;
   for (let i = 0; i < n * k; i++) { if (gap && i % gap === 0) continue; const a = (i / n) * TAU - Math.PI / 2 + turn; c.fillRect(Math.round(x + Math.cos(a) * r) - (size >> 1), Math.round(y + (Math.sin(a) * r) / 1.3) - (size >> 1), size, size); }
 }
-const pool = (c: Ctx, x: number, y: number, r: number, col: string) => { c.fillStyle = col; const ry = r / 1.3; for (let j = -Math.round(ry); j <= ry; j++) { const w = Math.round(Math.sqrt(Math.max(0, 1 - (j / ry) ** 2)) * r); c.fillRect(x - w, y + j, w * 2, 1); } };
+export const pool = (c: Ctx, x: number, y: number, r: number, col: string) => { c.fillStyle = col; const ry = r / 1.3; for (let j = -Math.round(ry); j <= ry; j++) { const w = Math.round(Math.sqrt(Math.max(0, 1 - (j / ry) ** 2)) * r); c.fillRect(x - w, y + j, w * 2, 1); } };
 
 /** The big hand: blued steel with a brass heart, once round in a stroke. When it cuts, its edge glows. */
 function bigHand(c: Ctx, cx: number, cy: number, a: number, rx: number, ry: number, hot: number, q: number) {
@@ -143,7 +144,7 @@ const GOALS: Partial<Record<string, (p: Pix) => void>> = {
   gears: (p) => { for (const [x, y, r] of [[5, 5, 4], [10, 10, 3]]) { p.disc(x, y, r, "#c8ccd8"); for (let i = 0; i < 8; i++) p.set(x + Math.round(Math.cos(i * 0.785) * (r + 1)), y + Math.round(Math.sin(i * 0.785) * (r + 1)), "#c8ccd8"); p.disc(x, y, 1, "#14101e"); } },
   cog: (p) => { p.disc(7, 7, 5, "#ffcf6a"); for (let i = 0; i < 8; i++) p.rect(7 + Math.round(Math.cos(i * 0.785) * 5.6) - 1, 7 + Math.round(Math.sin(i * 0.785) * 5.6) - 1, 2, 2, "#ffcf6a"); p.disc(7, 7, 2, "#2a1608"); p.set(4, 4, "#fff6c8"); p.set(5, 3, "#fff6c8"); },
 };
-export const towerIcon = (k: string): HTMLCanvasElement => (GOALS[k] ? pic(`tw:${k}`, 14, 14, GOALS[k]!) : icon(k === "pearl" ? "mat:cog" : k));
+export const towerIcon = (k: string): HTMLCanvasElement => (EXTRA_ICONS[k] ? pic(`tx:${k}`, 14, 14, EXTRA_ICONS[k]) : GOALS[k] ? pic(`tw:${k}`, 14, 14, GOALS[k]!) : icon(k === "pearl" ? "mat:cog" : k));
 
 // ---------------------------------------------------------------- the floor
 /** The depth behind the room, the works under the glass, the dial itself and everything that lies on it. */
@@ -165,12 +166,12 @@ export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: numb
   if (tw.works === "gears") { hoop(c, cx, cy, 0, "#000"); const n = 150; for (let i = 0; i < n; i++) { const a = (i / n) * TAU; c.fillStyle = i % 3 ? "#0c0a12" : "#ffb45a"; c.fillRect(Math.round(cx + Math.cos(a) * d.rx * 0.56) - 1, Math.round(cy + Math.sin(a) * d.ry * 0.56) - 1, 3, 2); } }
   if (tw.works === "pendulum") for (let i = 0; i < 60; i++) { const z = tw.weight((i / 60) * 3.9); c.fillStyle = i % 2 ? "#ffb45a" : "#0c0a12"; c.globalAlpha = 0.7; c.fillRect(X(z.x) - 1, Y(z.y) - 1, 2, 2); }
   c.globalAlpha = 1;
-  const live = tw.state === "stroke" || tw.state === "keeper", back = tw.state === "rewind", now = back ? tw.t * (1 - Math.min(1, tw.back / 0.95)) : live ? tw.t : 0, a = tw.hand(now), hot = (tw.works === "hand" || tw.has("sharp")) && live ? 0.7 + 0.3 * Math.sin(t * 12) : 0;
+  const live = tw.state === "stroke" || tw.state === "keeper", back = tw.state === "rewind", now = back ? tw.t * (1 - Math.min(1, tw.back / 0.95)) : live ? tw.t : 0, a = tw.hand(now), hot = (tw.works === "hand" || tw.has("sharp") || tw.turning) && live ? 0.7 + 0.3 * Math.sin(t * 12) : 0;
   if (tw.works === "hand" && live) for (let k = 1; k <= 9; k++) { // where it will be in a moment
     const b = a + k * 0.045, on = (t * 9 + 9 - k) % 9 < 3; c.globalAlpha = (1 - k / 10) * (on ? 0.6 : 0.3); c.fillStyle = "#ff8a3a";
     for (let f = 0.12; f < 0.92; f += 0.034) c.fillRect(Math.round(cx + Math.cos(b) * d.rx * f) - 1, Math.round(cy + Math.sin(b) * d.ry * f) - 1, 2, 2);
   }
-  c.globalAlpha = 1; bigHand(c, cx, cy, a, d.rx, d.ry, hot, q);
+  c.globalAlpha = 1; if (tw.turning) bigHand(c, cx, cy, a + Math.PI, d.rx, d.ry, hot, q); bigHand(c, cx, cy, a, d.rx, d.ry, hot, q); extraGround(c, X, Y, tw, run, t);
 
   for (const pl of tw.plates) {
     const x = X(pl.x), y = Y(pl.y), down = pl.k > 0.5; pool(c, x, y + 3, 24, "#00000066"); put(c, plateArt(q, down), x, y + (down ? 3 : 0));
@@ -211,7 +212,8 @@ const steps = (c: Ctx, X: Num, Y: Num, s: Self, col: string, k = 1) => { // the 
 export function towerObjects(list: List, c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number, on: On, A: Cast) {
   const q = tw.quarter, d = tw.dial, back = tw.state === "rewind";
   for (const p of d.posts) if (on(p.x, p.y, 90)) list(p.y - 2, () => { const s = column(q), hides = Math.abs(run.px - p.x) < 26 && run.py < p.y - 8 && run.py > p.y - 84; if (hides) c.globalAlpha = 0.5; c.drawImage(s.img, X(p.x) - s.ax, Y(p.y) - 2 - s.ay); c.globalAlpha = 1; });
-  for (const s of tw.selves) { const col = selfColor(s.n); if (s.moving || s.dash) steps(c, X, Y, s, col); list(s.y, () => former(c, X(s.x), Y(s.y), s, t, A, col, s.over ? 0.62 : 0.86)); }
+  for (const s of tw.selves) { const col = s.turned > 0 ? "#ff3a5e" : s.held > 0 ? "#7a88a0" : selfColor(s.n), thin = tw.goal === "minute" ? 1 : s.held > 0 ? 0.45 : s.over ? 0.62 : 0.86; if (s.moving || s.dash) steps(c, X, Y, s, col); list(s.y, () => { if (s.turned > 0) hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, col, thin); }); }
+  extraObjects(list, c, X, Y, tw, run, t, on);
   for (const s of tw.shades) { steps(c, X, Y, s, "#ff4a6a", 1.4); list(s.y, () => { hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, "#ff3a5e", 0.4); }); }
   for (const w of tw.wheels) if (on(w.x, w.y, 60)) list(w.y - 6, () => { const s = winder(((Math.floor(w.p * 96) % 6) + 6) % 6, q); c.drawImage(s.img, X(w.x) - s.ax, Y(w.y) - 4 - s.ay); });
   for (const b of tw.bells) if (on(b.x, b.y, 60)) list(b.y - 4, () => { const k = b.rung ? tw.t - b.t : 9, sw = k < 1.2 ? Math.round(Math.sin(k * 19) * (1 - k / 1.2) * 3) : 0, s = bellArt(sw, b.rung, q); c.drawImage(s.img, X(b.x) - s.ax, Y(b.y) - 4 - s.ay); });
@@ -246,6 +248,7 @@ export function towerLights(lights: L[], tw: Tower, run: Run, t: number) {
   if (tw.works === "pendulum" && live) { const z = tw.weight(); at(z.x, z.y - 16, 60, "#ffc06a", 0.8); }
   if (tw.works === "gears" && live) for (const z of tw.gears()) at(z.x, z.y, 48, "#ff9a4a", 0.7);
   if (run.exfil) at(run.exfil.x, run.exfil.y - 30, 70, "#8affc0", 0.5);
+  extraLights(lights, tw, run, t);
 }
 
 /** On top of the light: the minutes that have passed, the numbers over the bells, the signs over the stairs. */
@@ -253,11 +256,12 @@ export function towerGlow(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number
   const d = tw.dial, q = tw.quarter, live = tw.state === "stroke" || tw.state === "keeper", back = tw.state === "rewind", gone = back ? (tw.t / tw.length) * (1 - Math.min(1, tw.back / 0.95)) : live ? tw.t / tw.length : 1, late = live && tw.length - tw.t < 3, beat = Math.floor(t * 8) & 1;
   for (let i = 0; i < 60; i++) {
     if (i / 60 > gone) break;
-    const a = (i / 60) * TAU - Math.PI / 2, x = X(d.cx + Math.cos(a) * d.rx * 0.9775), y = Y(d.cy + Math.sin(a) * d.ry * 0.9775), five = i % 5 === 0;
+    const a = (tw.backwards ? -1 : 1) * (i / 60) * TAU - Math.PI / 2, x = X(d.cx + Math.cos(a) * d.rx * 0.9775), y = Y(d.cy + Math.sin(a) * d.ry * 0.9775), five = i % 5 === 0;
     c.fillStyle = back ? "#a8d8ff" : late ? (beat ? "#ff5a3a" : "#ffb070") : live ? ["#ffd070", "#b8ffe8", "#fff0c0", "#e0c8ff"][q] : "#8affa0"; const z = five ? 5 : 3; c.fillRect(x - (z >> 1), y - (z >> 1), z, z); if (five) { c.globalAlpha = 0.3; c.fillRect(x - 4, y - 1, 9, 3); c.fillRect(x - 1, y - 4, 3, 9); c.globalAlpha = 1; }
   }
   const count = (s: string, x: number, y: number, col: string, scale = 1) => { const w = textWidth(s, scale); ctxText(c, s, X(x) - (w >> 1) + scale, Y(y) + scale, "#0a0814", scale); ctxText(c, s, X(x) - (w >> 1), Y(y), col, scale); };
   for (const s of tw.selves) if (on(s.x, s.y, 10)) count(ROMAN[s.n] ?? "", s.x, s.y - 60, selfColor(s.n));
+  extraGlow(c, X, Y, tw, run, t, on);
   const next = tw.bells.findIndex((b) => !b.rung);
   tw.bells.forEach((b, i) => {
     if (i === next) { const x = X(b.x), y = Y(b.y); c.globalCompositeOperation = "lighter"; for (let k = 0; k < 40; k++) { c.globalAlpha = (1 - k / 40) * 0.13; c.fillStyle = "#ffe08a"; const w = 13 + (k >> 2); c.fillRect(x - w, y - k * 3, w * 2, 3); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }

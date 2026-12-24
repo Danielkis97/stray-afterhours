@@ -508,4 +508,6 @@ const BOSS_TRACKS: Record<string, BossTrack> = {
   gatorking: { bpm: 176, roots: [36.71, 29.14, 49, 55], kicks: [0, 10, 3], wobble: [300, 1800, 700, 2600, 400, 2200, 900, 3000], stabs: [0, 6], chord: [], stabWave: "triangle", lead: "laser" },
   // Mother Murk: C sharp locrian, slow for the genre, a wet filter that opens like something breathing.
   broodmother: { bpm: 164, roots: [34.65, 36.71, 34.65, 49], kicks: [0, 10, 11], wobble: [200, 350, 700, 1400, 2600, 1400, 700, 350], stabs: [3, 6], chord: [], stabWave: "triangle", lead: "laser" },
+  // Perpetua: B minor at the pace of a very old clock, plucked like a comb, the filter going round once a bar.
+  winder: { bpm: 156, roots: [30.87, 36.71, 27.5, 46.25], kicks: [0, 4, 8, 12], wobble: [300, 500, 800, 1300, 2000, 1300, 800, 500], stabs: [4, 12], chord: [], stabWave: "triangle", lead: "pluck" },
 };

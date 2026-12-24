@@ -72,7 +72,9 @@ export const WINDER: BossDef = {
     } },
     // 4: the key turns the other way: back to where she was, and how. Stand there first and it jams.
     { name: "Take It Back", at: "any", windup: 1.7, tele: (c, wind) => {
-      const tw = c.run.tower, p = past.get(c.e)?.[0]; if (!tw || !p) return;
+      // Of all the places she was in the last seconds, the one furthest from you: getting there first is the game.
+      const tw = c.run.tower, far = (q: Past) => Math.hypot(q.x - c.run.px, q.y - c.run.py); let p: Past | undefined; for (const q of past.get(c.e) ?? []) if (!p || far(q) > far(p)) p = q;
+      if (!tw || !p || far(p) < 60) return; // she has not been anywhere
       tw.recall = { x: p.x, y: p.y, hp: p.hp, t: 0, max: wind, hold: 0, stopped: false, own: c.e.id };
     }, go: (c) => {
       const { run, e } = c, tw = run.tower, r = tw?.recall; if (!tw || !r) { wave(c, 0.1, c.col); return 0.6; }

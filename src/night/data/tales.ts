@@ -15,6 +15,7 @@ export const TALES: Partial<Record<EnemyKind, { tale: string; trick: string }>> 
   mothmother: { tale: "Ate the first street lamp in 1961. The city has been getting darker ever since.", trick: "When her eyes open, six beams strike, then six more in the gaps. Step into a beam that has just gone out." },
   landlord: { tale: "Holds the deed to every door in the city, and to a few that are not on any plan.", trick: "Foreclosure closes twice, a wide ring and then a tight one. The middle stays free both times." },
   broodmother: { tale: "She was here before the pipes. They were laid around her.", trick: "Break her nests quickly: those still standing burst when she calls again. Her breath only pulls from the front." },
+  winder: { tale: "Winds the clock every night, a quarter turn more than it needs. She has been meaning to stop.", trick: "When the key turns backwards she goes back to where she was, and to how she was. Stand on that spot first and the spring jams." },
 };
 /** The same for whatever the floor itself does to a Stray. */
 export const FLOOR_TRICKS: Record<string, string> = {
@@ -23,4 +24,10 @@ export const FLOOR_TRICKS: Record<string, string> = {
   train: "The rails are marked before the last train comes. Get off them, or dash right through it.",
   vent: "A vent glows and hisses for a second before it blows. Be gone by then, and leave somebody else on the plate.",
   plug: "The pull is strongest in the middle. Walk out early, or dash: no whirl holds a dash.",
+  hand: "The hand goes round once in a stroke and shows where it is going. Walk with it near the middle, or dash through.",
+  pendulum: "It always swings the same way. Cross behind it, never in front.",
+  gears: "Two gears, one track, always across from each other. The middle of the dial is free.",
+  footprints: "They walk exactly the way you walked. Leave yourself a way you will not need again.",
+  hours: "Every hour lights up before it strikes. The next three are always one step further round.",
+  watch: "The eye follows whoever is nearest to the middle. Spend one stroke walking circles in there, then work the locks.",
 };
