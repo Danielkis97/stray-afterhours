@@ -8,6 +8,7 @@ import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
 import { Tower } from "./tower";
+import { clockworkFalls, clockworkOpen } from "./clockwork";
 import { TOWER_NAMES, generateTower } from "../world/tower";
 import { Landmarks } from "./landmarks";
 import { Crossings, crossingsFor } from "./crossings";
@@ -45,8 +46,10 @@ export type Stats = {
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
 export const CONTENT_VERSION = "ns-0.45.0";
-/** The rules a night was started under. Dives have their own mark on top: when only The Depths change, an open night in the city goes on. */
-export const rulesOf = (stage?: StageId) => (stage === "depths" ? `${CONTENT_VERSION}+kept1` : CONTENT_VERSION);
+/** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
+const STAGE_RULES: Partial<Record<StageId, string>> = { depths: "+kept1", tower: "+clock1" };
+export const rulesOf = (stage?: StageId) => CONTENT_VERSION + ((stage && STAGE_RULES[stage]) ?? "");
+
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 14 the Tower's bell struck early, 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
@@ -679,7 +682,8 @@ export class Run {
     if ((e.boss?.inv ?? 0) > 0 || (e.boss?.z ?? 0) > 12) return 0;
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
-    const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : 1; // gasping, cooling down: the moment to strike
+    if (!clockworkOpen(e)) return 0;
+    const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : clockworkOpen(e); // gasping, cooling down: the moment to strike
     let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
@@ -835,6 +839,7 @@ export class Run {
       this.particles.push({ x: e.x, y: e.y - 24, vx: 0, vy: -10, life: 1.2, max: 1.2, color: "#c8c0d0", size: 1, kind: "text", text: "X_X" });
       return;
     }
+    if (clockworkFalls(this, e)) return;
     e.dead = true;
     this.tower?.fell(e); this.dive?.finds.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing

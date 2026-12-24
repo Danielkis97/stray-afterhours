@@ -9,6 +9,7 @@ import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type Sp
 import { lookOf } from "../gfx/look";
 import type { Look } from "../gfx/hero";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
+import { clockworkPose } from "../gfx/clockworkart";
 import { BOSSES } from "./bossdefs";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
@@ -175,7 +176,7 @@ function dwellerPose(e: Enemy) {
   if (e.kind === "kettle") return e.state === 1 ? (e.t > 0.7 ? 0 : 1 + (Math.floor(e.t * 16) & 1)) : e.state === 3 ? 3 : -1;
   if (e.kind === "guest") return e.state === 1 ? (e.t > 0.45 ? 0 : 1) : e.state === 2 ? 2 : e.state === 3 ? (e.t > 0.45 ? 2 : 3) : -1;
   if (e.kind === "conductor") return e.state === 1 ? (e.t > 0.9 ? 0 : 1 + (Math.floor(e.t * 8) & 1)) : e.state === 2 ? 3 : -1;
-  return -1;
+  return Math.max(-1, clockworkPose(e)); // the Tower's own
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
 export class RunView {

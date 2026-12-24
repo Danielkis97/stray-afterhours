@@ -3,10 +3,11 @@
 import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type CityMap, type Light } from "./map";
 
-/** What a room asks for. boss and mirror have no bell that turns back time. */
-export type Goal = "weights" | "swarm" | "winding" | "relay" | "twins" | "boss" | "mirror";
-/** The extra works of a dial, as watchmakers call them: the hand cuts, a weight swings, two gears run on a track. */
-export type Works = "none" | "hand" | "pendulum" | "gears";
+/** What a room asks for. boss and mirror have no bell that turns back time; minute is nowhere on the way up. */
+export type Goal = "weights" | "swarm" | "winding" | "relay" | "twins" | "scales" | "flame" | "watch" | "boss" | "mirror" | "minute";
+/** The extra works of a dial, as watchmakers call them: the hand cuts, a weight swings, two gears run on a track, or the
+ *  clock runs the other way, and with it whoever you were. */
+export type Works = "none" | "hand" | "pendulum" | "gears" | "counter";
 export type Post = { x: number; y: number }; // columns: the middle of their foot, pixels
 export type TowerMap = { floor: number; goal: Goal; cx: number; cy: number; rx: number; ry: number; posts: Post[] }; // pixels
 export const TOWER_NAMES = ["THE WORKS", "THE BELFRY", "THE FOUR FACES", "THE LAST STROKE"];
@@ -28,7 +29,7 @@ export function generateTower(seed: number, floor: number, goal: Goal): CityMap 
     if (((x + 0.5 - mx) / rx) ** 2 + ((y + 0.5 - my) / ry) ** 2 <= 1) tiles[idx(x, y)] = T.Chamber;
   const dial: TowerMap = { floor, goal, cx: mx * TILE, cy: my * TILE, rx: rx * TILE, ry: ry * TILE, posts: [] };
   // Columns break the lines of fire. They stand on the inner ring, so every hour on the rim stays free.
-  if (!big && floor > 0) {
+  if (!big && floor > 0 && goal !== "minute") {
     const form = rng.int(4), at = form === 0 ? [] : form === 1 ? [2, 4, 8, 10] : form === 2 ? [3, 9] : [1, 5, 9];
     for (const n of at) {
       const p = dialAt(dial, n, 0.42), x = Math.round(p.x / TILE) - 1, y = Math.round(p.y / TILE) - 1;

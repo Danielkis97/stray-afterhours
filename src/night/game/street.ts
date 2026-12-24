@@ -16,7 +16,7 @@ import { Rng } from "../core/rng";
 import { MAP_H, MAP_W, T, TILE, idx, type Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Affix, Enemy } from "./types";
-import { ENEMIES, type EnemyKind } from "../data/content";
+import { ENEMIES, TOWER_ONLY, type EnemyKind } from "../data/content";
 
 export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" | "blackout" | "bounty" | "fight" | "dealer" | "boom";
 export type Happening = {
@@ -345,8 +345,8 @@ export class StreetLife {
   // Elites roll a trait when they arrive and act on it while they live and when they fall.
   private affixes(run: Run, dt: number) {
     for (const e of run.enemies) {
-      if (!e.elite || e.affix || e.def.boss || e.def.structure || e.dead) continue;
-      e.affix = run.wave < 1 ? "swift" : this.rng.pick<Affix>(["swift", "volatile", "splitter", "mender"]);
+      if (!e.elite || e.affix || e.def.boss || e.def.structure || e.dead || e.kind === "regulator") continue;
+      e.affix = run.wave < 1 ? "swift" : this.rng.pick<Affix>(TOWER_ONLY.includes(e.kind) ? ["swift", "volatile"] : ["swift", "volatile", "splitter", "mender"]); // clockwork neither splits nor mends
       this.elites.push(e);
     }
     for (const e of this.elites) {

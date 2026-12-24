@@ -261,8 +261,8 @@ export class Nooks {
         // The long hand swings from this hour to the next: whoever stands in the slice goes with it.
         const a0 = (c.hour / 12) * Math.PI * 2, a1 = a0 + Math.PI / 6, inSlice = (x: number, y: number) => { const dx = (x - c.x) / c.rx, dy = (y - c.y) / c.ry, d = Math.hypot(dx, dy); if (d < 0.16 || d > HAND) return false; let a = Math.atan2(dx, -dy); if (a < 0) a += Math.PI * 2; return a >= a0 - 0.05 && a <= a1 + 0.05; };
         const mid = (a0 + a1) / 2, tx = Math.cos(mid), ty = Math.sin(mid);
-        if (was > 0) { run.src = "hand"; for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !e.def.structure && !e.def.flying && inSlice(e.x, e.y)) { const k = 330 / Math.sqrt(e.def.mass); e.vx += tx * k; e.vy += ty * k; run.dealDamage(e, 24 * S, null, { noCrit: true, stun: 0.4 }); } run.src = ""; }
-        if (inSlice(run.px, run.py)) this.hurt("hand", { x: run.px - tx * 20, y: run.py - ty * 20 });
+        if (was > 0) { run.src = "longhand"; for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !e.def.structure && !e.def.flying && inSlice(e.x, e.y)) { const k = 330 / Math.sqrt(e.def.mass); e.vx += tx * k; e.vy += ty * k; run.dealDamage(e, 24 * S, null, { noCrit: true, stun: 0.4 }); } run.src = ""; }
+        if (inSlice(run.px, run.py)) this.hurt("longhand", { x: run.px - tx * 20, y: run.py - ty * 20 });
       }
     }
     if (this.tide) {

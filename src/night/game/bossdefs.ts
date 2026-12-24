@@ -1,5 +1,6 @@
 import type { EnemyKind } from "../data/content";
 import { cage, chase, charge, circle, cross, drain, fan, lane, leap, markCharge, rain, shoot, spiral, summon, wave, type BossDef, type Ctx } from "./bosses";
+import { WINDER } from "./winder";
 
 // The bosses of waves 10 to 50, each with its own attacks and variants (the Rat King of wave 5 lives in ai.ts).
 // Phase two is its own fight (owner 17.11.: "like Elden Ring, not the same abilities"): moves marked p1 are dropped at
@@ -18,6 +19,7 @@ function brood(c: Ctx, n: number) {
 }
 
 export const BOSSES: Partial<Record<EnemyKind, BossDef>> = {
+  winder: WINDER, // the Tower's own (game/winder)
   // Wave 10. The Dogcatcher: nets that hold you, a catch-pole lunge and a kennel that closes in.
   dogcatcher: { color: "#5af0ff", phase2: "THE DOGCATCHER CALLS FOR BACKUP", voice: ["howl", "whoosh"], moves: [
     { name: "Net Volley", p1: true, at: "far", windup: 0.8, go: (c) => {

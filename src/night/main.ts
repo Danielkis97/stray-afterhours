@@ -35,7 +35,7 @@ import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
 import { diveCarried, diveEvent, diveHud, divePanel, diveTips, drawPlan, keptPage, noteKept, type DiveHost } from "./ui/dive";
-import { GOAL_HINT, TOWER_BOSSES, WORKS_NAME, type Stair } from "./game/tower";
+import { GOAL_HINT, WORKS_NAME, towerKeeper, type Stair } from "./game/tower";
 import { drawWatch, QUARTERS, towerLine, towerNotes } from "./ui/tower";
 import type { Room } from "./world/depths";
 import { ULTIMATES } from "./game/ultimates";
@@ -54,7 +54,7 @@ import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
+import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, applyUi, easeLight, pickLight } from "./core/settings";
@@ -666,7 +666,7 @@ function bookRun(run: Run): Booked {
   safely(() => { freshUnlocks = checkUnlocks(profile); });
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
-  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, extracted: secured,
+  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
   safely(() => { if (run.cross?.wound) gild(profile, run.bossKinds, run.tower?.best ?? 0, run.tower?.climbs ?? 0); });
   safely(() => { for (const t of questRun(profile, run)) tellNote({ kind: "step", title: QUEST[t.quest].title, text: t.next?.line ?? t.done.done, color: QUEST[t.quest].color, who: QUEST[t.quest].who }); });
@@ -854,7 +854,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "pal") { const d = PALS[text as PalId]; introduce(d.color, `${d.kind.toUpperCase()} · FREE`, `${d.name} tags along`, d.hello); sound.play(PAL_VOICE[text as PalId]); if ($("coach").dataset.tip === "pound") coachT = Math.min(coachT, 0.01); }
   if (kind === "palrank") { const d = PALS[text as PalId], n = Number(data); toast(`${d.name.toUpperCase()} TRUSTS YOU MORE · ${d.ranks[n - 2].toUpperCase()}`, true); sound.play("level"); }
   if (kind === "palrise") introduce(PALS.gran.color, "GRAN PLAYS DEAD WITH YOU", "Nobody was dead", "\"See? Works every time.\"");
-  if (kind === "bell") introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
+  if (kind === "bell" && !run?.tower) introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
   if (kind === "district") toast(`DISCOVERED: ${text}`, true);
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
@@ -877,7 +877,8 @@ function onEvent(kind: string, text: string, data?: unknown) {
 const diveHost: DiveHost = { toast: (t, big) => toast(t, big), introduce, key: () => (TOUCH ? "TAP" : keyOf("use")), press: () => pressHint("use", "X", "ITS BUTTON"), use: () => { if (run?.phase === "play") openShrine(); } };
 function towerEvent(kind: string, text: string, data: unknown) {
   if (!run?.tower) return; const tw = run.tower;
-  if (kind === "tower") { const s = data as Stair; view?.enterMap(); renderAffinity(); $("place").classList.remove("play"); if (s.goal !== "mirror") { toast(text, true); toast(GOAL_HINT[s.goal].toUpperCase()); } if (s.works !== "none") toast(`${WORKS_NAME[s.works]} · KEEP OUT OF THEIR WAY`); }
+  if (kind === "tower" && (data as Stair).goal === "minute") { view?.enterMap(); renderAffinity(); introduce("#fff0a8", "BETWEEN TWELVE AND ONE", "The Minute That Is Missing", "Everybody you were is already at the table."); return; }
+  if (kind === "tower") { const s = data as Stair; view?.enterMap(); renderAffinity(); $("place").classList.remove("play"); if (s.goal !== "mirror") { toast(text, true); toast(GOAL_HINT[s.goal].toUpperCase()); } if (s.works !== "none") toast(`${WORKS_NAME[s.works]} · ${s.works === "counter" ? "WHOEVER YOU WERE STARTS AT THE END" : "KEEP OUT OF THEIR WAY"}`); }
   if (kind === "towerfloor" && data) quarterCard(tw.floor);
   if (kind === "bell" && text) toast(text === "mirror" ? "YOUR OWN FOOTPRINTS ARE AFTER YOU" : "THE BELL · ONE MORE OF YOU JOINS IN");
   if (kind === "bell" && !text && tw.floor === 0 && (data as number) === 1) toast("WHO YOU WERE WALKS THE SAME WAY AGAIN", true);
@@ -968,7 +969,7 @@ function bossCard(name: string) {
   const cut = $("boss-cut");
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   bossName(name, def?.kind);
-  $("boss-cut-title").textContent = def?.title ?? "";
+  $("boss-cut-title").textContent = def?.kind === "winder" ? `${def.title}. "You are late. You always are."` : def?.title ?? "";
   cut.classList.remove("p2"); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
@@ -1016,7 +1017,7 @@ function playArt(kind: string, v: number, anims: string[], ms: number) {
 let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadKind: EnemyKind | undefined;
 function bossAhead(r: Run, ms: number) {
   const i = r.wave + 5 - ((r.wave + 1) % 5);
-  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? TOWER_BOSSES[(r.tower.climb * 3 + r.tower.quarter) % TOWER_BOSSES.length] : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
+  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? towerKeeper(r.tower.climb, r.tower.quarter) : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
   if (!aheadKind) return;
   if (ahead?.kind !== aheadKind) { const lair = new Image(); if (SCENES.has(aheadKind)) lair.src = asset(`brand/scene/${aheadKind}.webp`); ahead = { kind: aheadKind, it: bossSlices(aheadKind), lair }; }
   for (const t0 = performance.now(); ahead.it && performance.now() - t0 < ms;) if (ahead.it.next().done) ahead.it = null;
@@ -1072,7 +1073,7 @@ function coachStep(r: Run, dt: number) {
     if (w.floor === 0 && w.stroke > 1 && w.t > 1.5) tip("tw-self", "There you are. Your <b>former self</b> walks to its plate again and fights on the way. Take the other one.");
     if (w.state === "stroke" && w.stroke > 0 && w.plates.some((p) => p.on && Math.hypot(p.x - r.px, p.y - r.py) < 20)) tip("tw-bell", `Done here? ${bell} strikes the bell early. This self stays where it stands.`);
     if (w.state === "clear") tip("tw-stairs", "The signs over the stairs: the next <b>room</b>, what it <b>pays</b>, and what <b>runs across the dial</b> up there. Stand on one to climb.");
-    if (w.works !== "none" && w.state === "stroke" && w.t > 1) tip("tw-works", "The works hurt <b>everyone</b> they touch, enemies too. Lead them across, and dash through yourself.");
+    if (w.works !== "none" && w.works !== "counter" && w.state === "stroke" && w.t > 1) tip("tw-works", "The works hurt <b>everyone</b> they touch, enemies too. Lead them across, and dash through yourself.");
     if (w.state === "landing") tip("tw-landing", "Take one <b>movement</b>: clockwork that lasts for the whole climb. The lift takes you and your loot home.");
   } else if (r.dive) {
     if (r.dive.state === "calm" && r.time > 6) tip("doors", "Every door shows what waits behind it. <b>Left</b>: what you get. <b>Right</b>: what makes the room dangerous. The doors you do not take stay shut.");
@@ -1815,7 +1816,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", hand: "The long hand", bells: "The three bells", ...WORKS_SRC };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1964,21 +1965,22 @@ function openBestiary() {
   const kills = feats(profile).bestiary ?? {};
   const all = Object.values(ENEMIES).filter((e) => e.kind !== "rival"); // they have their own page
   const groups: [string, typeof all][] = [
-    ["Street", all.filter((e) => !e.boss && !e.structure)],
-    ["Tollkeepers", [...BOSS_CYCLE, ...DEPTHS_ONLY].map((k) => ENEMIES[k])],
+    ["Street", all.filter((e) => !e.boss && !e.structure && !TOWER_ONLY.includes(e.kind))],
+    ["Clockwork", all.filter((e) => !e.boss && TOWER_ONLY.includes(e.kind))],
+    ["Tollkeepers", [...BOSS_CYCLE, ...DEPTHS_ONLY, ...TOWER_ONLY.filter((k) => ENEMIES[k].boss)].map((k) => ENEMIES[k])],
     ["Strongholds", all.filter((e) => e.structure)],
   ];
   const met = all.filter((e) => (kills[e.kind] ?? 0) > 0 || (e.boss && profile.bosses.includes(e.kind))).length;
   const card = (e: (typeof all)[number]) => {
     const n = kills[e.kind] ?? 0, seen = n > 0 || (e.boss && profile.bosses.includes(e.kind));
-    const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : DWELLERS.includes(e.kind) ? `Lives in ${NOTE_PLACES[DWELLERS.indexOf(e.kind)]}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
+    const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.kind === "winder" ? "Waits on the twelfth floor of The Tower" : TOWER_ONLY.includes(e.kind) ? "Lives in The Tower" : e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : DWELLERS.includes(e.kind) ? `Lives in ${NOTE_PLACES[DWELLERS.indexOf(e.kind)]}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
     const img = foeImg(e.kind);
-    return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
+    return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure || e.kind === "regulator" ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
       <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
       <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}</div>`;
   };
   overlay(`<div class="bestiary" style="max-width:900px"><div class="eyebrow">BESTIARY · ${met} / ${all.length} MET</div><h2>Know the night.</h2>
-    ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : ""}">${list.map(card).join("")}</div>`).join("")}
+    ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : g === "Clockwork" ? " works" : ""}">${list.map(card).join("")}</div>`).join("")}
     <div class="modal-actions"><button class="btn" id="to-codex">◀ Skill codex</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-codex").onclick = () => openCodex();

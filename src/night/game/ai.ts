@@ -4,6 +4,7 @@ import type { Enemy, Shot } from "./types";
 import { runBoss } from "./bosses";
 import { BOSSES } from "./bossdefs";
 import { updateNest } from "./dive";
+import { updateClockwork } from "./clockwork";
 // The dwellers of the lower floors: how far a kettle boils over, a towel flies, a ghost car runs, and for how long.
 export const KETTLE_R = 46, TOWEL = 180, CAR_RUN = 380, CAR_TIME = 0.42;
 
@@ -574,6 +575,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       break;
     }
     default:
+      if (updateClockwork(run, e, dt, dist, speed, contact, moveToward)) break;
       if (e.def.boss && BOSSES[e.kind]) runBoss(run, e, dt, dist, speed, BOSSES[e.kind]!);
       break;
   }

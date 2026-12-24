@@ -19,9 +19,9 @@ const BOSS = 0.35;
 const PLAIN = new Set<Shot["kind"]>(["bolt", "shard", "knife", "seed", "wave", "coin", "bullet", "feather", "junk"]);
 const plain = (s: Shot) => !s.hostile && PLAIN.has(s.kind) && s.flight === undefined && !s.tick && !s.land && !s.inert && !s.returning && !s.wmode;
 /** What the floor itself does to people; the cork vest shrugs it off. */
-const FLOOR_HAZARD = new Set(["flood", "train", "vent", "plug", "tide", "hand"]);
+const FLOOR_HAZARD = new Set(["flood", "train", "vent", "plug", "tide", "longhand"]);
 /** Not the player's own work: these never set off a find. */
-const OWN = new Set(["finds", "gadget", "burn", "poison", "brazier", "burrow", "vent", "plug", "flood", "train", "tide", "hand", "bells", "bomb"]);
+const OWN = new Set(["finds", "gadget", "burn", "poison", "brazier", "burrow", "vent", "plug", "flood", "train", "tide", "longhand", "bells", "bomb"]);
 
 export class Finds {
   /** Everything carried, in the order it was found. */

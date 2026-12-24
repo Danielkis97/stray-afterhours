@@ -3,6 +3,7 @@ import { critter } from "./critters";
 import { flyer } from "./flyers";
 import { thug } from "./thugs";
 import { oddity } from "./oddities";
+import { clockwork } from "./clockworkart";
 import { structure } from "./structures";
 import { bossRig, RIG_FOOT } from "./bossrig";
 import type { EnemyKind } from "../data/content";
@@ -388,6 +389,10 @@ const SPECS: Partial<Record<EnemyKind, Spec>> = {
   broodmother: { w: 190, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
     p.draw(bossRig("broodmother", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
   } },
+  // The Tower's own keeper: Perpetua, who winds it up every night (gfx/boss_winder).
+  winder: { w: 170, h: 150, frames: 4, lit: true, paint: (p, f, _t, v = 0) => {
+    p.draw(bossRig("winder", v)!.pix("idle", f * 2), Math.round(p.w / 2) - RIG_FOOT.x, p.h - 3 - RIG_FOOT.y);
+  } },
   // Wave 50. The Landlord, Owner of the City: a vast pig in a white suit on a throne of rent books,
   // a gold chain, a cane and a ring of keys. Phase two: the jacket off, the cane a red-hot wrecking rod.
   // The figure itself lives in gfx/boss_landlord (posed, lit, animated per attack); this is its still picture.
@@ -436,7 +441,7 @@ export function foeSprite(kind: EnemyKind, elite = false, v = 0): FoeSprite {
 export function* foeSlices(kind: EnemyKind, v = 0): Generator<void, void, void> { if (!cache.has(`${kind}:false:${v}`)) yield* paintFoe(kind, false, v); }
 function* paintFoe(kind: EnemyKind, elite: boolean, v: number): Generator<void, FoeSprite, void> {
   const key = `${kind}:${elite}:${v}`;
-  const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite) ?? structure(kind, elite);
+  const rigged = critter(kind, elite) ?? flyer(kind, elite) ?? thug(kind, elite) ?? oddity(kind, elite) ?? structure(kind, elite) ?? clockwork(kind, elite);
   if (rigged) { cache.set(key, rigged); return rigged; }
   const spec = SPECS[kind] ?? SPECS.rat!;
   const pad = 2;
