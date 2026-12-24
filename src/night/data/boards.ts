@@ -1,12 +1,13 @@
-// The skateboards of the open world (game/skate): twelve decks. They all ride the same; only the picture, the wheels
+// The skateboards of the open world (game/skate): sixteen decks. They all ride the same; only the picture, the wheels
 // and the trail differ. The underside is a hand-set picture of 24 x 8 pixels with the nose on the right, painted by
 // gfx/skateart from the palette next to it ("." is the wood).
 import type { Profile } from "../game/loot";
 import { emptyWorld, type WorldSave } from "../world/places";
 import type { QuestId } from "./quests";
 import { stateOf } from "../game/questbook";
+import { fishCount } from "./fish";
 
-export type DeckId = "alley" | "milk" | "koi" | "noodle" | "cheese" | "paint" | "petal" | "nine" | "trip" | "toybox" | "tag" | "comet" | "forty" | "small" | "way";
+export type DeckId = "alley" | "milk" | "koi" | "noodle" | "cheese" | "paint" | "petal" | "nine" | "trip" | "toybox" | "tag" | "comet" | "forty" | "small" | "way" | "scales";
 export type Deck = {
   id: DeckId; name: string; line: string;
   /** One plain line: how to get it. */
@@ -261,6 +262,22 @@ export const DECKS: Record<DeckId, Deck> = {
       "aaa..aaa..aaaccc..aaa..b",
       ".............ccc........",
       "dddddddddddddddddddddddd",
+    ],
+  },
+  scales: {
+    id: "scales", name: "One That Got Away", line: "It was this long. It still is.",
+    how: "Pull 10 different things out of the water at Rope's End.", need: 10, have: (p) => (p.world ? fishCount(p.world) : 0),
+    wood: "#1c5a78", edge: "#8ae8e0", grip: "#16283a", tip: "#ff9a5a", wheel: "#f4ead0", trail: ["#e8fffa", "#4ac8d8"],
+    pal: { a: "#8ae8e0", b: "#3aa0b0", c: "#ff9a5a", d: "#f4ead0", e: "#101826", f: "#d8604a" },
+    art: [
+      "c........abbabbabb......",
+      "cc.....bbabbabbabbaaa...",
+      "fcc..bbabbabbabbabcaaaa.",
+      ".fccbabbabbabbabbacadeaa",
+      ".fccabbabbabbabbabcaaaaa",
+      "fcc..babbabbabbabbacddff",
+      "cc.....abbabbabbabaddd..",
+      "c.......ccf..ccf........",
     ],
   },
 };

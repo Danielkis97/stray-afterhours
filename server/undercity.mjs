@@ -18,7 +18,7 @@ const BOUNDS = { x0: 2 * 16, y0: 2 * 16, x1: 254 * 16, y1: 254 * 16 };
 const MAX_SPEED = 260; // px/s on foot; walking is ~105, plus network jitter
 const RIDE_SPEED = 470; // px/s for riders only; the skateboard does ~340 on ice (src/night/game/skate.ts), plus network jitter
 // The skateboards (src/night/data/boards.ts, DECK_IDS): keep the two lists the same.
-export const DECKS = ["alley", "milk", "koi", "noodle", "cheese", "paint", "petal", "nine", "trip", "toybox", "tag", "comet", "forty", "small", "way"];
+export const DECKS = ["alley", "milk", "koi", "noodle", "cheese", "paint", "petal", "nine", "trip", "toybox", "tag", "comet", "forty", "small", "way", "scales"];
 export const EMOTES = ["wave", "heart", "laugh", "dance", "gg", "angry"];
 
 let nextId = 1;

@@ -69,3 +69,14 @@ test("the great one comes only to those who know the water; the ice needs no thr
   const seen = await page.evaluate(() => { const h = window.hub, F = h.fishing, w = h.spotter.host.world(); w.fish = { penny: [1, 9], tabby: [1, 20], neon: [1, 60], doorbell: [1, 9] }; F.pools.clear(); const s = h.spots.find((q) => q.kind === "fish" && q.n === 0)!; (F as unknown as { stop(): void }).stop(); h.x = s.x; h.y = s.y + 4; for (let i = 0; i < 120; i++) window.real(1 / 60, 0, 0); return F.pools.get(s.id)!.filter((q) => q.shade === "toll").length; });
   expect(seen).toBe(1); expect(errors).toEqual([]);
 });
+
+test("the fish book pays: a deck for ten kinds, trophies for the first, the still ones, the great ones and the long one", async ({ page }) => {
+  const errors = await enter(page);
+  const out = await page.evaluate(async () => {
+    const at = (f: string) => import(/* @vite-ignore */ "/src/night/" + f), A = await at("data/achievements.ts"), B = await at("data/boards.ts"), F = await at("data/fish.ts"), L = await at("game/loot.ts"), W = await at("world/places.ts");
+    const p = L.loadProfile(), w = (p.world = W.emptyWorld()); p.feats = undefined; const won = () => A.checkAchievements(p, 1).map((a: { id: string }) => a.id).filter((id: string) => id.startsWith("fish")), deck = () => B.claimDecks(p).includes("scales"), all = F.FISH as { id: string; size: number[] }[], got: unknown[] = [];
+    got.push(won()); F.keep(w, all[0].id, 9); got.push(won(), deck()); for (const q of all.slice(1, 10)) F.keep(w, q.id, q.size[0]); got.push(deck(), deck());
+    for (const q of all.slice(10)) F.keep(w, q.id, q.size[0]); got.push(won()); F.keep(w, "lighthouse", 201); for (let i = 0; i < 80; i++) F.keep(w, "penny", 8); got.push(won()); return got;
+  });
+  expect(out).toEqual([[], ["fish-1"], false, true, false, ["fish-13", "fish-25", "fish-still", "fish-great"], ["fish-long", "fish-100"]]); expect(errors).toEqual([]);
+});

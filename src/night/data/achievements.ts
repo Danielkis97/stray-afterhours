@@ -9,6 +9,7 @@ import type { Profile } from "../game/loot";
 import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
 import { ERRANDS, QUESTS } from "./quests";
 import { MISSION_KINDS } from "./missions";
+import { FISH, hasFish } from "./fish";
 import { errandsDone, finished as told } from "../game/questbook";
 
 /** Lifetime counters the profile does not keep elsewhere. */
@@ -135,6 +136,15 @@ add("Out there", "world-stories", "Until the Embers", "Stay to the end of every 
 add("Out there", "world-sky", "Joined-Up Stars", "Find every picture in the sky over Moon Meadow.", PICTURES.length, (p) => noted(p, "sky:"));
 add("Out there", "world-choir", "Sung Back", "Play the wood a tune it can remember.", 1, (p) => (p.world?.notes?.includes("choir") ? 1 : 0));
 add("Out there", "world-line", "Still Standing On It", "Land your first line of tricks on the skateboard.", 1, (p) => ((p.world?.best ?? 0) > 0 ? 1 : 0));
+// the five waters of Rope's End (data/fish)
+const pulled = (p: Profile, of = FISH) => (p.world ? of.filter((q) => hasFish(p.world!, q.id)).length : 0), GREAT = FISH.filter((q) => q.shade === "toll"), STILL = FISH.filter((q) => q.shade === "still");
+add("Rope's End", "fish-1", "Something Is Pulling Back", "Pull anything out of the water at Rope's End.", 1, (p) => pulled(p));
+add("Rope's End", "fish-13", "Thirteen on a Rope", "Pull 13 different things out of the water.", 13, (p) => pulled(p));
+add("Rope's End", "fish-25", "What the Water Kept", "Fill every page of the fish book.", FISH.length, (p) => pulled(p));
+add("Rope's End", "fish-still", "It Did Not Put Up a Fight", "Pull out all five things that do not swim.", STILL.length, (p) => pulled(p, STILL));
+add("Rope's End", "fish-great", "They Swallowed the Hours", "Meet the great one of every water.", GREAT.length, (p) => pulled(p, GREAT));
+add("Rope's End", "fish-long", "We Need a Longer Pier", "Pull out something longer than two metres.", 200, (p) => Math.max(0, ...Object.values(p.world?.fish ?? {}).map((q) => Math.floor(q[1]))));
+add("Rope's End", "fish-100", "Rope Burn", "Pull 100 things out of the water.", 100, (p) => Object.values(p.world?.fish ?? {}).reduce((n, q) => n + q[0], 0));
 // lost property (data/finds)
 add("Lost property", "kept-1", "Finders", "Pick up something the water kept.", 1, (_, f) => f.kept?.length ?? 0);
 add("Lost property", "kept-18", "Half the Shelf", "Carry 18 different things the water kept, over any number of dives.", 18, (_, f) => f.kept?.length ?? 0);
