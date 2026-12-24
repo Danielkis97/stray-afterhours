@@ -2,6 +2,10 @@
 import { NAMED_NPCS } from "../data/npcs";
 import { MATERIALS, MAT_IDS, noMats, type MatId, type Mats } from "../data/materials";
 import { ELEMENT_NAME, RARITIES, RARITY_COLOR, SLOTS, STAT_LABEL, type Rarity, type Slot } from "../data/content";
+import { TOLL_COST, craftToll, fitWorks, takeWorks, worksCost } from "../game/workshop";
+import { hasGift, homeStrokes } from "../data/bell";
+import { HOUR, TOLLWORK, WORKS, WORKS_IDS, type WorksId } from "../data/works";
+import { medalUrl, worksUrl } from "../gfx/bellart";
 import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, reforgeCost, reforgeItem, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost } from "../game/workshop";
 import { equippedItems, formatStat, itemPower, type Profile } from "../game/loot";
 import type { Item } from "../game/types";
@@ -13,14 +17,15 @@ import { compare, formatDiff, gearImg, isLocked, meta, statLines, title } from "
 import { itemPicture, slotShape } from "./itemart";
 import { burst, keep, raise, refuse, sew, speck, type Paint } from "./stage";
 
-export type Tool = "upgrade" | "craft" | "reforge" | "salvage";
-const TOOLS: [Tool, string][] = [["upgrade", "Upgrade"], ["craft", "Craft"], ["reforge", "Reforge"], ["salvage", "Salvage"]];
+export type Tool = "upgrade" | "craft" | "reforge" | "works" | "salvage";
+const TOOLS: [Tool, string][] = [["upgrade", "Upgrade"], ["craft", "Craft"], ["reforge", "Reforge"], ["works", "Works"], ["salvage", "Salvage"]];
 const SAY: Record<Tool, string[]> = {
   upgrade: ["Hear that ring? That's better.", "Still warm. Don't lick it.", "One more hit and it starts humming."], craft: ["Made by claw. No two alike.", "Fresh off the anvil. Mind the edges."],
-  reforge: ["Same bones, new soul.", "The pearl decides. I only hold the tongs."], salvage: ["Back to scrap. No hard feelings.", "Everything was something else once."],
+  reforge: ["Same bones, new soul.", "The pearl decides. I only hold the tongs."], works: ["It ticks. That is how you know it likes you.", "Three worlds in one jacket. Do not sit on it."], salvage: ["Back to scrap. No hard feelings.", "Everything was something else once."],
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), pick = (l: string[]) => l[Math.floor(Math.random() * l.length)];
 let line = "", chosen = "", craftSlot: Slot = "jacket", armed = "", was: { id: string; it: Item } | null = null, made: Item | null = null;
+let tollWorks: WorksId = "clock", hold = false; // what goes into the next Tollwork; whether a reforge keeps the element
 
 // ---------------------------------------------------------------- small pictures
 const tools = new Map<Tool, string>();
@@ -28,6 +33,7 @@ function toolArt(t: Tool): string {
   const hit = tools.get(t); if (hit) return hit; const p = new Pix(32, 32), W = "#a8683a", WL = "#d8985a", WD = "#6a3a22", S = "#b8c2dc", SL = "#f0f6ff", SD = "#66708e";
   if (t === "upgrade") { p.rect(14, 11, 4, 20, W); p.vline(14, 11, 20, WL); p.vline(17, 11, 20, WD); p.rect(13, 25, 6, 6, "#c8402e"); p.vline(13, 25, 6, "#ff7a5a"); p.rect(6, 3, 18, 9, S); p.rect(6, 3, 18, 2, SL); p.rect(6, 10, 18, 2, SD); p.rect(24, 5, 3, 5, SD); p.rect(4, 2, 4, 11, S); p.vline(4, 2, 11, SL); p.vline(7, 2, 11, SD); }
   else if (t === "craft") { p.line(7, 28, 22, 10, S, 4); p.line(6, 27, 20, 9, SL); p.disc(23, 8, 6, S); p.disc(22, 7, 4, SL); p.disc(23, 8, 3, SD); p.poly([[22, 8], [24, 0], [31, 4], [27, 9]], "#000000"); p.disc(7, 27, 4, S); p.disc(7, 27, 1.6, SD); p.line(9, 5, 24, 26, "#5a6280", 2); p.line(20, 20, 27, 29, "#ffb03a", 5); p.line(19, 20, 25, 28, "#ffe07a"); p.rect(6, 2, 4, 3, SL); }
+  else if (t === "works") return worksUrl("hour");
   else if (t === "reforge") { p.rect(12, 14, 9, 17, "#3a8a9a"); p.vline(12, 14, 17, "#7ae0e0"); p.vline(13, 14, 17, "#5ab8c0"); p.vline(20, 14, 17, "#1e5060"); p.rect(12, 20, 9, 4, "#f0e8d0"); p.rect(14, 10, 5, 4, SD); p.rect(14, 7, 12, 4, S); p.hline(14, 7, 12, SL); p.poly([[26, 3], [31, 9], [26, 14]], "#5ac8ff"); p.poly([[26, 6], [29, 9], [26, 12]], "#ffffff"); p.rect(10, 9, 4, 3, "#ffb03a"); }
   else { p.poly([[2, 8], [23, 8], [23, 14], [2, 11]], S); p.hline(2, 8, 21, SL); for (let x = 3; x < 23; x += 3) { p.set(x, 12 + Math.round(x / 9), SD); p.set(x + 1, 13 + Math.round(x / 9), SD); } p.rect(21, 5, 9, 17, "#c8402e"); p.rect(24, 9, 3, 8, "#000000"); p.vline(21, 5, 17, "#ff7a5a"); p.hline(21, 5, 9, "#ff9a7a"); p.vline(29, 5, 17, "#7a1c1a"); p.poly([[4, 20], [12, 18], [15, 25], [7, 29]], SD); p.line(5, 21, 12, 19, SL); p.rect(16, 27, 7, 3, S); }
   const black = 0xff000000; for (let i = 0; i < p.data.length; i++) if (p.data[i] === black) p.data[i] = 0;
@@ -102,12 +108,13 @@ export function openWorkshop(h: Host, tab: Tool = "upgrade", say?: string) {
         : it.stats.map((s) => `<li><span>${STAT_LABEL[s.stat]}</span><b>${formatStat(s.stat, s.value)}</b>${tab === "reforge" ? "<s>→</s><b>?</b>" : "<s></s><b></b>"}</li>`);
       if (tab === "reforge" && !old) rows.push(`<li><span>Element</span><b>${it.element ? ELEMENT_NAME[it.element] : "none"}</b><s>→</s><b>?</b></li>`);
       body = `${grid}<div class="anvil" data-set>${gearImg(it, 2)}</div><section class="blue" data-dress="blue:${tab.length}"><i class="blue-pic">${gearImg(it, 1)}</i><h3 class="r-${it.rarity}">${title(it)}</h3><small>${meta(it)}${eq.has(it.id) ? " · WORN" : ""}</small>${tab === "upgrade" ? pips(u) : ""}<ul class="w-lines">${rows.join("")}</ul>
-        ${max && tab === "upgrade" ? `<p class="w-max">MAX +${MAX_UPGRADE}. The metal argues back.</p>` : `${tab === "reforge" ? `<p>${old ? "Fresh from the tongs. Roll again?" : "Every stat and the element are rolled anew. Name, level and upgrades stay."}</p>` : ""}${costHtml(c, p)}${tab === "upgrade" ? act("data-up", it.id, `Upgrade to +${u + 1}`, c) : act("data-reforge", it.id, "Reforge", c)}`}</section>`;
+        ${max && tab === "upgrade" ? `<p class="w-max">MAX +${MAX_UPGRADE}. The metal argues back.</p>` : `${tab === "reforge" ? `<p>${old ? "Fresh from the tongs. Roll again?" : "Every stat and the element are rolled anew. Name, level and upgrades stay."}</p>` : ""}${tab === "reforge" && it.element && hasGift(p, "hold") ? `<button class="btn w-hold${hold ? " on" : ""}" id="ws-hold" aria-pressed="${hold}">${hold ? "Keeps" : "Keep"} ${ELEMENT_NAME[it.element]}</button>` : ""}${costHtml(c, p)}${tab === "upgrade" ? act("data-up", it.id, `Upgrade to +${u + 1}`, c) : act("data-reforge", it.id, "Reforge", c)}`}</section>`;
     }
   }
+  if (tab === "works") body = it ? worksPage(p, it, grid, eq.has(it.id), worn, act) : none;
   if (tab === "craft") body = `<div class="w-slots" role="group" aria-label="What to make">${SLOTS.map((s) => `<button class="tile slot" data-slot-pick="${s}" data-dress="tile:0:.${s === craftSlot ? "on" : ""}" aria-pressed="${s === craftSlot}"><img src="${slotShape(s, s === craftSlot ? "#ffd25c" : "#9a96c0")}" alt=""/><span>${cap(s)}</span></button>`).join("")}
       ${made ? `<div class="w-made"><small>Just made</small><b class="r-${made.rarity}">${title(made)}</b>${statLines(made, worn[made.slot] ?? null)}</div>` : `<p class="fine">The anvil picks the style, the name and the stats. Your best wave sets the level.</p>`}</div>
-    <div class="w-recipes">${RECIPES.map((q, i) => `<section class="blue recipe" data-dress="blue:${i}"><h3 class="r-${q.rarity}">${cap(q.rarity)} ${craftSlot}</h3><img class="gear-pic" src="${slotShape(craftSlot, RARITY_COLOR[q.rarity])}" alt=""/><small>LV ${Math.max(1, Math.min(40, p.bestWave))}</small>${costHtml(q.cost, p)}${act("data-craft", i, "Craft", q.cost)}</section>`).join("")}</div>`;
+    <div class="w-recipes">${RECIPES.map((q, i) => `<section class="blue recipe" data-dress="blue:${i}"><h3 class="r-${q.rarity}">${cap(q.rarity)} ${craftSlot}</h3><img class="gear-pic" src="${slotShape(craftSlot, RARITY_COLOR[q.rarity])}" alt=""/><small>LV ${Math.max(1, Math.min(40, p.bestWave))}</small>${costHtml(q.cost, p)}${act("data-craft", i, "Craft", q.cost)}</section>`).join("")}${tollCard(p, act)}</div>`;
   if (tab === "salvage") {
     const heaps = RARITIES.map((q) => { const l = free.filter((i) => i.rarity === q), y = noMats(); for (const i of l) { const s = salvageYield(i); for (const m of MAT_IDS) y[m] += s[m]; } return { q, l, y }; }).filter((x) => x.l.length);
     body = !loose.length ? (items.length ? `<div class="w-empty"><b>Nothing lies around.</b><p>What you wear is safe from the saw. Take it off in the locker first.</p></div>` : none) : `<div class="w-rows" data-scroll="rows">${loose.map((i) => { const care = i.rarity === "epic" || i.rarity === "legendary" || !!i.upgrade, sure = armed === i.id;
@@ -128,12 +135,34 @@ export function openWorkshop(h: Host, tab: Tool = "upgrade", say?: string) {
   for (const b of $$("[data-pick]")) b.onclick = () => { chosen = b.dataset.pick!; h.sound("tock"); again(tab); };
   for (const b of $$("[data-slot-pick]")) b.onclick = () => { craftSlot = b.dataset.slotPick as Slot; again("craft"); };
   for (const b of $$("[data-up]")) b.onclick = () => { if (cannot(b, upgradeCost(it)) || !upgradeItem(p, b.dataset.up!)) return; h.save(); h.gear(); h.sound("crack"); setTimeout(() => h.sound("clink"), 90); h.toast("UPGRADED", true); again("upgrade", pick(SAY.upgrade)); strike(); };
-  for (const b of $$("[data-reforge]")) b.onclick = () => { if (cannot(b, reforgeCost(it))) return; was = { id: it.id, it: structuredClone(it) }; if (!reforgeItem(p, b.dataset.reforge!)) return; h.save(); h.gear(); h.sound("kettle"); h.toast("REFORGED", true); again("reforge", pick(SAY.reforge)); strike("glow"); };
+  for (const b of $$("[data-reforge]")) b.onclick = () => { if (cannot(b, reforgeCost(it))) return; was = { id: it.id, it: structuredClone(it) }; if (!reforgeItem(p, b.dataset.reforge!, Date.now(), hold && hasGift(p, "hold"))) return; h.save(); h.gear(); h.sound("kettle"); h.toast("REFORGED", true); again("reforge", pick(SAY.reforge)); strike("glow"); };
   for (const b of $$("[data-craft]")) b.onclick = () => { const i = Number(b.dataset.craft); if (cannot(b, RECIPES[i].cost)) return; const got = craftItem(p, craftSlot, i); if (!got) return; made = got; h.save(); h.badge(); h.sound("crack"); setTimeout(() => h.sound("level"), 120); h.toast(`CRAFTED: ${got.name.toUpperCase()}`, true); again("craft", pick(SAY.craft)); burst($1(`[data-craft="${i}"]`), "spark", 34); };
   const saw = (ids: string[], from: HTMLElement) => { const got = noMats(); let c = 0; for (const id of ids) { const y = salvageItem(p, id); if (y) { c++; for (const m of MAT_IDS) got[m] += y[m]; } } if (!c) return; h.save(); h.sound("smash"); h.toast(`${c > 1 ? `${c} PIECES ` : ""}SALVAGED · ${MAT_IDS.filter((m) => got[m]).map((m) => `+${got[m]} ${MATERIALS[m].name.toUpperCase()}`).join(" · ")}`); burst(from, "scrap", Math.min(60, 14 + c * 6)); armed = ""; again("salvage", pick(SAY.salvage)); };
+  // Works and Tollwork (data/works).
+  const keepIt = $1("#ws-hold"); if (keepIt) keepIt.onclick = () => { hold = !hold; h.sound("tock"); again("reforge"); };
+  for (const b of $$("[data-fit]")) b.onclick = () => { const w = b.dataset.fit as WorksId; if (cannot(b, worksCost(w)) || !fitWorks(p, it.id, w)) return; h.save(); h.gear(); h.sound("crack"); setTimeout(() => h.sound("tick"), 160); setTimeout(() => h.sound("tock"), 320); h.toast(`${WORKS[w].name.toUpperCase()} FITTED`, true); again("works", pick(SAY.works)); burst($1(".wk-now img"), "spark", 30); };
+  for (const b of $$("[data-take]")) b.onclick = () => { const back = takeWorks(p, it.id); if (!back) return; h.save(); h.gear(); h.sound("rattle"); h.toast(`TAKEN OUT · ${MAT_IDS.filter((m) => back[m]).map((m) => `+${back[m]} ${MATERIALS[m].name.toUpperCase()}`).join(" · ")}`); again("works"); };
+  for (const b of $$("[data-toll-works]")) b.onclick = () => { tollWorks = b.dataset.tollWorks as WorksId; h.sound("tock"); again("craft"); };
+  for (const b of $$("[data-toll]")) b.onclick = () => { if (cannot(b, TOLL_COST)) return; const got = craftToll(p, craftSlot, tollWorks); if (!got) return; made = got; h.save(); h.badge(); h.sound("gong"); setTimeout(() => h.sound("level"), 160); h.toast(`TOLLWORK: ${got.name.toUpperCase()}`, true); again("craft", "That one I sign."); burst($1("[data-toll]"), "spark", 44); };
   // Good pieces and whole heaps ask once more; the question goes away by itself when something else is pressed.
   for (const b of $$("[data-salv]")) b.onclick = () => { const id = b.dataset.salv!; if ("care" in b.dataset && armed !== id) { armed = id; h.sound("tock"); again("salvage"); return; } saw([id], b); };
   for (const b of $$("[data-bulk]")) b.onclick = () => { const key = `all:${b.dataset.bulk}`; if (armed !== key) { armed = key; h.sound("tock"); again("salvage"); return; } saw(free.filter((i) => i.rarity === b.dataset.bulk).map((i) => i.id), b); };
   $1("#ws-close")!.onclick = h.close;
 }
 function strike(kind: "spark" | "glow" = "spark") { const a = $1(".anvil .gear-pic") ?? $1(".blue-pic"); burst(a, kind, 42); a?.classList.add("struck"); }
+
+// ---------------------------------------------------------------- works and Tollwork
+type Act = (attr: string, id: string | number, words: string, c: Cost) => string;
+/** What ticks in this piece, and the three kinds that can be set into it. */
+function worksPage(p: Profile, it: Item, grid: string, worn: boolean, own: Partial<Record<Slot, Item | null>>, act: Act): string {
+  const on = SLOTS.map((s) => own[s]?.works).filter(Boolean) as WorksId[], now = it.works ? WORKS[it.works] : null, out = hasGift(p, "undo");
+  return `${grid}<section class="blue wk" data-dress="blue:4"><div class="wk-now"><img src="${now ? worksUrl(now.id) : itemPicture(it)}" alt=""/><div><h3 class="r-${it.rarity}">${title(it)}</h3><small>${meta(it)}${worn ? " · WORN" : ""}</small><p>${now ? `<b style="color:${now.color}">${now.name}</b> ${now.does}` : "Nothing ticks in here yet."}</p></div>${now ? (out ? `<button class="btn" data-take="${esc(it.id)}">Take it out</button>` : `<small class="wk-note">New works push the old ones out</small>`) : ""}</div>
+    <div class="wk-list">${WORKS_IDS.map((w) => { const d = WORKS[w], n = on.filter((x) => x === w).length; return `<div class="wk-row" style="--w:${d.color}"><img src="${worksUrl(w)}" alt=""/><div><b>${d.name}</b><p>${d.does} <em>${d.more}.</em></p>${costHtml(worksCost(w), p)}</div>${it.works === w ? `<span class="wk-in">In here</span>` : act("data-fit", w, "Fit", worksCost(w))}${n ? `<i class="wk-n">${n} worn</i>` : ""}</div>`; }).join("")}</div>
+    <p class="wk-hour${WORKS_IDS.every((w) => on.includes(w)) ? " on" : ""}"><img src="${worksUrl("hour")}" alt=""/><span><b>${HOUR.name}</b> ${HOUR.does}</span></p></section>`;
+}
+/** The fourth card of the anvil: a piece with a name, for whoever has brought its drawing home. */
+function tollCard(p: Profile, act: Act): string {
+  const t = TOLLWORK[craftSlot], open = homeStrokes(p).includes(t.stroke), pic = itemPicture({ slot: t.slot, defId: t.defId, rarity: "epic" });
+  if (!open) return `<section class="blue recipe toll shut" data-dress="blue:7"><h3>Tollwork</h3><img class="gear-pic" src="${medalUrl(t.stroke, "gone")}" alt=""/><p>Kiln has no drawing for this one. It is kept with stroke ${t.stroke} of the bell.</p></section>`;
+  return `<section class="blue recipe toll" data-dress="blue:7"><h3 class="r-epic">${esc(t.name)}</h3><img class="gear-pic" src="${pic}" alt=""/><small>${esc(t.line)}</small><div class="toll-pick" role="group" aria-label="Works inside">${WORKS_IDS.map((w) => `<button class="tk${w === tollWorks ? " on" : ""}" data-toll-works="${w}" aria-pressed="${w === tollWorks}" title="${esc(`${WORKS[w].name}: ${WORKS[w].does}`)}" aria-label="${WORKS[w].name}"><img src="${worksUrl(w)}" alt=""/></button>`).join("")}</div>${costHtml(TOLL_COST, p)}${act("data-toll", craftSlot, "Craft", TOLL_COST)}</section>`;
+}

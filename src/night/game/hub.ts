@@ -25,6 +25,7 @@ import type { PalId } from "../data/pals";
 import { Spots, type HeroLook, type Usable } from "./spots";
 import { Falls } from "../gfx/falls";
 import { MoonGate } from "../gfx/moongate";
+import { BellTown } from "./belltown";
 import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
@@ -115,6 +116,8 @@ export class Hub {
   readonly life: Life;
   /** Everybody who lives out here, in the town and in the regions (game/folk). */
   readonly folk: Folk;
+  /** The belfry at the head of the Hall (game/belltown). */
+  readonly bell: BellTown;
   /** The same people for other systems: where they are and whether they walk. They shout for themselves (barkCd). */
   get npcs(): { x: number; y: number; moving: boolean; barkCd: number; say: { text: string; life: number } | null }[] { return this.folk?.people ?? []; }
   constructor(public look: Appearance) {
@@ -137,6 +140,7 @@ export class Hub {
     this.systems.push((this.folk = new Folk(this, this.col)));
     this.systems.push(new Falls());
     this.systems.push(new MoonGate(this));
+    this.systems.push((this.bell = new BellTown(this, this.col)));
   }
   // Put the player back at the portal after a run, with an arrival flash.
   arriveAtPortal() {

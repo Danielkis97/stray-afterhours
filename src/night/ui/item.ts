@@ -1,4 +1,5 @@
 // How a piece of gear is shown everywhere: its picture, its stats and what changes against the piece worn in that slot.
+import { worksLine } from "./tollart";
 import { ELEMENT_NAME, RARITIES, RARITY_COLOR, STAT_LABEL, type Slot, type Stat } from "../data/content";
 import { formatStat, itemPower } from "../game/loot";
 import type { Item } from "../game/types";
@@ -23,7 +24,7 @@ export const powerDiff = (it: Item, worn?: Item | null) => Math.round(itemPower(
 /** The stat lines. `worn`: the piece in that slot, null for an empty slot, undefined to leave the comparison out. */
 export function statLines(it: Item, worn?: Item | null): string {
   const same = !!worn && worn.id === it.id;
-  return `<ul class="it-stats">${compare(it, same || worn === null ? undefined : worn).map((l) => `<li class="${l.value ? "" : "gone"}" data-stat="${l.stat}"><span>${STAT_LABEL[l.stat]}</span><b>${l.value ? formatStat(l.stat, l.value) : "none"}</b>${worn && !same ? `<i class="${l.diff > 0 ? "up" : l.diff < 0 ? "dn" : ""}">${formatDiff(l.stat, l.diff)}</i>` : ""}</li>`).join("")}</ul>`;
+  return `<ul class="it-stats">${compare(it, same || worn === null ? undefined : worn).map((l) => `<li class="${l.value ? "" : "gone"}" data-stat="${l.stat}"><span>${STAT_LABEL[l.stat]}</span><b>${l.value ? formatStat(l.stat, l.value) : "none"}</b>${worn && !same ? `<i class="${l.diff > 0 ? "up" : l.diff < 0 ? "dn" : ""}">${formatDiff(l.stat, l.diff)}</i>` : ""}</li>`).join("")}</ul>${worksLine(it)}`;
 }
 export const meta = (it: Item, slot = false) => `${it.rarity.toUpperCase()} · LV ${it.level}${slot ? ` · ${it.slot.toUpperCase()}` : ""}${it.element ? ` · ${ELEMENT_NAME[it.element]}` : ""}`;
 export const title = (it: Item) => `${esc(it.name)}${it.upgrade ? ` <span class="upg">+${it.upgrade}</span>` : ""}`;

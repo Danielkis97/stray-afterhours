@@ -35,7 +35,7 @@ export class Crossings {
   beat = 0; // seconds of the strike that is being wound
   rang = -9; burst = -9; washed = -9; // when the works last went off
   private cool = { tide: 0, neon: 0 }; private hurt = 0; private dashed = -99;
-  private levels = 0;
+  private levels = 0; private told = false;
   private map: CityMap | null = null; private laid = false; private landed = false;
   private bell = { floor: -1, t: 0, x: 0, y: 0 }; private ball = -1;
   private foe: Enemy | null = null; private vans = new WeakSet<object>();
@@ -69,7 +69,8 @@ export class Crossings {
     const run = this.run;
     if (run.map !== this.map) { this.map = run.map; this.things = []; }
     if (!this.laid) { this.laid = true; if (run.stage === "city") this.street(); }
-    if (this.levels && run.time > 0.5 && run.phase === "play") { this.levels--; run.gainXp((run.needed() - run.xp + 0.01) / run.stats.xp); }
+    if (this.levels && !this.told && run.time > 0.3) { this.told = true; this.say(run.dive ? "token" : "crowkey"); }
+    if (this.levels && run.time > 1.6 && run.phase === "play") { this.levels--; run.gainXp((run.needed() - run.xp + 0.01) / run.stats.xp); }
     if (run.stage === "city") this.van(); else if (run.dive) this.below(dt); else if (run.tower?.state === "landing" && !this.landed) this.landing();
     this.keeper();
     for (const q of this.things) {

@@ -2,6 +2,7 @@
 import { Pix, mix, type Color } from "../gfx/pixel";
 import { RARITY_COLOR, type Rarity, type Slot } from "../data/content";
 import type { Item } from "../game/types";
+import { TOLL_ART, TOLL_KEY } from "./tollart";
 
 export const ITEM_PX = 32;
 type Tones = { c: Color; l: Color; d: Color; dd: Color };
@@ -177,6 +178,7 @@ const KEYS: Record<Slot, string[]> = {
   hat: ["snapback", "beanie", "bucket-hat", "trucker-cap", "bandana", "crown"], shades: ["aviators", "round-specs", "visor", "night-goggles", "cat-eyes", "monocle"], jacket: ["hoodie", "bomber", "tux-jacket", "raincoat", "varsity", "puffer"],
   kicks: ["high-tops", "slides", "runners", "boots", "skate-shoes", "platforms"], charm: ["lucky-coin", "rubber-duck", "fish-bone", "dice", "bell-collar", "four-leaf"], gadget: ["walkman", "polaroid", "pager", "lighter", "spray-nozzle", "pocket-radio"],
 };
+for (const s of Object.keys(ART) as Slot[]) { ART[s].push(TOLL_ART[s]); KEYS[s].push(TOLL_KEY(s)); } // Tollwork, the seventh of each
 const done = new Map<string, HTMLCanvasElement>(), urls = new Map<string, string>(), feet = new Map<string, number>();
 /** The picture of a piece of gear. `tone` paints it in one flat colour, for empty hooks and gaps. */
 export function gearSprite(slot: Slot, kind: number, rarity: Rarity, tone?: Color): HTMLCanvasElement {

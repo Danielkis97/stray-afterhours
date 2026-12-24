@@ -1,5 +1,6 @@
 // Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
 // feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
+import { goldStrokes, homeStrokes, ownKeeps } from "./bell";
 import { NOTES } from "./notes";
 import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
@@ -120,6 +121,13 @@ add("Out there", "world-stories", "Until the Embers", "Stay to the end of every 
 add("Out there", "world-sky", "Joined-Up Stars", "Find every picture in the sky over Moon Meadow.", PICTURES.length, (p) => noted(p, "sky:"));
 add("Out there", "world-choir", "Sung Back", "Play the wood a tune it can remember.", 1, (p) => (p.world?.notes?.includes("choir") ? 1 : 0));
 add("Out there", "world-line", "Still Standing On It", "Land your first line of tricks on the skateboard.", 1, (p) => ((p.world?.best ?? 0) > 0 ? 1 : 0));
+// the bell (data/bell)
+add("The Bell", "bell-1", "A Start", "Bring the first stroke home to the bell.", 1, (p) => homeStrokes(p).length);
+add("The Bell", "bell-7", "Half Past", "Bring seven strokes home.", 7, (p) => homeStrokes(p).length);
+add("The Bell", "bell-13", "Free of Charge", "Bring all thirteen strokes home.", 13, (p) => homeStrokes(p).length);
+add("The Bell", "bell-gold", "They Asked for It", "Turn all thirteen strokes to gold.", 13, (p) => goldStrokes(p).length);
+add("The Bell", "bell-keeps", "Deep Pockets", "Find all ten keepsakes.", 10, (p) => ownKeeps(p).length);
+add("The Bell", "bell-hour", "The Thirteenth Hour", "Wear clockwork, tidework and neonwork at once.", 3, (p) => new Set(p.stash.filter((i) => i.works && Object.values(p.equipped).includes(i.id)).map((i) => i.works)).size);
 export const ACHIEVEMENTS = A;
 
 /** Marks every newly reached achievement as earned and returns them. */
