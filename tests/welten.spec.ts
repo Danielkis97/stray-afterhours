@@ -127,10 +127,12 @@ test("in town the bell takes the strokes of an old save, and its panel, its work
 
 test("a night with full pockets survives save & quit, checks out in the replay and says at the end what it brought", async ({ page }) => {
   const errors = await town(page, { ...OLD, bosses: ["ratking", "gatorking"], bell: { hung: [1, 4], pack: { city: ["cellkey", "watch"] } } });
-  await page.evaluate(`${N}.startRun()`); await page.waitForFunction(`${N}.run?.phase === "play" && ${N}.run.time > 1`, undefined, { timeout: 60_000 });
+  await page.evaluate(`${N}.startRun()`);
+  // Paused in the same breath the night has begun: between two calls a busy machine gives the first rat all the time it needs.
+  await page.waitForFunction(`${N}.run?.phase === "play" && ${N}.run.time > 1 && (document.getElementById("btn-pause").click(), true)`, undefined, { timeout: 60_000 });
   const state = `(() => { const r = ${N}.run; return { seed: r.seed, tick: r.tick, kills: r.kills, bits: r.log.events.find((e) => e[1] === 20)?.[2] ?? 0, packed: [...r.cross.packed].sort(), things: r.cross.things.map((q) => [q.kind, q.x, q.y, q.t >= 0]) }; })()`;
   // The night that was put away comes back tick for tick, with what is in the pockets.
-  await page.keyboard.press("Escape"); const was = await page.evaluate(state) as { bits: number; packed: string[]; things: unknown[] };
+  const was = await page.evaluate(state) as { bits: number; packed: string[]; things: unknown[] };
   expect(was.packed).toEqual(["cellkey", "watch"]); expect(was.things).toHaveLength(2); expect(was.bits).toBeGreaterThan(0);
   await page.click("#save-quit"); await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 45_000 });
   await page.reload(); await page.click("#resume-run", { timeout: 60_000 }); await expect(page.locator("#resume")).toBeVisible({ timeout: 30_000 });
