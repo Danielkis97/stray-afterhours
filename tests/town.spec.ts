@@ -46,8 +46,8 @@ test("on a phone every service of the town keeps its buttons on the screen, held
   await page.addStyleTag({ content: ".stn, .stn * { animation: none !important; }" }); const lost: string[] = []; // a station slides in, and only where it stands counts
   for (const [w, h] of [[844, 390], [740, 360], [667, 375], [720, 320], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const [name, call] of [["stall", "openShop()"], ["contracts", "openContracts()"], ["locker", "openStash()"], ["upgrade", 'openWorkshop("upgrade")'], ["craft", 'openWorkshop("craft")'], ["reforge", 'openWorkshop("reforge")'], ["salvage", 'openWorkshop("salvage")']]) {
-      await page.evaluate(`window.__night.${call}`); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    for (const [name, call] of [["stall", "openShop()"], ["contracts", "openContracts()"], ["locker", "openStash()"], ["upgrade", 'openWorkshop("upgrade")'], ["craft", 'openWorkshop("craft")'], ["reforge", 'openWorkshop("reforge")'], ["salvage", 'openWorkshop("salvage")'], ["works", 'openWorkshop("works")'], ["bell", "hub.bell.link.open()"], ["board rack", "openBoards()"]]) {
+      await page.evaluate(`window.__night.${call}`); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-${w}-${name.replace(" ", "")}.png` }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       lost.push(...(await page.evaluate(([w, h]) => {
         const rolls = (e: Element) => { for (let q = e.parentElement; q; q = q.parentElement) if (/auto|scroll/.test(getComputedStyle(q).overflowY) && q.scrollHeight > q.clientHeight + 2) return true; return false; };
         return Array.from(document.querySelectorAll<HTMLElement>("#overlay button")).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1) && !rolls(b); }).map((b) => b.textContent!.trim() || b.id);
