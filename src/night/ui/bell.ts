@@ -154,5 +154,5 @@ export function bellWatch(run: Run, p: Profile) {
 // ---------------------------------------------------------------- after it
 export function endBell(was: Mark | null, p: Profile): string {
   if (!was) return ""; const c = closer(was, p), it = [...c.strokes.map((n) => `<span class="eb"><img src="${medalUrl(n, "home")}" alt=""/><b>The ${esc(strokeName(n))}</b><small>${esc(giftOf(n).name)}</small></span>`), ...c.gold.map((n) => `<span class="eb"><img src="${medalUrl(n, "gold")}" alt=""/><b>Gold: the ${esc(strokeName(n))}</b><small>Won a second time</small></span>`), ...c.keeps.map((k) => `<span class="eb"><img src="${keepUrl(k)}" alt=""/><b>${esc(KEEP[k].name)}</b><small>For ${KEEP[k].to === "city" ? "up top" : WORLD_NAME[KEEP[k].to].toLowerCase()}</small></span>`)];
-  return `<div class="end-bell"><p>BROUGHT CLOSER · ${c.home} / 13 STROKES HOME</p>${it.length ? `<div>${it.join("")}</div>` : ""}</div>`;
+  return `<div class="end-bell"><p>${it.length ? "BROUGHT CLOSER" : "THE BELL"} · ${c.home} / 13 STROKES HOME</p>${it.length ? `<div>${it.join("")}</div>` : ""}</div>`;
 }
