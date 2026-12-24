@@ -555,6 +555,13 @@ export class Spots implements HubSystem {
     const h = this.hub, low = Math.round(y - r.oy - tall) - 1, top = Math.round(h.y - r.oy - this.crown) - 1;
     return Math.abs(x - h.x) < w / 2 + 11 && low > top && low < top + 36 ? top : low;
   }
+  /** Is there anything to read between two lines of the picture, in its middle: the sign one stands under, a bubble, a trader's name? */
+  reads(r: Renderer, y0: number, y1: number): boolean {
+    const s = this.sign, h = this.hub, hit = (x: number, a: number, b: number) => b > y0 && a < y1 && x > r.w * 0.14 && x < r.w * 0.86; if (this.t - s.t < 0.1 && hit(s.x + s.w / 2, s.y - 4, s.y + s.h + 4)) return true;
+    for (const p of h.folk.people) if (p.say && r.onScreen(p.x, p.y, 40)) { const top = p.y - r.oy - h.folk.tall(p.d); if (hit(p.x - r.ox, top - 44, top)) return true; }
+    for (const n of h.named) if (r.onScreen(n.x, n.y, 60)) { const top = n.y - r.oy - 44, near = Math.hypot(n.x - h.x, n.y - h.y) < 70; if (hit(n.x - r.ox, top - (near ? 46 : 10), top)) return true; }
+    return !!h.mySay && hit(h.x - r.ox, h.y - r.oy - 90, h.y - r.oy - 40);
+  }
   /** Where a speech bubble may begin: above the sign one stands under, if it would cover it. x, y in buffer pixels. */
   aboveSign(x: number, y: number): number { const s = this.sign; return this.t - s.t < 0.1 && x + 84 > s.x && x - 84 < s.x + s.w && y > s.y && y - 34 < s.y + s.h ? s.y - 2 : y; }
   /** No sign on a face: the lower edge of a sign (w wide, h high, buffer pixels) goes up until every head is free. */

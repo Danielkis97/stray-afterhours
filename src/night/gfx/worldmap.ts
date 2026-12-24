@@ -304,9 +304,12 @@ export class WorldMap {
   mini(c: Ctx, w: number, h: number, dt: number) {
     this.t += dt; const hub = this.hub, k = 2, img = this.small.canvas; c.imageSmoothingEnabled = false; c.fillStyle = "#101c46"; c.fillRect(0, 0, w, h);
     const ox = Math.round(Math.max(0, Math.min(MAP_W * k - w, hub.x / TILE * k - w / 2))), oy = Math.round(Math.max(0, Math.min(MAP_H * k - h, hub.y / TILE * k - h / 2)));
-    if (img && this.ready) c.drawImage(img, ox, oy, w, h, 0, 0, w, h); else { ctxText(c, "DRAWING...", w / 2 - 20, h / 2 - 3, "#8a88b8"); return; }
+    // The painted map wipes in from above over the plain one that was there from the first moment.
+    this.came = this.ready ? Math.min(1, this.came + dt * 2.2) : 0; const line = Math.round(this.came * h);
+    if (line < h) { if (!this.rough) this.rough = this.plain(); c.drawImage(this.rough, ox / k, oy / k, w / k, h / k, 0, 0, w, h); }
+    if (img && line) { c.save(); c.beginPath(); c.rect(0, 0, w, line); c.clip(); c.drawImage(img, ox, oy, w, h, 0, 0, w, h); }
     const X = (x: number) => Math.round((x / TILE) * k) - ox, Y = (y: number) => Math.round((y / TILE) * k) - oy, on = (x: number, y: number, m = 6) => x > -m && y > -m && x < w + m && y < h + m;
-    this.clouds(c, ox, oy, k, dt);
+    if (img && line) { this.clouds(c, ox, oy, k, dt); c.restore(); this.rough = line < h ? this.rough : null; if (line < h) { c.fillStyle = "#cfe6ff"; c.fillRect(0, line, w, 1); } }
     const dot = (x: number, y: number, col: string, r = 1) => { if (!on(x, y)) return; c.fillStyle = "#120e1c"; c.fillRect(x - r, y - r, r * 2 + 2, r * 2 + 2); c.fillStyle = col; c.fillRect(x - r + 1, y - r + 1, r * 2, r * 2); };
     for (const s of hub.spots) { const q = SPOT[s.kind]; if (q && this.clear(s.x, s.y)) dot(X(s.x), Y(s.y), s.kind === "stamp" && this.link.stamps().includes(s.region) ? "#7a7698" : q[1]); }
     for (const s of hub.stations) { if (s.id === "statue") continue; const x = X(s.x), y = Y(s.y); if (on(x, y, 9)) { const b = badge(STATION[s.id][0], STATION[s.id][1], !!s.soon); c.drawImage(b, x - 7, y - 9); } }
@@ -314,6 +317,20 @@ export class WorldMap {
     for (const o of hub.net?.others.values() ?? []) dot(X(o.x), Y(o.y), "#ffffff");
     if (hub.travel) this.flag(c, X(hub.travel.x), Y(hub.travel.y));
     this.arrow(c, X(hub.x), Y(hub.y));
+  }
+  private rough: HTMLCanvasElement | null = null; private came = 0;
+  /** One colour for every tile, one pass: coasts, roads and roofs, and plain dark clouds where nobody has been. */
+  private plain(): HTMLCanvasElement {
+    const m = this.hub.map, cv = Object.assign(document.createElement("canvas"), { width: MAP_W, height: MAP_H }), c = pen(cv), im = c.createImageData(MAP_W, MAP_H), px = new Uint32Array(im.data.buffer), roof = R4("#2c2748", "#3a3460"), mist = R4("#2a3a6c", "#32447a", "#3c5088"), open = new Map<number, boolean>();
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Water : m.tiles[idx(x, y)]);
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const i = idx(x, y), t = m.tiles[i], d = m.district[i], k = kindOf(t, d), h = hexAt(x + 0.5, y + 0.5); let free = open.get(h); if (free === undefined) open.set(h, (free = this.hexes.has(h)));
+      if (!free && !(x & 3) && !(y & 3) && !WILD.includes(regionAt(m, x * TILE + 8, y * TILE + 8).id)) free = true;
+      if (!free && !WILD.includes(regionAt(m, (x & ~3) * TILE + 8, (y & ~3) * TILE + 8).id)) free = true;
+      const ramp = t === T.Building ? roof : k === K.Land ? GRASS[d] ?? TOWNGRASS : RAMP[k], shore = (k === K.Water || k === K.Marsh) && at(x, y - 1) !== T.Water ? 3 : hash2(x, y, 77) > 0.6 ? 2 : 1;
+      px[i] = free ? (t === T.Building ? roof[at(x, y + 1) === T.Building ? 1 : 0] : ramp[shore]) : mist[hash2(x >> 1, y >> 1, 78) > 0.72 ? 2 : (x + y) & 1];
+    }
+    c.putImageData(im, 0, 0); return cv;
   }
   private flag(c: Ctx, x: number, y: number) { const b = once("flag", () => { const p = new Pix(11, 14); p.vline(2, 1, 12, "#f4ead6"); p.poly([[3, 1], [10, 4], [3, 7]], "#ff5a7a"); p.hline(3, 1, 3, "#ffb0c0"); p.outline("#120e1c", false); return p; }); c.drawImage(b, x - 2, y - 13 - (Math.sin(this.t * 6) > 0 ? 1 : 0)); }
   /** Oneself: an arrow with a face, turned the way one looks. */
@@ -419,7 +436,9 @@ function ring(c: Ctx, x: number, y: number, r: number) { c.fillStyle = c.strokeS
 /** Shows the name and the line of a region once, large, and notes that one has been there. */
 export class RegionBanner implements HubSystem {
   private at: RegionId | null = null; private stay = 0; private t = 99; private show: RegionId | null = null; private last = new Map<RegionId, number>(); private clock = 0;
-  constructor(private hub: Hub, private seen: () => string[], private mark: (flag: string) => void, private sound: () => void) {}
+  private small = false;
+  /** `words`: does anything one has to read (a sign, a bubble, a name) stand between these two lines of the picture? `wait`: somebody is talking. */
+  constructor(private hub: Hub, private seen: () => string[], private mark: (flag: string) => void, private sound: () => void, private words: (r: Renderer, y0: number, y1: number) => boolean = () => false, private wait: () => boolean = () => false) {}
   /** The region one stands in, for the line under the small map. */
   get region() { return REGIONS[this.at ?? "plaza"]; }
   step(dt: number) {
@@ -427,15 +446,22 @@ export class RegionBanner implements HubSystem {
     if (r !== this.at) { this.at = r; this.stay = 0; } this.stay += dt; if (this.stay < 0.7 || this.stay - dt >= 0.7) return;
     const wild = WILD.includes(r), fresh = wild && !this.seen().includes(`region:${r}`), before = this.last.get(r) ?? -999; if (fresh) this.mark(`region:${r}`);
     this.last.set(r, this.clock); if (this.clock < 2 && !wild) return; if (!fresh && this.clock - before < (wild ? 240 : 600)) return;
-    this.show = r; this.t = 0; if (fresh) this.sound();
+    this.show = r; this.t = 0; this.small = false; if (fresh) this.sound();
   }
   labels(r: Renderer) {
-    const L = 4.4; if (!this.show || this.t > L) return; const c = r.ctx, g = REGIONS[this.show], inn = Math.min(1, this.t / 0.5), out = Math.min(1, (L - this.t) / 0.55), e = 1 - (1 - inn) ** 3, cx = r.w >> 1, y = Math.round(r.h * (r.w < 460 ? 0.27 : 0.145)), wild = WILD.includes(this.show); let t = bigText(g.name.toUpperCase(), wild ? 4 : 2, g.color); if (t.width > r.w - 16) t = bigText(g.name.toUpperCase(), 2, g.color);
+    const L = 4.4; if (!this.show || this.t > L) return; if (this.t < 0.2 && this.wait()) { this.t = 0; return; }
+    const band = Math.round(r.h * (r.w < 460 ? 0.27 : 0.145)); if (!this.small && this.words(r, band - 24, band + 62)) this.small = true;
+    if (this.small) return this.short(r, L); const c = r.ctx, g = REGIONS[this.show], inn = Math.min(1, this.t / 0.5), out = Math.min(1, (L - this.t) / 0.55), e = 1 - (1 - inn) ** 3, cx = r.w >> 1, y = Math.round(r.h * (r.w < 460 ? 0.27 : 0.145)), wild = WILD.includes(this.show); let t = bigText(g.name.toUpperCase(), wild ? 4 : 2, g.color); if (t.width > r.w - 16) t = bigText(g.name.toUpperCase(), 2, g.color);
     const half = Math.round((t.width / 2 + 16) * e * out), ly = y + t.height + 4; c.globalAlpha = 1;
     // A line grows out of the middle, the name rises over it and the words come below.
     c.fillStyle = "#120e1c"; c.fillRect(cx - half - 1, ly - 1, half * 2 + 2, 3); c.fillStyle = g.color; c.fillRect(cx - half, ly, half * 2, 1); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = i === 3 ? "#120e1c" : g.color; const x = cx + s * (half + 3); if (i < 3) c.fillRect(x - i, ly - 2 + i, i * 2 + 1, 5 - i * 2); }
     c.save(); c.beginPath(); c.rect(0, y - 26, r.w, ly - y + 24); c.clip(); const dy = Math.round((1 - e) * t.height + (1 - out) * t.height); c.drawImage(t, cx - (t.width >> 1), y + dy); const em = emblem(this.show); c.drawImage(em, cx - 11, y - 23 + dy); c.restore();
     const s = innerWidth / r.w < 1.5 ? 2 : 1, words = g.line.toUpperCase(), n = Math.floor(Math.max(0, this.t - 0.45) * 52), max = Math.floor((r.w - 24) / (4 * s)), ls: string[] = []; let cur = ""; for (const w of words.split(" ")) { if ((cur + " " + w).trim().length > max) { ls.push(cur); cur = w; } else cur = (cur + " " + w).trim(); } ls.push(cur); let left = n; c.globalAlpha = out;
     ls.forEach((l, i) => { const q = l.slice(0, Math.max(0, left)), x = cx - l.length * 2 * s, yy = ly + 8 + i * 8 * s; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctxText(c, q, x + a * s, yy + b * s, "#120e1c", s); ctxText(c, q, x, yy, "#fff3d6", s); left -= l.length; }); c.globalAlpha = 1;
+  }
+  /** Only the name, small and high up, while there is something to read further down. */
+  private short(r: Renderer, L: number) {
+    const c = r.ctx, g = REGIONS[this.show!], e = Math.min(1, this.t / 0.35, (L - this.t) / 0.45), t = bigText(g.name.toUpperCase(), 2, g.color), em = emblem(this.show!), w = t.width + 26, x = (r.w - w) >> 1, y = Math.round(r.w < 460 ? r.h * 0.255 : 32) - Math.round((1 - e) * 10);
+    c.globalAlpha = Math.max(0, e) * 0.82; c.fillStyle = "#120e1c"; c.fillRect(x - 6, y, w + 12, 22); c.globalAlpha = Math.max(0, e); c.fillStyle = g.color; c.fillRect(x - 6, y + 21, w + 12, 1); c.drawImage(em, x, y); c.drawImage(t, x + 26, y + ((22 - t.height) >> 1)); c.globalAlpha = 1;
   }
 }

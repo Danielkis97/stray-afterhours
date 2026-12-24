@@ -766,7 +766,8 @@ let worldMap: WorldMap | null = null, banner: RegionBanner | null = null;
 function mapUp() {
   if (!hub || worldMap) return; const h = hub, seen = () => worldOf(profile).seen, mark = (flag: string) => { if (!seen().includes(flag)) { seen().push(flag); saveProfile(profile); } };
   worldMap = new WorldMap(h, { seen, mark, stamps: () => worldOf(profile).stamps, ride: (x, y) => { h.travel = null; h.travelTo(x, y); return !!h.travel; }, close: closeOverlay, sound: (c) => sound.play(c) });
-  const map = worldMap; h.systems.push((banner = new RegionBanner(h, seen, mark, () => sound.play("level"))), { step: () => map.walk() });
+  const map = worldMap, reads = (r: Renderer, y0: number, y1: number) => h.spotter.reads(r, y0, y1);
+  h.systems.unshift((banner = new RegionBanner(h, seen, mark, () => sound.play("level"), reads, () => !!overlayMode || h.folk.people.some((p) => p.page >= 0)))); h.systems.push({ step: () => map.walk() }); // first, so that every sign and every word is drawn over it
 }
 function openMap() {
   if (!hub || scene !== "hub" || overlayMode || !worldMap) return;
