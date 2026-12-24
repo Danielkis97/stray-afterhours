@@ -98,7 +98,8 @@ def keys(p, gold, iron):
 
 
 def cane(p, gold, iron, bare):
-    hand = (p['nx'], p['ny'] + p['bob']); cd = (math.sin(p['ca']), math.cos(p['ca'])); tip = (hand[0] + cd[0] * 40, hand[1] + cd[1] * 40); knob = (hand[0] - cd[0] * 8, hand[1] - cd[1] * 8); D = -23
+    hand = (p['nx'], p['ny'] + p['bob']); cd = (math.sin(p['ca']), math.cos(p['ca'])); long = min(40, (2.5 - hand[1]) / cd[1]) if cd[1] > .1 else 40      # a blow ends in the street, not below the picture
+    tip = (hand[0] + cd[0] * long, hand[1] + cd[1] * long); knob = (hand[0] - cd[0] * 8, hand[1] - cd[1] * 8); D = -23
     kit.cyl(P(*knob, D), P(*tip, D), 3.2 if bare else 2.4, 3 if bare else 2, iron if bare else kit.painted('#6a2c1a', 0, .3, .3, coat=.6), 16, .3); kit.ball(P(*knob, D), 4.6, gold, 3); kit.cyl(P(hand[0] - cd[0] * 5, hand[1] - cd[1] * 5, D), P(hand[0] - cd[0] * 3.6, hand[1] - cd[1] * 3.6, D), 3.6, 3.6, gold, 16, .3); kit.cyl(P(tip[0] - cd[0] * 4, tip[1] - cd[1] * 4, D), P(*tip, D), 2.6, 2.4, gold if not bare else iron, 14, .3)
     if p['wr'] > 0:
         L = 30 * p['wr']; wb = max(p['wb'], math.acos(max(-1., min(1., (92 - tip[0]) / L)))) if math.cos(p['wb']) > 0 else p['wb']      # the ball stays inside the picture: it hangs lower instead
