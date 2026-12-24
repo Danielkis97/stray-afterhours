@@ -160,6 +160,31 @@ test("the page: a talk with its answers by keys, the journal with its four pages
   await page.click("#hub-quest"); await expect(page.locator(".journal")).toBeVisible(); await page.keyboard.press("j"); await expect(page.locator(".journal")).toBeHidden(); expect(errors).toEqual([]);
 });
 
+test("nobody gets stuck: a lost moth can always be fetched, a seat ends with the visit, the passport waits for a talk, the telescope for no one", async () => {
+  const out = await town<Record<string, unknown>>(`
+    fresh(); const S = hub.spotter, out = {}, spot = hub.spots.find((s) => s.kind === "stamp"), sit = (x, y, from) => { at(x, y); S.rest = { kind: "sit", back: false, s: spot, t: 5, from, seat: 0, flip: false, pal: 0 }; };
+    // The moth: lost anywhere in the town, she goes to the lamp next to her, and one can always come near enough.
+    const q = D.QUESTS.find((q) => q.steps.some((s) => s.kind === "lead")), i = q.steps.findIndex((s) => s.kind === "lead"); B.begin(p, q.id); p.quests.at[q.id] = i; Q.refresh(); steps(0.1);
+    const m = Q.moth, far = []; let tries = 0;
+    for (let k = 0; k < 60; k++) {
+      const X = 200 + (k * 977) % 3700, Y = 300 + (k * 1531) % 3500; if (walk(X, Y) > 40) continue; const hx = hub.x, hy = hub.y; m.lost = false; m.cool = 9; m.rest = 0; m.x = hx; m.y = hy; at(hx > 2000 ? hx - 900 : hx + 900, hy); hub.step(1 / 60, 0, 0); if (!m.lost) { far.push("not lost " + k); continue; } tries++;
+      const L = Math.min(...hub.map.lights.map((l) => Math.hypot(l.x - hx, l.y - hy))), d = Math.hypot(m.x - hx, m.y - hy); if (L < 400 && d > L + 90) far.push("wrong lamp " + k + ": " + Math.round(d) + " for " + Math.round(L));
+      let best = [1e9, 0, 0]; for (let y = m.y - 160; y <= m.y + 160; y += 8) for (let x = m.x - 160; x <= m.x + 160; x += 8) if (ok(x, y)) { const e = Math.hypot(x - m.x, y - m.y); if (e < best[0]) best = [e, x, y]; }
+      at(best[1], best[2]); hub.step(1 / 60, 0, 0); if (m.lost) far.push("out of reach " + k + ": " + Math.round(best[0]));
+    }
+    out.moth = far; out.tries = tries > 20; fresh();
+    // Back from a run: whoever sat somewhere stands at the portal and walks from there.
+    sit(1949, 671, { x: 1949, y: 690 }); hub.arriveAtPortal(); const px = hub.x, py = hub.y; steps(0.3, 0, 1); out.portal = !S.rest && !S.lens && Math.hypot(hub.x - px, hub.y - py) < 80;
+    // The passport waits until a talk is over, then opens once.
+    let books = 0; const open = S.host.passport; S.host.passport = () => { books++; }; try { S.slam = { s: spot, t: 0.9, first: false }; hub.quiet = true; steps(1); const during = books; hub.quiet = false; steps(0.5); out.passport = [during, books, !!S.slam]; } finally { S.host.passport = open; hub.quiet = false; }
+    // Setting off while at the telescope closes the sky.
+    S.intoSky(spot); steps(0.2); const held = !!S.lens; hub.skate.stow(true); hub.travel = { x: hub.x + 200, y: hub.y }; steps(0.1); out.sky = [held, !!S.lens]; hub.travel = null; hub.skate.stow(true);
+    // A new thing in the world does not push somebody off the bench.
+    walk(1909, 663); const free = { x: hub.x, y: hub.y }; sit(1909, 655, { ...free }); Q.refresh(); out.bench = [hub.x, hub.y]; S.rest = null; at(free.x, free.y); steps(0.1);
+    return out;`);
+  expect(out).toEqual({ moth: [], tries: true, portal: true, passport: [0, 1, false], sky: [true, false], bench: [1909, 655] });
+});
+
 test("an old save without any of this starts every story cleanly, and what is broken in a book is mended", async () => {
   const out = await page.evaluate(`(async () => { const P = "/src/night/", B = await import(P + "game/questbook.ts"), L = await import(P + "game/loot.ts"), D = await import(P + "data/quests.ts"); const old = JSON.parse(localStorage.getItem("${KEY}")); delete old.quests; const keep = localStorage.getItem("${KEY}"); localStorage.setItem("${KEY}", JSON.stringify(old)); const p = L.loadProfile(); localStorage.setItem("${KEY}", keep);
     B.mend(p); const none = [B.active(p).length, B.finished(p).length, B.nightMask(p), B.errandsDone(p), B.questRun(p, { stage: "city", goldRats: 1, wave: 9 }).length]; const began = D.QUESTS.every((q) => B.begin(p, q.id) && B.stepOf(p, q.id) === q.steps[0]);

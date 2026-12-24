@@ -31,16 +31,19 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - **Licht und Wucht** (`gfx/flare.ts`, `gfx/pixline.ts`, `gfx/fxbook.ts`): Blitze wie durch eine Linse, beim Ausweichen zerfällt die Figur in Pixel, Hotshot
   lässt ein Foto zurück, Druckwellen schwellen an und brechen auseinander. Regel: keine Zackensterne, keine glatten Linien der Zeichenfläche (`c.stroke()`),
   kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
-- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback und Scrapjaw. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Großer Auftritt** (`gfx/cutin.ts`): Ultimates, Evolutionen und erwachte Rivalen laufen auf einem gemalten Band ein, das Gesicht groß darin.
+- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw und Madame Nine. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
   mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).
 
 ## Offen, in dieser Reihenfolge
 
-1. **Bosse in Blender**: Madame Nine, Dogcatcher, Landlord, Mother Moth. Modelle fertig, Bilder fehlen. Rendern, `py art/figures/pack_boss.py <name>`, im Kampf ansehen.
+1. **Bosse in Blender**: Dogcatcher, Landlord, Mother Moth. Modelle fertig, Bilder fehlen. Rendern, `py art/figures/pack_boss.py <name>`, im Kampf ansehen.
+   Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
 2. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
 3. Kleinigkeiten: Hexenhütte neu rendern, abgeschnittene Pflanzen, hohe Ohren und Hörner oben am Porträt.
-4. Tests für Sechsecke mit altem Spielstand, Mitfahrer auf dem Brett, Namensschilder.
+4. Tests für Mitfahrer auf dem Brett und Namensschilder.
+5. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
 
 ## Neue Regeln in einer Nacht: so geht es
 
