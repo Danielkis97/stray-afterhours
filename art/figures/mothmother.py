@@ -8,8 +8,17 @@ from fig import V
 from pigeonqueen import blade
 BASE = dict(bob=0, lean=0, wa=.9, wb=.7, ws=1, cu=0, ant=0, eye=0, rage=0)
 S, C, CY, SW = 1.32, (0, -84), -76, 1.24      # SW: the wings' own size
-FORE = [(0, -3), (40, -12), (60, -13), (62, -4), (50, 12), (26, 16), (4, 10)]
-HIND = [(0, 3), (26, 8), (34, 20), (28, 32), (12, 30), (2, 16)]
+def soft(pts, n=4):
+    """A closed curve through all the points: wings have no corners."""
+    out = []; m = len(pts)
+    for i in range(m):
+        a, b, c, d = pts[i - 1], pts[i], pts[(i + 1) % m], pts[(i + 2) % m]
+        for k in range(n):
+            t = k / n; out.append(tuple(.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
+    return out
+# The fore wing ends in a small hook and its rim swings in below it; the hind wing is round and runs out in a short tail.
+FORE = soft([(0, -3), (14, -7.6), (28, -10.6), (42, -12.4), (54, -13.4), (61.5, -12.6), (62, -8.6), (58.6, -3), (58, 3), (54.5, 8.6), (47, 11.8), (39, 12.4), (31, 15.6), (20, 16.4), (10, 13.8), (3, 9)])
+HIND = soft([(0, 3), (13, 3.6), (25, 6.6), (32.6, 13), (35, 21), (32.4, 27.6), (28, 31), (25.6, 36.4), (21, 37), (18.6, 32.4), (12, 29.6), (5.6, 23), (1.6, 13)])
 
 
 def norm(q, v): return {k: round(x, 4) for k, x in q.items() if k not in ('seed', 'ring', 'lance', 'gust', 'moon', 'fall', 'swarm', 'rays', 'scales', 'lamp')}
@@ -71,7 +80,7 @@ def hind(u, v, eye, up):
     if s: return s
     c = mixc('#7a2a3a', '#f09a4a', (u + v) / 44); t = (u - 4) / 26
     if 0 <= t <= 1 and abs(v - 8 - math.sin(t * math.pi) * 18) < 1.1: c = c * .66
-    if edge((u, v), HIND) < 1.4 and u + v > 26: c = fig.lin('#e6c8a0')
+    if edge((u, v), HIND) < 1.5 and u + v > 26: c = fig.lin('#e6c8a0')
     return c
 
 

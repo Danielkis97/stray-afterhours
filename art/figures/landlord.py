@@ -101,8 +101,9 @@ def cane(p, gold, iron, bare):
     hand = (p['nx'], p['ny'] + p['bob']); cd = (math.sin(p['ca']), math.cos(p['ca'])); tip = (hand[0] + cd[0] * 40, hand[1] + cd[1] * 40); knob = (hand[0] - cd[0] * 8, hand[1] - cd[1] * 8); D = -23
     kit.cyl(P(*knob, D), P(*tip, D), 3.2 if bare else 2.4, 3 if bare else 2, iron if bare else kit.painted('#6a2c1a', 0, .3, .3, coat=.6), 16, .3); kit.ball(P(*knob, D), 4.6, gold, 3); kit.cyl(P(hand[0] - cd[0] * 5, hand[1] - cd[1] * 5, D), P(hand[0] - cd[0] * 3.6, hand[1] - cd[1] * 3.6, D), 3.6, 3.6, gold, 16, .3); kit.cyl(P(tip[0] - cd[0] * 4, tip[1] - cd[1] * 4, D), P(*tip, D), 2.6, 2.4, gold if not bare else iron, 14, .3)
     if p['wr'] > 0:
-        L = 30 * p['wr']; b = (tip[0] + math.cos(p['wb']) * L, tip[1] + math.sin(p['wb']) * L); k = 0
-        while k < L - 6: x, y = tip[0] + math.cos(p['wb']) * k, tip[1] + math.sin(p['wb']) * k; kit.ball(P(x, y, D), (1.5, 1.5, 1.5), iron, 2); k += 3
+        L = 30 * p['wr']; wb = max(p['wb'], math.acos(max(-1., min(1., (92 - tip[0]) / L)))) if math.cos(p['wb']) > 0 else p['wb']      # the ball stays inside the picture: it hangs lower instead
+        b = (tip[0] + math.cos(wb) * L, tip[1] + math.sin(wb) * L); k = 0
+        while k < L - 6: x, y = tip[0] + math.cos(wb) * k, tip[1] + math.sin(wb) * k; kit.ball(P(x, y, D), (1.5, 1.5, 1.5), iron, 2); k += 3
         kit.ball(P(*b, D), 9.6, iron, 4)
         for j in range(6): a = j / 6 * TAU; q = P(b[0] + math.cos(a) * 6, b[1] + math.sin(a) * 6, D - 7.6); kit.ball(q, (1.4, 1, 1.4), fig.metal('#9a9ab0'), 2)
 
