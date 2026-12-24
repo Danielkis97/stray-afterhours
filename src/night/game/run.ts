@@ -8,6 +8,7 @@ import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
 import { Tower } from "./tower";
+import { clockworkFalls, clockworkOpen } from "./clockwork";
 import { TOWER_NAMES, generateTower } from "../world/tower";
 import { Landmarks } from "./landmarks";
 import { Pals } from "./pals";
@@ -666,7 +667,8 @@ export class Run {
     if ((e.boss?.inv ?? 0) > 0 || (e.boss?.z ?? 0) > 12) return 0;
     if (e.kind === "possum" && e.state === 9) return 0;
     if (e.kind === "gator" && e.state === 1) return 0;
-    const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : 1; // gasping, cooling down: the moment to strike
+    if (!clockworkOpen(e)) return 0;
+    const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : clockworkOpen(e); // gasping, cooling down: the moment to strike
     let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
@@ -818,6 +820,7 @@ export class Run {
       this.particles.push({ x: e.x, y: e.y - 24, vx: 0, vy: -10, life: 1.2, max: 1.2, color: "#c8c0d0", size: 1, kind: "text", text: "X_X" });
       return;
     }
+    if (clockworkFalls(this, e)) return;
     e.dead = true;
     this.tower?.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing

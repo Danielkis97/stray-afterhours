@@ -23,7 +23,7 @@ export const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"
 /** The night in each quarter, before the lamps. */
 export const TOWER_NIGHT = ["#7a6a70", "#5c7690", "#8a8694", "#6660a4"];
 const DEEP = ["#0b0608", "#040a12", "#0a090f", "#04031a"];
-const GOAL_COL: Record<Goal, string> = { weights: "#ffcf6a", swarm: "#ff7a5a", winding: "#8ae0ff", relay: "#ffe08a", twins: "#ff7ad0", boss: "#ff3a5a", mirror: "#c39bff" };
+const GOAL_COL: Record<Goal, string> = { weights: "#ffcf6a", swarm: "#ff7a5a", winding: "#8ae0ff", relay: "#ffe08a", twins: "#ff7ad0", boss: "#ff3a5a", mirror: "#c39bff", scales: "#8affa0", flame: "#ff9a3a", watch: "#d8f040", minute: "#fff0a8" };
 
 // ---- the camera: a room is seen as a whole wherever the screen allows it, and only leans after the player
 export function towerView(tw: Tower, w: number, h: number, px: number, py: number, ring: { x: number; y: number; r: number } | null) {

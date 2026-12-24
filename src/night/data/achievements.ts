@@ -1,7 +1,7 @@
 // Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
 // feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
 import { NOTES } from "./notes";
-import { ENEMIES } from "./content";
+import { ENEMIES, TOWER_ONLY } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
 import type { Profile } from "../game/loot";
 import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
@@ -28,12 +28,13 @@ export type Feats = {
   depths?: number; // deepest room in The Depths
   tower?: number; // highest floor of the Tower
   climbs?: number; struck?: number; early?: number; // how often to the very top; bells heard; bells struck before their time
+  minutes?: number; jammed?: number; // the missing minute found; Perpetua's key jammed
 };
 export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
 
 export type Achievement = { id: string; name: string; text: string; need: number; have: (p: Profile, f: Feats) => number; group: string };
 
-const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss && e.kind !== "rival").map((e) => e.kind as string);
+const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss && e.kind !== "rival" && !TOWER_ONLY.includes(e.kind)).map((e) => e.kind as string);
 const bossName = (k: string) => ENEMIES[k as keyof typeof ENEMIES]?.name ?? k;
 const heatWave = (f: Feats, h: number) => f.heat?.[String(h)] ?? 0;
 const strays = (p: Profile) => SPECIES_IDS.filter((s) => p.unlocked?.includes(s)).length;
@@ -62,7 +63,7 @@ add("The night", "bell", "The Thirteenth Bell", "Wake all five landmarks in a si
 // fighting
 for (const [n, name] of [[1000, "Pest Control"], [10000, "Street Sweeper"], [50000, "Citywide Cleanup"], [250000, "Nobody Left"]] as const) add("Fighting", `kills-${n}`, name, `Take down ${n.toLocaleString("en")} enemies in total.`, n, (p) => p.kills);
 add("Fighting", "kills-run-1500", "Crowd Control", "Take down 1,500 enemies in a single run.", 1500, (_, f) => f.topKills ?? 0);
-const FOES = Object.values(ENEMIES).filter((e) => !e.boss && !e.structure && e.kind !== "goldrat").map((e) => e.kind as string);
+const FOES = Object.values(ENEMIES).filter((e) => !e.boss && !e.structure && e.kind !== "goldrat" && !TOWER_ONLY.includes(e.kind)).map((e) => e.kind as string);
 add("Fighting", "bestiary", "Know Your Enemy", "Take down every kind of street enemy at least once.", FOES.length, (_, f) => FOES.filter((k) => (f.bestiary?.[k] ?? 0) > 0).length);
 add("Fighting", "goldrat", "Jackpot", "Catch the Golden Rat.", 1, (_, f) => f.goldRats ?? 0);
 add("Fighting", "goldrat-10", "Rat Catcher", "Catch the Golden Rat 10 times.", 10, (_, f) => f.goldRats ?? 0);
@@ -99,6 +100,14 @@ add("The Tower", "tower-13", "The Thirteenth Keeper", "Climb all thirteen floors
 add("The Tower", "tower-26", "Once More From the Top", "Climb the Tower to the very top three times.", 3, (_, f) => f.climbs ?? 0);
 add("The Tower", "tower-early", "No Time to Waste", "Strike the bell before its time, 50 times.", 50, (_, f) => f.early ?? 0);
 add("The Tower", "tower-bells", "It Tolls for You", "Hear the bell of the Tower 169 times.", 169, (_, f) => f.struck ?? 0);
+// the clockwork of the Tower
+const WORKS = TOWER_ONLY.filter((k) => !ENEMIES[k].boss);
+add("Clockwork", "clock-kin", "Batteries Not Included", "Take down every kind of clockwork in the Tower.", WORKS.length, (_, f) => WORKS.filter((k) => (f.bestiary?.[k] ?? 0) > 0).length);
+add("Clockwork", "clock-regulator", "Objection to the Hour", "Bring down ten Regulators.", 10, (_, f) => f.bestiary?.regulator ?? 0);
+add("Clockwork", "clock-dealer", "No Refunds", "Catch 13 Second-Hand Dealers.", 13, (_, f) => f.bestiary?.secondhand ?? 0);
+add("Clockwork", "clock-winder", "Who Winds Whom", "Beat Perpetua, who winds it up every night.", 1, (p) => (p.bosses.includes("winder") ? 1 : 0));
+add("Clockwork", "clock-jam", "Spanner", "Stand where Perpetua was and jam her key, five times.", 5, (_, f) => f.jammed ?? 0);
+add("Clockwork", "clock-minute", "The Minute That Is Missing", "Find the minute nobody counts.", 1, (_, f) => f.minutes ?? 0);
 // heat
 for (const [h, name] of [[1.5, "Turning Up"], [2, "Hot Night"], [3, "Inferno"]] as const) add("Heat", `heat-${h}`, name, `Reach wave 15 on ${h}x heat.`, 15, (_, f) => heatWave(f, h));
 // loot and town
@@ -130,7 +139,7 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { stage?: string; floor?: number; climbs?: number; struck?: number; early?: number; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; floor?: number; climbs?: number; struck?: number; early?: number; minutes?: number; jammed?: number; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
@@ -145,7 +154,7 @@ export function recordFeats(p: Profile, r: RunFeats) {
   if (r.extracted) { f.extracted = (f.extracted ?? 0) + 1; f.legendaries = (f.legendaries ?? 0) + r.legendaries; }
   if (r.fullGear) f.fullGear = true;
   if (r.stage === "depths") f.depths = Math.max(f.depths ?? 0, r.wave);
-  if (r.stage === "tower") { f.tower = Math.max(f.tower ?? 0, r.floor ?? 0); f.climbs = (f.climbs ?? 0) + (r.climbs ?? 0); f.struck = (f.struck ?? 0) + (r.struck ?? 0); f.early = (f.early ?? 0) + (r.early ?? 0); }
+  if (r.stage === "tower") { f.tower = Math.max(f.tower ?? 0, r.floor ?? 0); f.climbs = (f.climbs ?? 0) + (r.climbs ?? 0); f.struck = (f.struck ?? 0) + (r.struck ?? 0); f.early = (f.early ?? 0) + (r.early ?? 0); if (r.minutes) f.minutes = (f.minutes ?? 0) + r.minutes; if (r.jammed) f.jammed = (f.jammed ?? 0) + r.jammed; }
   if (r.killsBy) { const b = (f.bestiary ??= {}); for (const [k, n] of Object.entries(r.killsBy)) b[k] = (b[k] ?? 0) + n; }
   if (r.stage !== "depths" && r.stage !== "tower") f.heat = { ...f.heat, [String(r.heat)]: Math.max(heatWave(f, r.heat), r.wave) };
 }

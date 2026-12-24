@@ -504,7 +504,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "skunk" | "slinger" | "seagull" | "plaguerat" | "bandit"
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
   | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "kettle" | "guest" | "conductor" | "nest" | "rival"
-  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "broodmother" | "lookout" | "mortar" | "radio" | "stash";
+  | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "broodmother" | "lookout" | "mortar" | "radio" | "stash"
+  | "windup" | "ticker" | "yesterhound" | "dancer" | "turnback" | "gnomon" | "secondhand" | "regulator" | "winder"; // the Tower's own (game/clockwork, game/winder)
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
   flying?: boolean; boss?: boolean; structure?: boolean; phasing?: boolean;
@@ -569,7 +570,19 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   radio: { kind: "radio", name: "Pirate Radio", hp: 900, speed: 0, damage: 0, radius: 12, xp: 30, structure: true, mass: 999 },
   rival: { kind: "rival", name: "A rival Waker", hp: 1000, speed: 62, damage: 20, radius: 11, xp: 60, boss: true, mass: 20 }, // game/rivals
   stash: { kind: "stash", name: "Gang Stash", hp: 700, speed: 0, damage: 0, radius: 14, xp: 25, structure: true, mass: 999 },
+  // Only in the Tower (game/clockwork says from which floor on). Without `from`, so no wave ever rolls one.
+  windup: { kind: "windup", name: "Wind-Up Mouse", hp: 9, speed: 88, damage: 5, radius: 5, xp: 1, mass: 0.6, blurb: "Quick until its spring runs down. Then it lies there and takes double." },
+  ticker: { kind: "ticker", name: "Tin Sentry", hp: 28, speed: 150, damage: 9, radius: 7, xp: 3, mass: 2, blurb: "Moves on the second and never in between. Every fourth one is the bayonet." },
+  yesterhound: { kind: "yesterhound", name: "Yesterhound", hp: 34, speed: 78, damage: 9, radius: 8, xp: 4, mass: 2, blurb: "Hunts whoever you were. Somebody in its teeth counts for nothing." },
+  dancer: { kind: "dancer", name: "Music-Box Dancer", hp: 26, speed: 104, damage: 10, radius: 6, xp: 3, mass: 1, blurb: "Dances only while you stand still." },
+  turnback: { kind: "turnback", name: "Turnback", hp: 38, speed: 42, damage: 9, radius: 8, xp: 4, mass: 1.8, blurb: "Falls, then winds itself back. Step on it before it is done." },
+  gnomon: { kind: "gnomon", name: "Gnomon", hp: 64, speed: 26, damage: 10, radius: 9, xp: 6, mass: 5, blurb: "Its long shadow points where the big hand points. It is cold in there." },
+  secondhand: { kind: "secondhand", name: "Second-Hand Dealer", hp: 34, speed: 82, damage: 3, radius: 6, xp: 5, mass: 1.2, blurb: "Takes seconds out of your stroke. Catch it and you get them back." },
+  regulator: { kind: "regulator", name: "The Regulator", hp: 20, speed: 15, damage: 12, radius: 10, xp: 14, mass: 20, blurb: "While it stands, the hours of the dial strike with every beat. Bring it down and it stays down." },
+  winder: { kind: "winder", name: "Perpetua", title: "Winds it up every night", hp: 25000, speed: 34, damage: 44, radius: 28, xp: 1200, boss: true, mass: 90 },
 };
+/** Who lives only in the Tower: the clockwork, and the keeper of the twelfth stroke. */
+export const TOWER_ONLY: EnemyKind[] = ["windup", "ticker", "yesterhound", "dancer", "turnback", "gnomon", "secondhand", "regulator", "winder"];
 /** Bosses that live only in The Depths. */
 export const DEPTHS_ONLY: EnemyKind[] = ["broodmother"];
 export const BOSS_CYCLE: EnemyKind[] = ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord"];
