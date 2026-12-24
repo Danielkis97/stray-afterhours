@@ -4,7 +4,6 @@ import { goldStrokes, homeStrokes, loose } from "../data/bell";
 import { TILE, type Prop } from "../world/map";
 import { HUB_X0, HUB_Y0 } from "../world/hub";
 import { belfry, bellSprite, clapper, plinthArt, strokeMedal, swingBell } from "../gfx/bellart";
-import { tag } from "../gfx/diveart";
 import { figureNow, WK_FOOT, WK_W } from "../gfx/walker";
 import type { GpuLight } from "../gfx/gpu";
 import type { Renderer } from "../gfx/renderer";
@@ -37,6 +36,7 @@ export class BellTown implements HubSystem {
   usables(add: (u: Usable) => void) {
     if (!this.link) return; const n = this.home.length, left = this.left.length;
     add({ id: "bell", x: this.x, y: this.y + 22, up: 54, reach: 40, name: "The Bell", use: left ? `Hang ${left === 1 ? "a stroke" : `${left} strokes`} back in` : n === 13 ? "Listen" : `${n} of 13 strokes are home`, hint: "Thirteen Tollkeepers took it apart, a stroke each. Whatever you bring back hangs here, and opens something.", act: () => { this.toll(); this.link!.open(); } });
+    add({ id: "plinth13", x: this.plinth.x, y: this.plinth.y + 8, up: 9999, reach: 34, quiet: true, name: n > 12 && this.home.includes(13) ? "The Thirteenth Keeper" : "The empty plinth", use: this.home.includes(13) ? "looks familiar" : `${13 - n} strokes to go`, hint: "It belongs to whoever brings all thirteen back. Nobody has carved a name yet.", act: () => {} });
   }
   private seen(r: Renderer) { return r.onScreen(this.x, this.y - 40, 190); }
   things(r: Renderer, add: (y: number, draw: () => void) => void) {
@@ -60,10 +60,6 @@ export class BellTown implements HubSystem {
   glow(r: Renderer) {
     if (!this.seen(r) || !this.rings.length) return; const c = r.ctx, x = Math.round(this.x - r.ox), y = Math.round(this.y - 74 - r.oy);
     for (const q of this.rings) { const R = 30 + q * 110; c.globalAlpha = Math.max(0, 0.7 * (1 - q / 2.2)); c.fillStyle = "#ffe9a8"; const n = Math.round(R * 1.1); for (let i = 0; i < n; i++) { if (i % 3 === 0) continue; const a = (i / n) * Math.PI * 2; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * 0.8), 2, 2); } } c.globalAlpha = 1;
-  }
-  labels(r: Renderer) {
-    const h = this.hub, p = this.plinth; if (Math.abs(h.x - p.x) > 60 || h.y < p.y - 6 || h.y > p.y + 46) return; const n = this.home.length;
-    tag(r.ctx, this.home.includes(13) ? "THE THIRTEENTH KEEPER" : n ? `${13 - n} STROKES TO GO` : "NOBODY YET", Math.round(p.x - r.ox), Math.round(p.y - (this.home.includes(13) ? 96 : 36) - r.oy), this.home.includes(13) ? "#ffe9a8" : "#b8b0d8");
   }
 }
 /** Somebody in stone: the same picture in seven greys with warm light from the lamps. */

@@ -57,7 +57,7 @@ export function bellSprite(r: number, look: BellLook) {
   const img = surface(W, H), c = pen(img), d = c.createImageData(W, H); new Uint32Array(d.data.buffer).set(out); c.putImageData(d, 0, 0);
   // The crown: two ears and a ring.
   const m = Math.round(cx), e = Math.max(2, Math.round(r * 0.08)); c.fillStyle = INK; c.fillRect(m - e * 3, top - e * 2, e * 6, e * 2 + 2); c.fillStyle = "#c8842e"; c.fillRect(m - e * 3 + 1, top - e * 2 + 1, e * 6 - 2, e * 2); c.fillStyle = "#fff0b4"; c.fillRect(m - e * 3 + 1, top - e * 2 + 1, e * 3, 1); c.fillStyle = INK; c.fillRect(m - e, top - e, e * 2, e);
-  if (r > 30) for (let i = 0; i < 13; i++) { const [u, v] = SEEDS[i], n = i + 1, s = ROMAN[n], w = textWidth(s), x = Math.round(cx + u * r * half(v) * 0.94 - w / 2), y = Math.round(top + v * tall + bow * Math.sqrt(1 - u * u) * 0.9 - 3); if (home.has(n)) { ctxText(c, s, x, y + 1, gold.has(n) ? "#fff6c8" : "#e8a850"); ctxText(c, s, x, y, "#4a1c10"); } else ctxText(c, s, x, y, "#6a62a0"); }
+  if (r > 40) for (let i = 0; i < 13; i++) { const [u, v] = SEEDS[i], n = i + 1, s = ROMAN[n], w = textWidth(s), x = Math.round(cx + u * r * half(v) * 0.94 - w / 2), y = Math.round(top + v * tall + bow * Math.sqrt(1 - u * u) * 0.9 - 3); if (home.has(n)) { const dark = u > 0.25; for (const [a, b] of dark ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[0, 1]]) ctxText(c, s, x + a, y + b, dark ? "#2a0e0a" : gold.has(n) ? "#fff6c8" : "#e8a850"); ctxText(c, s, x, y, dark ? "#ffd890" : "#4a1c10"); } else ctxText(c, s, x, y, "#6a62a0"); }
   const s = { img, id, w: W, h: H }; if (bells.size > 24) bells.clear(); bells.set(key, s); return s;
 }
 /** Swings by whole pixels, row by row: `s` from -1 to 1. */
@@ -113,7 +113,7 @@ const KEEP_ART: Record<KeepId, (p: Pix) => void> = {
   hook: (p) => { p.rect(11, 0, 10, 8, "#ff9a3a"); p.hline(11, 0, 10, "#ffd08a"); p.rect(11, 6, 10, 2, "#a8501a"); for (let i = 0; i < 3; i++) p.line(12 + i * 4, 7, 15 + i * 4, 1, "#1a1424"); const S = "#a8b2cc", Lh = "#eef4ff", D = "#5c6684"; p.rect(14, 8, 4, 5, D); p.disc(16, 21, 9.4, S); p.disc(15.4, 20.4, 5.4, "#000001"); p.poly([[3, 8], [15, 13], [15, 20], [5, 21]], "#000001"); p.rect(13, 11, 5, 5, S); p.vline(13, 9, 6, Lh); p.line(23, 15, 25, 22, D, 2); p.line(22, 27, 12, 29, D, 2); p.poly([[5, 23], [9, 18], [11, 24]], S); p.line(6, 22, 9, 19, Lh); p.line(17, 12, 22, 16, Lh); },
   tide: (p) => { p.rect(13, 1, 6, 5, "#b07a4a"); p.hline(13, 1, 6, "#e8b880"); p.rect(12, 5, 8, 3, "#8ac0d8"); p.poly([[12, 8], [20, 8], [21, 12], [27, 17], [27, 28], [24, 31], [8, 31], [5, 28], [5, 17], [11, 12]], "#4a86a8"); p.poly([[7, 19], [12, 17], [18, 20], [25, 17], [25, 28], [23, 29], [9, 29], [7, 28]], "#1a5ab0"); p.poly([[7, 21], [11, 19], [17, 22], [25, 19], [25, 22], [18, 25], [11, 22], [7, 24]], "#4aa8f0"); dots(p, "#ffffff", [9, 19], [10, 18], [11, 18], [17, 21], [18, 21], [23, 18], [24, 18]); p.line(8, 17, 12, 12, "#e8f8ff", 2); p.vline(7, 18, 9, "#b8e8ff"); dots(p, "#c8f0ff", [13, 27], [20, 26], [16, 25]); p.poly([[17, 27], [20, 25], [20, 29]], "#ffb04a"); p.disc(15, 27, 1.6, "#ffb04a"); },
 };
-export const keepSprite = (id: KeepId, dark = false) => pic(`keep:${id}${dark}`, 32, 32, (p) => { KEEP_ART[id](p); for (let i = 0; i < p.data.length; i++) if (p.data[i] === 0xff010000) p.data[i] = 0; if (dark) p.silhouette("#2a2650"); p.outline(dark ? "#4a4480" : INK); });
+export const keepSprite = (id: KeepId, dark = false) => pic(`keep:${id}${dark}`, 32, 32, (p) => { KEEP_ART[id](p); for (let i = 0; i < p.data.length; i++) if (p.data[i] === 0xff010000) p.data[i] = 0; if (dark) p.silhouette("#322c62"); p.outline(dark ? "#7a70c0" : INK); });
 export const keepUrl = (id: KeepId, dark = false) => url(`keep${id}${dark}`, () => keepSprite(id, dark));
 
 const WORKS_ART: Record<WorksId | "hour", (p: Pix) => void> = {
@@ -164,7 +164,6 @@ function hoop(c: Ctx, x: number, y: number, r: number, col: string, k = 1, gap =
 const colorOf = (q: Thing) => q.pact?.color ?? KEEP[q.keep].color;
 /** On the ground: the ring one stands in, and the cold light of a clock that holds the street. */
 export function crossGround(c: Ctx, X: Num, Y: Num, k: Crossings, run: Run, t: number, on: On) {
-  if (k.held > 0) { const a = Math.min(1, k.held), x = X(k.heldAt.x), y = Y(k.heldAt.y); c.globalAlpha = 0.6 * a; for (let i = 0; i < 13; i++) { const b = (i / 13) * TAU - Math.PI / 2, lit = i < k.held; c.fillStyle = lit ? "#c8f0ff" : "#3a5a8a"; c.fillRect(Math.round(x + Math.cos(b) * 58) - 2, Math.round(y + (Math.sin(b) * 58) / 1.3) - 2, 4, 4); } c.globalAlpha = 1; }
   for (const q of k.things) {
     if (!on(q.x, q.y, 60) || q.gone || q.t >= 0) continue; const x = X(q.x), y = Y(q.y), col = colorOf(q); c.globalAlpha = 0.4; c.fillStyle = "#08060e"; c.beginPath(); c.ellipse(x, y + 1, 26, 17, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
     hoop(c, x, y + 1, 25, col, 1, 3, t * 0.7); if (q.hold > 0) hoop(c, x, y + 1, 29, "#fffbe0", Math.min(1, q.hold / q.need));
@@ -174,7 +173,7 @@ export function crossGround(c: Ctx, X: Num, Y: Num, k: Crossings, run: Run, t: n
 }
 export function crossObjects(add: List, c: Ctx, X: Num, Y: Num, k: Crossings, t: number, on: On) {
   const idol = k.things.find((q) => q.kind === "stone" && !q.gone);
-  if (idol && on(idol.x, idol.y, 120)) { const s = k.things.filter((q) => q.kind === "stone"), mid = s[Math.floor(s.length / 2)], f = atlasFrame("d_idol", 0); if (f) add(mid.y - 26, () => c.drawImage(f.img, X(mid.x) - f.ax, Y(mid.y - 26) - f.ay)); }
+  if (idol && on(idol.x, idol.y, 120)) { const s = k.things.filter((q) => q.kind === "stone"), mid = s[Math.floor(s.length / 2)], f = atlasFrame("d_idol", 0); if (f) add(mid.y - 46, () => c.drawImage(f.img, X(mid.x) - f.ax, Y(mid.y - 46) - f.ay)); }
   for (const q of k.things) if (on(q.x, q.y, 100)) add(q.y, () => {
     const s = ART[q.kind](q.t >= 0, q.t), x = X(q.x), y = Y(q.y), drop = q.kind === "crate" && q.t < 0 ? Math.round(Math.sin(t * 1.6) * 2) - 9 : 0; // the crate still hangs on its rope
     if (q.kind === "crate" && q.t < 0) { c.globalAlpha = 0.35; c.fillStyle = "#000000"; c.fillRect(x - 17, y - 3, 34, 6); c.globalAlpha = 1; c.fillStyle = "#120c18"; c.fillRect(x - 1, y - 260, 3, 262 - 34 + drop); c.fillStyle = "#c8b48e"; for (let j = y - 260; j < y - 34 + drop; j += 4) c.fillRect(x, j, 1, 2); c.drawImage(keepSprite("hook"), x - 16, y - 66 + drop); }
@@ -182,10 +181,13 @@ export function crossObjects(add: List, c: Ctx, X: Num, Y: Num, k: Crossings, t:
   });
 }
 export function crossLights(lights: L[], k: Crossings, t: number, on: On) {
+  if (k.held > 0) lights.push({ x: k.heldAt.x, y: k.heldAt.y - 20, r: 250 + Math.sin(t * 2) * 6, color: "#9ad8ff", a: Math.min(1, k.held) * 0.8 });
   for (const q of k.things) if (!q.gone && on(q.x, q.y, 140)) lights.push({ x: q.x, y: q.y - (q.kind === "clock" ? 62 : 18), r: q.t >= 0 ? 44 : 64 + Math.sin(t * 3) * 4 + q.hold * 30, color: colorOf(q), a: q.t >= 0 ? 0.5 : 0.9 });
 }
 /** Over the light: signs, what a stone gives and takes. */
 export function crossGlow(c: Ctx, X: Num, Y: Num, k: Crossings, run: Run, t: number, on: On) {
+  // Thirteen seconds of quiet, one light each, going out one by one.
+  if (k.held > 0) for (let i = 0; i < 13; i++) { const b = (i / 13) * TAU - Math.PI / 2, lit = i < k.held, x = Math.round(X(k.heldAt.x) + Math.cos(b) * 64), y = Math.round(Y(k.heldAt.y) + (Math.sin(b) * 64) / 1.3); c.fillStyle = "#0c1020"; c.fillRect(x - 3, y - 3, 6, 6); c.fillStyle = lit ? (i + 1 > k.held ? "#ffffff" : "#9ad8ff") : "#2a3c60"; c.fillRect(x - 2, y - 2, 4, 4); }
   for (const q of k.things) {
     if (q.gone || q.t >= 0 || !on(q.x, q.y, 90)) continue; const x = X(q.x), y = Y(q.y), near = Math.hypot(run.px - q.x, run.py - q.y) < 74, bob = Math.round(Math.sin(t * 2.4 + q.x) * 2);
     if (q.pact) { const w = 20; c.drawImage(plate(w, q.pact.color), x - w / 2, y - UP.stone - 12 + bob); c.fillStyle = q.pact.color; c.fillRect(x - 3, y - UP.stone - 3 + bob, 6, 6); c.fillStyle = "#ffffff"; c.fillRect(x - 2, y - UP.stone - 2 + bob, 2, 2); if (Math.hypot(run.px - q.x, run.py - q.y) < 30) { tag(c, q.pact.name.toUpperCase(), x, y - UP.stone - 40, q.pact.color); tag(c, q.pact.give.toUpperCase(), x, y - UP.stone - 31, "#8af0a0"); tag(c, q.pact.take.toUpperCase(), x, y - UP.stone - 22, "#ff8a8a"); } continue; }

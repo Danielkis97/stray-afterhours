@@ -129,12 +129,12 @@ export const packBits = (p: Profile, to: StageId) => packed(p, to).reduce((n, id
 export function missing(p: Profile, stage: StageId): { icon: string; text: string }[] {
   const home = homeStrokes(p), out: { icon: string; text: string }[] = [];
   const order = Array.from({ length: 13 }, (_, i) => i + 1).map((n) => ({ n, w: whereOf(n).find((w) => w.stage === stage) })).filter((q) => q.w && !home.includes(q.n)).sort((a, b) => depth(a.w!.text) - depth(b.w!.text));
-  if (order.length) { const { n, w } = order[0], at = w!.text.split(", ")[1]; out.push({ icon: `stroke:${n}`, text: `The ${strokeName(n)}, with ${n > 11 ? "nobody knows who" : keeperName(n)} on ${at}` }); }
+  if (order.length) { const { n, w } = order[0], at = w!.text.split(", ")[1]; out.push({ icon: `stroke:${n}`, text: `${strokeName(n)[0].toUpperCase()}${strokeName(n).slice(1)}: ${n > 11 ? "nobody knows who" : keeperName(n)}, ${at}` }); }
   const f = feats(p), k = KEEPS.find((q) => q.from === stage && !q.have(f));
-  if (k) out.push({ icon: `keep:${k.id}`, text: `${k.name}: ${k.find.replace(/ (up top|in the Depths|of the Depths|of the Tower)\b/, "").replace(/\. .*$/, "").replace(/\.$/, "")}` });
+  if (k) out.push({ icon: `keep:${k.id}`, text: `${k.name}: ${k.find.replace(/ (up top|in the Depths|of the Depths|of the Tower)\b/, "").replace(/\. .*$/, "").replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}` });
   if (!order.length && !out.length) {
     const gold = goldStrokes(p), again = Array.from({ length: 13 }, (_, i) => i + 1).filter((n) => !gold.includes(n) && whereOf(n).some((w) => w.stage === stage));
-    if (again.length && canWind(p)) out.push({ icon: `stroke:${again[0]}`, text: `Gold for the ${strokeName(again[0])}: meet ${again[0] > 11 ? "its keeper" : keeperName(again[0])} again on a wound night` });
+    if (again.length && canWind(p)) out.push({ icon: `stroke:${again[0]}`, text: `Gold: ${again[0] > 11 ? `the ${strokeName(again[0])}` : keeperName(again[0])} on a wound night` });
   }
   return out;
 }
