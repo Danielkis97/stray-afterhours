@@ -87,7 +87,7 @@ export class Fishing implements HubSystem {
     h.spotter.drop(); h.spotter.acts.to([[s.x, s.y]], () => {
       h.view = "side"; h.flip = face < 0; this.host().play("rattle"); this.away = 0;
       this.trip = { s, water: IDS[s.n ?? 0], phase: "aim", t: 0, face, ice: s.n === 4, x: cx, y: cy, ax: cx, ay: cy, who: null, tastes: 0, next: 0, dip: 0, bite: 0, quiet: 0, fish: null, cm: 0, beads: [], n: 0, gap: 0, got: 0, out: 0, pull: 0, ring: 0, side: 0, back: 0, note: 0, fresh: false, record: false, act: "rod", j: 0 };
-      if (this.trip.ice) this.cast(); h.spotter.view(this.trip?.ice ? face * 24 : face * 58, 14);
+      if (this.trip.ice) this.cast(); h.spotter.view(this.trip?.ice ? face * 24 : face * 58, innerHeight > innerWidth ? 74 : 14);
     });
   }
   stop() { if (!this.trip) return; this.trip = null; this.hub.spotter.view(0, 0); this.host().read(null); this.host().play("sit"); }
@@ -125,7 +125,7 @@ export class Fishing implements HubSystem {
   }
   private showCard() {
     const f = this.trip!, q = f.fish!, w = this.w, n = fishCount(w), H = this.host(), had = w.fish?.[q.id]?.[0] ?? 1, foot = f.fresh ? `New in the book: ${n} of ${FISH.length}.` : f.record ? "Your largest so far." : `The ${had}${had % 10 === 2 && had % 100 !== 12 ? "nd" : had % 10 === 3 && had % 100 !== 13 ? "rd" : had % 10 === 1 && had % 100 !== 11 ? "st" : "th"} of its kind.`;
-    H.play(q.shade === "toll" ? "toll" : "found"); if (f.fresh) this.pop("New", "#ffe27a", this.hub.x, this.hub.y - 74 - fishPortrait(q.id).height); H.read({ kind: "toy", title: q.name, lines: [{ text: q.line }], foot: q.shade === "still" ? foot : `${f.cm} cm. ${foot}`, pic: fishPortrait(q.id) });
+    H.play(q.shade === "toll" ? "toll" : "found"); if (f.fresh) this.pop("New", "#ffe27a", this.hub.x, this.hub.y - 74 - fishPortrait(q.id).height); H.read({ kind: "fish", title: q.name, lines: [{ text: q.line }], foot: q.shade === "still" ? foot : `${f.cm} cm. ${foot}`, pic: fishPortrait(q.id) });
   }
 
   // ---------------------------------------------------------------- every step

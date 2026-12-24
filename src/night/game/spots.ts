@@ -29,7 +29,7 @@ export type HeroLook = { img: HTMLCanvasElement; ax: number; ay: number; lift?: 
 /** Something one can use right now. `up`: how high the marker floats; `done`: nothing left to do, a calm tick; `quiet`: no key, one just does it. */
 export type Usable = { id: string; kind?: string; x: number; y: number; up?: number; name: string; use: string; hint: string; reach?: number; done?: boolean; quiet?: boolean; act(): void };
 /** Something to read, shown by the app as a card at the bottom of the screen. */
-export type Card = { kind: "stone" | "wood" | "paper" | "story" | "toy"; title: string; lines: { text: string; from?: string }[]; foot?: string; pic?: HTMLCanvasElement };
+export type Card = { kind: "stone" | "wood" | "paper" | "story" | "toy" | "fish"; title: string; lines: { text: string; from?: string }[]; foot?: string; pic?: HTMLCanvasElement };
 /** What the app does for the world: the save, the sound, the panels. */
 export type Host = {
   world(): WorldSave; changed(): void; play(cue: Cue): void; device(): Device; key(): string; who(): string;
