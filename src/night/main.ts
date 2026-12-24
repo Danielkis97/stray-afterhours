@@ -51,7 +51,7 @@ import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
-import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, BOSS_CYCLE, DEPTHS_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
+import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, applyUi, easeLight, pickLight } from "./core/settings";
@@ -77,7 +77,10 @@ import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmar
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
 import type { Card as PlaceCard, Usable } from "./game/spots";
 import { dropSprite, stampSprite, type Device } from "./gfx/spotart";
-import { HANDS, TOYS, pageFacts } from "./data/placetexts";
+import { HANDS, TOYS } from "./data/placetexts";
+import { CRITTER, CRITTERS, KEEPSAKES, crittersOf, lent, met, pageFull, pageOf, type CritterId } from "./data/critters";
+import { lendHeld } from "./gfx/avatar";
+import { critterPortrait } from "./gfx/critterart";
 import { REGIONS, regionAt, type RegionId } from "./world/places";
 import { propSprite } from "./gfx/props";
 import { bustOf } from "./gfx/walker_bust";
@@ -766,9 +769,22 @@ const openWorkshop = (tab: Tool) => workStation(host, tab);
 let worldMap: WorldMap | null = null, banner: RegionBanner | null = null;
 function mapUp() {
   if (!hub || worldMap) return; const h = hub, seen = () => worldOf(profile).seen, mark = (flag: string) => { if (!seen().includes(flag)) { seen().push(flag); saveProfile(profile); } };
-  worldMap = new WorldMap(h, { seen, mark, stamps: () => worldOf(profile).stamps, ride: (x, y) => { h.travel = null; h.travelTo(x, y); return !!h.travel; }, close: closeOverlay, sound: (c) => sound.play(c) });
+  meetAnimals(h); worldMap = new WorldMap(h, { seen, mark, stamps: () => worldOf(profile).stamps, ride: (x, y) => { h.travel = null; h.travelTo(x, y); return !!h.travel; }, close: closeOverlay, sound: (c) => sound.play(c) });
   const map = worldMap, reads = (r: Renderer, y0: number, y1: number) => h.spotter.reads(r, y0, y1);
-  h.systems.unshift((banner = new RegionBanner(h, seen, mark, () => sound.play("level"), reads, () => !!overlayMode || h.folk.people.some((p) => p.page >= 0)))); h.systems.push({ step: () => map.walk() }); // first, so that every sign and every word is drawn over it
+  h.systems.unshift((banner = new RegionBanner(h, seen, mark, () => sound.play("level"), reads, () => !!overlayMode || h.folk.people.some((p) => p.page >= 0), openThing))); h.systems.push({ step: () => map.walk() }); // first, so that every sign and every word is drawn over it
+}
+// The book of everybody who is awake (data/critters) and what the people of a region lend to whoever filled its page.
+const toysOf = (r: RegionId) => hub?.spots.filter((s) => s.kind === "toy" && s.region === r).map((s) => s.n ?? 0) ?? [];
+/** One thing that is still open on the page of a region, for the line under its name. */
+function openThing(r: RegionId) { const q = pageOf(r, worldOf(profile), toysOf(r)).find(([, n, m]) => n < m); return q ? `${q[0]}: ${q[1]} of ${q[2]}` : null; }
+function lendThings() {
+  if (!hub) return; const w = worldOf(profile); for (const r of Object.keys(KEEPSAKES) as RegionId[]) if (!w.notes?.includes(`gift:${r}`) && pageFull(r, w, toysOf(r))) { (w.notes ??= []).push(`gift:${r}`); saveProfile(profile); toast(`${KEEPSAKES[r].say}. It waits in the Mirror`, true); sound.play("found"); }
+  lendHeld(lent(w));
+}
+function meetAnimals(h: Hub) {
+  h.life.known = (id) => met(worldOf(profile), id); let t = 1.5;
+  h.life.met = (id) => { const w = worldOf(profile); if (met(w, id)) return; (w.critters ??= []).push(id); saveProfile(profile); sound.play("star"); toast(`In your passport: ${CRITTER[id].name} · ${w.critters.length} of ${CRITTERS.length}`); };
+  h.systems.push({ step: (dt) => { if ((t -= dt) < 0) { t = 2; lendThings(); } } });
 }
 function openMap() {
   if (!hub || scene !== "hub" || overlayMode || !worldMap) return;
@@ -1181,9 +1197,16 @@ function renderSkills() {
   const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join() + run.arcana.join();
   if (key === skillKey) return;
   skillKey = key;
-  $("skills").innerHTML = run.skills.map((s) => `<div class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" style="--el:${EL_COL(SKILLS[s.id].element)}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
+  $("skills").innerHTML = run.skills.map((s) => `<div data-id="${s.id}" class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" style="--el:${EL_COL(SKILLS[s.id].element)}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
     [...run.passives].map(([id, n]) => `<div class="slot passive${PASSIVES[id].only ? " own" : ""}" title="${PASSIVES[id].name} · level ${n}: ${PASSIVES[id].describe(n)}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
     (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
+  // Two skills that can become one are tied together with a pink thread; it is thick once both are ready.
+  const r = run, box = $("skills"), at = (id: SkillId) => box.querySelector<HTMLElement>(`[data-id="${id}"]`);
+  for (const f of FUSIONS) {
+    const [a, b] = SKILLS[f].fusion!, A = at(a), B = at(b); if (!A || !B || r.skill(f)) continue;
+    const x0 = A.offsetLeft + A.offsetWidth / 2, x1 = B.offsetLeft + B.offsetWidth / 2, t = document.createElement("i"); if (A.offsetTop !== B.offsetTop) { A.classList.add("tied"); B.classList.add("tied"); continue; }
+    t.className = `thread${r.skill(a)!.level >= 5 && r.skill(b)!.level >= 5 ? " ready" : ""}`; t.title = `Both at level 5 fuse into ${SKILLS[f].name}`; t.style.cssText = `left:${Math.min(x0, x1)}px;width:${Math.abs(x1 - x0)}px;top:${A.offsetTop + A.offsetHeight + 1}px`; box.append(t);
+  }
 }
 let lastHud = 0;
 let hudHp = 0, hudLv = 0;
@@ -1464,6 +1487,11 @@ function tiltCards() {
   });
 }
 // What a level-up offer looks like as a card. Kept apart from drawing it, so the cards can be painted ahead.
+/** The other half of a fusion, if this skill has one and the night can still give it. */
+function fusionOf(r: Run, id: SkillId) {
+  const f = FUSIONS.find((q) => SKILLS[q].fusion!.includes(id) && !r.skill(q)); if (!f) return null;
+  const mate = SKILLS[f].fusion!.find((q) => q !== id)!, has = r.skill(mate); return has || r.deck.has(mate) ? { into: SKILLS[f].name, mate: SKILLS[mate].name, icon: SKILLS[mate].icon, level: has?.level ?? 0, evo: !!has?.evo } : null;
+}
 function choiceCard(r: Run, c: Choice, i: number): EpicCard {
   const pips = (lv: number, max = 5, evo = false) => `<div class="pips">${Array.from({ length: max }, (_, k) => `<i class="${k < lv - 1 ? "on" : k === lv - 1 ? "new" : ""}"></i>`).join("")}${evo ? `<i class="evo new"></i>` : ""}</div>`;
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
@@ -1472,13 +1500,14 @@ function choiceCard(r: Run, c: Choice, i: number): EpicCard {
       body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : o.text.length < 46 ? "short" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   if (c.type === "skill") {
     const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
+    const fuse = c.fuse ? null : fusionOf(r, c.id);
     const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${r.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
     if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", hero: r.classId, foe: "bruiser", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
-    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", hero: r.classId, foe: "bruiser", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2`, pipsHtml: pips(5, 5, true), gem: "★" });
-    const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${r.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`;
+    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", hero: r.classId, foe: "bruiser", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2${fuse?.level ? `</span><span class="evo-note fuse">Keep the slot: it can fuse with ${esc(fuse.mate)} instead` : ""}`, pipsHtml: pips(5, 5, true), gem: "★" });
+    const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${r.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`, mate = fuse ? `</span><span class="evo-note fuse${fuse.level ? " have" : ""}"><img src="${icon(fuse.icon)}" alt=""/>Fuses with ${esc(fuse.mate)} (${fuse.level ? `you have it, level ${Math.min(5, fuse.level)}` : "in tonight's hand"})` : "";
     // The character's own finds say so: nobody else can roll them.
     const own = !!d.only?.includes(r.classId), mine = `${CLASSES[r.classId].title.toUpperCase()} ONLY`;
-    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: own || d.signature ? r.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note, pipsHtml: pips(c.level), gem: String(c.level) });
+    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: own || d.signature ? r.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note: note + mate, pipsHtml: pips(c.level), gem: String(c.level) });
   }
   if (c.type === "passive") {
     const d = PASSIVES[c.id];
@@ -1680,22 +1709,35 @@ function readCard(c: PlaceCard | null) {
   el.className = `hub-read ${c.kind}`; void el.offsetWidth; el.classList.add("in");
   el.innerHTML = `${c.pic ? `<img class="px" src="${c.pic.toDataURL()}" width="${c.pic.width * 4}" height="${c.pic.height * 4}" alt=""/>` : ""}<div><b>${esc(c.title)}</b>${c.lines.map((l) => `<p>${esc(l.text)}${l.from ? `<em>${esc(l.from)}</em>` : ""}</p>`).join("")}${c.foot ? `<small>${esc(c.foot)}</small>` : ""}</div>`;
 }
-/** The Stray Passport: who you are on the left, one page per region on the right. */
+/** Who Else Is Awake: everybody one has kept company, and the shadows of the others with a word about their habits. */
+function openAwake(at?: CritterId, back?: RegionId) {
+  const w = worldOf(profile), id = at ?? CRITTERS.find((q) => !met(w, q.id))?.id ?? "cat", q = CRITTER[id], has = met(w, id), n = CRITTERS.filter((x) => met(w, x.id)).length;
+  const pic = (x: CritterId, k: number) => { const c = critterPortrait(x, met(w, x)); return `<img class="px" src="${c.toDataURL()}" width="${c.width * k}" height="${c.height * k}" alt=""/>`; };
+  overlay(`<div class="passport"><div class="eyebrow">WHO ELSE IS AWAKE · ${n} / ${CRITTERS.length} MET</div>
+    <div class="pp-book"><section class="pp-zoo">${CRITTERS.map((x) => `<button data-beast="${x.id}" class="${met(w, x.id) ? "met" : ""}${x.id === id ? " on" : ""}" title="${met(w, x.id) ? esc(x.name) : "Not met yet"}" aria-label="${met(w, x.id) ? esc(x.name) : `Somebody of ${esc(REGIONS[x.region].name)}, not met yet`}">${pic(x.id, 2)}</button>`).join("")}</section>
+    <section class="pp-page pp-beast" style="--c:${mix(REGIONS[q.region].color, "#241c30", 0.5)}"><h2>${has ? esc(q.name) : "Not met yet"}</h2><p class="pp-line">${esc(REGIONS[q.region].name)}</p><div class="pp-shot${has ? " on" : ""}">${pic(id, 6)}</div>
+      <p class="pp-hand${has ? "" : " none"}">${esc(has ? q.note : q.hint)}</p><small>${has ? esc(q.hint) : "Stay calm beside it for two seconds and it goes into the book."}</small></section></div>
+    <div class="modal-actions"><button class="btn" id="pp-back">Back to the passport</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay; $("pp-back").onclick = () => { sound.play("page"); openPassport(back ?? q.region); };
+  document.querySelectorAll<HTMLButtonElement>("[data-beast]").forEach((b) => (b.onclick = () => { sound.play("page"); openAwake(b.dataset.beast as CritterId, back); document.querySelector<HTMLElement>(`[data-beast="${b.dataset.beast}"]`)?.focus({ preventScroll: true }); }));
+}
+/** The passport: who you are on the left, one page per region on the right. */
 function openPassport(at?: RegionId, fresh = false) {
   const w = worldOf(profile), ids = Object.keys(REGIONS) as RegionId[], id = at ?? (hub ? regionAt(hub.map, hub.x, hub.y).id : "plaza"), R = REGIONS[id], has = w.stamps.includes(id), hand = HANDS[id], me = activeCharacter(profile);
   const pic = (r: RegionId, on: boolean) => (on ? stampSprite(r) : stampSprite(r, "#cfbf9c", false)).toDataURL(), toy = (n: number) => propSprite({ kind: "w_toy", variant: n, x: 0, y: 0, r: 0 } as Parameters<typeof propSprite>[0]).img;
-  const here = hub?.spots.filter((s) => s.kind === "toy" && s.region === id).map((s) => s.n ?? 0) ?? [], facts = pageFacts(id, w), i = ids.indexOf(id), face = me ? bustOf(me.appearance).toDataURL() : "";
+  const facts = pageOf(id, w, toysOf(id)), live = crittersOf(id), gift = w.notes?.includes(`gift:${id}`), i = ids.indexOf(id), face = me ? bustOf(me.appearance).toDataURL() : "";
   overlay(`<div class="passport"><div class="eyebrow">WAKER PASSPORT · ${w.stamps.length} / ${ids.length} STAMPS</div>
     <div class="pp-book${fresh ? " fresh" : ""}"><section class="pp-id"><small>THE HOLDER BELONGS TO NOBODY</small><div class="pp-me"><img class="px" src="${face}" alt=""/></div><dl><dt>Name</dt><dd>${esc(me?.name ?? "Nobody")}</dd><dt>Runs as</dt><dd>${esc(CLASSES[classId].title)}</dd><dt>Address</dt><dd>${w.stamps.length === ids.length ? "Everywhere" : "None"}</dd></dl>
-      <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div></section>
+      <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div><button class="pp-awake" id="pp-awake">Who else is awake <b>${CRITTERS.filter((q) => met(w, q.id)).length} / ${CRITTERS.length}</b> ▶</button></section>
     <section class="pp-page" style="--c:${mix(R.color, "#241c30", 0.5)}"><button class="pp-turn back" data-page="${ids[(i + ids.length - 1) % ids.length]}" aria-label="Page before">◀</button><button class="pp-turn" data-page="${ids[(i + 1) % ids.length]}" aria-label="Next page">▶</button>
       <h2>${esc(R.name)}</h2><p class="pp-line">${esc(R.line)}</p><div class="pp-stamp${has ? " on" : ""}"><img class="px" src="${pic(id, has)}" width="192" height="192" alt=""/></div>
       ${has ? `<p class="pp-hand">${esc(hand.text)}<em>${esc(hand.by)}</em></p>` : `<p class="pp-hand none">Still empty. The stamp hangs on a post somewhere in ${esc(R.name)}.</p>`}
-      <ul>${facts.map(([t, n, m]) => `<li class="${n >= m ? "all" : ""}"><span>${esc(t)}</span><b>${n >= m ? "done" : `${n} of ${m}`}</b></li>`).join("")}${here.length ? `<li class="${here.every((n) => w.toys.includes(String(n))) ? "all" : ""}"><span>Lost toys</span><b>${here.filter((n) => w.toys.includes(String(n))).length} of ${here.length}</b></li>` : ""}</ul></section></div>
+      <ul>${facts.map(([t, n, m]) => `<li class="${n >= m ? "all" : ""}"><span>${esc(t)}</span><b>${n >= m ? "done" : `${n} of ${m}`}</b></li>`).join("")}</ul>${live.length ? `<div class="pp-live">${live.map((x) => { const c = critterPortrait(x.id, met(w, x.id)); return `<button data-beast="${x.id}" title="${met(w, x.id) ? esc(x.name) : "Somebody is awake here"}" aria-label="${met(w, x.id) ? esc(x.name) : "Somebody not met yet"}"><img class="px" src="${c.toDataURL()}" width="${c.width * 2}" height="${c.height * 2}" alt=""/></button>`; }).join("")}</div>` : ""}<p class="pp-gift">${gift ? `${esc(KEEPSAKES[id].say)}. It waits in the Mirror.` : "Fill this page and somebody lends you something to carry."}</p></section></div>
     <div class="pp-tabs">${ids.map((r) => `<button data-page="${r}" class="${r === id ? "on" : ""}" title="${esc(REGIONS[r].name)}" aria-label="${esc(REGIONS[r].name)}"><img class="px" src="${pic(r, w.stamps.includes(r))}" width="64" height="64" alt=""/></button>`).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((b) => (b.onclick = () => { const turn = b.classList.contains("pp-turn") ? (b.classList.contains("back") ? ".pp-turn.back" : ".pp-turn:not(.back)") : `.pp-tabs [data-page="${b.dataset.page}"]`; sound.play("page"); openPassport(b.dataset.page as RegionId); document.querySelector<HTMLElement>(turn)?.focus({ preventScroll: true }); }));
+  $("pp-awake").onclick = () => { sound.play("page"); openAwake(undefined, id); }; document.querySelectorAll<HTMLButtonElement>(".pp-live [data-beast]").forEach((b) => (b.onclick = () => { sound.play("page"); openAwake(b.dataset.beast as CritterId, id); }));
   if (fresh) { sound.play("page"); setTimeout(() => sound.play("stamp"), 420); }
 }
 // The crew in the HUD: who is with you, how much they trust you and when they act again.
@@ -1780,7 +1822,7 @@ function itemHtml(i: Item) {
 const openStash = (filter?: Slot) => lockerStation(host, filter || undefined);
 function openCharacter(first = false) {
   const ch = activeCharacter(profile);
-  overlay("", "creator");
+  lendHeld(lent(worldOf(profile))); overlay("", "creator");
   stopCreator = openCreator($("overlay"), {
     name: ch?.name ?? "", appearance: ch?.appearance, first,
     onSave: (name, a) => { profile = loadProfile(); const saved = saveCharacter(profile, name, a, ch?.id); saveProfile(profile); closeOverlay(); renderClass(); toast(first ? `WELCOME, ${saved.name.toUpperCase()}` : "LOOK SAVED"); if (scene === "intro" || scene === "hub") enterHub(); },

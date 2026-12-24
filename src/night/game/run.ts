@@ -2027,6 +2027,8 @@ export class Run {
   }
   private updateTelegraphs(dt: number) {
     for (const t of this.telegraphs) {
+      // A mark that only shows somebody's next move waits as long as that somebody is frozen or stunned.
+      if (t.own !== undefined && !t.onDone) { const e = this.enemies.find((q) => q.id === t.own); if (e && (e.freeze > 0 || e.stun > 0)) continue; }
       t.t += dt;
       if (t.t >= t.max && t.onDone) { this.src = t.src ?? ""; this.srcMark(); t.onDone(); this.srcTag(this.src); this.src = ""; }
     }

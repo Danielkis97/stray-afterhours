@@ -171,7 +171,7 @@ function motion(run: Run, c: Ctx, dt: number) {
     const air = e.t, lockAt = b.air * 0.35;
     b.z = Math.min(140, (b.z ?? 0) + dt * 600);
     if (air < lockAt) { e.x += (run.px - e.x) * Math.min(1, dt * 2.2); e.y += (run.py - e.y) * Math.min(1, dt * 2.2); return; }
-    if (b.tx === undefined) { b.tx = run.px; b.ty = run.py; run.telegraphs.push({ x: b.tx, y: b.ty, r: 46, t: 0, max: b.air - air, color: "#ff5a4a" }); }
+    if (b.tx === undefined) { b.tx = run.px; b.ty = run.py; run.telegraphs.push({ x: b.tx, y: b.ty, r: 46, t: 0, max: b.air - air, color: "#ff5a4a", own: e.id }); }
     const left = Math.max(dt, b.air - air);
     e.x += (b.tx - e.x) * Math.min(1, dt / left); e.y += (b.ty! - e.y) * Math.min(1, dt / left);
     if (air < b.air) return;
@@ -221,4 +221,4 @@ function moveToward(run: Run, e: Enemy, tx: number, ty: number, speed: number, d
   if (Math.abs(dx) > 0.2) e.face = dx > 0 ? 1 : -1;
 }
 // The charge lane, marked for the whole windup.
-export const markCharge = (len = 260, w = 34) => (c: Ctx, wind: number) => c.run.telegraphs.push({ x: c.e.x, y: c.e.y, r: 8, t: 0, max: wind + 0.05, color: c.col, line: { dx: Math.cos(c.ang), dy: Math.sin(c.ang), len, w } });
+export const markCharge = (len = 260, w = 34) => (c: Ctx, wind: number) => c.run.telegraphs.push({ x: c.e.x, y: c.e.y, r: 8, t: 0, max: wind + 0.05, color: c.col, own: c.e.id, line: { dx: Math.cos(c.ang), dy: Math.sin(c.ang), len, w } });

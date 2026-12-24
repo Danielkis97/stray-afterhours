@@ -58,7 +58,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
     e.vx *= Math.pow(0.0015, dt); e.vy *= Math.pow(0.0015, dt);
     if (Math.abs(e.vx) + Math.abs(e.vy) < 2) e.vx = e.vy = 0;
   }
-  if (e.freeze > 0 || e.stun > 0) { e.tell = false; return; }
+  if (e.freeze > 0 || e.stun > 0) return; // the wind-up waits, and so do its look and its mark (run.updateTelegraphs)
   const slow = e.slowT > 0 ? 1 - e.slow : 1;
   const hype = e.buff > 0 ? 1.25 : 1;
   const speed = e.def.speed * slow * hype * (1 + run.radioBuff.speed) * (1 + Math.min(0.5, run.wave * 0.02));
@@ -94,7 +94,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         if (dist < 110 && e.cd <= 0 && run.col.clearLine(e.x, e.y - 4, px, py - 4)) {
           e.state = 1; e.t = 0.5; e.tell = true;
           e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
-          run.telegraphs.push({ x: e.x, y: e.y, r: 6, t: 0, max: 0.5, color: "#ff5a4a", line: { dx: e.dx, dy: e.dy, len: 130, w: 10 } });
+          run.telegraphs.push({ x: e.x, y: e.y, r: 6, t: 0, max: 0.5, color: "#ff5a4a", line: { dx: e.dx, dy: e.dy, len: 130, w: 10 }, own: e.id });
         }
         contact();
       } else if (e.state === 1) {
@@ -171,7 +171,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
     case "skunk": {
       if (e.state === 0) {
         moveToward(run, e, px, py, speed, dt);
-        if (dist < 30) { e.state = 1; e.t = 0.6; run.telegraphs.push({ x: e.x, y: e.y, r: 38, t: 0, max: 0.6, color: "#8cf05a" }); }
+        if (dist < 30) { e.state = 1; e.t = 0.6; run.telegraphs.push({ x: e.x, y: e.y, r: 38, t: 0, max: 0.6, color: "#8cf05a", own: e.id }); }
       } else {
         e.t -= dt;
         e.tell = Math.floor(e.t * 12) % 2 === 0;
@@ -220,7 +220,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         if (e.cd <= 0 && dist < 190 && dist > 50) {
           e.state = 1; e.t = 0.7; e.tell = true;
           e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
-          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.7, color: "#ff7ab8", line: { dx: e.dx, dy: e.dy, len: 260, w: 18 } });
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.7, color: "#ff7ab8", line: { dx: e.dx, dy: e.dy, len: 260, w: 18 }, own: e.id });
         }
       } else if (e.state === 1) {
         e.t -= dt;
@@ -248,7 +248,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         moveToward(run, e, px, py, dist < 90 ? -speed * 0.4 : speed, dt);
         if (e.cd <= 0 && dist < 230 && dist > 40 && run.col.clearLine(e.x, e.y - 4, px, py - 4)) {
           e.state = 1; e.t = 0.75; e.tell = true; e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist; e.face = e.dx > 0 ? 1 : -1;
-          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.75, color: "#6af0d0", line: { dx: e.dx, dy: e.dy, len: 250, w: 16 } });
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.75, color: "#6af0d0", line: { dx: e.dx, dy: e.dy, len: 250, w: 16 }, own: e.id });
         }
       } else if (e.state === 1) { e.t -= dt; if (e.t <= 0) { e.state = 2; e.t = 0.42; run.burst(e.x, e.y, "#8af0e0", 10, 90, "spark"); } }
       else if (e.state === 2) {
@@ -348,7 +348,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         if (e.cd <= 0 && dist < 170) {
           e.state = 1; e.t = 0.6; e.tell = true;
           e.dx = (px - e.x) / dist; e.dy = (py - e.y) / dist;
-          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.6, color: "#f0e0c0", line: { dx: e.dx, dy: e.dy, len: 220, w: 12 } });
+          run.telegraphs.push({ x: e.x, y: e.y, r: 4, t: 0, max: 0.6, color: "#f0e0c0", line: { dx: e.dx, dy: e.dy, len: 220, w: 12 }, own: e.id });
         }
       } else if (e.state === 1) {
         e.t -= dt;
@@ -414,7 +414,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       if (e.state === 0) {
         moveToward(run, e, px, py, speed, dt);
         contact();
-        if (dist < 70 && e.cd <= 0) { e.state = 1; e.t = 0.8; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 50, t: 0, max: 0.8, color: "#ff7a3a" }); }
+        if (dist < 70 && e.cd <= 0) { e.state = 1; e.t = 0.8; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 50, t: 0, max: 0.8, color: "#ff7a3a", own: e.id }); }
       } else {
         e.t -= dt;
         if (e.t <= 0) { run.explode(e.x, e.y, 50, e.def.damage, null, true); e.state = 0; e.cd = 3.5; e.tell = false; }
@@ -490,7 +490,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
         e.t -= dt;
         moveToward(run, e, px, py, speed * 2.2, dt);
         if (Math.random() < 0.3) run.particles.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y, vx: 0, vy: -10, life: 0.4, max: 0.4, color: "#6a8a5a", size: 2, kind: "shard" });
-        if (dist < 26 || e.t <= 0) { e.state = 2; e.t = 0.7; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 34, t: 0, max: 0.7, color: "#ff5a4a" }); }
+        if (dist < 26 || e.t <= 0) { e.state = 2; e.t = 0.7; e.tell = true; run.telegraphs.push({ x: e.x, y: e.y, r: 34, t: 0, max: 0.7, color: "#ff5a4a", own: e.id }); }
       } else {
         e.t -= dt;
         if (e.t <= 0) { run.explode(e.x, e.y, 34, e.def.damage, null, true); e.state = 0; e.cd = 5; e.tell = false; }
@@ -639,10 +639,10 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
         const full = b.v === 0 || b.v === 1 || (!p2 && b.v === 2 && run.rng.chance(0.5));
         for (const off of p2 ? [-0.35, 0, 0.35] : b.v === 1 ? [-0.12, 0.12] : [0]) {
           const a = Math.atan2(e.dy, e.dx) + off;
-          run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: full ? 460 : 110, w: 30 } });
+          run.telegraphs.push({ x: e.x, y: e.y, r: 10, t: 0, max: e.t, color: "#ffd25c", line: { dx: Math.cos(a), dy: Math.sin(a), len: full ? 460 : 110, w: 30 }, own: e.id });
         }
       }
-      if (e.state === 4) { e.t = 1.05; for (const [x, y] of plagueBreath(e)) run.telegraphs.push({ x, y, r: 30, t: 0, max: e.t, color: "#8ad83a" }); }
+      if (e.state === 4) { e.t = 1.05; for (const [x, y] of plagueBreath(e)) run.telegraphs.push({ x, y, r: 30, t: 0, max: e.t, color: "#8ad83a", own: e.id }); }
       // Playtest 26.10.: three leaps in a row could not be dodged; phase two chains two, with a real pause between.
       if (e.state === 3) { b.pattern = p2 ? 2 : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
     }

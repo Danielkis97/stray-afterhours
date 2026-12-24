@@ -102,7 +102,7 @@ export const DECKS: Record<DeckId, Deck> = {
   },
   paint: {
     id: "paint", name: "Wet Paint", line: "Do not touch. Too late.",
-    how: "Spray your mark on 3 walls.", need: 3, have: (p) => Object.keys(p.world?.tags ?? {}).length,
+    how: "Spray your mark on 3 walls.", need: 3, have: (p) => Object.keys(p.world?.tags ?? {}).filter((k) => k.startsWith("wall")).length,
     wood: "#e8e6ee", edge: "#ffffff", grip: "#2e2c36", tip: "#8cf05a", wheel: "#5ab0ff", trail: ["#ffffff", "#8cf05a"],
     pal: { a: "#ff4a6a", b: "#3a9aff", c: "#5ad84a", d: "#ffd23a", e: "#b8b4c8" },
     art: [

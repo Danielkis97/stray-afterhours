@@ -196,6 +196,7 @@ export class RunView {
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
   private shine: [HTMLCanvasElement, number, number, number?][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
+  private lean = { x: 0, y: 0 }; // how far the view leans towards a boss
   private eye: { x: number; y: number } | null = null; // the camera of the Tower, which leans instead of following
   showPlayer = true;
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
@@ -205,7 +206,7 @@ export class RunView {
   /** Also called when the player drops to the next floor of The Depths. */
   enterMap() {
     const { run, r } = this;
-    this.buckets.clear(); this.flames = []; this.eye = null;
+    this.buckets.clear(); this.flames = []; this.eye = null; this.lean = { x: 0, y: 0 };
     if (!run.map.dive && !run.map.tower && !run.map.baked) run.map.motifs ??= laid(run.map);
     r.setMap(run.map);
     for (const p of run.map.props) {
@@ -506,7 +507,12 @@ export class RunView {
     if (run.tower) {
       const v = towerView(run.tower, r.w, r.h, run.px, run.py, run.arena), k = this.eye ? Math.min(1, dt * 7) : 1; this.eye ??= v;
       this.eye.x += (v.x - this.eye.x) * k; this.eye.y += (v.y - this.eye.y) * k; r.follow(this.eye.x, this.eye.y);
-    } else r.follow(run.px, run.py - 12);
+    } else {
+      // In a boss fight the view leans a quarter of the way towards him, slowly, so his head comes out from under the bar.
+      const b = run.boss && !run.boss.dead ? run.boss : null, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      this.lean.x += ((b ? on((b.x - run.px) * 0.25, -60, 60) : 0) - this.lean.x) * k; this.lean.y += ((b ? on((b.y - 60 - run.py) * 0.3, -52, 26) : 0) - this.lean.y) * k;
+      r.follow(run.px + Math.round(this.lean.x), run.py - 12 + Math.round(this.lean.y));
+    }
     r.warm(run.px, run.py, 1);
     r.ground();
     const c = r.ctx, ox = r.ox, oy = r.oy;

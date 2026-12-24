@@ -47,10 +47,10 @@ const POLE = 86;
 const AIM: Partial<Pose> = { ca: 0, fx: 40, fy: -58, lean: -4, bob: 3, rx: 18, lx: -17, hx: 1, hy: 1 };
 const SPEAR: Partial<Pose> = { pa: 1.42, pg: 26, nx: -40, ny: -60, two: 1, sling: 1, bob: 4, lean: -6, lx: -19, rx: 15, hx: 1, hy: 2 };
 const LUNGE: Partial<Pose> = { pa: 1.5, pg: 18, nx: 8, ny: -58, two: 1, sling: 1, bob: 5, lean: 12, lx: -26, rx: 24, zap: 1, hx: 3, hy: 2, jaw: 3, rush: 1 };
-const CHOP: Partial<Pose> = { nx: -6, ny: -100, pa: -1.05, pg: 12, sling: 1, fx: 34, fy: -52, bob: -1, lean: -3, hy: -2, hx: -1, jaw: 2 };
-const SLAM: Partial<Pose> = { nx: 22, ny: -50, pa: 0.03, pg: 50, sling: 1, fx: 36, fy: -44, bob: 6, lean: 8, hx: 3, hy: 4, rx: 20, lx: -16 };
+const CHOP: Partial<Pose> = { nx: -22, ny: -106, pa: -1.05, pg: 26, sling: 1, fx: 34, fy: -52, bob: -1, lean: -3, hy: -2, hx: -1, jaw: 2 };
+const SLAM: Partial<Pose> = { nx: 26, ny: -50, pa: 0.36, pg: 52, sling: 1, fx: 36, fy: -44, bob: 6, lean: 8, hx: 3, hy: 4, rx: 20, lx: -16 };
 const POINT: Partial<Pose> = { sling: 1, fx: 48, fy: -76, jaw: 4, hy: -1, hx: 2, lean: 3, bob: 1 };
-const WHIRL: Partial<Pose> = { nx: -6, ny: -104, pg: 43, ca: -1.3, fx: 34, fy: -74, bob: 1, hy: 1 };
+const WHIRL: Partial<Pose> = { nx: -22, ny: -108, pg: 43, ca: -1.3, fx: 34, fy: -74, bob: 1, hy: 1 };
 const ROAR: Partial<Pose> = { hy: -4, hx: -2, jaw: 5, nx: -48, ny: -74, pa: -0.45, pg: 40, fx: 46, fy: -84, ca: -1.25, lean: -2, bob: -1, cap: 1 };
 
 const DOGCATCHER: Record<string, Anim> = {
@@ -69,9 +69,9 @@ const DOGCATCHER: Record<string, Anim> = {
   go1: { n: 2, fps: 14, loop: true, at: (i) => ({ ...LUNGE, ry: i ? 0 : 2, bob: 5 - i, seed: i + 3 }) },
   rel1: { n: 5, fps: 11, at: (i) => blend({ ...LUNGE, lean: 4, zap: 0.4, rush: 0 }, {}, ease(i / 4)) },
   // 2 Kennel: the pole goes up over the shoulder and comes down into the street.
-  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? blend({}, { ...CHOP, zap: 0.5 }, ease(i / 4)) : { ...CHOP, zap: 1, ny: -100 - (i % 2), seed: i }) },
+  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? blend({}, { ...CHOP, zap: 0.5 }, ease(i / 4)) : { ...CHOP, zap: 1, ny: -106 - (i % 2), seed: i }) },
   rel2: { n: 7, fps: 13, at: (i) => [
-    { nx: 14, ny: -86, pa: 0.9, pg: 20, sling: 1, fx: 36, fy: -48, bob: 2, lean: 5, zap: 1, jaw: 3 }, { ...SLAM, hit: 1, zap: 1, seed: 1 }, { ...SLAM, hit: 0.75, bob: 7, seed: 2 },
+    { nx: 16, ny: -72, pa: 0.9, pg: 20, sling: 1, fx: 36, fy: -48, bob: 2, lean: 5, zap: 1, jaw: 3 }, { ...SLAM, hit: 1, zap: 1, seed: 1 }, { ...SLAM, hit: 0.75, bob: 7, seed: 2 },
     { ...SLAM, hit: 0.45, seed: 3 }, { ...SLAM, hit: 0.2, seed: 4 }, SLAM, blend(SLAM, {}, 0.6) ][i] },
   // 3 Siren Sweep (phase two): he bellows and points, the beacon on his shoulder throws red and blue across him.
   wind3: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? { ...blend({}, POINT, ease(i / 3)), sr: i % 2, sb: 1 - (i % 2) } : { ...POINT, sr: i % 2, sb: 1 - (i % 2), hx: 2 + (i % 2) }) },
@@ -341,6 +341,53 @@ function paintDogcatcher(P: Pose, rage: boolean): Pix {
   return out;
 }
 
+// What his moves throw, over the rendered figure (art/figures/dogcatcher.py): the hot muzzle and its flash, sparks round
+// the noose, the smear of the whirling pole, the blow into the street, the beacon, the lines of the lunge.
+// The joints are the ones from paintDogcatcher().
+function fxDogcatcher(P: Pose, rage: boolean): Pix {
+  const g = new Rig(W, H);
+  g.ox = CX; g.oy = GY;
+  const M = g.mat(["#fff6b8", "#fff6b8", "#fff6b8", "#fff6b8", "#fff6b8", "#fff6b8", "#fff6b8"]), { bob, lean } = P, hex = (v: number) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0");
+  const nS = [-23 + lean, -72 + bob], fS = [22 + lean, -73 + bob], nH = bend(nS[0], nS[1], P.nx, P.ny, 19, 19, 1), u = [Math.sin(P.pa), -Math.cos(P.pa)], q = [-u[1], u[0]];
+  if ((P.mg > 0 || P.fl > 0) && P.sling < 0.5) {
+    const fH = bend(fS[0], fS[1], P.fx, P.fy, 19, 19, 1), a = P.ca, d = [Math.cos(a), Math.sin(a)], bx = fH[2] - d[0] * P.rc, by = fH[3] - 5 - d[1] * P.rc, at = (t: number, s = 0) => [bx + d[0] * t - d[1] * s, by + d[1] * t + d[0] * s];
+    if (P.mg > 0) for (let k = -8; k <= 8; k++) { const n = at(35.5 - (k * k) / 40, k), o = at(37 - (k * k) / 30, k * 0.8); g.px(n[0], n[1], { em: "#ffe890" + hex(230 * P.mg), air: true }); g.px(o[0], o[1], { em: "#ffb040" + hex(150 * P.mg), air: true }); }
+    if (P.fl > 0) {
+      const c = at(41), len = 12 + P.fl * 17;
+      for (let k = 0; k < 9; k++) { const an = a + (k - 4) * 0.32, l = len * (k % 2 ? 0.55 : 1) * (1 - Math.abs(k - 4) * 0.12); g.line(c[0], c[1], c[0] + Math.cos(an) * l, c[1] + Math.sin(an) * l, { em: k % 2 ? "#ffb040" : "#fff6c8", make: true, mat: M }, k === 4 ? 3 : 2); }
+      g.disc(c[0], c[1], 3.5 + P.fl * 4.5, { em: "#ffffff", make: true, mat: M });
+      for (let k = 0; k < 7; k++) { const an = a + (rnd(k * 3 + 2) - 0.5) * 1.7, l = len + 3 + rnd(k * 7) * 12 * (1.4 - P.fl); g.px(c[0] + Math.cos(an) * l, c[1] + Math.sin(an) * l, { em: "#ffe890", make: true, mat: M }); }
+    }
+  }
+  if (P.spin >= 0) {
+    const e = (a: number, k = 1) => [nH[2] + Math.cos(a) * 44 * k, nH[3] - 8 + Math.sin(a) * 12 * k];
+    for (let s = 1; s <= 14; s++) for (const side of [0, Math.PI]) { const a = P.spin + side - s * 0.065, al = hex(170 * (1 - s / 15)); for (const k of [1.03, 0.95, 0.87, 0.79, 0.7]) { const p = e(a, k); g.rect(p[0], p[1], 2, 1, { em: (k > 0.9 ? "#eafcff" : "#7ad8f0") + al, air: true }); } }
+  }
+  const nc = P.spin >= 0 ? [nH[2] + Math.cos(P.spin) * 49, nH[3] - 8 + Math.sin(P.spin) * 14] : [nH[2] + u[0] * (POLE - P.pg + 9), nH[3] + u[1] * (POLE - P.pg + 9)];
+  if (P.zap > 0) {
+    const flat = P.spin >= 0 ? 0.45 : 1, ring = (a: number) => [nc[0] + u[0] * Math.cos(a) * 9 * flat + q[0] * Math.sin(a) * 7, nc[1] + u[1] * Math.cos(a) * 9 * flat + q[1] * Math.sin(a) * 7];
+    for (let k = 0; k < 7; k++) {
+      const a = rnd(P.seed * 7 + k) * Math.PI * 2, p0 = ring(a), l = 3 + rnd(P.seed + k * 3) * 7 * P.zap, an = a + (rnd(k + P.seed * 2) - 0.5) * 2, dx = (u[0] * Math.cos(an) + q[0] * Math.sin(an)) * l, dy = (u[1] * Math.cos(an) + q[1] * Math.sin(an)) * l, mid = [p0[0] + dx * 0.5 + (rnd(k * 5 + P.seed) - 0.5) * 4, p0[1] + dy * 0.5 + (rnd(k * 9 + P.seed) - 0.5) * 4];
+      g.line(p0[0], p0[1], mid[0], mid[1], { em: "#eaffff", make: true, mat: M }); g.line(mid[0], mid[1], p0[0] + dx, p0[1] + dy, { em: "#5af0ff", make: true, mat: M });
+    }
+    for (let k = 0; k < 16; k++) if (rnd(k * 3 + P.seed) < 0.35 + P.zap * 0.4) { const a = ring((k / 16) * Math.PI * 2 + P.seed); g.px(a[0], a[1], { em: k % 2 ? "#ffffff" : "#8af4ff", make: true, mat: M }); }
+  }
+  if (P.hit > 0) {
+    const bx = nH[2] - u[0] * P.pg, by = nH[3] - u[1] * P.pg;
+    for (let k = 0; k < 10; k++) { const a = -Math.PI * (0.08 + 0.84 * (k / 9)), l0 = 4 + (1 - P.hit) * 10, l1 = l0 + 5 + P.hit * 9 * (k % 2 ? 0.6 : 1); g.line(bx + Math.cos(a) * l0 * 1.6, by - 1 + Math.sin(a) * l0 * 0.7, bx + Math.cos(a) * l1 * 1.6, by - 1 + Math.sin(a) * l1 * 0.7, { em: k % 2 ? "#5af0ff" : "#f0ffff", make: true, mat: M }); }
+  }
+  if (rage && (P.sr > 0 || P.sb > 0)) {
+    const sx = nS[0] - 3, sy = nS[1] - 13, col = P.sb > P.sr ? "#3a84ff" : "#ff3434";
+    g.disc(sx, sy, 4, { em: col }); g.disc(sx, sy, 4, { em: col, make: true, mat: M }); g.rect(sx - 2, sy - 2, 2, 2, { em: "#ffffff", make: true, mat: M });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + P.seed * 0.8, l = k % 2 ? 10 : 15; g.line(sx + Math.cos(a) * 7, sy + Math.sin(a) * 7, sx + Math.cos(a) * l, sy + Math.sin(a) * l, { em: col + "d0", air: true }); }
+  }
+  if (P.rush > 0) for (let k = 0; k < 9; k++) {
+    const y = -14 - k * 11 + Math.round(rnd(k + P.seed * 5) * 6), x0 = -40 + lean * 0.5 - rnd(k * 3 + P.seed) * 22 - (k > 5 ? 10 : 0), len = 12 + rnd(k * 7 + P.seed) * 26;
+    for (let i = 0; i < len; i++) g.px(x0 - i, y, { em: (k % 3 ? "#8ae4ff" : "#eafcff") + hex(150 * (1 - i / len)), air: true });
+  }
+  return g.render(rage ? "#ff4a3a" : "#5aa0ff", 0.3);
+}
+
 // ---- Registry --------------------------------------------------------------------------------------------------
 export const FIGURES: Record<string, Figure> = {
   ratking: RATKING,
@@ -353,7 +400,7 @@ export const FIGURES: Record<string, Figure> = {
   mothmother: MOTHMOTHER,
   landlord: LANDLORD,
   broodmother: BROODMOTHER,
-  dogcatcher: { base: BASE, anims: DOGCATCHER as Figure["anims"], paint: (p, rage) => paintDogcatcher(p as Pose, rage), scheme: "moves", rage: { cap: 1 } },
+  dogcatcher: { base: BASE, anims: DOGCATCHER as Figure["anims"], paint: (p, rage) => paintDogcatcher(p as Pose, rage), fx: (p, rage) => fxDogcatcher(p as Pose, rage), scheme: "moves", rage: { cap: 1 } },
 };
 
 export type BossRig = {

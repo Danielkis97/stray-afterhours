@@ -35,6 +35,8 @@ import { NPC_LOOKS } from "../gfx/walker_folk";
 // Named characters stand at their station and talk when you come close.
 type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number; /** since when somebody stands before them */ hi?: number; /** the line of this visit, since when, and which of their own comes next */ line?: string; lt: number; i: number };
 const NEAR = 70, GONE = 118;
+/** The light of a gate has the colour of its veil: sealed or open. */
+const gateGlow = (st: { id: string; soon?: unknown }) => (st.id === "arena" ? (st.soon ? "#ff6a3a" : "#ffc45a") : st.soon ? "#a07aff" : "#6aff9a");
 
 /** One part of the open world (game/spots, game/skate, game/life ...). The hub calls whatever a system offers, in this order. */
 export interface HubSystem {
@@ -387,7 +389,7 @@ export class Hub {
       if (s.id === "statue" || this.near === s) continue;
       // Stations run by a named NPC show that NPC's name tag instead.
       if (this.named.some((n) => n.npc.station === s.id)) continue;
-      const text = s.label.toUpperCase() + (s.soon ? " - SOON" : "");
+      const text = s.label.toUpperCase(); // a shut gate says so in its name
       const w = text.length * 4;
       const y = Y(s.y) - (s.id === "portal" ? 150 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "shelter" ? 78 : 46);
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
@@ -398,7 +400,7 @@ export class Hub {
     const lit = lights.reduce((m, l) => Math.max(m, 1 - Math.hypot(l.x - this.x, l.y - this.y) / (l.r + 40)), 0); this.own += (0.5 - Math.min(1, lit * 1.6) * 0.3 - this.own) * 0.06;
     lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: this.own, own: true });
     if (r.onScreen(boatX, boatY, 80)) lights.push({ x: boatX + 5, y: boatY - 10, r: 60, color: "#ff9a4a", a: 0.9 });
-    for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: st.id === "arena" ? (st.soon ? "#ff6a3a" : "#ffb84a") : "#a07aff", a: 1 });
+    for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: gateGlow(st), a: 1 });
     lights.push({ x: (HUB_X0 + 75.5) * TILE, y: (HUB_Y0 + 28.4) * TILE - 20, r: 84, color: "#8ae8ff", a: 0.9, own: true }); // the records screen shines by itself
     for (const s of this.systems) s.lights?.(r, (l) => lights.push(l));
     r.lighting(this.life.sky.ambient(clockAmbient()), lights);
@@ -416,12 +418,16 @@ export class Hub {
     // Sealed gates glow: shimmer over the veil, embers rising, cracks in the ground.
     c.globalCompositeOperation = "lighter";
     for (const st of this.stations) {
-      if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 60, 120)) continue;
-      const col = st.id === "arena" ? (st.soon ? "#ff6a3a" : "#ffc45a") : st.soon ? "#a07aff" : "#6aff9a", pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
+      if ((st.id !== "depths" && st.id !== "arena") || !r.onScreen(st.x, st.y - 80, 150)) continue;
+      const col = gateGlow(st), pulse = 0.6 + Math.sin(this.t * 2.5) * 0.25;
       c.globalAlpha = 0.5 * pulse; c.drawImage(r.glow(col, 48), X(st.x) - 64, Y(st.y - 48) - 64, 128, 128);
-      // A pillar of light from the keystone into the sky.
-      const top = Y(st.y - 112);
-      for (let k = 0; k < 6; k++) { c.globalAlpha = (0.12 + 0.05 * k) * pulse; c.fillStyle = k > 3 ? "#ffffff" : col; c.fillRect(X(st.x) - 6 + k, top - 220, 12 - k * 2, 220); }
+      // A short pillar of light over the keystone: bold at the stone, frayed out long before the bridges. Runes rise in it.
+      const top = Y(st.y - 112), mid = X(st.x);
+      for (let j = 0; j < 56; j++) {
+        const q = Math.min(3, Math.floor((j / 56) * 4 + (j & 1 ? 0.35 : 0))), hw = Math.round(6 - j / 14), a = [0.52, 0.36, 0.2, 0.09][q] * pulse;
+        c.globalAlpha = a; c.fillStyle = col; c.fillRect(mid - hw, top - j, hw * 2, 1); if (hw > 2) { c.globalAlpha = a * 0.7; c.fillStyle = "#ffffff"; c.fillRect(mid - hw + 2, top - j, hw * 2 - 4, 1); }
+      }
+      for (let i = 0; i < 4; i++) { const ph = (this.t * 0.2 + i * 0.25) % 1, x = mid + Math.round(Math.sin(i * 2.1 + this.t * 0.8) * 6), y = top - Math.round(ph * 58); c.globalAlpha = Math.min(1, (1 - ph) * 1.6) * 0.9; c.fillStyle = "#ffffff"; c.fillRect(x - 1, y - 2, 3, 1); c.fillRect(x, y - 2, 1, 5); c.fillRect(x + (i & 1 ? 1 : -1), y + 1, 1, 1); }
       // Runes orbiting the arch.
       for (let i = 0; i < 8; i++) {
         const a = this.t * 0.6 + (i / 8) * Math.PI * 2, rx = X(st.x + Math.cos(a) * 62), ry = Y(st.y - 70 + Math.sin(a) * 40);

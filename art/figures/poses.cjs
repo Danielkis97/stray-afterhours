@@ -3,7 +3,7 @@
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 (async () => {
   const b = await chromium.launch({ channel: "chrome", args: ["--mute-audio"] }), p = await b.newPage();
-  await p.goto("http://localhost:3140/night.html?all"); await p.waitForTimeout(1500);
+  await p.goto("http://127.0.0.1:3140/night.html?all"); await p.waitForTimeout(1500);
   const out = await p.evaluate(async () => {
     const { FIGURES } = await import("/src/night/gfx/bossrig.ts"), o = {};
     for (const k in FIGURES) {

@@ -176,5 +176,8 @@ function townSpots(L: Land) {
   sit("plaza", 69, 38.8, "Bench at the band stand", "Somebody carved a heart into it. Two paws in it."); sit("plaza", 50.6, 57.9, "Bench by the pond", "Behind the willow it is almost quiet."); sit("hall", 55, 14, "Bench", "All the legends look your way from here."); sit("canal", 43, 62.6, "Canal bench", "Boats, lights, and nobody wants anything from you.");
   L.spot("food", "plaza", X(54.2), Y(53), "Cocoa cart", "Take a cup", "Cocoa on the house.", { n: 1, up: 58 }); L.spot("food", "market", X(12), Y(45.8), "Roasted nuts", "Take a bag", "Hot, salty, and gone too fast.", { n: 3, up: 58 }); L.spot("food", "market", X(24.6), Y(40.2), "Noodle cart", "Take a bowl", "Slurping is a compliment here.", { n: 0, up: 58 });
   L.spot("read", "plaza", X(53.6), Y(31.3), "Notice board", "Read the notes", "What the town is talking about tonight.", { text: "board", up: 48 }); L.spot("campfire", "workshop", X(101.6), Y(45), "Fire barrel", "Warm your paws", "The night shift of the workshop takes its breaks here.", { up: 36 });
+  // Two more walls that nobody minds: behind Workshop Row, and on the quay between the two gates.
+  L.put("w_tagwall", X(92.8), Y(60.2), 1); L.put("w_spraycans", X(95.8), Y(60.6)); L.spot("tag", "workshop", X(92.8), Y(60.8), "The back wall", "Spray your mark", "The workshop paints things grey all day. It would like to look at something else.", { up: 56 });
+  L.put("w_tagwall", X(88.4), Y(78.6), 2); L.put("w_spraycans", X(91.4), Y(79)); L.spot("tag", "canal", X(88.4), Y(79.2), "The quay wall", "Spray your mark", "The water carries every colour past the two gates.", { up: 56 });
   void MAP_W; void MAP_H;
 }

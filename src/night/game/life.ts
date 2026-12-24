@@ -6,13 +6,14 @@
 import { hash2 } from "../core/rng";
 import { Soundscape, type Cry } from "../core/soundscape";
 import type { GpuLight } from "../gfx/gpu";
+import { critterOf, type CritterId } from "../data/critters";
 import { beastOf, drawBeast, fishSprite, FISH_R, holeSprite, printSprite, PUFF_N, PUFF_R, puffStrip, shadeSprite, wispSprite, type Print } from "../gfx/lifeart";
 import { propSprite } from "../gfx/props";
 import type { Renderer } from "../gfx/renderer";
 import { AIR, Skies } from "../gfx/skies";
 import { Collision } from "../world/collision";
 import { MAP_H, MAP_W, T, TILE, idx, type Building, type Prop } from "../world/map";
-import { TOWN } from "../world/places";
+import { TOWN, regionAt } from "../world/places";
 import type { Hub, HubSystem } from "./hub";
 
 type Add = (y: number, draw: () => void) => void;
@@ -124,7 +125,7 @@ export class Life implements HubSystem {
     const me = this.who[0]; this.who.length = 1; me.x = this.x; me.y = this.y; me.v = this.v;
     for (const o of hub.net?.others.values() ?? []) if (this.dist(o.x, o.y) < 460) this.who.push({ x: o.x, y: o.y, v: this.pace(`o${o.name}`, o.x, o.y, dt0), folk: false });
     for (const p of hub.folk?.people ?? []) if (p.mode === "walk" && this.dist(p.x, p.y) < 460) this.who.push({ x: p.x, y: p.y, v: 40, folk: true });
-    sky.step(dt, this.x, this.y); this.walk(dt, dx, dy, far); this.lamps(dt);
+    sky.step(dt, this.x, this.y); this.walk(dt, dx, dy, far); this.lamps(dt); this.meet(dt);
     for (const q of this.residents) {
       const near = q.me() < q.reach; if (near && !q.awake) { q.awake = true; q.wake(); } q.gone = near ? 0 : q.gone + dt; if (q.gone > 6) q.awake = false;
       if (q.awake) { q.t += dt; q.step(dt); }
@@ -175,9 +176,17 @@ export class Life implements HubSystem {
     this.sky.air(r, dt); this.ms += performance.now() - t0; this.cost += (this.ms - this.cost) * 0.05;
   }
 
+  // ---- getting to know each other (data/critters, the page in the passport)
+  /** Is somebody in the book already? And what happens when somebody new comes in. */
+  known: (id: CritterId) => boolean = () => true; met: (id: CritterId) => void = () => {};
+  private sight = new Set<CritterId>(); private calm = new Map<CritterId, number>();
+  /** It was drawn close to the player. Two calm seconds in its company are an introduction. */
+  sees(kind: string, x: number, y: number, reach = 130) { let id = kind === "deep" || kind === "koi" || kind === "ghost" || kind === "wisp" ? (kind as CritterId) : critterOf(kind); if (!id || this.dist(x, y) > reach) return; if (id === "cat" && regionAt(this.hub.map, x, y).id === "springs") id = "bather"; if (!this.known(id)) this.sight.add(id); }
+  private meet(dt: number) { for (const id of this.sight) { const t = (this.calm.get(id) ?? 0) + (this.v < 60 ? dt : 0); if (this.v > 135) this.calm.delete(id); else if (t < 2) this.calm.set(id, t); else { this.calm.delete(id); this.met(id); } } this.sight.clear(); }
+
   // ---- drawing helpers
   beast(r: Renderer, add: Add, kind: string, anim: string, frame: number, x: number, y: number, z: number, face: number, shade = 0, sort = y) {
-    if (!r.onScreen(x, y - z, 30)) return; const c = r.ctx, X = Math.round(x - r.ox), Y = Math.round(y - r.oy);
+    if (!r.onScreen(x, y - z, 30)) return; this.sees(kind, x, y - z); const c = r.ctx, X = Math.round(x - r.ox), Y = Math.round(y - r.oy);
     add(sort, () => { if (shade) { c.globalAlpha = z > 60 ? 0.25 : 0.5; const s = shadeSprite(shade); c.drawImage(s, X - (s.width >> 1), Y - (s.height >> 1)); c.globalAlpha = 1; } drawBeast(c, beastOf(kind), anim, Math.floor(frame), X, Y - Math.round(z), face); });
   }
   private rims = new Map<string, Int16Array>(); private tops = new Map<string, Pt[]>();
@@ -461,7 +470,7 @@ class Koi extends Resident {
     }
   }
   swim(c: CanvasRenderingContext2D, r: Renderer) {
-    for (const f of this.fish) if (r.onScreen(f.x, f.y, 14)) { const s = fishSprite(f.a, Math.floor(f.beat) % 4, f.look), X = Math.round(f.x - r.ox) - FISH_R, Y = Math.round(f.y - r.oy) - FISH_R; c.globalAlpha = 0.28; c.fillStyle = "#04081a"; c.fillRect(X + FISH_R - 4, Y + FISH_R + 5, 9, 3); c.globalAlpha = 1; c.drawImage(s, X, Y); }
+    for (const f of this.fish) if (r.onScreen(f.x, f.y, 14)) { this.L.sees("koi", f.x, f.y, 90); const s = fishSprite(f.a, Math.floor(f.beat) % 4, f.look), X = Math.round(f.x - r.ox) - FISH_R, Y = Math.round(f.y - r.oy) - FISH_R; c.globalAlpha = 0.28; c.fillStyle = "#04081a"; c.fillRect(X + FISH_R - 4, Y + FISH_R + 5, 9, 3); c.globalAlpha = 1; c.drawImage(s, X, Y); }
   }
 }
 
@@ -525,7 +534,7 @@ class Ghosts extends Resident {
       const dx = g.tx - g.x, dy = g.ty - g.y, q = Math.hypot(dx, dy); if (q > 2) { g.x += (dx / q) * 15 * dt; g.y += (dy / q) * 15 * dt; if (Math.abs(dx) > 2) g.face = dx > 0 ? 1 : -1; } else if (i === 1 && L.still > 7) g.face = L.x > g.x ? 1 : -1;
     });
   }
-  glow(r: Renderer) { const c = r.ctx; for (const g of this.all) if (g.a > 0.02 && r.onScreen(g.x, g.y, 30)) { const X = Math.round(g.x - r.ox), Y = Math.round(g.y - r.oy) - 4 + Math.round(Math.sin(this.t * 1.7 + g.hx) * 1.5); c.globalCompositeOperation = "lighter"; c.globalAlpha = g.a * 0.12; c.drawImage(r.glow("#8affd8", 22), X - 22, Y - 30); c.globalCompositeOperation = "source-over"; c.globalAlpha = g.a * 0.74; drawBeast(c, beastOf(g.kind), "float", Math.floor(this.t * 4), X, Y, g.face); } c.globalAlpha = 1; }
+  glow(r: Renderer) { const c = r.ctx; for (const g of this.all) if (g.a > 0.02 && r.onScreen(g.x, g.y, 30)) { if (g.a > 0.5) this.L.sees("ghost", g.x, g.y); const X = Math.round(g.x - r.ox), Y = Math.round(g.y - r.oy) - 4 + Math.round(Math.sin(this.t * 1.7 + g.hx) * 1.5); c.globalCompositeOperation = "lighter"; c.globalAlpha = g.a * 0.12; c.drawImage(r.glow("#8affd8", 22), X - 22, Y - 30); c.globalCompositeOperation = "source-over"; c.globalAlpha = g.a * 0.74; drawBeast(c, beastOf(g.kind), "float", Math.floor(this.t * 4), X, Y, g.face); } c.globalAlpha = 1; }
   lights(_r: Renderer, add: (l: GpuLight) => void) { for (const g of this.all) if (g.a > 0.05) add({ x: g.x, y: g.y - 8, r: 46, color: "#8affd8", a: g.a * 0.28, own: true }); }
 }
 
@@ -702,7 +711,7 @@ class Deep extends Resident {
   glow(r: Renderer) {
     if (this.k < 0) return; const c = r.ctx, L = this.L, S = L.sky, t = this.t, fade = Math.min(1, this.k * 7, (1 - this.k) * 7); c.globalCompositeOperation = "lighter"; const few = r.low ? 3 : 1;
     for (let i = 0; i < this.dots.length; i += few) { const [u, v, b, h] = this.dots[i], [x, y] = this.at(u, v), X = Math.round(x), Y = Math.round(y); if (X < r.ox - 3 || Y < r.oy - 3 || X > r.ox + r.w || Y > r.oy + r.h || S.shore(X, Y) < 1 || L.ground(X, Y) === T.Bridge) continue; const a = b * fade * (0.45 + 0.55 * Math.sin(t * 2.4 + h * 40)); if (a < 0.06) continue; c.globalAlpha = a; c.fillStyle = h < 0.12 ? "#f0fffc" : h < 0.62 ? "#4affe8" : "#5a9aff"; c.fillRect(X - Math.round(r.ox), Y - Math.round(r.oy), h < 0.4 ? 2 : 1, h > 0.85 ? 2 : 1); }
-    const [ex, ey] = this.at(26, 17); if (S.shore(ex, ey) > 0 && L.ground(ex, ey) !== T.Bridge) { c.globalAlpha = fade; c.fillStyle = "#fffbe0"; c.fillRect(Math.round(ex - r.ox), Math.round(ey - r.oy), 3, 2); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    const [mx, my] = this.at(95, 0); this.L.sees("deep", mx, my, 170); const [ex, ey] = this.at(26, 17); if (S.shore(ex, ey) > 0 && L.ground(ex, ey) !== T.Bridge) { c.globalAlpha = fade; c.fillStyle = "#fffbe0"; c.fillRect(Math.round(ex - r.ox), Math.round(ey - r.oy), 3, 2); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
   }
   lights(_r: Renderer, add: (l: GpuLight) => void) { if (this.k < 0) return; const f = Math.min(1, this.k * 7, (1 - this.k) * 7); for (const u of [30, 100, 170]) { const [x, y] = this.at(u, 0); add({ x, y, r: 74, color: "#3ae0ff", a: 0.7 * f, own: true }); } }
 }
@@ -743,6 +752,6 @@ class Wisps extends Resident {
       } else { const v = d < 100 ? 34 : 0; if (v) { w.x += ((w.x - L.x) / d) * v * dt; w.y += ((w.y - L.y) / d) * v * dt; } else { w.x += (w.to[0] - w.x) * dt * 0.05; w.y += (w.to[1] - w.y) * dt * 0.05; } }
     }
   }
-  glow(r: Renderer) { const c = r.ctx; for (const w of this.all) { if (w.a < 0.03) continue; const x = w.x + Math.sin(w.q * 0.9) * 9, y = w.y + Math.sin(w.q * 1.3) * 5; if (!r.onScreen(x, y, 40)) continue; const X = Math.round(x - r.ox), Y = Math.round(y - r.oy) - 14; c.globalCompositeOperation = "lighter"; c.globalAlpha = w.a * (0.42 + 0.1 * Math.sin(w.q * 5)); c.drawImage(r.glow(w.i ? "#7affc0" : "#d8ff8a", 30), X - 30, Y - 30); c.globalAlpha = w.a; c.drawImage(wispSprite(Math.floor(w.q * 8) % 8), X - 8, Y - 14); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+  glow(r: Renderer) { const c = r.ctx; for (const w of this.all) { if (w.a < 0.03) continue; const x = w.x + Math.sin(w.q * 0.9) * 9, y = w.y + Math.sin(w.q * 1.3) * 5; if (!r.onScreen(x, y, 40)) continue; if (w.a > 0.5) this.L.sees("wisp", x, y); const X = Math.round(x - r.ox), Y = Math.round(y - r.oy) - 14; c.globalCompositeOperation = "lighter"; c.globalAlpha = w.a * (0.42 + 0.1 * Math.sin(w.q * 5)); c.drawImage(r.glow(w.i ? "#7affc0" : "#d8ff8a", 30), X - 30, Y - 30); c.globalAlpha = w.a; c.drawImage(wispSprite(Math.floor(w.q * 8) % 8), X - 8, Y - 14); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
   lights(r: Renderer, add: (l: GpuLight) => void) { for (const w of this.all) if (w.a > 0.05 && r.onScreen(w.x, w.y, 80)) add({ x: w.x + Math.sin(w.q * 0.9) * 9, y: w.y - 8, r: 64, color: w.i ? "#7affc0" : "#c8ff7a", a: w.a * 0.85, own: true }); }
 }

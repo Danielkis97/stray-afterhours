@@ -1,5 +1,6 @@
 import type { Color, Pix } from "./pixel";
-import { figureNow, paintRider, paintWalker, WANIMS, WK_FOOT, WK_H, WK_HEAD, WK_TOP, WK_W, WR_FOOT, WR_H, WR_W, WR_X } from "./walker";
+import { KEEPSAKES } from "../data/critters";
+import { figureNow, HELD, paintRider, paintWalker, WANIMS, WK_FOOT, WK_H, WK_HEAD, WK_TOP, WK_W, WR_FOOT, WR_H, WR_W, WR_X } from "./walker";
 import { COLOURS, KINDS, LOOKS, OPTIONS, rollLook, SKINS } from "./walker_looks";
 
 // The look a player builds, and everything the rest of the game needs to know about it. How it is drawn lives in
@@ -41,7 +42,11 @@ export { COLOURS, SKINS };
 export const SLOT_ORDER: SlotKey[] = ["top", "pants", "shoes", "eyes", "brows", "mouth", "hair", "headwear", "face", "back", "held"];
 export const EXTRA_ORDER: ExtraSlot[] = ["neck", "hands", "build", "stance"];
 export const SLOT_LABEL: Record<AnySlot, string> = { eyes: "Eyes", brows: "Brows", mouth: "Mouth", hair: "Hair", headwear: "Headwear", face: "Face", top: "Top", pants: "Pants", shoes: "Shoes", back: "Back", held: "Held item", neck: "Neck", hands: "Hands", build: "Build", stance: "Stance" };
-export const layerOptions = (slot: AnySlot) => OPTIONS[slot];
+/** Things the people of a region lend to whoever filled its page in the passport (data/critters): offered behind the free ones. */
+let lentHeld: string[] = [];
+export const lendHeld = (ids: string[]) => { lentHeld = ids.filter((id) => HELD[id]?.folk); };
+export const layerOptions = (slot: AnySlot) => (slot === "held" && lentHeld.length ? [...OPTIONS.held, ...lentHeld.map((id) => ({ id, name: HELD[id].name }))] : OPTIONS[slot]);
+const mayHold = (id: unknown) => Object.values(KEEPSAKES).some((k) => k.held === id);
 
 export const paintAvatar = (a: Appearance, view: View, anim: AvAnim, f: number): Pix => paintWalker(a, view, anim, f);
 
@@ -83,7 +88,7 @@ export function sanitizeAppearance(v: unknown): Appearance {
   for (const k of Object.keys(PALETTES) as ColorKey[]) { const c = o.colors?.[k]; colors[k] = PALETTES[k].includes(c as Color) || (k === "hair" && PALETTES.fur.includes(c as Color)) || (k === "fur" && SKINS.includes(c as Color)) ? (c as Color) : d.colors[k]; }
   if (SKINS.includes(o.colors?.skin as Color)) colors.skin = o.colors!.skin as Color;
   const layers = {} as Appearance["layers"];
-  for (const k of SLOT_ORDER) { const l = o.layers?.[k]; layers[k] = OPTIONS[k].some((x) => x.id === l) ? (l as string) : d.layers[k]; }
+  for (const k of SLOT_ORDER) { const l = o.layers?.[k]; layers[k] = OPTIONS[k].some((x) => x.id === l) || (k === "held" && mayHold(l)) ? (l as string) : d.layers[k]; }
   for (const k of EXTRA_ORDER) { const l = o.layers?.[k]; if (OPTIONS[k].some((x) => x.id === l)) layers[k] = l as string; }
   return { archetype, colors, layers };
 }

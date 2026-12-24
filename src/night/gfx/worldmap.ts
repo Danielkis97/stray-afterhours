@@ -436,9 +436,9 @@ function ring(c: Ctx, x: number, y: number, r: number) { c.fillStyle = c.strokeS
 /** Shows the name and the line of a region once, large, and notes that one has been there. */
 export class RegionBanner implements HubSystem {
   private at: RegionId | null = null; private stay = 0; private t = 99; private show: RegionId | null = null; private last = new Map<RegionId, number>(); private clock = 0;
-  private small = false;
+  private small = false; private line = ""; // on a later visit one open thing of its page
   /** `words`: does anything one has to read (a sign, a bubble, a name) stand between these two lines of the picture? `wait`: somebody is talking. */
-  constructor(private hub: Hub, private seen: () => string[], private mark: (flag: string) => void, private sound: () => void, private words: (r: Renderer, y0: number, y1: number) => boolean = () => false, private wait: () => boolean = () => false) {}
+  constructor(private hub: Hub, private seen: () => string[], private mark: (flag: string) => void, private sound: () => void, private words: (r: Renderer, y0: number, y1: number) => boolean = () => false, private wait: () => boolean = () => false, private todo: (id: RegionId) => string | null = () => null) {}
   /** The region one stands in, for the line under the small map. */
   get region() { return REGIONS[this.at ?? "plaza"]; }
   step(dt: number) {
@@ -446,7 +446,7 @@ export class RegionBanner implements HubSystem {
     if (r !== this.at) { this.at = r; this.stay = 0; } this.stay += dt; if (this.stay < 0.7 || this.stay - dt >= 0.7) return;
     const wild = WILD.includes(r), fresh = wild && !this.seen().includes(`region:${r}`), before = this.last.get(r) ?? -999; if (fresh) this.mark(`region:${r}`);
     this.last.set(r, this.clock); if (this.clock < 2 && !wild) return; if (!fresh && this.clock - before < (wild ? 240 : 600)) return;
-    this.show = r; this.t = 0; this.small = false; if (fresh) this.sound();
+    this.show = r; this.t = 0; this.small = false; this.line = (!fresh && this.todo(r)) || REGIONS[r].line; if (fresh) this.sound();
   }
   labels(r: Renderer) {
     const L = 4.4; if (!this.show || this.t > L) return; if (this.t < 0.2 && this.wait()) { this.t = 0; return; }
@@ -456,7 +456,7 @@ export class RegionBanner implements HubSystem {
     // A line grows out of the middle, the name rises over it and the words come below.
     c.fillStyle = "#120e1c"; c.fillRect(cx - half - 1, ly - 1, half * 2 + 2, 3); c.fillStyle = g.color; c.fillRect(cx - half, ly, half * 2, 1); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = i === 3 ? "#120e1c" : g.color; const x = cx + s * (half + 3); if (i < 3) c.fillRect(x - i, ly - 2 + i, i * 2 + 1, 5 - i * 2); }
     c.save(); c.beginPath(); c.rect(0, y - 26, r.w, ly - y + 24); c.clip(); const dy = Math.round((1 - e) * t.height + (1 - out) * t.height); c.drawImage(t, cx - (t.width >> 1), y + dy); const em = emblem(this.show); c.drawImage(em, cx - 11, y - 23 + dy); c.restore();
-    const s = innerWidth / r.w < 1.5 ? 2 : 1, words = g.line.toUpperCase(), n = Math.floor(Math.max(0, this.t - 0.45) * 52), max = Math.floor((r.w - 24) / (4 * s)), ls: string[] = []; let cur = ""; for (const w of words.split(" ")) { if ((cur + " " + w).trim().length > max) { ls.push(cur); cur = w; } else cur = (cur + " " + w).trim(); } ls.push(cur); let left = n; c.globalAlpha = out;
+    const s = innerWidth / r.w < 1.5 ? 2 : 1, words = this.line.toUpperCase(), n = Math.floor(Math.max(0, this.t - 0.45) * 52), max = Math.floor((r.w - 24) / (4 * s)), ls: string[] = []; let cur = ""; for (const w of words.split(" ")) { if ((cur + " " + w).trim().length > max) { ls.push(cur); cur = w; } else cur = (cur + " " + w).trim(); } ls.push(cur); let left = n; c.globalAlpha = out;
     ls.forEach((l, i) => { const q = l.slice(0, Math.max(0, left)), x = cx - l.length * 2 * s, yy = ly + 8 + i * 8 * s; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctxText(c, q, x + a * s, yy + b * s, "#120e1c", s); ctxText(c, q, x, yy, "#fff3d6", s); left -= l.length; }); c.globalAlpha = 1;
   }
   /** Only the name, small and high up, while there is something to read further down. */

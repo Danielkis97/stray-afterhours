@@ -8,12 +8,13 @@ import type { Hub, HubSystem } from "./hub";
 import type { Renderer } from "../gfx/renderer";
 import type { GpuLight } from "../gfx/gpu";
 import type { Cue } from "../core/audio";
+import { Acts, type Leg, type P } from "./acts";
 import { T, TILE, idx, type Prop, type PropKind } from "../world/map";
 import { REGIONS, emptyWorld, regionAt, type RegionId, type Spot, type WorldSave } from "../world/places";
 import { BOAT_LINES, BOAT_NAME, EPITAPHS, FOODS, LAST_LETTER, LETTERS, NINTH_PLOT, NOTICES, PAW_NOTES, PICTURES, PIM, SKY_H, SKY_W, STORIES, TOYS, boardNotes, type Epitaph, type Food, type Story } from "../data/placetexts";
 import { ACT_TIME, crownOf, topOf, backPose, bigPetal, farBoat, floatSprite, BOAT_H, BOAT_W, BOAT_X, BOAT_Y, GOLD, INK, MOON_R, PAINTS, PIM_LOOK, bigBell, birdSprite, bloomSprite, boatArt, carryFrame, cloudSprite, dropSprite, emberPicture, fireFrame, foodSprite, ghostScene, halo, koiSprite, lensFrame, markSprite, moonSprite, petalSprite, plateSprite, printSprite, riser, saying, sitPose, skyCanvas, snowBall, snowStray, soakPose, stamperSprite, tickSprite, type Device } from "../gfx/spotart";
 import { textWidth } from "../gfx/font";
-import { AV_FOOT, AV_W } from "../gfx/avatar";
+import { AV_FOOT, AV_W, type View } from "../gfx/avatar";
 import { figureAt } from "../gfx/walker";
 import { propSprite } from "../gfx/props";
 import { puff } from "../gfx/vfx";
@@ -38,30 +39,35 @@ const blank = emptyWorld();
 const NOBODY: Host = { world: () => blank, changed() {}, play() {}, device: () => "key", key: () => "E", who: () => "", read() {}, passport() {}, boards() {} };
 
 type Bit = { x: number; y: number; vx: number; vy: number; g: number; t: number; life: number; col: string; size: number; img?: HTMLCanvasElement; add?: boolean };
-type Rest = { kind: "sit" | "soak" | "fire"; back?: boolean; s: Spot; t: number; from: { x: number; y: number }; seat: number; flip: boolean; pal: number };
+type Rest = { kind: "sit" | "soak" | "fire"; back?: boolean; s: Spot; t: number; /** where one stands up again */ from: { x: number; y: number }; seat: number; flip: boolean; pal: number };
 const TAU = Math.PI * 2, STATION_UP: Record<string, number> = { portal: 156, depths: 142, arena: 142, statue: 60, shelter: 84 };
 const PEEK: Partial<Record<RegionId, [number, number]>> = { hall: [0, -76], graves: [-16, -84], woods: [-84, -44], meadow: [30, -46], beach: [0, 56], springs: [-56, 44], plaza: [0, -34], canal: [0, 50] };
 const NOTE = ["#ff8ac0", "#ffb05a", "#ffe27a", "#8cf08a", "#6ae0ff", "#8ea0ff", "#d08aff"], BREW = ["#7cff9a", "#ff7ad0", "#6ad8ff", "#ffb84a", "#c08aff", "#ff6a5a"];
 const FOOD_OF: Food[] = ["noodles", "cocoa", "blue", "nuts"];
 const smooth = (k: number) => { const q = Math.max(0, Math.min(1, k)); return q * q * (3 - 2 * q); };
 
+/** Every free wall keeps its own mark; the first one, in the Heights, has the name it always had. */
+const wallOf = (s: Spot) => (s.region === "heights" ? "wall" : `wall:${s.region}`);
 export class Spots implements HubSystem {
   host: Host = NOBODY;
   /** What the Stray is doing: sitting, bathing, listening to a fire. */
   rest: Rest | null = null;
+  /** What the figure does with its own body: walking up to something, sitting down, reaching out (game/acts). */
+  readonly acts: Acts;
   private t = 0;
   private own = new Map<string, Prop>(); // the prop that belongs to a spot
   private shine = new Map<string, { a: number; b: number }>(); // how awake each marker is
   private bits: Bit[] = [];
   private pops: { x: number; y: number; text: string; col: string; t: number }[] = [];
   private later: { t: number; f: () => void }[] = [];
-  private eye = { x: 0, y: 0, tx: 0, ty: 0, hold: 0 };
+  private eye = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, hold: 0 };
   private pressed = 0; // the key is down for a moment
   private scene: { e: Epitaph; x: number; y: number; t: number } | null = null;
   private card = ""; private cardAt = { x: 0, y: 0, r: 0 };
   private hold: { food: Food; t: number } | null = null;
 
   constructor(private hub: Hub) {
+    this.acts = new Acts(hub);
     const props = hub.map.props, near = (s: Spot, kinds: PropKind[], d = 24) => props.filter((p) => kinds.includes(p.kind) && Math.hypot(p.x - s.x, p.y - s.y) < d).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
     const KIND: Partial<Record<Spot["kind"], PropKind[]>> = { stamp: ["w_stamp"], lantern: ["w_stonelantern"], shroom: ["w_bigshroom", "w_shroom"], bell: ["w_belltower"], bottle: ["w_bottle"], campfire: ["w_campfire", "w_brazier", "w_heater"], tag: ["w_tagwall"], beacon: ["w_lighthouse"], cauldron: ["w_cauldron"], telescope: ["w_telescope"], read: ["w_tomb"] };
     for (const s of hub.spots) { const k = KIND[s.kind], p = k && near(s, k, s.kind === "beacon" ? 60 : 24); if (p) this.own.set(s.id, p); const e = s.kind === "read" ? this.epitaph(s) : null; if (e && p) p.variant = e.stone; }
@@ -103,7 +109,7 @@ export class Spots implements HubSystem {
       case "beacon": if (this.beam.on) { u.done = true; u.use = "Turn it off"; u.hint = this.boatStage >= 3 ? "Somebody found the way home by it." : "Somebody far out can see it now."; } u.reach = 34; break;
       case "bottle": { if (this.gone.has(s.id)) return null; const n = this.count("letter:"); if (n > LAST_LETTER || (n === LAST_LETTER && (w.tags.boat ?? 0) < 2)) return null; break; }
       case "snowman": { const n = w.tags.snow ?? 0; u.use = this.roll ? "It is rolling" : ["Roll the first ball", "Roll a second one", "Give it a head", "Say good evening"][n]; u.done = n >= 3; u.up = n >= 3 ? 58 : 34; break; }
-      case "tag": if (w.tags.wall) { u.use = "Paint over it"; u.done = true; } u.reach = 40; break;
+      case "tag": if (w.tags[wallOf(s)]) { u.use = "Paint over it"; u.done = true; } u.reach = 40; break;
       case "campfire": u.reach = 34; break;
       case "food": u.reach = 32; break;
       case "bell": u.reach = 34; break;
@@ -130,16 +136,21 @@ export class Spots implements HubSystem {
   }
   /** The key was pressed at it: the cap goes down, and the first time counts as seen. */
   press(u: Usable) { this.pressed = 0.14; u.act(); }
+  /** The figure turns to a thing and does something with its hands; `f` happens when they get there. */
+  private gesture(act: Leg["act"], s: { x: number; y: number }, t: number, f: () => void, at = 0.34, more: Partial<Leg> = {}) {
+    const h = this.hub, dx = s.x - h.x, dy = s.y - h.y, side = Math.abs(dx) > Math.abs(dy) * 0.8; if (h.skate.on) { f(); return; }
+    this.acts.play([{ t, act, view: side ? "side" : dy < 0 ? "back" : "front", flip: side && dx < 0, at: [at, f], ...more }]);
+  }
   private use(s: Spot) {
     const w = this.w, h = this.hub, H = this.host;
     if (s.kind !== "read" && s.kind !== "bottle") this.close();
     switch (s.kind) {
       case "stamp": {
         if (w.stamps.includes(s.region)) { H.passport(s.region, false); break; }
-        if (this.slam) break; this.slam = { s, t: 0 }; H.play("boing"); break;
+        if (this.slam) break; this.slam = { s, t: 0 }; this.gesture("reach", s, 0.95, () => {}, 0.6); H.play("boing"); break;
       }
       case "toy": {
-        const n = s.n ?? 0, toy = TOYS[n]; if (w.toys.includes(String(n))) break; w.toys.push(String(n)); H.changed(); H.play("found");
+        const n = s.n ?? 0, toy = TOYS[n]; if (w.toys.includes(String(n))) break; this.gesture("pick", s, 1, () => {}, 0.3, { view: "front", flip: false }); w.toys.push(String(n)); H.changed(); H.play("found");
         this.hop = { n, x: s.x, y: s.y, t: 0 }; this.burst(s.x, s.y - 6, 14, ["#fff6c8", GOLD, "#ff9ac4"], 70); this.pop(h.x, h.y - this.crown - 3, `${w.toys.length} / 16`);
         this.show({ kind: "toy", title: toy.name, lines: [{ text: toy.line }], foot: w.toys.length === 16 ? "That was the last one. Go and look at the garden of the Shelter." : "It lies in the garden of the Shelter now.", pic: propSprite({ kind: "w_toy", variant: n, x: 0, y: 0, r: 0 } as Prop).img }, s.x, s.y, 70); break;
       }
@@ -148,16 +159,17 @@ export class Spots implements HubSystem {
       case "campfire": this.sitDown(s, "fire"); break;
       case "read": this.readIt(s); break;
       case "bottle": {
-        const n = this.count("letter:"); this.gone.add(s.id); H.play("cork"); this.burst(s.x, s.y - 4, 8, ["#d8fff0", "#7ae0c0"], 40); this.note(`letter:${n}`);
+        const n = this.count("letter:"); this.gone.add(s.id); this.gesture("pick", s, 0.9, () => {}, 0.3, { view: "front", flip: false }); H.play("cork"); this.burst(s.x, s.y - 4, 8, ["#d8fff0", "#7ae0c0"], 40); this.note(`letter:${n}`);
         this.show({ kind: "paper", title: n === LAST_LETTER ? "A letter with salt on it" : "A letter in a bottle", lines: [{ text: LETTERS[n] }], foot: n < LAST_LETTER - 1 ? "The sea will bring the answer." : undefined }, s.x, s.y, 80); break;
       }
-      case "lantern": this.light(s); break;
-      case "bell": this.toll(s); break;
-      case "beacon": this.switch(s); break;
-      case "telescope": this.intoSky(s); break;
-      case "food": this.serve(s); break;
-      case "cauldron": this.stir(s); break;
-      case "tag": if (!this.spray) { const way = w.tags.wall ? ((w.tags.wall - 1) % 10 + 1) % PAINTS : Math.floor(Math.random() * PAINTS), sp = Math.max(0, SPECIES_IDS.indexOf(h.selected as (typeof SPECIES_IDS)[number])); this.spray = { s, t: 0, next: sp * 10 + way + 1 }; h.view = "back"; H.play("rattle"); } break;
+      case "lantern": this.gesture("reach", s, 0.5, () => this.light(s)); break;
+      case "bell": this.gesture("pull", s, 1, () => this.toll(s), 0.3, { view: "side", flip: s.x < h.x }); break;
+      case "beacon": this.gesture("reach", s, 0.5, () => this.switch(s)); break;
+      case "telescope": this.acts.to([[s.x, s.y + 3]], () => this.gesture("peer", { x: s.x, y: s.y - 20 }, 0.42, () => this.intoSky(s), 0.9)); break;
+      case "food": this.gesture("reach", s, 0.55, () => this.serve(s), 0.5); break;
+      case "cauldron": this.stir(s); this.gesture("stir", s, 1.4, () => {}, 0.9, { loop: 9 }); break;
+      case "tag": if (!this.spray) { const old = w.tags[wallOf(s)], way = old ? ((old - 1) % 10 + 1) % PAINTS : Math.floor(Math.random() * PAINTS), sp = Math.max(0, SPECIES_IDS.indexOf(h.selected as (typeof SPECIES_IDS)[number])); const go = () => { this.spray = { s, t: 0, next: sp * 10 + way + 1 }; h.view = "back"; H.play("rattle"); }; if (h.skate.on) { go(); break; }
+        const y = Math.max(s.y + 7, Math.min(s.y + 16, h.y)); this.acts.to([[s.x - 18, y]], () => { const a = h.x, b = h.y; go(); this.acts.play([{ t: 0.5, act: "reach", view: "back", flip: false }, { t: 1.9, act: "spray", loop: 9, view: "back", flip: false, go: (k) => [a + (s.x + 18 - a) * k, b + (y - b) * k] }]); }); } break;
       case "snowman": this.snow(s); break;
       case "boards": H.boards(); break;
       default: break;
@@ -188,20 +200,46 @@ export class Spots implements HubSystem {
   // ---- sitting, bathing
   private sitDown(s: Spot, kind: Rest["kind"]) {
     const h = this.hub, H = this.host, from = { x: h.x, y: h.y }, p = PEEK[s.region] ?? [0, -30]; h.travel = null; h.skate.stow(true);
-    let seat = s.n ?? 9, back = false, flip = (s.face ?? (p[0] < 0 ? -1 : 1)) < 0;
-    if (kind === "soak") { const q = this.pool(s.x, s.y, 7, 1) ?? this.pool(s.x, s.y, 7, 0); if (!q) return; h.x = q.x; h.y = q.y; this.ring(q.x, q.y, 26, "#d8f8ff"); this.ring(q.x, q.y, 14, "#ffffff"); this.burst(q.x, q.y, 14, ["#ffffff", "#bfeaff"], 60); H.play("splash"); this.look(0, 20); flip = false; }
-    else if (kind === "fire") { const f = this.own.get(s.id), log = this.hub.map.props.find((q) => q.kind === "w_logseat" && f && Math.abs(q.x - f.x) < 12 && q.y > f.y && q.y - f.y < 48); if (log) { h.x = log.x - 1; h.y = log.y + 1; seat = 4; back = true; } else { h.x = (f?.x ?? s.x) - 30; h.y = (f?.y ?? s.y) + 5; seat = 0; } flip = false; H.play("sit"); this.look(0, -36); }
+    let seat = s.n ?? 9, back = false, flip = (s.face ?? (p[0] < 0 ? -1 : 1)) < 0, x = h.x, y = h.y;
+    if (kind === "soak") return this.bathe(s);
+    if (kind === "fire") { const f = this.own.get(s.id), log = this.hub.map.props.find((q) => q.kind === "w_logseat" && f && Math.abs(q.x - f.x) < 12 && q.y > f.y && q.y - f.y < 48); if (log) { x = log.x - 1; y = log.y + 1; seat = 4; back = true; } else { x = (f?.x ?? s.x) - 30; y = (f?.y ?? s.y) + 5; seat = 0; } flip = false; }
     else {
       // Somebody sits here already? There is room beside them; and if not, there is always the ground.
       const taken = (x: number) => h.folk.people.some((o) => Math.abs(o.x - x) < 9 && Math.abs(o.y - s.y) < 12) || [...(h.net?.others.values() ?? [])].some((o) => Math.abs(o.x - x) < 9 && Math.abs(o.y - s.y) < 8), dx = [0, 11, -11, 24, -24].find((d) => !taken(s.x + d)) ?? 0; if (Math.abs(dx) > 20) seat = 0;
-      h.x = s.x + dx; h.y = s.y + 1; H.play("sit"); this.look(p[0], p[1]); if (s.region === "springs") this.koi = { ...(this.pool(s.x, s.y, 9, 1) ?? s), t: 0 }; }
-    this.rest = { kind, back, s, t: 0, from, seat, flip, pal: Math.floor(Math.random() * 99) }; h.view = back ? "back" : "side"; h.flip = flip; h.moving = false;
-    if (kind === "fire") this.startTale(s);
+      x = s.x + dx; y = s.y + 1; }
+    // In front of it one turns round and lets oneself down; behind it one goes round it first.
+    const out = this.beside(x, y, seat ? 8 : 0, from), pts: P[] = [[out.x, out.y]]; if (h.y < y - 4 && seat) { const side = h.x < x ? -1 : 1; pts.unshift([x + side * 30, h.y], [x + side * 30, y + 9]); }
+    this.acts.to(pts, () => {
+      const a = h.x, b = h.y, view: View = back ? "back" : "side"; this.look(kind === "fire" ? 0 : p[0], kind === "fire" ? -36 : p[1]);
+      this.acts.play([{ t: 0.5, act: "lower", seat: seat && !back ? seat : 0, view, flip, go: (k) => { const q = smooth(k * 1.5); return [a + (x - a) * q, b + (y - b) * q]; }, at: [0.72, () => { H.play("sit"); for (let i = 0; i < 5; i++) this.bit({ x: x + (Math.random() - 0.5) * 14, y: y - 1, vx: (Math.random() - 0.5) * 34, vy: -8, g: 30, life: 0.35, col: "#b8a890" }); }] }], () => {
+        this.rest = { kind, back, s, t: 0, from: out, seat, flip, pal: Math.floor(Math.random() * 99) }; h.view = view; h.flip = flip; h.moving = false; if (s.region === "springs" && kind === "sit") this.koi = { ...(this.pool(s.x, s.y, 9, 1) ?? s), t: 0 }; if (kind === "fire") this.startTale(s);
+      }, true);
+    });
+  }
+  /** The nearest free place to stand in front of a seat: where one turns round before sitting down, and where one gets up. */
+  private beside(x: number, y: number, deep: number, from: { x: number; y: number }) {
+    const free = (u: number, v: number) => !this.hub.life.col.circleBlocked(u, v, 6);
+    for (const [u, v] of [[0, deep], [0, deep + 4], [-9, deep], [9, deep], [0, deep + 9], [-20, deep], [20, deep], [-14, deep + 9], [14, deep + 9], [-26, 0], [26, 0]]) if (free(x + u, y + v)) return { x: x + u, y: y + v };
+    return from;
+  }
+  /** To the edge of the warm water, and in with a jump. */
+  private bathe(s: Spot) {
+    const h = this.hub, H = this.host, q = this.pool(s.x, s.y, 7, 1) ?? this.pool(s.x, s.y, 7, 0); if (!q) return; const d = Math.max(1, Math.hypot(h.x - q.x, h.y - q.y)); let e = { x: h.x, y: h.y };
+    for (let i = 0; i < d; i += 2) { const x = q.x + ((h.x - q.x) * i) / d, y = q.y + ((h.y - q.y) * i) / d; if (!this.water(x, y + 2) && !this.water(x, y - 5) && !h.life.col.circleBlocked(x, y, 6)) { e = { x, y }; break; } }
+    this.acts.to([[e.x, e.y]], () => {
+      const a = h.x, b = h.y, flip = q.x < a, up = Math.abs(q.y - b) > Math.abs(q.x - a) * 1.6; this.look(0, 20); H.play("boing");
+      this.acts.play([{ t: 0.62, act: "leap", view: up ? (q.y < b ? "back" : "front") : "side", flip: !up && flip, go: (k) => { const u = Math.max(0, (k - 0.16) / 0.84); return [a + (q.x - a) * u, b + (q.y - b) * u, 26 * Math.sin(Math.PI * u)]; } }], () => {
+        this.rest = { kind: "soak", s, t: 0, from: e, seat: 0, flip: false, pal: Math.floor(Math.random() * 99) }; h.view = "side"; h.flip = false; h.moving = false; this.ring(q.x, q.y, 26, "#d8f8ff"); this.ring(q.x, q.y, 14, "#ffffff"); this.burst(q.x, q.y, 22, ["#ffffff", "#bfeaff"], 80); H.play("splash");
+      }, true);
+    });
   }
   getUp() {
-    const r = this.rest; if (!r) return; const h = this.hub; this.rest = null; this.tale = null; this.close(); this.look(0, 0);
-    if (r.kind === "soak") { this.ring(h.x, h.y, 18, "#ffffff"); this.burst(h.x, h.y, 10, ["#ffffff", "#bfeaff"], 50); this.host.play("splash"); }
-    h.x = r.from.x; h.y = r.from.y;
+    const r = this.rest; if (!r) return; const h = this.hub, a = h.x, b = h.y, { x, y } = r.from; this.rest = null; this.tale = null; this.close(); this.look(0, 0);
+    if (r.kind === "soak") {
+      this.ring(h.x, h.y, 18, "#ffffff"); this.burst(h.x, h.y, 16, ["#ffffff", "#bfeaff"], 60); this.host.play("splash"); const up = Math.abs(y - b) > Math.abs(x - a) * 1.6;
+      this.acts.play([{ t: 0.46, act: "leap", span: [0.2, 1], view: up ? (y < b ? "back" : "front") : "side", flip: !up && x < a, go: (k) => [a + (x - a) * k, b + (y - b) * k, 20 * Math.sin(Math.PI * k)], at: [0.95, () => this.burst(x, y - 3, 8, ["#dff6ff", "#9ad8f0"], 34)] }], undefined, true); return;
+    }
+    this.acts.play([{ t: 0.3, act: "lower", span: [0.82, 0], seat: r.seat && !r.back ? r.seat : 0, view: r.back ? "back" : "side", flip: r.flip, go: (k) => { const q = smooth(k); return [a + (x - a) * q, b + (y - b) * q]; } }], undefined, true);
   }
   /** The app dims its buttons while somebody just sits there. */
   get calm() { return !!this.lens || (!!this.rest && this.rest.t > 3.5); }
@@ -300,7 +338,7 @@ export class Spots implements HubSystem {
 
   // ---- the telescope
   private lens: { x: number; y: number; t: number; s: Spot; found: string; ft: number; moon: number; stars: { x: number; y: number; t: number }[]; next: number } | null = null;
-  private intoSky(s: Spot) { const h = this.hub; h.x = s.x; h.y = s.y + 3; h.view = "back"; h.moving = false; h.travel = null; h.skate.stow(true); this.lens = { x: 470, y: 210, t: 0, s, found: "", ft: 0, moon: 0, stars: [], next: 2.4 }; this.host.play("lens"); }
+  private intoSky(s: Spot) { const h = this.hub; h.view = "back"; h.moving = false; h.travel = null; h.skate.stow(true); this.lens = { x: 470, y: 210, t: 0, s, found: "", ft: 0, moon: 0, stars: [], next: 2.4 }; this.host.play("lens"); }
   private leaveSky() { this.lens = null; this.host.play("lens"); }
   private stepSky(dt: number) {
     const l = this.lens; if (!l) return; l.t += dt; l.ft += dt; let best = "", bd = 40;
@@ -317,7 +355,10 @@ export class Spots implements HubSystem {
   private brew = { i: -1, t: 0, x: 0, y: 0, turn: 0 }; private prints: { x: number; y: number; t: number; a: number; col: string; side: number }[] = [];
   private stir(s: Spot) { let i = this.brew.i; while (i === this.brew.i) i = Math.floor(Math.random() * BREW.length); this.brew = { i, t: 120, x: this.hub.x, y: this.hub.y, turn: 1.4 }; this.host.play("brew"); this.burst(s.x, s.y - 26, 26, [BREW[i], "#ffffff", BREW[i]], 70, 60); this.after(0.9, () => this.pop(this.hub.x, this.hub.y - 48, "Now walk", BREW[i])); }
   private roll: { s: Spot; t: number } | null = null; private track: { x: number; y: number }[] = []; private nod = 0;
-  private snow(s: Spot) { const n = this.w.tags.snow ?? 0; if (this.roll) return; if (n >= 3) { this.nod = 1.2; this.host.play("snow"); this.burst(s.x, s.y - 40, 10, ["#ffffff", "#cfe0ff"], 40); return; } this.track = []; this.roll = { s, t: 0 }; this.host.play("snow"); }
+  private snow(s: Spot) { const n = this.w.tags.snow ?? 0; if (this.roll) return; if (n >= 3) { this.nod = 1.2; this.host.play("snow"); this.burst(s.x, s.y - 40, 10, ["#ffffff", "#cfe0ff"], 40); return; } const go = () => { this.track = []; this.roll = { s, t: 0 }; this.host.play("snow"); }, h = this.hub; if (h.skate.on) { go(); return; }
+    // Behind the ball the whole way round, both hands on it.
+    const at = (k: number): [number, number] => { const t = k * 2.2, p = this.rollAt(t), q = this.rollAt(t + 0.06), d = Math.max(0.01, Math.hypot(q.x - p.x, q.y - p.y)); return [s.x + p.x - ((q.x - p.x) / d) * (p.r + 8), s.y + p.y - ((q.y - p.y) / d) * (p.r + 4) + 1]; };
+    this.acts.to([at(0)], () => { go(); const x0 = h.x, y0 = h.y, leg = (a: number, b: number): Leg => { const p = at(a), q = at(b), side = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) * 0.8; return { t: 2.2 * (b - a), act: "push", loop: 13, view: side ? "side" : q[1] < p[1] ? "back" : "front", flip: side && q[0] < p[0], go: (k) => { const [x, y] = at(a + (b - a) * k), m = Math.min(1, (a + (b - a) * k) * 6); return [x0 + (x - x0) * m, y0 + (y - y0) * m]; } }; }; this.acts.play(Array.from({ length: 11 }, (_, i) => leg((i * 0.86) / 11, ((i + 1) * 0.86) / 11)), undefined, true); }); }
   private rollAt(t: number) { const k = smooth(t / 2.1), a = -0.6 + k * 5.4, R = 54 * (1 - k * k); return { x: Math.cos(a) * R, y: Math.sin(a) * R * 0.55 + 2, r: Math.round(3 + k * (this.w.tags.snow ? 5 : 8)) }; }
   private spray: { s: Spot; t: number; next: number } | null = null;
   private slam: { s: Spot; t: number } | null = null; private hop: { n: number; x: number; y: number; t: number } | null = null; private gone = new Set<string>(); private koi: { x: number; y: number; t: number } | null = null;
@@ -342,9 +383,9 @@ export class Spots implements HubSystem {
     if (w !== this.last) { this.last = w; this.dress(); } this.garden();
     for (const q of this.later) q.t -= dt; const due = this.later.filter((q) => q.t <= 0); if (due.length) { this.later = this.later.filter((q) => q.t > 0); for (const q of due) q.f(); }
     // Where the camera looks: slowly there, a little quicker back.
-    const e = this.eye; if (e.hold > 0 && (e.hold -= dt) <= 0) { e.tx = e.ty = 0; } const f = 1 - Math.exp(-dt * (e.tx || e.ty ? 1.9 : 3.4)); e.x += (e.tx - e.x) * f; e.y += (e.ty - e.y) * f; if (!e.tx && !e.ty && Math.hypot(e.x, e.y) < 0.5) e.x = e.y = 0;
+    const e = this.eye; if (e.hold > 0 && (e.hold -= dt) <= 0) { e.tx = e.ty = 0; } const f = e.tx || e.ty ? 2.6 : 3.6, q = Math.min(dt, 1 / 30); e.vx += (f * f * (e.tx - e.x) - 2 * f * e.vx) * q; e.vy += (f * f * (e.ty - e.y) - 2 * f * e.vy) * q; e.x += e.vx * q; e.y += e.vy * q; if (!e.tx && !e.ty && Math.hypot(e.x, e.y) < 0.5 && Math.hypot(e.vx, e.vy) < 4) e.x = e.y = e.vx = e.vy = 0; // starts softly and comes to rest softly
     if (this.card && Math.hypot(h.x - this.cardAt.x, h.y - this.cardAt.y) > this.cardAt.r) this.close();
-    if (this.rest) { this.rest.t += dt; if (h.travel) this.getUp(); }
+    this.acts.step(dt); if (this.rest) { this.rest.t += dt; if (h.travel) this.getUp(); }
     if (this.koi) { this.koi.t += this.rest ? dt : -dt * 2; if (this.koi.t < 0) this.koi = null; else this.koi.t = Math.min(6, this.koi.t); }
     if (this.tale) { this.tale.t += dt; if (this.tale.t > 9.5) this.nextBeat(); }
     if (this.hold && (this.hold.t -= dt) <= 0) this.hold = null;
@@ -361,7 +402,7 @@ export class Spots implements HubSystem {
     // Rolling, spraying, stirring, and the tracks of a stirred Stray.
     if (this.roll) { const r = this.roll, p = this.rollAt(r.t); r.t += dt; if (Math.hypot((this.track.at(-1)?.x ?? 999) - p.x, (this.track.at(-1)?.y ?? 0) - p.y) > 3) this.track.push({ x: p.x, y: p.y }); if (Math.random() < dt * 24) this.bit({ x: r.s.x + p.x, y: r.s.y + p.y, vx: (Math.random() - 0.5) * 30, vy: -20, g: 90, life: 0.5, col: "#ffffff" }); if (r.t > 2.3) { this.roll = null; w.tags.snow = Math.min(3, (w.tags.snow ?? 0) + 1); this.host.changed(); this.host.play("thump"); this.burst(r.s.x, r.s.y - 8 * w.tags.snow, 18, ["#ffffff", "#cfe0ff"], 60); if (w.tags.snow === 3) this.after(0.5, () => { this.pop(r.s.x, r.s.y - 66, "It has your ears", "#e8f2ff"); this.host.play("star"); }); } }
     if (this.nod > 0) this.nod -= dt;
-    if (this.spray) { const s = this.spray, t0 = s.t; s.t += dt; if (Math.floor(s.t / 0.42) > Math.floor(t0 / 0.42) && s.t > 0.4 && s.t < 2.4) this.host.play("spray"); if (s.t > 0.6 && t0 <= 0.6) { w.tags.wall = s.next; this.host.changed(); } if (s.t > 2.8) this.spray = null; }
+    if (this.spray) { const s = this.spray, t0 = s.t; s.t += dt; if (Math.floor(s.t / 0.42) > Math.floor(t0 / 0.42) && s.t > 0.4 && s.t < 2.4) this.host.play("spray"); if (s.t > 0.6 && t0 <= 0.6) { w.tags[wallOf(s.s)] = s.next; this.host.changed(); } if (s.t > 2.8) this.spray = null; }
     if (this.brew.turn > 0) this.brew.turn -= dt;
     if (this.brew.t > 0) { const b = this.brew; b.t -= dt; const d = Math.hypot(h.x - b.x, h.y - b.y); if (d > 40) { b.x = h.x; b.y = h.y; } else if (d > 13) { const a = Math.atan2(h.y - b.y, h.x - b.x), side = this.prints.length % 2 ? 1 : -1; this.prints.push({ x: h.x - Math.sin(a) * 3 * side, y: h.y + Math.cos(a) * 2 * side, t: 0, a, col: BREW[b.i], side }); if (this.prints.length > 90) this.prints.shift(); b.x = h.x; b.y = h.y; } }
     for (const p of this.prints) p.t += dt; if (this.prints[0]?.t > 14) this.prints.shift();
@@ -375,11 +416,12 @@ export class Spots implements HubSystem {
     const l = this.lens;
     if (l) { l.x = Math.max(60, Math.min(SKY_W - 60, l.x + mx * dt * 92)); l.y = Math.max(60, Math.min(SKY_H - 74, l.y + my * dt * 92)); return [0, 0]; }
     if (this.rest) { if (Math.hypot(mx, my) < 0.35 || this.rest.t < 0.35) return [0, 0]; this.getUp(); }
+    const busy = this.acts.steer(mx, my, dt); if (busy) return busy;
     else if (this.eye.hold > 0 && Math.hypot(mx, my) > 0.35) { this.watch = false; this.look(0, 0); }
     return [mx, my];
   }
   hero(): HeroLook | null {
-    const h = this.hub, r = this.rest;
+    const h = this.hub, r = this.rest, now = this.acts.hero(); if (now) return now;
     if (r) { const p = r.kind === "soak" ? soakPose(h.look) : r.back ? backPose(h.look) : sitPose(h.look, r.seat); return { img: p.frames[Math.floor(this.t * 5) % p.frames.length], ax: p.ax, ay: p.ay, lift: r.kind === "soak" ? (Math.sin(this.t * 1.6) > 0 ? 1 : 0) : r.seat, flip: r.flip, shadow: r.kind !== "soak" }; }
     if (this.hold && !h.skate.on) { const f = Math.floor(h.t * (h.moving ? 15 : 6)); return { img: carryFrame(h.look, h.view, h.moving ? "run" : "idle", f, FOODS[this.hold.food].art), ax: AV_W / 2, ay: AV_FOOT, flip: h.flip, shadow: true }; }
     return null;
@@ -408,7 +450,7 @@ export class Spots implements HubSystem {
         const n = w.tags.snow ?? 0; if (n) add(s.y, () => { const dx = h.x - s.x, caught = Math.abs(dx) < 60 && h.y > s.y && h.view === "back" ? 0 : Math.sign(Math.round(dx / 14)), img = snowStray(n, h.look, n > 2 ? caught : 0), tip = this.nod > 0 && Math.floor(this.nod * 5) % 2 ? 1 : 0; c.drawImage(img, X(s.x) - 16, Y(s.y) - 45 + tip); });
         if (this.roll?.s === s) { const q = this.rollAt(this.roll.t), up = this.roll.t > 1.9 ? smooth((this.roll.t - 1.9) / 0.4) * [0, 12, 24][n] : 0; add(s.y + q.y + 1, () => { const b = snowBall(q.r); c.drawImage(b, X(s.x + q.x) - q.r - 1, Y(s.y + q.y - up) - q.r * 2); }); }
       } else if (s.kind === "tag") {
-        const cur = this.spray?.s === s ? this.spray : null, v = w.tags.wall ?? 0, y = (this.own.get(s.id)?.y ?? s.y) + 0.5; if (!v && !cur) continue;
+        const cur = this.spray?.s === s ? this.spray : null, v = w.tags[wallOf(s)] ?? 0, y = (this.own.get(s.id)?.y ?? s.y) + 0.5; if (!v && !cur) continue;
         add(y, () => { const put = (val: number, done: number) => { const m = markSprite(SPECIES_IDS[Math.floor((val - 1) / 10)] ?? "cat", (val - 1) % 10, done); c.drawImage(m, X(s.x) - (m.width >> 1), Y(y) - 46); return m; }; if (cur && cur.t > 0.6) put(cur.next, Math.min(1, (cur.t - 0.6) / 1.8)); else if (v) put(v, 1); });
       } else if (s.kind === "bell" && this.ringing) { const b = this.ringing; add(b.y + 0.5, () => { const sw = Math.sin(b.t * 4.4) * b.swing * Math.exp(-b.t * 0.42) * 3.2; c.drawImage(bigBell(Math.round(sw)), X(b.x) - 19, Y(b.y) - 56); }); }
     }
@@ -511,7 +553,7 @@ export class Spots implements HubSystem {
   labels(r: Renderer) {
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy), h = this.hub, dev = this.host.device(), key = this.host.key();
     const z = this.big(r);
-    if (!this.rest && !this.lens && h.skate.v < 170) {
+    if (!this.rest && !this.acts.busy && !this.lens && h.skate.v < 170) {
       this.faces(r); const list: { u: Usable; d: number }[] = [], put = (u: Usable | null) => { if (u && r.onScreen(u.x, u.y - (u.up ?? 34), 6)) list.push({ u, d: Math.hypot(u.x - h.x, u.y + 5 - h.y) }); };
       for (const s of h.spots) if (r.onScreen(s.x, s.y, 90)) put(this.offer(s));
       for (const s of h.stations) if (r.onScreen(s.x, s.y, 150)) put(this.station(s));

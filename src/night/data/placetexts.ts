@@ -45,6 +45,8 @@ export function boardNotes(w: WorldSave): Notice {
   if (w.lit.includes("valley")) n.push(["Found in my soup tonight: petals. From the SPRINGS.", "Gravy"]);
   if (w.notes?.includes("bell")) n.push(["The bell rang. My dog barked at nothing for an hour, and then he wagged.", "a neighbour"]);
   if (w.tags.wall) n.push(["To the artist at the free wall: one eye is higher than the other. Leave it.", "Drizzle"]);
+  const bare = [w.tags["wall:workshop"] ? "" : "behind Workshop Row", w.tags["wall:canal"] ? "" : "on the canal quay, between the gates"].filter(Boolean);
+  if (w.tags.wall && bare.length) n.push([`There ${bare.length > 1 ? "are two more walls" : "is one more wall"} nobody minds: ${bare.join(", and ")}. Bring your own can.`, "Drizzle"]);
   if (!n.length) n.push(["Lost: one oil can. Found: one oil can. Whoever you are, you were very quick.", "Barrow"]);
   const toys: [string, string] = [back >= 16 ? "All sixteen toys are back. We counted twice. Come and watch their faces." : back ? `${back === 1 ? "One toy is" : `${back} toys are`} back, ${16 - back} still out there. Come and watch their faces.` : "Gone from the garden: sixteen toys, all of them chewed. No reward. But bring one and watch their faces.", "the Shelter"];
   return N("paper", "What the town is saying", toys, ...n.slice(0, 2));
@@ -143,10 +145,11 @@ export function pageFacts(id: RegionId, w: WorldSave): [string, number, number][
     case "graves": return [["Old stones read", n("grave:"), EPITAPHS.length]];
     case "woods": return [["The wood sang back", w.notes?.includes("choir") ? 1 : 0, 1], story("woods")];
     case "heights": return [["Your mark on the wall", w.tags.wall ? 1 : 0, 1]];
+    case "canal": return [["Your mark on the quay wall", w.tags["wall:canal"] ? 1 : 0, 1]];
     case "meadow": return [["Pictures found in the sky", n("sky:"), PICTURES.length]];
     case "beach": return [["Letters from the sea", n("letter:"), LETTERS.length], ["What the big light called in", w.tags.boat ?? 0, 3]];
     case "marsh": return [story("marsh")];
-    case "workshop": return [story("workshop")];
+    case "workshop": return [["Your mark on the back wall", w.tags["wall:workshop"] ? 1 : 0, 1], story("workshop")];
     default: return [];
   }
 }
