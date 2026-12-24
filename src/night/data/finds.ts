@@ -78,7 +78,7 @@ export const GADGETS: Gadget[] = [
   g("door", "Folding Door", 1, "#c89a5a", "Opens on the other side of the room. Always has.", "Step through to the far side. It slams behind you, on whoever followed."),
   g("crab", "Wind-Up Crab", 2, "#ff8a5a", "Walks sideways. Regrets nothing.", "Everybody chases it for five seconds. Then the spring goes."),
   g("conductor", "Conductor's Whistle", 4, "#8ac8ff", "One long, two short. Stand clear of the doors.", "A train comes through the room, along the line you are looking down."),
-  g("yesterday", "Jar of Yesterday", 3, "#7af0c8", "The water remembers. Drink.", "Gives back what they took from you in the last eight seconds, and half as much again to them."),
+  g("yesterday", "Jar of Yesterday", 3, "#7af0c8", "The water remembers. Drink.", "Gives back what they took from you in the last eight seconds, and lets them feel it, too."),
   g("form", "Form 27-B, in Triplicate", 3, "#e8d8a8", "For things you would rather had been other things.", "Things on offer in front of you are exchanged. In a fight, the four weakest become caps."),
   g("net", "Luggage Net", 2, "#a8d87a", "Holds one trunk, two hat boxes or a crowd.", "Pulls everyone nearby into one heap and holds them there for three seconds."),
 ];

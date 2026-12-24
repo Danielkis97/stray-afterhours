@@ -468,7 +468,10 @@ function payBag(st: Suspend): Bag | null {
   profile = loadProfile(); const bank = mats(profile), got: Bag = { found: (Array.isArray(b.found) ? b.found : []).filter((i) => i?.id && !profile.stash.some((q) => q.id === i.id)), caps: Math.max(0, Math.round(Number(b.caps) || 0)), mats: noMats() };
   for (const it of got.found) { it.state = "stash"; profile.stash.push(it); }
   for (const m of MAT_IDS) { got.mats[m] = Math.max(0, Math.round(Number(b.mats?.[m]) || 0)); bank[m] += got.mats[m]; }
-  profile.caps += got.caps; profile.unseen += got.found.length; saveProfile(profile); return got;
+  profile.caps += got.caps; profile.unseen += got.found.length; saveProfile(profile);
+  const n = got.found.length; got.found = got.found.filter((i) => profile.stash.includes(i)); // a full locker keeps only the best: say what really came home
+  if (got.found.length < n) { profile.unseen = Math.max(0, profile.unseen - (n - got.found.length)); saveProfile(profile); }
+  return got;
 }
 const bagHtml = (b: Bag) => `<div class="mat-row">${matChips(b.mats)}<span>${b.caps} caps banked</span></div><div class="found">${b.found.map(itemHtml).join("")}</div>`;
 function saveAndQuit() {
@@ -767,7 +770,7 @@ function syncHub() {
   hub.spotter.host = placeHost;
   hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh();
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
-  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => talkView.show(s), tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
+  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => { hub!.travel = null; hub!.skate.stow(true); talkView.show(s); }, tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
@@ -1705,7 +1708,7 @@ let device: Device = TOUCH ? "touch" : "key"; // what was used last decides how 
 addEventListener("pointerdown", (e) => { if (e.isTrusted) input.pad.active = false; if (e.pointerType === "touch") device = "touch"; else if (e.pointerType === "mouse" && device === "touch") device = "key"; }, true);
 addEventListener("keydown", (e) => { if (e.isTrusted) { device = "key"; input.pad.active = false; } }, true);
 // With a rod in the hand the whole picture is the button: a beat waits for nobody who has to look for one.
-addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && hub?.fishing.busy && scene === "hub" && !overlayMode && (e.target as HTMLElement).tagName === "CANVAS") { e.preventDefault(); useNear(); } });
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && hub?.fishing.busy && scene === "hub" && !overlayMode && e.target === $("world")) { e.preventDefault(); useNear(); } });
 // The browser lets a page be heard only after a click or a key: without this the open world stayed silent until the first run.
 for (const ev of ["pointerup", "keydown"]) addEventListener(ev, (e) => { if (e.isTrusted && sound.enabled) sound.unlock(); }, true);
 const placeHost = {
@@ -2135,7 +2138,7 @@ $("interact").onclick = () => { if (run?.phase === "play") openShrine(); };
 $("hub-prompt").onclick = useNear;
 // A paw drop in the picture can be tapped: near ones are used, far ones walked to.
 $("world").addEventListener("click", (e) => {
-  if (scene !== "hub" || overlayMode || !hub) return; const k = renderer.display.width / innerWidth / renderer.scale, u = hub.spotter.tap(renderer, e.clientX * k, e.clientY * k); // the picture counts in device pixels, the finger does not
+  if (scene !== "hub" || overlayMode || !hub || hub.fishing.busy) return; const k = renderer.display.width / innerWidth / renderer.scale, u = hub.spotter.tap(renderer, e.clientX * k, e.clientY * k); // the picture counts in device pixels, the finger does not
   if (u === "here") useNear(); else if (u) hub.travelTo(u.x, u.y + 8);
 });
 

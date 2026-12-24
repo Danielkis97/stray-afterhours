@@ -157,6 +157,7 @@ export class Hub {
   }
   // Put the player back at the portal after a run, with an arrival flash.
   arriveAtPortal() {
+    this.fishing.stop();
     const p = this.stations.find((s) => s.id === "portal")!;
     this.skate.stow(true); this.x = p.x; this.y = p.y + 30; this.view = "front"; this.arrival = 1;
   }

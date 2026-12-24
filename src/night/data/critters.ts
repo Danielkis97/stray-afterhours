@@ -31,7 +31,7 @@ export const CRITTERS: Critter[] = [
   c("moth", "Dusk moth", "meadow", "Sits on white flowers until a better light comes past.", "It does not want the light. It wants to know who left it on."),
   c("crab", "Crab", "beach", "Holes in the wet sand, open while nobody stamps.", "Two of them have not been on speaking terms for years. They meet daily to say so."),
   c("gull", "Gull", "beach", "Loud, white and sure that your supper is its own.", "It has never stolen anything. Things were simply left near it."),
-  c("deep", "The big one", "beach", "Stand at the very end of the pier. Longer. A little longer.", "It passed underneath and took no notice, which is the nicest thing it could do."),
+  c("deep", "The big one", "beach", "Stand at the end of the old jetty. Longer. A little longer.", "It passed underneath and took no notice, which is the nicest thing it could do."),
   c("frog", "Frog", "marsh", "They sing until somebody walks, and begin again when somebody stops.", "The first voice always asks. The others only agree."),
   c("wisp", "Marsh light", "marsh", "Always a little way ahead. Running does not help.", "It was leading you somewhere. It would have been politer to say so."),
 ];

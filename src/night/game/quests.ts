@@ -213,6 +213,7 @@ export class Quests implements HubSystem {
     const n = this.work.get(Q.id) ?? 0, last = n >= s.use.length - 1, p = this.p!, a = this.workAt(p, Q.id, s), h = this.hub; h.skate.stow(true); this.work.set(Q.id, n + 1); this.busy = last ? 1.6 : 0.5;
     this.play(last || s.cue !== "boom" ? s.cue : "tick"); this.card(s.name, s.says[n], `${n + 1} of ${s.use.length}`, "paper"); h.spotter.burst(a.x, a.y - 14, last ? 26 : 8, [Q.color, "#ffffff", "#ffe0a0"], last ? 110 : 60); if (!last) return;
     this.work.delete(Q.id); this.after(1.2, () => {
+      const p = this.p; if (!p || stepOf(p, Q.id)?.id !== s.id) return; // the book may have been read anew in the meantime
       if (s.id === "bang") { this.play("boom"); this.flash = 1; for (let i = 0; i < 4; i++) h.spotter.burst((172 + i * 1.3) * TILE, 147.6 * TILE, 22, ["#964e44", "#c07060", "#ffd25c", "#8a86a0"], 170); h.life.noise(174 * TILE, 148 * TILE, 500); }
       if (s.id === "launch" || s.id === "bow") { h.life.sky.splash(a.x, a.y + 40, 26); h.life.sky.splash(a.x + 40, a.y + 50, 26); this.play("splash"); }
       if (s.id === "step") this.pass(DOOR_FAR[pickOf(p, "door") ?? "sea"]);

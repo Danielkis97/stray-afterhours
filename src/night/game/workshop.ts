@@ -1,7 +1,7 @@
 import { Rng } from "../core/rng";
 import type { Rarity, Slot } from "../data/content";
 import { MAT_IDS, noMats, type MatId, type Mats } from "../data/materials";
-import { rollItem, type Profile } from "./loot";
+import { elementLine, rollItem, type Profile } from "./loot";
 import type { Item } from "./types";
 import { TOLLWORK, WORKS, isTollwork, type WorksId } from "../data/works";
 
@@ -68,8 +68,8 @@ export function reforgeItem(p: Profile, id: string, seed = Date.now(), hold = fa
   if (!affordable(p, c)) return false;
   pay(p, c);
   const fresh = rollItem(new Rng((seed ^ hashId(it.id)) >>> 0), it.level, it.rarity, it.slot);
-  if (!hold) it.element = fresh.element; // the tenth stroke lets a piece keep it
-  it.base = fresh.stats.map((s) => ({ ...s }));
+  const keep = hold && !!it.element; if (!keep) it.element = fresh.element; // the tenth stroke lets a piece keep it, if it has one
+  it.base = fresh.stats.map((s) => ({ ...s })); if (keep && !it.base.some((s) => s.stat === "elemental")) it.base.push(elementLine(it.rarity, it.level));
   applyUpgrade(it);
   return true;
 }

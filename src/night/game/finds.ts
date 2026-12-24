@@ -489,7 +489,6 @@ export class Finds {
     if (!id || run.phase !== "play" || run.bossIntro > 0) return false;
     if (!this.ready) { const n = GADGET[id].rooms - this.charge; this.no(`${n} MORE ROOM${n === 1 ? "" : "S"}`); return false; }
     const fight = d.state === "fight" || !!d.nooks.brawl, S = this.S, own = <T>(fn: () => T): T => { const was = run.src; run.src = "gadget"; this.busy++; const v = fn(); this.busy--; run.src = was; return v; };
-    run.rebuildHash();
     if (id === "pump") {
       run.ring(run.px, run.py, 200, 430, 26 * S, null, "#4ab8e8", { knock: 380, width: 14, slow: 0.5, src: "gadget", bossScale: 0.5, smash: true });
       for (let k = 0; k < 3; k++) for (let i = 0; i < 5 + k * 3; i++) { const a = (i / (5 + k * 3)) * Math.PI * 2 + k, R = 34 + k * 40, x = run.px + Math.cos(a) * R, y = run.py + Math.sin(a) * R * 0.72; if (!run.col.blocked(x, y)) this.wet(x, y, 15); }
@@ -505,7 +504,7 @@ export class Finds {
       }
       run.sound?.play("fire");
     } else if (id === "door") {
-      const at = d.farSide(); if (!at) return this.no("NO OTHER SIDE HERE");
+      const at = d.farSide(); if (!at) return this.no("NO OTHER SIDE HERE"); run.rebuildHash(); // only now: a press that was refused is not in the log and must leave no trace
       const x = run.px, y = run.py; own(() => { run.explodeFx(x, y - 8, 44, null); run.eachEnemyNear(x, y, 90, (e) => { if (Math.hypot(e.x - x, e.y - y) < 66 + e.r) run.dealDamage(e, 30 * S * (e.def.boss ? 0.5 : 1), null, { noCrit: true, stun: 1.2, knock: 200, kx: Math.sign(e.x - x) || 1, ky: 0 }); }); });
       run.px = at.x; run.py = at.y; run.dashT = 0; run.iframes = Math.max(run.iframes, 0.9); run.sound?.play("slam"); run.shake = Math.max(run.shake, 0.4);
       run.particles.push({ x: at.x, y: at.y - 10, vx: 0, vy: 0, life: 0.4, max: 0.4, color: "#c89a5a", size: 80, kind: "ring" }); this.trail = []; this.gate = [{ x, y, t: 1.3 }, { x: at.x, y: at.y, t: 1.05 }];

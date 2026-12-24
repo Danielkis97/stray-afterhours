@@ -16,7 +16,7 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
     case "merchant":
       if (by) return `${by}, was it? I have something against that, sugar. I also have it for sale.`;
       if (p.caps >= 600) return `${plural(p.caps, "cap")}. I can hear you coming from the bridge, sugar.`;
-      return home ? "You made the van. People who make the van have pockets. Come closer." : null;
+      return home && !h.depths && !h.tower ? "You made the van. People who make the van have pockets. Come closer." : null;
     case "fixer":
       if (h.tower) return `Floor ${h.tower} of the Tower. I have no paper for that. I will print some.`;
       if (h.depths) return "You smell of the Depths. I pay extra for people who come back smelling like that. Not much extra.";
@@ -24,7 +24,7 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
     case "barber": return who ? `I saw you up there as ${who}. Good shoulders. The hair, we can talk about.` : null;
     case "gatekeeper":
       if (h.tower) return `Floor ${h.tower}. Did you meet yourself? Don't tell me what you said.`;
-      if (h.depths) return "Back out of the left gate, and on your own feet. That is two more than most.";
+      if (h.depths && home) return "Back out of the left gate, and on your own feet. That is two more than most.";
       if (!g.depths) return `${g.need} waves, I said. You have ${p.bestWave}. The bar is heavy and I am patient.`;
       return g.tower ? "Both gates are open. In all my years I never had to choose which one to look at." : "Left gate is up. The right one still wants a stroke of the bell.";
     case "curator": { const n = p.unlocked.length; return n >= CLASS_COUNT ? "All twelve awake. I have nothing left to dust but myself." : `${n} of twelve awake. The others twitch when you walk past. I pretend not to see it.`; }

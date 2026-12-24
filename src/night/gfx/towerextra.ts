@@ -196,7 +196,7 @@ export function extraObjects(list: List, c: Ctx, X: Num, Y: Num, tw: Tower, run:
   if (tw.flame) { const f = tw.flame, b = brazier(q); list(f.home.y - 3, () => c.drawImage(b.img, X(f.home.x) - b.ax, Y(f.home.y) - 2 - b.ay)); for (const l of f.lamps) if (on(l.x, l.y, 70)) list(l.y - 4, () => stand(lamp(l.lit, q), l.x, l.y - 3, 60, 14)); }
   if (tw.goal === "minute") list(d.cy - 6, () => stand(table(), d.cx, d.cy - 6, 40, 40));
   const r = tw.recall; if (r && !r.stopped && run.boss) list(r.y, () => { // the keeper she was
-    const g = bossRig("winder", run.boss!.boss?.phase ? 1 : 0)!.pix("idle", Math.floor(t * 8) % 8).canvas(), left = r.x > run.px, x = X(r.x), y = Y(r.y); c.save(); c.translate(x, y + 2); if (left) c.scale(-1, 1); c.globalAlpha = 0.26 + 0.12 * Math.sin(t * 9); c.drawImage(g, -RIG_FOOT.x, -RIG_FOOT.y); c.restore(); c.globalAlpha = 1;
+    const g = bossRig("winder", run.boss!.boss?.phase ? 1 : 0)!.frame("idle", Math.floor(t * 8) % 8), left = r.x > run.px, x = X(r.x), y = Y(r.y); c.save(); c.translate(x, y + 2); if (left) c.scale(-1, 1); c.globalAlpha = 0.26 + 0.12 * Math.sin(t * 9); c.drawImage(g, -RIG_FOOT.x, -RIG_FOOT.y); c.restore(); c.globalAlpha = 1;
   });
 }
 

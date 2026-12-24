@@ -34,9 +34,9 @@ export class BellTown implements HubSystem {
     this.rings = this.rings.map((r) => r + dt).filter((r) => r < 2.2);
   }
   usables(add: (u: Usable) => void) {
-    if (!this.link) return; const n = this.home.length, left = this.left.length;
+    if (!this.link) return; const n = this.home.length, left = this.left.length, mine = this.home.includes(13);
     add({ id: "bell", x: this.x, y: this.y + 22, up: 54, reach: 40, name: "The Bell", use: left ? `Hang ${left === 1 ? "a stroke" : `${left} strokes`} back in` : n === 13 ? "Listen" : `${n} of 13 strokes are home`, hint: "Thirteen Tollkeepers took it apart, a stroke each. Whatever you bring back hangs here, and opens something.", act: () => { this.toll(); this.link!.open(); } });
-    add({ id: "plinth13", x: this.plinth.x, y: this.plinth.y + 8, up: 9999, reach: 34, quiet: true, name: n > 12 && this.home.includes(13) ? "The Thirteenth Keeper" : "The empty plinth", use: this.home.includes(13) ? "looks familiar" : `${13 - n} strokes to go`, hint: "It belongs to whoever brings all thirteen back. Nobody has carved a name yet.", act: () => {} });
+    add({ id: "plinth13", x: this.plinth.x, y: this.plinth.y + 8, up: 9999, reach: 34, quiet: true, name: mine ? "The Thirteenth Keeper" : "The empty plinth", use: mine ? "looks familiar" : `${13 - n} ${n === 12 ? "stroke" : "strokes"} to go`, hint: mine ? "They finally knew what to carve. The ears are a little too big. They always are." : "It belongs to whoever brings all thirteen back. Nobody has carved a name yet.", act: () => {} });
   }
   private seen(r: Renderer) { return r.onScreen(this.x, this.y - 40, 190); }
   things(r: Renderer, add: (y: number, draw: () => void) => void) {

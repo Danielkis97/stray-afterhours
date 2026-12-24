@@ -45,7 +45,7 @@ export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot, o
     const value = stat === "maxhp" ? Math.round(raw) : stat === "armor" ? Math.max(1, Math.round(raw)) : Math.round(raw * 1000) / 1000;
     return { stat, value };
   });
-  if (element && !stats.some((x) => x.stat === "elemental")) stats.push({ stat: "elemental", value: Math.round(STAT_BASE.elemental * scale * 1000) / 1000 });
+  if (element && !stats.some((x) => x.stat === "elemental")) stats.push(elementLine(rarity, level));
   const base = rng.pick(SLOT_NAMES[s]);
   return {
     id: `${Date.now().toString(36)}-${rng.int(1e9).toString(36)}`,
@@ -56,6 +56,8 @@ export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot, o
   };
 }
 
+/** The line every piece with an element has at least. */
+export const elementLine = (rarity: Rarity, level: number) => ({ stat: "elemental" as Stat, value: Math.round(STAT_BASE.elemental * (RARITY_MULT[rarity] * (1 + level * 0.06)) * 1000) / 1000 });
 export function itemPower(i: Item) {
   return RARITY_MULT[i.rarity] * 10 + i.level + i.stats.length * 3;
 }
@@ -236,12 +238,12 @@ export const STASH_MAX = 400, STASH_WARN = 350;
 let onTrim: (gone: Item[]) => void = () => {};
 /** Who tells the player that the locker had to let something go. */
 export const onStashTrim = (f: (gone: Item[]) => void) => { onTrim = f; };
-/** A full locker lets the weakest common things go first, upgraded ones later. What is worn, legendary or locked stays, and so does the newest find. */
+/** A full locker lets the weakest common things go first, those with work in them (upgrades, works) later. What is worn, legendary or locked stays, and so does the newest find. */
 export function trimStash(p: Profile): Item[] {
   const over = p.stash.length - STASH_MAX; if (over <= 0) return [];
   const worn = new Set(Object.values(p.equipped)), newest = p.stash[p.stash.length - 1], rank = (i: Item) => RARITIES.indexOf(i.rarity);
   const gone = new Set(p.stash.filter((i) => !worn.has(i.id) && i.rarity !== "legendary" && !(i as Item & { locked?: boolean }).locked && i !== newest)
-    .sort((a, b) => Number(!!a.upgrade) - Number(!!b.upgrade) || rank(a) - rank(b) || itemPower(a) - itemPower(b) || a.found - b.found).slice(0, over));
+    .sort((a, b) => Number(!!(a.upgrade || a.works)) - Number(!!(b.upgrade || b.works)) || rank(a) - rank(b) || itemPower(a) - itemPower(b) || a.found - b.found).slice(0, over));
   p.stash = p.stash.filter((i) => !gone.has(i));
   return [...gone];
 }

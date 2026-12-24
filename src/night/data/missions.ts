@@ -28,7 +28,7 @@ export const MISSIONS: MissionDef[] = [
     ask: "It jams every night at the same place. I need half a minute. Keep them off it.", yes: "I crank, you do that. Whatever that is.", won: "Shut. Take something from the shelf. Not the top shelf.", lost: "In they go. It is only stock. It is ALL stock.", off: "Oh no. Not him as well. We are closed.",
     about: "Sells everything one needs at three in the morning. Is open until somebody big comes." },
   { kind: "liar", name: "One of Them", who: "Mr. Loom", color: "#c39bff", use: "Hear them out", task: "One of them lies. The ground does not",
-    ask: "One of these two has eaten my pie. Both say it was not them. I bake. I do not judge.", yes: "Look closely. I only ever look at dough.", won: "I KNEW it. I did not know it. Thank you.", lost: "She has never even liked pie. And now he has gone, with friends.", off: "Judge them another night. Go!",
+    ask: "One of these two has eaten my pie. Both say it was not them. I bake. I do not judge.", yes: "Look closely. I only ever look at dough.", won: "I KNEW it. I did not know it. Thank you.", lost: "That one has never even liked pie. And the other one is gone.", off: "Judge them another night. Go!",
     about: "Bakes at night, because then nobody asks when it will be ready. Somebody eats it at night, too." },
   { kind: "wire", name: "The Blue One", who: "Ohm", color: "#5af0ff", use: "Learn the order", task: "Step on the plates in the order they light up",
     ask: "Four plates, one order. The box shows it once. I had it on a note. The note is wet.", yes: "Watch. And do not step on the wrong one. I did. Twice.", won: "LIGHT! And look how surprised they are.", lost: "It is dark. We are used to dark. Dark is fine.", off: "Leave the box. Leave everything.",
