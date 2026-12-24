@@ -263,7 +263,7 @@ export function nookGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
     const d = Math.hypot(run.px - s.x, (run.py - s.y) * 1.2); if (d < nd) { nd = d; near = s; }
     if (s.cost) label(`${s.cost}`, s.x, s.y + 7, run.caps >= s.cost ? "#ffd25c" : "#ff6a6a"); if (s.blood) label(`-${s.blood} MAX HEALTH`, s.x, s.y + 9, "#ff6a8a");
   }
-  if (near) { const s = near as Shelf, poor = run.caps < s.cost, full = s.ware === "stitch" && run.hp >= run.stats.maxHp; card(c, X(s.x), Y(s.y) + (s.cost || s.blood ? 30 : 24), n.label(s).toUpperCase(), n.what(s).toUpperCase(), wareColor(s.ware, s.id, s.band), poor ? [`${s.cost - run.caps} CAPS SHORT`, "#ff6a6a"] : full ? ["YOU ARE FINE", "#8a84a0"] : s.wait && s.t > 0.2 ? ["STEP OFF FIRST", "#8a84a0"] : s.set && s.hold <= 0 ? ["ONLY ONE OF THESE", "#ffd25c"] : undefined); }
+  if (near) { const s = near as Shelf, poor = run.caps < s.cost, full = s.ware === "stitch" && run.hp >= run.stats.maxHp; card(c, X(s.x), Y(s.y) + 38, n.label(s).toUpperCase(), n.what(s).toUpperCase(), wareColor(s.ware, s.id, s.band), poor ? [`${s.cost - run.caps} CAPS SHORT`, "#ff6a6a"] : full ? ["YOU ARE FINE", "#8a84a0"] : s.wait && s.t > 0.2 ? ["STEP OFF FIRST", "#8a84a0"] : s.set && s.hold <= 0 ? ["ONLY ONE OF THESE", "#ffd25c"] : undefined); }
   const s = n.inside, cx = s ? (s.x + s.w / 2) * TILE : 0;
   if (s) label(NOOK_NAME[s.kind], cx, s.y * TILE - (s.kind === "shop" ? 36 : 12), NCOL[s.kind]);
   if (s?.kind === "shop") label(LINES[Math.floor(t / 5 + s.id + dive.floor) % LINES.length], cx, s.y * TILE - 25, "#c8f0e0");

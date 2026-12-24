@@ -110,6 +110,7 @@ export class Nooks {
       if (s.gone) continue; s.t += dt;
       const on = Math.hypot(run.px - s.x, (run.py - s.y) * 1.3) < 18 && run.dashT <= 0;
       if (!on) { s.wait = false; s.hold = Math.max(0, s.hold - dt * 3); continue; }
+      if (s.wait && s.t > 0.9 && s.ware === "find" && !s.cost && !s.blood && !s.set) s.wait = false; // a gift that came up right under your feet
       if (s.wait && s.t > 0.2 || !this.canPay(s)) { s.hold = 0; continue; }
       s.hold += dt; if (s.hold >= TAKE) { this.sell(s); return; }
     }
