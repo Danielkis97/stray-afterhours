@@ -485,18 +485,19 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 export type ClassId = "cat" | "bear" | "bunny" | "devil" | "frog" | "robot" | "alien" | "bull" | "zombie" | "dragon" | "human" | "dog";
 export const CLASS_IDS: ClassId[] = ["cat", "bear", "bunny", "devil", "frog", "robot", "human", "dog", "bull", "zombie", "dragon", "alien"];
 export type ClassDef = { id: ClassId; title: string; style: string; start: SkillId; perk: string; drawback: string; hp: number; speed: number; mods: Partial<Record<string, number>> };
+// Names of 24 December. Before: Alley Cat, Smoker, Mic Drop, Clown Bot, Good Boy, Alley Shade, Brawler; comments elsewhere still use those.
 export const CLASSES: Record<ClassId, ClassDef> = {
-  cat: { id: "cat", title: "Alley Cat", style: "Ranged · Gunslinger", start: "snapshot", hp: 95, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-5 max health", mods: { crit: 0.1 } },
+  cat: { id: "cat", title: "Hotshot", style: "Ranged · Gunslinger", start: "snapshot", hp: 95, speed: 1.12, perk: "+12% speed, +10% crit chance", drawback: "-5 max health", mods: { crit: 0.1 } },
   bear: { id: "bear", title: "Ronin", style: "Melee · Blademaster", start: "katana", hp: 140, speed: 0.92, perk: "+40 max health, 2 armor, heavier knockback", drawback: "-8% speed", mods: { armor: 2, knock: 0.5 } },
   bunny: { id: "bunny", title: "The Don", style: "Summoner · Duck Boss", start: "duckarmy", hp: 100, speed: 1.05, perk: "Dash recharges 35% faster, frost skills +1 projectile", drawback: "-8% damage", mods: { dashCd: -0.35, damage: -0.08 } },
-  devil: { id: "devil", title: "Smoker", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you (up to 2 HP/s), fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
-  frog: { id: "frog", title: "Mic Drop", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
-  robot: { id: "robot", title: "Clown Bot", style: "Engineer · Gatling", start: "seedgun", hp: 110, speed: 1, perk: "+20% XP, level cap 75", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
-  dog: { id: "dog", title: "Good Boy", style: "Companion · Pack", start: "fetch", hp: 105, speed: 1.08, perk: "Best friend: a loyal hound fights beside you all night", drawback: "-10% damage", mods: { damage: -0.1 } },
-  human: { id: "human", title: "Alley Shade", style: "Assassin · Marks", start: "knives", hp: 80, speed: 1.12, perk: "Backstab: +15% crit chance, crits deal x2.5", drawback: "-20 max health", mods: { crit: 0.15 } },
+  devil: { id: "devil", title: "Backdraft", style: "Mage · Hellfire", start: "hellfire", hp: 80, speed: 1, perk: "Burning enemies heal you (up to 2 HP/s), fire +15% damage", drawback: "-20 max health", mods: { burnHeal: 1, fire: 0.15 } },
+  frog: { id: "frog", title: "Brother Bass", style: "Aura · Sound Monk", start: "bassdrop", hp: 110, speed: 0.95, perk: "+20% area, poison lasts 50% longer", drawback: "-5% speed", mods: { area: 0.2, poison: 0.5 } },
+  robot: { id: "robot", title: "Rattlejack", style: "Engineer · Gatling", start: "seedgun", hp: 110, speed: 1, perk: "+20% XP, level cap 75", drawback: "Cannot regenerate health", mods: { xp: 0.2, noRegen: 1 } },
+  dog: { id: "dog", title: "Underdog", style: "Companion · Pack", start: "fetch", hp: 105, speed: 1.08, perk: "Best friend: a loyal hound fights beside you all night", drawback: "-10% damage", mods: { damage: -0.1 } },
+  human: { id: "human", title: "Blackout", style: "Assassin · Marks", start: "knives", hp: 80, speed: 1.12, perk: "Backstab: +15% crit chance, crits deal x2.5", drawback: "-20 max health", mods: { crit: 0.15 } },
   dragon: { id: "dragon", title: "Wyrm", style: "Breath · Elementalist", start: "breath", hp: 115, speed: 1, perk: "Hoard: +25% caps from pickups, +10% luck", drawback: "Short breath range early on", mods: { luck: 0.1 } },
   zombie: { id: "zombie", title: "Grave Shift", style: "Necromancer · Ghost Army", start: "lantern", hp: 110, speed: 0.9, perk: "Soul Harvest: every ghost that rises heals you 1", drawback: "-10% speed", mods: {} },
-  bull: { id: "bull", title: "Brawler", style: "Melee · Berserker", start: "fists", hp: 150, speed: 0.95, perk: "Rage: getting hit and low health build rage, up to +60% damage and lifesteal", drawback: "-5% speed, short reach", mods: { armor: 1 } },
+  bull: { id: "bull", title: "Bareknuckle", style: "Melee · Berserker", start: "fists", hp: 150, speed: 0.95, perk: "Rage: getting hit and low health build rage, up to +60% damage and lifesteal", drawback: "-5% speed, short reach", mods: { armor: 1 } },
   alien: { id: "alien", title: "Graviton", style: "Control · Gravity", start: "singularity", hp: 90, speed: 1, perk: "Zero-G: +40% pickup range, +10% area", drawback: "-10 max health", mods: { pickup: 0.4, area: 0.1 } },
 };
 

@@ -4,26 +4,26 @@ Each collection species is one playable character with its own sprite (`src/nigh
 
 | Species | Character | Role | Signature (evolution) | Exclusive find (evolution) | Ultimate | Ascension | Unlock |
 |---|---|---|---|---|---|---|---|
-| Cat | Alley Cat | Ranged gunslinger | Snapshot (Paparazzi) | Fan the Hammer (Dead Eye) | Flash Mob | Red Carpet | Starter |
+| Cat | Hotshot | Ranged gunslinger | Snapshot (Paparazzi) | Fan the Hammer (Dead Eye) | Flash Mob | Red Carpet | Starter |
 | Bear | Ronin | Melee blademaster | Katana (Thousand Cuts) | Iaido (Twin Iaido) | Ronin Storm | Moonlight Blade | Starter |
-| Bunny | The Don | Duck summoner | Duck Army (Duck Tsunami) | Cement Shoes (Sleep With The Fishes) | Duck Nuke | Mother Duck | Smoker: wave 12 |
-| Devil | Smoker | Fire mage | Hellfire (Brimstone) | Hellmouth (Seventh Circle) | Hellgate | Armageddon | Alley Cat: wave 8 |
-| Frog | Mic Drop | Sound aura | Bass Drop (Mic Drop) | Feedback Loop (Wall of Sound) | Mic Drop | World Tour | Ronin: beat Big Cheese |
-| Robot | Clown Bot | Engineer | Seed Gun (Melon Turrets) | Pie Launcher (Food Fight) | Juggernaut | Melon Mech | Brawler and Good Boy: wave 18 |
-| Human | Alley Shade | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Grave Shift: wave 22 |
-| Dog | Good Boy | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | The Don: wave 15 |
-| Bull | Brawler | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | Mic Drop: beat The Dogcatcher |
-| Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Clown Bot: beat Chairman Fatcat |
-| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Alley Shade: beat Gnasher |
+| Bunny | The Don | Duck summoner | Duck Army (Duck Tsunami) | Cement Shoes (Sleep With The Fishes) | Duck Nuke | Mother Duck | Backdraft: wave 12 |
+| Devil | Backdraft | Fire mage | Hellfire (Brimstone) | Hellmouth (Seventh Circle) | Hellgate | Armageddon | Hotshot: wave 8 |
+| Frog | Brother Bass | Sound aura | Bass Drop (Mic Drop) | Feedback Loop (Wall of Sound) | Mic Drop | World Tour | Ronin: beat Big Cheese |
+| Robot | Rattlejack | Engineer | Seed Gun (Melon Turrets) | Pie Launcher (Food Fight) | Juggernaut | Melon Mech | Bareknuckle and Underdog: wave 18 |
+| Human | Blackout | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Grave Shift: wave 22 |
+| Dog | Underdog | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | The Don: wave 15 |
+| Bull | Bareknuckle | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | Brother Bass: beat The Dogcatcher |
+| Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Rattlejack: beat Chairman Fatcat |
+| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Blackout: beat Gnasher |
 | Alien | Graviton | Gravity control | Singularity (Twin Wells) | Abduction Beam (Mothership) | Event Horizon | Collapse | Wyrm: wave 40, or 1,000,000 score |
 
 Unlocks form a chain: each Stray is earned with an earlier one (`UNLOCKS` in `src/night/game/loot.ts`, records per Stray in `profile.perClass`). Owning a species as an NFT unlocks it immediately (cosmetic bonus only, never required).
 
 ## Core mechanics per species
-- **Brawler rage**: hits taken and low health build rage (up to +60% damage and lifesteal).
+- **Bareknuckle rage**: hits taken and low health build rage (up to +60% damage and lifesteal).
 - **Grave Shift ghosts**: enemies that die within 2.5 s of a soul hit can rise as allies; cap grows with the signature.
-- **Alley Shade marks**: knife hits mark for 4 s (+25% damage taken); the shadow clone strikes marked enemies.
-- **Good Boy hound**: a permanent ally hound; Alpha ascension adds two more.
+- **Blackout marks**: knife hits mark for 4 s (+25% damage taken); the shadow clone strikes marked enemies.
+- **Underdog hound**: a permanent ally hound; Alpha ascension adds two more.
 - **Graviton wells**: pull enemies in, collapse for +20% damage per enemy held (bosses only take the base hit).
 - **Wyrm breath**: element cycles every 2.5 s; Prismatic picks the element matching a shield.
 

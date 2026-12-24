@@ -142,15 +142,15 @@ const reach = (s: Species, wave: number) => (p: Profile) => classRecord(p, s).be
 const beat = (s: Species, boss: string) => (p: Profile) => classRecord(p, s).bosses.includes(boss);
 const best = (s: Species) => (p: Profile) => `best with it: wave ${classRecord(p, s).bestWave}`;
 export const UNLOCKS: Partial<Record<Species, Unlock>> = {
-  devil: { goal: "As Alley Cat, reach wave 8", done: reach("cat", 8), progress: best("cat") },
+  devil: { goal: "As Hotshot, reach wave 8", done: reach("cat", 8), progress: best("cat") },
   frog: { goal: "As Ronin, defeat Big Cheese (wave 5)", done: beat("bear", "ratking"), progress: best("bear") },
-  bunny: { goal: "As Smoker, reach wave 12", done: reach("devil", 12), progress: best("devil") },
-  bull: { goal: "As Mic Drop, defeat The Dogcatcher (wave 10)", done: beat("frog", "dogcatcher"), progress: best("frog") },
+  bunny: { goal: "As Backdraft, reach wave 12", done: reach("devil", 12), progress: best("devil") },
+  bull: { goal: "As Brother Bass, defeat The Dogcatcher (wave 10)", done: beat("frog", "dogcatcher"), progress: best("frog") },
   dog: { goal: "As The Don, reach wave 15", done: reach("bunny", 15), progress: best("bunny") },
-  robot: { goal: "As Brawler and as Good Boy, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Brawler wave ${classRecord(p, "bull").bestWave}, Good Boy wave ${classRecord(p, "dog").bestWave}` },
-  zombie: { goal: "As Clown Bot, defeat Chairman Fatcat (wave 15)", done: beat("robot", "fatcat"), progress: best("robot") },
+  robot: { goal: "As Bareknuckle and as Underdog, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Bareknuckle wave ${classRecord(p, "bull").bestWave}, Underdog wave ${classRecord(p, "dog").bestWave}` },
+  zombie: { goal: "As Rattlejack, defeat Chairman Fatcat (wave 15)", done: beat("robot", "fatcat"), progress: best("robot") },
   human: { goal: "As Grave Shift, reach wave 22", done: reach("zombie", 22), progress: best("zombie") },
-  dragon: { goal: "As Alley Shade, defeat Gnasher, the Sewer King (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
+  dragon: { goal: "As Blackout, defeat Gnasher, the Sewer King (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
   alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");

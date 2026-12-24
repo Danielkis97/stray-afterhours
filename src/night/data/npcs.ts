@@ -77,7 +77,7 @@ export const TOWN_ROLES: TownRole[] = [
   { role: "Busker", stay: true, music: true, lines: [
     "This one's for everyone who didn't make the van.",
     "Tips welcome. Caps, not compliments.",
-    "Mic Drop taught me everything. Well, the loud parts.",
+    "Brother Bass taught me everything. Well, the loud parts.",
   ] },
   { role: "Night Watch", speed: 30, lines: [
     "Gates stay shut. Orders from above. Well, below.",

@@ -100,16 +100,16 @@ export function dress([archetype, [fur, hair, skin, eyes, top, pants, shoes, acc
   return { archetype, colors: { fur, hair, skin, eyes, top, pants, shoes, accent }, layers: l as Appearance["layers"] };
 }
 export const LOOKS: { name: string; a: Appearance }[] = ([
-  ["Alley Cat", ["whiskered", ["#e88a3a", "#e88a3a", "#f2c09a", "#3ad070", "#23263a", "#262c40", "#3a3a44", "#e0403a"], "hair:wolfcut top:longcoat pants:ripped shoes:combat neck:longscarf brows:angry mouth:smirk stance:hip"]],
+  ["Hotshot", ["whiskered", ["#e88a3a", "#e88a3a", "#f2c09a", "#3ad070", "#23263a", "#262c40", "#3a3a44", "#e0403a"], "hair:wolfcut top:longcoat pants:ripped shoes:combat neck:longscarf brows:angry mouth:smirk stance:hip"]],
   ["Ronin Bear", ["round", ["#5a3a2a", "#3a2420", "#c98a62", "#e8a030", "#b83a30", "#23242e", "#3a3a44", "#e8b84a"], "hair:topknot top:ronin pants:hakama shoes:geta back:katana brows:thick mouth:flat build:broad stance:crossed face:scar"]],
   ["The Don", ["longear", ["#ebe8f2", "#16151e", "#f6d4c4", "#f04858", "#24232e", "#1c1b24", "#101016", "#e0403a"], "hair:pomp top:tux pants:leather shoes:loafers back:cape held:duck brows:raised mouth:smirk eyes:sharp"]],
   ["Neon Runner", ["wolf", ["#5f6678", "#5af0ff", "#d8976a", "#58b8f0", "#e8e4dc", "#2e3446", "#ece4d0", "#ff4fd8"], "hair:undercut top:tech pants:tech shoes:runners headwear:headphones brows:thick mouth:flat build:athletic stance:ready hands:fingerless"]],
-  ["Mic Drop", ["frog", ["#82c48e", "#4ab86a", "#d8976a", "#e8b84a", "#e8c040", "#4a3a6a", "#ece4d0", "#e0403a"], "hair:mohawk top:puffer pants:cargo shoes:hightops held:mic neck:chain mouth:grin face:shades build:athletic"]],
+  ["Brother Bass", ["frog", ["#82c48e", "#4ab86a", "#d8976a", "#e8b84a", "#e8c040", "#4a3a6a", "#ece4d0", "#e0403a"], "hair:mohawk top:puffer pants:cargo shoes:hightops held:mic neck:chain mouth:grin face:shades build:athletic"]],
   ["Night Imp", ["imp", ["#23202e", "#f0ece4", "#f6d4c4", "#f04858", "#24232e", "#5a2438", "#101016", "#e84a5a"], "hair:emo top:leather pants:leather shoes:combat neck:collar back:batwings eyes:slit brows:raised mouth:fang"]],
   ["Shrine Fox", ["fox", ["#e88a3a", "#f0ece4", "#f8dccc", "#e8a030", "#e8e4dc", "#8a2a2a", "#6a4430", "#e0403a"], "hair:long top:kimono pants:hakama shoes:geta headwear:foxmask held:lantern eyes:sharp mouth:lips brows:none"]],
   ["Bubblegum", ["longear", ["#ebe8f2", "#f08ab0", "#f8dccc", "#e03a9a", "#4a2a6a", "#23242e", "#ece4d0", "#f0689a"], "hair:twintails top:varsity pants:skirt shoes:hightops mouth:gum back:plush brows:raised face:blush"]],
   ["Sky Dragon", ["dragon", ["#2a9a80", "#1a8a80", "#e8b490", "#e8a030", "#1a6a6a", "#1c1b24", "#3a3a44", "#f0d060"], "hair:slick top:cloak pants:armor shoes:combat brows:angry mouth:fang build:athletic stance:hip"]],
   ["Lamplight Deer", ["deer", ["#c89060", "#8a5a3a", "#f4c8a8", "#2e8a4a", "#d8c4a0", "#5a4a3a", "#6a4430", "#e8b84a"], "hair:braid top:sweater pants:flares shoes:boots back:lamp neck:scarf mouth:smile brows:worried"]],
-  ["Clown Bot", ["robot", ["#8a8494", "#c83a3a", "#c8ccd8", "#5af0d0", "#ee8a2a", "#4a3a6a", "#e8443a", "#5af0ff"], "hair:afro top:colorblock pants:track shoes:runners held:balloon face:tear mouth:grin eyes:odd"]],
+  ["Rattlejack", ["robot", ["#8a8494", "#c83a3a", "#c8ccd8", "#5af0d0", "#ee8a2a", "#4a3a6a", "#e8443a", "#5af0ff"], "hair:afro top:colorblock pants:track shoes:runners held:balloon face:tear mouth:grin eyes:odd"]],
   ["Golden Hour", ["smooth", ["#8e5a3c", "#16151e", "#8e5a3c", "#8a5af0", "#e8e4dc", "#4a3a6a", "#ece4d0", "#e8b84a"], "hair:dreads top:tank pants:track shoes:slides neck:chain mouth:grin build:athletic headwear:headband"]],
 ] as [string, Mini][]).map(([name, m]) => ({ name, a: dress(m) }));
