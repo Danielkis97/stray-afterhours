@@ -31,7 +31,7 @@ import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
-import { signIcon } from "./gfx/diveart";
+import { diveCarried, diveEvent, diveHud, divePanel, diveTips, drawPlan, keptPage, noteKept, type DiveHost } from "./ui/dive";
 import { GOAL_HINT, TOWER_BOSSES, WORKS_NAME, type Stair } from "./game/tower";
 import { drawWatch, QUARTERS, towerLine, towerNotes } from "./ui/tower";
 import type { Room } from "./world/depths";
@@ -824,9 +824,11 @@ function onEvent(kind: string, text: string, data?: unknown) {
     setTimeout(() => { if (run?.dive) toast("TAKE THE LIFT UP WITH EVERYTHING, OR GO DEEPER"); }, 3600);
   }
   if (run?.tower) towerEvent(kind, text, data);
+  if (run?.dive) { diveEvent(run, kind, text, data, diveHost); if ((kind === "find" || kind === "pair") && noteKept(feats(profile), kind, data)) saveProfile(profile); }
   if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
 }
 
+const diveHost: DiveHost = { toast: (t, big) => toast(t, big), introduce, key: () => (TOUCH ? "TAP" : keyOf("use")), press: () => pressHint("use", "X", "ITS BUTTON"), use: () => { if (run?.phase === "play") openShrine(); } };
 function towerEvent(kind: string, text: string, data: unknown) {
   if (!run?.tower) return; const tw = run.tower;
   if (kind === "tower") { const s = data as Stair; view?.enterMap(); renderAffinity(); $("place").classList.remove("play"); if (s.goal !== "mirror") { toast(text, true); toast(GOAL_HINT[s.goal].toUpperCase()); } if (s.works !== "none") toast(`${WORKS_NAME[s.works]} · KEEP OUT OF THEIR WAY`); }
@@ -1036,6 +1038,7 @@ function coachStep(r: Run, dt: number) {
         : "When the <b>plughole</b> opens it drags everyone on foot into one heap. Stay out of the middle, or dash.");
     }
     if (r.dive.state === "fight" && r.dive.cur.channel) tip(r.dive.rails ? "rails" : "valve", r.dive.rails ? "Step on a <b>red valve</b> to call the last train. It takes enemies with it, and you too, unless you dash." : "Step on a <b>red valve</b> to flood the channel. The water sweeps enemies away. It hurts you too, unless you dash.");
+    diveTips(r, tip, btn("use", "X", "ITS BUTTON"));
     if (r.exfil) tip("lift", "The <b>lift</b> brings you and your loot home. Or spend your caps here and take a door down.");
   } else if (r.exfil) tip("van", "The <b>van</b> is here. Stand in its green zone for 3 seconds to bank your loot, or stay out and push for more.");
   if (r.pals.wagon && !r.pals.wagon.open && r.pals.wagon.seen) tip("pound", `Somebody is locked up in there. <b>Dash into the lock</b> ${LOCK_HITS} times. Whoever comes out tags along for the night, up to ${CREW_MAX} at once.`);
@@ -1238,6 +1241,7 @@ function updateHud(now: number) {
   if (run.tower) { $("wave").textContent = `FLOOR ${run.tower.floor + 1}`; $("wave-left").textContent = towerLine(run.tower); }
   const bellB = $("btn-bell"); bellB.classList.toggle("hidden", !run.tower);
   if (run.tower) { const tw = run.tower, ready = tw.state === "stroke" && tw.t >= 0.8; bellB.classList.toggle("ready", ready); $("bell-cd").style.transform = `scaleY(${tw.state === "stroke" ? (ready ? 0 : 1 - tw.t / 0.8) : 1})`; }
+  diveHud(run, diveHost);
   $("district").textContent = run.dive ? `${run.districtName()} · ${run.dive.cur.kind === "camp" ? "CAMP" : `ROOM ${run.dive.cur.row} / ${ROOMS_PER_FLOOR}`}` : run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
@@ -1278,7 +1282,7 @@ function drawMinimap() {
   if (!run || !minimapBase) return;
   const c = $<HTMLCanvasElement>("minimap").getContext("2d")!;
   if (run.tower) { drawWatch(c, run.tower, run, performance.now() / 1000); return; }
-  if (run.dive) { drawFloorPlan(c, run.dive, run, performance.now() / 1000); return; }
+  if (run.dive) { drawPlan(c, run.dive, performance.now() / 1000); return; }
   // A radar around the player, zoomed in so streets read; the fog is a dark hatch, not a grid of question marks.
   const ZOOM = 2.4, worldW = MAP_W * TILE, view = worldW / ZOOM, s = 160 / view;
   const vx = Math.max(0, Math.min(worldW - view, run.px - view / 2)), vy = Math.max(0, Math.min(MAP_H * TILE - view, run.py - view / 2));
@@ -1336,27 +1340,8 @@ function drawMinimap() {
 const ROOM_HINT: Partial<Record<Room["kind"], string>> = {
   flood: "THE CHANNEL FLOODS · STEP ON A VALVE TO FLOOD IT YOURSELF", nest: "BREAK THE NESTS OR IT NEVER ENDS", elite: "FEW OF THEM, ALL OF THEM HARD", vault: "THAT CHEST IS ALL YOURS",
   altar: "IT GIVES. IT TAKES. ONE BARGAIN, OR WALK ON", dark: "FOUR COLD BRAZIERS · STAND BY THEM TO LIGHT THEM",
+  clock: "THE LONG HAND STOPS FOR NOBODY", tide: "HIGH WATER EVERY FEW SECONDS · KNOW YOUR STONES", bells: "THREE BELLS · RING THEM IN PASSING", steps: "THE PUDDLE REMEMBERS THE WAY ACROSS",
 };
-// The floor as a plan: rooms as tiles from the camp down to the boss, the way taken in gold, the doors open now blinking.
-function drawFloorPlan(c: CanvasRenderingContext2D, d: Dive, r: Run, t: number) {
-  c.imageSmoothingEnabled = false; c.fillStyle = "#0a0814"; c.fillRect(0, 0, 160, 160);
-  const at = (q: Room) => [16 + q.col * 32, 15 + q.row * 26] as const;
-  const open = new Set(d.gates.filter((g) => g.exit && g.open && g.from === d.cur.id).map((g) => g.to)), blink = Math.sin(t * 6) > -0.2;
-  for (const q of d.rooms) for (const n of q.next) {
-    const [x0, y0] = at(q), [x1, y1] = at(d.rooms[n]), walked = d.path.includes(q.id) && d.path.includes(n), next = q === d.cur && open.has(n);
-    c.strokeStyle = walked ? "#ffd25c" : next ? (blink ? "#ffffff" : "#8a86a0") : "#3a3650"; c.lineWidth = walked || next ? 2 : 1; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-  }
-  for (const q of d.rooms) {
-    const [x, y] = at(q), here = q === d.cur, been = d.cleared.has(q.id) || q.id === 0, far = q.row > d.cur.row, live = here || been || far, s = q.kind === "boss" ? 12 : 9;
-    c.globalAlpha = live ? 1 : 0.35;
-    c.fillStyle = here ? "#ffffff" : open.has(q.id) && blink ? "#fff4c0" : been ? "#ffd25c" : q.kind === "boss" ? "#ff3a5a" : "#5a5672"; c.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2);
-    c.fillStyle = been && !here ? "#4a3a18" : "#15121f"; c.fillRect(x - s, y - s, s * 2, s * 2);
-    const img = signIcon(q); if (img) { const k = Math.min(1, 15 / Math.max(img.width, img.height)); c.drawImage(img, Math.round(x - img.width * k / 2), Math.round(y - img.height * k / 2), Math.round(img.width * k), Math.round(img.height * k)); }
-    c.globalAlpha = 1;
-    if (here) { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = "#ffffff"; c.lineWidth = 1.5; c.strokeRect(x - s - 2 - k * 7, y - s - 2 - k * 7, (s + 2 + k * 7) * 2, (s + 2 + k * 7) * 2); c.globalAlpha = 1; }
-  }
-  void r;
-}
 
 // ---------------------------------------------------------------- overlays
 // Cards and the report come up in the middle of a fight: whoever is still hammering dash must not take one by accident.
@@ -1527,7 +1512,7 @@ function openPause() {
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
-    ${buildPanel(run)}
+    ${buildPanel(run)}${divePanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
     <div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div>
@@ -1549,6 +1534,7 @@ function resume() {
 function openShrine() {
   if (!run || run.phase !== "play" || run.bossIntro > 0) return;
   if (run.tower) { run.strikeBell(); return; }
+  if (run.dive) { run.useGadget(); return; }
   const o = nearShrine(run);
   if (!o || run.keys <= 0) return;
   run.phase = "paused";
@@ -1719,7 +1705,7 @@ function openEnd() {
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    ${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}
+    ${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip">${sign("trophy")}${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -1730,7 +1716,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", hand: "The long hand", bells: "The three bells" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -1752,7 +1738,7 @@ function buildPanel(r: Run) {
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
   return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw" };
+const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star" };
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
   if (!rows.length) return "";
@@ -1796,8 +1782,9 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
+  $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
   $("to-bestiary").onclick = () => openBestiary();
   $("to-notes").onclick = () => openNotes();
   $("to-sights").onclick = () => openSights();

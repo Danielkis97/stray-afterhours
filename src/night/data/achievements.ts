@@ -1,5 +1,6 @@
 // Achievements: goals across all runs, checked when a run ends and when the town pays out. They only reward the
 // feeling of progress (a toast, a trophy wall); none of them changes the game. Kept in the profile (Profile.feats).
+import { FINDS, PAIRS } from "./finds";
 import { NOTES } from "./notes";
 import { ENEMIES } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
@@ -12,6 +13,7 @@ export type Feats = {
   goldRats?: number; // Golden Rats caught
   cells?: number; // walled-off cells opened in The Depths
   notes?: number[]; // notes from below that were found (index into data/notes)
+  kept?: string[]; pairs?: string[]; // lost property carried at least once in The Depths, and the pairs that met (data/finds)
   marks?: string[]; // landmarks ever woken
   bells?: number; // nights in which all five were awake
   dances?: number; // dance floors finished
@@ -120,6 +122,12 @@ add("Out there", "world-stories", "Until the Embers", "Stay to the end of every 
 add("Out there", "world-sky", "Joined-Up Stars", "Find every picture in the sky over Moon Meadow.", PICTURES.length, (p) => noted(p, "sky:"));
 add("Out there", "world-choir", "Sung Back", "Play the wood a tune it can remember.", 1, (p) => (p.world?.notes?.includes("choir") ? 1 : 0));
 add("Out there", "world-line", "Still Standing On It", "Land your first line of tricks on the skateboard.", 1, (p) => ((p.world?.best ?? 0) > 0 ? 1 : 0));
+// lost property (data/finds)
+add("Lost property", "kept-1", "Finders", "Pick up something the water kept.", 1, (_, f) => f.kept?.length ?? 0);
+add("Lost property", "kept-18", "Half the Shelf", "Carry 18 different things the water kept, over any number of dives.", 18, (_, f) => f.kept?.length ?? 0);
+add("Lost property", "kept-all", "Returned to Owner", "Carry every single thing the water kept.", FINDS.length, (_, f) => f.kept?.length ?? 0);
+add("Lost property", "pairs-1", "They Have Met", "Carry two finds that know each other.", 1, (_, f) => f.pairs?.length ?? 0);
+add("Lost property", "pairs-all", "The Matchmaker", "Introduce all 15 pairs.", PAIRS.length, (_, f) => f.pairs?.length ?? 0);
 export const ACHIEVEMENTS = A;
 
 /** Marks every newly reached achievement as earned and returns them. */
