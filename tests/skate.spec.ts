@@ -165,14 +165,14 @@ test("using a station puts the board away", async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { __town: Town }).__town.skate.mode)).toBe("off");
 });
 
-test("the rack shows twelve decks, says how to earn them, and remembers the choice", async ({ page }) => {
+test("the rack shows fifteen decks, says how to earn them, and remembers the choice", async ({ page }) => {
   const errors = await town(page);
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => { try { return "bestWave" in JSON.parse(localStorage.getItem(k)!); } catch { return false; } })!; const p = JSON.parse(localStorage.getItem(key)!); p.bestWave = 12; localStorage.setItem(key, JSON.stringify(p));
     (window as unknown as { __night: { openBoards(): void } }).__night.openBoards();
   });
-  await expect(page.locator(".boards article")).toHaveCount(12);
-  await expect(page.locator(".boards .locked")).toHaveCount(10);
+  await expect(page.locator(".boards article")).toHaveCount(15);
+  await expect(page.locator(".boards .locked")).toHaveCount(13);
   await page.click('[data-deck="milk"]');
   await expect(page.locator(".boards article.on b").first()).toHaveText("Moon Milk");
   await page.click("#close");
