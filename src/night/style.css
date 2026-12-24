@@ -1099,6 +1099,17 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 @media (max-width: 760px) { .hub-read.fish { flex-direction: column; gap: 8px; bottom: auto; top: 212px; padding: 10px 16px; text-align: center; } .hub-read.fish img { zoom: .5; } .hub-read { bottom: 262px; font-size: 15px; padding: 13px 16px; } .hub-read b { font-size: 21px; } .pp-book { grid-template-columns: 1fr; padding: 8px; max-height: 66vh; overflow: auto; } .pp-book section { min-height: 0; padding: 14px 16px; } .pp-page { order: -1; } .pp-id { border: 0; box-shadow: none; border-top: 2px solid #a8926a; } .pp-tabs { grid-template-columns: repeat(7, 1fr); } }
 @media (max-height: 760px) and (min-width: 761px) { .pp-book section { min-height: 0; padding: 12px 22px; } .pp-me { width: 100px; height: 104px; margin: 8px 0; } .pp-me img { width: 96px; height: 96px; } .pp-stamp { height: 136px; } .pp-stamp img { width: 128px; height: 128px; } .pp-tabs img { max-height: 48px; } }
 @media (max-height: 480px) { .hub-read { bottom: 96px; } .hub-prompt { bottom: 40px; } .pp-book { max-height: 58vh; overflow: auto; } .pp-tabs { display: none; } }
+/* A phone held sideways: both pages of the passport at a glance, the photo beside the lines and the stamp beside the words. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .passport { width: min(860px, 96vw); } .passport .modal-actions { margin-top: 8px; } .pp-book { max-height: calc(100dvh - 96px); margin-top: 6px; padding: 8px; } .pp-book section { padding: 8px 14px; }
+  .pp-id { display: grid; grid-template-columns: 88px 1fr; gap: 2px 14px; align-content: start; } .pp-id > small, .pp-toys, .pp-awake { grid-column: 1 / -1; } .pp-id > small { font-size: 9px; }
+  .pp-me { width: 80px; height: 78px; margin: 6px 0 6px 6px; } .pp-me img { width: 80px; height: 80px; } .pp-id dl { align-content: center; grid-template-columns: 58px 1fr; margin: 0; font-size: 13px; gap: 1px 6px; }
+  .pp-toys { gap: 3px; } .pp-toys i { height: 22px; } .pp-awake, .pp-awake + .pp-awake { margin-top: 4px; padding: 5px 10px; font-size: 13px; }
+  .pp-page:not(.pp-beast) { display: grid; grid-template-columns: 112px 1fr; gap: 0 12px; align-content: start; } .pp-page h2, .pp-page .pp-line, .pp-live, .pp-gift { grid-column: 1 / -1; } .pp-page h2 { font-size: 24px; } .pp-page .pp-line { margin: 0 30px 2px; font-size: 12px; }
+  .pp-stamp { grid-row: 3 / 5; height: 104px; } .pp-stamp img { width: 96px; height: 96px; } .pp-hand, .pp-hand.none { margin: 2px 0 4px; font-size: 13px; text-align: left; } .pp-hand em { font-size: 11px; } .pp-page ul { font-size: 12.5px; } .pp-page li { padding: 1px 2px; }
+  .pp-live { margin-top: 2px; min-height: 30px; } .pp-live button { padding: 2px 6px; } .pp-gift { margin: 2px 0 0; } .pp-turn { top: 4px; }
+  .pp-book section.pp-beast { position: sticky; top: 0; align-self: start; min-height: calc(100dvh - 100px); } .pp-beast .pp-shot { height: 112px; margin: 8px 0; } .pp-beast .pp-shot.sea { height: 84px; margin: 6px 0; } .pp-beast .pp-floats { margin: 6px 0 4px; } .pp-beast .pp-floats button { height: 46px; } .pp-beast .pp-shot img { max-height: 104px; object-fit: contain; }
+}
 /* A tip on a low screen: small enough that the fight stays in view. */
 @media (max-height: 500px) { .coach { bottom: 96px; max-width: min(460px, 70vw); padding: 5px 11px; gap: 8px; font-size: 11px; line-height: 1.35; } }
 

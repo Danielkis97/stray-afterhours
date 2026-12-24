@@ -1152,6 +1152,7 @@ function runHistory() {
   return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : e.tower ? " · Tower" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.tower ? `floor ${e.tower}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
 }
 function openTrophies() {
+  const due = checkAchievements(profile); if (due.length) { saveProfile(profile); announceFeats(due.slice(0, 3), 300); } // reached before the goal was on the wall
   const f = feats(profile), have = ACHIEVEMENTS.filter((a) => f.got[a.id]).length;
   const groups = [...new Set(ACHIEVEMENTS.map((a) => a.group))];
   overlay(`<div class="trophies" style="max-width:860px"><div class="eyebrow">ACHIEVEMENTS · ${have} / ${ACHIEVEMENTS.length}</div><h2>Trophy wall</h2>
