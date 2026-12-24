@@ -13,7 +13,7 @@ export const KIN: Kin[] = [
   { kind: "windup", floor: 1, weight: 3, pack: 3, cost: 1, most: 18, swarm: true },
   { kind: "ticker", floor: 2, weight: 2.2, pack: 2, cost: 1.5, most: 8, swarm: true },
   { kind: "yesterhound", floor: 4, weight: 1.5, pack: 1, cost: 2, most: 3 },
-  { kind: "dancer", floor: 5, weight: 1.8, pack: 2, cost: 1.5, most: 5, swarm: true },
+  { kind: "dancer", floor: 5, weight: 1.8, pack: 2, cost: 1.5, most: 5 }, // no swarm: she would stand there while the seconds run
   { kind: "turnback", floor: 6, weight: 1.8, pack: 1, cost: 2, most: 4 },
   { kind: "gnomon", floor: 8, weight: 1.2, pack: 1, cost: 4, most: 3 },
   { kind: "secondhand", floor: 9, weight: 0.8, pack: 1, cost: 2, most: 2 },

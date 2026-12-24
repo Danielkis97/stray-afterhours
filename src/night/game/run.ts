@@ -44,6 +44,8 @@ export type Stats = {
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
 export const CONTENT_VERSION = "ns-0.45.0";
+/** The rules a suspended night ran under: the Tower counts for itself, so its new people do not close a night in the city. */
+export const rulesOf = (stage?: StageId) => (stage === "tower" ? `${CONTENT_VERSION}+clock1` : CONTENT_VERSION);
 // Replay log: per simulated tick three numbers (move x, move y quantized to -127..127, dash 0/1)
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 14 the Tower's bell struck early, 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
