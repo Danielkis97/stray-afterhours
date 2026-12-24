@@ -55,18 +55,35 @@ export function bellSprite(r: number, look: BellLook) {
   // One hard line round it, a thin light on what is missing so that the whole shape stays readable.
   const out = px.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (px[i]) continue; const n = (x && id[i - 1]) || (x < W - 1 && id[i + 1]) || (y && id[i - W]) || (y < H - 1 && id[i + W]) || 0; if (n) out[i] = 0xff100a12; }
   const img = surface(W, H), c = pen(img), d = c.createImageData(W, H); new Uint32Array(d.data.buffer).set(out); c.putImageData(d, 0, 0);
-  // The crown: two ears and a ring.
-  const m = Math.round(cx), e = Math.max(2, Math.round(r * 0.08)); c.fillStyle = INK; c.fillRect(m - e * 3, top - e * 2, e * 6, e * 2 + 2); c.fillStyle = "#c8842e"; c.fillRect(m - e * 3 + 1, top - e * 2 + 1, e * 6 - 2, e * 2); c.fillStyle = "#fff0b4"; c.fillRect(m - e * 3 + 1, top - e * 2 + 1, e * 3, 1); c.fillStyle = INK; c.fillRect(m - e, top - e, e * 2, e);
+  crown(c, cx, top, BRASS);
   if (r > 40) for (let i = 0; i < 13; i++) { const [u, v] = SEEDS[i], n = i + 1, s = ROMAN[n], w = textWidth(s), x = Math.round(cx + u * r * half(v) * 0.94 - w / 2), y = Math.round(top + v * tall + bow * Math.sqrt(1 - u * u) * 0.9 - 3); if (home.has(n)) { const dark = u > 0.25; for (const [a, b] of dark ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[0, 1]]) ctxText(c, s, x + a, y + b, dark ? "#2a0e0a" : gold.has(n) ? "#fff6c8" : "#e8a850"); ctxText(c, s, x, y, dark ? "#ffd890" : "#4a1c10"); } else ctxText(c, s, x, y, "#6a62a0"); }
   const s = { img, id, w: W, h: H }; if (bells.size > 24) bells.clear(); bells.set(key, s); return s;
 }
 /** Swings by whole pixels, row by row: `s` from -1 to 1. */
 export function swingBell(c: Ctx, img: HTMLCanvasElement, x: number, y: number, s: number, far: number) {
   if (Math.abs(s * far) < 0.6) { c.drawImage(img, x, y); return; }
-  const n = 3; for (let j = 0; j < img.height; j += n) c.drawImage(img, 0, j, img.width, n, x + Math.round(s * far * (j / img.height)), y + j - Math.round(Math.abs(s) * far * 0.12 * (j / img.height)), img.width, n);
+  // Only sideways: rows pushed up as well would swallow a line of the numbers cast into it.
+  let from = 0, by = 0; for (let j = 1; j <= img.height; j++) { const d = j < img.height ? Math.round(s * far * (j / img.height)) : NaN; if (d === by) continue; c.drawImage(img, 0, from, img.width, j - from, x + by, y + from, img.width, j - from); from = j; by = d; }
 }
-/** The clapper under the lip. */
-export function clapper(c: Ctx, x: number, y: number, r: number) { c.fillStyle = INK; c.fillRect(x - r, y - r, r * 2, r * 2); c.fillRect(x - r - 1, y - r + 1, r * 2 + 2, r * 2 - 2); c.fillStyle = "#6a7088"; c.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); c.fillStyle = "#c8d0e4"; c.fillRect(x - r + 1, y - r + 1, Math.max(1, r - 1), 1); }
+/** What it hangs from: a round eye in the middle and a loop on either side, cast in one piece with a collar. */
+function crown(c: Ctx, cx: number, top: number, R: typeof BRASS) {
+  const T = top + 3, w = Math.ceil(T * 2.3), x0 = Math.round(cx) - w, d = c.getImageData(x0, 0, w * 2, Math.ceil(T * 1.2)), px = new Uint32Array(d.data.buffer), ring = (x: number, y: number, a: number, b: number, hole: number) => { const q = Math.hypot(x / a, y / b); return q <= 1 && q >= hole ? 1 - ((q - (1 + hole) / 2) / ((1 - hole) / 2)) ** 2 : -1; };
+  const at = (x: number, y: number) => { const X = (x + 0.5 + x0 - cx) / T, Y = (y + 0.5) / T, a = Math.max(ring(X, Y - 0.56, 0.86, 0.56, 0.42), ring(Math.abs(X) - 1.3, Y - 0.72, 0.72, 0.4, 0.36)); return Y > 0.94 && Y < 1.16 && Math.abs(X) < 1.95 - (Y - 0.94) ? 0.5 + (Y < 1.02 ? 0.3 : -0.1) - X * 0.12 : a < 0 ? null : 0.2 + a * 0.42 + (0.5 - Y) * 0.34 - X * 0.09; };
+  for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) { const k = at(x, y); if (k !== null) px[y * d.width + x] = tone(R, k, x, y); else if (at(x - 1, y) !== null || at(x + 1, y) !== null || at(x, y - 1) !== null || at(x, y + 1) !== null) px[y * d.width + x] = 0xff100a12; }
+  c.putImageData(d, x0, 0);
+}
+const IRON = tones("#0e0c18", "#282c40", "#474e68", "#74809c", "#a6b2cc", "#e6eeff"), balls = new Map<number, HTMLCanvasElement>();
+/** The clapper under the lip: a cast iron ball on its rod, with the pin below. `r` is its half width, x and y its middle. */
+export function clapper(c: Ctx, x: number, y: number, r: number) {
+  let img = balls.get(r);
+  if (!img) {
+    const W = r * 2 + 4, H = r * 4, cx = W / 2, cy = r * 2.4, rod = Math.max(1, r * 0.3), pin = Math.max(1, r * 0.38); img = surface(W, H); const g = pen(img), d = g.createImageData(W, H), px = new Uint32Array(d.data.buffer);
+    const at = (i: number, j: number) => { const X = i + 0.5 - cx, Y = j + 0.5 - cy, q = Math.hypot(X, Y) / r; if (q <= 1) return Math.abs(Y) < Math.max(0.6, r * 0.09) ? 0.16 : facing(X / r, Y / r); if (Y < 0 && Math.abs(X) < rod) return 0.5 - X / rod * 0.3; if (Y > 0 && Math.hypot(X, Y - r) < pin) return 0.45 - X / pin * 0.25; return null; };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = at(i, j); if (k !== null) px[j * W + i] = tone(IRON, k, i, j); else if (at(i - 1, j) !== null || at(i + 1, j) !== null || at(i, j - 1) !== null || at(i, j + 1) !== null) px[j * W + i] = 0xff180c12; }
+    g.putImageData(d, 0, 0); balls.set(r, img);
+  }
+  c.drawImage(img, Math.round(x) - (img.width >> 1), Math.round(y - r * 2.4));
+}
 
 /** The belfry in the Hall: two stone pillars, a beam as thick as a cart, a small roof. The bell hangs in it by itself. */
 export const belfry = () => lit("belfry", 176, 176, 88, 166, (g) => {
