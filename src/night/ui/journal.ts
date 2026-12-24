@@ -115,7 +115,7 @@ export function noteTick(now: number, free: boolean, h: JournalHost) {
 let jobShown = "";
 /** The strip under the wave while a job runs: what to do and how long there is for it. */
 export function jobLine(run: Run) {
-  const el = $1("#job"); if (!el) return; const m = run.missions.cur, on = !!m && (m.state === "on" || m.t < 2.6 && m.state !== "offer" && m.state !== "off"), D = m ? MISSION[m.kind] : null;
+  const el = $1("#job"); if (!el) return; const m = run.missions.cur, on = !!m && !run.arena && run.bossIntro <= 0 && (m.state === "on" || m.t < 2.6 && m.state !== "offer" && m.state !== "off"), D = m ? MISSION[m.kind] : null;
   el.classList.toggle("hidden", !on); if (!on || !m || !D) { jobShown = ""; return; } const task = m.state === "won" ? "Done" : m.state === "lost" ? "Not tonight" : m.kind === "parcel" && m.armed > 0 ? TICKING.task : m.kind === "wire" && m.show < 4 ? "Watch the order" : m.kind === "net" && m.count >= m.hp ? "It is full. Step out and let go" : D.task;
   const html = `<img class="px" src="${jobFace(m.kind)}" alt=""/><span><small>${esc(D.name)}</small>${esc(task)}</span><b></b>`; if (html !== jobShown) { jobShown = html; el.innerHTML = `${html}<i></i>`; el.style.setProperty("--c", D.color); } el.className = `hud-job ${m.state}${m.state === "on" && m.left < 8 && m.kind !== "bet" && m.kind !== "shutter" ? " late" : ""}`;
   el.querySelector("b")!.textContent = m.state === "on" ? String(Math.max(0, Math.ceil(m.kind === "parcel" && m.armed > 0 ? m.armed : m.left))) : ""; (el.querySelector("i") as HTMLElement).style.transform = `scaleX(${m.state === "on" ? Math.max(0, m.left / m.full) : m.state === "won" ? 1 : 0})`;
