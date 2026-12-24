@@ -118,3 +118,10 @@ test("the creator shows the new figure: options, kinds and dice change the previ
   await page.click("#cr-save"); await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 60_000 });
   const saved = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("stray-night-profile-v3")!); return p.characters.find((c: { id: string }) => c.id === p.activeCharacter).appearance; }); expect(saved).toEqual(PRESETS[6].a); expect(errors).toEqual([]);
 });
+
+test("nobody loses the tips of their ears, horns or hat in a portrait", async () => {
+  const { bustPix, lookOf, BUST } = await import("../src/night/gfx/walker_bust"), { FOLK_LOOKS, NPC_LOOKS } = await import("../src/night/gfx/walker_folk"), ids = [...Object.keys(NPC_LOOKS), ...Object.keys(FOLK_LOOKS)], ink = (d: Uint32Array) => d.some((v) => v >>> 24 > 0);
+  expect(ids.length).toBeGreaterThan(50); const cut: string[] = [];
+  for (const id of ids) for (const mien of ["calm", "blink", "talk"] as const) { const d = bustPix(lookOf(id)!, mien).data; if (ink(d.subarray(0, BUST)) || !ink(d.subarray(BUST, BUST * 16))) cut.push(`${id} ${mien}`); }
+  expect(cut).toEqual([]);
+});

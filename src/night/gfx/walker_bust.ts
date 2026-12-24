@@ -8,7 +8,7 @@ import { PITCH } from "./walker_rig";
 import { Pix } from "./pixel";
 
 export const BUST = 48;
-const ZOOM = 1.3, X = 23, HIGH = 78, MID = 51;
+const ZOOM = 1.3, X = 23, HIGH = 78, MID = 51, HAIR = MID - 13, TIP = 4;
 /** Services of the town and who stands there: the names of the stations work as well as the names of the people. */
 const AT: Record<string, string> = { board: "fixer", mirror: "barber", depths: "gatekeeper", arena: "gatekeeper", statue: "curator", workshop: "tinker", locker: "banker", stash: "banker", shelter: "fennel" };
 export const lookOf = (id: string): Look | undefined => { const k = AT[id] ?? id; return (NPC_LOOKS as Record<string, Look>)[k] ?? (FOLK_LOOKS as Record<string, Look>)[k]; };
@@ -18,10 +18,12 @@ export function bustPix(a: Look, mien: Mien = "calm", i = 0): Pix {
   const B = buildOf(a), p: WPose = { ...wpose("idle", i % WANIMS.idle.n, stanceOf(a) === "crossed" ? "crossed" : "easy"), turn: -0.42, hyaw: 0.12, glance: 0, hy: -1.5, hz: -0.4, swx: -0.5, wind: 0.4, blink: mien === "blink" ? 1 : 0, mo: mien === "talk" ? 1 : 0 };
   if (a.layers.stoop) { p.lean = (p.lean ?? 0) + 0.1; }
   const bn = bones(p, B, "side"), all = paintBones({ ...a, layers: { ...a.layers, held: "none" } }, bn, BUST + 2, HIGH, X + 1 - bn.H[0] * ZOOM, MID - (bn.H[1] + bn.H[2] * PITCH) * ZOOM, 0, undefined, ZOOM);
-  // High hats and long ears push the head down a little; what still does not fit stands out of the picture.
+  // High hats and long ears push the head down a little. What still does not fit is made shorter between its tip and the
+  // hair, by whole rows, so that nobody loses the ends of their ears.
   let top = 0; while (top < HIGH - 1 && !all.data.subarray(top * all.w, (top + 1) * all.w).some((v) => v >>> 24 > 200)) top++;
-  const y0 = Math.max(MID - 29, Math.min(MID - 25, top - 1)), out = new Pix(BUST, BUST);
-  for (let y = 0; y < BUST; y++) for (let x = 0; x < BUST; x++) if (y + y0 < HIGH) out.data[y * BUST + x] = all.data[(y + y0) * all.w + x + 1];
+  const y0 = Math.max(MID - 33, Math.min(MID - 25, top - 1)), over = Math.max(0, y0 - top + 1), tip = top + TIP, long = HAIR - tip, out = new Pix(BUST, BUST);
+  const row = (y: number) => { const q = y + y0; if (!over || q >= HAIR) return q; const k = y - 1; return k < TIP ? top + k : tip + Math.round(((k - TIP) * long) / (long - over)); };
+  for (let y = 0; y < BUST; y++) { const q = row(y); if (q >= 0 && q < HIGH) for (let x = 0; x < BUST; x++) out.data[y * BUST + x] = all.data[q * all.w + x + 1]; }
   return out;
 }
 const kept = new WeakMap<Look, Map<string, HTMLCanvasElement>>();
