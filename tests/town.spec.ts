@@ -38,3 +38,21 @@ test("a keeper keeps one line for a visit, tells the news once, and the name of 
   expect(out.none).toBeFalsy(); expect(out.said[0]).toBe("NEWS"); expect(out.said[1]).toBe("NEWS"); expect(out.own).toContain(out.said[2]); expect(out.own).toContain(out.said[3]); expect(out.said[3]).not.toBe(out.said[2]);
   expect(out.painted).toBe(false); expect(out.cols).toBeGreaterThan(14); expect(out.busy).toBe(true); expect(out.free).toBe(false); expect(errors).toEqual([]);
 });
+
+test("on a phone every service of the town keeps its buttons on the screen, held sideways or upright", async ({ page }) => {
+  test.setTimeout(240_000); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140/, () => {});
+  await page.addInitScript(() => { localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })); Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => 3 }); });
+  await page.goto("/night.html?all", { timeout: 90_000, waitUntil: "domcontentloaded" }); await expect(page.locator("#cr-save")).toBeVisible({ timeout: 90_000 }); await page.click("#cr-save"); await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 60_000 });
+  await page.addStyleTag({ content: ".stn, .stn * { animation: none !important; }" }); const lost: string[] = []; // a station slides in, and only where it stands counts
+  for (const [w, h] of [[844, 390], [740, 360], [667, 375], [720, 320], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const [name, call] of [["stall", "openShop()"], ["contracts", "openContracts()"], ["locker", "openStash()"], ["upgrade", 'openWorkshop("upgrade")'], ["craft", 'openWorkshop("craft")'], ["reforge", 'openWorkshop("reforge")'], ["salvage", 'openWorkshop("salvage")']]) {
+      await page.evaluate(`window.__night.${call}`); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      lost.push(...(await page.evaluate(([w, h]) => {
+        const rolls = (e: Element) => { for (let q = e.parentElement; q; q = q.parentElement) if (/auto|scroll/.test(getComputedStyle(q).overflowY) && q.scrollHeight > q.clientHeight + 2) return true; return false; };
+        return Array.from(document.querySelectorAll<HTMLElement>("#overlay button")).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1) && !rolls(b); }).map((b) => b.textContent!.trim() || b.id);
+      }, [w, h])).map((t) => `${w}x${h} ${name}: ${t}`));
+    }
+  }
+  expect(lost).toEqual([]); expect(errors).toEqual([]);
+});

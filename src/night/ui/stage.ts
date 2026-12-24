@@ -63,8 +63,9 @@ let open: Open | null = null;
 
 /** Set pixels per CSS pixel: whole screen pixels, whatever the display scaling. */
 export function setScale(w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1): { k: number; tall: boolean; low: boolean } {
-  const W = w * dpr, H = h * dpr, tall = w < 800 && h > w * 0.95, least = Math.max(1, Math.round(1.9 * dpr)), n = Math.max(least, Math.floor(tall ? W / 215 : Math.min(W / 424, H / 236)));
-  return { k: n / dpr, tall, low: !tall && H / n < 230 };
+  const W = w * dpr, H = h * dpr, tall = w < 800 && h > w * 0.95, least = Math.max(1, Math.round(1.9 * dpr)), fit = Math.max(least, Math.floor(tall ? W / 215 : Math.min(W / 424, H / 236)));
+  const flat = !tall && H / fit < 190, n = flat ? Math.max(1, Math.round(1.6 * dpr)) : fit; // the smallest phones held sideways: the set one step smaller, the words as large as before
+  return { k: n / dpr, tall, low: flat || (!tall && H / n < 230) };
 }
 /** Puts the painted set behind what `overlay()` has just written, and people where they stand. */
 export function raise(id: string, paint: Paint) {
