@@ -398,6 +398,7 @@ export const FOLK: FolkDef[] = [
       ["pal", "{pal} can be king. The last king was a shell. He resigned."],
       ["ride", "Can you ride over the bridge? This one here. No. The small one."],
       ["late", "I am not up late. I am up early. It depends where you start."],
+      "The big harbour out there was my idea. I built the small one first, so that they would know what to do.",
       "The sea takes the castle every night. That is fine. It has to live somewhere, too.",
     ],
     hop: "THE HARBOUR! ...is fine!" },
