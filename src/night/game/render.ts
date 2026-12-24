@@ -20,7 +20,9 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
-import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
+import { bubble, ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
+import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
+import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
@@ -102,21 +104,6 @@ function softBlob(color: string) {
   return b;
 }
 const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
-// Pixel strokes (owner: "no cheap vector lines"): a path or an ellipse laid down as square blocks on the pixel grid,
-// so lightning, leftover beams and shock rings read as hand-placed pixels instead of smooth canvas strokes.
-function pixPath(c: CanvasRenderingContext2D, pts: { x: number; y: number }[], w: number, color: string) {
-  const s = Math.max(1, Math.round(w)), h = Math.floor(s / 2), step = Math.max(1, s * 0.6);
-  c.fillStyle = color;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
-    for (let k = 0; k <= n; k++) c.fillRect(Math.round(a.x + (b.x - a.x) * (k / n)) - h, Math.round(a.y + (b.y - a.y) * (k / n)) - h, s, s);
-  }
-}
-function pixEllipse(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, w: number, color: string) {
-  const s = Math.max(1, Math.round(w)), h = Math.floor(s / 2), n = Math.max(16, Math.ceil(((rx + ry) * Math.PI) / Math.max(1, s * 0.6)));
-  c.fillStyle = color;
-  for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; c.fillRect(Math.round(cx + Math.cos(t) * rx) - h, Math.round(cy + Math.sin(t) * ry) - h, s, s); }
-}
 // A shot's halo as a dithered pixel ring rather than a soft radial gradient.
 const halos = new Map<string, HTMLCanvasElement>();
 function pixHalo(color: string) {
@@ -648,8 +635,8 @@ export class RunView {
         c.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
           const a = this.t * (4 + k * 8) + (i * Math.PI) / 2;
-          c.globalAlpha = (0.5 + 0.12 * i) * fade; c.strokeStyle = i % 2 ? "#c8a0ff" : "#5af0ff";
-          c.beginPath(); c.ellipse(cx, cy, rr * (0.45 + i * 0.13), rr * (0.32 + i * 0.09), 0, a, a + 1.6); c.stroke();
+          c.globalAlpha = (0.5 + 0.12 * i) * fade; const col = i % 2 ? "#c8a0ff" : "#5af0ff";
+          pixArc(c, cx, cy, rr * (0.45 + i * 0.13), rr * (0.32 + i * 0.09), 2, col, a, a + 1.1); pixArc(c, cx, cy, rr * (0.45 + i * 0.13), rr * (0.32 + i * 0.09), 1, col, a - 0.7, a);
         }
         // Accretion disc: specks of street and starlight spiralling in, faster as they near the core.
         for (let i = 0; i < 26; i++) {
@@ -657,8 +644,7 @@ export class RunView {
           c.globalAlpha = fade * (0.4 + ph * 0.6); c.fillStyle = i % 4 === 0 ? "#ffffff" : i % 2 ? "#c8a0ff" : "#5af0ff";
           c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.72), ph > 0.7 ? 2 : 1, 1);
         }
-        c.globalAlpha = 0.6 * fade; c.strokeStyle = "#8a4aff"; c.lineWidth = 1; c.setLineDash([3, 4]);
-        c.beginPath(); c.ellipse(cx, cy, z.r, z.r * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+        c.globalAlpha = 0.6 * fade; pixArc(c, cx, cy, z.r, z.r * 0.72, 1, "#8a4aff", 0, Math.PI * 2, [3, 4], this.t * 14);
         c.globalAlpha = 1;
         continue;
       }
@@ -733,12 +719,8 @@ export class RunView {
       c.fillStyle = "#5af0a0";
       ellipse(c, X(x.x), Y(x.y), EXFIL_RADIUS, EXFIL_RADIUS / 1.3);
       c.globalAlpha = 0.9;
-      c.strokeStyle = "#5af0a0";
-      c.lineWidth = 1;
-      c.setLineDash([3, 3]);
-      c.beginPath(); c.ellipse(X(x.x), Y(x.y), EXFIL_RADIUS, EXFIL_RADIUS / 1.3, 0, 0, Math.PI * 2); c.stroke();
-      c.setLineDash([]);
-      if (k > 0) { c.lineWidth = 3; c.strokeStyle = "#ffffff"; c.beginPath(); c.ellipse(X(x.x), Y(x.y), EXFIL_RADIUS + 3, EXFIL_RADIUS / 1.3 + 3, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
+      pixArc(c, X(x.x), Y(x.y), EXFIL_RADIUS, EXFIL_RADIUS / 1.3, 1, "#5af0a0", 0, Math.PI * 2, [3, 3], -this.t * 8);
+      if (k > 0) pixArc(c, X(x.x), Y(x.y), EXFIL_RADIUS + 3, EXFIL_RADIUS / 1.3 + 3, 3, "#ffffff", -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
       c.globalAlpha = 1;
     }
     for (const t of run.telegraphs) {
@@ -911,21 +893,20 @@ export class RunView {
       if (s.kind === "seed" && !s.hostile) {
         // Clown Bot seeds: a melon streak, pink flesh and a dark seed head; longer and hotter with every level.
         const sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, len = 5 + (s.lv ?? 1) * 1.6;
-        c.lineCap = "round";
-        c.strokeStyle = "#2a8a3a"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(s.x - ux * len), Y(s.y - uy * len)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
-        c.strokeStyle = (s.lv ?? 1) >= 6 ? "#fff0a0" : "#ff7a9a"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(s.x - ux * len * 0.7), Y(s.y - uy * len * 0.7)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        pixLine(c, X(s.x - ux * len), Y(s.y - uy * len), X(s.x), Y(s.y), 3, "#2a8a3a", true);
+        pixLine(c, X(s.x - ux * len * 0.7), Y(s.y - uy * len * 0.7), X(s.x), Y(s.y), 1, (s.lv ?? 1) >= 6 ? "#fff0a0" : "#ff7a9a");
         c.fillStyle = "#16121f"; c.fillRect(X(s.x) - 1, Y(s.y) - 1, 3, 2);
         continue;
       }
       if (s.kind === "ball" && !s.hostile) {
         // Fetch: a fuzzy tennis ball with a green-yellow streak behind it, longer with every level.
         const sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, len = 6 + (s.lv ?? 1) * 2;
-        c.globalCompositeOperation = "lighter"; c.lineCap = "round";
-        c.globalAlpha = 0.5; c.strokeStyle = "#d8f040"; c.lineWidth = 5; c.beginPath(); c.moveTo(X(s.x - ux * len), Y(s.y - uy * len)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.5; pixLine(c, X(s.x - ux * len), Y(s.y - uy * len), X(s.x), Y(s.y), 5, "#d8f040", true);
         c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
         const b = pixBall("#d8f040", "#f8ffb0", "#7a9a1a", s.evo ? 5 : 4);
         c.drawImage(b, Math.round(X(s.x) - b.width / 2), Math.round(Y(s.y) - b.height / 2));
-        c.strokeStyle = "#ffffff"; c.lineWidth = 1; c.beginPath(); c.arc(X(s.x), Y(s.y), s.evo ? 3 : 2, s.t * 12, s.t * 12 + 2.2); c.stroke();
+        pixArc(c, X(s.x), Y(s.y), s.evo ? 3 : 2, s.evo ? 3 : 2, 1, "#ffffff", s.t * 12, s.t * 12 + 2.2);
         continue;
       }
       if (s.kind === "bolt" && s.el === "volt" && !s.hostile) { this.comet(s.x, s.y, s.vx, s.vy, Math.min(6, 2 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1 : 0)), s.t, 2); continue; }
@@ -944,16 +925,15 @@ export class RunView {
         // Glowing skill shots (fireballs, bones, prongs): an additive halo under the sprite.
         c.globalCompositeOperation = "lighter";
         c.globalAlpha = 0.35; c.fillStyle = s.flare;
-        c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 2.2, 0, Math.PI * 2); c.fill();
+        pixOval(c, X(s.x), Y(s.y), s.r * 2.2, s.r * 2.2, s.flare);
         c.globalAlpha = 0.6; c.fillStyle = "#ffffff";
-        c.beginPath(); c.arc(X(s.x), Y(s.y), s.r * 0.8, 0, Math.PI * 2); c.fill();
+        pixOval(c, X(s.x), Y(s.y), s.r * 0.8, s.r * 0.8, "#ffffff");
         c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       }
       if (s.kind === "knife" && !s.hostile) {
-        c.globalCompositeOperation = "lighter"; c.lineCap = "round";
-        c.globalAlpha = 0.45; c.strokeStyle = "#8a2ad8"; c.lineWidth = 4;
-        c.beginPath(); c.moveTo(X(s.x - s.vx * 0.06), Y(s.y - s.vy * 0.06)); c.lineTo(X(s.x), Y(s.y)); c.stroke();
-        c.globalAlpha = 0.8; c.strokeStyle = "#e8d8ff"; c.lineWidth = 1; c.stroke();
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.45; pixLine(c, X(s.x - s.vx * 0.06), Y(s.y - s.vy * 0.06), X(s.x), Y(s.y), 4, "#8a2ad8", true);
+        c.globalAlpha = 0.8; pixLine(c, X(s.x - s.vx * 0.06), Y(s.y - s.vy * 0.06), X(s.x), Y(s.y), 1, "#e8d8ff");
         c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       }
       const img = shotSprite(s.kind);
@@ -1103,10 +1083,8 @@ export class RunView {
       const a = Math.max(0, 1 - g.r / g.max);
       if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
       if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "lighter"; continue; }
-      c.globalAlpha = Math.min(1, a * 1.4);
-      pixEllipse(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * (0.5 + a), g.color);
-      pixEllipse(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(1, g.width * 0.3), "#ffffff");
-      if (g.big) { c.globalAlpha = a * 0.35; pixEllipse(c, X(g.x), Y(g.y), g.r * 0.85, g.r * 0.6, g.width * 3, g.color); }
+      if (g.big) { c.globalAlpha = a * 0.22; pixBand(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * 3.5, g.color); }
+      pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4), g.color, g.max);
     }
     // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
     for (const t of run.telegraphs) {
@@ -1115,9 +1093,7 @@ export class RunView {
       if (t.drop === "meteor") {
         const hx = t.x + (1 - k) * 160, hy = t.y - (1 - k) * 260;
         c.globalAlpha = 0.9;
-        c.strokeStyle = "#ff6a2a"; c.lineCap = "round";
-        c.lineWidth = 7; c.beginPath(); c.moveTo(X(hx + 40), Y(hy - 65)); c.lineTo(X(hx), Y(hy)); c.stroke();
-        c.strokeStyle = "#ffe08a"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(hx + 20), Y(hy - 32)); c.lineTo(X(hx), Y(hy)); c.stroke();
+        pixLine(c, X(hx + 40), Y(hy - 65), X(hx), Y(hy), 7, "#ff6a2a", true); pixLine(c, X(hx + 20), Y(hy - 32), X(hx), Y(hy), 3, "#ffe08a", true);
         c.drawImage(r.glow("#ff8a3a", 14), X(hx - 14), Y(hy - 14));
       } else {
         const img = duck(Math.floor(this.t * 10), true), s = 2.6 * (0.5 + k * 0.5);
@@ -1240,18 +1216,13 @@ export class RunView {
         c.globalAlpha = Math.min(1, a * 1.8);
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "flash" && p.color[0] === "#" && p.color.length === 7) {
-        // Stepped flash in hard bands instead of a soft gradient.
-        const fr = flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
+        // Anything larger than a spark is light through a lens (gfx/flare); the small ones are a stepped star of a few pixels.
+        const fr = p.size >= 18 ? flareFx(p.color, p.size) : flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
         c.globalAlpha = 1;
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "ring") {
-        c.globalAlpha = a;
-        c.strokeStyle = p.color;
-        c.lineWidth = 2;
         const rad = p.size * (1.2 - a * 0.6);
-        c.beginPath();
-        c.ellipse(X(p.x), Y(p.y), rad, rad * 0.7, 0, 0, Math.PI * 2);
-        c.stroke();
+        pixShock(c, X(p.x), Y(p.y), rad, rad * 0.7, 2 + Math.min(3, p.size / 130), a, p.color, p.size);
       } else if (p.kind === "flash") {
         c.globalAlpha = a;
         c.drawImage(r.glow(p.color, Math.max(4, Math.round(p.size))), X(p.x - p.size), Y(p.y - p.size));
@@ -1485,9 +1456,7 @@ export class RunView {
       c.globalAlpha = fade; c.drawImage(s.frames[fr], -s.ax, -s.ay, s.w, s.h);
       c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.35 * fade; c.drawImage(r.glow("#c39bff", 14), -14, -hi / 2 - 14);
       c.restore(); c.globalAlpha = fade; c.globalCompositeOperation = "source-over";
-      c.strokeStyle = "#c39bff"; c.lineWidth = 1; c.beginPath();
-      for (let i = 0; i < 14; i++) { const ang = i * 0.7 + a.t * 8, d = i * 0.35; c.lineTo(x + Math.cos(ang) * d, y - hi - 6 + Math.sin(ang) * d * 0.6); }
-      c.stroke(); c.globalAlpha = 1;
+      pixPath(c, Array.from({ length: 14 }, (_, i) => { const ang = i * 0.7 + a.t * 8, d = i * 0.35; return { x: x + Math.cos(ang) * d, y: y - hi - 6 + Math.sin(ang) * d * 0.6 }; }), 1, "#c39bff"); c.globalAlpha = 1;
       return;
     }
     if (a.pet) {
@@ -1576,6 +1545,8 @@ export class RunView {
   // The player's last drawn frame, for the see-through silhouette when the crowd stands in front.
   private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
   private trailT = 0;
+  private wasDash = false;
+  private snap: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number } | null = null;
   private stepK = -1;
   /** How awakened the Stray looks (gfx/look), what Street Cred gives it from the start, and the last rank shown. */
   waking: Look | undefined;
@@ -1620,10 +1591,8 @@ export class RunView {
       if (sk.level >= 7 && this.showPlayer && !former) {
         // Ascended: a slow golden halo under the player.
         c.globalAlpha = 0.55 + Math.sin(this.t * 4) * 0.15;
-        c.strokeStyle = "#ffd25c"; c.lineWidth = 2;
-        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 22, 9, 0, this.t * 2, this.t * 2 + Math.PI * 1.6); c.stroke();
-        c.strokeStyle = "#fff6c0"; c.lineWidth = 1;
-        c.beginPath(); c.ellipse(X(run.px), Y(run.py), 26, 11, 0, -this.t * 3, -this.t * 3 + Math.PI); c.stroke();
+        pixArc(c, X(run.px), Y(run.py), 22, 9, 2, "#ffd25c", this.t * 2, this.t * 2 + Math.PI * 1.6);
+        pixArc(c, X(run.px), Y(run.py), 26, 11, 1, "#fff6c0", -this.t * 3, -this.t * 3 + Math.PI);
         c.globalAlpha = 1;
       }
       if (sk.id === "abduction" && this.showPlayer) {
@@ -1634,8 +1603,7 @@ export class RunView {
           const lift = Math.min(1, sk.t * 3) * 10;
           c.globalAlpha = 0.3; c.fillStyle = "#5af0ff";
           c.beginPath(); c.moveTo(X(ux + 9), Y(uy + 10)); c.lineTo(X(ux + 17), Y(uy + 10)); c.lineTo(X(e.x + 12), Y(e.y + 2)); c.lineTo(X(e.x - 12), Y(e.y + 2)); c.closePath(); c.fill();
-          c.globalAlpha = 0.8; c.strokeStyle = "#c8ffff"; c.lineWidth = 1;
-          c.beginPath(); c.moveTo(X(ux + 13), Y(uy + 10)); c.lineTo(X(e.x), Y(e.y - lift)); c.stroke();
+          c.globalAlpha = 0.8; pixLine(c, X(ux + 13), Y(uy + 10), X(e.x), Y(e.y - lift), 1, "#c8ffff");
           c.globalAlpha = 1;
         }
         { const u = ufoSprite(Math.floor(this.t * 6)); c.drawImage(u.img, X(ux + 13 - u.ax), Y(uy + 8 - u.ay)); }
@@ -1748,19 +1716,24 @@ export class RunView {
     if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
     const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     this.trailT -= dt;
-    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.03; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
-    for (const g of this.trail) {
-      g.t += dt;
-      const ghost = tinted(g.img, tint);
+    // What a dash leaves behind: the figure in the shades of its colour, every step of the way, falling to pieces (gfx/flare).
+    // The Flash Step leaves a photograph: white for a blink, then held in the corners of a viewfinder.
+    if (run.dashT > 0 && !this.wasDash && run.classId === "cat") { this.snap = { x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }; this.trailT = 0.05; }
+    this.wasDash = run.dashT > 0;
+    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.055; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
+    const echo = (g: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }, life: number, pal: string, held = 0) => {
+      const q = echoFx(g.img, pal), pic = q[Math.max(0, Math.min(ECHO - 1, Math.floor(((g.t - held) / (life - held)) * ECHO)))];
       c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - SP_FOOT); if (g.dir < 0) c.scale(-1, 1);
-      c.globalAlpha = Math.max(0, 0.55 - g.t * 2.2); c.drawImage(ghost, -ghost.width / 2, 0); c.restore();
-    }
+      if (held && g.t < 0.05) c.drawImage(tinted(g.img, "#ffffff"), -g.img.width / 2, 0); else c.drawImage(pic, -pic.width / 2, -ECHO_UP); c.restore();
+    };
+    for (const g of this.trail) { g.t += dt; c.globalAlpha = 0.7 - g.t; echo(g, 0.32, run.classId === "cat" ? "#ffffff" : tint); }
     c.globalAlpha = 1;
-    this.trail = this.trail.filter((g) => g.t < 0.25);
+    this.trail = this.trail.filter((g) => g.t < 0.32);
+    if (this.snap) { const g = this.snap; g.t += dt; if (g.t >= 0.62) this.snap = null; else { echo(g, 0.62, "#ffffff", 0.26); finder(c, Math.round(g.x - r.ox) - 19, Math.round(g.y - r.oy) - 46, 38, 50, g.t / 0.62); } }
     // Footfalls kick up a little dust.
     if (anim === "run" && k !== this.stepK && k % 3 === 0 && run.particles.length < 820) run.particles.push({ x: run.px - dir0 * 5, y: run.py - 1, vx: -dir0 * 10, vy: -8, life: 0.35, max: 0.35, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
     this.stepK = k;
-    if (run.root > 0) { c.strokeStyle = "#c8b070"; c.lineWidth = 1; for (let i = -8; i <= 8; i += 4) { c.beginPath(); c.moveTo(x + i, y - 26); c.lineTo(x - i, y); c.stroke(); } }
+    if (run.root > 0) for (let i = -8; i <= 8; i += 4) pixLine(c, x + i, y - 26, x - i, y, 1, "#c8b070");
     c.save();
     c.translate(x, y - SP_FOOT);
     // Skills turn run.face toward their target; while running or dashing the body faces the way it moves,
@@ -2084,22 +2057,15 @@ export class RunView {
     if (e.shield) {
       const col = ELEMENT_COLOR[e.shield.el];
       const loud = this.run.enemies.length <= 60 || this.spoken.has(e.id); // in a heap the bubbles added up to a fog
-      c.globalAlpha = (loud ? 0.35 : 0.16) + Math.sin(this.t * 5 + e.id) * (loud ? 0.1 : 0.04);
-      c.strokeStyle = col;
-      c.lineWidth = 1;
-      c.beginPath();
-      c.ellipse(x, y - hi / 2 - lift, wd / 2 + 1, hi / 2 + 3, 0, 0, Math.PI * 2);
-      c.stroke();
-      if (loud) { c.globalAlpha = 0.12; c.fillStyle = col; c.fill(); }
+      const b = bubble(col, wd / 2 + 1, hi / 2 + 3, loud);
+      c.globalAlpha = (loud ? 0.4 : 0.16) + Math.sin(this.t * 5 + e.id) * (loud ? 0.1 : 0.04);
+      c.drawImage(b, Math.round(x - b.width / 2), Math.round(y - hi / 2 - lift - b.height / 2));
       c.globalAlpha = 1;
     }
     if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - hi - lift - 2, 2, 2); }
     if (e.kind === "hypeman") {
       c.globalAlpha = 0.12 + Math.sin(this.t * 6) * 0.05;
-      c.strokeStyle = "#ff4fd8";
-      c.beginPath();
-      c.ellipse(x, y, 90, 63, 0, 0, Math.PI * 2);
-      c.stroke();
+      pixArc(c, x, y, 90, 63, 1, "#ff4fd8");
       c.globalAlpha = 1;
     }
   }

@@ -1,6 +1,7 @@
 // How The Depths look beyond their walls (rules in game/dive): portcullises that slam and rise, the sign over each door
 // that says what waits behind it, valves, flood water, the shaft down, the camp with its fire, stall and lift.
 // Sprites on the lit painter (gfx/rig), moving water drawn per frame. Drawing only.
+import { pixArc } from "./pixline";
 import { mix, Pix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText, textWidth } from "./font";
@@ -269,14 +270,14 @@ export function diveGround(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: numb
     c.globalAlpha = 1;
   }
   const ring = (x: number, y: number, r: number, col: string, k: number) => {
-    c.globalAlpha = 0.55; c.strokeStyle = col; c.lineWidth = 1; c.setLineDash([3, 3]); c.lineDashOffset = -t * 8; c.beginPath(); c.ellipse(X(x), Y(y), r, r / 1.3, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
-    if (k > 0) { c.globalAlpha = 1; c.lineWidth = 3; c.beginPath(); c.ellipse(X(x), Y(y), r, r / 1.3, 0, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k) * Math.PI * 2); c.stroke(); }
+    c.globalAlpha = 0.55; pixArc(c, X(x), Y(y), r, r / 1.3, 1, col, 0, Math.PI * 2, [3, 3], -t * 8);
+    if (k > 0) { c.globalAlpha = 1; pixArc(c, X(x), Y(y), r, r / 1.3, 3, col, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k) * Math.PI * 2); }
     c.globalAlpha = 1; c.lineWidth = 1;
   };
   if (dive.state === "fight" && dive.cur.channel) for (const v of dive.cur.valves) if (dive.valveCd <= 0 && !dive.surge) ring(v.x, v.y, 15, "#ff8a5a", Math.hypot(run.px - v.x, (run.py - v.y) * 1.3) < 15 ? dive.valveHold / 0.45 : 0);
   for (const o of dive.offers) if (!o.sold) ring(o.x, o.y, 17, run.caps >= o.cost ? "#ffd25c" : "#6a6070", o.hold / 0.8);
   for (const f of dive.fires) if (!f.lit && dive.state === "fight") ring(f.x, f.y, 24, "#ffb03a", f.hold / FIRE_HOLD);
-  for (const f of dive.fires) if (f.lit) { c.globalAlpha = 0.35; c.strokeStyle = "#ff8a3a"; c.beginPath(); c.ellipse(X(f.x), Y(f.y), 56 + Math.sin(t * 5) * 1.5, 43 + Math.sin(t * 5), 0, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; }
+  for (const f of dive.fires) if (f.lit) { c.globalAlpha = 0.35; pixArc(c, X(f.x), Y(f.y), 56 + Math.sin(t * 5) * 1.5, 43 + Math.sin(t * 5), 1, "#ff8a3a"); c.globalAlpha = 1; }
   // The idol's bargains: a rune circle for each, its gift burning above it.
   for (const s of dive.stones) {
     const x = X(s.x), y = Y(s.y), k = s.hold / PACT_HOLD;

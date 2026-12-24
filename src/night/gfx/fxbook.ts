@@ -113,23 +113,18 @@ function burst(a: number, seed: number, n = 11) {
   const u = (a / (Math.PI * 2) + 1) * n + hash2(seed, 3, 7), i = Math.floor(u), t = Math.abs(u - i - 0.5) * 2;
   return 0.32 + (0.3 + hash2(i % n, seed, 5) * 0.38) * Math.pow(1 - t, 1.5);
 }
-// Above 64 it is a crown of rays with an open middle: a big flash goes off around somebody, and that somebody stays in sight.
-const OPEN = [0.34, 0.46, 0.6, 0.76], TURN = 1024;
 export function flashFx(pal: string, r: number) {
-  const R = bucket(r, [8, 14, 22, 32, 46, 64, 90, 130, 180]), big = R > 64;
+  const R = bucket(r, [8, 14, 22, 32, 46, 64]);
   const P = ramp(pal);
   return bake(`flash:${pal}:${R}`, 4, R * 2 + 4, (p, k, f, c) => {
     const rad = R * (0.75 + k * 0.35);
-    // The outline once per direction and not once per pixel: a big one would cost a whole frame otherwise.
-    const rim = big ? Float32Array.from({ length: TURN }, (_, i) => burst((i / TURN) * Math.PI * 2 - Math.PI, R + (f >> 1))) : null;
     for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
-      const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.sqrt(dx * dx + dy * dy) / rad;
-      if (d > 1 || (big && d < OPEN[f] * 0.36)) continue; // no ray is longer than 1, none starts before that
-      const at = Math.atan2(dy, dx), edge = rim ? rim[Math.floor(((at + Math.PI) / (Math.PI * 2)) * TURN) % TURN] : burst(at, R + (f >> 1));
+      const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.hypot(dx, dy) / rad;
+      const edge = burst(Math.atan2(dy, dx), R + (f >> 1));
       if (d > edge) continue;
       // Later frames hollow out from the centre and drop to darker bands.
-      if (big ? d < OPEN[f] * edge * 1.15 : f >= 2 && d < (f - 1.3) * 0.5) continue;
-      const v = (d / edge) * (big ? 3 : 3.4) + f * 0.7;
+      if (f >= 2 && d < (f - 1.3) * 0.5) continue;
+      const v = (d / edge) * 3.4 + f * 0.7;
       if (v > 4.4) continue;
       p.set(x, y, P[band(v, x, y, 5)]);
     }
@@ -544,6 +539,25 @@ export function pixelRing(col: string, rad: number, width: number, squash = 0.72
   const cv = p.canvas();
   ringCache.set(key, cv);
   return cv;
+}
+
+// ---------------------------------------------------------------- shield bubble
+// The element shield around an enemy: a rim of one pixel, a breath of its colour along the inside and a glint at the
+// upper left. `loud` = false is the rim alone, for a heap of them.
+const bubbles = new Map<string, HTMLCanvasElement>();
+export function bubble(col: string, rx: number, ry: number, loud: boolean) {
+  rx = Math.max(4, Math.round(rx)); ry = Math.max(4, Math.round(ry));
+  const key = `${col}:${rx}:${ry}:${loud}`, hit = bubbles.get(key); if (hit) return hit;
+  const P = ramp(col), p = new Pix(rx * 2 + 3, ry * 2 + 3), inside = (x: number, y: number) => ((x - rx - 1) / (rx + 0.4)) ** 2 + ((y - ry - 1) / (ry + 0.4)) ** 2 <= 1;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    if (!inside(x, y)) continue;
+    const dx = (x - rx - 1) / rx, dy = (y - ry - 1) / ry, d = Math.hypot(dx, dy), lit = -dx * 0.6 - dy * 0.8;
+    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) p.set(x, y, lit > 0.45 ? P[0] : lit > -0.3 ? P[2] : P[3]);
+    else if (!loud) continue;
+    else if (d > 0.78 && d < 0.88 && lit > 0.66) p.set(x, y, P[0]);
+    else if (d > 0.84 - 0.1 * lit ? (x + y) % 2 === 0 : d > 0.66 && x % 2 === 0 && y % 2 === 0) p.set(x, y, P[3]);
+  }
+  const cv = p.canvas(); bubbles.set(key, cv); return cv;
 }
 
 // ---------------------------------------------------------------- ice sheet

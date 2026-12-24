@@ -1,6 +1,7 @@
 // Pictures for the short jobs in the city (rules in game/missions, words in data/missions): eleven people with a look of
 // their own, the parcel, two doors, a shutter that jams, four plates and an angry box, a net on a pole, and what lies on
 // the ground around a pie that is gone. Whole pixels; whatever has to be read is drawn after the night has darkened the picture.
+import { pixArc } from "./pixline";
 import { Pix } from "./pixel";
 import { ctxText } from "./font";
 import { art, once, questSign, smallArt, type Art } from "./questart";
@@ -82,7 +83,7 @@ export function missionGround(c: Ctx, X: Num, Y: Num, q: Missions, run: Run, t: 
     if (kind === "wet") { c.fillStyle = "#4a7ab0"; c.beginPath(); c.ellipse(X(ax), Y(ay), 20, 9, 0, 0, 6.283); c.fill(); c.fillStyle = "#a8d8f8"; c.fillRect(X(ax) - 9, Y(ay) - 4, 10, 1); c.fillRect(X(ax) + 3, Y(ay) + 2, 7, 1); }
     for (let i = 1; i < 11; i++) { const k = i / 11, x = ax + (bx - ax) * k, y = ay + (by - ay) * k + Math.sin(k * 3.1) * 7; if (kind === "crumbs") for (let j = 0; j < 4; j++) { c.fillStyle = ["#ffdc9a", "#e0a050", "#b87030"][(i + j) % 3]; c.fillRect(X(x + (hash2(i, j, 3) - 0.5) * 12), Y(y + (hash2(i, j, 8) - 0.5) * 7), 2, 2); } else { const l = i % 2 ? 1 : -1; c.fillStyle = kind === "wet" ? "#8ac8f0" : "#fff8f0"; c.fillRect(X(x) - 2, Y(y + l * 3), 5, 2); c.fillRect(X(x) + (s > 0 ? 3 : -3), Y(y + l * 3), 2, 1); } } c.globalAlpha = 1;
   }
-  if (m.kind === "parcel" && m.fall > 0) { c.strokeStyle = "#ff7a3a"; c.globalAlpha = 0.8; c.beginPath(); c.ellipse(X(m.tx), Y(m.ty), BOOM_R, BOOM_R * 0.62, 0, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
+  if (m.kind === "parcel" && m.fall > 0) { c.globalAlpha = 0.8; pixArc(c, X(m.tx), Y(m.ty), BOOM_R, BOOM_R * 0.62, 1, "#ff7a3a"); c.globalAlpha = 1; }
 }
 let warmed: Mission | null = null, warmN = 0;
 export function missionObjects(list: Push, c: Ctx, X: Num, Y: Num, q: Missions, run: Run, t: number, on: On) {

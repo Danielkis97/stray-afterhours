@@ -1,6 +1,7 @@
 // How the street's happenings look (game/street): a crate on a parachute with a red flare, a food truck with a lit
 // hatch, a glitching ATM, a hydrant's water column, a hissing gas cloud with its countdown, a transformer's sparks.
 // Sprites on the lit painter (gfx/rig); the rest is drawn per frame. Drawing only.
+import { pixArc, pixPath } from "./pixline";
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
@@ -103,13 +104,12 @@ export function clawObjects(push: (y: number, draw: () => void) => void, c: Canv
 export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
   for (const h of list) {
     if (h.kind === "dealer" && !h.done) { // where to stand, and how long the handshake still takes
-      const k = Math.min(1, (h.hold ?? 0) / DEAL_HOLD), r = DEAL_NEAR; c.strokeStyle = "#c84aff"; c.lineWidth = 1; c.globalAlpha = 0.55; c.setLineDash([3, 3]); c.lineDashOffset = -t * 8; c.beginPath(); c.ellipse(X(h.x), Y(h.y), r, r / 1.3, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
-      if (k > 0) { c.globalAlpha = 1; c.lineWidth = 3; c.beginPath(); c.ellipse(X(h.x), Y(h.y), r, r / 1.3, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); c.lineWidth = 1; } c.globalAlpha = 1;
+      const k = Math.min(1, (h.hold ?? 0) / DEAL_HOLD), r = DEAL_NEAR; c.globalAlpha = 0.55; pixArc(c, X(h.x), Y(h.y), r, r / 1.3, 1, "#c84aff", 0, Math.PI * 2, [3, 3], -t * 8);
+      if (k > 0) { c.globalAlpha = 1; pixArc(c, X(h.x), Y(h.y), r, r / 1.3, 3, "#c84aff", -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); } c.globalAlpha = 1;
     }
     if (h.kind === "gas") {
       const k = h.t / 6, pulse = 0.35 + 0.35 * Math.abs(Math.sin(t * (4 + k * 10)));
-      c.strokeStyle = k > 0.75 ? "#ff5a3a" : "#9aff5a"; c.globalAlpha = pulse; c.lineWidth = 1;
-      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r, h.r * 0.62, 0, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = pulse; pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.62, 1, k > 0.75 ? "#ff5a3a" : "#9aff5a");
       c.globalAlpha = 0.16 + k * 0.12; c.fillStyle = "#7ad04a"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * Math.min(1, k * 1.6), h.r * 0.62 * Math.min(1, k * 1.6), 0, 0, Math.PI * 2); c.fill();
     } else if (h.kind === "truck") {
       c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = h.on ? "#7ee08a" : "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
@@ -123,9 +123,9 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
       if (on) { c.fillStyle = "#ffd25c"; c.globalAlpha = 1; for (let i = 0; i < Math.round(64 * k); i++) { const a = -Math.PI / 2 + (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * (h.r + 3)), Y(h.y + Math.sin(a) * (h.r + 3) * 0.8), 1, 1); } }
       c.globalAlpha = 0.5; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc"; c.fillRect(X(h.x) - 6, Y(h.y), 12, 1); c.fillRect(X(h.x), Y(h.y) - 4, 1, 9);
     } else if (h.kind === "boom") {
-      const k = Math.min(1, h.t / 0.85); c.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t * 20)); c.strokeStyle = "#ff5a3a"; c.lineWidth = 1;
-      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * k, h.r * 0.62 * k, 0, 0, Math.PI * 2); c.stroke();
-      c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r, h.r * 0.62, 0, 0, Math.PI * 2); c.stroke();
+      const k = Math.min(1, h.t / 0.85); c.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t * 20)); 
+      pixArc(c, X(h.x), Y(h.y), h.r * k, h.r * 0.62 * k, 1, "#ff5a3a");
+      pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.62, 1, "#ff5a3a");
     } else if (h.kind === "drop" && !h.landed) {
       const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05060c"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, 0, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); c.fillStyle = "#ff4a3a"; c.fillRect(X(h.x) - 1, Y(h.y) - 1, 2, 2);
@@ -241,9 +241,9 @@ export function streetGlow(c: CanvasRenderingContext2D, X: (x: number) => number
     for (let i = 0; i < 4; i++) { const a = t * 17 + i * 1.7; c.globalAlpha = 0.8; c.fillStyle = i % 2 ? "#ffffff" : "#8ad8ff"; c.fillRect(sx + Math.round(Math.cos(a) * 4), sy + Math.round(Math.sin(a * 1.3) * 3), 1, 1); }
     for (const z of h.zaps) {
       const n = 7, x0 = X(z.x), y0 = Y(z.y), x1 = X(z.tx), y1 = Y(z.ty);
-      c.globalAlpha = 1 - z.t / 0.18; c.strokeStyle = "#bfe8ff"; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y0);
-      for (let i = 1; i < n; i++) { const k = i / n; c.lineTo(Math.round(x0 + (x1 - x0) * k + Math.sin(i * 7.1 + z.t * 90) * 4), Math.round(y0 + (y1 - y0) * k + Math.cos(i * 5.3 + z.t * 80) * 4)); }
-      c.lineTo(x1, y1); c.stroke();
+      c.globalAlpha = 1 - z.t / 0.18; const pts = [{ x: x0, y: y0 }];
+      for (let i = 1; i < n; i++) { const k = i / n; pts.push({ x: x0 + (x1 - x0) * k + Math.sin(i * 7.1 + z.t * 90) * 4, y: y0 + (y1 - y0) * k + Math.cos(i * 5.3 + z.t * 80) * 4 }); }
+      pts.push({ x: x1, y: y1 }); pixPath(c, pts, 3, "#3a6ad8"); pixPath(c, pts, 1, "#e8f8ff");
     }
   }
   c.globalAlpha = 1; c.globalCompositeOperation = "source-over";

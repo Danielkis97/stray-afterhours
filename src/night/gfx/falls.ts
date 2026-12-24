@@ -1,6 +1,7 @@
 // The great fall of Blossom Springs: the river comes down three terraces of the mountain (world/wilds FALL). Sheets of water
 // made of falling strands, foam where they strike each ledge, spray that drifts with the wind, and on moonlit nights a
 // pale bow standing in it. Painted once in eight steps that run into each other; nothing is stretched or blurred.
+import { pixArc } from "./pixline";
 import { hash2 } from "../core/rng";
 import { FALL } from "../world/wilds";
 import { vn } from "./noise";
@@ -50,7 +51,7 @@ export class Falls {
     for (const m of this.mist) { const k = m.t / m.life, R = Math.round(m.r + k * 5), x = Math.round(m.x - r.ox), y = Math.round(m.y - r.oy); c.globalAlpha = 0.17 * (1 - k); c.fillStyle = "#e8fbff"; c.fillRect(x - R, y - R + 1, R * 2, R * 2 - 2); c.fillRect(x - R + 1, y - R, R * 2 - 2, R * 2); }
     // The moonbow: seven thin arcs, only really there when one looks for it.
     const bx = this.x + 26 - r.ox, by = this.y + 22 - r.oy; c.globalCompositeOperation = "lighter"; const a = 0.05 + 0.035 * Math.sin(this.t * 0.5);
-    ["#ff8a8a", "#ffc08a", "#fff0a0", "#a0ffb0", "#8ad8ff", "#a0a0ff", "#d8a0ff"].forEach((col, i) => { c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(Math.round(bx), Math.round(by), 78 - i * 2, 62 - i * 2, 0, Math.PI * 1.04, Math.PI * 1.96); c.stroke(); });
+    ["#ff8a8a", "#ffc08a", "#fff0a0", "#a0ffb0", "#8ad8ff", "#a0a0ff", "#d8a0ff"].forEach((col, i) => { c.globalAlpha = a; pixArc(c, bx, by, 78 - i * 2, 62 - i * 2, 2, col, Math.PI * 1.04, Math.PI * 1.96); });
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
   }
 }

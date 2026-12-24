@@ -1,3 +1,4 @@
+import { pixPath } from "../gfx/pixline";
 import { Collision } from "../world/collision";
 import { pen } from "../gfx/surface";
 import { generateHub, type Station } from "../world/hub";
@@ -454,8 +455,8 @@ export class Hub {
         c.globalAlpha = (1 - ph) * 0.9; c.fillStyle = i % 3 ? col : "#ffffff";
         c.fillRect(X(ex), Y(st.y - 6 - ph * 120), 1 + (i % 2), 1 + (i % 2));
       }
-      c.globalAlpha = 0.6 * pulse; c.strokeStyle = col; c.lineWidth = 1;
-      for (let k = -1; k <= 1; k += 2) { c.beginPath(); c.moveTo(X(st.x + k * 10), Y(st.y + 2)); c.lineTo(X(st.x + k * 30), Y(st.y + 10)); c.lineTo(X(st.x + k * 44), Y(st.y + 9)); c.stroke(); }
+      c.globalAlpha = 0.6 * pulse; 
+      for (let k = -1; k <= 1; k += 2) pixPath(c, [{ x: X(st.x + k * 10), y: Y(st.y + 2) }, { x: X(st.x + k * 30), y: Y(st.y + 10) }, { x: X(st.x + k * 44), y: Y(st.y + 9) }], 1, col);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";

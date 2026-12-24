@@ -62,15 +62,15 @@ export class Weather {
       const n = lowFx ? 70 : 170;
       while (this.drops.length < n) this.drops.push({ x: Math.random() * 4000, y: Math.random() * 4000, v: 260 + Math.random() * 140, l: 4 + Math.random() * 5 });
       this.drops.length = n;
-      c.strokeStyle = "#a8bcff"; c.lineWidth = 1;
+      c.fillStyle = "#a8bcff";
       c.globalAlpha = 0.32;
       c.beginPath();
       for (const d of this.drops) {
         d.y += d.v * dt; d.x -= d.v * 0.22 * dt;
         const x = (((d.x - r.ox) % W) + W) % W, y = (((d.y - r.oy) % H) + H) % H;
-        c.moveTo(Math.round(x) + 0.5, Math.round(y)); c.lineTo(Math.round(x + d.l * 0.25) + 0.5, Math.round(y - d.l));
+        const rx = Math.round(x), ry = Math.round(y), h = Math.round(d.l / 2); c.rect(rx, ry - h, 1, h); c.rect(rx + 1, ry - h * 2, 1, h); // two whole-pixel steps, one path
       }
-      c.stroke();
+      c.fill();
       // Splashes on the street.
       for (let i = 0; i < (lowFx ? 2 : 5); i++) {
         const x = Math.random() * W, y = Math.random() * H, wx = Math.floor((x + r.ox) / TILE), wy = Math.floor((y + r.oy) / TILE);
