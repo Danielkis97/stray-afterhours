@@ -64,7 +64,7 @@ export class Spots implements HubSystem {
   private pressed = 0; // the key is down for a moment
   private scene: { e: Epitaph; x: number; y: number; t: number } | null = null;
   private card = ""; private cardAt = { x: 0, y: 0, r: 0 };
-  private hold: { food: Food; t: number } | null = null;
+  hold: { food: Food; t: number } | null = null;
 
   constructor(private hub: Hub) {
     this.acts = new Acts(hub);
@@ -83,15 +83,15 @@ export class Spots implements HubSystem {
   private count(prefix: string) { return this.w.notes?.filter((n) => n.startsWith(prefix)).length ?? 0; }
   private epitaph(s: Spot): Epitaph | null { return s.text === "ninth" ? NINTH_PLOT : s.text?.startsWith("grave-") ? EPITAPHS[Number(s.text.slice(6))] ?? null : null; }
   private after(t: number, f: () => void) { this.later.push({ t, f }); }
-  private pop(x: number, y: number, text: string, col = GOLD) { this.pops.push({ x, y, text: text.toUpperCase(), col, t: 0 }); }
-  private bit(b: Partial<Bit> & { x: number; y: number }) { if (this.bits.length < 420) this.bits.push({ vx: 0, vy: 0, g: 0, t: 0, life: 1, col: "#ffffff", size: 1, ...b }); }
-  private burst(x: number, y: number, n: number, cols: string[], v = 60, g = 120, size = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (0.4 + Math.random() * 0.6); this.bit({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q * 0.7 - v * 0.5, g, life: 0.5 + Math.random() * 0.5, col: cols[i % cols.length], size: Math.random() < 0.4 ? size : 1, add: true }); } }
+  pop(x: number, y: number, text: string, col = GOLD) { this.pops.push({ x, y, text: text.toUpperCase(), col, t: 0 }); }
+  bit(b: Partial<Bit> & { x: number; y: number }) { if (this.bits.length < 420) this.bits.push({ vx: 0, vy: 0, g: 0, t: 0, life: 1, col: "#ffffff", size: 1, ...b }); }
+  burst(x: number, y: number, n: number, cols: string[], v = 60, g = 120, size = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (0.4 + Math.random() * 0.6); this.bit({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q * 0.7 - v * 0.5, g, life: 0.5 + Math.random() * 0.5, col: cols[i % cols.length], size: Math.random() < 0.4 ? size : 1, add: true }); } }
   /** Both hands are needed: whatever was in them is put away. */
   drop() { this.hold = null; this.close(); }
   /** For other systems: the camera leans that way until it is told 0, 0. */
   view(x: number, y: number) { this.look(x, y); }
   /** The camera looks at something else for a while. */
-  private look(x: number, y: number, hold = 0) { this.eye.tx = Math.max(-190, Math.min(190, x)); this.eye.ty = Math.max(-165, Math.min(120, y)); this.eye.hold = hold; }
+  look(x: number, y: number, hold = 0) { this.eye.tx = Math.max(-190, Math.min(190, x)); this.eye.ty = Math.max(-165, Math.min(120, y)); this.eye.hold = hold; }
   private water(x: number, y: number) { return this.hub.map.tiles[idx(Math.floor(x / TILE), Math.floor(y / TILE))] === T.Water; }
   /** The nearest place with water all round it. */
   private pool(x: number, y: number, far = 8, room = 1): { x: number; y: number } | null {
@@ -182,7 +182,7 @@ export class Spots implements HubSystem {
     }
   }
   // ---- cards
-  private show(c: Card, x: number, y: number, r: number) { this.card = c.title; this.cardAt = { x, y, r }; this.host.read(c); }
+  show(c: Card, x: number, y: number, r: number) { this.card = c.title; this.cardAt = { x, y, r }; this.host.read(c); }
   private close() { if (this.card) { this.card = ""; this.host.read(null); } }
   private readIt(s: Spot) {
     const H = this.host, e = this.epitaph(s);

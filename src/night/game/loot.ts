@@ -96,6 +96,7 @@ export type Profile = {
   orders?: OrdersRecord; // this week's Night Orders best (data/orders)
   history?: RunEntry[]; // the last 20 runs, newest first
   bell?: import("../data/bell").BellSave; // strokes hung, endings seen, what is packed (data/bell)
+  quests?: import("./questbook").QuestSave; // the stories of the town, errands and keepsakes (data/quests); cosmetic only
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 // One finished run in the history list (trophy wall).

@@ -30,6 +30,7 @@ import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
 import { Fishing } from "./fishing";
+import { Quests } from "./quests";
 import { bubble } from "../gfx/speech";
 import { crownOf, topOf } from "../gfx/spotart";
 import { NPC_LOOKS } from "../gfx/walker_folk";
@@ -87,6 +88,8 @@ export class Hub {
   near: Station | null = null;
   private own = 0.5; // how bright one's own light is right now
   arrival = 0;
+  /** During a talk at the foot of the picture: no keys over anything. */
+  quiet = false;
   // Set by the app: which species can be played, and which one is selected.
   unlocked = new Set<string>();
   // Shown on the plaza records screen; set by the app.
@@ -124,6 +127,8 @@ export class Hub {
   readonly folk: Folk;
   /** The belfry at the head of the Hall (game/belltown). */
   readonly bell: BellTown;
+  /** The stories of the town: talks, finds, errands and what they change (game/quests). */
+  readonly quests: Quests;
   /** The same people for other systems: where they are and whether they walk. They shout for themselves (barkCd). */
   get npcs(): { x: number; y: number; moving: boolean; barkCd: number; say: { text: string; life: number } | null }[] { return this.folk?.people ?? []; }
   constructor(public look: Appearance) {
@@ -145,6 +150,7 @@ export class Hub {
     this.systems.push((this.fishing = new Fishing(this, () => this.spotter.host)));
     this.systems.push((this.life = new Life(this)));
     this.systems.push((this.folk = new Folk(this, this.col)));
+    this.systems.push((this.quests = new Quests(this, this.col)));
     this.systems.push(new Falls());
     this.systems.push(new MoonGate(this));
     this.systems.push((this.bell = new BellTown(this, this.col)));
@@ -453,7 +459,7 @@ export class Hub {
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
     for (const s of this.systems) s.glow?.(r, dt);
-    for (const s of this.systems) s.labels?.(r);
+    for (const s of this.systems) if (!this.quiet || s !== this.spotter) s.labels?.(r);
     // Names and speech, drawn last so they stay readable.
     for (const n of this.named) {
       if (!r.onScreen(n.x, n.y, 60)) continue;

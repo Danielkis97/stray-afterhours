@@ -13,6 +13,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "reroll", label: "Reroll cards", canon: "r" },
   { id: "skate", label: "Skateboard (in town)", canon: "b" },
   { id: "map", label: "World map (in town)", canon: "m" },
+  { id: "journal", label: "Journal (in town)", canon: "j" },
 ];
 const KEY = "stray-night-keys";
 // chosen key -> canonical key
