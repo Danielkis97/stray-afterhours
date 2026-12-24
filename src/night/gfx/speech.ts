@@ -4,7 +4,7 @@ import { ctxText } from "./font";
 
 export type Speech = { alpha?: number; shown?: number; scale?: 1 | 2; w?: number; more?: boolean };
 const wrapped = new Map<string, string[]>();
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
   const key = `${width}|${text}`; let l = wrapped.get(key); if (l) return l;
   l = []; let cur = ""; for (const w of text.toUpperCase().split(" ")) { if (cur && (cur + " " + w).length > width) { l.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; } if (cur) l.push(cur);
   if (wrapped.size > 300) wrapped.clear(); wrapped.set(key, l); return l;
