@@ -21,7 +21,7 @@ const step = (i: number, n: number) => { const p = (i / n) * Math.PI * 2; return
 const DRAW: Pose = { lean: -0.12, nx: 6, ny: -96, ca: Math.PI - 0.5, fx: -30, fy: -60, hp: -0.1, jaw: 0.3 };
 const THROW: Pose = { lean: 0.18, nx: 46, ny: -66, ca: 1.25, fx: -26, fy: -56, jaw: 0.7, lx: 16, rx: -14 };
 const BAG: Pose = { lean: -0.08, fx: 4, fy: -104, nx: 34, ny: -44, ca: 0.2, hp: -0.25, jaw: 0.6 };
-const SWING0: Pose = { lean: -0.16, nx: -16, ny: -86, ca: Math.PI * 0.75, wr: 1, wb: Math.PI * 0.85, fx: -30, fy: -62, jaw: 0.3 };
+const SWING0: Pose = { lean: -0.16, nx: 40, ny: -98, ca: Math.PI * 0.93, wr: 1, wb: Math.PI * 0.25, fx: -30, fy: -62, jaw: 0.3 }; // the cane up beside his hat, the ball swings clear of his face
 const SWING1: Pose = { lean: 0.2, nx: 48, ny: -62, ca: 1.35, wr: 1, wb: 0.4, fx: -22, fy: -54, jaw: 0.8, lx: 18, rx: -16 };
 const RAISE: Pose = { lean: -0.12, nx: 24, ny: -112, ca: Math.PI, fx: -26, fy: -60, bob: -3, hp: -0.25, jaw: 0.6, hat: 1 };
 const SLAM: Pose = { lean: 0.22, nx: 40, ny: -34, ca: 0.05, bob: 3, jaw: 0.9, smash: 1, dust: 1, lx: 16, rx: -14 };
@@ -38,7 +38,7 @@ const ANIMS: Figure["anims"] = {
   wind1: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, BAG, ease(i / 4)) : { ...BAG, fy: -104 + (i % 2) * 3, seed: i }) },
   rel1: { n: 8, fps: 12, at: (i) => ({ ...(i < 4 ? { ...BAG, fy: -100 + (i % 2) * 6 } : mix(BAG, {}, ease((i - 3) / 4))), coins: i < 7 ? (i + 1) / 7 : 0, seed: i }) },
   // 2 Wrecking Ball: a ball on a chain hangs off the cane; he winds it back and lets it fly.
-  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, SWING0, ease(i / 4)), wr: Math.min(1, i / 2) } : { ...SWING0, wb: Math.PI * 0.85 + (i % 2) * 0.1, seed: i }) },
+  wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, SWING0, ease(i / 4)), wr: Math.min(1, i / 2) } : { ...SWING0, wb: SWING0.wb! + (i % 2) * 0.1, seed: i }) },
   rel2: { n: 7, fps: 14, at: (i) => ([
     { ...SWING1 }, { ...SWING1, wb: 0.1, seed: 1 }, { ...SWING1, wr: 0, fly: 0.25, seed: 2 }, { ...mix(SWING1, {}, 0.35), wr: 0, fly: 0.5, seed: 3 },
     { ...mix(SWING1, {}, 0.6), wr: 0, fly: 0.75 }, { ...mix(SWING1, {}, 0.85), wr: 0, fly: 1 }, {} ] as Pose[])[i] },
