@@ -28,6 +28,9 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - **Angeln am Strand** (`game/fishing.ts`, `data/fish.ts`): Hafen "Rope's End", fünf Stellen, Fische nach dem Takt eines Glockenseils, eigenes Fischbuch.
 - **Offene Welt**: Sitzen, Baden und Klettern mit eigenen Bewegungen, Kamera ohne Sprünge, Tierseite im Pass, freie Wände, Karte sofort offen.
 - **Kampfbild**: Gegner holen aus und schlagen sichtbar, vier Arten zu fallen, Figuren bremsen mit Gewicht, Treffer klingen nach Element.
+- **Licht und Wucht** (`gfx/flare.ts`, `gfx/pixline.ts`, `gfx/fxbook.ts`): Blitze wie durch eine Linse, beim Ausweichen zerfällt die Figur in Pixel, Hotshot
+  lässt ein Foto zurück, Druckwellen schwellen an und brechen auseinander. Regel: keine Zackensterne, keine glatten Linien der Zeichenfläche (`c.stroke()`),
+  kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
 - **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback und Scrapjaw. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
   mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).

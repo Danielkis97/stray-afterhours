@@ -109,6 +109,25 @@ test("the world map: clouds until one has been there, a click rides there, M and
   expect(errors).toEqual([]);
 });
 
+test("the clouds lift in hexagons: one per step into the unknown, and a save from before them keeps what it had stamped", async () => {
+  const r = await page.evaluate(async () => {
+    const { WorldMap, hexAt } = await import(/* @vite-ignore */ "/src/night/gfx/worldmap.ts" as string), hub = (window as unknown as { __night: { hub: Town & { spots: { kind: string; region: string; x: number; y: number }[] } } }).__night.hub;
+    const marks: string[] = [], link = (seen: string[], stamps: string[]) => ({ seen: () => seen, stamps: () => stamps, mark: (f: string) => { marks.push(f); seen.push(f); }, ride: () => true, close() {}, sound() {} });
+    const woods = hub.spots.find((s) => s.kind === "stamp" && s.region === "woods")!, beach = hub.spots.find((s) => s.kind === "stamp" && s.region === "beach")!, was = { x: hub.x, y: hub.y };
+    // A new save sees the town and nothing else; an old one the post where its stamp came from, and nothing beside it.
+    const fresh = new WorldMap(hub, link([], [])), old = new WorldMap(hub, link(["region:woods"], ["woods"]));
+    const first = { town: fresh.clear(was.x, was.y), woods: fresh.clear(woods.x, woods.y), old: old.clear(woods.x, woods.y), beach: old.clear(beach.x, beach.y), known: old.known("woods") };
+    // One step into the unknown opens the one underfoot, once.
+    hub.x = beach.x; hub.y = beach.y; fresh.walk(); fresh.walk(); const one = marks.slice(), open = fresh.clear(beach.x, beach.y);
+    const again = new WorldMap(hub, link(one.slice(), [])); const kept = again.clear(beach.x, beach.y); again.walk(); const none = marks.length;
+    hub.x = was.x; hub.y = was.y; fresh.walk(); // the town is no secret and is not written down
+    return { first, one, id: `hex:${hexAt(beach.x / 16, beach.y / 16)}`, open, kept, none, town: marks.length };
+  });
+  expect(r.first).toEqual({ town: true, woods: false, old: true, beach: false, known: true });
+  expect(r.one).toEqual([r.id]); expect(r.open).toBe(true); expect(r.kept).toBe(true); expect(r.none).toBe(1); expect(r.town).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test("with all eight stories known, Tansy waits at the lighthouse and tells the ninth there only", async () => {
   const r = await page.evaluate(() => {
     const h = (window as unknown as { __night: Night }).__night.hub, f = h.folk, w = f.link.profile().world!, p = f.people.find((q) => q.d.id === "tansy")!; for (const q of ["frost", "springs", "graves", "woods", "heights", "meadow", "beach", "marsh"]) if (!w.seen.includes(`tale:${q}`)) w.seen.push(`tale:${q}`);
