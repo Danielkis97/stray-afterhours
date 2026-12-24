@@ -59,6 +59,10 @@ export function rollItem(rng: Rng, level: number, rarity: Rarity, slot?: Slot, o
 export function itemPower(i: Item) {
   return RARITY_MULT[i.rarity] * 10 + i.level + i.stats.length * 3;
 }
+/** The same with the work of the Workshop in it: every step of an upgrade makes a piece 15 % stronger, so it counts as much. */
+export function wornPower(i: Item) {
+  return (RARITY_MULT[i.rarity] * 10 + i.level) * (1 + 0.15 * (i.upgrade ?? 0)) + i.stats.length * 3;
+}
 
 export function formatStat(stat: Stat, value: number) {
   if (stat === "maxhp") return `+${value}`;

@@ -30,7 +30,7 @@ import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
-import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, rulesOf } from "./game/run";
+import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, RULES, rulesOf } from "./game/run";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
@@ -47,13 +47,13 @@ import { ordersFor, weekEnds, type Orders } from "./data/orders";
 import type { StageId } from "./world/map";
 import { recordContracts } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
-import { MATERIALS, MAT_IDS, type Mats } from "./data/materials";
+import { MATERIALS, MAT_IDS, noMats, type Mats } from "./data/materials";
 import { mats } from "./game/workshop";
 import { pickupSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, itemPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
@@ -306,7 +306,7 @@ function renderGear() {
     return `<button class="${it ? "filled" : ""}" style="--rarity:${it ? RARITY_COLOR[it.rarity] : "#3a3e5c"}" data-slot="${s}" title="${it ? esc(it.name) : s}"><img src="${slotIcon(s, it ? RARITY_COLOR[it.rarity] : "#3a3e5c")}" alt=""/></button>`;
   }).join("");
   document.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((b) => (b.onclick = () => openStash(b.dataset.slot as Slot)));
-  const power = Object.values(eq).reduce((n, i) => n + itemPower(i!), 0);
+  const power = Object.values(eq).reduce((n, i) => n + wornPower(i!), 0);
   $("gear-power").textContent = power ? `POWER ${Math.round(power)}` : "EMPTY";
 }
 function renderDaily() {
@@ -438,7 +438,10 @@ function attachRun(r: Run, orders: Orders | null) {
 // of play, on Save & quit, and when the page goes away. A finished or abandoned run removes the save.
 const SUSPEND = "stray-night-suspend";
 type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null; stage?: StageId; talents?: TalentId[]; pal?: PalId | null;
-  inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number };
+  inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number;
+  rules?: number; bag?: Bag }; // the rules it began under (game/run RULES), and what was in the bag at the last save
+/** What a night carries. If the night itself cannot be opened any more, this still comes home. */
+type Bag = { found: Item[]; caps: number; mats: Mats };
 let lastSuspend = 0;
 let freshBond: ReturnType<typeof payBond> = [];
 let freshCred: ReturnType<typeof payCred> | null = null;
@@ -453,11 +456,21 @@ function saveSuspend(): boolean {
   if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return false;
   lastSuspend = run.time;
   const st: Suspend = { v: 1, content: rulesOf(run.stage), classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
-    inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time };
+    inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time,
+    rules: run.log.rules, bag: { found: run.found, caps: Math.round(run.caps), mats: run.mats } };
   return kept.write(SUSPEND, JSON.stringify(st));
 }
 function loadSuspend(): Suspend | null { try { const s = JSON.parse(kept.read(SUSPEND) ?? "null"); return s?.v === 1 && s.classId in CLASSES && typeof s.inputs === "string" && Array.isArray(s.events) ? s : null; } catch { return null; } }
 function clearSuspend() { kept.remove(SUSPEND); }
+/** A night that cannot be opened any more is paid out as if the van had come: once, because the night is gone first. */
+function payBag(st: Suspend): Bag | null {
+  clearSuspend(); const b = st.bag; if (!b) return null;
+  profile = loadProfile(); const bank = mats(profile), got: Bag = { found: (Array.isArray(b.found) ? b.found : []).filter((i) => i?.id && !profile.stash.some((q) => q.id === i.id)), caps: Math.max(0, Math.round(Number(b.caps) || 0)), mats: noMats() };
+  for (const it of got.found) { it.state = "stash"; profile.stash.push(it); }
+  for (const m of MAT_IDS) { got.mats[m] = Math.max(0, Math.round(Number(b.mats?.[m]) || 0)); bank[m] += got.mats[m]; }
+  profile.caps += got.caps; profile.unseen += got.found.length; saveProfile(profile); return got;
+}
+const bagHtml = (b: Bag) => `<div class="mat-row">${matChips(b.mats)}<span>${b.caps} caps banked</span></div><div class="found">${b.found.map(itemHtml).join("")}</div>`;
 function saveAndQuit() {
   const b = $("save-quit");
   if (!saveSuspend() && b.dataset.sure !== "1") {
@@ -485,9 +498,9 @@ function askTwice(b: HTMLElement, ask: string, act: () => void) {
 function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
-  const fresh = st.content === rulesOf(st.stage);
+  const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh ? null : payBag(st);
   overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : st.stage === "tower" ? "The Tower, hour" : "wave"} ${st.wave}</h2>
-    <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>
+    <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
   const drop = () => { clearSuspend(); closeOverlay(); };
@@ -501,7 +514,7 @@ function resumeRun(st: Suspend) {
   const failed = (e: unknown) => { if (me !== restoring) return; restoring++; run = null; view = null; reportError(e); restoreFailed(st); };
   const start = () => {
     let blessingsR: Blessing[] = [];
-    return Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events }, {
+    return Run.replaySteps(st.classId, st.gear, st.seed, st.heat, { inputs: unpackInputs(st.inputs), events: st.events, rules: st.rules }, {
       openShrine: (r) => { blessingsR = rollBlessings(r); },
       pickShrine: (r, i) => { const o = nearShrine(r); if (o && blessingsR[i]) useShrine(r, o, blessingsR[i], i); },
     }, st.locked, st.orders?.arcana ?? [], st.stage ?? "city", st.talents ?? [], st.pal ?? null);
@@ -527,10 +540,10 @@ function resumeRun(st: Suspend) {
 }
 function stopRestore() { restoring++; if (scene === "run") quitToTown(); else closeOverlay(); }
 function restoreFailed(st: Suspend) {
-  overlay(`<div style="max-width:560px"><div class="eyebrow">A TORN PAGE</div><h2>This night will not open.</h2><p class="lede">Something in its record does not add up. It stays saved: try once more, leave it for later, or let it go. Your locker, caps and records are fine.</p>
-    <div class="modal-actions"><button class="btn primary" id="resume-run">Try again</button><button class="btn" id="resume-stop">Back to town</button><button class="btn" id="drop-run">Abandon it</button>${COPY_REPORT}</div></div>`, "restore");
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A TORN PAGE</div><h2>This night will not open.</h2><p class="lede">Something in its record does not add up. It stays saved: try once more, leave it for later, or ${st.bag ? "let the night go and take the bag home" : "let it go"}. Your locker, caps and records are fine.</p>
+    <div class="modal-actions"><button class="btn primary" id="resume-run">Try again</button><button class="btn" id="resume-stop">Back to town</button><button class="btn" id="drop-run">${st.bag ? "Take the bag home" : "Abandon it"}</button>${COPY_REPORT}</div></div>`, "restore");
   $("resume-run").onclick = () => resumeRun(st); $("resume-stop").onclick = stopRestore; bindReport();
-  askTwice($("drop-run"), "Click again: lose its loot", () => { clearSuspend(); stopRestore(); });
+  askTwice($("drop-run"), st.bag ? "Click again: end this night" : "Click again: lose its loot", () => { const b = payBag(st); stopRestore(); if (b) toast(`BAG BROUGHT HOME · ${b.found.length} ITEMS · ${b.caps} CAPS`, true); });
 }
 
 // ---------------------------------------------------------------- when something goes wrong

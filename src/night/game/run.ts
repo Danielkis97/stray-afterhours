@@ -22,7 +22,7 @@ import {
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
-import { rollItem, rollRarity, itemPower } from "./loot";
+import { rollItem, rollRarity, itemPower, wornPower } from "./loot";
 import { impact, updateSkills } from "./skills";
 import { BOSS_INTRO_SECONDS } from "./bosses";
 import { updateEnemy } from "./ai";
@@ -46,6 +46,10 @@ export type Stats = {
 };
 // Bump whenever balance or content changes, so recorded runs can be matched to the rules they ran under.
 export const CONTENT_VERSION = "ns-0.45.0";
+/** Counts up with every rule of a night that changed. A night keeps the number it started with (RunLog.rules, 0 when missing), so an open
+ *  one goes on as it began and a recorded one replays the same. 1: upgrades count when gear is compared, a duel with a boss stays a duel,
+ *  the alley dealer waits until somebody has stood there for a moment. */
+export const RULES = 1;
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
 const STAGE_RULES: Partial<Record<StageId, string>> = { depths: "+kept1", tower: "+clock1" };
 export const rulesOf = (stage?: StageId) => CONTENT_VERSION + ((stage && STAGE_RULES[stage]) ?? "");
@@ -54,7 +58,7 @@ export const rulesOf = (stage?: StageId) => CONTENT_VERSION + ((stage && STAGE_R
 // plus discrete events [tick, type, value]. Event types: 1 choose, 2 reroll, 3 shrine open, 4 shrine pick, 5 ultimate,
 // 14 the Tower's bell struck early, 6 dev ultimate grant, 8 dev wave skip, 9 dev skill set and 10 dev passive set (tests and bench only;
 // a server would reject them), 7 arcana pick, 11 dev boss kill, 12 arcana reroll, 13 dev boss to phase two.
-export type RunLog = { inputs: number[]; events: [number, number, number][] };
+export type RunLog = { inputs: number[]; events: [number, number, number][]; rules?: number };
 export type RunResult = {
   contentVersion: string; seed: number; classId: ClassId; heat: number;
   // Own skills still locked when the run started: they shape the deck, so a replay needs them (since ns-0.36.0).
@@ -120,7 +124,9 @@ export class Run {
   readonly classId: ClassId;
   readonly startGear: Partial<Record<Slot, Item>>;
   tick = 0;
-  log: RunLog = { inputs: [], events: [] };
+  log: RunLog = { inputs: [], events: [], rules: RULES };
+  /** The rules this night runs under (RULES when it is new). */
+  get rules() { return this.log.rules ?? 0; }
   sound: Sound | null = null;
   onEvent: (kind: string, text: string, data?: unknown) => void = () => {};
 
@@ -1241,6 +1247,8 @@ export class Run {
   }
 
   // ------------------------------------------------------------ loot
+  /** Whether a find goes on at once instead of into the bag. */
+  better(item: Item, cur?: Item) { const power = this.rules >= 1 ? wornPower : itemPower; return !cur || power(item) > power(cur); }
   openChest(p: Pickup) {
     const jackpot = p.kind === "jackpot";
     const floor = jackpot ? "epic" : p.rarity ?? (this.wave >= 8 ? "uncommon" : "common");
@@ -1248,7 +1256,7 @@ export class Run {
     const item = rollItem(this.rng, 1 + this.wave * 2 + this.rng.between(0, 3), rarity, undefined, { mode: "nightshift", seed: this.seed, wave: this.wave + 1 });
     this.found.push(item);
     const cur = this.gear[item.slot];
-    const equip = !cur || itemPower(item) > itemPower(cur);
+    const equip = this.better(item, cur);
     if (equip) { this.gear[item.slot] = item; this.recompute(); }
     if (jackpot) { this.score += 20000 * this.heat; this.caps += 150; }
     this.caps += this.rng.between(5, 15);
@@ -1401,6 +1409,8 @@ export class Run {
       this.tickBossIntro(dt);
       if (this.bossIntro > 0) return;
     }
+    // A duel stays a duel: the crowd and the Golden Rat wait until four seconds after the fall, or until the next wave rolls its own.
+    if (this.rules >= 1 && this.boss) { if (this.eventT > 0) this.eventT = Math.max(this.eventT, this.waveT + 4); if (this.goldT > 0) this.goldT = Math.max(this.goldT, this.waveT + 4); }
     if (this.eventT > 0 && this.waveT >= this.eventT) { this.eventT = -1; this.swarmEvent(); }
     if (this.goldT > 0 && this.waveT >= this.goldT) {
       this.goldT = -1;
@@ -2176,7 +2186,7 @@ export class Run {
   // The same replay in slices: yields the share done every `slice` ticks, so a long run can be restored (Save & quit)
   // without freezing the page. Returns the replayed Run.
   static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], pal: PalId | null = null, slice = 2400): Generator<number, Run> {
-    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents, pal);
+    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents, pal); r.log.rules = log.rules;
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;

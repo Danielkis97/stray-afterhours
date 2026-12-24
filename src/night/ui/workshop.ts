@@ -7,7 +7,7 @@ import { hasGift, homeStrokes } from "../data/bell";
 import { HOUR, TOLLWORK, WORKS, WORKS_IDS, type WorksId } from "../data/works";
 import { medalUrl, worksUrl } from "../gfx/bellart";
 import { MAX_UPGRADE, RECIPES, affordable, craftItem, mats, reforgeCost, reforgeItem, salvageItem, salvageYield, upgradeCost, upgradeItem, type Cost } from "../game/workshop";
-import { equippedItems, formatStat, itemPower, type Profile } from "../game/loot";
+import { equippedItems, formatStat, wornPower, type Profile } from "../game/loot";
 import type { Item } from "../game/types";
 import { pickupSprite } from "../gfx/fx";
 import { mix, Pix } from "../gfx/pixel";
@@ -94,7 +94,7 @@ const scene: Paint = (r, at, { tall }) => {
 export function openWorkshop(h: Host, tab: Tool = "upgrade", say?: string) {
   tab ||= "upgrade";
   const p = h.load(), have = mats(p), eq = new Set(Object.values(p.equipped)), worn = equippedItems(p), first = !$1(".stn-work"), n = NAMED_NPCS.tinker; if (say || !line || first) line = say ?? pick(n.lines); if (first) { was = made = null; armed = ""; }
-  const items = [...p.stash].sort((a, b) => itemPower(b) - itemPower(a)), loose = items.filter((i) => !eq.has(i.id)), free = loose.filter((i) => !isLocked(i)), it = items.find((i) => i.id === chosen) ?? items[0]; chosen = it?.id ?? "";
+  const items = [...p.stash].sort((a, b) => wornPower(b) - wornPower(a)), loose = items.filter((i) => !eq.has(i.id)), free = loose.filter((i) => !isLocked(i)), it = items.find((i) => i.id === chosen) ?? items[0]; chosen = it?.id ?? "";
   const none = `<div class="w-empty"><b>Nothing to work on yet.</b><p>Bring gear home from a night, or make your first piece from scrap.</p><button class="btn primary" data-tab="craft">Craft something</button></div>`;
   const grid = `<div class="w-grid" data-scroll="grid" role="group" aria-label="Your gear">${items.map((i) => `<button class="tile" data-pick="${esc(i.id)}" data-dress="tile:0:${i.rarity}.${i.id === chosen ? "on" : ""}" aria-pressed="${i.id === chosen}" title="${esc(i.name)}" aria-label="${esc(`${i.name}, ${i.rarity}, level ${i.level}${i.upgrade ? `, plus ${i.upgrade}` : ""}${eq.has(i.id) ? ", worn" : ""}`)}"><img src="${itemPicture(i)}" alt=""/>${i.upgrade ? `<em>+${i.upgrade}</em>` : ""}${eq.has(i.id) ? "<u>worn</u>" : ""}</button>`).join("")}</div>`;
   const pips = (u: number) => `<span class="w-pips" role="img" aria-label="Upgrade ${u} of ${MAX_UPGRADE}">${Array.from({ length: MAX_UPGRADE }, (_, i) => `<i class="${i < u ? "on" : i === u ? "next" : ""}"></i>`).join("")}</span>`;

@@ -5,7 +5,7 @@ import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
 import { atlasFrame, glowOf } from "./streetatlas";
-import { AFFIX, CLAW_COST, DEALS, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
+import { AFFIX, CLAW_COST, DEALS, DEAL_HOLD, DEAL_NEAR, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
 import type { Enemy } from "../game/types";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
@@ -102,6 +102,10 @@ export function clawObjects(push: (y: number, draw: () => void) => void, c: Canv
 // Ground marks under the happenings: the gas cloud's edge, the truck's warm circle, the geyser's wet ring.
 export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, list: Happening[], t: number) {
   for (const h of list) {
+    if (h.kind === "dealer" && !h.done) { // where to stand, and how long the handshake still takes
+      const k = Math.min(1, (h.hold ?? 0) / DEAL_HOLD), r = DEAL_NEAR; c.strokeStyle = "#c84aff"; c.lineWidth = 1; c.globalAlpha = 0.55; c.setLineDash([3, 3]); c.lineDashOffset = -t * 8; c.beginPath(); c.ellipse(X(h.x), Y(h.y), r, r / 1.3, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+      if (k > 0) { c.globalAlpha = 1; c.lineWidth = 3; c.beginPath(); c.ellipse(X(h.x), Y(h.y), r, r / 1.3, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); c.lineWidth = 1; } c.globalAlpha = 1;
+    }
     if (h.kind === "gas") {
       const k = h.t / 6, pulse = 0.35 + 0.35 * Math.abs(Math.sin(t * (4 + k * 10)));
       c.strokeStyle = k > 0.75 ? "#ff5a3a" : "#9aff5a"; c.globalAlpha = pulse; c.lineWidth = 1;
@@ -166,7 +170,7 @@ export function streetObjects(push: (y: number, draw: () => void) => void, c: Ca
       const s = dealer(), fade = Math.min(1, h.t * 2, (h.life - h.t) * 2);
       push(h.y, () => {
         c.globalAlpha = fade; c.drawImage(s.img, X(h.x - s.ax), Y(h.y - s.ay)); c.globalAlpha = 1; if (fade === 1) shineOf(s, X(h.x - s.ax), Y(h.y - s.ay), shine);
-        if (!h.done) { const txt = DEALS[h.deal ?? 0].name; ctxText(c, txt, X(h.x) - txt.length * 2 + 1, Y(h.y) - 45, "#16121f"); ctxText(c, txt, X(h.x) - txt.length * 2, Y(h.y) - 46, "#d8a8ff"); }
+        if (!h.done) DEALS[h.deal ?? 0].name.split(" · ").forEach((txt, i) => { const tx = X(h.x) - txt.length * 2, ty = Y(h.y) - 53 + i * 8; ctxText(c, txt, tx + 1, ty + 1, "#16121f"); ctxText(c, txt, tx, ty, i ? "#ff8a7a" : "#8aff8a"); }); // what you get, what it costs
       });
     } else if (h.kind === "bounty" && h.target && !h.target.dead) {
       const e = h.target, left = Math.max(0, Math.ceil(h.life - h.t));

@@ -1,7 +1,7 @@
 // How a piece of gear is shown everywhere: its picture, its stats and what changes against the piece worn in that slot.
 import { worksLine } from "./tollart";
 import { ELEMENT_NAME, RARITIES, RARITY_COLOR, STAT_LABEL, type Slot, type Stat } from "../data/content";
-import { formatStat, itemPower } from "../game/loot";
+import { formatStat, wornPower } from "../game/loot";
 import type { Item } from "../game/types";
 import { esc } from "./host";
 import { itemFoot, itemPicture } from "./itemart";
@@ -20,7 +20,7 @@ export function formatDiff(stat: Stat, d: number): string {
   if (!d) return "="; const up = stat === "haste" ? d < 0 : d > 0, n = Math.abs(d);
   return `${up ? "+" : "-"}${stat === "maxhp" || stat === "armor" ? n : stat === "regen" ? (n / 100).toFixed(2) : `${n}%`}`;
 }
-export const powerDiff = (it: Item, worn?: Item | null) => Math.round(itemPower(it)) - (worn ? Math.round(itemPower(worn)) : 0);
+export const powerDiff = (it: Item, worn?: Item | null) => Math.round(wornPower(it)) - (worn ? Math.round(wornPower(worn)) : 0);
 /** The stat lines. `worn`: the piece in that slot, null for an empty slot, undefined to leave the comparison out. */
 export function statLines(it: Item, worn?: Item | null): string {
   const same = !!worn && worn.id === it.id;
@@ -49,7 +49,7 @@ export const ORDERS: [Order, string][] = [["new", "Newest"], ["power", "Power"],
 /** The locker's contents in the wanted order; the save keeps them oldest first. */
 export function sorted(stash: readonly Item[], by: Order, slot?: Slot): Item[] {
   const l = [...stash].reverse().filter((i) => !slot || i.slot === slot);
-  if (by === "power") l.sort((a, b) => itemPower(b) - itemPower(a) || (b.upgrade ?? 0) - (a.upgrade ?? 0));
+  if (by === "power") l.sort((a, b) => wornPower(b) - wornPower(a) || (b.upgrade ?? 0) - (a.upgrade ?? 0));
   if (by === "rarity") l.sort((a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) || b.level - a.level);
   return l;
 }

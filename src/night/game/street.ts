@@ -22,12 +22,14 @@ export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" |
 export type Happening = {
   id: number; kind: StreetKind; x: number; y: number; t: number; life: number; r: number; tick: number;
   landed?: boolean; zaps: { x: number; y: number; tx: number; ty: number; t: number }[];
-  target?: Enemy; on?: boolean; out?: number; done?: boolean; deal?: number; mimic?: boolean;
+  target?: Enemy; on?: boolean; out?: number; done?: boolean; deal?: number; mimic?: boolean; hold?: number;
 };
 export type Claw = { x: number; y: number; tries: number; ch: number; cd: number; wins: number; flash: number; last: "win" | "lose" | "" };
 // The price rises with every try and with the night (caps pile up fast in long runs).
 export const CLAW_COST = (c: Claw, wave: number) => Math.round((10 + c.tries * 8) * (1 + wave * 0.15));
 export const FIGHT_SECONDS = 20;
+/** How long somebody stands with the alley dealer before the hand is shaken, and how near. */
+export const DEAL_HOLD = 0.7, DEAL_NEAR = 20;
 
 const NAMES: Record<StreetKind, string> = {
   drop: "SUPPLY DROP INBOUND · GRAB THE CRATE",
@@ -276,7 +278,9 @@ export class StreetLife {
           break;
         }
         case "dealer": {
-          if (!h.done && Math.hypot(run.px - h.x, run.py - h.y) < 16) {
+          const by = Math.hypot(run.px - h.x, run.py - h.y);
+          if (run.rules >= 1) h.hold = !h.done && by < DEAL_NEAR ? (h.hold ?? 0) + dt : Math.max(0, (h.hold ?? 0) - dt * 3);
+          if (!h.done && (run.rules >= 1 ? h.hold! >= DEAL_HOLD : by < 16)) {
             h.done = true; h.life = h.t + 1.2;
             const d = DEALS[h.deal ?? 0];
             for (const [k, v] of Object.entries({ ...d.give })) run.bless[k as keyof Run["bless"]] += v as number;

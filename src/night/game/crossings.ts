@@ -10,7 +10,6 @@ import { generateDepths } from "../world/depths";
 import { MAP_H, MAP_W, T, TILE, idx, type CityMap } from "../world/map";
 import { dialAt } from "../world/tower";
 import { PACTS, type Pact } from "./dive";
-import { itemPower } from "./loot";
 import { MOVEMENTS } from "./tower";
 import { tollItem } from "./workshop";
 import type { Enemy } from "./types";
@@ -178,7 +177,7 @@ export class Crossings {
     run.dropMat("pearl", x - 22, y + 6, 2); run.dropMat("cog", x + 22, y + 6, 2); run.dropMat("neon", x, y + 20, 1);
     if (!run.rng.chance(0.25)) return;
     const it = tollItem(run.rng, 1 + run.wave * 2 + run.rng.between(0, 3), run.rng.pick(SLOTS), run.rng.pick(WORKS_IDS), { mode: "nightshift", seed: run.seed, wave: run.wave + 1 });
-    run.found.push(it); const cur = run.gear[it.slot], equipped = !cur || itemPower(it) > itemPower(cur);
+    run.found.push(it); const cur = run.gear[it.slot], equipped = run.better(it, cur);
     if (equipped) { run.gear[it.slot] = it; run.recompute(); }
     run.sound?.play("chest"); run.onEvent("item", "", { item: it, equipped, jackpot: false });
   }
