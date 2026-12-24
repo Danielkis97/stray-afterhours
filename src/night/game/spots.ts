@@ -278,14 +278,16 @@ export class Spots implements HubSystem {
     for (let i = 0; i < 1400 && at.length < 34; i++) { const x = x0 + ((i * 0.6180339) % 1) * (x1 - x0), y = y0 + ((i * 0.7548776) % 1) * (y1 - y0); if ([[0, 0], [-18, 0], [18, 0], [0, -16], [0, 16]].every(([a, b]) => this.water(x + a, y + b)) && at.every((q) => Math.hypot(q.x - x, q.y - y) > 46)) at.push({ x, y, s: i }); }
     return (this.floats = at);
   }
+  private crowning = false; // the ninth lantern burns, the valley is about to answer
   private light(s: Spot) {
     const w = this.w, id = String(s.n); this.wake.push({ x: s.x, y: s.y - 22, t: 0 });
-    if (w.lit.includes(id)) { this.host.play(`lamp:${Math.min(8, s.n ?? 0)}`); this.burst(s.x, s.y - 24, 16, ["#ffd8ea", "#ff9ac4", "#fff0d8"], 46, 20); return; }
-    w.lit.push(id); const n = w.lit.filter((q) => q !== "valley").length; this.dress(); this.host.changed(); this.host.play(`lamp:${Math.min(8, n - 1)}`); this.burst(s.x, s.y - 24, 18, ["#fff6c8", GOLD, "#ff9a3a"], 60, 60); this.pop(s.x, s.y - 52, `${n} / 9`);
+    const had = w.lit.includes(id), lost = had && !this.crowning && !w.lit.includes("valley") && w.lit.length >= 9; // all nine burn, but the page was closed before the valley answered
+    if (had && !lost) { this.host.play(`lamp:${Math.min(8, s.n ?? 0)}`); this.burst(s.x, s.y - 24, 16, ["#ffd8ea", "#ff9ac4", "#fff0d8"], 46, 20); return; }
+    if (!had) w.lit.push(id); const n = w.lit.filter((q) => q !== "valley").length; this.dress(); this.host.changed(); this.host.play(`lamp:${Math.min(8, n - 1)}`); this.burst(s.x, s.y - 24, 18, ["#fff6c8", GOLD, "#ff9a3a"], 60, 60); this.pop(s.x, s.y - 52, `${n} / 9`);
     if (n < 9) return;
     // The ninth: one spark runs up the valley, and then the trees let go.
     const all = this.hub.spots.filter((q) => q.kind === "lantern").sort((a, b) => b.y - a.y); all.forEach((q, i) => this.after(0.8 + i * 0.16, () => { this.wake.push({ x: q.x, y: q.y - 22, t: 0 }); this.host.play(`lamp:${i}`); }));
-    this.after(2.6, () => { this.startStorm(); this.host.play("petals"); this.pop(this.hub.x, this.hub.y - this.crown - 3, "The whole valley", "#ffd8ea"); const now = this.w; if (!now.lit.includes("valley")) now.lit.push("valley"); this.host.changed(); }); // the save may be a new object by now
+    this.crowning = true; this.after(2.6, () => { this.crowning = false; this.startStorm(); this.host.play("petals"); this.pop(this.hub.x, this.hub.y - this.crown - 3, "The whole valley", "#ffd8ea"); const now = this.w; if (!now.lit.includes("valley")) now.lit.push("valley"); this.host.changed(); }); // the save may be a new object by now
   }
   /** The picture follows the save: lit lanterns are the lit ones, opened bottles are gone. */
   private dress() { const lit = this.w.lit; for (const s of this.hub.spots) if (s.kind === "lantern") { const p = this.own.get(s.id); if (p) p.variant = lit.includes(String(s.n)) ? 1 : 0; } }

@@ -33,6 +33,9 @@ export class Presence {
   private sendT = 0;
   private last = { x: 0, y: 0, f: 1, m: 0, r: 0 };
   private retry = 0;
+  private leap = false;
+  /** The next place is no walk but a jump (a door that leads somewhere else): the server is told, or it would pull us back. */
+  jump() { this.leap = this.state === "online"; }
   // Set by the server when it rejects a move as too fast; the hub snaps back there.
   fix: { x: number; y: number } | null = null;
 
@@ -50,7 +53,8 @@ export class Presence {
     ws.onopen = () => { const h = this.hello(); ws.send(JSON.stringify({ t: "hello", name: h.name, look: h.look, x: Math.round(h.x), y: Math.round(h.y) })); };
     ws.onmessage = (ev) => { try { this.receive(JSON.parse(String(ev.data))); } catch { /* ignore malformed */ } };
     ws.onclose = () => {
-      this.ws = null; this.others.clear(); this.count = 1;
+      if (this.ws !== ws) return; // left on purpose, and perhaps already back with a new one
+      this.ws = null; this.leap = false; this.others.clear(); this.count = 1;
       if (this.paused) { this.state = "off"; return; }
       this.state = "offline";
       // Try again a little later, backing off to half a minute.
@@ -116,7 +120,8 @@ export class Presence {
     if (this.sendT > 0 || (rx === L.x && ry === L.y && f === L.f && m === L.m && r === L.r)) return;
     this.sendT = SEND_EVERY;
     L.x = rx; L.y = ry; L.f = f; L.m = m; L.r = r;
-    this.ws.send(JSON.stringify(ride ? { t: "move", x: rx, y: ry, f, m, r: [ride.deck, ride.eighth, ride.pose, Math.min(120, Math.max(0, ride.z))] } : { t: "move", x: rx, y: ry, f, m }));
+    const j = this.leap ? { j: 1 } : {}; this.leap = false;
+    this.ws.send(JSON.stringify(ride ? { t: "move", x: rx, y: ry, f, m, ...j, r: [ride.deck, ride.eighth, ride.pose, Math.min(120, Math.max(0, ride.z))] } : { t: "move", x: rx, y: ry, f, m, ...j }));
   }
   chat(text: string) { if (this.state === "online") this.ws?.send(JSON.stringify({ t: "chat", text: text.slice(0, 80) })); }
   emote(e: string) { if (this.state === "online") this.ws?.send(JSON.stringify({ t: "emote", e })); }

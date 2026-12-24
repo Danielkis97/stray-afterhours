@@ -212,7 +212,7 @@ export class Quests implements HubSystem {
   private workAt(p: Profile, id: QuestId, s: Step & { kind: "work" }) { if (id === "door" && s.x < 0) { const f = DOOR_FAR[pickOf(p, "door") ?? "sea"]; return { x: f[0] * TILE, y: (f[1] + 0.8) * TILE }; } return { x: s.x * TILE, y: s.y * TILE }; }
   private doorOpen(p: Profile) { return stateOf(p, "door") === "done" || stepOf(p, "door")?.id === "end"; }
   /** Through the door: one step, and it smells of somewhere else. */
-  private pass(to: [number, number]) { const h = this.hub; h.skate.stow(true); h.travel = null; const q = this.snap(to[0] * TILE, (to[1] + 1.4) * TILE); h.x = q.x; h.y = q.y; h.view = "front"; h.arrival = 1; this.lx = q.x; this.ly = q.y; this.play("whoosh"); }
+  private pass(to: [number, number]) { const h = this.hub; h.skate.stow(true); h.travel = null; const q = this.snap(to[0] * TILE, (to[1] + 1.4) * TILE); h.x = q.x; h.y = q.y; h.net?.jump(); h.view = "front"; h.arrival = 1; this.lx = q.x; this.ly = q.y; this.play("whoosh"); }
   /** One press at a piece of work: its sentence, and after the last one the step is done. */
   private press(Q: Quest, s: Step & { kind: "work" }) {
     const n = this.work.get(Q.id) ?? 0, last = n >= s.use.length - 1, p = this.p!, a = this.workAt(p, Q.id, s), h = this.hub; h.skate.stow(true); this.work.set(Q.id, n + 1); this.busy = last ? 1.6 : 0.5;

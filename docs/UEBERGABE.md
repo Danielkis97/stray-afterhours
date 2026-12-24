@@ -41,7 +41,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 ## Offen, in dieser Reihenfolge
 
-1. **Bosse in Blender**: Landlord und Mother Moth. Modelle fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`, hält bei einem Spiel an). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
+1. **Bosse in Blender**: Landlord und Mother Moth. Modelle fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`, neben einem Spiel nur ein Prozess auf einem Kern, ohne Spiel drei). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
    Meldet der Packer "CUT OFF", ragt etwas aus dem Rahmen von 208 x 178: die Pose im Modell anpassen, nicht den Rahmen.
    Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
 2. **Bilder der Stadt mit mehr Rand** (Hexenhütte, Tannen, Portal und 110 andere): die Tabelle `ROOM` in `art/street/models.py` ist fertig. Rendern (`work/tools/street-guard.ps1 <datei mit namen>`), dann `py art/street/pack.py`, dann in der Stadt ansehen.
