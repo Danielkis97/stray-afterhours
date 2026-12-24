@@ -1035,7 +1035,8 @@ export class RunView {
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
-    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * 2.5), color: p.color, a: p.life / p.max });
+    // A big flash lights the ground, but never so much that whoever stands in it is burnt away to white.
+    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) { const big = p.kind === "flash" && p.size > 64; lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * (big ? 2 : 2.5)), color: p.color, a: (p.life / p.max) * (big ? 0.45 : 1) }); }
     for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
     for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
     for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
@@ -1238,7 +1239,7 @@ export class RunView {
         const fr = ringFx(p.color, p.size * 1.2), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
         c.globalAlpha = Math.min(1, a * 1.8);
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
-      } else if (p.kind === "flash" && p.size <= 66 && p.color[0] === "#" && p.color.length === 7) {
+      } else if (p.kind === "flash" && p.color[0] === "#" && p.color.length === 7) {
         // Stepped flash in hard bands instead of a soft gradient.
         const fr = flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
         c.globalAlpha = 1;

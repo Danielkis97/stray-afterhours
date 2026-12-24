@@ -150,7 +150,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
   robot: { goal: "As Bareknuckle and as Underdog, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Bareknuckle wave ${classRecord(p, "bull").bestWave}, Underdog wave ${classRecord(p, "dog").bestWave}` },
   zombie: { goal: "As Rattlejack, defeat Chairman Fatcat (wave 15)", done: beat("robot", "fatcat"), progress: best("robot") },
   human: { goal: "As Grave Shift, reach wave 22", done: reach("zombie", 22), progress: best("zombie") },
-  dragon: { goal: "As Blackout, defeat Gnasher, the Sewer King (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
+  dragon: { goal: "As Nightshade, defeat Gnasher, the Sewer King (wave 20)", done: beat("human", "gatorking"), progress: best("human") },
   alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
 };
 const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");

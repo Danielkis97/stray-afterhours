@@ -10,11 +10,11 @@ Each collection species is one playable character with its own sprite (`src/nigh
 | Devil | Backdraft | Fire mage | Hellfire (Brimstone) | Hellmouth (Seventh Circle) | Hellgate | Armageddon | Hotshot: wave 8 |
 | Frog | Brother Bass | Sound aura | Bass Drop (Mic Drop) | Feedback Loop (Wall of Sound) | Mic Drop | World Tour | Ronin: beat Big Cheese |
 | Robot | Rattlejack | Engineer | Seed Gun (Melon Turrets) | Pie Launcher (Food Fight) | Juggernaut | Melon Mech | Bareknuckle and Underdog: wave 18 |
-| Human | Blackout | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Grave Shift: wave 22 |
+| Human | Nightshade | Assassin, marks | Shadow Knives (Thousand Shadows) | Smoke Bomb (Vanish) | Lights Out | Eclipse | Grave Shift: wave 22 |
 | Dog | Underdog | Companion, pack | Fetch! (Fetch Frenzy) | Big Bark (Howl) | Who Let The Dogs Out | Alpha | The Don: wave 15 |
 | Bull | Bareknuckle | Berserker, rage | Wrecking Fists (Unchained) | Horn Charge (Running of the Bulls) | Frenzy | Avatar of Rage | Brother Bass: beat The Dogcatcher |
 | Zombie | Grave Shift | Necromancer, ghosts | Soul Lantern (Ghost Legion) | Grave Hands (Mass Grave) | Night of the Dead | Lich King | Rattlejack: beat Chairman Fatcat |
-| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Blackout: beat Gnasher |
+| Dragon | Wyrm | Elemental breath | Dragon Breath (Prismatic Breath) | Wing Gust (Tailwind) | Inferno Dive | Elder Wyrm | Nightshade: beat Gnasher |
 | Alien | Graviton | Gravity control | Singularity (Twin Wells) | Abduction Beam (Mothership) | Event Horizon | Collapse | Wyrm: wave 40, or 1,000,000 score |
 
 Unlocks form a chain: each Stray is earned with an earlier one (`UNLOCKS` in `src/night/game/loot.ts`, records per Stray in `profile.perClass`). Owning a species as an NFT unlocks it immediately (cosmetic bonus only, never required).
@@ -22,7 +22,7 @@ Unlocks form a chain: each Stray is earned with an earlier one (`UNLOCKS` in `sr
 ## Core mechanics per species
 - **Bareknuckle rage**: hits taken and low health build rage (up to +60% damage and lifesteal).
 - **Grave Shift ghosts**: enemies that die within 2.5 s of a soul hit can rise as allies; cap grows with the signature.
-- **Blackout marks**: knife hits mark for 4 s (+25% damage taken); the shadow clone strikes marked enemies.
+- **Nightshade marks**: knife hits mark for 4 s (+25% damage taken); the shadow clone strikes marked enemies.
 - **Underdog hound**: a permanent ally hound; Alpha ascension adds two more.
 - **Graviton wells**: pull enemies in, collapse for +20% damage per enemy held (bosses only take the base hit).
 - **Wyrm breath**: element cycles every 2.5 s; Prismatic picks the element matching a shield.

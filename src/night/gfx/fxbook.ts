@@ -113,18 +113,23 @@ function burst(a: number, seed: number, n = 11) {
   const u = (a / (Math.PI * 2) + 1) * n + hash2(seed, 3, 7), i = Math.floor(u), t = Math.abs(u - i - 0.5) * 2;
   return 0.32 + (0.3 + hash2(i % n, seed, 5) * 0.38) * Math.pow(1 - t, 1.5);
 }
+// Above 64 it is a crown of rays with an open middle: a big flash goes off around somebody, and that somebody stays in sight.
+const OPEN = [0.34, 0.46, 0.6, 0.76], TURN = 1024;
 export function flashFx(pal: string, r: number) {
-  const R = bucket(r, [8, 14, 22, 32, 46, 64]);
+  const R = bucket(r, [8, 14, 22, 32, 46, 64, 90, 130, 180]), big = R > 64;
   const P = ramp(pal);
   return bake(`flash:${pal}:${R}`, 4, R * 2 + 4, (p, k, f, c) => {
     const rad = R * (0.75 + k * 0.35);
+    // The outline once per direction and not once per pixel: a big one would cost a whole frame otherwise.
+    const rim = big ? Float32Array.from({ length: TURN }, (_, i) => burst((i / TURN) * Math.PI * 2 - Math.PI, R + (f >> 1))) : null;
     for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) {
-      const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.hypot(dx, dy) / rad;
-      const edge = burst(Math.atan2(dy, dx), R + (f >> 1));
+      const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.15, d = Math.sqrt(dx * dx + dy * dy) / rad;
+      if (d > 1 || (big && d < OPEN[f] * 0.36)) continue; // no ray is longer than 1, none starts before that
+      const at = Math.atan2(dy, dx), edge = rim ? rim[Math.floor(((at + Math.PI) / (Math.PI * 2)) * TURN) % TURN] : burst(at, R + (f >> 1));
       if (d > edge) continue;
       // Later frames hollow out from the centre and drop to darker bands.
-      if (f >= 2 && d < (f - 1.3) * 0.5) continue;
-      const v = (d / edge) * 3.4 + f * 0.7;
+      if (big ? d < OPEN[f] * edge * 1.15 : f >= 2 && d < (f - 1.3) * 0.5) continue;
+      const v = (d / edge) * (big ? 3 : 3.4) + f * 0.7;
       if (v > 4.4) continue;
       p.set(x, y, P[band(v, x, y, 5)]);
     }

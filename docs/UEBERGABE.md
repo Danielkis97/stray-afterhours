@@ -35,7 +35,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 ## Offen, in dieser Reihenfolge
 
 1. **Bosse in Blender**: Madame Nine, Dogcatcher, Landlord, Mother Moth. Modelle fertig, Bilder fehlen. Rendern, `py art/figures/pack_boss.py <name>`, im Kampf ansehen.
-2. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Blackout, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
+2. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
 3. Kleinigkeiten: Hexenhütte neu rendern, abgeschnittene Pflanzen, hohe Ohren und Hörner oben am Porträt.
 4. Tests für Sechsecke mit altem Spielstand, Mitfahrer auf dem Brett, Namensschilder.
 
