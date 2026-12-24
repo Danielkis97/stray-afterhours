@@ -50,7 +50,7 @@ export const pockets = (p: Profile) => 1 + homeStrokes(p).filter((n) => giftOf(n
 
 export const WORLD_NAME: Record<StageId, string> = { city: "Up top", depths: "The Depths", tower: "The Tower" };
 export const WORLD_COLOR: Record<StageId, string> = { city: "#ff9a5a", depths: "#6fe6cc", tower: "#ffcf6a" };
-const DEEP: EnemyKind[] = ["gatorking", "broodmother", "mothmother", "scrapjaw", "madamenine"], HIGH: EnemyKind[] = ["pigeonqueen", "mothmother", "silverback"];
+const DEEP: EnemyKind[] = ["gatorking", "broodmother", "mothmother", "scrapjaw", "madamenine"], HIGH: EnemyKind[] = ["pigeonqueen", "mothmother"]; // the third landing is always Perpetua's
 /** Where the keeper of a stroke can be met, the nearest place of each world. */
 export function whereOf(n: number): { stage: StageId; text: string }[] {
   if (n === 12) return [{ stage: "tower", text: "the Tower, floor 12" }];
@@ -61,10 +61,10 @@ export function whereOf(n: number): { stage: StageId; text: string }[] {
   if (t >= 0) out.push({ stage: "tower", text: `the Tower, floor ${(t + 1) * 4}` });
   return out;
 }
-export const keeperName = (n: number) => { const k = TOLLS[n - 1].keeper; return k ? ENEMIES[k].name : n === 12 ? "Whoever winds it up" : "The Thirteenth Keeper"; };
-const known = (n: number) => !!TOLLS[n - 1].keeper;
+export const keeperName = (n: number) => { const k = TOLLS[n - 1].keeper; return k ? ENEMIES[k].name : "The Thirteenth Keeper"; };
+const known = (n: number) => n < 12; // the last two are a rumour until one has met them
 /** What is said of the keeper: the rumour while they have the stroke, the truth of the last two once it is home. */
-export const tookLine = (n: number, home: boolean) => (home && n === 12 ? "A warm chair, and a key that somebody signs for every night. The handwriting is yours." : home && n === 13 ? "You. It was always you. You climbed up every night, and forgot." : TOLLS[n - 1].took);
+export const tookLine = (n: number, home: boolean) => (home && n === 12 ? "Perpetua winds it. Somebody signs for her key, every night. The handwriting is yours." : home && n === 13 ? "You. It was always you. You climbed up every night, and forgot." : TOLLS[n - 1].took);
 
 // ---------------------------------------------------------------- keepsakes
 export type KeepId = "cellkey" | "tooth" | "watch" | "seconds" | "token" | "ball" | "clapper" | "crowkey" | "hook" | "tide";
@@ -150,7 +150,8 @@ export function closer(was: Mark, p: Profile) {
 }
 /** A wound night gilds the strokes of the keepers beaten in it. Called with the run's result already in the profile. */
 export function gild(p: Profile, bosses: Iterable<string>, floor: number, climbs: number) {
-  const won = strokesOf([...bosses]); if (floor >= 12) won.push(12); if (climbs > 0) won.push(13);
+  const won = strokesOf([...bosses]); if (floor >= 12) won.push(12); // Perpetua: by name, or by the landing behind her
+  if (climbs > 0) won.push(13);
   if (won.length) bellOf(p).gold = [...new Set([...(bellOf(p).gold ?? []), ...won])].sort((a, b) => a - b);
 }
 
@@ -158,9 +159,9 @@ export function gild(p: Profile, bosses: Iterable<string>, floor: number, climbs
 export type Ending = { id: string; n: number; over: string; title: string; lines: string[]; go: string };
 export const ENDINGS: Record<string, Ending> = {
   "12": { id: "12", n: 12, over: "THE TWELFTH STROKE", title: "The chair is still warm.", go: "Take the key",
-    lines: ["A lamp, a cup of tea, and the winding key in a hollow that a paw has worn into the wood.", "Next to it a book. Whoever hands out the key has to sign for it, night after night.", "Every line is in the same handwriting. You know it. The last one is dated tomorrow."] },
+    lines: ["Perpetua has gone to lie down, for the first time in a hundred years. She left the lamp on, a cup of tea, and the winding key in a hollow that a paw has worn into the wood.", "Next to it her book. Whoever hands her the key has to sign for it, night after night.", "Every line is in the same handwriting. You know it. The last one is dated tomorrow."] },
   "13": { id: "13", n: 13, over: "THE THIRTEENTH STROKE", title: "So it was you.", go: "Let it ring",
-    lines: ["Every night you climbed up, wound the hour for everybody, kept the last stroke for yourself so that nobody could sell it, and forgot.", "Down in the Hall they never knew what to carve on the thirteenth plinth. They did look at you a lot.", "This time you do not wind it. You let it ring."] },
+    lines: ["Every night you climbed up, signed for the key so that everybody had their hour, kept the last stroke for yourself so that nobody could sell it, and forgot.", "Down in the Hall they never knew what to carve on the thirteenth plinth. They did look at you a lot.", "This time nobody winds it. You let it ring."] },
   all: { id: "all", n: 0, over: "ALL THIRTEEN", title: "The bell is whole.", go: "Stay awake",
     lines: ["Thirteen strokes over Lowbell, one after the other, and nobody holds out a hand.", "The people sleep. The street is full. An hour every night, free of charge, for whoever is awake.", "The keepers want their old jobs back, of course. Wind a night up: they will bring gold."] },
 };

@@ -24,7 +24,7 @@ the animals stand up, talk and own the street. They call themselves **Wakers**. 
 - The Last Line (notes of car 404) ends at the chained gate: "Something on the other side knows the timetable. It knocks when we are late."
 - The five landmarks up top are the old hammers of the bell. All five in one night strike thirteen.
 - The bell hangs in the belfry at the head of the Hall and comes back stroke by stroke (`data/bell.ts`). Every stroke gives something back: a drawing for Kiln, a pocket, a quieter reforge.
-- The twelfth stroke is in the Tower. Whoever hands out the winding key signs for it every night, always in the same handwriting: yours. The thirteenth is you.
+- The twelfth stroke is in the Tower. Perpetua keeps it: she winds the clock every night, a quarter turn more than it needs. Whoever hands her the winding key signs for it in her book, always in the same handwriting: yours. The thirteenth is you.
 - Keepsakes are small things that belong to one world and open something in another (`KEEPS`). Works are what a world puts into your clothes: clockwork from the Tower, tidework from the Depths, neonwork from up top (`data/works.ts`). All three together are the Thirteenth Hour.
 - After the last stroke the keepers want their old jobs back. A wound night brings them out worse than before, and they pay in gold for the bell.
 

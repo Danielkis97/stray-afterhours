@@ -25,9 +25,9 @@ const matUrl = (m: MatId) => pickupSprite(`mat:${m}`).toDataURL();
 const faces = new Map<number, string>();
 /** The keeper of a stroke; the last two are a shape nobody has a name for. */
 function face(n: number, h: Host): string {
-  const k = TOLLS[n - 1].keeper; if (n === 13 && homeStrokes(h.profile()).includes(13)) return h.me().toDataURL(); let u = faces.get(n); if (u) return u;
-  if (k) u = foeFace(k).toDataURL(); else { const c = document.createElement("canvas"); c.width = 48; c.height = 48; const x = pen(c); x.fillStyle = "#2a2348"; x.fillRect(14, 10, 20, 22); x.fillRect(8, 30, 32, 18); x.fillRect(14, 6, 5, 6); x.fillRect(29, 6, 5, 6); x.fillStyle = "#ffcf6a"; x.fillRect(19, 19, 3, 3); x.fillRect(27, 19, 3, 3); u = c.toDataURL(); }
-  faces.set(n, u); return u;
+  const k = TOLLS[n - 1].keeper; if (n === 13 && homeStrokes(h.profile()).includes(13)) return h.me().toDataURL(); const met = !!k && (n < 12 || homeStrokes(h.profile()).includes(n)), id = met ? n : -n; let u = faces.get(id); if (u) return u;
+  if (met) u = foeFace(k).toDataURL(); else { const c = document.createElement("canvas"); c.width = 48; c.height = 48; const x = pen(c); x.fillStyle = "#2a2348"; x.fillRect(14, 10, 20, 22); x.fillRect(8, 30, 32, 18); x.fillRect(14, 6, 5, 6); x.fillRect(29, 6, 5, 6); x.fillStyle = "#ffcf6a"; x.fillRect(19, 19, 3, 3); x.fillRect(27, 19, 3, 3); u = c.toDataURL(); }
+  faces.set(id, u); return u;
 }
 
 const scene: Paint = (r, at, { tall }) => {

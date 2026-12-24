@@ -17,7 +17,7 @@ export const TOLLS: Toll[] = [
   { n: 9, keeper: "madamenine", took: "Asked for it nicely at eight funerals. The ninth would be hers." },
   { n: 10, keeper: "broodmother", took: "She did not take it. It sank, and she was already there." },
   { n: 11, keeper: "landlord", took: "Charges the other keepers rent for theirs." },
-  { n: 12, keeper: null, took: "Behind the chained gate somebody winds it up every night." },
+  { n: 12, keeper: "winder", took: "Behind the chained gate somebody winds it up every night." },
   { n: 13, keeper: null, took: "Nobody has ever said who keeps the last one. They only look at the empty plinth." },
 ];
 const ORDINAL = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth"];
