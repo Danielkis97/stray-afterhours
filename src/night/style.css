@@ -1256,3 +1256,15 @@ body.pad kbd[data-btn="RB"]::after { width: 26px; border-radius: 5px; background
 
 /* uhrwerk: the clockwork of the Tower stands taller than the street, so its shelf in the bestiary is higher */
 .foe-grid.works .foe-pic { height: 122px; } .foe-grid.works .foe-pic img { max-height: none; }
+
+/* A phone held sideways: tips lie between the stick and the buttons, not on whatever one is being told about. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .coach, body:has(#interact:not(.hidden)) .coach { left: 146px; bottom: 28px; transform: none; width: max-content; max-width: calc(100vw - 146px - 276px); padding: 4px 9px; line-height: 1.28; }
+  @keyframes coach-side { from { opacity: 0; translate: 0 6px; } } .coach { animation-name: coach-side; }
+  #hub-prompt:not(.hidden) ~ .hub-help { visibility: hidden; }
+  .hub-prompt { bottom: 14px; max-width: calc(100vw - 146px - 232px); left: 146px; transform: none; padding: 7px 14px; font-size: 13px; } .hub-prompt small { font-size: 11.5px; margin-top: 3px; line-height: 1.3; }
+  .hub-prompt.first { padding: 8px 14px 9px; } .hub-prompt.first small { font-size: 12.5px; margin-top: 3px; } .hub-prompt.first img { width: 30px; height: 36px; margin: -30px auto 3px; }
+}
+/* While the name of a place is written across the picture, news waits below the hero instead of running through the letters. */
+body:has(#place.play) .toasts:not(.boss, .plate, .menu) { top: auto; bottom: 196px; }
+@media (max-height: 480px) { body:has(#place.play) .toasts:not(.boss, .plate, .menu) { bottom: 82px; } }
