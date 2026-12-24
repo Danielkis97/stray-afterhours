@@ -89,7 +89,7 @@ export const KEEPS: Keepsake[] = [
   { id: "seconds", bit: 3, name: "Spare Seconds", from: "tower", to: "city", color: "#fff0a8", find: "Strike the bell of the Tower before its time.", line: "You did not need them up there. They keep.",
     does: "Every van up top waits thirteen seconds longer.", event: "The van waits", eventLine: "Thirteen seconds, out of your own pocket.", have: (f) => (f.early ?? 0) > 0, now: (r) => (r.tower?.early ?? 0) > 0 },
   { id: "token", bit: 4, name: "Lift Token", from: "city", to: "depths", color: "#ffcf6a", find: "Wake the Old Sluice up top. It washes things loose.", line: "Brass, both sides worn smooth. The liftman takes nothing else.",
-    does: "The lift takes you straight to floor 2, five levels wiser.", event: "Going down", eventLine: "The liftman bites it, nods and does not say a word for a whole floor.", have: (f) => !!f.marks?.includes("sluice"), now: (r) => woke(r, "sluice"),
+    does: "The lift takes you straight to floor 2, five levels wiser.", event: "Going down", eventLine: "The liftman bites it, nods, and skips a floor.", have: (f) => !!f.marks?.includes("sluice"), now: (r) => woke(r, "sluice"),
     ready: (f) => (f.depths ?? 0) >= 6, need: "The lift only stops where you have been: reach floor 2 on foot first.", start: true },
   { id: "ball", bit: 5, name: "Mirror Ball", from: "city", to: "depths", color: "#ff8ae8", find: "Finish the dance on Neon Row up top.", line: "It was the only one still dancing.",
     does: "In a blackout one brazier burns before you are through the door.", event: "Somebody left a light on", eventLine: "It turns slowly. The dark does not know where to look.", have: (f) => (f.dances ?? 0) > 0, now: (r) => r.stage === "city" && r.marks.dances > 0 },
