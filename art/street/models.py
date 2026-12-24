@@ -298,3 +298,30 @@ for _m in ('trees', 'plants', 'homely', 'outland', 'sights'):    # the open worl
     except ModuleNotFoundError as e:
         if e.name != _m: raise
     except Exception: traceback.print_exc()
+
+# More room than the tables above give: (left, top, right, low) in pixels. Without it the outline stopped at the edge of the
+# frame, or the shadow of the large things ended in a straight line.
+ROOM = {
+    'atm': (0, 2, 0, 0), 'billboard': (0, 0, 12, 0), 'board': (0, 2, 12, 0), 'bollard': (0, 2, 0, 0), 'claw': (0, 0, 12, 0), 'container': (0, 0, 2, 2), 'crate': (0, 2, 0, 0),
+    'd_bed': (0, 0, 0, 2), 'd_crates': (0, 0, 0, 2), 'd_fire': (0, 0, 0, 2), 'd_gold': (0, 0, 0, 2), 'd_pipe': (0, 2, 0, 0), 'd_rubble': (0, 0, 0, 2), 'd_shroom': (0, 0, 0, 2),
+    'd_tent': (0, 0, 0, 2), 'dealer': (0, 0, 10, 0), 'gate': (0, 0, 28, 0), 'locker': (0, 0, 12, 0), 'lookout': (0, 2, 0, 0), 'm_gong': (0, 0, 12, 0), 'm_sluice': (0, 0, 10, 0),
+    'm_speaker': (0, 0, 10, 0), 'm_wreck': (0, 2, 0, 2), 'merchant': (2, 0, 12, 0), 'mirror': (0, 0, 10, 0), 'phone_booth': (0, 0, 10, 0), 'portal': (0, 0, 34, 0), 'scooter': (0, 2, 2, 0),
+    'shrine': (0, 0, 12, 0), 'stall': (0, 0, 12, 0), 'vending': (0, 0, 10, 0), 'w_apple': (0, 0, 0, 2), 'w_bamboo': (2, 0, 0, 2), 'w_basket': (2, 2, 0, 2), 'w_bathhouse': (0, 0, 10, 0),
+    'w_bathstool': (0, 2, 0, 0), 'w_beachbar': (0, 0, 10, 0), 'w_bigshroom': (2, 0, 0, 2), 'w_bikes': (2, 2, 0, 0), 'w_boardrack': (2, 2, 0, 0), 'w_boulder': (2, 2, 0, 2), 'w_bowl': (2, 2, 0, 0),
+    'w_bucket': (2, 0, 0, 2), 'w_cabbage': (2, 2, 2, 2), 'w_cafe': (0, 2, 0, 0), 'w_cherry': (0, 0, 0, 2), 'w_churn': (2, 2, 0, 2), 'w_coral': (2, 0, 0, 2), 'w_corn': (2, 2, 2, 2),
+    'w_crate2': (0, 2, 0, 0), 'w_crypt': (2, 0, 0, 0), 'w_dead': (0, 0, 0, 2), 'w_driftwood': (0, 2, 0, 2), 'w_farmhouse': (0, 0, 10, 0), 'w_fern': (2, 0, 2, 0), 'w_fir': (2, 0, 0, 0),
+    'w_flowerbed': (2, 0, 0, 2), 'w_flowers': (2, 2, 0, 2), 'w_goods': (2, 2, 0, 0), 'w_grassclump': (2, 2, 2, 0), 'w_hay': (0, 2, 0, 2), 'w_heater': (0, 0, 10, 0), 'w_hoop': (2, 0, 0, 0),
+    'w_house': (2, 2, 0, 0), 'w_iceblock': (2, 0, 0, 0), 'w_icefactory': (2, 0, 0, 0), 'w_iceshard': (2, 2, 0, 2), 'w_icicles': (2, 2, 0, 2), 'w_lighthouse': (2, 0, 2, 0), 'w_lily': (0, 2, 0, 0),
+    'w_log': (0, 0, 0, 2), 'w_mailbox': (2, 0, 0, 0), 'w_moonflower': (0, 2, 0, 2), 'w_mooring': (0, 0, 0, 2), 'w_mossrock': (2, 2, 0, 2), 'w_pool': (2, 2, 0, 0), 'w_puddleduck': (2, 2, 0, 2),
+    'w_pumpkin': (2, 2, 0, 2), 'w_reed': (2, 0, 2, 2), 'w_rock': (2, 2, 0, 2), 'w_scratch': (2, 0, 0, 0), 'w_searock': (2, 2, 0, 2), 'w_seaweed': (0, 2, 0, 2), 'w_shell': (2, 2, 2, 2),
+    'w_shroom': (2, 0, 0, 2), 'w_shrub': (0, 2, 0, 2), 'w_signpost': (2, 2, 0, 0), 'w_silo': (2, 0, 0, 0), 'w_snowbush': (2, 2, 0, 2), 'w_snowfir': (2, 0, 0, 2), 'w_snowpile': (2, 2, 0, 2),
+    'w_snowrock': (2, 2, 0, 2), 'w_springer': (2, 2, 0, 0), 'w_stamp': (2, 2, 0, 2), 'w_standing': (2, 0, 0, 2), 'w_stonelantern': (2, 0, 0, 0), 'w_stump': (2, 2, 0, 2),
+    'w_sunflower': (0, 0, 0, 2), 'w_swing': (2, 0, 0, 0), 'w_teahouse': (2, 0, 0, 0), 'w_topiary': (2, 0, 0, 0), 'w_toy': (2, 2, 0, 2), 'w_trough': (0, 2, 0, 0), 'w_tyres': (2, 0, 0, 0),
+    'w_vine': (0, 2, 0, 2), 'w_washing': (2, 0, 0, 0), 'w_willow': (0, 0, 0, 2), 'w_windchime': (2, 2, 0, 0), 'w_windmill': (0, 0, 0, 2), 'w_witchhut': (0, 2, 0, 0), 'w_wreck': (2, 0, 0, 2),
+    'wagon': (0, 0, 12, 0), 'workshop': (0, 0, 12, 0),
+}
+def _wider(p, r):
+    fn, variants, w, h, ax, ay = p; size = lambda a: (a[0] + r[0] + r[2], a[1] + r[1] + r[3], a[2] + r[0], a[3] + r[1])
+    return (fn, variants, {v: size(a) for v, a in w.items()}, h, ax, ay) if isinstance(w, dict) else (fn, variants) + size((w, h, ax, ay))
+for _n, _r in ROOM.items():
+    if _n in PROPS: PROPS[_n] = _wider(PROPS[_n], _r)
