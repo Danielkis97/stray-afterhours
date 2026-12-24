@@ -238,7 +238,7 @@ export class Quests implements HubSystem {
     // The walk
     const f = s as Step & { kind: "follow" }, me = () => this.far(d.x, d.y); if (fresh) { d.at = Math.min(f.stops.length - 1, count(p, "monday")); const q = this.snap(f.stops[d.at][0] * TILE, f.stops[d.at][1] * TILE); d.x = q.x; d.y = q.y; d.told = -1; this.way.stop(); }
     const wheels = h.skate.on && me() < 120; if (wheels && d.scare <= 0) { d.scare = 1.3; if (this.t - d.warned > 6) { d.warned = this.t; h.life.cry("yip", d.x, d.y, 0.9); h.spotter.pop(d.x, d.y - 26, "wheels!", "#ffb0a0"); } } d.scare -= dt;
-    if (d.told < 0) { d.a = "sit"; d.face = h.x > d.x ? 1 : -1; if (me() < 66 && !h.skate.on) { d.told = 0; const last = d.at === f.stops.length - 1; this.play(last ? "shimmer" as Cue : "bark"); this.card("Monday", f.stops[d.at][2], `${d.at + 1} of ${f.stops.length}`, "story"); if (last) this.after(3.2, () => { const q = this.p; if (q && stepOf(q, "monday")?.kind === "follow") { setCount(q, "monday", 0); this.turned(advance(q, "monday"), "monday"); } }); } return; }
+    if (d.told < 0) { d.a = "sit"; d.face = h.x > d.x ? 1 : -1; if (me() < 66 && !h.skate.on) { d.told = 0; const last = d.at === f.stops.length - 1; if (last) h.life.cry("shimmer", d.x, d.y, 0.9); else this.play("bark"); this.card("Monday", f.stops[d.at][2], `${d.at + 1} of ${f.stops.length}`, "story"); if (last) this.after(3.2, () => { const q = this.p; if (q && stepOf(q, "monday")?.kind === "follow") { setCount(q, "monday", 0); this.turned(advance(q, "monday"), "monday"); } }); } return; }
     d.told += dt; if (d.at === f.stops.length - 1) { d.a = "lie"; return; } if (d.told < 2.6) { d.a = "wag"; return; }
     if (d.sniff > 0) { d.a = "sniff"; return; } const far = me(); if (far > 165 && d.scare <= 0) { d.a = "sit"; d.face = h.x > d.x ? 1 : -1; return; }
     const g = this.snap(f.stops[d.at + 1][0] * TILE, f.stops[d.at + 1][1] * TILE), ox = d.x, oy = d.y, v = d.scare > 0 ? 190 : far < 100 ? 98 : 70; if (!this.way.go(d, g.x, g.y, v * dt)) { d.a = "stand"; return; }
@@ -256,7 +256,7 @@ export class Quests implements HubSystem {
     const go = (x: number, y: number, v: number) => { const l = near(m.x, m.y, x, y); if (l > 1) { const k = Math.min(l, v * dt); m.x += ((x - m.x) / l) * k; m.y += ((y - m.y) / l) * k; } return l; };
     if (m.up > 0) { m.up += dt; m.z += dt * 46; go(173 * TILE, 230 * TILE, 30); if (m.up > 3.4) { m.on = false; setCount(p, "mothx", 0); setCount(p, "mothy", 0); this.turned(advance(p, "lamp"), "lamp"); } return; }
     const me = this.far(m.x, m.y); m.cool -= dt; m.z += ((m.rest > 0 ? 44 : 30) - m.z) * Math.min(1, dt * 3);
-    if (m.lost) { if (me < 44) { m.lost = false; m.cool = 4; this.play("shimmer" as Cue); h.spotter.pop(m.x, m.y - m.z - 8, "she comes along", "#ffe0a0"); } return; }
+    if (m.lost) { if (me < 44) { m.lost = false; m.cool = 4; h.life.cry("shimmer", m.x, m.y, 0.9); h.spotter.pop(m.x, m.y - m.z - 8, "she comes along", "#ffe0a0"); } return; }
     if (m.rest > 0) { m.rest -= dt; if (me > 230) this.lose(p); return; }
     if (me > 230) { this.lose(p); return; } go(h.x - (h.view === "side" ? (h.flip ? -1 : 1) * 18 : 14), h.y - 2, 128);
     if (m.cool <= 0) for (const l of h.map.lights) if (Math.abs(l.x - m.x) < 40 && Math.abs(l.y - m.y) < 46 && !m.seen.has(l)) { m.seen.add(l); m.rest = 1.7; m.cool = 5; m.x = l.x; setCount(p, "mothx", m.x / TILE); setCount(p, "mothy", m.y / TILE); break; }
@@ -293,7 +293,7 @@ export class Quests implements HubSystem {
       if (c.id === "cup") { const q = this.who("nana"); if (near(q.x, q.y, h.x, h.y) < 40) { const s = c.full - c.t, old = count(p, "cup"); this.carry = null; if (!old || s < old) setCount(p, "cup", Math.round(s * 10) / 10); h.spotter.pop(q.x, q.y - 66, `${s.toFixed(1)} seconds`, GOLD); this.hub.folk.speak(q, errand(p, "cup") === 2 ? (s < old ? "Hotter than the last one. Show-off." : "Warm. Not hot. But warm.") : "It is WARM. Who are you?"); if (errand(p, "cup") !== 2) this.finish("cup"); else { this.play("star"); this.keep(); } } }
       if (this.carry && c.t <= 0) { this.carry = null; this.play("puff"); h.spotter.pop(h.x, h.y - crownOf(h.look) - 6, c.id === "cup" ? "cold. like every night." : "it has gone out", "#b8c4e0"); this.link!.changed(); }
     }
-    if (this.crossing) { const e = ERRAND.snail, x = e.x * TILE + this.snail; if (this.far(x, e.y * TILE) < 64) { this.snail += dt * 5; h.life.sky.bend; } if (this.snail > 72) { this.crossing = false; this.finish("snail"); } }
+    if (this.crossing) { const e = ERRAND.snail, x = e.x * TILE + this.snail; if (this.far(x, e.y * TILE) < 64) { this.snail += dt * 5; } if (this.snail > 72) { this.crossing = false; this.finish("snail"); } }
     if (errand(p, "kite") !== 2 && h.skate.air && h.skate.z > 9 && near(h.x, h.y, ERRAND.kite.x * TILE, ERRAND.kite.y * TILE) < 34) { this.kiteT = 0; this.finish("kite"); h.spotter.burst(h.x, h.y - 50, 20, ["#ff7a5a", GOLD], 90); }
     const w = this.tower; if (w) { w.t += dt; if (w.fall > 0 && (w.fall -= dt) <= 0) this.tower = null; else if (this.far(ERRAND.cairn.x * TILE, ERRAND.cairn.y * TILE) > 90) this.tower = null; }
   }

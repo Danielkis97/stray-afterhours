@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
-  testMatch: ["pixel.spec.ts", "night.spec.ts", "world.spec.ts", "skate.spec.ts", "folk.spec.ts", "life.spec.ts", "engine.spec.ts", "walker.spec.ts", "input.spec.ts", "safety.spec.ts", "tower.spec.ts"],
+  testMatch: ["pixel.spec.ts", "night.spec.ts", "world.spec.ts", "skate.spec.ts", "folk.spec.ts", "life.spec.ts", "engine.spec.ts", "walker.spec.ts", "input.spec.ts", "safety.spec.ts", "tower.spec.ts", "quests.spec.ts"],
   timeout: 90_000,
   workers: 1,
   fullyParallel: false,

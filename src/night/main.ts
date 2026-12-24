@@ -85,7 +85,7 @@ import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement }
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 import { jobLine, noteTick, openJournal, questLine, TalkView, tellNote, turnJournal, type JournalHost } from "./ui/journal";
-import { nightMask, questRun } from "./game/questbook";
+import { mend, nightMask, questRun } from "./game/questbook";
 import { QUEST } from "./data/quests";
 import { MISSION, type MissionKind } from "./data/missions";
 const sign = (which: Sign) => `<img class="px sign" src="${pixelSign(which)}" alt=""/>`;
@@ -735,7 +735,7 @@ function syncHub() {
   hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
   hub.spotter.host = placeHost;
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
-  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => talkView.show(s), tell: tellNote, changed: () => questLine(profile, bookHost) }; hub.quests.refresh(); questLine(profile, bookHost);
+  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => talkView.show(s), tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
