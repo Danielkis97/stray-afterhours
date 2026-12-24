@@ -95,6 +95,7 @@ export type Profile = {
   feats?: Feats; // achievements and the lifetime counters behind them (data/achievements)
   orders?: OrdersRecord; // this week's Night Orders best (data/orders)
   history?: RunEntry[]; // the last 20 runs, newest first
+  quests?: import("./questbook").QuestSave; // the stories of the town, errands and keepsakes (data/quests); cosmetic only
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 // One finished run in the history list (trophy wall).
