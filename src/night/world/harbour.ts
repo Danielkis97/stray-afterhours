@@ -25,7 +25,7 @@ export function harbour(L: Land) {
   L.put("w_boatmoored", 92, 237.6, 2, float); L.put("w_rowboat", 101.6, 228.6, 2, float); L.put("w_barrelraft", 86, 227.4, 0, float); L.put("w_buoy", 82.4, 230.6, 0, { r: 0 }); L.put("w_buoy", 107, 235, 1, { r: 0 });
   L.many("w_tiki", [[99.4, 229.6], [88, 229.8], [116.6, 221.6], [104.6, 223.8], [135.4, 225.6], [145.6, 230], [150.6, 233.6]], (i) => i, { r: 0 });
   // The tide mill.
-  L.put("w_stilthut", 74.4, 238.8, 0); L.put("w_goods", 77.6, 238.2, 0, { r: 0 }); L.put("w_tiki", 78.6, 237.4, 0, { r: 0 }); L.many("w_searock", [[66, 242.6], [63.4, 236]], (i) => i + 1, float);
+  L.put("w_stilthut", 74.4, 237.9, 0); L.put("w_goods", 76.4, 241.7, 0, { r: 0 }); L.put("w_tiki", 78.6, 237.4, 0, { r: 0 }); L.many("w_searock", [[66, 242.6], [63.4, 236]], (i) => i + 1, float);
   // The deep end: a bench for the one who waits, a parasol against the moon.
   L.put("w_parasol", 153.4, 235, 1, { r: 0 }); L.put("w_deckchair", 152.2, 236.4, 1, { r: 0 }); L.put("w_surf", 158, 234.6, 3, { r: 0 }); L.put("w_buoy", 168, 240, 0, { r: 0 }); L.put("w_searock", 163.6, 243.4, 2, float); L.put("w_rowboat", 156, 240.6, 0, float);
   // The floe has brought some of its own things along.
