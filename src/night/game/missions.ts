@@ -107,7 +107,7 @@ export class Missions {
   private accept(run: Run, m: Mission) {
     m.state = "on"; m.t = 0; this.hp = run.hp; this.say(MISSION[m.kind].yes, "giver"); run.sound?.play("found"); run.onEvent("job", m.kind, "on"); const time = (s: number) => { m.left = m.full = s; };
     if (m.kind === "parcel") { time(this.clock(run, m)); if (m.ticking) m.next = m.full * 0.55; }
-    if (m.kind === "walk") { time(70); m.walk = this.body(m.x, m.y); m.next = 4; }
+    if (m.kind === "walk") { time(70); m.walk = this.body(m.x, m.y); m.walk.hurt = 1.5; m.next = 4; }
     if (m.kind === "thief") { time(32); const a = Math.atan2(m.y - run.py, m.x - run.px); m.walk = this.body(m.x + Math.cos(a) * 42, m.y + Math.sin(a) * 30); m.next = 1.6; if (run.col.circleBlocked(m.walk.x, m.walk.y, 6)) { m.walk.x = m.x; m.walk.y = m.y; } }
     if (m.kind === "shutter") { time(30); m.next = 0.6; }
     if (m.kind === "liar") { time(40); m.next = 2.4; }
@@ -153,7 +153,7 @@ export class Missions {
       case "thief": { this.thief(run, m, dt); const w = m.walk!, d = near(w.x, w.y, run.px, run.py); if (d < 17) { w.down = true; m.tx = w.x; m.ty = w.y; this.say(FLEES, "walk"); run.burst(w.x, w.y - 12, "#ffd25c", 16, 100); this.end(run, true); } else if (late || d > 560) this.end(run, false); return; }
       case "shutter": {
         if (m.next <= 0 && m.left > 5) { m.next = 6.5; this.send(run, m, 3 + Math.min(4, Math.floor(run.wave / 3))); } const x = m.x - 34, y = m.y - 2; this.steer(run, m, x, y + 6, dt); let n = 0; run.eachEnemyNear(x, y, 34, (e) => { if (!e.def.structure && Math.abs(e.x - x) < 30 && Math.abs(e.y - y) < 24) n++; });
-        if (n) { const was = m.hp; m.hp -= Math.min(4, n) * 3.6 * dt; m.hearts = 0.3; if (Math.floor(was / 6) !== Math.floor(m.hp / 6)) { run.burst(x + this.rng.range(-18, 18), y - 8, "#c8d0e0", 4, 60, "shard"); run.sound?.play("clink"); } } m.hearts = Math.max(0, m.hearts - dt);
+        if (n) { const was = m.hp; m.hp -= Math.min(4, n) * 3.1 * dt; m.hearts = 0.3; if (Math.floor(was / 6) !== Math.floor(m.hp / 6)) { run.burst(x + this.rng.range(-18, 18), y - 8, "#c8d0e0", 4, 60, "shard"); run.sound?.play("clink"); } } m.hearts = Math.max(0, m.hearts - dt);
         if (m.hp <= 0) this.end(run, false); else if (late) { run.shake = Math.max(run.shake, 0.3); this.end(run, true); } return;
       }
       case "liar": if (m.next <= 0) { const c = CASES[m.n]; m.count++; m.next = 5; const g = m.count % 2 ? m.guilty : 3 - m.guilty; this.say(g === m.guilty ? c.liar : c.other, g === 1 ? "left" : "right"); } if (late) this.end(run, false); return;
@@ -178,7 +178,7 @@ export class Missions {
     if (goal < 60) { vx = (m.tx - w.x) / goal; vy = (m.ty + 10 - w.y) / goal; } else if (d > 26 && d < 260) { const f = run.col.clearLine(w.x, w.y, run.px, run.py) ? null : run.flow.dir(w.x, w.y); vx = f ? f.x : (run.px - w.x) / d; vy = f ? f.y : (run.py - w.y) / d; }
     const v = d > 60 ? 76 : 60; if (vx || vy) run.col.move(w, vx * v * dt, vy * v * dt, 5); w.moving = near(ox, oy, w.x, w.y) > 0.2 * dt * v; if (Math.abs(w.x - ox) > 0.05) w.face = w.x > ox ? 1 : -1; w.vx = vx; w.vy = vy;
     if (d > 200 && !m.say) this.say("Not so fast. I have got short legs.", "walk");
-    if (w.hurt <= 0) { let e: Enemy | null = null; run.eachEnemyNear(w.x, w.y, 22, (q) => { if (!e && !q.def.structure && q.spawn <= 0 && q.stun <= 0 && near(q.x, q.y, w.x, w.y) < q.r + 7) e = q; }); if (e) { w.hurt = 2.4; m.hearts--; run.burst(w.x, w.y - 16, "#ff6a7a", 10, 80); run.sound?.play("hurt"); if (m.hearts <= 0) this.end(run, false); else this.say(m.hearts === 2 ? "OW. That one started it." : "I would like to be at home NOW.", "walk"); } }
+    if (w.hurt <= 0) { let e: Enemy | null = null; run.eachEnemyNear(w.x, w.y, 22, (q) => { if (!e && !q.def.structure && q.spawn <= 0 && q.stun <= 0 && near(q.x, q.y, w.x, w.y) < q.r + 7) e = q; }); if (e) { w.hurt = 3.4; m.hearts--; run.eachEnemyNear(w.x, w.y, 34, (q) => { if (!q.def.boss && !q.def.structure) q.stun = Math.max(q.stun, 0.9); }); /* he shouts, and they flinch */ run.burst(w.x, w.y - 16, "#ff6a7a", 10, 80); run.sound?.play("hurt"); if (m.hearts <= 0) this.end(run, false); else this.say(m.hearts === 2 ? "OW. That one started it." : "I would like to be at home NOW.", "walk"); } }
   }
   /** The one with the case runs to wherever the player is not, and stumbles. */
   private thief(run: Run, m: Mission, dt: number) {
@@ -194,7 +194,7 @@ export class Missions {
     for (const p of m.plates) p.lit = Math.max(0, p.lit - dt * 1.7);
     if (m.show < 4) { const a = Math.floor(m.show); m.show += dt * 1.55; const b = Math.floor(m.show); if (b !== a && b >= 0 && b < 4) { m.plates[m.order[b]].lit = 1; run.sound?.play("click"); } if (m.show >= 4) { m.count = 0; for (const p of m.plates) p.on = near(run.px, run.py, p.x, p.y) < 15; } return; }
     m.plates.forEach((p, i) => {
-      const here = near(run.px, run.py, p.x, p.y) < 15; if (here && !p.on && m.state === "on" && m.show >= 4) {
+      const here = near(run.px, run.py, p.x, p.y) < (m.order[m.count] === i ? 16 : 10); /* a wrong one only bites whoever really stands on it */ if (here && !p.on && m.state === "on" && m.show >= 4) {
         if (m.order[m.count] === i) { m.count++; p.lit = 1.6; run.sound?.play("tick"); run.burst(p.x, p.y, "#5af0ff", 8, 60); if (m.count >= 4) { run.shake = Math.max(run.shake, 0.4); run.sound?.play("zap"); run.eachEnemyNear(m.x, m.y, 170, (e) => { if (!e.def.boss) { run.dealDamage(e, this.power(run, 9), "volt", { stun: 2, quiet: true }); run.burst(e.x, e.y - 10, "#5af0ff", 5, 70); } }); this.end(run, true); } }
         else if (m.count === 0 || m.order[m.count - 1] !== i) { m.tries++; m.show = -0.9; run.sound?.play("zap"); run.burst(p.x, p.y, "#ffe27a", 14, 110); run.hurtPlayer(5, p); run.shake = Math.max(run.shake, 0.25); if (m.tries >= 3) this.end(run, false); else this.say(m.tries === 1 ? "Not that one. That is the one I meant." : "Once more. The box is getting angry.", "giver"); }
       } p.on = here;

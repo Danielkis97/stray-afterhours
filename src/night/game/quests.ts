@@ -141,7 +141,7 @@ export class Quests implements HubSystem {
     if (st("page") === "done") { put(pic.shelf(3), 134.2, 139.4); B.push({ x: 134.2, y: 139.4, w: 34, h: 8 }); light(134.2, 138, 46, "#ffd8a0", 0.6); }
     if (step("soup") === "cook" || step("soup") === "end" || st("soup") === "done") { put(pic.pot(), 96.4, 120.8); light(96.4, 120.6, 50, "#ff9a4a", 0.8); } if (st("soup") === "done") put(pic.soupBoard(), 91.2, 120.6);
     if (st("monday") === "done" && pickOf(p, "monday") === "stay") put(pic.blanket(), 222.5, 43.9, { flat: true });
-    if (st("verse") === "done") { if (pickOf(p, "verse") === "name") { put(pic.chair(), 129.9, 136); put(pic.candle(0), 129.4, 136.5); light(129.4, 136, 34, "#ffc070", 0.7); } else for (let i = 0; i < 9; i++) { const a = 0.5 + i * 0.34, x = 134.5 + Math.cos(a) * 3.1, y = 135.2 + Math.sin(a) * 1.7; put(pic.candle(i), x, y); if (i % 2 === 0) light(x, y - 0.3, 30, "#ffc070", 0.7); } }
+    if (st("verse") === "done") { if (pickOf(p, "verse") === "name") { put(pic.chair(), 129.9, 136); put(pic.candle(0), 129.4, 136.5); light(129.4, 136, 34, "#ffc070", 0.7); } else for (let i = 0; i < 9; i++) { const a = 0.5 + i * 0.34, x = 134.5 + Math.cos(a) * 3.1, y = 135 + Math.sin(a) * 1.15; put(pic.candle(i), x, y); if (i % 2 === 0) light(x, y - 0.3, 30, "#ffc070", 0.7); } }
     // The long wall
     if (book.finished(p).length || active(p).length) { const done = QUESTS.filter((q) => st(q.id) === "done").map((q) => q.id as string); if (done.length === QUESTS.length) done.push("you"); put(pic.longWall(done), 151, 131); B.push({ x: 151, y: 131, w: 118, h: 8 }); light(151, 130.6, 70, "#d8c8ff", 0.5); }
     // Small things
@@ -173,7 +173,7 @@ export class Quests implements HubSystem {
   /** Some things only answer to somebody who stands still. */
   private listen(p: Profile, dt: number) {
     for (const Q of active(p)) for (const f of openFinds(p, Q.id)) {
-      if (!f.still) continue; const a = this.at(f), k = `${Q.id}:${f.id}`, v = this.wait.get(k) ?? 0, here = this.far(a.x, a.y) < (f.by ? 74 : 46) && this.still > 0.25, n = Math.max(0, here ? v + dt : v - dt * 1.5); if (!n && !v) continue; this.wait.set(k, n);
+      if (!f.still) continue; const a = this.at(f), k = `${Q.id}:${f.id}`, v = this.wait.get(k) ?? 0, here = this.far(a.x, a.y) < (f.by ? 74 : 46) && this.still > 0.25, n = Math.max(0, here ? v + dt : v - dt * 1.5); if (here && f.by) { const w = this.who(f.by); w.busy = Math.max(w.busy, 0.4); } /* and whoever makes the sound stays, too */ if (!n && !v) continue; this.wait.set(k, n);
       if (here && f.art === "" && Math.floor(n / 0.55) !== Math.floor(v / 0.55)) this.play(Q.id === "door" ? (n > 1.6 && n < 3.4 ? "thump" : "tick") : f.id === "frogs" ? "croak" : f.id === "pipe" ? "whistle" : "hum");
       if (n >= f.still) { this.wait.delete(k); this.got(Q, f); }
     }
