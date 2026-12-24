@@ -1606,12 +1606,12 @@ function hubHelp(rides: boolean, pipe = false) {
   if (pipe) return TOUCH ? "Lean along to pump · Jump in the air for a trick · down to ride out" : `<kbd data-btn='L'>${moveKeys()}</kbd> lean along to pump, down to ride out · <kbd data-btn='A'>${keyOf("dash")}</kbd> trick in the air`;
   if (TOUCH) return rides ? "Stick to steer · Jump, then Jump again for a trick" : "Stick to walk · whatever has a paw drop over it can be tapped";
   return rides ? `<kbd data-btn='L'>${moveKeys()}</kbd> steer · <kbd data-btn='A'>${keyOf("dash")}</kbd> jump, twice for a trick · <kbd data-btn='Y'>${keyOf("skate")}</kbd> put away`
-    : `<kbd data-btn='L'>${moveKeys()}</kbd> walk · <kbd data-btn='X' data-act="use">${keyOf("use")}</kbd> use what glows · <kbd data-btn='Y'>${keyOf("skate")}</kbd> skateboard · <kbd data-btn='V'>${keyOf("map")}</kbd> map`;
+    : `<kbd data-btn='L'>${moveKeys()}</kbd> walk · <kbd data-btn='X' data-act="use">${keyOf("use")}</kbd> use what glows · <kbd data-btn='Y'>${keyOf("skate")}</kbd> skateboard · <kbd data-btn='V'>${keyOf("map")}</kbd> map · <kbd data-btn='RB'>${keyOf("journal")}</kbd> journal`;
 }
 let rideShown = "";
 /** The buttons and the help line follow the board: out or away. */
 function rideUi() {
-  const on = !!hub?.skate.on, pipe = !!hub?.skate.pipe, key = `${on}${pipe}${moveKeys()}${keyOf("map")}${keyOf("skate")}${keyOf("dash")}${keyOf("use")}`; if (key === rideShown) return; rideShown = key;
+  const on = !!hub?.skate.on, pipe = !!hub?.skate.pipe, key = `${on}${pipe}${moveKeys()}${keyOf("map")}${keyOf("journal")}${keyOf("skate")}${keyOf("dash")}${keyOf("use")}`; if (key === rideShown) return; rideShown = key;
   document.body.classList.toggle("riding", on); $("hub-pop").classList.toggle("hidden", !TOUCH || !on); if (!on) popHeld = false;
   $("hub-board").classList.toggle("on", on); $("hub-board").querySelector("span")!.textContent = on ? "Put away" : "Skate"; $("hub-board").querySelector("kbd")!.textContent = keyOf("skate");
   document.querySelector(".hub-help")!.innerHTML = hubHelp(on, pipe);
