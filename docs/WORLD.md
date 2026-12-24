@@ -42,7 +42,7 @@ Owner (22.12.): "nicht generisch oder in jeder Ecke was, sondern LEBENDIG UND AU
 - Ask of everything: would somebody remember it tomorrow? If not, make it better or leave it out.
 
 ## Rules for everything in it
-- **Our own ideas.** Never copy modes, names, characters or art of an existing game. No fishing (owner, 23.10.).
+- **Our own ideas.** Never copy modes, names, characters or art of an existing game. Fishing (ruled out 23.10.) is wanted since 24.12.: Rope's End, the harbour on the beach. The line is a bell rope and one pulls on the beat; that part is ours.
 - **Cosmetic only.** Nothing here gives strength, caps or gear for the Night Shift. No existing number changes.
 - **Crisp pixel art.** Whole pixels, no blur, no smoothed scaling, no sub-pixel features. Letters only from the pixel font (`gfx/font.ts`), never modelled in Blender. Effects bold and readable.
 - **It must belong together.** Night light from the upper left, violet shadows, the same scale as the town (a Stray is about 30 px tall, a bench 22 px wide). Nothing looks pasted in: things stand in the ground with moss, grass, snow or sand at their foot.

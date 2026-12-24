@@ -33,7 +33,7 @@ export type Card = { kind: "stone" | "wood" | "paper" | "story" | "toy"; title: 
 /** What the app does for the world: the save, the sound, the panels. */
 export type Host = {
   world(): WorldSave; changed(): void; play(cue: Cue): void; device(): Device; key(): string; who(): string;
-  read(card: Card | null): void; passport(region: RegionId, fresh: boolean): void; boards(): void;
+  read(card: Card | null): void; /** the book of everything one has pulled out of the water */ fish?(): void; passport(region: RegionId, fresh: boolean): void; boards(): void;
 };
 const blank = emptyWorld();
 const NOBODY: Host = { world: () => blank, changed() {}, play() {}, device: () => "key", key: () => "E", who: () => "", read() {}, passport() {}, boards() {} };
@@ -86,6 +86,10 @@ export class Spots implements HubSystem {
   private pop(x: number, y: number, text: string, col = GOLD) { this.pops.push({ x, y, text: text.toUpperCase(), col, t: 0 }); }
   private bit(b: Partial<Bit> & { x: number; y: number }) { if (this.bits.length < 420) this.bits.push({ vx: 0, vy: 0, g: 0, t: 0, life: 1, col: "#ffffff", size: 1, ...b }); }
   private burst(x: number, y: number, n: number, cols: string[], v = 60, g = 120, size = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (0.4 + Math.random() * 0.6); this.bit({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q * 0.7 - v * 0.5, g, life: 0.5 + Math.random() * 0.5, col: cols[i % cols.length], size: Math.random() < 0.4 ? size : 1, add: true }); } }
+  /** Both hands are needed: whatever was in them is put away. */
+  drop() { this.hold = null; this.close(); }
+  /** For other systems: the camera leans that way until it is told 0, 0. */
+  view(x: number, y: number) { this.look(x, y); }
   /** The camera looks at something else for a while. */
   private look(x: number, y: number, hold = 0) { this.eye.tx = Math.max(-190, Math.min(190, x)); this.eye.ty = Math.max(-165, Math.min(120, y)); this.eye.hold = hold; }
   private water(x: number, y: number) { return this.hub.map.tiles[idx(Math.floor(x / TILE), Math.floor(y / TILE))] === T.Water; }
@@ -112,6 +116,7 @@ export class Spots implements HubSystem {
       case "tag": if (w.tags[wallOf(s)]) { u.use = "Paint over it"; u.done = true; } u.reach = 40; break;
       case "campfire": u.reach = 34; break;
       case "food": u.reach = 32; break;
+      case "fish": u.reach = 32; break;
       case "bell": u.reach = 34; break;
       default: break;
     }
@@ -121,7 +126,7 @@ export class Spots implements HubSystem {
   about: Usable | null = null;
   /** Called by the hub on every step: the thing in reach that beats everything else, measured in parts of its reach. */
   pick(max: number): Usable | null {
-    const h = this.hub, r = this.rest;
+    const h = this.hub, r = this.rest, rod = h.fishing.takes(); if (rod) return rod;
     if (this.lens) return { id: "lens", x: h.x, y: h.y, name: "Telescope", use: "Step back", hint: "Move to look around. Pictures in the sky show themselves when you find their middle.", quiet: true, act: () => this.leaveSky() };
     if (r) {
       const st = this.tale; if (r.kind === "fire" && st) return { id: "rest", x: h.x, y: h.y, name: st.story.title, use: st.beat < 2 ? "Listen on" : "Look into the fire", hint: "", quiet: true, act: () => this.nextBeat() };
@@ -171,6 +176,7 @@ export class Spots implements HubSystem {
       case "tag": if (!this.spray) { const old = w.tags[wallOf(s)], way = old ? ((old - 1) % 10 + 1) % PAINTS : Math.floor(Math.random() * PAINTS), sp = Math.max(0, SPECIES_IDS.indexOf(h.selected as (typeof SPECIES_IDS)[number])); const go = () => { this.spray = { s, t: 0, next: sp * 10 + way + 1 }; h.view = "back"; H.play("rattle"); }; if (h.skate.on) { go(); break; }
         const y = Math.max(s.y + 7, Math.min(s.y + 16, h.y)); this.acts.to([[s.x - 18, y]], () => { const a = h.x, b = h.y; go(); this.acts.play([{ t: 0.5, act: "reach", view: "back", flip: false }, { t: 1.9, act: "spray", loop: 9, view: "back", flip: false, go: (k) => [a + (s.x + 18 - a) * k, b + (y - b) * k] }]); }); } break;
       case "snowman": this.snow(s); break;
+      case "fish": h.fishing.start(s); break;
       case "boards": H.boards(); break;
       default: break;
     }

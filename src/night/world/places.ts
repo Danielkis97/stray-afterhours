@@ -45,6 +45,7 @@ export type SpotKind =
   | "food" // a cart: something warm to hold (n = which)
   | "beacon" // the lamp of the lighthouse
   | "cauldron" // stirs a colour for your trail
+  | "fish" // a bucket and a rod at the water (n = which water, data/fish; game/fishing)
   | "boards"; // the rack with the skateboards (game/skate)
 export type Spot = {
   id: string; kind: SpotKind; x: number; y: number; // feet, world pixels
@@ -55,5 +56,5 @@ export type Spot = {
   up?: number; // how high above the feet the marker floats (default 34)
 };
 /** Cosmetic progress in the open world, kept in the profile as `world`. */
-export type WorldSave = { stamps: string[]; toys: string[]; seen: string[]; lit: string[]; tags: Record<string, number>; board?: string; boards?: string[]; best?: number; notes?: string[]; critters?: string[] };
+export type WorldSave = { stamps: string[]; toys: string[]; seen: string[]; lit: string[]; tags: Record<string, number>; board?: string; boards?: string[]; best?: number; notes?: string[]; critters?: string[]; fish?: Record<string, [number, number]>; float?: string };
 export const emptyWorld = (): WorldSave => ({ stamps: [], toys: [], seen: [], lit: [], tags: {} });

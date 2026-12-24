@@ -78,7 +78,9 @@ import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
 import type { Card as PlaceCard, Usable } from "./game/spots";
 import { dropSprite, stampSprite, type Device } from "./gfx/spotart";
 import { HANDS, TOYS } from "./data/placetexts";
-import { CRITTER, CRITTERS, KEEPSAKES, crittersOf, lent, met, pageFull, pageOf, type CritterId } from "./data/critters";
+import { CRITTER, CRITTERS, KEEPSAKES, ROD_AT, crittersOf, lent, met, pageFull, pageOf, type CritterId } from "./data/critters";
+import { FISH, FISH_OF, FLOATS, WATERS, caught, fishCount, fishOf, floatOf, hasFish, wellKnown, type WaterId } from "./data/fish";
+import { fishPortrait, floatSprite } from "./gfx/fishart";
 import { lendHeld } from "./gfx/avatar";
 import { critterPortrait } from "./gfx/critterart";
 import { REGIONS, regionAt, type RegionId } from "./world/places";
@@ -1671,10 +1673,12 @@ export function openBoards() {
 let device: Device = TOUCH ? "touch" : "key"; // what was used last decides how the signs look
 addEventListener("pointerdown", (e) => { if (e.isTrusted) input.pad.active = false; if (e.pointerType === "touch") device = "touch"; else if (e.pointerType === "mouse" && device === "touch") device = "key"; }, true);
 addEventListener("keydown", (e) => { if (e.isTrusted) { device = "key"; input.pad.active = false; } }, true);
+// With a rod in the hand the whole picture is the button: a beat waits for nobody who has to look for one.
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && hub?.fishing.busy && scene === "hub" && !overlayMode && (e.target as HTMLElement).tagName === "CANVAS") { e.preventDefault(); useNear(); } });
 // The browser lets a page be heard only after a click or a key: without this the open world stayed silent until the first run.
 for (const ev of ["pointerup", "keydown"]) addEventListener(ev, (e) => { if (e.isTrusted && sound.enabled) sound.unlock(); }, true);
 const placeHost = {
-  world: () => worldOf(profile), play: (c: Parameters<typeof sound.play>[0]) => sound.play(c), boards: openBoards, passport: openPassport, read: readCard,
+  world: () => worldOf(profile), play: (c: Parameters<typeof sound.play>[0]) => sound.play(c), boards: openBoards, passport: openPassport, read: readCard, fish: () => openFish(),
   device: (): Device => (input.pad.active ? "pad" : device), key: () => keyOf("use"), who: () => activeCharacter(profile)?.name ?? "",
   changed: () => { const fresh = checkAchievements(profile); saveProfile(profile); announceFeats(fresh, 1600); },
 };
@@ -1689,7 +1693,7 @@ function hubPrompt(now: number) {
   const pr = $("hub-prompt"), h = hub!, u: Usable | null = h.nearSpot ?? (h.near || h.nearNpc ? null : h.spotter.about), s = h.near, sp = s?.species as ClassId, key = `<kbd data-btn='X'>${device === "touch" ? "TAP" : keyOf("use")}</kbd>`;
   document.body.classList.toggle("calm", scene === "hub" && h.spotter.calm);
   let what = "", id = "", hint = "";
-  if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
+  if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" && u.id !== "rod" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
   else if (s?.id === "statue") { id = "statue"; hint = "Twelve Wakers, twelve ways to fight. Pick yours here."; what = isUnlocked(profile, sp) ? `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Not awake yet")}`; }
   else if (s) { id = s.id; hint = s.hint ?? ""; what = `${key} ${s.prompt}`; }
   else if (h.nearNpc) { id = "folk"; hint = "Everybody out here has something to say, and not the same thing twice."; what = `${key} Talk to <b>${esc(h.nearNpc.name)}</b> · ${esc(h.nearNpc.role.role)}`; }
@@ -1721,6 +1725,20 @@ function openAwake(at?: CritterId, back?: RegionId) {
   $("close").onclick = closeOverlay; $("pp-back").onclick = () => { sound.play("page"); openPassport(back ?? q.region); };
   document.querySelectorAll<HTMLButtonElement>("[data-beast]").forEach((b) => (b.onclick = () => { sound.play("page"); openAwake(b.dataset.beast as CritterId, back); document.querySelector<HTMLElement>(`[data-beast="${b.dataset.beast}"]`)?.focus({ preventScroll: true }); }));
 }
+/** What the Water Kept: five waters, five of each, and the float that swims for you. */
+function openFish(at?: string, back?: RegionId) {
+  const w = worldOf(profile), id = at ?? FISH.find((q) => !hasFish(w, q.id))?.id ?? FISH[0].id, q = FISH_OF[id], has = hasFish(w, id), n = fishCount(w), log = caught(w)[id], now = floatOf(w), secret = q.shade === "toll" && !wellKnown(w, q.water);
+  const pic = (x: string, k: number) => { const c = fishPortrait(x, hasFish(w, x)); return `<img class="px" src="${c.toDataURL()}" width="${c.width * k}" height="${c.height * k}" alt=""/>`; };
+  overlay(`<div class="passport"><div class="eyebrow">WHAT THE WATER KEPT · ${n} / ${FISH.length}</div>
+    <div class="pp-book"><section class="pp-zoo pp-fish">${(Object.keys(WATERS) as WaterId[]).map((r) => `<h3>${esc(WATERS[r].name)}</h3>${fishOf(r).map((x) => `<button data-fish="${x.id}" class="${hasFish(w, x.id) ? "met" : ""}${x.id === id ? " on" : ""}" title="${hasFish(w, x.id) ? esc(x.name) : "Still in the water"}" aria-label="${hasFish(w, x.id) ? esc(x.name) : `Something in ${esc(WATERS[r].name)}, not caught yet`}">${pic(x.id, 1)}</button>`).join("")}`).join("")}</section>
+    <section class="pp-page pp-beast" style="--c:#2a4a6e"><h2>${has ? esc(q.name) : "Still in the water"}</h2><p class="pp-line">${esc(WATERS[q.water].name)}</p><div class="pp-shot sea${has ? " on" : ""}">${pic(id, 4)}</div>
+      <p class="pp-hand${has ? "" : " none"}">${esc(has ? q.line : q.hint)}</p><small>${has ? `Caught ${log[0]} time${log[0] === 1 ? "" : "s"}${q.shade === "still" ? "" : `, the largest ${log[1]} cm`}. ${esc(q.hint)}` : esc(secret ? `${fishOf(q.water).filter((x) => x.shade !== "toll" && !hasFish(w, x.id)).length} to go before it hears of you.` : WATERS[q.water].line)}</small>
+      <div class="pp-floats">${FLOATS.map((x) => { const c = floatSprite(x.id), open = n >= x.need; return `<button data-float="${x.id}" class="${x.id === now ? "on" : ""}" ${open ? "" : "disabled"} title="${esc(open ? `${x.name}. ${x.line}` : `At ${x.need} different ones`)}" aria-label="${esc(open ? x.name : `A float for ${x.need} different ones`)}"><img class="px" src="${c.toDataURL()}" width="${c.width * 3}" height="${c.height * 3}" alt=""/><i>${open ? "" : x.need}</i></button>`; }).join("")}</div><small>${n >= ROD_AT ? "The rod is yours to carry. It waits in the Mirror." : `At ${ROD_AT} different ones the rod is yours to carry.`}</small></section></div>
+    <div class="modal-actions"><button class="btn" id="pp-back">Back to the passport</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  $("close").onclick = closeOverlay; $("pp-back").onclick = () => { sound.play("page"); openPassport(back ?? "beach"); };
+  document.querySelectorAll<HTMLButtonElement>("[data-fish]").forEach((b) => (b.onclick = () => { sound.play("page"); openFish(b.dataset.fish, back); document.querySelector<HTMLElement>(`[data-fish="${b.dataset.fish}"]`)?.focus({ preventScroll: true }); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-float]").forEach((b) => (b.onclick = () => { w.float = b.dataset.float; saveProfile(profile); sound.play("cork"); openFish(id, back); document.querySelector<HTMLElement>(`[data-float="${b.dataset.float}"]`)?.focus({ preventScroll: true }); }));
+}
 /** The passport: who you are on the left, one page per region on the right. */
 function openPassport(at?: RegionId, fresh = false) {
   const w = worldOf(profile), ids = Object.keys(REGIONS) as RegionId[], id = at ?? (hub ? regionAt(hub.map, hub.x, hub.y).id : "plaza"), R = REGIONS[id], has = w.stamps.includes(id), hand = HANDS[id], me = activeCharacter(profile);
@@ -1728,7 +1746,7 @@ function openPassport(at?: RegionId, fresh = false) {
   const facts = pageOf(id, w, toysOf(id)), live = crittersOf(id), gift = w.notes?.includes(`gift:${id}`), i = ids.indexOf(id), face = me ? bustOf(me.appearance).toDataURL() : "";
   overlay(`<div class="passport"><div class="eyebrow">WAKER PASSPORT · ${w.stamps.length} / ${ids.length} STAMPS</div>
     <div class="pp-book${fresh ? " fresh" : ""}"><section class="pp-id"><small>THE HOLDER BELONGS TO NOBODY</small><div class="pp-me"><img class="px" src="${face}" alt=""/></div><dl><dt>Name</dt><dd>${esc(me?.name ?? "Nobody")}</dd><dt>Runs as</dt><dd>${esc(CLASSES[classId].title)}</dd><dt>Address</dt><dd>${w.stamps.length === ids.length ? "Everywhere" : "None"}</dd></dl>
-      <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div><button class="pp-awake" id="pp-awake">Who else is awake <b>${CRITTERS.filter((q) => met(w, q.id)).length} / ${CRITTERS.length}</b> ▶</button></section>
+      <div class="pp-toys" title="Lost toys found">${TOYS.map((t, n) => { const own = w.toys.includes(String(n)), g = toy(n); return `<i class="${own ? "on" : ""}">${own ? `<img class="px" src="${g.toDataURL()}" width="${g.width * 2}" height="${g.height * 2}" title="${esc(t.name)}" alt="${esc(t.name)}"/>` : ""}</i>`; }).join("")}</div><button class="pp-awake" id="pp-awake">Who else is awake <b>${CRITTERS.filter((q) => met(w, q.id)).length} / ${CRITTERS.length}</b> ▶</button><button class="pp-awake" id="pp-water">What the water kept <b>${fishCount(w)} / ${FISH.length}</b> ▶</button></section>
     <section class="pp-page" style="--c:${mix(R.color, "#241c30", 0.5)}"><button class="pp-turn back" data-page="${ids[(i + ids.length - 1) % ids.length]}" aria-label="Page before">◀</button><button class="pp-turn" data-page="${ids[(i + 1) % ids.length]}" aria-label="Next page">▶</button>
       <h2>${esc(R.name)}</h2><p class="pp-line">${esc(R.line)}</p><div class="pp-stamp${has ? " on" : ""}"><img class="px" src="${pic(id, has)}" width="192" height="192" alt=""/></div>
       ${has ? `<p class="pp-hand">${esc(hand.text)}<em>${esc(hand.by)}</em></p>` : `<p class="pp-hand none">Still empty. The stamp hangs on a post somewhere in ${esc(R.name)}.</p>`}
@@ -1737,6 +1755,7 @@ function openPassport(at?: RegionId, fresh = false) {
     <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((b) => (b.onclick = () => { const turn = b.classList.contains("pp-turn") ? (b.classList.contains("back") ? ".pp-turn.back" : ".pp-turn:not(.back)") : `.pp-tabs [data-page="${b.dataset.page}"]`; sound.play("page"); openPassport(b.dataset.page as RegionId); document.querySelector<HTMLElement>(turn)?.focus({ preventScroll: true }); }));
+  $("pp-water").onclick = () => { sound.play("page"); openFish(undefined, id); };
   $("pp-awake").onclick = () => { sound.play("page"); openAwake(undefined, id); }; document.querySelectorAll<HTMLButtonElement>(".pp-live [data-beast]").forEach((b) => (b.onclick = () => { sound.play("page"); openAwake(b.dataset.beast as CritterId, id); }));
   if (fresh) { sound.play("page"); setTimeout(() => sound.play("stamp"), 420); }
 }

@@ -2,6 +2,7 @@
 // may carry once the page of a region is full. Nothing here touches a run.
 import type { RegionId, WorldSave } from "../world/places";
 import { pageFacts } from "./placetexts";
+import { fishCount, fishOf, hasFish, WATERS, type WaterId } from "./fish";
 
 export type CritterId = "cat" | "sparrow" | "pigeon" | "hedgehog" | "duck" | "fox" | "koi" | "bather" | "crow" | "ghost" | "owl" | "squirrel" | "bat" | "rabbit" | "moth" | "crab" | "gull" | "deep" | "frog" | "wisp";
 export type Critter = {
@@ -62,10 +63,13 @@ export function pageOf(id: RegionId, w: WorldSave, toys: number[]): [string, num
   const out = pageFacts(id, w), live = crittersOf(id);
   if (id === "hall") out.push(["Who else is awake", CRITTERS.filter((q) => met(w, q.id)).length, CRITTERS.length]);
   if (id === "plaza") out.push(["Stamps in this book", w.stamps.length, Object.keys(KEEPSAKES).length]);
+  if (id === "beach") out.push(["Waters with a bite", (Object.keys(WATERS) as WaterId[]).filter((q) => fishOf(q).some((x) => hasFish(w, x.id))).length, Object.keys(WATERS).length]);
   if (toys.length) out.push(["Lost toys", toys.filter((n) => w.toys.includes(String(n))).length, toys.length]);
   if (live.length) out.push(["Awake here", live.filter((q) => met(w, q.id)).length, live.length]);
   return out;
 }
 export const pageFull = (id: RegionId, w: WorldSave, toys: number[]) => w.stamps.includes(id) && pageOf(id, w, toys).every(([, n, m]) => n >= m);
 /** The things lent out so far, as ids of what a hand can hold. Kept in the save, so that a page that grows takes nothing back. */
-export const lent = (w: WorldSave) => (Object.keys(KEEPSAKES) as RegionId[]).filter((r) => w.notes?.includes(`gift:${r}`)).map((r) => KEEPSAKES[r].held);
+export const lent = (w: WorldSave) => (Object.keys(KEEPSAKES) as RegionId[]).filter((r) => w.notes?.includes(`gift:${r}`)).map((r) => KEEPSAKES[r].held).concat(fishCount(w) >= ROD_AT ? ["rod"] : []);
+/** So many different things out of the water, and the rod is yours to carry home. */
+export const ROD_AT = 10;

@@ -2,9 +2,10 @@
 // the traces of whoever lives there. Nothing is strewn; every line below has a reason. Positions are tiles.
 import { District as D, MAP_H, MAP_W, T, idx, type PropKind } from "./map";
 import type { Land, Pt } from "./land";
+import { harbour } from "./harbour";
 
 export function settle(L: Land) {
-  frost(L); springs(L); graves(L); woods(L); heights(L); meadow(L); beach(L); marsh(L); townSpots(L);
+  frost(L); springs(L); graves(L); woods(L); heights(L); meadow(L); beach(L); marsh(L); townSpots(L); harbour(L);
 }
 const clear = (L: Land, x: number, y: number, rx: number, ry: number, t: T | null = null) => L.blob(x, y, rx, ry, (u, v) => { const way = L.keep[idx(u, v)] === 1; L.keep[idx(u, v)] = 1; const o = L.at(u, v); return t !== null && !way && o !== T.Water && o !== T.Bridge && o !== T.Ice ? t : null; }, { rough: 0.16 });
 const is = (L: Land, d: number, ...ts: T[]) => (x: number, y: number) => L.dist(x, y) === d && ts.includes(L.at(x, y));

@@ -13,7 +13,7 @@ Where the work stands, what is open and in which order: **`docs/UEBERGABE.md`**.
   Never commit `vite.private.config.ts` (local changes), `vite.play.config.ts`, `work/`, `.wrangler/`, `UEBERGABE.md` in the root,
   `src/night/gfx/avatarlit.ts`, `stray-society-reveal-teaser.mp4`.
 - Never type passwords or keys. Downloads and changes of security settings need the owner's yes.
-- No game pictures in public texts. No fishing, nothing copied from another game. The right gate is The Tower, a new mode of our own (see docs/UEBERGABE.md).
+- No game pictures in public texts. Nothing copied from another game. Fishing is wanted since 24.12. (owner), at the harbour on the beach (`game/fishing.ts`). The right gate is The Tower, a new mode of our own (see docs/UEBERGABE.md).
 - The graphics card stays below 80 %. Blender only on idle processor threads, three at most; pause it while the owner plays if tests are due.
 - The preview of the game is always muted.
 - Commit to `claude/playtest-fixes` only after a green test run. Unfinished work goes to a `wip/...` branch.

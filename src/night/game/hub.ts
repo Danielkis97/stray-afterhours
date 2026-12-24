@@ -28,6 +28,7 @@ import { MoonGate } from "../gfx/moongate";
 import { Skate } from "./skate";
 import { Life } from "./life";
 import { Folk } from "./folk";
+import { Fishing } from "./fishing";
 import { bubble } from "../gfx/speech";
 import { crownOf, topOf } from "../gfx/spotart";
 import { NPC_LOOKS } from "../gfx/walker_folk";
@@ -66,7 +67,7 @@ export class Hub {
   lowFx = false; // set by the frame loop on slow devices
   readonly map: CityMap;
   readonly stations: Station[];
-  private col: Collision;
+  readonly col: Collision;
   private walk: { x: number; y: number }[];
   named: Named[] = [];
   private flow: FlowField | null = null;
@@ -114,6 +115,8 @@ export class Hub {
   spots: Spot[] = [];
   readonly spotter: Spots;
   readonly skate: Skate;
+  /** The rod and whoever hangs on it (game/fishing). */
+  readonly fishing: Fishing;
   /** Weather, wind, water, animals (game/life). */
   readonly life: Life;
   /** Everybody who lives out here, in the town and in the regions (game/folk). */
@@ -136,6 +139,7 @@ export class Hub {
     }
     this.systems.push((this.spotter = new Spots(this)));
     this.systems.push((this.skate = new Skate(this, this.col)));
+    this.systems.push((this.fishing = new Fishing(this, () => this.spotter.host)));
     this.systems.push((this.life = new Life(this)));
     this.systems.push((this.folk = new Folk(this, this.col)));
     this.systems.push(new Falls());
@@ -366,7 +370,7 @@ export class Hub {
     for (const o of this.net?.others.values() ?? []) {
       if (!r.onScreen(o.x, o.y, 40)) continue;
       if (o.ride) { const ride = o.ride; list.push({ y: o.y, draw: () => this.skate.drawOther(c, X(o.x), Y(o.y), o.look, ride, o.flip) }); continue; }
-      const rests = o.moving ? null : this.spotter.seated(o.x, o.y, o.look); if (rests) { list.push({ y: o.y, draw: () => this.drawLook(c, X(o.x), Y(o.y), rests) }); continue; }
+      const rests = o.moving ? null : this.spotter.seated(o.x, o.y, o.look) ?? this.fishing.seated(o.x, o.y, o.look); if (rests) { list.push({ y: o.y, draw: () => this.drawLook(c, X(o.x), Y(o.y), rests) }); continue; }
       const ax = Math.abs(o.tx - o.x), up = o.ty - o.y, view: View = !o.moving ? "front" : Math.abs(up) > ax * 1.25 + 0.5 ? (up < 0 ? "back" : "front") : "side";
       list.push({ y: o.y, draw: () => this.drawStray(c, X(o.x), Y(o.y), o.look, view, o.flip && view === "side", doing(o.t, o.moving, o.emote), this.life.sky.wind(o.x, o.y)) });
     }

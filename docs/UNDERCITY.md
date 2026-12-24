@@ -22,7 +22,7 @@ The Undercity is the persistent town players walk through between expeditions. I
 
 ## Slice 3 and later
 - Workshop crafting (M6 materials and upgrades).
-- Side activities must be our own ideas. Owner decision (2026-10-23): no fishing, nothing that copies another game's modes.
+- Side activities must be our own ideas. Nothing that copies another game's modes. (Fishing was ruled out on 2026-10-23; since 2026-12-24 the owner wants it, at the harbour on the beach.)
 - The Depths: a second expedition mode behind its gate.
 - Rooftop Arena: PvP or score duels.
 - Shared presence (built 31.10., runs locally, needs hosting): see below.

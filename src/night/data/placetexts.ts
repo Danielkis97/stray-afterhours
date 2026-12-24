@@ -35,6 +35,7 @@ export const NOTICES: Record<string, Notice> = {
   notice: N("wood", "City notice", ["This basin is closed."], ["So is the city hall. We checked."], ["NANA DROPPED IN HERE, AGED 71, AND LANDED IT"]),
   card: N("paper", "Supper on Sunday", ["Both of you. At the same table. I have had it made longer.", "Mother"], ["I will come if he comes.", "Barley"], ["I will come if he comes.", "Rusk"]),
   log: N("paper", "Log of the Second Helping", ["Fog. A light to starboard, very pretty. We are following it."], ["There are eleven lights now. None of them is a harbour."], ["All off, all wet. One passenger took the small boat and rowed on. Grey, no hat, would not be told. Somebody is waiting for her, she says, and he must not melt."]),
+  harbour: N("wood", "Rope's End", ["1. Throw beside a shadow, not on it. You would not like that either. 2. A nibble is not a bite. 3. The line is a bell rope: every fish sends its beat up to you. Pull when it arrives. 4. Nothing is kept against its will.", "Urchin, Harbour Master"], ["What are the ones that lie still?", "Pim"], ["Things. They bite too.", "Urchin"]),
   witch: N("wood", "Crooked sign", ["HERBALIST. There are no witches here. If the hut is gone, it will be back by four.", "Aunt Nettle"], ["Plank ninety lies.", "Wader"]),
 };
 /** The notice board on the plaza talks about what you did. */
