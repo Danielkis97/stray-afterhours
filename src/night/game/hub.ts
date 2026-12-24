@@ -14,7 +14,7 @@ import { CLASSES, type ClassId } from "../data/content";
 import { ctxText } from "../gfx/font";
 import { FlowField } from "../world/flow";
 import { boatSprite } from "../gfx/fx";
-import { NAMED_NPCS, type NamedNpc } from "../data/npcs";
+import { NAMED_NPCS, type NamedNpc, type NpcId } from "../data/npcs";
 import { QUARTERS, HUB_X0, HUB_Y0 } from "../world/hub";
 import type { Spot } from "../world/places";
 import { TILE } from "../world/map";
@@ -33,7 +33,8 @@ import { crownOf, topOf } from "../gfx/spotart";
 import { NPC_LOOKS } from "../gfx/walker_folk";
 
 // Named characters stand at their station and talk when you come close.
-type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number; /** since when somebody stands before them */ hi?: number };
+type Named = { npc: NamedNpc; x: number; y: number; flip: boolean; t: number; /** since when somebody stands before them */ hi?: number; /** the line of this visit, since when, and which of their own comes next */ line?: string; lt: number; i: number };
+const NEAR = 70, GONE = 118;
 
 /** One part of the open world (game/spots, game/skate, game/life ...). The hub calls whatever a system offers, in this order. */
 export interface HubSystem {
@@ -129,7 +130,7 @@ export class Hub {
     for (const n of Object.values(NAMED_NPCS)) {
       const st = n.station === "statue" ? { x: (HUB_X0 + 54) * TILE, y: (HUB_Y0 + 18.6) * TILE } : this.stations.find((s) => s.id === n.station)!;
       const side = n.station === "depths" ? -66 : n.station === "statue" ? 0 : -24;
-      this.named.push({ npc: n, x: st.x + side, y: st.y + (n.station === "statue" ? 0 : 4), flip: side < 0 ? false : true, t: Math.random() * 10 });
+      this.named.push({ npc: n, x: st.x + side, y: st.y + (n.station === "statue" ? 0 : 4), flip: side < 0 ? false : true, t: Math.random() * 10, lt: 0, i: 0 });
     }
     this.systems.push((this.spotter = new Spots(this)));
     this.systems.push((this.skate = new Skate(this, this.col)));
@@ -186,7 +187,10 @@ export class Hub {
     this.nearSpot = this.spotter.pick(this.near ? best : this.nearNpc ? 1.2 : 1.5);
     if (this.nearSpot) this.near = this.nearNpc = null;
     if (this.skate.v > 170) this.near = this.nearNpc = this.nearSpot = null; // rushing past is not stopping by
-    for (const n of this.named) n.t += dt;
+    for (const n of this.named) {
+      n.t += dt; const d = Math.hypot(n.x - this.x, n.y - this.y); if (n.line) n.lt += dt;
+      if (d < NEAR && !n.line) { n.line = this.news?.(n.npc.id) ?? n.npc.lines[n.i++ % n.npc.lines.length]; n.lt = 0; } else if (d > GONE) n.line = undefined; // one line for each visit
+    }
     if (this.mySay && (this.mySay.life -= dt) <= 0) this.mySay = null;
     if (this.myEmote && (this.myEmote.life -= dt) <= 0) this.myEmote = null;
     if (this.net) {
@@ -200,6 +204,8 @@ export class Hub {
   nearSpot: Usable | null = null;
   // Shared town (owner 27.10.): other real players, plus your own chat line and emote as everyone sees them.
   net: Presence | null = null;
+  /** What a keeper has heard about the last run (game/keepers); each says it once. */
+  news: ((id: NpcId) => string | null) | null = null;
   mySay: { text: string; life: number } | null = null;
   myEmote: { e: string; life: number } | null = null;
   talk() { if (this.nearNpc) this.folk.talk(); }
@@ -440,7 +446,7 @@ export class Hub {
       const tag = `${n.npc.name.toUpperCase()} - ${n.npc.title.toUpperCase()}`, w = tag.length * 4, ty = this.spotter.tagLow(r, n.x, n.y, crownOf(NPC_LOOKS[n.npc.id]), w) - 6;
       ctxText(c, tag, X(n.x) - w / 2 + 1, ty + 1, "#16121f");
       ctxText(c, tag, X(n.x) - w / 2, ty, "#ffd25c");
-      if (Math.hypot(n.x - this.x, n.y - this.y) < 70) bubble(c, X(n.x), this.spotter.aboveSign(X(n.x), ty - 4), n.npc.lines[Math.floor(n.t / 5) % n.npc.lines.length]);
+      const life = 2.6 + (n.line?.length ?? 0) / 14; if (n.line && n.lt < life) bubble(c, X(n.x), this.spotter.aboveSign(X(n.x), ty - 4), n.line, { alpha: Math.min(1, (life - n.lt) * 4), shown: Math.floor(n.lt * 46) + 1 });
     }
     for (const o of this.net?.others.values() ?? []) {
       if (!r.onScreen(o.x, o.y, 60)) continue;

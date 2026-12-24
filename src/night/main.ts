@@ -72,6 +72,7 @@ import { palPicture, palReady } from "./gfx/palart";
 import { RIVALS, payRivals } from "./data/rivals";
 import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
 import { rivalPicture } from "./gfx/rivalart";
+import { heard } from "./game/keepers";
 import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
 import type { Card as PlaceCard, Usable } from "./game/spots";
@@ -674,7 +675,7 @@ function leaveRun() {
 function enterHub(arrive = false) {
   const ch = activeCharacter(profile);
   if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); return; }
-  if (!hub) hub = new Hub(ch.appearance);
+  if (!hub) { hub = new Hub(ch.appearance); const told = new Map<string, number>(); hub.news = (id) => { const at = profile.history?.[0]?.at ?? 0; if (told.get(id) === at) return null; told.set(id, at); return heard(profile, id, { depths: depthsOpen(), tower: towerOpen(), need: DEPTHS_AT }); }; }
   hub.look = ch.appearance;
   syncHub(); newDecks();
   mapUp();
