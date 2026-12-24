@@ -137,12 +137,15 @@ test("Perpetua: eight moves in two phases, each does something, her way back can
       did[names[i]] = { hours, crank, turned, recall, far: Math.round(far), mice, hurt: +hurt.toFixed(2) }; }
     const jam = (() => { const { r, w, b } = hall(40); b.cd = 99; steps(r, 2); b.hp = b.max * 0.8; w.recall = { x: b.x - 150, y: b.y, hp: b.max, t: 0, max: 1, hold: 0, stopped: false, own: b.id }; b.state = 1; b.t = 1; b.boss.v = 4; b.boss.held = true; past(w, [[b.x - 150, b.y, 13]], 1); r.px = b.x + 120; const x = b.x, hp = b.hp; steps(r, 1.3); return { jammed: w.jammed, state: b.state, stunned: b.t > 2, stays: Math.abs(b.x - x) < 5, hurt: b.hp < hp }; })();
     const back = (() => { const { r, w, b } = hall(41); b.cd = 99; steps(r, 1); b.hp = b.max * 0.8; const side = b.x < w.dial.cx ? 1 : -1, x = b.x + side * 150, y = b.y; w.recall = { x, y, hp: b.max, t: 0, max: 1, hold: 0, stopped: false, own: b.id }; b.state = 1; b.t = 1; b.boss.v = 4; b.boss.held = true; r.px = b.x - side * 120; const hp = b.hp; steps(r, 1.2); return { there: Math.hypot(b.x - x, b.y - y) < 40, healed: b.hp > hp, most: b.hp <= hp + b.max * 0.065 }; })();
+    // Whatever she remembers, the spot is inside the fire.
+    const inside = (() => { let n = 0, out = 0; for (let s = 0; s < 12; s++) { const { r, w, b } = hall(60 + s), a = r.arena; b.cd = 99; for (let i = 0; i < 60 * 3; i++) { b.x = a.x + Math.cos(s) * (a.r + 60); b.y = a.y + Math.sin(s) * (a.r + 60); r.hp = r.stats.maxHp; tick(r); b.x = a.x + Math.cos(s) * (a.r + 60); b.y = a.y + Math.sin(s) * (a.r + 60); } r.px = a.x - Math.cos(s) * 90; r.py = a.y - Math.sin(s) * 90; def.moves[4].tele({ run: r, e: b, p2: false, hit: (k) => k, ang: 0, dist: 100, col: def.color }, 1); if (w.recall) { n++; if (Math.hypot(w.recall.x - a.x, w.recall.y - a.y) > a.r - 20) out++; } } return { some: n > 6, out }; })();
     const end = (() => { const { r, w, b } = hall(42); b.hp = b.max * 0.45; steps(r, 1); const phase = b.boss.phase; steps(r, 5); r.kill(r.boss); steps(r, 3); return { kind: b.kind, phase, state: w.state, pedestals: w.pedestals.length, lift: !!r.exfil, counted: r.bossKinds.has("winder"), hush: w.hours.list.length }; })();
-    return { names, did, jam, back, end };`);
+    return { names, did, jam, back, inside, end };`);
   expect(out.names).toHaveLength(8); const d = out.did, s = JSON.stringify(out);
   expect(d["Quarter Past"].hours, s).toBeGreaterThanOrEqual(3); expect(d["Strike Twelve"].hours, s).toBeGreaterThanOrEqual(8); expect(d["Unwinding"].far, s).toBeGreaterThan(120); expect(d["Small Works"].mice, s).toBe(5); expect(d["Take It Back"].recall, s).toBe(1); expect(d["Turn the Hands"].crank, s).toBe(1); expect(d["Old Company"].turned, s).toBe(1); expect(d["One Hour Left"].hours, s).toBeGreaterThanOrEqual(10);
   for (const [k, v] of Object.entries(d) as [string, any][]) expect(v.hurt, k + s).toBeLessThan(0.75); // nothing of hers takes a full life at once
   expect(out.jam, s).toEqual({ jammed: 1, state: 2, stunned: true, stays: true, hurt: true }); expect(out.back, s).toEqual({ there: true, healed: true, most: true });
+  expect(out.inside, s).toEqual({ some: true, out: 0 });
   expect(out.end, s).toEqual({ kind: "winder", phase: 1, state: "landing", pedestals: 3, lift: true, counted: true, hush: 0 });
   expect(errors).toEqual([]);
 });

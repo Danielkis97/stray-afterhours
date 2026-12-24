@@ -75,7 +75,9 @@ export const WINDER: BossDef = {
       // Of all the places she was in the last seconds, the one furthest from you: getting there first is the game.
       const tw = c.run.tower, far = (q: Past) => Math.hypot(q.x - c.run.px, q.y - c.run.py); let p: Past | undefined; for (const q of past.get(c.e) ?? []) if (!p || far(q) > far(p)) p = q;
       if (!tw || !p || far(p) < 60) return; // she has not been anywhere
-      tw.recall = { x: p.x, y: p.y, hp: p.hp, t: 0, max: wind, hold: 0, stopped: false, own: c.e.id };
+      // The ring of fire closes: a place outside it is moved in, or nobody could stand there.
+      const a = c.run.arena, off = a ? Math.hypot(p.x - a.x, p.y - a.y) : 0, k = a && off > a.r - 34 ? Math.max(0, a.r - 34) / off : 1;
+      tw.recall = { x: a ? a.x + (p.x - a.x) * k : p.x, y: a ? a.y + (p.y - a.y) * k : p.y, hp: p.hp, t: 0, max: wind, hold: 0, stopped: false, own: c.e.id };
     }, go: (c) => {
       const { run, e } = c, tw = run.tower, r = tw?.recall; if (!tw || !r) { wave(c, 0.1, c.col); return 0.6; }
       tw.recall = null;
