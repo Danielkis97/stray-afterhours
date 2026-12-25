@@ -59,6 +59,8 @@ void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb,l=texture(A,uv).rgb
  vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
  vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
+ // Pale fur and cloth keep their folds in full light: above the knee a body is pressed together below white, hue kept.
+ float k=.62,top=.93;m=max(x.r,max(x.g,x.b));if(b>.5&&m>k)x*=(k+(top-k)*(1.-exp(-(m-k)/(top-k))))/m;
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
