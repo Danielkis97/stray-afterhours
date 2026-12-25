@@ -14,6 +14,7 @@ import { medalUrl } from "./gfx/bellart";
 import { trophyPic } from "./ui/trophyart";
 import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
+import { mountTitle, type Title } from "./ui/title";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -27,7 +28,7 @@ import { openContracts as boardStation } from "./ui/board";
 import { openWorkshop as workStation, type Tool } from "./ui/workshop";
 import { openStash as lockerStation } from "./ui/locker";
 import { bellWatch, clearCards, crossCard, endBell, endings, openBell as bellStation, prepBell } from "./ui/bell";
-import { gild, loose, markBell, packBits, type Mark } from "./data/bell";
+import { gild, loose, markBell, packBits, type Mark, goldStrokes, homeStrokes } from "./data/bell";
 import { WORKS_SRC } from "./data/works";
 import { Hub, emoteIcon } from "./game/hub";
 import { Input, gameKey } from "./core/input";
@@ -208,7 +209,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -740,8 +741,9 @@ function enterHub(arrive = false) {
   joinTown();
   renderLockerBadge();
   // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
-  if (arrive || !bellTold) setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, arrive ? 1100 : 2600); bellTold = true;
+  if (arrive) bellHint(1100, true); else if (!bellTold) bellHint(2600); bellTold = true;
 }
+const bellHint = (ms: number, arrive = false) => setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, ms);
 // Expedition prep: the class and loadout screen, opened from the portal.
 function enterPrep() {
   if (!hub) return;
@@ -1471,13 +1473,30 @@ function tellMissing(row: HTMLElement) {
   toast(short.length ? `NOT ENOUGH ${short.join(", ")}` : (b.title || b.textContent || "Not yet").trim().toUpperCase()); sound.play("thunk");
 }
 function closeOverlay() {
-  $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide(); talkView.stop();
+  const was = overlayMode; $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide(); talkView.stop();
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
   $("overlay").classList.add("hidden");
   $("overlay").innerHTML = "";
+  if (titled && was && was !== "title") openTitle(); // settings and help were only a step aside
 }
+// The title: the first thing one sees. "Wake up" strikes the bell, the eye closes, and the town is there.
+let titled = false, title: Title | null = null;
+function openTitle() {
+  titled = true; const ch = activeCharacter(profile), home = homeStrokes(profile);
+  overlay(`<div class="title-page"><canvas id="title-art" aria-hidden="true"></canvas><div class="title-menu"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><p>The clock strikes thirteen. The city sleeps. <b>You do not.</b></p>
+    <button class="btn primary" id="wake">Wake up ▶</button><button class="btn" id="title-how">How the night works</button><button class="btn" id="title-set">Settings</button>
+    <small>${ch ? `${esc(ch.name)} · ${home.length} of 13 strokes home` : "A new night"}</small></div></div>`, "title");
+  title = mountTitle($<HTMLCanvasElement>("title-art"), () => ({ hung: homeStrokes(profile), gold: goldStrokes(profile) }));
+  $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $("wake").focus({ preventScroll: true });
+}
+function wake() {
+  if (!titled || overlayMode !== "title") return; document.querySelector(".title-page")!.classList.add("gone"); sound.play("gong");
+  title!.strike(() => { titled = false; title = null; closeOverlay(); welcome(); });
+}
+/** What waits behind the title: a face for whoever is new, or the night that is still open. */
+function welcome() { if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
 // the level in the corner crystal, rules on the text plate. It deals in face down and flips; legendaries burn.
 type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; tag: string; gem: string; body: string; delay: number };
@@ -2239,6 +2258,7 @@ addEventListener("keydown", (e) => {
   if (field) { if (e.key !== "Escape") return; if (field.type !== "range") { field.blur(); return; } }
   const k = gameKey(e);
   if (k === "enter" && scene === "hub" && !overlayMode && net?.state === "online") { e.preventDefault(); openChat(); return; }
+  if (overlayMode === "title") { if (["enter", " "].includes(k) && !document.activeElement?.closest("button")) wake(); return; }
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
@@ -2418,6 +2438,7 @@ function picture(now: number) {
   if (groundwork()) { if (run && (!run.tower || roomAhead(run.tower, 8))) bossAhead(run, 8); warm.step(); return; }
   warm.step(!overlayMode);
   padStep(dt);
+  if (title && overlayMode === "title" && title.warm() > 40) return; // the town has been drawn once, now it waits behind the picture
   if (run && view) {
     // A choice without cards on the table would stand still for good: deal them again.
     if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
@@ -2518,9 +2539,12 @@ async function boot() {
   renderDaily();
   enterHub();
   requestAnimationFrame(frame);
-  if (!activeCharacter(profile)) openCharacter(true);
+  document.getElementById("curtain")?.remove();
+  // Tests and bots walk straight into the town; `?title` shows them the picture as well.
+  if (!(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("title")) openTitle();
+  else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
   if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
 }
-boot().catch((e) => { reportError(e); trip(); requestAnimationFrame(frame); });
+boot().catch((e) => { document.getElementById("curtain")?.remove(); reportError(e); trip(); requestAnimationFrame(frame); });

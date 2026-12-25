@@ -179,7 +179,7 @@ test("the settings show on a small stage what they do, and none of them is missi
   await expect(page.locator("[data-bind]")).toHaveCount(11);
   // The door is in reach however far one has read, and the stage moves on after every press.
   await page.evaluate(() => document.querySelector("#overlay")!.scrollTo(0, 9999)); await expect(page.locator("#set-done")).toBeInViewport();
-  const look = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#set-stage canvas")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / (c.width * c.height); });
+  const look = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#set-stage canvas")!, d = c.getContext("2d")!.getImageData(c.width - 24, 0, 24, 30).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / 720; }); // the wall far from the lamp: dark in the full light, a plain dusk in the simple one
   await expect.poll(look).toBeGreaterThan(30); const full = await look();
   await page.click('[data-set="light-simple"]'); await expect(page.locator('[data-set="light-simple"]')).toHaveAttribute("aria-pressed", "true");
   await expect.poll(look).toBeGreaterThan(full * 1.15); expect(await page.locator("#set-stage canvas").count()).toBe(1);
@@ -210,6 +210,22 @@ test("every goal on the trophy wall has a picture of its own", async ({ page }) 
     return { bare: bare(ACHIEVEMENTS), empty, all: document.querySelectorAll("[data-tro]").length === ACHIEVEMENTS.length };
   });
   expect(out).toEqual({ bare: [], empty: [], all: true });
+});
+
+test("the title wakes into the town: settings come back to it, a new face is asked for, the bell strikes once", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140/, () => {});
+  await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })));
+  const open = () => page.goto("/night.html?all&title&undercity=", { timeout: 90_000, waitUntil: "domcontentloaded" }), wake = page.locator("#wake"); await open();
+  await expect(wake).toBeVisible({ timeout: 90_000 }); await expect(wake).toBeFocused(); await expect(page.locator("#cr-save")).toBeHidden(); // the picture comes before the creator
+  const painted = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#title-art")!, r = c.getBoundingClientRect(); return { fills: r.width >= innerWidth && r.height >= innerHeight, whole: Number.isInteger(r.width / c.width) }; }); expect(painted).toEqual({ fills: true, whole: true });
+  await page.click("#title-set"); await expect(page.locator("#set-done")).toBeVisible(); await page.click("#set-done"); await expect(wake).toBeVisible();
+  await page.click("#title-how"); await expect(wake).toBeHidden(); await page.keyboard.press("Escape"); await expect(wake).toBeVisible();
+  await page.keyboard.press("j"); await page.keyboard.press("m"); await page.keyboard.press("Escape"); await expect(wake).toBeVisible(); // no page of the town opens behind it
+  await wake.focus(); await page.keyboard.press("Enter"); await page.keyboard.press("Enter"); await expect(page.locator("#cr-save")).toBeVisible({ timeout: 10_000 }); await page.click("#cr-save");
+  await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 45_000 }); await expect(page.locator("#overlay")).toBeHidden();
+  // The next evening knows the name, and leads straight into the town.
+  await open(); await expect(page.locator(".title-menu small")).toContainText("0 of 13", { timeout: 90_000 }); await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator("#title-set")).toBeInViewport();
+  await wake.click(); await expect(page.locator("#overlay")).toBeHidden({ timeout: 10_000 }); await expect(page.locator("#hub-portal")).toBeVisible(); expect(errors).toEqual([]);
 });
 
 test("Escape leaves a shrine without a blessing, and a slider in the pause menu", async ({ page }) => {
