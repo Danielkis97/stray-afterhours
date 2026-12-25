@@ -93,8 +93,9 @@ function moonlit(id: SpeciesId, f: number, flip: boolean) {
   const d = c.getImageData(0, 0, g.width, g.height), p = d.data, solid = Uint8Array.from({ length: g.width * g.height }, (_, i) => (p[i * 4 + 3] > 40 ? 1 : 0));
   for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
     const i = y * g.width + x; if (!solid[i]) continue; const o = i * 4, up = y < 2 || !solid[i - g.width * 2], edge = y < 1 || !solid[i - g.width];
-    const m = 0.8, tint = [0.92, 0.88, 1.1]; for (let k = 0; k < 3; k++) p[o + k] = Math.min(255, p[o + k] * m * tint[k] + [6, 3, 20][k]);
-    if (up && !edge) { const q = [226, 210, 255]; for (let k = 0; k < 3; k++) p[o + k] = Math.round(p[o + k] * 0.45 + q[k] * 0.55); }
+    // Their own colours stay: a tint over all of them is what made one look like the next.
+    const tint = [0.97, 0.95, 1.05]; for (let k = 0; k < 3; k++) p[o + k] = Math.min(255, Math.max(0, (p[o + k] - 24) * 1.08 + 24) * tint[k]);
+    if (up && !edge) { const q = [226, 210, 255]; for (let k = 0; k < 3; k++) p[o + k] = Math.round(p[o + k] * 0.74 + q[k] * 0.26); }
   }
   c.putImageData(d, 0, 0); dusk.set(key, g); return g;
 }
