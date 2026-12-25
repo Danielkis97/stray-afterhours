@@ -53,10 +53,22 @@ function figure(s: string): { w: number; h: number; m: Uint8Array } {
 }
 
 export type DialPic = { img: HTMLCanvasElement; glow: HTMLCanvasElement; w: number; h: number; cx: number; cy: number };
-const made = new Map<string, DialPic>();
-/** The whole room. `glow` holds what shines by itself (windows, sky) and is laid on again after the night. */
+type Painting = Generator<void, DialPic, void>;
+const made = new Map<string, DialPic>(), begun = new Map<string, Painting>();
+/** The whole room. `glow` holds what shines by itself (windows, sky) and is laid on again after the night. What `dialAhead` has begun is finished here. */
 export function dialPicture(q: number, rx: number, ry: number): DialPic {
   const key = `${q}:${rx}:${ry}`, old = made.get(key); if (old) return old;
+  const it = begun.get(key) ?? paintDial(q, rx, ry); for (;;) { const n = it.next(); if (n.done) return keepDial(key, n.value); }
+}
+/** The same picture ahead of time, row by row for `ms` milliseconds; true once it is ready. */
+export function dialAhead(q: number, rx: number, ry: number, ms: number): boolean {
+  const key = `${q}:${rx}:${ry}`; if (made.has(key)) return true;
+  let it = begun.get(key); if (!it) begun.set(key, (it = paintDial(q, rx, ry)));
+  for (const t0 = performance.now(); performance.now() - t0 < ms;) { const n = it.next(); if (n.done) { keepDial(key, n.value); return true; } }
+  return false;
+}
+const keepDial = (key: string, pic: DialPic) => { begun.delete(key); if (made.size > 7) made.delete(made.keys().next().value!); made.set(key, pic); return pic; }; // four quarters, two sizes
+function* paintDial(q: number, rx: number, ry: number): Painting {
   const T = THEME[q], W = rx * 2 + SIDE * 2, H = ry * 2 + TOP + FOOT, cx = rx + SIDE, cy = ry + TOP, out = new Uint32Array(W * H), lit = new Uint32Array(W * H);
   const tone = (r: Ramp, k: number, x: number, y: number) => r[Math.max(0, Math.min(5, Math.round(k * 5 + BAYER[(y & 3) * 4 + (x & 3)] * 0.85)))];
   /** Light on a spot that faces (nx, ny). */
@@ -72,7 +84,7 @@ export function dialPicture(q: number, rx: number, ry: number): DialPic {
     }
   });
   const PI2 = Math.PI * 2;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const row = (y: number) => { for (let x = 0; x < W; x++) {
     const i = y * W + x, dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = dx / rx, v = dy / ry, e = Math.sqrt(u * u + v * v);
     if (e > 1) { // ---------------- outside: the wall behind, the edge in front
       const root = Math.abs(u) < 1 ? Math.sqrt(1 - u * u) : -1;
@@ -154,7 +166,8 @@ export function dialPicture(q: number, rx: number, ry: number): DialPic {
       }
     }
     out[i] = c;
-  }
+  } };
+  for (let y = 0; y < H; y++) { row(y); yield; }
   /** Long fibres in the wood, running round the dial. */
   function grain(x: number, y: number, a: number, e: number) { return smooth(a * 9 + Math.floor(e * 40) * 3.7, e * 170) - 0.5 + (hash(x, y) - 0.5) * 0.2; }
   /** The wide ring between the hours and the glass: what makes one quarter look unlike the next. */
@@ -184,9 +197,7 @@ export function dialPicture(q: number, rx: number, ry: number): DialPic {
     return tone(T.floor, 0.34 + Math.sin(a * 36 + Math.sin(e * 60) * 1.6) * 0.045 + shade + worn * 1.5 + m * 0.1, x, y);
   }
   const put = (px: Uint32Array) => { const c = surface(W, H), p = pen(c), d = p.createImageData(W, H); new Uint32Array(d.data.buffer).set(px); p.putImageData(d, 0, 0); return c; };
-  const pic = { img: put(out), glow: put(lit), w: W, h: H, cx, cy };
-  if (made.size > 5) made.delete(made.keys().next().value!);
-  made.set(key, pic); return pic;
+  return { img: put(out), glow: put(lit), w: W, h: H, cx, cy };
 }
 
 /** One spot of a painted thing: a ramp, how bright, and where it lies on the grid of dots. */
@@ -213,10 +224,15 @@ export function disk(key: string, rx: number, ry: number, thick: number, side: R
 /** A cog. `step` counts in `STEPS` between one tooth and the next; `far`: dark, for the depth under the glass. The teeth
  *  must be a multiple of the spokes: after teeth / spokes * STEPS steps it looks the way it did. */
 export const STEPS = 5;
-const cogs = new Map<string, HTMLCanvasElement>();
+const cogs = new Map<string, HTMLCanvasElement>(), shown = new Map<string, HTMLCanvasElement>(); let fresh = 1;
+/** A new frame: one new picture of a wheel at most is painted in it, the others wait where they are for a frame. */
+export const cogFrame = () => { fresh = 1; };
+/** Every step of a wheel, one per call of next(). */
+export function* cogSteps(r: number, teeth: number, spokes: number, q: number, far: boolean): Generator<void, void, void> { for (let i = Math.round((teeth / spokes) * STEPS) - 1; i >= 0; i--) { fresh = 1; cog(r, teeth, spokes, i, q, far); yield; } }
 export function cog(r: number, teeth: number, spokes: number, step: number, q: number, far: boolean): HTMLCanvasElement {
   const round = Math.round((teeth / spokes) * STEPS); step = ((Math.floor(step) % round) + round) % round; if (q !== 3) q = 0;
-  const key = `${r}:${teeth}:${spokes}:${step}:${q}:${far}`; let c = cogs.get(key); if (c) return c;
+  const key = `${r}:${teeth}:${spokes}:${step}:${q}:${far}`; let c = cogs.get(key); const wheel = `${r}:${teeth}:${spokes}:${q}:${far}`; if (c) { shown.set(wheel, c); return c; }
+  if (fresh <= 0) { const was = shown.get(wheel); if (was) return was; } fresh--;
   const S = r * 2 + 4, px = new Uint32Array(S * S), base = q === 3 ? THEME[3].trim : BRASS, ramp = far ? base.map((v, i) => dim(v, 0.2 + i * 0.045)) : base, turn = (step / STEPS) * ((Math.PI * 2) / teeth), tooth = Math.max(3, r * 0.12), rim = r * 0.72, hub = Math.max(4, r * 0.2);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const dx = x + 0.5 - S / 2, dy = y + 0.5 - S / 2, d = Math.hypot(dx, dy); if (d > r) continue;
@@ -231,7 +247,7 @@ export function cog(r: number, teeth: number, spokes: number, step: number, q: n
     px[y * S + x] = ramp[Math.max(0, Math.min(5, Math.round(k * 5 + BAYER[(y & 3) * 4 + (x & 3)] * 0.8)))];
   }
   c = surface(S, S); const p = pen(c), im = p.createImageData(S, S); new Uint32Array(im.data.buffer).set(px); p.putImageData(im, 0, 0);
-  if (cogs.size > 320) cogs.clear();
-  cogs.set(key, c); return c;
+  if (cogs.size > 460) { cogs.clear(); shown.clear(); }
+  cogs.set(key, c); shown.set(wheel, c); return c;
 }
 const dim = (v: number, k: number) => ((255 << 24) | (Math.round(((v >>> 16) & 255) * k + 14) << 16) | (Math.round(((v >>> 8) & 255) * k + 6) << 8) | Math.round((v & 255) * k + 6)) >>> 0;

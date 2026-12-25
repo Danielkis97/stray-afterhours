@@ -4,6 +4,7 @@ import { goldStrokes, homeStrokes, loose } from "../data/bell";
 import { TILE, type Prop } from "../world/map";
 import { HUB_X0, HUB_Y0 } from "../world/hub";
 import { belfry, bellSprite, clapper, plinthArt, strokeMedal, swingBell } from "../gfx/bellart";
+import { pen, surface } from "../gfx/surface";
 import { figureNow, WK_FOOT, WK_W } from "../gfx/walker";
 import type { GpuLight } from "../gfx/gpu";
 import type { Renderer } from "../gfx/renderer";
@@ -65,7 +66,7 @@ export class BellTown implements HubSystem {
 /** Somebody in stone: the same picture in seven greys with warm light from the lamps. */
 const stones = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>(), GREY = [[24, 20, 38], [52, 46, 74], [86, 80, 112], [122, 116, 146], [160, 152, 176], [200, 190, 204], [240, 230, 226]];
 function statue(img: HTMLCanvasElement) {
-  let c = stones.get(img); if (c) return c; c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d")!; x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height);
+  let c = stones.get(img); if (c) return c; c = surface(img.width, img.height); const x = pen(c); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height);
   for (let i = 0; i < d.data.length; i += 4) { if (!d.data[i + 3]) continue; const v = (d.data[i] * 0.35 + d.data[i + 1] * 0.45 + d.data[i + 2] * 0.2) / 255, g = GREY[Math.min(6, Math.floor(Math.pow(v, 0.8) * 7))]; d.data[i] = g[0]; d.data[i + 1] = g[1]; d.data[i + 2] = g[2]; }
   x.putImageData(d, 0, 0); stones.set(img, c); return c;
 }

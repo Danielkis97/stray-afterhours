@@ -107,7 +107,7 @@ export class Finds {
     run.particles.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.6, max: 0.6, color, size: 120, kind: "ring" }, { x: run.px, y: run.py - 50, vx: 0, vy: 0, life: 0.3, max: 0.3, color, size: 30, kind: "flash" });
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; run.particles.push({ x: run.px + Math.cos(a) * 16, y: run.py - 50 + Math.sin(a) * 12, vx: Math.cos(a) * 36, vy: Math.sin(a) * 30 - 10, life: 0.7, max: 0.7, color: i % 2 ? "#ffffff" : color, size: 1, kind: "glow" }); }
   }
-  lose(id: FindId) { this.owned = this.owned.filter((q) => q !== id); this.pairs = this.pairs.filter((p) => !p.of.includes(id)); this.run.recompute(); }
+  lose(id: FindId) { this.owned = this.owned.filter((q) => q !== id); this.pairs = this.pairs.filter((p) => !p.of.includes(id)); if (id === "cog") this.wind = 0; if (id === "barnacles") this.shells = 0; this.run.recompute(); } // what it had wound up goes with it
   eat(band: number) {
     const run = this.run, id = this.tins[band], what = TIN[id];
     this.known.add(band); this.eaten.push(id); run.sound?.play(what.good ? "sip" : "splat"); this.shine(BANDS[band][1]);

@@ -2,6 +2,7 @@
 import type { CritterId } from "../data/critters";
 import { beastOf, fishSprite, wispSprite } from "./lifeart";
 import { Pix } from "./pixel";
+import { pen, surface } from "./surface";
 
 const POSE: Partial<Record<CritterId, [string, string, number]>> = {
   cat: ["cat1", "sit", 0], bather: ["cat3", "curl", 0], sparrow: ["sparrow", "idle", 0], pigeon: ["pigeon", "idle", 0], hedgehog: ["hedgehog", "walk", 0], fox: ["fox", "look", 0], crow: ["crow", "idle", 0], ghost: ["ghost1", "float", 0], owl: ["owl", "idle", 0],
@@ -15,7 +16,7 @@ function deep(): HTMLCanvasElement {
   p.set(33, 6, "#fffbe0"); return p.canvas();
 }
 function ducks(): HTMLCanvasElement {
-  const d = beastOf("hen").a.swim.r[0], k = beastOf("duckling").a.swim.r[0], c = document.createElement("canvas"); c.width = d.width + k.width + 2; c.height = d.height; const g = c.getContext("2d")!; g.drawImage(k, 0, d.height - k.height); g.drawImage(d, k.width + 2, 0); return c;
+  const d = beastOf("hen").a.swim.r[0], k = beastOf("duckling").a.swim.r[0], c = surface(d.width + k.width + 2, d.height), g = pen(c); g.drawImage(k, 0, d.height - k.height); g.drawImage(d, k.width + 2, 0); return c;
 }
 const paint = (id: CritterId): HTMLCanvasElement => { const q = POSE[id]; if (q) { const a = beastOf(q[0]).a; return (a[q[1]] ?? Object.values(a)[0]).r[q[2]]; } return id === "koi" ? fishSprite(0, 1, 2) : id === "wisp" ? wispSprite(0) : id === "duck" ? ducks() : deep(); };
 
@@ -24,6 +25,6 @@ const cache = new Map<string, HTMLCanvasElement>();
 export function critterPortrait(id: CritterId, known: boolean, ink = "#6e5a3e"): HTMLCanvasElement {
   const key = `${id}:${known}:${ink}`, hit = cache.get(key); if (hit) return hit; const s = paint(id), g0 = document.createElement("canvas"); g0.width = s.width; g0.height = s.height; const q = g0.getContext("2d", { willReadFrequently: true })!; q.drawImage(s, 0, 0);
   const d = q.getImageData(0, 0, s.width, s.height).data; let x0 = s.width, y0 = s.height, x1 = 0, y1 = 0; for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (d[(y * s.width + x) * 4 + 3] > 90) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const out = document.createElement("canvas"); out.width = Math.max(1, x1 - x0 + 1); out.height = Math.max(1, y1 - y0 + 1); const g = out.getContext("2d")!; g.drawImage(s, -x0, -y0); if (!known) { g.globalCompositeOperation = "source-in"; g.fillStyle = ink; g.fillRect(0, 0, out.width, out.height); }
+  const out = surface(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1)), g = pen(out); g.drawImage(s, -x0, -y0); if (!known) { g.globalCompositeOperation = "source-in"; g.fillStyle = ink; g.fillRect(0, 0, out.width, out.height); }
   cache.set(key, out); return out;
 }

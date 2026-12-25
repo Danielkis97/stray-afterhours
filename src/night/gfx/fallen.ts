@@ -1,5 +1,7 @@
 // How a street enemy goes down, by what brought it down: thrown back with a tumble, broken as ice, blown away as ash, or
 // melted into a puddle. Drawn from the enemy's own picture, in whole pixels.
+import { pen, surface } from "./surface";
+
 type Ctx = CanvasRenderingContext2D;
 export type Body = { img: HTMLCanvasElement; pale: HTMLCanvasElement; dark: HTMLCanvasElement; tint: HTMLCanvasElement; ax: number; ay: number; w: number; h: number; top: number; wide: number };
 export type Fall = "frost" | "fire" | "toxic" | "hit";
@@ -9,7 +11,7 @@ const washed = new WeakMap<HTMLCanvasElement, Record<string, HTMLCanvasElement>>
 /** The picture under a coat of one colour, its own light and shade still showing through. */
 export function wash(img: HTMLCanvasElement, col: string, a: number) {
   let m = washed.get(img); if (!m) washed.set(img, (m = {}));
-  if (!m[col]) { const cv = (m[col] = document.createElement("canvas")); cv.width = img.width; cv.height = img.height; const c = cv.getContext("2d")!; c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = a; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height); }
+  if (!m[col]) { const cv = (m[col] = surface(img.width, img.height)), c = pen(cv); c.drawImage(img, 0, 0); c.globalCompositeOperation = "source-atop"; c.globalAlpha = a; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height); }
   return m[col];
 }
 /** k 0..1; face -1 or 1; (ux, uy, force) the blow that did it. */

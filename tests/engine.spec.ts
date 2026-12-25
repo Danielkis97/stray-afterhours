@@ -130,3 +130,25 @@ test("the warm-up runs through, reaches no screen, leaves nothing behind and doe
   });
   expect(night).toMatchObject({ before: true, ready: true, after: true }); expect(night.kind).toBe(night.boss); expect(night.ink).toBeGreaterThan(2000); expect(errors).toEqual([]);
 });
+
+test("a crowd that falls in one blow stays within the budget, a bright flash is no ultimate, and the next room of the Tower is painted before its stairs", async ({ page }) => {
+  const errors = await town(page, "?all&tower");
+  const out = await page.evaluate(async () => {
+    const w = window as any, N = w.__night, P = "/src/night/", { RunView } = await import(/* @vite-ignore */ P + "game/render.ts"), { startUltimate } = await import(/* @vite-ignore */ P + "game/ultimates.ts"), D = await import(/* @vite-ignore */ P + "gfx/dial.ts"), T = await import(/* @vite-ignore */ P + "world/tower.ts");
+    const wait = async (ok: () => unknown, ms: number) => { const t0 = performance.now(); while (!ok()) { if (performance.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 30)); } return true; };
+    let view: any = null; const draw = RunView.prototype.draw; RunView.prototype.draw = function (...a: unknown[]) { view = this; return draw.apply(this, a); };
+    N.climb(); await wait(() => view && N.run?.tower && N.run.time > 0.5, 40000);
+    const run = N.run, step = run.step; run.step = () => {}; run.enemies.length = 0; run.particles.length = 0;
+    const lay = (n: number, el: string | undefined) => { run.particles.length = 0; for (let i = 0; i < n; i++) run.particles.push({ x: run.px - 90 + (i % 15) * 12, y: run.py - 50 + Math.floor(i / 15) * 12, vx: 0, vy: 0, life: 9, max: 9, color: "#ffffff", size: 1, kind: "corpse", text: "rat", el }); return [...run.particles]; };
+    const longs = async (n: number, el?: string) => { const all = lay(n, el); await wait(() => all.every((p) => view.longFall.has(p)), 9000); return all.filter((p) => view.longFall.get(p)).length; };
+    const falls = { few: await longs(12, "fire"), burnt: await longs(120, "fire"), plain: await longs(120) }; run.particles.length = 0;
+    const at = view.ultAt; run.ultFlash = 1; await new Promise((r) => setTimeout(r, 200)); const flash = view.ultAt === at; startUltimate(run); await wait(() => view.ultAt !== at, 3000); const ult = view.ultAt !== at;
+    run.step = step;
+    const ready = await wait(() => { const s = T.roomSize(T.fixedGoal(1) ?? "swarm"); return D.dialAhead(T.quarterOf(1), s.rx * 16, s.ry * 16, 0); }, 30000);
+    // Painted in slices or at once: the same picture.
+    const px = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.join(); let turns = 0; while (!D.dialAhead(3, 100, 80, 1)) turns++;
+    const a = px(D.dialPicture(3, 100, 80).img); D.dialAhead(3, 104, 80, 0.5); const b = D.dialPicture(3, 104, 80); return { falls, flash, ult, ready, turns, size: [b.w, b.h], painted: /[1-9]/.test(a) };
+  });
+  expect(out.falls.few).toBe(12); expect(out.falls.burnt).toBe(18); expect(out.falls.plain).toBe(54);
+  expect(out).toMatchObject({ flash: true, ult: true, ready: true, painted: true }); expect(out.turns).toBeGreaterThan(1); expect(errors).toEqual([]);
+});

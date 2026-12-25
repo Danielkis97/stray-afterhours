@@ -3,10 +3,11 @@
 // time runs back when the bell goes. Drawing only: nothing in here feeds back into the run.
 import { mix, type Pix } from "./pixel";
 import { ctxText, textWidth } from "./font";
-import { cog, dialPicture, disk, facing, STEPS, THEME, tone, tones } from "./dial";
+import { cog, cogFrame, cogSteps, dialAhead, dialPicture, disk, facing, STEPS, THEME, tone, tones } from "./dial";
 import { icon, lit, pic, plate, prices, ramp, REW_COL, stalls, tag } from "./diveart";
 import { GOAL_NAME, STROKES, TOWER_REWARD, WORKS_NAME, type Self, type Stair, type Tower } from "../game/tower";
-import type { Goal, TowerMap } from "../world/tower";
+import { fixedGoal, quarterOf, roomSize, type Goal, type TowerMap } from "../world/tower";
+import { TILE } from "../world/map";
 import type { Run } from "../game/run";
 import type { SpeciesAtlas } from "./species";
 import { EXTRA_ICONS, extraGlow, extraGround, extraLights, extraObjects } from "./towerextra";
@@ -147,19 +148,32 @@ const GOALS: Partial<Record<string, (p: Pix) => void>> = {
 export const towerIcon = (k: string): HTMLCanvasElement => (EXTRA_ICONS[k] ? pic(`tx:${k}`, 14, 14, EXTRA_ICONS[k]) : GOALS[k] ? pic(`tw:${k}`, 14, 14, GOALS[k]!) : icon(k === "pearl" ? "mat:cog" : k));
 
 // ---------------------------------------------------------------- the floor
+/** The wheels far off in the dark and those under the glass: size, teeth, spokes, where, how fast. */
+const FAR = [[104, 40, 8, -1.06, -0.62, 1], [70, 28, 7, 1.02, -0.86, -1.4], [118, 45, 9, 1.12, 0.62, 0.8], [62, 24, 6, -1.08, 0.9, -1.6], [40, 16, 4, -0.62, 1.16, 2.4], [36, 15, 5, 0.52, -1.26, 2.7]], WORKS = [[72, 30, 6, -0.42, 0.12, 1], [45, 18, 6, 0.5, -0.24, -30 / 18], [31, 12, 4, 0.36, 0.58, 30 / 12]];
+let wheels: Generator<void, void, void> | null = null, wheelsOf = -1;
+function* wheelsAhead(q: number) { for (const [r, n, k] of [...WORKS, ...FAR]) yield* cogSteps(r, n, k, q, true); }
+/** The picture of the room one stands in and of the next one (its size is known before the stairs are), then the wheels of its
+ *  quarter: painted ahead for `ms` milliseconds a frame, so that no step through a door makes the clock stand still. True once all is ready. */
+export function roomAhead(tw: Tower, ms: number): boolean {
+  const t0 = performance.now(), left = () => ms - (performance.now() - t0);
+  for (const n of [tw.floor, tw.floor + 1]) { const s = n === tw.floor ? { rx: tw.dial.rx, ry: tw.dial.ry } : roomSize(fixedGoal(n) ?? "swarm"), k = n === tw.floor ? 1 : TILE; if (!dialAhead(quarterOf(n), s.rx * k, s.ry * k, Math.max(0.2, left()))) return false; }
+  const q = quarterOf(tw.floor + 1) === 3 ? 3 : 0; if (wheelsOf !== q) { wheelsOf = q; wheels = wheelsAhead(q); }
+  while (wheels && left() > 0) if (wheels.next().done) wheels = null;
+  return !wheels;
+}
 /** The depth behind the room, the works under the glass, the dial itself and everything that lies on it. */
 export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number, w: number, h: number) {
   const d = tw.dial, q = tw.quarter, p = dialPicture(q, d.rx, d.ry), cx = X(d.cx), cy = Y(d.cy), s = wind(tw, t), T = THEME[q];
-  c.fillStyle = DEEP[q]; c.fillRect(0, 0, w, h);
+  cogFrame(); c.fillStyle = DEEP[q]; c.fillRect(0, 0, w, h);
   // Far off in the dark the rest of the clock: it hangs back a little when the room moves.
   const fx = w / 2 + (cx - w / 2) * 0.55, fy = h / 2 + (cy - h / 2) * 0.55;
-  c.globalAlpha = 0.6; for (const [r, n, k, dx, dy, v] of [[104, 40, 8, -1.06, -0.62, 1], [70, 28, 7, 1.02, -0.86, -1.4], [118, 45, 9, 1.12, 0.62, 0.8], [62, 24, 6, -1.08, 0.9, -1.6], [40, 16, 4, -0.62, 1.16, 2.4], [36, 15, 5, 0.52, -1.26, 2.7]]) put(c, cog(r, n, k, s * v * STEPS * 0.8, q, true), fx + dx * d.rx, fy + dy * d.ry);
+  c.globalAlpha = 0.6; for (const [r, n, k, dx, dy, v] of FAR) put(c, cog(r, n, k, s * v * STEPS * 0.8, q, true), fx + dx * d.rx, fy + dy * d.ry);
   c.globalAlpha = 1;
   const gx = d.rx * 0.45, gy = d.ry * 0.45; c.fillStyle = "#06040a"; c.fillRect(cx - gx, cy - gy, gx * 2, gy * 2);
   { // warm breath out of the works, once a second
     const b = 0.1 + 0.06 * Math.exp(-((s * 2) % 1) * 5); c.globalAlpha = b; c.fillStyle = T.glass; pool(c, cx, cy + 6, Math.round(gx * 0.8), T.glass); c.globalAlpha = 1;
   }
-  for (const [r, n, k, dx, dy, v] of [[72, 30, 6, -0.42, 0.12, 1], [45, 18, 6, 0.5, -0.24, -30 / 18], [31, 12, 4, 0.36, 0.58, 30 / 12]]) put(c, cog(r, n, k, s * v * STEPS, q, true), cx + dx * gx, cy + dy * gy);
+  for (const [r, n, k, dx, dy, v] of WORKS) put(c, cog(r, n, k, s * v * STEPS, q, true), cx + dx * gx, cy + dy * gy);
   c.drawImage(p.img, cx - p.cx, cy - p.cy);
 
   // What the works leave of the floor.

@@ -13,6 +13,10 @@ export type TowerMap = { floor: number; goal: Goal; cx: number; cy: number; rx: 
 export const TOWER_NAMES = ["THE WORKS", "THE BELFRY", "THE FOUR FACES", "THE LAST STROKE"];
 /** Thirteen floors to a climb: three rooms and a keeper, three times over, and somebody at the very top. */
 export const CLIMB = 13;
+/** Half a room across and down, in tiles: the keepers and the mirror have a bigger one. */
+export const roomSize = (goal: Goal) => (goal === "boss" || goal === "mirror" ? { rx: 19, ry: 16 } : { rx: 17, ry: 12 });
+/** What waits on a floor whatever the stairs say, or null where they have a choice. */
+export const fixedGoal = (floor: number): Goal | null => (floor % CLIMB === CLIMB - 1 ? "mirror" : (floor % CLIMB) % 4 === 3 ? "boss" : null);
 const LAMP = ["#ffb45a", "#7af0d0", "#ffe8b0", "#a98cff"]; // brass, verdigris, ivory, midnight
 export const quarterOf = (floor: number) => Math.min(3, Math.floor((floor % CLIMB) / 4));
 /** Pixel on the dial: n is an hour (12 up, 6 down), f how far out. */
@@ -24,7 +28,7 @@ export const dialAt = (m: Pick<TowerMap, "cx" | "cy" | "rx" | "ry">, n: number, 
 export function generateTower(seed: number, floor: number, goal: Goal): CityMap {
   const rng = new Rng((Math.imul(seed ^ 0x13be11, floor * 2 + 1) ^ (floor * 0x51ed270b)) >>> 0), q = quarterOf(floor);
   const tiles = new Uint8Array(MAP_W * MAP_H).fill(T.Rock), district = new Uint8Array(MAP_W * MAP_H).fill(q);
-  const big = goal === "boss" || goal === "mirror", rx = big ? 19 : 17, ry = big ? 16 : 12, mx = MAP_W / 2, my = MAP_H / 2;
+  const big = goal === "boss" || goal === "mirror", { rx, ry } = roomSize(goal), mx = MAP_W / 2, my = MAP_H / 2;
   for (let y = my - ry; y < my + ry; y++) for (let x = mx - rx; x < mx + rx; x++)
     if (((x + 0.5 - mx) / rx) ** 2 + ((y + 0.5 - my) / ry) ** 2 <= 1) tiles[idx(x, y)] = T.Chamber;
   const dial: TowerMap = { floor, goal, cx: mx * TILE, cy: my * TILE, rx: rx * TILE, ry: ry * TILE, posts: [] };

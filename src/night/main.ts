@@ -66,6 +66,7 @@ import { TRICKS } from "./game/skate";
 import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
 import { DEPTHS_NAMES } from "./world/map";
 import { TOWER_NAMES } from "./world/tower";
+import { roomAhead } from "./gfx/towerart";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
 import { strokeName, tollOf } from "./data/lore";
@@ -440,6 +441,7 @@ function attachRun(r: Run, orders: Orders | null) {
 const SUSPEND = "stray-night-suspend";
 type Suspend = { v: 1; content: string; classId: ClassId; gear: Run["startGear"]; seed: number; heat: number; locked: SkillId[]; orders: Orders | null; stage?: StageId; talents?: TalentId[]; pal?: PalId | null;
   inputs: string; events: [number, number, number][]; savedAt: number; wave: number; time: number;
+  floor?: number; // the Tower counts floors, its waves are only how hard they are
   rules?: number; bag?: Bag }; // the rules it began under (game/run RULES), and what was in the bag at the last save
 /** What a night carries. If the night itself cannot be opened any more, this still comes home. */
 type Bag = { found: Item[]; caps: number; mats: Mats };
@@ -457,7 +459,7 @@ function saveSuspend(): boolean {
   if (!run || !["play", "paused", "levelup", "arcana"].includes(run.phase) || run.abandoned) return false;
   lastSuspend = run.time;
   const st: Suspend = { v: 1, content: rulesOf(run.stage), classId: run.classId, gear: run.startGear, seed: run.seed, heat: run.heat, locked: [...run.locked], orders: ordersRun, stage: run.stage, talents: [...run.talents], pal: run.pals.start,
-    inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, time: run.time,
+    inputs: packInputs(run.log.inputs), events: run.log.events, savedAt: Date.now(), wave: run.wave + 1, floor: run.tower ? run.tower.floor + 1 : undefined, time: run.time,
     rules: run.log.rules, bag: { found: run.found, caps: Math.round(run.caps), mats: run.mats } };
   return kept.write(SUSPEND, JSON.stringify(st));
 }
@@ -499,11 +501,13 @@ function quitToTown() {
 function askTwice(b: HTMLElement, ask: string, act: () => void) {
   b.onclick = (e) => { if (b.dataset.sure === "1") { if (e.detail < 2) act(); return; } b.dataset.sure = "1"; b.classList.add("sure"); b.textContent = ask; };
 }
+/** Where an open night stands, in the count its own display uses. */
+const standsAt = (st: Suspend) => (st.stage === "depths" ? `room ${st.wave}` : st.stage === "tower" ? (st.floor ? `floor ${st.floor}` : "your floor") : `wave ${st.wave}`);
 function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
   const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh || !st.bag ? null : payBag(st); // a night without a list of its loot stays until its end has been read
-  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, room" : st.stage === "tower" ? "The Tower, hour" : "wave"} ${st.wave}</h2>
+  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, " : st.stage === "tower" ? "The Tower, " : ""}${standsAt(st)}</h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
@@ -513,7 +517,7 @@ function offerResume() {
 let restoring = 0; // counts up with every restore; the one before it, or one that was called off, stops at its next slice
 function resumeRun(st: Suspend) {
   const me = ++restoring;
-  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${st.stage === "depths" ? "room" : st.stage === "tower" ? "hour" : "wave"} ${st.wave}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div><div class="modal-actions"><button class="btn" id="resume-stop">Not now</button></div></div>`, "restore");
+  overlay(`<div style="max-width:480px"><div class="eyebrow">RESTORING THE NIGHT</div><h2>Back to ${standsAt(st)}…</h2><div class="tro-bar"><i id="resume-bar" style="width:0%"></i></div><div class="modal-actions"><button class="btn" id="resume-stop">Not now</button></div></div>`, "restore");
   $("resume-stop").onclick = stopRestore;
   const failed = (e: unknown) => { if (me !== restoring) return; restoring++; run = null; view = null; reportError(e); restoreFailed(st); };
   const start = () => {
@@ -936,7 +940,7 @@ function versus(id: ClassId, angry: boolean) {
   if (!run) return;
   const el = $("versus"), me = run.classId, up = (view?.waking?.rank ?? 0) >= 3;
   el.style.setProperty("--a", RIVAL_COLOR[me]); el.style.setProperty("--b", RIVAL_COLOR[id]);
-  el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
+  el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(run.tower ? "You went on. I stayed at the top and counted your steps." : angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
   $("place").classList.remove("play");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(versusTimer); versusTimer = window.setTimeout(() => el.classList.add("hidden"), VERSUS_SECONDS * 1000 + 150);
@@ -1338,7 +1342,7 @@ function updateHud(now: number) {
   const foe = run.rivals.foe, boss = run.boss && !run.boss.dead ? run.boss : foe ? foe.e : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16]]);
-  if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
   const notes = run.tower ? towerNotes(run.tower) : "";
   const obj = run.objectives;
@@ -2351,7 +2355,7 @@ function frame(now: number) {
 function picture(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the time of a picture may lie a little before the click that set `last`
   last = now;
-  if (groundwork()) { if (run) bossAhead(run, 8); warm.step(); return; }
+  if (groundwork()) { if (run && (!run.tower || roomAhead(run.tower, 8))) bossAhead(run, 8); warm.step(); return; }
   warm.step(!overlayMode);
   padStep(dt);
   if (run && view) {
@@ -2377,7 +2381,7 @@ function picture(now: number) {
     renderer.setWide(!!run.arena);
     view.draw(dt);
     updateHud(now);
-    if (run.phase !== "dead") { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); }
+    if (run.phase !== "dead") { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;
     // The song steps back while the fight stands still, and thins out when health runs low.

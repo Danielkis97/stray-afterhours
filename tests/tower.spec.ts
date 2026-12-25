@@ -110,7 +110,7 @@ test("the display is the Tower's own: floor, watch, bell key; the climb survives
   await page.waitForFunction(`${N}.run.tower.t > 1`); await page.keyboard.press("Escape");
   const was = await page.evaluate(`((r) => ({ seed: r.seed, tick: r.tick, stroke: r.tower.stroke, selves: r.tower.selves.length }))(${N}.run)`);
   await page.click("#save-quit"); await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 45_000 });
-  await page.reload(); await page.click("#resume-run", { timeout: 60_000 }); await expect(page.locator("#resume")).toBeVisible({ timeout: 30_000 });
+  await page.reload(); await expect(page.locator("#overlay h2")).toContainText("The Tower, floor 1", { timeout: 60_000 }); await page.click("#resume-run"); await expect(page.locator("#resume")).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(`((r) => ({ seed: r.seed, tick: r.tick, stroke: r.tower.stroke, selves: r.tower.selves.length }))(${N}.run)`)).toEqual(was);
   const best = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}").best ?? null, KEY);
   await page.click("#quit"); await page.click("#quit"); await expect(page.locator("#home")).toBeVisible();

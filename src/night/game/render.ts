@@ -166,6 +166,7 @@ function dwellerPose(e: Enemy) {
   return Math.max(-1, clockworkPose(e)); // the Tower's own
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
+const FALLS = 54, FALL_COST: Record<string, number> = { fire: 3, toxic: 2, frost: 1, hit: 1 }; // and so much of the long falls at once: a whole crowd that goes down in one blow gets the short one, too
 export class RunView {
   private foes = new FoeView();
   lowFx = false; // set by the frame loop on slow devices
@@ -1119,11 +1120,14 @@ export class RunView {
     }
     c.globalCompositeOperation = "source-over";
     // Death pops: the body jumps, flashes white, squashes flat and fades.
+    let room = FALLS; for (const p of run.particles) if (p.kind === "corpse" && this.longFall.get(p)) room -= FALL_COST[p.el ?? "hit"] ?? 1;
     for (const p of run.particles) {
       if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60)) continue;
       const f = foeSprite(p.text as Enemy["kind"], !!p.big), k = 1 - p.life / p.max;
       if (p.text === "ratking" || BOSSES[p.text as Enemy["kind"]]) { this.bossFall(p, f, k); continue; }
-      if (run.enemies.length <= POPS && !this.lowFx) {
+      let long = this.longFall.get(p); // decided once, when it falls: nobody changes in the middle of it
+      if (long === undefined) { const cost = FALL_COST[p.el ?? "hit"] ?? 1; long = run.enemies.length <= POPS && !this.lowFx && room >= cost; if (long) room -= cost; this.longFall.set(p, long); }
+      if (long) {
         const img = f.frames[0], how = (p.el ?? "hit") as Fall;
         drawFallen(c, X(p.x), Y(p.y), { img, pale: tinted(img, "#fff6ea"), dark: wash(img, "#17100f", 0.84), tint: how === "frost" ? iced(img, f.ax, f.ay, ENEMIES[p.text as Enemy["kind"]].flying ? 0 : (f.wide ?? f.w * 0.6) * 0.85) : how === "toxic" ? wash(img, "#4aa03a", 0.62) : how === "fire" ? wash(img, "#ffa83a", 0.9) : img, ax: f.ax, ay: f.ay, w: f.w, h: f.h, top: f.top ?? f.ay, wide: f.wide ?? f.w }, k, p.size, how, Math.cos(p.angle ?? 0), Math.sin(p.angle ?? 0), p.arc ?? 0.3);
         continue;
@@ -1666,6 +1670,7 @@ export class RunView {
     }
   }
   private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
+  private longFall = new WeakMap<object, boolean>(); // which bodies on the ground fall the long way
   private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
   private drawPlayer(dt: number) {
     const { run, r } = this;
@@ -1676,9 +1681,9 @@ export class RunView {
     if (look.rank > this.lastRank && this.lastRank >= 0) this.awaken(look);
     this.lastRank = look.rank;
     // The picture keeps its own clock for the two moments that matter: when the ultimate goes off, and when it hurts.
-    if (run.ultFlash > this.ultWas + 0.3 && this.t - this.ultAt > 0.9) this.ultAt = this.t;
+    if (run.ultT > this.ultWas + 0.3 && this.t - this.ultAt > 0.9) this.ultAt = this.t; // only a start sets that clock; the flash belongs to impacts and relics, too
     if (run.hurtT > this.hurtWas + 0.05) { this.hurtAt = this.t; let near = 90, from: Enemy | null = null; for (const e of run.enemies) { const d = Math.hypot(e.x - run.px, e.y - run.py); if (d < near) { near = d; from = e; } } this.shove = from ? Math.sign(run.px - from.x) || 1 : -run.face; }
-    this.ultWas = run.ultFlash; this.hurtWas = run.hurtT;
+    this.ultWas = run.ultT; this.hurtWas = run.hurtT;
     // Pick the animation, then play it from its own start: one-shots run once and hold, the rest loop.
     let anim: SpAnim = "idle";
     if (run.phase === "dead") anim = "die";

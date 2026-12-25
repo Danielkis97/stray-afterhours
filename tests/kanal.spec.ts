@@ -89,13 +89,14 @@ test("what a find says is what it does: umbrella, ferryman, barnacles, wishes, t
     const K = (window as any).K, hit = (r: any, d = 20) => { r.iframes = 0; r.src = "rat"; r.hurtPlayer(d, { x: r.px + 9, y: r.py }); r.src = ""; };
     const a = K.into("fight"), fa = a.dive.finds; fa.take("umbrella"); a.hp = 90; hit(a); const dry = a.hp; hit(a); const wet = a.hp < 90, closed = fa.umbrellaCd > 0;
     const b = K.into("fight"), fb = b.dive.finds; fb.take("ferry"); fb.take("boot"); fb.take("eel"); b.hp = 5; hit(b, 900); const alive = b.hp > 20 && b.phase !== "dead", left = fb.owned.length; b.hp = 5; hit(b, 900); const second = b.hp <= 0 || b.phase === "dead";
+    const g = K.into("fight"), fg = g.dive.finds, was = [g.stats.armor, g.stats.haste]; fg.take("cog"); fg.take("barnacles"); fg.wind = 20; fg.shells = 5; g.recompute(); const wound = g.stats.haste < was[1] && g.stats.armor > was[0]; fg.lose("cog"); fg.lose("barnacles"); const unwound = wound && g.stats.haste === was[1] && g.stats.armor === was[0];
     const c = K.into("fight"), fc = c.dive.finds, armor = c.stats.armor; fc.take("barnacles"); const shell = c.stats.armor - armor; K.clear(c); const grown = fc.shells; hit(c, 9); const popped = fc.shells;
     const d = K.into("fight"), fd = d.dive.finds; fd.take("wishes"); const caps = d.caps; d.caps += 6; K.wait(d, 0.1); const stock = fd.stock, keeps = d.caps === caps + 6;
     const e = K.into("fight"), fe = e.dive.finds; fe.take("tooth"); K.wait(e, 3); const foe = e.enemies.find((q: any) => !q.def.structure && !q.elite && !q.dead && q.kind !== "possum"); foe.hp = foe.max * 0.12; foe.shield = null; e.src = "camera"; e.dealDamage(foe, foe.max * 0.03 / e.stats.damage, null, { noCrit: true }); e.src = ""; const bitten = foe.dead;
     const t = K.into("altar"), ft = t.dive.finds, band = ft.tins.indexOf("peaches"); t.hp = 10; ft.eat(band); const fed = t.hp > 30, known = ft.known.has(band), all = [...ft.tins].sort().join() === K.D.TINS.map((q: any) => q.id).sort().join();
-    return { dry, wet, closed, alive, left, second, shell, grown, popped, stock, keeps, bitten, fed, known, all };
+    return { dry, wet, closed, alive, left, second, unwound, shell, grown, popped, stock, keeps, bitten, fed, known, all };
   });
-  expect(res).toEqual({ dry: 90, wet: true, closed: true, alive: true, left: 2, second: true, shell: 1, grown: 2, popped: 1, stock: 6, keeps: true, bitten: true, fed: true, known: true, all: true });
+  expect(res).toEqual({ dry: 90, wet: true, closed: true, alive: true, left: 2, second: true, unwound: true, shell: 1, grown: 2, popped: 1, stock: 6, keeps: true, bitten: true, fed: true, known: true, all: true });
 });
 
 test("the side rooms: one of two finds, a shop that takes caps, two keys for five lockers, a turnstile, a pump that bursts, a closet behind footprints", async ({ page }) => {
