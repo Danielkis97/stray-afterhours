@@ -1,5 +1,5 @@
-import { HGY } from "./hero";
 import { backdrop } from "./cardart";
+import { cardItem } from "./carditem";
 import { Pix, darken, lighten, rgba } from "./pixel";
 
 // Full-card pixel art for level-up and arcana picks (owner 27.10.: "Hearthstone-style, really epic"): a bevelled
@@ -320,107 +320,8 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   return out;
 }
 
-// The subject: an icon at 2x on a 56x56 canvas, a hard ground shadow and a 1 px aura in the accent around it.
-const subjectCache = new Map<string, string>();
-export function cardSubject(icon: HTMLCanvasElement, key: string, accent: string): string {
-  const k = `${key}:${accent}`;
-  const hit = subjectCache.get(k);
-  if (hit) return hit;
-  const S = 56, cv = document.createElement("canvas");
-  cv.width = cv.height = S;
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = "#05060ccc";
-  for (let x = -16; x <= 16; x++) { const h = Math.round(3 * Math.sqrt(1 - (x / 17) ** 2)); c.fillRect(28 + x, 52 - h, 1, h * 2); }
-  c.drawImage(icon, 4, 2, 48, 48);
-  // Aura: every empty pixel next to the subject (but not the shadow) takes the accent colour.
-  const d = c.getImageData(0, 0, S, S), a = d.data, src = new Uint8ClampedArray(a);
-  const n = parseInt(accent.slice(1), 16), ar = n >> 16, ag = (n >> 8) & 255, ab = n & 255;
-  const lit = (x: number, y: number) => x >= 0 && y >= 0 && x < S && y < S && src[(y * S + x) * 4 + 3] > 200 && y < 48;
-  for (let y = 0; y < 48; y++) for (let x = 0; x < S; x++) {
-    const i = (y * S + x) * 4;
-    if (src[i + 3] > 200) continue;
-    if (lit(x + 1, y) || lit(x - 1, y) || lit(x, y + 1) || lit(x, y - 1)) { a[i] = ar; a[i + 1] = ag; a[i + 2] = ab; a[i + 3] = 255; }
-    else if ((lit(x + 2, y) || lit(x - 2, y) || lit(x, y + 2) || lit(x, y - 2)) && ((x + y) & 1)) { a[i] = ar; a[i + 1] = ag; a[i + 2] = ab; a[i + 3] = 150; }
-  }
-  c.putImageData(d, 0, 0);
-  const url = cv.toDataURL();
-  subjectCache.set(k, url);
-  return url;
-}
-
-// Action shot for the character's own skills, evolutions and fusions: your Stray on the left mid-attack, the skill
-// flying out of its hand trailing speed lines, an enemy on the right taking the hit (white flash, knocked up) and an
-// impact star; front layer for the burst and debris. Same padded size as the scene layers.
-const actionCache = new Map<string, { actors: string; fx: string }>();
-export function cardAction(hero: HTMLCanvasElement, foe: HTMLCanvasElement, foeFlash: HTMLCanvasElement, icon: HTMLCanvasElement, key: string, accent: string, scene: Scene = "none") {
-  const hit = actionCache.get(key);
-  if (hit) return hit;
-  const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, ground = 70;
-  const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d", { willReadFrequently: true })!; c.imageSmoothingEnabled = false; return { cv, c }; };
-  const A = mk(), F = mk(), c = A.c;
-  const shadow = (cx: number, rw: number) => { c.fillStyle = "#05060ccc"; for (let x = -rw; x <= rw; x++) { const h = Math.max(1, Math.round(2.5 * Math.sqrt(1 - (x / (rw + 1)) ** 2))); c.fillRect(cx + x, ground - h + 1, 1, h * 2 - 1); } };
-  // Enemy: flipped to face left, lifted off the ground by the hit, flashing white.
-  const fx0 = W - foe.width - LAYER_PAD - 2, fy0 = ground - foe.height + 1 - 3;
-  shadow(fx0 + foe.width / 2, Math.round(foe.width * 0.3));
-  // The enemy in the card's element (owner 28.10.): burning, frozen in a block, crackling with volt or poisoned
-  // green; neutral and gold cards keep the plain white hit flash.
-  const TINT: Partial<Record<Scene, [string, number]>> = { fire: ["#3a1408", 0.35], frost: ["#5ab8ff", 0.45], volt: ["#c39bff", 0.4], toxic: ["#5ad83a", 0.4] };
-  const body = document.createElement("canvas"); body.width = foe.width; body.height = foe.height;
-  const bc = body.getContext("2d", { willReadFrequently: true })!; bc.imageSmoothingEnabled = false;
-  bc.drawImage(foe, 0, 0);
-  const tint = TINT[scene];
-  if (tint) { bc.globalCompositeOperation = "source-atop"; bc.globalAlpha = tint[1]; bc.fillStyle = tint[0]; bc.fillRect(0, 0, foe.width, foe.height); bc.globalAlpha = 1; bc.globalCompositeOperation = "source-over"; }
-  else { bc.globalAlpha = 0.22; bc.drawImage(foeFlash, 0, 0); bc.globalAlpha = 1; }
-  c.save(); c.translate(fx0 + foe.width, fy0); c.scale(-1, 1); c.drawImage(body, 0, 0); c.restore();
-  const ex0 = fx0 + 3, ex1 = fx0 + foe.width - 3, ey0 = fy0 + Math.round(foe.height * 0.25), ey1 = fy0 + foe.height - 2;
-  const px = (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  if (scene === "fire") {
-    // Flame tongues licking up off its back, smoke above.
-    for (let k = 0; k < 5; k++) {
-      const bx = ex0 + ((ex1 - ex0) * (k + 0.5)) / 5, h = 6 + ((k * 7) % 5);
-      for (let y = 0; y < h; y++) { const w = Math.max(0, (1 - y / h) * 2.4); for (let x = -w; x <= w; x++) px(bx + x + Math.sin(y * 0.8 + k) * 0.8, ey0 - y + 3, y / h < 0.3 ? "#fff3b0" : x * x < w * 0.5 ? "#ffd04a" : "#ff6a2a"); }
-    }
-    for (let k = 0; k < 6; k++) px(ex0 + ((k * 13) % (ex1 - ex0)), ey0 - 12 - (k % 3) * 3, k % 2 ? "#5a4a4a" : "#3a3030");
-  } else if (scene === "frost") {
-    // A block of ice around it: pale translucent faces, a bright top edge, cracks and a glint.
-    c.globalAlpha = 0.45; c.fillStyle = "#bfe8ff"; c.fillRect(ex0 - 3, ey0 - 4, ex1 - ex0 + 6, ey1 - ey0 + 6); c.globalAlpha = 1;
-    c.fillStyle = "#e8faff"; c.fillRect(ex0 - 3, ey0 - 4, ex1 - ex0 + 6, 1); c.fillRect(ex0 - 3, ey0 - 4, 1, ey1 - ey0 + 6);
-    c.fillStyle = "#4a9ac8"; c.fillRect(ex1 + 2, ey0 - 3, 1, ey1 - ey0 + 5); c.fillRect(ex0 - 2, ey1 + 1, ex1 - ex0 + 5, 1);
-    for (let k = 0; k < 6; k++) px(ex0 + 2 + k, ey0 + 1 + k * 2, "#ffffff");
-    px(ex0, ey0 - 2, "#ffffff"); px(ex0 + 1, ey0 - 2, "#ffffff"); px(ex0, ey0 - 1, "#ffffff");
-  } else if (scene === "volt") {
-    // Zigzag sparks around it and dizzy stars over its head.
-    for (let k = 0; k < 4; k++) { let x = ex0 + k * ((ex1 - ex0) / 3), y = ey0 - 2; for (let i = 0; i < 6; i++) { px(x, y, i % 2 ? "#f0e0ff" : "#c39bff"); x += i % 2 ? 1 : -1; y += 1.5; } }
-    for (let k = 0; k < 3; k++) { const sx = ex0 + 4 + k * 6, sy = ey0 - 7 - (k % 2) * 2; px(sx, sy, "#ffe08a"); px(sx - 1, sy, "#ffd25c"); px(sx + 1, sy, "#ffd25c"); px(sx, sy - 1, "#ffd25c"); px(sx, sy + 1, "#ffd25c"); }
-  } else if (scene === "toxic") {
-    // Poison bubbles rising off it and green drips.
-    for (let k = 0; k < 5; k++) { const bx = ex0 + ((k * 11) % (ex1 - ex0)), by = ey0 - 3 - (k % 3) * 4, r = 1 + (k % 2); for (let a = 0; a < 8; a++) px(bx + Math.round(Math.cos(a * 0.785) * r), by + Math.round(Math.sin(a * 0.785) * r), "#8cf05a"); px(bx - 1, by - 1, "#efffc0"); }
-    for (let k = 0; k < 4; k++) { const dx = ex0 + 3 + k * 5; px(dx, ey1 - 4, "#6ad83a"); px(dx, ey1 - 3, "#6ad83a"); px(dx, ey1 - 2, "#b8f45a"); }
-  }
-  // Hero.
-  shadow(20, 11);
-  c.drawImage(hero, 21 - (hero.width >> 1), ground + 1 - HGY);
-  // Speed lines behind the flying subject, then the subject itself with its aura (cardSubject's look, inline).
-  const sx = 41, sy = 9;
-  const n = parseInt(accent.slice(1), 16), light = `rgb(${Math.min(255, (n >> 16) + 90)},${Math.min(255, ((n >> 8) & 255) + 90)},${Math.min(255, (n & 255) + 90)})`;
-  for (let i = 0; i < 5; i++) { const y = sy + 14 + i * 6, len = 10 + ((i * 7) % 9); c.fillStyle = i % 2 ? light : "#ffffff"; for (let x = 0; x < len; x += 3) c.fillRect(sx - 4 - len + x, y, 2, 1); }
-  const sub = document.createElement("canvas"); sub.width = sub.height = 48;
-  const sc = sub.getContext("2d", { willReadFrequently: true })!; sc.imageSmoothingEnabled = false; sc.drawImage(icon, 0, 0, 48, 48);
-  const d = sc.getImageData(0, 0, 48, 48), src = new Uint8ClampedArray(d.data), a = d.data;
-  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < 48 && y < 48 && src[(y * 48 + x) * 4 + 3] > 200;
-  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const i = (y * 48 + x) * 4; if (!on(x, y) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1))) { a[i] = n >> 16; a[i + 1] = (n >> 8) & 255; a[i + 2] = n & 255; a[i + 3] = 255; } }
-  sc.putImageData(d, 0, 0);
-  c.drawImage(sub, sx, sy);
-  // Front: impact star on the enemy, shards flying off it.
-  const ix = fx0 + foe.width * 0.45, iy = fy0 + foe.height * 0.4, f = F.c;
-  const star = (r: number, col: string) => { f.fillStyle = col; for (let k = -r; k <= r; k++) { f.fillRect(ix + k, iy, 1, 1); f.fillRect(ix, iy + k, 1, 1); if (Math.abs(k) < r * 0.6) { f.fillRect(ix + k, iy + k, 1, 1); f.fillRect(ix + k, iy - k, 1, 1); } } };
-  star(9, light); star(6, "#ffffff"); f.fillStyle = "#ffffff"; f.fillRect(ix - 1, iy - 1, 3, 3);
-  for (let i = 0; i < 8; i++) { const ang = (i / 8) * Math.PI * 2 + 0.3, r = 12 + (i % 3) * 3; f.fillStyle = i % 2 ? "#ffffff" : light; f.fillRect(Math.round(ix + Math.cos(ang) * r), Math.round(iy + Math.sin(ang) * r * 0.8), 2, 1); }
-  const out = { actors: A.cv.toDataURL(), fx: F.cv.toDataURL() };
-  actionCache.set(key, out);
-  return out;
-}
+/** The one thing the card is about, with the light it stands in (gfx/carditem). */
+export const cardSubject = (icon: HTMLCanvasElement, key: string, accent: string, scene: Scene, rarity: Rarity) => cardItem(icon, `${key}:${scene}`, accent, SKY[scene], ["common", "rare", "epic", "legendary"].indexOf(rarity));
 
 // Holo foil for epic and legendary cards: pastel rainbow bands with glints, tiled and swept across the frame metal.
 let foil = "";

@@ -32,7 +32,15 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
   lässt ein Foto zurück, Druckwellen schwellen an und brechen auseinander. Regel: keine Zackensterne, keine glatten Linien der Zeichenfläche (`c.stroke()`),
   kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
 - **Großer Auftritt** (`gfx/cutin.ts`): Ultimates, Evolutionen und erwachte Rivalen laufen auf einem gemalten Band ein, das Gesicht groß darin.
-- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw, Madame Nine, Dogcatcher und Landlord. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Die zwölf Kämpfer** (`gfx/fig_<name>.ts`, je eine Datei): seit dem 25.12. hat jeder eine eigene Gestalt, Haltung, Größe, ein eigenes Gesicht und
+  einen eigenen Gang (Wunsch des Besitzers: "viel zu ähnlich, der Kopf verwischt"). Regel: als schwarzer Umriss erkennbar, der Kopf aus drei bis fünf
+  großen Flächen, kein Augenpaar doppelt. Waffe und Angriff stehen weiter in `hero_<name>.ts`, gemeinsame Bewegungen in `hero.ts`, eigene in `motion`.
+- **Karten** (`gfx/carditem.ts`): auf jeder Karte steht seit dem 25.12. genau **eine** Sache groß in der Mitte (Wunsch des Besitzers: "nicht Charakter plus Item").
+  Der alte Umriss wird abgeschält, das Bild feiner vergrößert, mit Lichtkante, Strahlen in der Farbe des Elements und einem Lichtstreifen (`.ec-gloss`).
+- **Schlussseite** (`endFigure` in `main.ts`): wer draußen war, steht neben den Zahlen im Bild. Geschafft: jubelt im Morgenrot. Erwischt: fällt und liegt
+  im Regen. Aufgegeben: steht nass da. Ganze Pixel, so groß wie der Platz neben der Spalte; im schmalen Fenster keine Figur.
+- **Titelbild und die Seite vor einer Nacht** (`ui/title.ts`, `ui/prepart.ts`): gemalte Orte im selben Pixelraster wie die Figur. Kacheln der Stadtleiste: `ui/hubart.ts`.
+- **Gesichter**: Spielfigur und alle elf Bosse. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Trophäen des Hafens**: sieben Stück in der Gruppe "Rope's End" (`data/achievements.ts`), dazu das sechzehnte Brett "One That Got Away" (zehn Arten im Fischbuch).
 - **Handy**: alle Seiten der Stadt passen hochkant und quer bis 720 x 320 (`setScale` in `ui/stage.ts`, Klasse `low`). Der Test "on a phone every service..." in `tests/town.spec.ts` prüft es; `SHOTS=<ordner>` legt Bilder ab.
 - **Menüseiten** seit dem 25.12.: Trophäenwand mit 117 eigenen Bildern (`ui/trophyart.ts`), Einstellungen in Gruppen mit einer kleinen Bühne, die jede
@@ -44,11 +52,12 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 ## Offen, in dieser Reihenfolge
 
-1. **Bosse in Blender**: nur noch Mother Moth. Modell fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`: ein Prozess auf einem Kern, solange jemand am PC sitzt, sonst drei). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
+1. Alle elf Bosse kommen aus Blender. Neue Bilder: `work/tools/blender-guard.ps1 <name>` (ein Prozess auf einem Kern, solange jemand am PC sitzt, sonst drei), dann `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
    Meldet der Packer "CUT OFF", ragt etwas aus dem Rahmen von 208 x 178: die Pose im Modell anpassen, nicht den Rahmen.
    Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
    Weißer Pelz ohne Falten: `knee` in `TUNE` in `pack.py` (0,5) drückt helle Stellen weich zusammen, die Rohbilder haben genug Stufen.
-2. **Bilder der Stadt mit mehr Rand** (Hexenhütte, Tannen, Portal und 110 andere): die Tabelle `ROOM` in `art/street/models.py` ist fertig. Rendern (`work/tools/street-guard.ps1 <datei mit namen>`), dann `py art/street/pack.py`, dann in der Stadt ansehen.
+2. Bilder der Stadt: alle 114 mit abgeschnittenem Rand sind neu gerendert (25.12.). Neues Haus: `ROOM` in `art/street/models.py` groß genug wählen, dann
+   `work/tools/street-guard.ps1 <datei mit namen>`, `py art/street/pack.py` und in der Stadt ansehen.
 3. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
 4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
 5. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.

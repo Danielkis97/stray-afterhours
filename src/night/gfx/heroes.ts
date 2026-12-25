@@ -3,9 +3,18 @@
 import type { Pix } from "./pixel";
 import { type Hero, type HPose, HBASE, MOTION, UPPER, paintHero } from "./hero";
 // The bodies are the anime Strays (22.12.); weapons and moves still come from the hero_*.ts files they build on.
-import { CAT, BEAR, BUNNY, DEVIL } from "./strays_a";
-import { HUMAN, DRAGON } from "./strays_b";
-import { FROG, ROBOT, DOG, BULL, ZOMBIE, ALIEN } from "./strays_c";
+import { CAT } from "./fig_cat";
+import { BEAR } from "./fig_bear";
+import { BUNNY } from "./fig_bunny";
+import { DEVIL } from "./fig_devil";
+import { HUMAN } from "./fig_human";
+import { DRAGON } from "./fig_dragon";
+import { FROG } from "./fig_frog";
+import { ROBOT } from "./fig_robot";
+import { DOG } from "./fig_dog";
+import { BULL } from "./fig_bull";
+import { ZOMBIE } from "./fig_zombie";
+import { ALIEN } from "./fig_alien";
 
 export type HeroAnim = "idle" | "run" | "cast" | "hurt" | "attack" | "dash" | "ult" | "die" | "idle2" | "victory" | "stop";
 export const HERO_FRAMES: Record<HeroAnim, number> = { idle: 8, run: 8, cast: 4, hurt: 4, attack: 8, dash: 4, ult: 10, die: 9, idle2: 9, victory: 8, stop: 4 };
@@ -16,6 +25,10 @@ export const HERO_KEY: Partial<Record<HeroAnim, number>> = { attack: 3, ult: 5, 
 export const HEROES: Record<string, Hero> = { cat: CAT, bear: BEAR, bunny: BUNNY, devil: DEVIL, frog: FROG, robot: ROBOT, human: HUMAN, dog: DOG, bull: BULL, zombie: ZOMBIE, dragon: DRAGON, alien: ALIEN };
 
 export function heroPose(h: Hero, anim: HeroAnim, i: number): HPose {
+  const p = shared(h, anim, i), own = h.motion?.[anim];
+  return own ? { ...p, ...own(i, p) } : p;
+}
+function shared(h: Hero, anim: HeroAnim, i: number): HPose {
   const rest = { ...HBASE, ...h.stance };
   switch (anim) {
     case "idle": { const m = MOTION.idle(i); return { ...rest, ...m, ay: rest.ay + (m.ay - HBASE.ay), by: rest.by + (m.by - HBASE.by) }; }

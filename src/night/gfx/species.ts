@@ -1,4 +1,4 @@
-import { HW, HH, HGY, paintHero, type Look, type HPose } from "./hero";
+import { HW, HH, HCX, HGY, paintHero, solve, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
 import { pen } from "./surface";
 
@@ -30,6 +30,13 @@ export type SpeciesAtlas = {
   /** The first idle frame cropped to the figure, for portraits. */
   portrait: HTMLCanvasElement;
 };
+/** The face, n x n pixels of the standing figure round its head: for tiles and frames too small for all of it. */
+const shots = new Map<string, HTMLCanvasElement>();
+export function headshot(sp: SpeciesId, n: number): HTMLCanvasElement {
+  const hit = shots.get(sp + n); if (hit) return hit;
+  const h = HEROES[sp], [x, y] = solve({ ...heroPose(h, "idle", 0) }, h.build, null as never, {}).H, cv = document.createElement("canvas"); cv.width = cv.height = n;
+  pen(cv).drawImage(speciesAtlas(sp).frames.idle[0], Math.round(n / 2 - HCX - x - 1), Math.round(n * 0.56 - HGY + (h.build.hover ?? 0) - y)); shots.set(sp + n, cv); return cv;
+}
 const atlas = new Map<string, SpeciesAtlas>();
 export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
   const id = look?.rank ? `${sp}:${look.rank}:${look.el}` : sp;

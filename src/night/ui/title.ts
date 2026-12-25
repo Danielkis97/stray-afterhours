@@ -14,7 +14,7 @@ export type Window = { x: number; y: number; w: number; h: number; off: number; 
 export type Sky = { w: number; h: number; mx: number; my: number; mr: number; edge: number; back: HTMLCanvasElement; stars: [number, number, number][]; windows: Window[] };
 type View = Sky & { k: number; tall: boolean; bx: number; by: number; front: HTMLCanvasElement; clouds: HTMLCanvasElement[]; crew: { id: SpeciesId; x: number; y: number; flip: boolean; ph: number }[] };
 /** Who stands where: eight at the edge, four behind them on the ridge, each in a gap. A narrow screen shows the first of each. */
-const FRONT: SpeciesId[] = ["frog", "cat", "bear", "robot", "human", "bull", "zombie", "dragon"], RIDGE: SpeciesId[] = ["bunny", "devil", "dog", "alien"];
+const FRONT: SpeciesId[] = ["frog", "cat", "bear", "robot", "human", "dog", "bull", "dragon"], RIDGE: SpeciesId[] = ["bunny", "devil", "zombie", "alien"];
 const TAU = Math.PI * 2, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const bay = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5;
 export const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];

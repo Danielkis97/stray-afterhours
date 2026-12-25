@@ -1,9 +1,27 @@
 // The Strays as anime heroes (owner 22.12.: "epic anime roguelike characters" that fit the game better). They keep
 // their skeleton, weapon and moves from the hero_*.ts files and get a new body: long legs, a smaller head with a drawn
 // face, hair in locks, cloth that flies. The animal survives as an accent (ears, horns, a tail). This file holds what
-// the twelve share; the figures themselves are in strays_a.ts, strays_b.ts and strays_c.ts.
-import { mix } from "./pixel";
+// the twelve share; the figures themselves are in fig_<name>.ts, one file each.
+import { mix, rgba } from "./pixel";
 import { type Ctx, type Pt, chain, glow, clamp, alpha } from "./hero";
+
+/** A letter of hand-set art: a colour as it is, or a material and the step of its ramp (0 dark to 5 light). */
+export type Ink = string | [number, number];
+/**
+ * Hand-set pixels for heads. They replace what is there (Rig.px only recolours it) and stay whole when the figure tips over:
+ * the picture is asked for each pixel instead of being thrown at the frame. (ax, ay) of the rows lies on (x, y); small tilts
+ * only move it, so that nothing smears, from 0.2 on it turns by a.
+ */
+export function art(c: Ctx, x: number, y: number, rows: string[], key: Record<string, Ink>, ax: number, ay: number, a = 0) {
+  const { g, p } = c, all = p.rot + (Math.abs(a) < 0.2 ? 0 : a), co = Math.cos(all), si = Math.sin(all), cr = Math.cos(p.rot), sr = Math.sin(p.rot);
+  const X = Math.round(x * cr - y * sr + g.ox), Y = Math.round(x * sr + y * cr + g.oy), R = Math.ceil(Math.hypot(Math.max(ax, rows[0].length - ax), Math.max(ay, rows.length - ay)));
+  for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) {
+    const b = key[rows[Math.round(-u * si + v * co) + ay]?.[Math.round(u * co + v * si) + ax]], i = (Y + v) * g.w + X + u;
+    if (!b || X + u < 0 || X + u >= g.w || Y + v < 0 || Y + v >= g.h) continue;
+    g["put"](X + u, Y + v, typeof b === "string" ? c.M.top : b[0], 0, 0, 1);
+    if (typeof b === "string") g["em"][i] = rgba(b); else g["adj"][i] += (b[1] - 3) * 0.158 - 0.012;
+  }
+}
 
 /** A lock of hair (or a ribbon, a horn, a flap): a tapering strand through points given on the head. */
 export function lock(c: Ctx, pts: Pt[], r: number, mat: number, tip = 0.35, z?: number) {
@@ -23,7 +41,14 @@ export function lock(c: Ctx, pts: Pt[], r: number, mat: number, tip = 0.35, z?: 
 /** How far loose hair swings back: with the run, the dash and a breath of idle sway. */
 export const sway = (c: Ctx, k = 1) => (clamp(c.p.cloth, -1.6, 2.4) * 1.3 + c.p.tail * 0.35) * k;
 
-export type Face = { skin: number; iris: string; light: string; lash?: string; brow?: string; white?: string; mark?: string; fang?: boolean; half?: boolean; glow?: string; masked?: boolean };
+export type Face = { skin: number; iris: string; light: string; lash?: string; brow?: string; white?: string; mark?: string; fang?: boolean; half?: boolean; glow?: string; masked?: boolean;
+  /** Eyes of its own: [near, far] rows for the moods it draws itself; the others stay shared. at: where the near and the far eye start. */
+  eyes?: Partial<Record<Mood, string[][]>>; at?: [number, number, number, number];
+  /** A mouth and a nose of its own (rows, and where they start); mouth[1] is the open one. */
+  mouth?: [string[], string[]]; mouthAt?: [number, number]; nose?: string[]; noseAt?: [number, number];
+  /** More colours for the rows above: one letter each. */
+  key?: Record<string, { em?: string; tone?: number }> };
+export type Mood = "open" | "half" | "fierce" | "shut" | "glad" | "pinch";
 /** Skull and jaw. */
 export function skull(c: Ctx, skin: number) {
   const { g, H, B, p, hp } = c;
@@ -33,7 +58,7 @@ export function skull(c: Ctx, skin: number) {
   g.limb(a[0], a[1], b[0], b[1], B.hrx * 0.8, 3.7, skin);
 }
 /** Eyes as in the open world (gfx/walker_face), three-quarter view: near and far. L lash, w white, d the dark upper part of the iris, i iris, l its lit lower edge. */
-const EYE = { open: [["LLLLL", "Lwddw", ".wdiw", ".wiiw", "..ll."], ["LLL", "ddw", "diw", "iiw", "ll."]], half: [[".....", "LLLLL", ".wdiw", ".wiiw", "..ll."], ["...", "LLL", "diw", "iiw", "ll."]], fierce: [["LL...", ".LLLL", ".wdiw", ".wiiw", "..ll."], ["..L", "LLL", "diw", "iiw", "ll."]], shut: [[".....", ".....", "L...L", ".LLL."], ["...", "...", "..L", "LL."]], glad: [[".....", ".LLL.", "LL.LL"], ["...", "LL.", ".LL"]], pinch: [[".....", "..LL.", ".LL..", "..LL."], ["...", "LL.", ".LL", "LL."]] };
+const EYE: Record<Mood, string[][]> = { open: [["LLLLL", "Lwddw", ".wdiw", ".wiiw", "..ll."], ["LLL", "ddw", "diw", "iiw", "ll."]], half: [[".....", "LLLLL", ".wdiw", ".wiiw", "..ll."], ["...", "LLL", "diw", "iiw", "ll."]], fierce: [["LL...", ".LLLL", ".wdiw", ".wiiw", "..ll."], ["..L", "LLL", "diw", "iiw", "ll."]], shut: [[".....", ".....", "L...L", ".LLL."], ["...", "...", "..L", "LL."]], glad: [[".....", ".LLL.", "LL.LL"], ["...", "LL.", ".LL"]], pinch: [[".....", "..LL.", ".LL..", "..LL."], ["...", "LL.", ".LL", "LL."]] };
 /**
  * The face, set pixel by pixel so it never smears: a clean cheek, eyes with a heavy upper lash, dark at the top and bright
  * at the bottom, a brow, the shade of a nose, a small mouth. It moves with the head and is never turned or scaled.
@@ -42,19 +67,20 @@ export function face(c: Ctx, f: Face) {
   const L = c.look, lit = L && L.rank >= 1 ? L : null;
   if (lit) f = { ...f, glow: lit.cols[1], ...(lit.rank >= 2 ? { iris: lit.cols[1], light: lit.cols[0] } : {}) };
   const { g, p, hp } = c, lash = f.lash ?? "#1a1226", o = hp(2.5, 0.9), X = Math.round(o[0]), Y = Math.round(o[1]), fierce = p.eye === 1;
-  const key = { L: { em: lash }, w: { em: f.white ?? "#fdf8f2" }, i: { em: f.iris }, d: { em: mix(f.iris, "#120a24", 0.62) }, l: { em: f.light }, s: { em: "#ffffff" }, b: { em: f.brow ?? lash }, n: { tone: -0.24 }, N: { tone: -0.44 }, h: { em: "#ff5a6a40" }, m: { em: "#6a2438" }, o: { em: "#7a1a2c" }, t: { em: "#ffffff" }, r: { em: "#d8566a" } };
+  const key = { L: { em: lash }, w: { em: f.white ?? "#fdf8f2" }, i: { em: f.iris }, d: { em: mix(f.iris, "#120a24", 0.62) }, l: { em: f.light }, s: { em: "#ffffff" }, b: { em: f.brow ?? lash }, n: { tone: -0.24 }, N: { tone: -0.44 }, h: { em: "#ff5a6a40" }, m: { em: "#6a2438" }, o: { em: "#7a1a2c" }, t: { em: "#ffffff" }, r: { em: "#d8566a" }, ...f.key };
   const put = (dx: number, dy: number, rows: string[]) => g.stamp(X + dx, Y + dy, rows, key);
-  const art = p.eye === 2 ? EYE.pinch : p.blink > 0.5 ? EYE.shut : p.eye === 3 ? EYE.glad : fierce ? EYE.fierce : f.half ? EYE.half : EYE.open;
-  put(-7, 3, ["hh"]); put(2, 3, ["hh"]); put(-6, -2, art[0]); put(1, -2, art[1]);
+  const mood: Mood = p.eye === 2 ? "pinch" : p.blink > 0.5 ? "shut" : p.eye === 3 ? "glad" : fierce ? "fierce" : f.half ? "half" : "open", art = f.eyes?.[mood] ?? EYE[mood], [nx, ny, fx, fy] = f.at ?? [-6, -2, 1, -2];
+  put(-7, 3, ["hh"]); put(2, 3, ["hh"]); put(nx, ny, art[0]); put(fx, fy, art[1]);
   if (art === EYE.open) { put(-4, -1, ["s"]); put(1, -1, ["s"]); }
   if (fierce) { put(-6, -5, ["bb...", "..bbb"]); put(1, -4, [".bb", "b.."]); } else { const up = p.eye === 3 ? 1 : 0; put(-5, -4 - up, ["bbbb"]); put(1, -4 - up, ["bbb"]); }
-  if (!f.masked) put(0, 2, ["nN"]);
+  if (!f.masked) put(...(f.noseAt ?? [0, 2]) as [number, number], f.nose ?? ["nN"]);
   if (f.masked) { /* cloth over nose and mouth */ }
+  else if (f.mouth) put(...(f.mouthAt ?? [-2, 4]) as [number, number], f.mouth[p.mo > 0.4 ? 1 : 0]);
   else if (p.mo > 0.4) put(-2, 4, f.fang ? ["mttm", "mrrm", ".mm."] : ["mmmm", "mrrm", ".mm."]);
   else if (f.half || p.eye === 3) put(-2, 4, ["...m", "mmm."]); else put(-1, 5, ["mm"]);
   if (f.fang && p.mo <= 0.4 && !f.masked) put(0, 6, ["t"]);
   if (f.mark) put(-6, 4, ["x"].map(() => "b")), g.px(X - 6, Y + 4, { em: f.mark });
-  if (f.glow && art !== EYE.shut) for (const ex of [-3.5, 1.5]) glow(c, X + ex, Y, 2, f.glow, (fierce ? 0.42 : 0.2) + (lit ? lit.rank * 0.12 : 0), 7);
+  if (f.glow && mood !== "shut") for (const ex of [-3.5, 1.5]) glow(c, X + ex, Y, 2, f.glow, (fierce ? 0.42 : 0.2) + (lit ? lit.rank * 0.12 : 0), 7);
   if (lit && lit.rank >= 3) for (let k = 0; k < 7; k++) g.px(X - 7 - k, Y - k * 0.35 + Math.sin(p.t + k) * 0.5, { em: alpha(k < 2 ? lit.cols[0] : lit.cols[1], 0.9 - k * 0.12) }); // light trails off the corner of the near eye
 }
 /** The hair on the skull: a full mass behind, a cap that stops above the eyes. Call before the fringe. */

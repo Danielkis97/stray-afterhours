@@ -3,9 +3,9 @@ import { pen } from "./gfx/surface";
 import { wordmark } from "./ui/wordmark";
 import { Renderer } from "./gfx/renderer";
 import { paintMinimap } from "./gfx/city";
-import { icon, iconCanvas, elementIcon, pixelSign, slotIcon, type Sign } from "./gfx/icons";
-import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
-import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
+import { icon, iconCanvas, plainIcon, elementIcon, pixelSign, slotIcon, type Sign } from "./gfx/icons";
+import { epicCard, cardBack, cardScene, cardSubject, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
+import { speciesAtlas, headshot, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
 import { credRank, lookFor, lookOf } from "./gfx/look";
 import { sweepsAhead } from "./gfx/fxbook";
 import { foeFace, foeSprite } from "./gfx/enemies";
@@ -224,11 +224,20 @@ const lockedFor = (cls: ClassId) => lockedSkills(cls, classRecord(profile, cls a
 const goalText = (g: { text: string; need: number; have: (r: ReturnType<typeof classRecord>) => number }, r: ReturnType<typeof classRecord>, cls: ClassId) => `${g.text} as ${CLASSES[cls].title} (${Math.min(g.have(r), g.need)}/${g.need})`;
 
 // ---------------------------------------------------------------- lobby
+/** Fills every small frame with a face at whole pixels: as many of them as fit, never stretched. */
+function fitFaces(root: ParentNode = document) {
+  for (const i of root.querySelectorAll<HTMLImageElement>("img[data-face]")) {
+    const w = i.parentElement!.clientWidth; if (!w) continue; const k = Math.max(1, Math.round(w / 36)), n = Math.ceil(w / k), key = `${i.dataset.face}:${n}:${k}`; if (i.dataset.fit === key) continue;
+    i.dataset.fit = key; i.src = headshot(i.dataset.face as SpeciesId, n).toDataURL(); i.style.width = i.style.height = `${n * k}px`;
+  }
+}
+addEventListener("resize", () => fitFaces());
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const locked = !isUnlocked(profile, s);
-    return `<button data-sp="${s}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="px" src="${portrait(s)}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}</button>`;
+    return `<button data-sp="${s}" style="--c:${ULTIMATES[s].color}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="px" data-face="${s}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}</button>`;
   }).join("");
+  fitFaces($("picks"));
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; renderPicks(); renderClass(); }));
 }
 function renderClass() {
@@ -433,7 +442,7 @@ function attachRun(r: Run, orders: Orders | null) {
   minimapBase = paintMinimap(run.map);
   $("lobby").classList.add("hidden");
   $("hud").classList.remove("hidden");
-  $<HTMLImageElement>("hud-portrait").src = portrait(classId);
+  $<HTMLImageElement>("hud-portrait").src = headshot(classId as SpeciesId, 21).toDataURL();
   closeOverlay();
   $("btn-dash").querySelector("span")!.textContent = dashFor(classId).name.toUpperCase();
   renderSkills();
@@ -729,7 +738,7 @@ function leaveRun() {
 }
 function enterHub(arrive = false) {
   const ch = activeCharacter(profile);
-  if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); return; }
+  if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); fitFaces($("picks")); return; }
   if (!hub) { hub = new Hub(ch.appearance); const told = new Map<string, number>(); hub.news = (id) => { const at = profile.history?.[0]?.at ?? 0; if (told.get(id) === at) return null; told.set(id, at); return heard(profile, id, { depths: depthsOpen(), tower: towerOpen(), need: DEPTHS_AT }); }; }
   hub.look = ch.appearance;
   syncHub(); newDecks();
@@ -753,7 +762,7 @@ function enterPrep() {
   if (loadSuspend()) { offerResume(); return; } // an open night comes first
   scene = "prep"; hub.skate.stow(true);
   $("hubhud").classList.add("hidden");
-  $("lobby").classList.remove("hidden");
+  $("lobby").classList.remove("hidden"); fitFaces($("picks"));
   renderPicks();
   renderClass();
   renderPlace();
@@ -1141,11 +1150,11 @@ function openOrders(dealt?: "dealt") {
   overlay(`<div class="orders"><div class="ord-say"><div class="eyebrow">NIGHT ORDERS · ${o.week}</div><h2>One city. Same for everyone.</h2>
     <p class="lede">This week every Waker runs the same city with the same two arcana from the first second. No gear, 1x heat. Pick your Waker and beat your best before Monday.</p>
     <div class="ord-week" role="img" aria-label="${d} days and ${h} hours left">${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((n, i) => `<span class="${i < day ? "gone" : i === day ? "now" : ""}"><img src="${medalUrl(i + 1, i < day ? "gone" : i === day ? "gold" : "home")}" alt=""/>${n}</span>`).join("")}<b>${d ? `${d} day${d === 1 ? "" : "s"} ` : ""}${h} h left</b></div>
-    <div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" src="${portrait(q)}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>
+    <div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>
     <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString("en") : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>WAKER</small><b>${esc(who.title)}</b></div></div>
     <div class="modal-actions"><button class="btn primary" id="orders-go" ${open ? "" : "disabled"}>Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>
     <div class="ord-cards${dealt === "dealt" ? " dealt" : ""}">${o.arcana.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join("")}</div></div>`, "help");
-  tiltCards();
+  tiltCards(); fitFaces();
   document.querySelectorAll<HTMLButtonElement>("[data-who]").forEach((b) => (b.onclick = () => {
     const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`LOCKED · ${UNLOCKS[q]?.goal.toUpperCase() ?? "NOT AWAKE YET"}`); sound.play("thunk"); return; }
     if (q !== classId) { classId = q; syncHub(); renderPicks(); renderClass(); } sound.play("click"); openOrders("dealt"); document.querySelector<HTMLElement>(`[data-who="${q}"]`)?.focus();
@@ -1502,18 +1511,15 @@ function wake() {
 function welcome() { if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
 // the level in the corner crystal, rules on the text plate. It deals in face down and flips; legendaries burn.
-type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; tag: string; gem: string; body: string; delay: number };
+type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; title: string; tag: string; gem: string; body: string; delay: number };
 // The painted pieces of a card, one by one. Each is kept once painted; painting all of them in the frame a level-up
 // opens cost up to 85 ms, so warmCards goes through them beforehand in small bites.
-const heroAction = (o: EpicCard) => {
-  const f = foeSprite(o.foe ?? "rat"), wake = o.rarity === "legendary" ? lookFor(o.hero!, 3, o.scene === "gold" ? "cash" : o.scene) : undefined;
-  return cardAction(speciesAtlas(o.hero as SpeciesId, wake).frames.attack[SP_KEY.attack ?? 3], f.face ?? f.frames[0], f.faceFlash ?? f.flash, iconCanvas(o.ic), `${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, o.accent, o.scene);
-};
+const subjectOf = (o: EpicCard) => cardSubject(plainIcon(o.ic), `i${o.ic}`, o.accent, o.scene, o.rarity);
 const cardPieces = (o: EpicCard): [string, () => void][] => [
   [`f:${o.accent}:${o.rarity}`, () => { epicCard(o.accent, o.rarity); }],
   [`s:${o.scene}:${o.rarity}`, () => { cardScene(o.scene, o.rarity); }],
   [`a:${o.scene}`, () => { cardAnim(o.scene); }],
-  o.hero ? [`h:${o.hero}:${o.ic}:${o.foe}:${o.accent}:${o.scene}`, () => { heroAction(o); }] : [`i:${o.ic}:${o.accent}`, () => { cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent); }],
+  [`i:${o.ic}:${o.accent}:${o.scene}:${o.rarity}`, () => { subjectOf(o); }],
 ];
 const warmed = new Set<string>();
 let warmQueue: [string, () => void][] = [], warmTimer = 0;
@@ -1537,14 +1543,10 @@ function warmCards() {
 }
 function epicCardHtml(o: EpicCard) {
   const sparks = o.rarity === "legendary" || o.rarity === "epic" ? Array.from({ length: o.rarity === "legendary" ? 10 : 5 }, (_, k) => `<i class="ec-spark" style="--x:${(k * 37) % 100}%;--d:${(k * 0.37) % 2.2}s"></i>`).join("") : "";
-  // The art window is a little stage in layers that slide against each other as the card tilts: sky, scenery, the
-  // actors (your Stray, the skill in flight, an enemy taking the hit) or the subject alone, the burst in front.
-  const L = cardScene(o.scene, o.rarity), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
-  let art = layer(L.sky, -1) + layer(L.mid, 0.6) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>`;
-  if (o.hero) {
-    const act = heroAction(o);
-    art += layer(act.actors, 2) + layer(act.fx, 3);
-  } else art += layer(cardSubject(iconCanvas(o.ic), `i${o.ic}`, o.accent), 2, "ec-sub");
+  // The art window is a little stage in layers that slide against each other as the card tilts: the place, the rays, what
+  // drifts through the air, and in front of it one thing alone, with a light that runs over it.
+  const L = cardScene(o.scene, o.rarity), it = subjectOf(o), layer = (src: string, dp: number, cls = "ec-l") => `<img class="${cls}" style="--dp:${dp}" src="${src}" alt=""/>`;
+  const art = layer(L.sky, -1) + layer(it.back, 0) + `<i class="ec-l ec-anim" style="--dp:1;background-image:url(${cardAnim(o.scene)})"></i>` + `<i class="ec-l ec-item" style="--dp:2"><img src="${it.item}" alt=""/><i class="ec-gloss" style="--mask:url(${it.mask})"></i></i>`;
   const foil = o.rarity === "legendary" || o.rarity === "epic" ? `<i class="ec-foil" style="--foil:url(${foilTile()});--mask:url(${foilMask(o.accent, o.rarity)})"></i>` : "";
   // Motes drifting up through the art window, square pixels in the card's colour.
   const motes = Array.from({ length: 6 }, (_, k) => `<i class="ec-mote" style="--x:${8 + ((k * 29) % 84)}%;--d:${(k * 0.53) % 2.6}s"></i>`).join("");
@@ -1583,19 +1585,19 @@ function fusionOf(r: Run, id: SkillId) {
 function choiceCard(r: Run, c: Choice, i: number): EpicCard {
   const pips = (lv: number, max = 5, evo = false) => `<div class="pips">${Array.from({ length: max }, (_, k) => `<i class="${k < lv - 1 ? "on" : k === lv - 1 ? "new" : ""}"></i>`).join("")}${evo ? `<i class="evo new"></i>` : ""}</div>`;
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
-  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; hero?: ClassId; foe?: "rat" | "bruiser"; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }): EpicCard =>
-    ({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", hero: o.hero, foe: o.foe, title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
+  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }): EpicCard =>
+    ({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
       body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : o.text.length < 46 ? "short" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   if (c.type === "skill") {
     const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
     const fuse = c.fuse ? null : fusionOf(r, c.id);
     const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${r.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
-    if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", hero: r.classId, foe: "bruiser", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
-    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", hero: r.classId, foe: "bruiser", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2${fuse?.level ? `</span><span class="evo-note fuse">Keep the slot: it can fuse with ${esc(fuse.mate)} instead` : ""}`, pipsHtml: pips(5, 5, true), gem: "★" });
+    if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
+    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2${fuse?.level ? `</span><span class="evo-note fuse">Keep the slot: it can fuse with ${esc(fuse.mate)} instead` : ""}`, pipsHtml: pips(5, 5, true), gem: "★" });
     const note = c.level === 5 ? `Max level · next: evolve into ${d.evo.name}${r.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`, mate = fuse ? `</span><span class="evo-note fuse${fuse.level ? " have" : ""}"><img src="${icon(fuse.icon)}" alt=""/>Fuses with ${esc(fuse.mate)} (${fuse.level ? `you have it, level ${Math.min(5, fuse.level)}` : "in tonight's hand"})` : "";
     // The character's own finds say so: nobody else can roll them.
     const own = !!d.only?.includes(r.classId), mine = `${CLASSES[r.classId].title.toUpperCase()} ONLY`;
-    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: own || d.signature ? r.classId : undefined, title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note: note + mate, pipsHtml: pips(c.level), gem: String(c.level) });
+    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note: note + mate, pipsHtml: pips(c.level), gem: String(c.level) });
   }
   if (c.type === "passive") {
     const d = PASSIVES[c.id];
@@ -1644,6 +1646,31 @@ function pick(i: number) {
 function breathe(cv: HTMLCanvasElement, f: HTMLCanvasElement[]) {
   const c = cv.getContext("2d")!; let at = -1;
   const step = (t: number) => { if (!cv.isConnected) return; requestAnimationFrame(step); const n = Math.floor(t / 140) % f.length; if (n === at) return; at = n; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(f[n], 0, 78 - SP_FOOT); };
+  requestAnimationFrame(step);
+}
+/**
+ * The end of a night: whoever was out there stands in the picture beside the numbers. Home with the goods: they cheer at
+ * dawn. Caught: they go down and lie in the rain. Walked away: they stand there wet. Whole pixels, as large as the room
+ * beside the column allows; in a narrow window there is none, and the page is as it was.
+ */
+function endFigure(r: Run, how: "won" | "fell" | "left") {
+  const cv = document.querySelector<HTMLCanvasElement>(".end-hero"); if (!cv) return;
+  const f = speciesAtlas(r.classId as SpeciesId, lookOf(r, credRank(credLevel(credOf(classRecord(profile, r.classId as SpeciesId)))))).frames, c = cv.getContext("2d")!, G = SP_FOOT + 1;
+  const poses = how === "fell" ? f.die.slice(0, 7) : how === "won" ? [...f.victory, ...f.victory, ...f.idle, ...f.idle] : f.idle, from = performance.now() + (how === "fell" ? 500 : 0); let at = "";
+  const step = (t: number) => {
+    if (!cv.isConnected) return;
+    requestAnimationFrame(step);
+    const n = Math.max(0, Math.floor((t - from) / 120)), i = how === "fell" ? Math.min(n, poses.length - 1) : n % poses.length, ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
+    const side = (innerWidth - 580 * ui) / 2, k = Math.min(Math.floor((side - 8) / 72), Math.floor((innerHeight * 0.46) / 72)), key = `${i} ${k} ${innerWidth} ${innerHeight}`;
+    if (key === at) return;
+    at = key; cv.hidden = k < 2; if (cv.hidden) return;
+    Object.assign(cv.style, { width: `${SP_W * k}px`, height: `${cv.height * k}px`, left: `${Math.round(side / 2 - (SP_W * k) / 2)}px`, top: `${Math.round(innerHeight * 0.9 - G * k)}px` });
+    c.clearRect(0, 0, cv.width, cv.height);
+    // The ground takes them: a stepped shadow under the feet, and on the wet stones their own picture upside down.
+    if (how !== "won") { c.save(); c.globalAlpha = 0.2; c.translate(0, 2 * G); c.scale(1, -1); c.drawImage(poses[i], 0, 0); c.restore(); }
+    c.fillStyle = "#04030a"; for (const [w, h, o] of [[52, 5, 0.3], [42, 3, 0.4]]) { c.globalAlpha = o; c.fillRect((SP_W - w) >> 1, G - 1 - (h >> 1), w, h); c.fillRect(((SP_W - w) >> 1) + 3, G - 2 - (h >> 1), w - 6, h + 2); }
+    c.globalAlpha = 1; c.drawImage(poses[i], 0, 0);
+  };
   requestAnimationFrame(step);
 }
 function openPause() {
@@ -1879,7 +1906,7 @@ function openEnd() {
   // The end screen sits over a mood picture: dawn over the rooftops when the loot got out, a wet empty alley when not.
   $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
   $("overlay").classList.add("scene");
-  overlay(`<div class="end-screen" style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
+  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE"}</small><b>${r.tower ? r.tower.floor + 1 : r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
@@ -1890,6 +1917,7 @@ function openEnd() {
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
     <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+  endFigure(r, secured ? "won" : died ? "fell" : "left");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -1956,7 +1984,7 @@ function openCodex(focus: ClassId = classId) {
     const rec = classRecord(profile, cls as SpeciesId), own = ownSkills(cls).filter((s) => !SKILLS[s.id].signature);
     const isOpen = (s: (typeof own)[number]) => skillsOpen(cls) || goalDone(s.goal, rec);
     const next = own.find((s) => !isOpen(s));
-    return `<div class="codex-row${cls === focus ? " focus" : ""}${isUnlocked(profile, cls) ? "" : " asleep"}" data-cls="${cls}"><div class="codex-who"><img src="${portrait(cls)}" alt=""/><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
+    return `<div class="codex-row${cls === focus ? " focus" : ""}${isUnlocked(profile, cls) ? "" : " asleep"}" data-cls="${cls}"><div class="codex-who"><i class="face" style="--c:${ULTIMATES[cls].color}"><img data-face="${cls}" alt=""/></i><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
       <div class="ars-icons">${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
       <div class="codex-next">${next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
   }).join("");
@@ -1975,11 +2003,12 @@ function openCodex(focus: ClassId = classId) {
 }
 /** The skill one looks at lies there as the card the night would deal, with everything it turns into underneath. */
 function wireCodex(focus: ClassId) {
+  fitFaces(document.querySelector(".codex")!);
   const box = document.querySelector<HTMLElement>(".codex-card")!, tip = $("codex-tip"); let timer = 0, now = "";
   const lay = (cls: ClassId, id: SkillId, lock: string) => {
     const key = `${cls}:${id}`; if (key === now || !box.isConnected || box.offsetParent === null) return; now = key;
     const d = SKILLS[id], el = d.element;
-    box.innerHTML = epicCardHtml({ attr: `tabindex="-1"`, accent: el ? ELEMENT_COLOR[el] : "#f2e6c8", rarity: lock ? "common" : d.signature ? "legendary" : "epic", ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: lock ? undefined : cls, foe: "bruiser", title: d.name, tag: lock ? "LOCKED" : d.signature ? "SIGNATURE" : CLASSES[cls].title.toUpperCase(), gem: lock ? "?" : "1", delay: 0,
+    box.innerHTML = epicCardHtml({ attr: `tabindex="-1"`, accent: el ? ELEMENT_COLOR[el] : "#f2e6c8", rarity: lock ? "common" : d.signature ? "legendary" : "epic", ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", title: d.name, tag: lock ? "LOCKED" : d.signature ? "SIGNATURE" : CLASSES[cls].title.toUpperCase(), gem: lock ? "?" : "1", delay: 0,
       body: `<p class="${d.describe(1).length > 170 ? "long" : d.describe(1).length > 120 ? "mid" : d.describe(1).length < 46 ? "short" : ""}">${esc(d.describe(1))}</p>` }); tiltCards();
   };
   const read = (b: HTMLElement) => {

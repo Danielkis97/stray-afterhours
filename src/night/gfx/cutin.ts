@@ -7,9 +7,9 @@ import { pen, pixelsOf, surface } from "./surface";
 // is painted in the pixels of the world (two of the screen); nothing is stretched, tilted or blurred by the browser.
 
 /** Two colours of a figure that belong together, so that a slope between them may be drawn finer. */
-const near = (a: number, b: number) => a === b || (!!(a >>> 24) === !!(b >>> 24) && Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 44);
+export const near = (a: number, b: number) => a === b || (!!(a >>> 24) === !!(b >>> 24) && Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 44);
 /** Twice the size with the steps of every slope drawn finer; no colour is added. */
-function twice(src: Uint32Array, w: number, h: number): Uint32Array {
+export function twice(src: Uint32Array, w: number, h: number): Uint32Array {
   const out = new Uint32Array(w * h * 4), at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const e = at(x, y), b = at(x, y - 1), d = at(x - 1, y), f = at(x + 1, y), v = at(x, y + 1), o = (y * w * 2 + x) * 2;
@@ -19,10 +19,11 @@ function twice(src: Uint32Array, w: number, h: number): Uint32Array {
   }
   return out;
 }
-/** Head and chest of a figure, four times as fine: what the band shows. */
-export function bust(img: HTMLCanvasElement, high = 42): HTMLCanvasElement {
+/** Head and chest of a figure, four times as fine: what the band shows; axis: where the middle of the body is in it (a scarf or a wing may reach far to one side). */
+function bust(img: HTMLCanvasElement): { cv: HTMLCanvasElement; axis: number } {
   const W = img.width, H = img.height, src = new Uint32Array(img.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data.buffer);
-  let y0 = H, x0 = W, x1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src[y * W + x] >>> 24 > 128) { y0 = Math.min(y0, y); break; }
+  let y0 = H, y1 = 0, x0 = W, x1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src[y * W + x] >>> 24 > 128) { y0 = Math.min(y0, y); y1 = y; break; }
+  const high = Math.min(42, Math.round((y1 - y0) * 0.74)); // the short ones down to the belt as well, not to the knees
   for (let y = y0; y < Math.min(H, y0 + high); y++) for (let x = 0; x < W; x++) if (src[y * W + x] >>> 24 > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   const w = x1 - x0 + 3, h = high + 1; let px = new Uint32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x0 - 1 + x, Y = y0 - 1 + y, v = X >= 0 && X < W && Y >= 0 && Y < H ? src[Y * W + X] : 0; px[y * w + x] = v >>> 24 > 128 ? (v | 0xff000000) >>> 0 : 0; }
@@ -30,7 +31,7 @@ export function bust(img: HTMLCanvasElement, high = 42): HTMLCanvasElement {
   const seen = new Uint16Array(w * h), size = [0]; for (let i = 0; i < px.length; i++) if (px[i] && !seen[i]) { const id = size.length, todo = [i]; size.push(0); seen[i] = id; for (let q; (q = todo.pop()) !== undefined;) { size[id]++; for (const k of [q - 1, q + 1, q - w, q + w]) if (px[k] && !seen[k]) { seen[k] = id; todo.push(k); } } }
   const main = size.indexOf(Math.max(...size)); for (let i = 0; i < px.length; i++) if (seen[i] !== main) px[i] = 0;
   px = twice(twice(px, w, h), w * 2, h * 2) as Uint32Array<ArrayBuffer>;
-  const cv = Object.assign(document.createElement("canvas"), { width: w * 4, height: h * 4 }); cv.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer), w * 4, h * 4), 0, 0); return cv;
+  const cv = Object.assign(document.createElement("canvas"), { width: w * 4, height: h * 4 }); cv.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer), w * 4, h * 4), 0, 0); return { cv, axis: (W / 2 - x0 + 1) * 4 };
 }
 
 // ---------------------------------------------------------------- the band
@@ -48,7 +49,7 @@ function cloth(P: number[], W: number, h: number, hot: number): HTMLCanvasElemen
   c.putImageData(im, 0, 0); return cv;
 }
 /** The figure with a pale edge like a sticker and a dark one round that, the same figure in full light, and its bare shape. */
-function sticker(b: HTMLCanvasElement, pale: number, tone: number) {
+function sticker({ cv: b, axis }: ReturnType<typeof bust>, pale: number, tone: number) {
   const p = 6, w = b.width + p * 2, h = b.height + p, src = new Uint32Array(w * h), from = pixelsOf(b); for (let y = 0; y < b.height; y++) src.set(from.subarray(y * b.width, (y + 1) * b.width), (y + p) * w + p);
   const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && (y >= h ? src[(h - 1) * w + x] : src[y * w + x]) > 0, ring: [number, number, number][] = [];
   for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = x * x + y * y; if (d && d <= 27) ring.push([x, y, d <= 10 ? 1 : 2]); } ring.sort((q, r) => q[2] - r[2]);
@@ -58,7 +59,7 @@ function sticker(b: HTMLCanvasElement, pale: number, tone: number) {
     for (const [dx, dy, k] of ring) if (at(x + dx, y + dy)) { full[i] = k === 1 ? pale : ink; break; }
   }
   const cv = (d: Uint32Array) => { const q = surface(w, h), c = pen(q), im = c.createImageData(w, h); new Uint32Array(im.data.buffer).set(d); c.putImageData(im, 0, 0); return q; };
-  return { full: cv(full), lit: cv(lit), bare: cv(bare), w, h };
+  return { full: cv(full), lit: cv(lit), bare: cv(bare), w, h, ax: axis + p };
 }
 const stickers = new Map<string, ReturnType<typeof sticker>>();
 /** Paints what a banner will need while there is still time for it. */
@@ -81,13 +82,13 @@ export function cutIn(cv: HTMLCanvasElement, sw: number, sh: number, ms: number,
   const lines = Array.from({ length: 34 }, (_, i) => { const d = i % 3, q = hash2(i, 3, 71); return { y: Math.round(hash2(i, 5, 73) * (h - 8)) + 4, l: 26 + d * 44 + q * 60, w: d === 2 && q > 0.45 ? 2 : 1, v: 0.45 + d * 0.42 + q * 0.3, x: hash2(i, 7, 79) * 2, c: d === 2 ? r[1] : d ? r[2] : INK }; });
   // Every step of the slope is one strip; the whole band is drawn strip by strip and stays on whole pixels.
   const strips: [number, number, number][] = []; for (let x = 0, a = 0; x <= W; x++) if (x === W || slip(x) !== slip(a)) { strips.push([a, x - a, slip(a)]); a = x; }
-  const body = figure && surface(figure.w, figure.h);
+  const body = figure && surface(figure.w, figure.h), front = figure ? Math.min(figure.w - figure.ax, 128) : 60;
   const show = (img: HTMLCanvasElement, x: number, open: number) => { // the figure on the band, cut off where the band ends
     const b = pen(body!), w = figure!.w, hgt = figure!.h, foot = mid + open + slip(x); b.globalCompositeOperation = "copy"; b.drawImage(img, 0, 0); b.globalCompositeOperation = "source-over";
     for (let q = 0; q < w; q += 3) { const cut = slip(x) - slip(x + q); if (cut > 0) b.clearRect(q, hgt - cut, 3, cut); } c.drawImage(body!, x, foot - hgt); return foot - hgt;
   };
   return {
-    x: (fx + (figure ? figure.w * 0.5 : 60) + (tall ? 4 : 18)) * s, y: (mid + slip(fx + (figure ? figure.w * 0.5 : 60))) * s, high: h * s, wide: (W * 0.94 - fx - (figure ? figure.w * 0.5 : 60)) * s,
+    x: (fx + front + (tall ? 4 : 18)) * s, y: (mid + slip(fx + front)) * s, high: h * s, wide: (W * 0.94 - fx - front) * s,
     draw(t) {
       c.imageSmoothingEnabled = false; c.globalAlpha = 1; c.clearRect(0, 0, W, H); if (t >= ms) return;
       const back = part(t, ms - 300, ms - 40), gone = back * back, k = t < 60 ? 0.03 : Math.min(out(part(t, 60, 230)), 1 - gone), open = Math.max(1, Math.round((h / 2) * k));
@@ -104,7 +105,7 @@ export function cutIn(cv: HTMLCanvasElement, sw: number, sh: number, ms: number,
       if (t > 90 && t < 560) { const i = Math.min(burst.length - 1, Math.floor((t - 90) / 58)), img = burst[i]; c.drawImage(img, fx - (img.width >> 1), mid + slip(fx) - (img.height >> 1) - (figure ? 22 : 0)); }
       if (!figure) return;
       // In from the left past its place and back a little, then a slow drift; at the end it is torn away to the right.
-      const e = part(t, 90, 260), come = e < 1 ? out(e) * 1.07 : 1.07 - 0.07 * out(part(t, 260, 380)), x = Math.round(-figure.w + (fx - figure.w / 2 + figure.w) * come + t * 0.007 + gone * W), quick = e < 1 || back > 0;
+      const e = part(t, 90, 260), come = e < 1 ? out(e) * 1.07 : 1.07 - 0.07 * out(part(t, 260, 380)), x = Math.round(-figure.w + (fx - figure.ax + figure.w) * come + t * 0.007 + gone * W), quick = e < 1 || back > 0;
       for (const [d, a] of quick ? [[54, 0.35], [30, 0.6], [14, 0.85]] : [[16, 0.5], [8, 0.8]]) { c.globalAlpha = a; show(figure.bare, x - d, open); } c.globalAlpha = 1;
       const y0 = show(figure.full, x, open), sweep = part(t, 420, 760);
       if (sweep > 0 && sweep < 1) for (let y = 0; y < figure.h; y += 3) for (const [dx, n] of [[0, 7], [10, 3]]) { const q = Math.round(sweep * (figure.w + 110)) - 50 - Math.round(y * 0.4) + 34 + dx, a = Math.max(0, q), b = Math.min(figure.w, q + n), lim = figure.h - (slip(x) - slip(x + a)) - 13 * SLOPE; if (b > a && y + 3 < lim) c.drawImage(figure.lit, a, y, b - a, 3, x + a, y0 + y, b - a, 3); }

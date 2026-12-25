@@ -198,7 +198,11 @@ test("the weekly orders let one pick the Waker, the codex deals the card of a sk
   await until(page, "r && r.phase === 'play'"); await page.keyboard.press("Escape"); await expect(page.locator("#resume")).toBeInViewport({ ratio: 1 }); await expect(page.locator("#quit")).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".pz-stand b")).toHaveText(await page.evaluate(async () => (await import("/src/night/data/content.ts" as any)).CLASSES.dog.title));
   const drawn = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>(".pz-stand canvas")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 90) n++; return n; }); expect(drawn).toBeGreaterThan(250);
-  await page.click("#resume"); await until(page, "r.phase === 'play'"); expect(errs).toEqual([]);
+  // The end of the night: whoever was out there stands beside the numbers, in whole pixels, clear of the column; in a narrow window the page has the room to itself.
+  await page.click("#quit"); await page.waitForTimeout(150); await page.click("#quit"); const him = page.locator(".end-hero"); await expect(page.locator(".end-screen")).toBeVisible(); await expect(him).toBeVisible();
+  const spot = await him.evaluate((c: HTMLCanvasElement) => { const r = c.getBoundingClientRect(), t = document.querySelector(".end-screen .report")!.getBoundingClientRect(), d = c.getContext("2d")!.getImageData(0, 0, c.width, 80).data; let n = 0, right = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 200) { n++; right = Math.max(right, ((k - 3) / 4) % c.width); } return { whole: Number.isInteger(r.width / c.width), clear: r.left + (right + 1) * (r.width / c.width) <= t.left, n }; });
+  expect(spot.whole).toBe(true); expect(spot.clear).toBe(true); expect(spot.n).toBeGreaterThan(250);
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(him).toBeHidden(); expect(errs).toEqual([]);
 });
 
 test("every goal on the trophy wall has a picture of its own", async ({ page }) => {

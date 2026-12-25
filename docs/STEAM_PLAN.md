@@ -106,7 +106,7 @@ played without talents. Talents are part of a run's record, so replays and saved
 
 ## Strays and Awakening (22.12.)
 
-- The twelve are anime fighters now (`gfx/anime.ts`, `gfx/strays_a|b|c.ts`): ears, horns and tails stay as accents, the
+- The twelve are anime fighters now (`gfx/anime.ts`, `gfx/fig_*.ts`): ears, horns and tails stay as accents, the
   kits are unchanged. The old `hero_*.ts` files remain the base for weapons, stances and attacks.
 - `gfx/look.ts` reads the build and gives a rank from 0 to 3 and an element colour: lit eyes and weapon, burning hair and
   coat, then the awakened form (tails, wings, crown, spirit) with a ring of its element. Street Cred 5 and 10 start higher.

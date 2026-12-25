@@ -163,6 +163,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .end-screen .modal-actions { position: sticky; bottom: -16px; z-index: 2; margin: 6px -16px 0; padding: 22px 16px 16px; }
 /* The dark behind the buttons fades out on every side: a hard edge in the middle of the picture looked like a torn box. */
 .end-screen .modal-actions::before { content: ""; position: absolute; inset: 0 -40px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, #05060c00, #05060cf2 32%, #05060cf2 72%, #05060c66); -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); }
+/* Whoever was out there, in the picture beside the numbers (main.ts, endFigure). */
+#overlay > .end-hero { position: fixed; zoom: 1; pointer-events: none; image-rendering: pixelated; } .end-hero[hidden] { display: none; } .overlay.scene .end-screen { position: relative; }
 .end-screen .fine { color: #c6c2d6; text-shadow: 0 0 4px #05060c, 0 0 4px #05060c, 0 1px 2px #05060c; }
 .btn { padding: 10px 18px; font-family: var(--display); font-size: 19px; letter-spacing: .05em; background: #1c2036; border: 2px solid var(--line-2); box-shadow: 0 3px 0 #000; }
 .btn:hover { border-color: var(--gold); }
@@ -234,9 +236,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 16px 0 18px; }
 .picks button { padding: 0; border: 2px solid #454861; background: linear-gradient(145deg, #292b43, #090a12 72%); aspect-ratio: 1; overflow: hidden; position: relative; box-shadow: inset 0 0 0 2px #080910, 0 3px 0 #000b; transition: border-color .12s, transform .12s, box-shadow .12s; }
 .picks button:hover, .picks button:focus-visible { z-index: 1; outline: none; border-color: #e8c66f; transform: translateY(-3px) scale(1.04); box-shadow: inset 0 0 0 2px #080910, 0 5px 0 #000b, 0 0 18px #f0c06055; }
-.picks button img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+.picks button[data-sp], .ord-who button[data-who], .codex-who .face { background: linear-gradient(155deg, color-mix(in srgb, var(--c) 52%, #14162a) 0 26%, color-mix(in srgb, var(--c) 34%, #111324) 26% 56%, color-mix(in srgb, var(--c) 18%, #0c0d18) 56%); }
+.picks button > img[data-face], .ord-who button > img[data-face] { max-width: none; display: block; image-rendering: pixelated; background: none; }
 .picks button[aria-pressed="true"] { border-color: #ffe08a; box-shadow: inset 0 0 0 2px #080910, 0 0 0 2px #f0c06088, 0 0 22px #f0c06066; }
-.picks button[aria-pressed="true"]::after { content: "SELECTED"; position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 3px 1px; background: linear-gradient(90deg, #8f641e, #ffe08a, #8f641e); color: #1c1306; font: 8px/1 var(--mono); letter-spacing: .08em; text-align: center; box-shadow: 0 1px 4px #000c; }
+.picks button[aria-pressed="true"]::after { content: "SELECTED"; position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 1px; background: linear-gradient(90deg, #8f641e, #ffe08a, #8f641e); color: #1c1306; font: 8px/1 var(--mono); letter-spacing: .08em; text-align: center; box-shadow: 0 1px 4px #000c; }
 .picks button .owned { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; background: #000c; color: var(--gold); }
 .class-info { display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
 .class-info .perk { color: var(--hp); }
@@ -709,14 +712,17 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .ec-back { transform: rotateY(180deg); }
 .ec-back img, .ec-frame { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 .ec-frame { z-index: 2; filter: drop-shadow(0 calc(3px * var(--s)) 0 #05060c) drop-shadow(0 0 12px #000a); }
-/* Art window (gfx/cards cardScene/cardSubject): a painted pixel scene, the subject at 2x on it, bobbing on the spot
-   with its shadow staying on the ground, and square motes drifting up. */
+/* Art window (gfx/cards, gfx/carditem): the place, rays of light, one thing alone in the middle, square motes drifting up. */
 .ec-art { position: absolute; z-index: 1; left: calc(18px * var(--s)); top: calc(26px * var(--s)); width: calc(92px * var(--s)); height: calc(78px * var(--s)); overflow: hidden;
   border-radius: calc(46px * var(--s)) calc(46px * var(--s)) 0 0 / calc(22px * var(--s)) calc(22px * var(--s)) 0 0; background: #07080f; }
 /* Parallax: each layer slides by its depth (--dp) as the card tilts (--tx/--ty from tiltCards), snapped to whole art pixels. */
-.ec-l, .ec-sub { position: absolute; image-rendering: pixelated; translate: round(calc(var(--tx, 0) * var(--dp) * 1.5px * var(--s)), var(--s) * 1px) round(calc(var(--ty, 0) * var(--dp) * 1px * var(--s)), var(--s) * 1px); transition: translate .15s steps(3); }
+.ec-l { position: absolute; image-rendering: pixelated; translate: round(calc(var(--tx, 0) * var(--dp) * 1.5px * var(--s)), var(--s) * 1px) round(calc(var(--ty, 0) * var(--dp) * 1px * var(--s)), var(--s) * 1px); transition: translate .15s steps(3); }
 .ec-l { left: calc(-4px * var(--s)); top: calc(-4px * var(--s)); width: calc(100px * var(--s)); height: calc(86px * var(--s)); }
-.ec-sub { left: calc(18px * var(--s)); top: calc(20px * var(--s)); width: calc(56px * var(--s)); height: calc(56px * var(--s)); animation: ecbob 2.2s steps(6) infinite; }
+/* The one thing on the card, and the light that runs over it: a hard band of whole pixels, cut out by its own shape. */
+.ec-item { display: block; animation: ecbob 2.2s steps(6) infinite; } .ec-item img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.ec-gloss { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: var(--mask); mask-image: var(--mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; image-rendering: pixelated; }
+.ec-gloss::before { content: ""; position: absolute; top: -10%; left: 0; height: 120%; width: calc(16px * var(--s)); background: linear-gradient(90deg, #ffffff00 0 12%, #ffffff66 12% 24%, #ffffffc8 24% 58%, #ffffff66 58% 70%, #ffffff00 70% 82%, #ffffff5a 82%); transform: translateX(calc(-34px * var(--s))) skewX(-24deg); animation: ecgloss 3.6s steps(40) infinite; animation-delay: calc(var(--delay, 0ms) + .7s); }
+@keyframes ecgloss { 0%, 58% { transform: translateX(calc(-34px * var(--s))) skewX(-24deg); } 100% { transform: translateX(calc(124px * var(--s))) skewX(-24deg); } }
 .ec-anim { background-size: 400% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: ecanim .7s steps(4) infinite; }
 @keyframes ecanim { from { background-position: 0 0; } to { background-position: calc(-400px * var(--s)) 0; } }
 .ec-vig { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
@@ -744,19 +750,19 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .codex-list { display: grid; gap: 6px; max-height: calc(100vh / var(--ui, 1) - 236px); min-height: 180px; overflow: auto; padding-right: 6px; align-content: start; }
 .codex-row { display: grid; grid-template-columns: 168px 1fr; gap: 4px 10px; align-items: center; padding: 6px 6px 6px 6px; background: linear-gradient(90deg, #1b1d31, #11131f 60%); border: 1px solid #2a2d48; }
 .codex-row.focus { border-color: var(--gold); background: linear-gradient(90deg, #35290f, #14121a 60%); }
-.codex-who { grid-row: 1 / span 2; display: grid; grid-template-columns: 56px 1fr; column-gap: 10px; align-items: center; } .codex-who img { grid-row: 1 / span 2; width: 56px; height: 56px; object-fit: contain; object-position: 50% 100%; background: linear-gradient(#0d0e1c, #22203a); image-rendering: pixelated; } .codex-row.asleep .codex-who img { filter: brightness(.35) saturate(.3); }
+.codex-who { grid-row: 1 / span 2; display: grid; grid-template-columns: 56px 1fr; column-gap: 10px; align-items: center; } .codex-who .face { grid-row: 1 / span 2; width: 56px; height: 56px; overflow: hidden; } .codex-who img { max-width: none; display: block; image-rendering: pixelated; } .codex-row.asleep .codex-who img { filter: brightness(.35) saturate(.3); }
 .codex-who b { align-self: end; font-family: var(--display); font-weight: 400; font-size: 19px; line-height: 1; } .codex-who small { align-self: start; font-family: var(--mono); font-size: 11px; color: var(--gold); }
 .codex .chip { width: 35px; height: 35px; } .codex .ars-icons { gap: 3px; }
 .codex-next { grid-column: 2; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: #a7a9c4; }
 .codex-side { display: grid; gap: 10px; align-content: start; justify-items: center; } .codex-side .ars-tip { width: 100%; min-height: 128px; box-sizing: border-box; font-size: 12.5px; line-height: 1.35; } .codex-side .ars-tip i { font-style: normal; color: #ffd25c; } .codex-card { height: 304px; perspective: 1000px; } .codex-card .ecard { --s: 1.55; cursor: default; } .codex-card .ec-inner { animation: none; } .codex-card .ecard { animation: pop .18s ease-out; }
 @media (max-width: 980px), (max-height: 560px) { .codex { grid-template-columns: minmax(0, 1fr); max-width: 900px; } .codex-card { display: none; } .codex-side { margin-top: 8px; } .codex-side .ars-tip { min-height: 72px; } .codex-list { max-height: min(58vh, 100vh - 400px); } }
 @media (max-width: 700px) and (min-height: 561px) { .codex-list { max-height: calc(100vh / var(--ui, 1) - 470px); } .codex .modal-actions .btn { padding: 8px 14px; font-size: 16px; } }
-@media (max-width: 700px) { .codex-row { grid-template-columns: 1fr; } .codex-next { grid-column: 1; } .codex-who { grid-row: auto; grid-template-columns: 40px 1fr; } .codex-who img { width: 40px; height: 40px; } }
+@media (max-width: 700px) { .codex-row { grid-template-columns: 1fr; } .codex-next { grid-column: 1; } .codex-who { grid-row: auto; grid-template-columns: 40px 1fr; } .codex-who .face { width: 40px; height: 40px; } }
 /* Long skill texts shrink so the element line and the evolve note always fit on the plate. */
 .ec-text p.short { font-size: 1.45em; line-height: 1.25; } .ec-text p.mid { font-size: .88em; line-height: 1.25; } .ec-text p.long { font-size: .76em; line-height: 1.2; }
 .ec-text .el { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: calc(3.6px * var(--s)); letter-spacing: .1em; color: var(--muted); }
 .ec-text .el b { color: var(--gold); font-weight: 400; } .ec-text .el img { width: calc(6px * var(--s)); height: calc(6px * var(--s)); image-rendering: pixelated; }
-.ec-text .evo-note { font-family: var(--mono); font-size: calc(3.5px * var(--s)); color: var(--gold); opacity: .9; }
+.ec-text .evo-note { text-wrap: balance; font-family: var(--mono); font-size: calc(3.5px * var(--s)); color: var(--gold); opacity: .9; }
 .ec-text .evo-note.fuse { color: #d8a0d0; display: flex; align-items: center; gap: 3px; } .ec-text .evo-note.fuse.have { color: #ff7ae4; opacity: 1; } .ec-text .evo-note.fuse img { width: calc(6px * var(--s)); height: calc(6px * var(--s)); image-rendering: pixelated; }
 .hud-skills .thread { position: absolute; height: 4px; border: solid #ff4fd8; border-width: 0 1px 1px; opacity: .8; pointer-events: none; } .hud-skills .thread.ready { border-width: 0 2px 2px; opacity: 1; animation: ready 1s infinite alternate; } .hud-skills .slot.tied { outline: 1px dashed #ff4fd8; outline-offset: 2px; }
 .ec-text .gain { color: #9ff0a8; } .ec-text .cost { color: #ff8a8a; font-size: calc(4.8px * var(--s)); } .ec-text .cost::before { content: "PRICE · "; font-family: var(--mono); font-size: .7em; letter-spacing: .14em; opacity: .8; }

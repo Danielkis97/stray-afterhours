@@ -41,6 +41,10 @@ export const HBASE: HPose = {
 export type Build = {
   leg: number; torso: number; hip: number; chest: number; arm: number; armR: number; legR: number;
   hrx: number; hry: number; neck: number; stoop?: number; foot?: number; hipW?: number; shW?: number;
+  /** How large the head is drawn (HEAD if not given): a boxer has a small one on wide shoulders, a pup a big one. */
+  head?: number;
+  /** Floats this many pixels above the ground; comes down when it falls. */
+  hover?: number;
 };
 /**
  * How far the Stray has awakened in this run (owner 22.12.: "a glow that changes with the build"): rank 0 to 3 and the
@@ -85,6 +89,8 @@ export type Hero = {
   /** Awakened: copies of the figure behind it, by their distance. */
   echo?: number[];
   attack: HAnim;
+  /** The figure's own way to move: changes on top of a shared animation (a stomp, a low run, a float). Gets the frame and the pose so far. */
+  motion?: Record<string, (i: number, p: HPose) => HPose>;
   idle2?: HAnim;
   /** Changes on top of the shared ultimate / victory pose. */
   ult?: (i: number) => HPose;
@@ -98,8 +104,8 @@ export function solve(p: HPose, B: Build, g: Rig, M: Record<string, number>): Ct
   const C: Pt = [P[0] + u[0] * B.torso * 0.6, P[1] + u[1] * B.torso * 0.6];
   const H: Pt = [N[0] + u[0] * 2 + p.hx, N[1] - B.neck - 2.3 + p.hy];
   const tp = (a: number, b: number): Pt => [P[0] + f[0] * a + u[0] * b, P[1] + f[1] * a + u[1] * b];
-  const ct = Math.cos(p.tilt), st = Math.sin(p.tilt);
-  const hp = (dx: number, dy: number): Pt => { dx *= HEAD; dy *= HEAD; return [H[0] + dx * ct - dy * st, H[1] + dx * st + dy * ct]; };
+  const ct = Math.cos(p.tilt), st = Math.sin(p.tilt), big = B.head ?? HEAD;
+  const hp = (dx: number, dy: number): Pt => { dx *= big; dy *= big; return [H[0] + dx * ct - dy * st, H[1] + dx * st + dy * ct]; };
   const sw = B.shW ?? 4.3, hw = B.hipW ?? 1.9, L = B.arm / 2, T = B.leg - 1.4, as = B.arm / 11;
   // Three-quarter view: the near shoulder and hip sit to the back, the far ones show at the front edge.
   const SA: Pt = [N[0] - u[0] * 2.2 - f[0] * (sw - 0.2), N[1] - u[1] * 2.2 - f[1] * (sw - 0.2)];
@@ -184,7 +190,7 @@ export function spark(c: Ctx, x: number, y: number, r: number, core: string, mid
 
 export function paintHero(h: Hero, pose: HPose, look?: Look): Pix {
   const p = { ...HBASE, ...pose }, g = new Rig(HW, HH), lie = Math.abs(Math.sin(p.rot));
-  g.ox = HCX + lie * 15; g.oy = HGY - p.air - lie * 6.5;
+  g.ox = HCX + lie * 15; g.oy = HGY - p.air - lie * 6.5 - (h.build.hover ?? 0) * (1 - lie);
   g.ink = 0.2; g.crisp = true;
   g.turn(p.rot);
   const M = h.mats(g); if (M.skin) g.soften(M.skin, 0.6);
@@ -208,7 +214,7 @@ export function paintHero(h: Hero, pose: HPose, look?: Look): Pix {
   g.limb(w0[0], w0[1], c.C[0], c.C[1], B.hip - 0.6, B.chest + p.br * 0.35, M.top, 0.9);
   g.limb(c.C[0], c.C[1], c.N[0], c.N[1] + 1.6, B.chest + p.br * 0.35, B.chest - 0.9, M.top, 0.9);
   h.torso(c);
-  g.fat = HEAD; if (M.hair) g.mass = { mat: M.hair, x: c.H[0] - 1, y: c.H[1] - 1, r: 12.4, k: 0.6 };
+  g.fat = B.head ?? HEAD; if (M.hair) g.mass = { mat: M.hair, x: c.H[0] - 1, y: c.H[1] - 1, r: 9.4 * g.fat, k: 0.6 };
   h.head(c);
   g.fat = 1; g.mass = null;
   g.begin(5.4); arm(c, 0); h.sleeve?.(c, 0);
