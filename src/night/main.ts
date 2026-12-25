@@ -507,7 +507,7 @@ function offerResume() {
   const st = loadSuspend();
   if (!st || run || overlayMode) return;
   const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh || !st.bag ? null : payBag(st); // a night without a list of its loot stays until its end has been read
-  overlay(`<div style="max-width:560px"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)} · ${st.stage === "depths" ? "The Depths, " : st.stage === "tower" ? "The Tower, " : ""}${standsAt(st)}</h2>
+  overlay(`<div class="open-night"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)}<b> · </b><span>${st.stage === "depths" ? "The Depths, " : st.stage === "tower" ? "The Tower, " : ""}${standsAt(st)}</span></h2>
     <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);

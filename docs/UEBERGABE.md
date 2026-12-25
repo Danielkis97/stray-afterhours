@@ -1,4 +1,4 @@
-# Übergabe, 24. Dezember 2026
+# Übergabe, 25. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -49,6 +49,19 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
 5. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
 
+## Der Stadt-Server (`server/undercity.mjs`)
+
+- Er überlebt kaputte Nachrichten (falscher Name, zu großes Paket, Müll). Test ohne Browser: `tests/undercity.spec.ts`.
+- Jeder Spieler hat ein Budget von 40 Nachrichten je Sekunde. Wer weiter springt, als man laufen kann, wird zurückgestellt; Türen von
+  Geschichten schicken deshalb `j: 1` mit (`jump()` in `net/presence.ts`), höchstens alle 2,5 Sekunden.
+- Beim nächsten Veröffentlichen des Servers mitnehmen: diese Regeln und die vier neuen Bretter.
+
+## Was teuer ist beim Zeichnen (gemessen am 25.12.)
+
+- Verbrennende und schmelzende Gegner kosten je 0,09 und 0,07 ms, einfaches Umfallen fast nichts. Deshalb das Budget `FALLS` in `game/render.ts`.
+- Große Bilder werden vorher in Häppchen gemalt: Bosse (`bossSlices`), der nächste Raum im Turm samt Zahnrädern (`roomAhead` in `gfx/towerart.ts`).
+- Alles, was einmal gemalt und behalten wird, kommt aus `surface()` und `pen()` (`gfx/surface.ts`), sonst ist es nach einem Absturz der Grafik leer.
+
 ## Neue Regeln in einer Nacht: so geht es
 
 `RULES` um eins erhöhen, das neue Verhalten hinter `this.rules >= n` stellen, das alte daneben stehen lassen. Änderungen nur in der Tiefe oder im Turm:
@@ -66,7 +79,7 @@ Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ab
 ## Entscheidungen des Besitzers
 
 - Der private Test bleibt nur unter dem geheimen Link mit Passwort und soll aktuell gehalten werden (Freigabe vom 23.12.). Nichts auf der normalen Seite verlinkt darauf.
-- Grafikkarte höchstens 80 %. Während er spielt: kein Blender, Tests sanft. Keine Higgsfield-Bilder mehr (Guthaben).
+- Grafikkarte höchstens 80 %. Während er spielt: Blender und Tests nur sanft (seit dem 24.12. erlaubt; ein Prozess, ein Kern), es darf nichts ruckeln. Keine Higgsfield-Bilder mehr (Guthaben).
 - Bosse dürfen neu gezeichnet werden, auch Silverback.
 - Angeln ist seit dem 24.12. gewünscht und gehört an den Strand. Die Karte darf dafür wachsen.
 

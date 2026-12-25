@@ -1292,3 +1292,9 @@ body.pad kbd[data-btn="RB"]::after { width: 26px; border-radius: 5px; background
 /* While the name of a place is written across the picture, news waits below the hero instead of running through the letters. */
 body:has(#place.play) .toasts:not(.boss, .plate, .menu) { top: auto; bottom: 196px; }
 @media (max-height: 480px) { body:has(#place.play) .toasts:not(.boss, .plate, .menu) { bottom: 82px; } }
+/* The question about a night that is still open: everything in the middle, and the place never breaks in half. */
+.open-night { max-width: 720px; text-align: center; }
+.open-night .lede { margin-inline: auto; text-align: center; }
+.open-night h2 b { font-weight: inherit; }
+.open-night h2 span { white-space: nowrap; }
+@media (max-width: 640px) { .open-night h2 b { display: none; } .open-night h2 span { display: block; font-size: .72em; } }
