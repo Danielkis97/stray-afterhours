@@ -2,7 +2,7 @@
 import { Pix } from "../gfx/pixel";
 
 const INK = "#14101f";
-type Tile = "gate" | "locker" | "mirror" | "codex" | "journal" | "passport" | "orders" | "trophies" | "settings";
+type Tile = "gate" | "locker" | "mirror" | "codex" | "journal" | "passport" | "orders" | "trophies" | "settings" | "home" | "help";
 const PAINT: Record<Tile, (p: Pix) => void> = {
   // the gate up: an arch of stone with the hour turning in it
   gate: (p) => {
@@ -36,6 +36,15 @@ const PAINT: Record<Tile, (p: Pix) => void> = {
   trophies: (p) => {
     p.ellipse(3.5, 6.5, 3, 3.6, "#c8882a"); p.ellipse(15.5, 6.5, 3, 3.6, "#c8882a"); p.ellipse(3.5, 6.5, 1.4, 2, "#000001"); p.ellipse(15.5, 6.5, 1.4, 2, "#000001"); p.poly([[3, 2], [16, 2], [15, 9], [12, 13], [7, 13], [4, 9]], "#ffc83a"); p.poly([[11, 2], [16, 2], [15, 9], [12, 13], [10, 13]], "#d8902a"); p.hline(3, 1, 14, "#fff2a8"); p.vline(5, 4, 5, "#fff2a8");
     p.rect(8, 13, 3, 2, "#c8882a"); p.rect(6, 15, 8, 1, "#ffc83a"); p.rect(5, 16, 10, 3, "#4a3466"); p.hline(5, 16, 10, "#8a6ab0"); p.poly([[9, 4], [10, 6], [12, 6], [10, 8], [11, 10], [9, 9], [8, 10], [8, 8], [7, 6], [9, 6]], "#fff6d8");
+  },
+  // the way home: the bell of the town
+  home: (p) => {
+    p.rect(8, 0, 4, 3, "#c8882a"); p.rect(9, 1, 2, 1, "#14101f"); p.poly([[6, 4], [13, 4], [15, 9], [16, 14], [18, 16], [1, 16], [3, 14], [4, 9]], "#e8a030"); p.poly([[6, 4], [8, 4], [7, 14], [5, 16], [1, 16], [3, 14], [4, 9]], "#ffe08a"); p.poly([[12, 4], [13, 4], [15, 9], [16, 14], [18, 16], [13, 16], [13, 9]], "#a8641e"); p.hline(4, 11, 12, "#a8641e"); p.hline(1, 16, 18, "#8a4a1e"); p.disc(9.5, 17.5, 1.9, "#8e98b8"); p.set(9, 17, "#e6eeff"); p.set(6, 7, "#ffffff");
+  },
+  // a lantern for whoever does not know the way
+  help: (p) => {
+    p.line(6, 4, 9, 0, "#8a94b4"); p.line(13, 4, 10, 0, "#8a94b4"); p.rect(5, 4, 10, 2, "#6a7494"); p.hline(5, 4, 10, "#c8d2ee"); p.rect(4, 6, 12, 10, "#ffb838"); p.rect(6, 7, 8, 8, "#ffe48a"); p.rect(8, 9, 4, 5, "#fffbe0"); p.vline(4, 6, 10, "#4a5272"); p.vline(15, 6, 10, "#4a5272"); p.rect(3, 16, 14, 3, "#6a7494"); p.hline(3, 16, 14, "#c8d2ee"); p.hline(3, 18, 14, "#3a4060");
+    for (const [x, y] of [[8, 8], [9, 7], [10, 7], [11, 8], [11, 9], [10, 10], [9, 11], [9, 13]]) p.set(x, y, "#a8401c");
   },
   settings: (p) => {
     for (const [x, y, w, h] of [[8, 0, 4, 20], [0, 8, 20, 4]]) p.rect(x, y, w, h, "#8a94b4"); p.line(3, 3, 16, 16, "#8a94b4", 4); p.line(16, 3, 3, 16, "#8a94b4", 4); p.disc(9.5, 9.5, 7, "#a8b2d0"); p.disc(9, 9, 6, "#d0d8ee"); p.disc(9.5, 9.5, 5.4, "#a8b2d0"); p.disc(9.5, 9.5, 3.4, "#4a5272"); p.disc(9.5, 9.5, 2.4, "#1c1e34"); p.hline(8, 0, 4, "#e8eeff"); p.vline(0, 8, 4, "#e8eeff"); p.hline(8, 19, 4, "#5a6484"); p.vline(19, 8, 4, "#5a6484");

@@ -224,9 +224,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .heat button[aria-pressed="true"] { border-color: var(--fire); color: var(--fire); }
 #lobby.deep .hero h1 em { color: #6af0c0; } #lobby.tower .hero h1 em { color: #ffcf6a; }
 .daily { margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.stage { position: sticky; top: 90px; display: grid; place-items: center; min-height: 420px; }
-.stage canvas { width: clamp(216px, 20vw, 300px); height: clamp(240px, 22vw, 330px); image-rendering: pixelated; filter: drop-shadow(0 12px 24px #000) drop-shadow(0 0 18px #f0c06022); }
-.stage .plinth { width: 210px; height: 34px; border-radius: 50%; background: radial-gradient(#f0c06055, #0000 70%); margin-top: -30px; }
+.stage { position: sticky; top: 0; display: grid; place-items: end center; min-height: 420px; }
+.stage canvas { width: calc(54 * var(--grain, 5px)); height: calc(60 * var(--grain, 5px)); image-rendering: pixelated; filter: drop-shadow(0 12px 24px #000) drop-shadow(0 0 18px #f0c06022); }
+.stage .plinth { display: none; }
 .panel { padding: clamp(16px, 1.5vw, 24px); }
 .panel.frame { border-color: #696044; background: linear-gradient(155deg, #24263df5 0%, #151727f7 45%, #0c0e19f8 100%); box-shadow: inset 0 0 0 2px #0a0b14, inset 0 0 0 3px #f0c06044, inset 0 18px 34px -25px #fff4, 0 8px 0 #000b, 0 0 36px #000b; }
 .panel h3 { font-family: var(--display); font-size: clamp(34px, 2.6vw, 44px); margin: 2px 0 4px; letter-spacing: .025em; line-height: .95; text-shadow: 0 2px 0 #000, 0 0 18px #f0c06022; }
@@ -1383,3 +1383,9 @@ body:has(#overlay:not(.hidden)) #coach { visibility: hidden; }
 #curtain { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 16px; background: #0a0822; } #curtain p { display: flex; gap: 6px; margin: 0; } #curtain span { font: 12px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8f82bc; }
 #curtain i { width: 8px; height: 20px; background: #2a1f4c; animation: stroke13 2.6s steps(1) infinite; } #curtain i:nth-child(2) { animation-delay: -2.4s; } #curtain i:nth-child(3) { animation-delay: -2.2s; } #curtain i:nth-child(4) { animation-delay: -2.0s; } #curtain i:nth-child(5) { animation-delay: -1.8s; } #curtain i:nth-child(6) { animation-delay: -1.6s; } #curtain i:nth-child(7) { animation-delay: -1.4s; } #curtain i:nth-child(8) { animation-delay: -1.2s; } #curtain i:nth-child(9) { animation-delay: -1.0s; } #curtain i:nth-child(10) { animation-delay: -0.8s; } #curtain i:nth-child(11) { animation-delay: -0.6s; } #curtain i:nth-child(12) { animation-delay: -0.4s; } #curtain i:nth-child(13) { animation-delay: -0.2s; } #curtain i:last-child { height: 28px; margin-top: -8px; }
 @keyframes stroke13 { 0% { background: #fff2b8; } 8% { background: #ffc83a; } 40% { background: #a8641e; } 70% { background: #2a1f4c; } }
+/* Behind the page before a night: the place itself. The dark on the left keeps the words readable. */
+#prep-art { position: fixed; left: 0; top: 0; z-index: -2; image-rendering: pixelated; pointer-events: none; } #lobby::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, #07061af2 0, #07061ad0 20%, #07061a55 34%, #07061a00 44%), linear-gradient(180deg, #07061acc 0, #07061a00 22%); }
+#lobby { background: #0a0822; } .stage canvas { filter: none; } .top nav .hub-tile { position: relative; display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-start; gap: 2px; width: 62px; height: 60px; padding: 2px 2px 5px; font: 14px/1 var(--display); letter-spacing: .02em; color: #d8d6ea; background: linear-gradient(180deg, #262a4af2, #10121ff2); border: 2px solid #0a0b14; box-shadow: 0 0 0 2px #3f4470, inset 0 2px 0 #ffffff1c, 0 5px 0 1px #05060c; }
+.top nav { gap: 10px; } .top nav .hub-tile:is(:hover, :focus-visible) { outline: none; color: #fff6d8; border-color: #0a0b14; box-shadow: 0 0 0 2px #ffd25c, inset 0 2px 0 #ffffff1c, 0 5px 0 1px #05060c; } .top nav .hub-tile img { width: 40px; height: 40px; }
+@media (min-width: 901px) { .stage { height: calc(100vh - 124px); } }
+@media (max-width: 900px) { #lobby::before { background: linear-gradient(180deg, #07061ad0 0, #07061a88 60%, #07061a66 100%); } .top nav { gap: 7px; } .top nav .hub-tile { width: 56px; height: 54px; font-size: 12px; } .top nav .hub-tile img { width: 34px; height: 34px; } }

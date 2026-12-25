@@ -14,6 +14,7 @@ import { medalUrl } from "./gfx/bellart";
 import { trophyPic } from "./ui/trophyart";
 import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
+import { drawPrep, prepGrain } from "./ui/prepart";
 import { mountTitle, type Title } from "./ui/title";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
@@ -128,10 +129,10 @@ const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).
 
 document.getElementById("app")!.innerHTML = `
 <canvas id="world" aria-label="Thirteen Tolls game"></canvas>
-<section id="lobby">
+<section id="lobby"><canvas id="prep-art" aria-hidden="true"></canvas>
   <header class="top">
     <div class="brand"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span>THE HOUR IS OURS</span></div>
-    <nav><button id="back-hub">← Lowbell</button><button id="open-char">Character</button><button id="open-stash">Stash &amp; gear</button><button id="open-help">How to play</button><button id="open-settings">Settings</button></nav>
+    <nav>${([["back-hub", "home", "Lowbell"], ["open-char", "mirror", "Mirror"], ["open-stash", "locker", "Locker"], ["open-help", "help", "How to"], ["open-settings", "settings", "Settings"]] as const).map(([id, art, name]) => `<button class="btn hub-tile" id="${id}"><span>${name}</span><img src="${tileArt(art)}" alt=""/></button>`).join("")}</nav>
   </header>
   <div class="lobby-grid">
     <section class="hero">
@@ -357,7 +358,7 @@ function renderPlace() {
   $("lobby").classList.toggle("deep", down); $("lobby").classList.toggle("tower", up); prepBell(host, place);
 }
 
-let stageT = 0;
+let stageT = 0, grain = 0;
 function drawStage(dt: number) {
   stageT += dt;
   const c = $<HTMLCanvasElement>("stage").getContext("2d")!;
@@ -367,6 +368,9 @@ function drawStage(dt: number) {
   const f = speciesAtlas(classId as SpeciesId, lookFor(classId, credRank(credLevel(credOf(classRecord(profile, classId as SpeciesId)))))).frames.idle;
   c.filter = isUnlocked(profile, classId) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 7) % f.length], (SP_W - 54) / 2, SP_FOOT + 4 - 60, 54, 60, 0, 0, FRAME_W * 6, FRAME_H * 6); // 54x60 of the frame, four times
+  // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
+  const k = prepGrain(innerWidth, innerHeight); if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
+  const r = c.canvas.getBoundingClientRect(); drawPrep($<HTMLCanvasElement>("prep-art"), place, k, innerWidth, innerHeight, r.left + r.width / 2, r.bottom - 4 * k, dt);
 }
 
 function startShowcase() {
