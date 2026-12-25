@@ -166,7 +166,7 @@ function dwellerPose(e: Enemy) {
   return Math.max(-1, clockworkPose(e)); // the Tower's own
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
-const FALLS = 54, FALL_COST: Record<string, number> = { fire: 3, toxic: 2, frost: 1, hit: 1 }; // and so much of the long falls at once: a whole crowd that goes down in one blow gets the short one, too
+const FALLS = 3.6, FALL_COST: Record<string, number> = { fire: 0.09, toxic: 0.07, frost: 0.03, hit: 0.005 }; // and so many milliseconds of long falls at once (measured 25.12.): 40 may burn or 50 melt, whoever burns beyond that gets the short one, too
 export class RunView {
   private foes = new FoeView();
   lowFx = false; // set by the frame loop on slow devices

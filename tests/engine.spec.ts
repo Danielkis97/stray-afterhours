@@ -149,6 +149,6 @@ test("a crowd that falls in one blow stays within the budget, a bright flash is 
     const px = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.join(); let turns = 0; while (!D.dialAhead(3, 100, 80, 1)) turns++;
     const a = px(D.dialPicture(3, 100, 80).img); D.dialAhead(3, 104, 80, 0.5); const b = D.dialPicture(3, 104, 80); return { falls, flash, ult, ready, turns, size: [b.w, b.h], painted: /[1-9]/.test(a) };
   });
-  expect(out.falls.few).toBe(12); expect(out.falls.burnt).toBe(18); expect(out.falls.plain).toBe(54);
+  expect(out.falls.few).toBe(12); expect(out.falls.burnt).toBeGreaterThan(36); expect(out.falls.burnt).toBeLessThan(42); expect(out.falls.plain).toBe(120);
   expect(out).toMatchObject({ flash: true, ult: true, ready: true, painted: true }); expect(out.turns).toBeGreaterThan(1); expect(errors).toEqual([]);
 });
