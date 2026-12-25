@@ -35,6 +35,9 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw, Madame Nine, Dogcatcher und Landlord. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Trophäen des Hafens**: sieben Stück in der Gruppe "Rope's End" (`data/achievements.ts`), dazu das sechzehnte Brett "One That Got Away" (zehn Arten im Fischbuch).
 - **Handy**: alle Seiten der Stadt passen hochkant und quer bis 720 x 320 (`setScale` in `ui/stage.ts`, Klasse `low`). Der Test "on a phone every service..." in `tests/town.spec.ts` prüft es; `SHOTS=<ordner>` legt Bilder ab.
+- **Menüseiten** seit dem 25.12.: Trophäenwand mit 117 eigenen Bildern (`ui/trophyart.ts`), Einstellungen in Gruppen mit einer kleinen Bühne, die jede
+  Einstellung sofort zeigt (`ui/setstage.ts`), Kodex mit großer Karte (`wireCodex` in `main.ts`), Wochenaufgabe mit Wochentagen und Wahl der Figur, Pause mit
+  der eigenen Figur, Skizzen der neun Leute im leeren Tagebuch. Was neu dazukommt, soll so aussehen: gemalte Bilder, keine nackten Formulare.
 - **Glocke** (`gfx/bellart.ts`): gegossene Krone, Klöppel aus Eisen. Sie schwingt nur seitlich, sonst verschwinden Zeilen der Zahlen.
 - **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
   mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).

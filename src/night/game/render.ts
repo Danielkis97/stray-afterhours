@@ -2084,7 +2084,7 @@ const MARKS: Record<string, string[]> = {
   toxic: ["..#..", ".###.", "#####", "#####", ".###."],
   cash: [".###.", "#.#.#", ".###.", "#.#.#", ".###."],
 };
-function elementMark(c: CanvasRenderingContext2D, el: string, cx: number, cy: number, col: string) {
+export function elementMark(c: CanvasRenderingContext2D, el: string, cx: number, cy: number, col: string) {
   const rows = MARKS[el]; if (!rows) return;
   const x0 = cx - 5, y0 = cy - 5; // drawn at 2x so the shape reads at a glance
   c.fillStyle = "#000";

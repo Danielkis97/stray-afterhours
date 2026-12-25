@@ -421,7 +421,7 @@ function rawIcon(index: number): HTMLCanvasElement {
 }
 
 /** Small signs for the interface, in the game's own pixels instead of the system's emoji. */
-export type Sign = "trophy" | "lock" | "key" | "star" | "bomb" | "dash" | "paw" | "spike" | "steam" | "swirl" | "wagon" | "card" | "gong" | "note" | "crow" | "crane";
+export type Sign = "trophy" | "lock" | "key" | "star" | "bomb" | "dash" | "paw" | "spike" | "steam" | "swirl" | "wagon" | "card" | "gong" | "note" | "crow" | "crane" | "speaker" | "eye" | "pad" | "tape";
 export function pixelSign(which: Sign): string {
   const key = `sign${which}`, hit = cache.get(key);
   if (hit) return hit;
@@ -456,6 +456,14 @@ export function pixelSign(which: Sign): string {
     p.rect(3, 1, 2, 14, "#e8962a"); p.rect(1, 3, 14, 2, "#e8962a"); p.hline(1, 3, 14, "#ffd890"); p.vline(3, 1, 14, "#ffd890"); p.rect(1, 13, 6, 2, "#8a94ac"); p.vline(12, 5, 4, "#c8d0e4"); p.rect(9, 9, 6, 5, "#c8443a"); p.hline(9, 9, 6, "#ff9a8a");
   } else if (which === "wagon") {
     p.rect(0, 4, 16, 9, "#3a6ac8"); p.hline(0, 4, 16, "#c8e8ff"); p.hline(0, 12, 16, "#1a2a6a"); for (const x of [2, 6, 10]) p.rect(x, 6, 3, 3, "#e8f6ff"); p.rect(14, 8, 2, 2, "#fff6c8"); p.rect(2, 13, 3, 2, "#8a94ac"); p.rect(10, 13, 3, 2, "#8a94ac");
+  } else if (which === "speaker") {
+    p.poly([[1, 6], [4, 6], [8, 2], [8, 14], [4, 10], [1, 10]], G); p.vline(1, 6, 4, L); p.line(4, 6, 8, 2, L); p.vline(8, 3, 11, D); for (const [x, y, h] of [[10, 6, 4], [12, 4, 8], [14, 2, 12]]) { p.vline(x, y, h, x === 14 ? D : G); p.set(x - 1, y - 1, x === 14 ? D : G); p.set(x - 1, y + h, x === 14 ? D : G); }
+  } else if (which === "eye") {
+    p.poly([[0, 8], [4, 4], [8, 3], [12, 4], [15, 8], [12, 12], [8, 13], [4, 12]], "#f4ecd8"); p.poly([[3, 11], [8, 13], [12, 12], [15, 8], [11, 11], [8, 12]], "#b8a8c8"); p.disc(8, 8, 3.6, "#5a4ab8"); p.disc(8, 8, 2, "#1a1030"); p.rect(8, 6, 2, 2, "#ffffff"); p.line(0, 7, 4, 3, G); p.line(4, 3, 11, 3, G); p.line(11, 3, 15, 7, G);
+  } else if (which === "pad") {
+    p.rect(3, 4, 10, 6, "#8a94ac"); p.disc(3, 8, 3, "#8a94ac"); p.disc(12, 8, 3, "#8a94ac"); p.hline(3, 4, 10, "#e0e8f8"); p.hline(1, 11, 3, "#5a6480"); p.hline(11, 11, 3, "#5a6480"); p.rect(3, 7, 3, 1, "#2a2440"); p.rect(4, 6, 1, 3, "#2a2440"); p.set(11, 6, "#ff5a6a"); p.set(12, 8, G); p.set(10, 8, "#7ee08a"); p.rect(7, 6, 2, 1, "#2a2440");
+  } else if (which === "tape") {
+    p.rect(1, 3, 14, 10, "#c8443a"); p.hline(1, 3, 14, "#ff9a86"); p.hline(1, 12, 14, "#7a1e2a"); p.rect(3, 5, 10, 4, "#f4ecd8"); p.disc(5, 9, 2, "#2a2440"); p.disc(10, 9, 2, "#2a2440"); p.set(5, 9, "#f4ecd8"); p.set(10, 9, "#f4ecd8"); p.rect(4, 12, 8, 1, "#3a1424");
   } else if (which === "card") {
     p.poly([[1, 4], [9, 1], [12, 11], [4, 14]], "#5a4ab8"); p.rect(6, 3, 8, 12, "#f4ecd8"); p.rect(7, 4, 6, 10, "#8a5ae0"); p.poly([[10, 5], [12, 9], [10, 13], [8, 9]], "#ffd86a");
   } else {

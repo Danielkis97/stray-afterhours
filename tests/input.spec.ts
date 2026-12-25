@@ -170,6 +170,37 @@ test("on a small window every page of the town shows the button that closes it",
   }
 });
 
+test("the settings show on a small stage what they do, and none of them is missing", async ({ page }) => {
+  const errs: string[] = []; page.on("pageerror", (e) => errs.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 }); await town(page); await page.click("#hub-settings");
+  const all = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-set]")].map((b) => b.dataset.set).sort());
+  expect(all).toEqual(["export", "far-off", "far-on", "flash-calm", "flash-full", "fullscreen", "import", "keys-reset", "light-full", "light-simple", "marks-off", "marks-on", "num-all", "num-crits", "num-off", "rumble-off", "rumble-on", "tips-off", "tips-on", "tips-reset", "ui-0.9", "ui-1", "ui-1.15", "ui-1.3"]);
+  for (const id of ["#set-sfx", "#set-music", "#set-shake", "#set-done"]) await expect(page.locator(id)).toBeVisible();
+  await expect(page.locator("[data-bind]")).toHaveCount(11);
+  // The door is in reach however far one has read, and the stage moves on after every press.
+  await page.evaluate(() => document.querySelector("#overlay")!.scrollTo(0, 9999)); await expect(page.locator("#set-done")).toBeInViewport();
+  const look = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#set-stage canvas")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / (c.width * c.height); });
+  await expect.poll(look).toBeGreaterThan(30); const full = await look();
+  await page.click('[data-set="light-simple"]'); await expect(page.locator('[data-set="light-simple"]')).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(look).toBeGreaterThan(full * 1.15); expect(await page.locator("#set-stage canvas").count()).toBe(1);
+  await page.click('[data-set="light-full"]'); await page.click("#set-done"); await expect(page.locator("#overlay")).toBeHidden(); expect(errs).toEqual([]);
+});
+
+test("the weekly orders let one pick the Waker, the codex deals the card of a skill, the pause shows who is out there", async ({ page }) => {
+  const errs: string[] = []; page.on("pageerror", (e) => errs.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 }); await town(page); await page.click("#hub-orders");
+  await expect(page.locator(".ord-cards .ecard")).toHaveCount(2); await expect(page.locator("[data-who]")).toHaveCount(12); await expect(page.locator(".ord-week .now")).toHaveCount(1);
+  await page.click('[data-who="dog"]'); await expect(page.locator('[data-who="dog"]')).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("#orders-go")).toBeInViewport({ ratio: 1 });
+  await page.click("#close"); await page.click("#hub-codex"); await expect(page.locator(".codex-row.focus")).toHaveAttribute("data-cls", "dog");
+  const name = page.locator(".codex-card .ec-name"), first = await name.textContent(); expect(first).toBeTruthy();
+  const chip = page.locator(".codex-row.focus .chip").nth(3), tip = (await chip.getAttribute("data-tip"))!.split("|")[0]; await chip.click(); await expect(name).toHaveText(tip); await expect(page.locator("#codex-tip b")).toHaveText(tip); expect(tip).not.toBe(first);
+  await page.click("#close"); await page.evaluate(() => (window as unknown as { __night: { startRun(): void } }).__night.startRun());
+  await until(page, "r && r.phase === 'play'"); await page.keyboard.press("Escape"); await expect(page.locator("#resume")).toBeInViewport({ ratio: 1 }); await expect(page.locator("#quit")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".pz-stand b")).toHaveText(await page.evaluate(async () => (await import("/src/night/data/content.ts" as any)).CLASSES.dog.title));
+  const drawn = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>(".pz-stand canvas")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 90) n++; return n; }); expect(drawn).toBeGreaterThan(250);
+  await page.click("#resume"); await until(page, "r.phase === 'play'"); expect(errs).toEqual([]);
+});
+
 test("every goal on the trophy wall has a picture of its own", async ({ page }) => {
   await town(page); await page.click("#hub-trophies");
   await page.waitForFunction("[...document.querySelectorAll('[data-tro]')].every((i) => i.src && i.complete)");

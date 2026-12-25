@@ -7,11 +7,12 @@ import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, pixelSign, slotIcon, type Sign } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
 import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/species";
-import { credRank, lookFor } from "./gfx/look";
+import { credRank, lookFor, lookOf } from "./gfx/look";
 import { sweepsAhead } from "./gfx/fxbook";
 import { foeFace, foeSprite } from "./gfx/enemies";
 import { medalUrl } from "./gfx/bellart";
 import { trophyPic } from "./ui/trophyart";
+import { joltStage, mountStage } from "./ui/setstage";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -274,7 +275,7 @@ function chip(kind: "skill" | "passive", id: string, extra = "", lock = "") {
   if (kind === "skill") {
     const d = SKILLS[id as keyof typeof SKILLS];
     const kindText = lock ? `LOCKED · ${lock}` : `${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · evolves into ${esc(d.evo.name)}`;
-    return `<button class="chip${extra}${lock ? " locked" : ""}" style="--el:${EL_COL(d.element)}" data-tip="${esc(d.name)}|${esc(kindText)}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/>${lock ? "<i class=\"lock\"></i>" : ""}</button>`;
+    return `<button class="chip${extra}${lock ? " locked" : ""}" style="--el:${EL_COL(d.element)}" data-skill="${id}" data-lock="${esc(lock)}" data-tip="${esc(d.name)}|${esc(kindText)}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/>${lock ? "<i class=\"lock\"></i>" : ""}</button>`;
   }
   const d = PASSIVES[id as keyof typeof PASSIVES];
   return `<button class="chip passive${extra}" style="--el:${d.only ? "#ffd25c" : "#c8c0ff"}" data-tip="${esc(d.name)}|PASSIVE · up to level ${d.max}|${esc(d.describe(1))}"><img src="${icon(d.icon)}" alt="${esc(d.name)}"/></button>`;
@@ -1127,22 +1128,35 @@ function coachStep(r: Run, dt: number) {
 }
 
 // ---------------------------------------------------------------- Night Orders (weekly run)
-function openOrders() {
+function openOrders(dealt?: "dealt") {
   const o = ordersFor(), rec = profile.orders?.week === o.week ? profile.orders : null;
   const left = Math.max(0, weekEnds().getTime() - Date.now()), d = Math.floor(left / 864e5), h = Math.floor((left % 864e5) / 36e5);
-  overlay(`<div class="orders" style="max-width:720px"><div class="eyebrow">NIGHT ORDERS · ${o.week} · ENDS IN ${d}D ${h}H</div><h2>One city. Same for everyone.</h2>
+  const day = Math.min(6, Math.max(0, 6 - d)), who = CLASSES[classId], open = isUnlocked(profile, classId);
+  overlay(`<div class="orders"><div class="ord-say"><div class="eyebrow">NIGHT ORDERS · ${o.week}</div><h2>One city. Same for everyone.</h2>
     <p class="lede">This week every Waker runs the same city with the same two arcana from the first second. No gear, 1x heat. Pick your Waker and beat your best before Monday.</p>
-    <div class="cards">${o.arcana.map((id) => { const a = ARCANA[id]; return `<div class="card frame arcana" style="min-height:0;--ac:${a.color}"><img src="${icon(a.icon)}" alt=""/><h3>${a.numeral} · ${esc(a.name)}</h3><p>${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p></div>`; }).join("")}</div>
-    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString("en") : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>WAKER</small><b>${esc(CLASSES[classId].title)}</b></div></div>
-    <div class="modal-actions"><button class="btn primary" id="orders-go">Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>`, "help");
+    <div class="ord-week" role="img" aria-label="${d} days and ${h} hours left">${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((n, i) => `<span class="${i < day ? "gone" : i === day ? "now" : ""}"><img src="${medalUrl(i + 1, i < day ? "gone" : i === day ? "gold" : "home")}" alt=""/>${n}</span>`).join("")}<b>${d ? `${d} day${d === 1 ? "" : "s"} ` : ""}${h} h left</b></div>
+    <div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" src="${portrait(q)}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>
+    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString("en") : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>WAKER</small><b>${esc(who.title)}</b></div></div>
+    <div class="modal-actions"><button class="btn primary" id="orders-go" ${open ? "" : "disabled"}>Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>
+    <div class="ord-cards${dealt === "dealt" ? " dealt" : ""}">${o.arcana.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join("")}</div></div>`, "help");
+  tiltCards();
+  document.querySelectorAll<HTMLButtonElement>("[data-who]").forEach((b) => (b.onclick = () => {
+    const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`LOCKED · ${UNLOCKS[q]?.goal.toUpperCase() ?? "NOT AWAKE YET"}`); sound.play("thunk"); return; }
+    if (q !== classId) { classId = q; syncHub(); renderPicks(); renderClass(); } sound.play("click"); openOrders("dealt"); document.querySelector<HTMLElement>(`[data-who="${q}"]`)?.focus();
+  }));
   $("orders-go").onclick = () => { closeOverlay(); startRun(o); };
   $("close").onclick = closeOverlay;
 }
 
 // ---------------------------------------------------------------- achievements
 let freshFeats: Achievement[] = [];
+/** A trophy that has just been won: its picture lights up on the plinth, with its name and what it was for. */
+function troCard(a: Achievement) {
+  const el = document.createElement("div"); el.className = "tro-new"; el.setAttribute("role", "status");
+  el.innerHTML = `<div class="tro got"><div class="tro-pic"><img src="${trophyPic(a)}" alt=""/></div><div><small>TROPHY</small><b>${esc(a.name)}</b><small>${esc(a.text)}</small></div></div>`; return el;
+}
 function announceFeats(list: Achievement[], delay: number) {
-  list.forEach((a, i) => setTimeout(() => { toast(`ACHIEVEMENT · ${a.name.toUpperCase()}`, true, "trophy"); sound.play("level"); }, delay + i * 1400));
+  list.forEach((a, i) => setTimeout(() => { say("toasts", `ACHIEVEMENT · ${a.name.toUpperCase()}`, 4200, () => troCard(a), true); sound.play("level"); }, delay + i * 1400));
 }
 function lifetimeStats() {
   const f = feats(profile);
@@ -1603,17 +1617,26 @@ function pick(i: number) {
   renderSkills();
   warmCards();
 }
+/** A figure that stands and breathes on a page for as long as the page is there. */
+function breathe(cv: HTMLCanvasElement, f: HTMLCanvasElement[]) {
+  const c = cv.getContext("2d")!; let at = -1;
+  const step = (t: number) => { if (!cv.isConnected) return; requestAnimationFrame(step); const n = Math.floor(t / 140) % f.length; if (n === at) return; at = n; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(f[n], (54 - SP_W) / 2, 56 - SP_FOOT); }; // the same cut as on the page before the night
+  requestAnimationFrame(step);
+}
 function openPause() {
   if (!run || run.phase !== "play") return;
   run.phase = "paused";
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
-  overlay(`<div style="max-width:720px"><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
+  const life = Math.max(0, Math.min(1, run.hp / run.stats.maxHp));
+  overlay(`<div class="pause-page"><aside><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
+    <div class="pz-stand" style="--ac:${ELEMENT_COLOR[SKILLS[CLASSES[run.classId].start].element ?? "none"]}"><canvas width="54" height="60" aria-hidden="true"></canvas><b>${esc(CLASSES[run.classId].title)}</b><i class="pz-life${life < 0.3 ? " low" : ""}"><i style="width:${Math.round(life * 100)}%"></i></i><small>${Math.ceil(run.hp)} / ${Math.round(run.stats.maxHp)} HEALTH</small></div>
+    <div class="modal-actions pz-menu"><button class="btn primary" id="resume">Resume</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div></aside>
+    <div class="pz-main"><div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
     ${buildPanel(run)}${divePanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
-    <div class="modal-actions"><button class="btn primary" id="resume">Resume</button><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div>
-    <div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div>
-    <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div>`, "pause");
+    <div class="pz-sound"><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
+    <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div></div>`, "pause");
+  breathe(document.querySelector<HTMLCanvasElement>(".pz-stand canvas")!, speciesAtlas(run.classId as SpeciesId, lookOf(run, credRank(credLevel(credOf(classRecord(profile, run.classId as SpeciesId)))))).frames.idle);
   $("resume").onclick = resume;
   $("sound").onclick = () => { sound.toggle(); run!.phase = "play"; openPause(); };
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
@@ -1839,7 +1862,7 @@ function openEnd() {
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
-    ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip">${sign("trophy")}${esc(f.name)}</span>`).join("")}</div>` : ""}
+    ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
@@ -1910,13 +1933,13 @@ function openCodex(focus: ClassId = classId) {
     const rec = classRecord(profile, cls as SpeciesId), own = ownSkills(cls).filter((s) => !SKILLS[s.id].signature);
     const isOpen = (s: (typeof own)[number]) => skillsOpen(cls) || goalDone(s.goal, rec);
     const next = own.find((s) => !isOpen(s));
-    return `<div class="codex-row${cls === focus ? " focus" : ""}"><div class="codex-who"><img src="${icon(SKILLS[CLASSES[cls].start].icon)}" alt=""/><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
+    return `<div class="codex-row${cls === focus ? " focus" : ""}${isUnlocked(profile, cls) ? "" : " asleep"}" data-cls="${cls}"><div class="codex-who"><img src="${portrait(cls)}" alt=""/><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
       <div class="ars-icons">${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
       <div class="codex-next">${next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
   }).join("");
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
-    <div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div>
+    <div class="codex-side"><div class="codex-card" aria-hidden="true"></div><div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div></div>
     <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
@@ -1925,7 +1948,25 @@ function openCodex(focus: ClassId = classId) {
   $("to-sights").onclick = () => openSights();
   $("to-rivals").onclick = () => openRivals();
   $("to-bell").onclick = () => bellStation(host, "how");
-  wireArsenal("codex-tip", ".codex");
+  wireArsenal("codex-tip", ".codex"); wireCodex(focus);
+}
+/** The skill one looks at lies there as the card the night would deal, with everything it turns into underneath. */
+function wireCodex(focus: ClassId) {
+  const box = document.querySelector<HTMLElement>(".codex-card")!, tip = $("codex-tip"); let timer = 0, now = "";
+  const lay = (cls: ClassId, id: SkillId, lock: string) => {
+    const key = `${cls}:${id}`; if (key === now || !box.isConnected || box.offsetParent === null) return; now = key;
+    const d = SKILLS[id], el = d.element;
+    box.innerHTML = epicCardHtml({ attr: `tabindex="-1"`, accent: el ? ELEMENT_COLOR[el] : "#f2e6c8", rarity: lock ? "common" : d.signature ? "legendary" : "epic", ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", hero: lock ? undefined : cls, foe: "bruiser", title: d.name, tag: lock ? "LOCKED" : d.signature ? "SIGNATURE" : CLASSES[cls].title.toUpperCase(), gem: lock ? "?" : "1", delay: 0,
+      body: `<p class="${d.describe(1).length > 170 ? "long" : d.describe(1).length > 120 ? "mid" : d.describe(1).length < 46 ? "short" : ""}">${esc(d.describe(1))}</p>` }); tiltCards();
+  };
+  const read = (b: HTMLElement) => {
+    const id = b.dataset.skill as SkillId, cls = b.closest<HTMLElement>("[data-cls]")!.dataset.cls as ClassId, d = SKILLS[id], lock = b.dataset.lock ?? "";
+    tip.innerHTML = `<b>${esc(d.name)}</b><small>${lock ? `LOCKED · ${esc(lock)}` : d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"}</small><span><i>Level 5</i> ${esc(d.describe(5))}</span><span><i>${esc(d.evo.name)}</i> ${esc(d.evo.text)}</span>`;
+    // Painting a card for the first time takes a moment: only for a skill somebody stays on.
+    clearTimeout(timer); timer = window.setTimeout(() => lay(cls, id, lock), 70);
+  };
+  for (const b of document.querySelectorAll<HTMLElement>(".codex .chip[data-skill]")) for (const ev of ["mouseenter", "focus", "click"]) b.addEventListener(ev, () => read(b));
+  lay(focus, CLASSES[focus].start, "");
 }
 // ---------------------------------------------------------------- notes from below
 function openNotes() {
@@ -2030,27 +2071,32 @@ let importArmed = false; // importing replaces all progress, so it takes a secon
 function openSettings(back?: () => void) {
   settingsBack = back ?? (() => closeOverlay());
   const opt = (id: string, label: string, on: boolean) => `<button class="btn${on ? " primary" : ""}" data-set="${id}" aria-pressed="${on}">${label}</button>`;
-  overlay(`<div class="settings" style="max-width:640px"><div class="eyebrow">SETTINGS</div><h2>Make it yours.</h2>
-    <div class="set-row"><b>Sound</b><div class="vols"><label>EFFECTS <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="set-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
-    <div class="set-row"><b>In the background</b><div class="set-opts">${opt("far-off", "Quiet", !settings.farSound)}${opt("far-on", "Keep playing", settings.farSound)}</div></div>
-    <div class="set-row"><b>Screen shake</b><div class="vols"><label>${Math.round(settings.shake * 100)}% <input type="range" id="set-shake" min="0" max="1" step="0.1" value="${settings.shake}"/></label></div></div>
-    <div class="set-row"><b>Damage numbers</b><div class="set-opts">${opt("num-all", "All hits", settings.numbers === "all")}${opt("num-crits", "Crits only", settings.numbers === "crits")}${opt("num-off", "Off", settings.numbers === "off")}</div></div>
-    <div class="set-row"><b>Screen flashes</b><div class="set-opts">${opt("flash-full", "Full", !settings.calmFlash)}${opt("flash-calm", "Soft", settings.calmFlash)}</div></div>
-    <div class="set-row"><b>Light</b><div class="set-opts">${opt("light-full", "Full: shadows, glow", settings.light === "full")}${opt("light-simple", "Simple", settings.light === "simple")}</div></div>
-    <div class="set-row"><b>Shield marks</b><div class="set-opts">${opt("marks-on", "Shapes + colour", settings.marks)}${opt("marks-off", "Colour only", !settings.marks)}</div></div>
-    <div class="set-row"><b>Tips</b><div class="set-opts">${opt("tips-on", "On", settings.tips)}${opt("tips-off", "Off", !settings.tips)}<button class="btn" data-set="tips-reset">Show all again</button></div></div>
-    <div class="set-row"><b>Pad rumble</b><div class="set-opts">${opt("rumble-on", "On", settings.rumble)}${opt("rumble-off", "Off", !settings.rumble)}</div></div>
-    <div class="set-row"><b>Save data</b><div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div></div>
-    <div class="set-row"><b>Keys</b><div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div></div>
-    <div class="set-row"><b>Interface size</b><div class="set-opts">${[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v)).join("")}</div></div>
-    <div class="set-row"><b>Display</b><div class="set-opts"><button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button></div></div>
-    <p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>
-    <div class="modal-actions"><button class="btn primary" id="set-done">Done</button></div></div>`, "settings");
+  const row = (name: string, says: string, inner: string) => `<div class="set-row"><div><b>${name}</b><small>${says}</small></div>${inner}</div>`, opts = (...o: string[]) => `<div class="set-opts">${o.join("")}</div>`;
+  const slide = (id: string, name: string, v: number, step: number) => `<label>${name} <input type="range" id="${id}" min="0" max="1" step="${step}" value="${v}"/></label>`;
+  const group = (pic: Parameters<typeof sign>[0], name: string, inner: string) => `<section><h3>${sign(pic)} ${name}</h3>${inner}</section>`;
+  overlay(`<div class="settings"><aside><div class="eyebrow">SETTINGS</div><h2>Make it yours.</h2><div class="set-stage" id="set-stage"></div><p class="fine">This is how your night will look. Everything counts at once.</p>
+    <div class="modal-actions"><button class="btn primary" id="set-done">Done</button></div></aside><div class="set-groups">
+    ${group("speaker", "Sound", row("Loudness", "Steps, hits and bells. Music on its own.", `<div class="vols">${slide("set-sfx", "EFFECTS", sound.sfxVol, 0.05)}${slide("set-music", "MUSIC", sound.musicVol, 0.05)}</div>`)
+      + row("In the background", "When you look at another window.", opts(opt("far-off", "Quiet", !settings.farSound), opt("far-on", "Keep playing", settings.farSound))))}
+    ${group("eye", "Picture", row("Light", "Simple is easier on an older computer.", opts(opt("light-full", "Full: shadows, glow", settings.light === "full"), opt("light-simple", "Simple", settings.light === "simple")))
+      + row("Screen shake", "How hard the city takes a blow.", `<div class="vols">${slide("set-shake", `${Math.round(settings.shake * 100)}%`, settings.shake, 0.1)}</div>`)
+      + row("Screen flashes", "Soft is kinder to eyes that mind bright light.", opts(opt("flash-full", "Full", !settings.calmFlash), opt("flash-calm", "Soft", settings.calmFlash)))
+      + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
+      + row("Shield marks", "A shape for every element, not only its colour.", opts(opt("marks-on", "Shapes + colour", settings.marks), opt("marks-off", "Colour only", !settings.marks)))
+      + row("Interface size", "Menus, bars and words.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
+      + row("Display", "The whole screen, or a window.", opts(`<button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button>`)))}
+    ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div>`
+      + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
+      + row("Pad rumble", "A push in the hand with every heavy hit.", opts(opt("rumble-on", "On", settings.rumble), opt("rumble-off", "Off", !settings.rumble)))
+      + `<p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>`)}
+    ${group("tape", "Your save", row("Save data", "A file to keep, or to carry to another computer.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`))}
+    </div></div>`, "settings");
+  mountStage($("set-stage"));
   const again = () => { saveSettings(); openSettings(settingsBack); const b = document.querySelector<HTMLElement>(`[data-set="${last}"]`) ?? $("set-done"); b.focus(); };
   let last = "";
   $<HTMLInputElement>("set-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
   $<HTMLInputElement>("set-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
-  $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = +(ev.target as HTMLInputElement).value; saveSettings(); const l = (ev.target as HTMLElement).parentElement; if (l?.firstChild) l.firstChild.textContent = `${Math.round(settings.shake * 100)}% `; };
+  $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = +(ev.target as HTMLInputElement).value; saveSettings(); joltStage(); const l = (ev.target as HTMLElement).parentElement; if (l?.firstChild) l.firstChild.textContent = `${Math.round(settings.shake * 100)}% `; };
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.set!; last = k;
     if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
