@@ -59,6 +59,17 @@ test("the ultimate button works from the first second", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the skills of the night stand on the screen, wide and on a phone, tied where two can become one", async ({ page }) => {
+  await night(page);
+  await run(page, "void (r.devSetSkill('molotov', 5), r.devSetSkill('hottrail', 5))");
+  await expect(page.locator("#skills .thread.ready")).toHaveCount(1);
+  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const slots = page.locator("#skills .slot"); expect(await slots.count()).toBeGreaterThanOrEqual(3);
+    for (const s of await slots.all()) await expect(s).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("the hint for the ultimate names the key the player bound", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("stray-night-keys", JSON.stringify({ x: "q" })));
   await night(page);
