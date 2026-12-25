@@ -2,7 +2,6 @@ import "./style.css";
 import { pen } from "./gfx/surface";
 import { wordmark } from "./ui/wordmark";
 import { Renderer } from "./gfx/renderer";
-import { FRAME_W, FRAME_H } from "./gfx/strays";
 import { paintMinimap } from "./gfx/city";
 import { icon, iconCanvas, elementIcon, pixelSign, slotIcon, type Sign } from "./gfx/icons";
 import { epicCard, cardBack, cardScene, cardSubject, cardAction, cardAnim, foilTile, foilMask, type Rarity as CardRarity, type Scene } from "./gfx/cards";
@@ -144,7 +143,7 @@ document.getElementById("app")!.innerHTML = `
       <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
       <div id="daily" class="daily"></div>
     </section>
-    <section class="stage"><canvas id="stage" width="${FRAME_W * 6}" height="${FRAME_H * 6}"></canvas><div class="plinth"></div></section>
+    <section class="stage"><canvas id="stage" width="${SP_W}" height="${SP_W}"></canvas><div class="plinth"></div></section>
     <section class="panel frame">
       <div class="eyebrow"><span>CHOOSE YOUR WAKER</span></div>
       <div class="picks" id="picks"></div>
@@ -363,11 +362,11 @@ function drawStage(dt: number) {
   stageT += dt;
   const c = $<HTMLCanvasElement>("stage").getContext("2d")!;
   c.imageSmoothingEnabled = false;
-  c.clearRect(0, 0, FRAME_W * 6, FRAME_H * 6);
+  c.clearRect(0, 0, SP_W, SP_W);
   // Prep shows the species character you will play, not the avatar.
   const f = speciesAtlas(classId as SpeciesId, lookFor(classId, credRank(credLevel(credOf(classRecord(profile, classId as SpeciesId)))))).frames.idle;
   c.filter = isUnlocked(profile, classId) ? "none" : "brightness(0.25) saturate(0)";
-  c.drawImage(f[Math.floor(stageT * 7) % f.length], (SP_W - 54) / 2, SP_FOOT + 4 - 60, 54, 60, 0, 0, FRAME_W * 6, FRAME_H * 6); // 54x60 of the frame, four times
+  c.drawImage(f[Math.floor(stageT * 7) % f.length], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
   const k = prepGrain(innerWidth, innerHeight); if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
   const r = c.canvas.getBoundingClientRect(); drawPrep($<HTMLCanvasElement>("prep-art"), place, k, innerWidth, innerHeight, r.left + r.width / 2, r.bottom - 4 * k, dt);
@@ -1644,7 +1643,7 @@ function pick(i: number) {
 /** A figure that stands and breathes on a page for as long as the page is there. */
 function breathe(cv: HTMLCanvasElement, f: HTMLCanvasElement[]) {
   const c = cv.getContext("2d")!; let at = -1;
-  const step = (t: number) => { if (!cv.isConnected) return; requestAnimationFrame(step); const n = Math.floor(t / 140) % f.length; if (n === at) return; at = n; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(f[n], (54 - SP_W) / 2, 56 - SP_FOOT); }; // the same cut as on the page before the night
+  const step = (t: number) => { if (!cv.isConnected) return; requestAnimationFrame(step); const n = Math.floor(t / 140) % f.length; if (n === at) return; at = n; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(f[n], 0, 78 - SP_FOOT); };
   requestAnimationFrame(step);
 }
 function openPause() {
@@ -1653,7 +1652,7 @@ function openPause() {
   const gear = SLOTS.map((s) => run!.gear[s]).filter(Boolean) as Item[];
   const life = Math.max(0, Math.min(1, run.hp / run.stats.maxHp));
   overlay(`<div class="pause-page"><aside><div class="eyebrow">PAUSED · ${clock(run.time)}</div><h2>Catch a breather.</h2>
-    <div class="pz-stand" style="--ac:${ELEMENT_COLOR[SKILLS[CLASSES[run.classId].start].element ?? "none"]}"><canvas width="54" height="60" aria-hidden="true"></canvas><b>${esc(CLASSES[run.classId].title)}</b><i class="pz-life${life < 0.3 ? " low" : ""}"><i style="width:${Math.round(life * 100)}%"></i></i><small>${Math.ceil(run.hp)} / ${Math.round(run.stats.maxHp)} HEALTH</small></div>
+    <div class="pz-stand" style="--ac:${ELEMENT_COLOR[SKILLS[CLASSES[run.classId].start].element ?? "none"]}"><canvas width="${SP_W}" height="80" aria-hidden="true"></canvas><b>${esc(CLASSES[run.classId].title)}</b><i class="pz-life${life < 0.3 ? " low" : ""}"><i style="width:${Math.round(life * 100)}%"></i></i><small>${Math.ceil(run.hp)} / ${Math.round(run.stats.maxHp)} HEALTH</small></div>
     <div class="modal-actions pz-menu"><button class="btn primary" id="resume">Resume</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div></aside>
     <div class="pz-main"><div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
     ${buildPanel(run)}${divePanel(run)}
