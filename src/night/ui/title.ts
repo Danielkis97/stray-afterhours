@@ -119,7 +119,7 @@ function build(pw: number, ph: number): View {
 export type Title = { strike: (done: () => void) => void; warm: () => number };
 /** Puts the picture behind the page. `look` tells how much of the bell is home. */
 export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook): Title {
-  let v = build(innerWidth, innerHeight), c = canvas.getContext("2d")!, born = performance.now(), hit = -1, then: (() => void) | null = null, size = `${innerWidth}x${innerHeight}`, due = 0, shown = 0;
+  let v = build(innerWidth, innerHeight), c = canvas.getContext("2d")!, born = performance.now(), hit = -1, then: (() => void) | null = null, size = `${innerWidth}x${innerHeight}`, due = 0, shown = 0; const awake = new Set<SpeciesId>();
   const fit = () => { canvas.width = v.w; canvas.height = v.h; canvas.style.width = `${v.w * v.k}px`; canvas.style.height = `${v.h * v.k}px`; }; fit();
   const draw = (now: number) => {
     const t = (now - born) / 1000, q = hit < 0 ? -1 : (now - hit) / 1000, still = settings.shake === 0;
@@ -152,6 +152,8 @@ export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook): Tit
     if (!canvas.isConnected) return; requestAnimationFrame(step);
     if (now < due) return; due = now + 1000 / 62 - 4; shown++;
     const s = `${innerWidth}x${innerHeight}`; if (s !== size) { size = s; v = build(innerWidth, innerHeight); fit(); }
+    // Twelve figures painted at once held the first picture up for a quarter of a second: one a frame, behind the dark it opens from.
+    const next = v.crew.find((m) => !awake.has(m.id)); if (next) { awake.add(next.id); moonlit(next.id, Math.floor(next.ph * 6) % SP_FRAMES.idle, next.flip); born = now; c.fillStyle = "#05060c"; c.fillRect(0, 0, v.w, v.h); return; }
     draw(Math.max(now, born));
   };
   requestAnimationFrame(step);

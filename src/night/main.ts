@@ -81,7 +81,7 @@ import { palPicture, palReady } from "./gfx/palart";
 import { RIVALS, payRivals } from "./data/rivals";
 import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
 import { rivalPicture, rivalStand } from "./gfx/rivalart";
-import { cutFigure, cutIn } from "./gfx/cutin";
+import { cutAhead, cutFigure, cutIn } from "./gfx/cutin";
 import { heard } from "./game/keepers";
 import { MARK_COLOR, MARK_KINDS, MARK_NAME, type MarkKind } from "./game/landmarks";
 import { BELL_TALE, SIGHTS, sightPlace } from "./data/sights";
@@ -873,7 +873,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
-  if (kind === "ultready") { if (run) cutFace(run.classId, ULTIMATES[run.classId].color); toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
+  if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
@@ -886,7 +886,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "questitem") { toast(`${text.toUpperCase()} · IT GOES DOWN TO LOWBELL WITH YOU`, true); }
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
   if (kind === "rival") versus(text as ClassId, !!data);
-  if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], cutFigure(`rival:${text}`, () => rivalStand(text as ClassId), RIVAL_COLOR[text as ClassId]));
+  if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], cutFigure(...rivalFace(text as ClassId)));
   if (kind === "rivaldown") introduce(RIVAL_COLOR[text as ClassId], "DUEL WON · WALK TO YOUR CHOICE", CLASSES[text as ClassId].title, `"${RIVALS[text as ClassId].beaten}"`);
   if (kind === "rivalhand") { introduce(RIVAL_COLOR[text as ClassId], "THEY WILL TURN UP AT THE NEXT BOSS", "Handshake", `"${RIVALS[text as ClassId].hand}"`); crewKey = "-"; }
   if (kind === "rivalbag") introduce("#ffcf4a", "THEY WILL BE BACK FOR IT", "The bag is yours", `"${RIVALS[text as ClassId].bag}"`);
@@ -979,7 +979,12 @@ let bossCutEndsAt = Number.POSITIVE_INFINITY, bossCutHushed = false;
 let cutRaf = 0;
 const CUT_MS = 1700;
 /** The face of the Waker as awakened as it is right now, large, on a band of this colour. */
-const cutFace = (cls: ClassId, color: string) => { const look = view?.waking, rank = Math.min(2, look?.rank ?? 0); return cutFigure(`${cls}:${rank}:${look?.el ?? ""}`, () => speciesAtlas(cls as SpeciesId, look && { ...look, rank }).frames.idle[0], color); };
+const faceOf = (cls: ClassId): [string, () => HTMLCanvasElement] => { const look = view?.waking, rank = Math.min(2, look?.rank ?? 0); return [`${cls}:${rank}:${look?.el ?? ""}`, () => speciesAtlas(cls as SpeciesId, look && { ...look, rank }).frames.idle[0]]; };
+const cutFace = (cls: ClassId, color: string) => cutFigure(...faceOf(cls), color);
+/** The bar is half full: the face for the banner is painted now, a little each frame, so that nothing stops when the moment comes. */
+const faceAhead = (r: Run, ms: number) => (!r.rivals.foe || cutAhead(...rivalFace(r.rivals.foe.id), ms)) && (r.ult < 0.5 || cutAhead(...faceOf(r.classId), ULTIMATES[r.classId].color, ms));
+/** A rival awakens in the middle of a duel: theirs is painted from the first bow on. */
+const rivalFace = (id: ClassId): [string, () => HTMLCanvasElement, string] => [`rival:${id}`, () => rivalStand(id), RIVAL_COLOR[id]];
 // Evolutions and fusions reuse the band in gold with the skill's icon instead of the Waker.
 function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMATES[cls].color, art?: string | ReturnType<typeof cutFigure>) {
   const el = $("ult-cut"), cv = $<HTMLCanvasElement>("ult-band"), title = $("ult-name"), icon = typeof art === "string" ? art : "";
@@ -2494,7 +2499,7 @@ function picture(now: number) {
     renderer.setWide(!!run.arena);
     view.draw(dt);
     updateHud(now);
-    if (run.phase !== "dead") { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
+    if (run.phase !== "dead" && faceAhead(run, 2.5)) { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;
     // The song steps back while the fight stands still, and thins out when health runs low.

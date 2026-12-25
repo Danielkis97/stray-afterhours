@@ -20,7 +20,8 @@ export function twice(src: Uint32Array, w: number, h: number): Uint32Array {
   return out;
 }
 /** Head and chest of a figure, four times as fine: what the band shows; axis: where the middle of the body is in it (a scarf or a wing may reach far to one side). */
-function bust(img: HTMLCanvasElement): { cv: HTMLCanvasElement; axis: number } {
+type Bust = { cv: HTMLCanvasElement; axis: number };
+function* bust(img: HTMLCanvasElement): Generator<void, Bust, void> {
   const W = img.width, H = img.height, src = new Uint32Array(img.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data.buffer);
   let y0 = H, y1 = 0, x0 = W, x1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src[y * W + x] >>> 24 > 128) { y0 = Math.min(y0, y); y1 = y; break; }
   const high = Math.min(42, Math.round((y1 - y0) * 0.74)); // the short ones down to the belt as well, not to the knees
@@ -30,7 +31,7 @@ function bust(img: HTMLCanvasElement): { cv: HTMLCanvasElement; axis: number } {
   // An awakened figure carries light around it: only the figure itself stands on the band.
   const seen = new Uint16Array(w * h), size = [0]; for (let i = 0; i < px.length; i++) if (px[i] && !seen[i]) { const id = size.length, todo = [i]; size.push(0); seen[i] = id; for (let q; (q = todo.pop()) !== undefined;) { size[id]++; for (const k of [q - 1, q + 1, q - w, q + w]) if (px[k] && !seen[k]) { seen[k] = id; todo.push(k); } } }
   const main = size.indexOf(Math.max(...size)); for (let i = 0; i < px.length; i++) if (seen[i] !== main) px[i] = 0;
-  px = twice(twice(px, w, h), w * 2, h * 2) as Uint32Array<ArrayBuffer>;
+  yield; const half = twice(px, w, h); yield; px = twice(half, w * 2, h * 2) as Uint32Array<ArrayBuffer>; yield;
   const cv = Object.assign(document.createElement("canvas"), { width: w * 4, height: h * 4 }); cv.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer), w * 4, h * 4), 0, 0); return { cv, axis: (W / 2 - x0 + 1) * 4 };
 }
 
@@ -49,21 +50,29 @@ function cloth(P: number[], W: number, h: number, hot: number): HTMLCanvasElemen
   c.putImageData(im, 0, 0); return cv;
 }
 /** The figure with a pale edge like a sticker and a dark one round that, the same figure in full light, and its bare shape. */
-function sticker({ cv: b, axis }: ReturnType<typeof bust>, pale: number, tone: number) {
+type Sticker = { full: HTMLCanvasElement; lit: HTMLCanvasElement; bare: HTMLCanvasElement; w: number; h: number; ax: number };
+function* sticker({ cv: b, axis }: Bust, pale: number, tone: number): Generator<void, Sticker, void> {
   const p = 6, w = b.width + p * 2, h = b.height + p, src = new Uint32Array(w * h), from = pixelsOf(b); for (let y = 0; y < b.height; y++) src.set(from.subarray(y * b.width, (y + 1) * b.width), (y + p) * w + p);
   const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && (y >= h ? src[(h - 1) * w + x] : src[y * w + x]) > 0, ring: [number, number, number][] = [];
   for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = x * x + y * y; if (d && d <= 27) ring.push([x, y, d <= 10 ? 1 : 2]); } ring.sort((q, r) => q[2] - r[2]);
   const full = src.slice(), lit = new Uint32Array(w * h), bare = new Uint32Array(w * h), ink = abgr(INK);
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+  for (let y = 0, i = 0; y < h; y++) { if (y % 6 === 5) yield; for (let x = 0; x < w; x++, i++) {
     const v = src[i]; if (v) { const up = (s: number) => { const q = (v >>> s) & 255; return Math.round(q + (255 - q) * 0.62); }; lit[i] = (0xff000000 | (up(16) << 16) | (up(8) << 8) | up(0)) >>> 0; bare[i] = tone; continue; }
     for (const [dx, dy, k] of ring) if (at(x + dx, y + dy)) { full[i] = k === 1 ? pale : ink; break; }
-  }
+  } }
   const cv = (d: Uint32Array) => { const q = surface(w, h), c = pen(q), im = c.createImageData(w, h); new Uint32Array(im.data.buffer).set(d); c.putImageData(im, 0, 0); return q; };
-  return { full: cv(full), lit: cv(lit), bare: cv(bare), w, h, ax: axis + p };
+  const a = cv(full); yield; const l = cv(lit); yield; return { full: a, lit: l, bare: cv(bare), w, h, ax: axis + p };
 }
-const stickers = new Map<string, ReturnType<typeof sticker>>();
-/** Paints what a banner will need while there is still time for it. */
-export function cutFigure(key: string, img: () => HTMLCanvasElement, color: string) { const k = `${key}:${color}`; let s = stickers.get(k); if (!s) { if (stickers.size > 5) stickers.clear(); const P = tones(color); stickers.set(k, (s = sticker(bust(img()), abgr("#fff6e4"), P[4]))); } return s; }
+const stickers = new Map<string, Sticker>(), begun = new Map<string, Generator<void, Sticker, void>>();
+function* figure(img: () => HTMLCanvasElement, color: string): Generator<void, Sticker, void> { const from = img(); yield; const b = yield* bust(from); return yield* sticker(b, abgr("#fff6e4"), tones(color)[4]); }
+/** Paints what a banner will need a little further, as long as `ms` allows; true once it is there. */
+export function cutAhead(key: string, img: () => HTMLCanvasElement, color: string, ms: number): boolean {
+  const k = `${key}:${color}`; if (stickers.has(k)) return true;
+  let it = begun.get(k); if (!it) { begun.clear(); begun.set(k, (it = figure(img, color))); }
+  for (const t0 = performance.now(); ;) { const q = it.next(); if (q.done) { if (stickers.size > 5) stickers.clear(); stickers.set(k, q.value); begun.delete(k); return true; } if (performance.now() - t0 >= ms) return false; }
+}
+/** The figure of a banner, now: whatever has not been painted ahead is painted here. */
+export function cutFigure(key: string, img: () => HTMLCanvasElement, color: string): Sticker { cutAhead(key, img, color, Infinity); return stickers.get(`${key}:${color}`)!; }
 /** Five shades of a colour that stay a colour: yellow falls to amber and cream to sand, never to khaki. Then ink. */
 function tones(color: string): number[] {
   const n = parseInt(color.slice(1, 7), 16), q = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255), hi = Math.max(...q), lo = Math.min(...q), l = (hi + lo) / 2, d = hi - lo;
@@ -74,7 +83,7 @@ function tones(color: string): number[] {
 
 export type CutIn = { draw(t: number): void; /** middle of the band where the words begin, in screen pixels */ x: number; y: number; high: number; wide: number };
 /** One banner on its canvas. `figure` is the fighter's portrait, or null when something else stands there (the icon of an evolution). */
-export function cutIn(cv: HTMLCanvasElement, sw: number, sh: number, ms: number, color: string, figure: ReturnType<typeof sticker> | null): CutIn {
+export function cutIn(cv: HTMLCanvasElement, sw: number, sh: number, ms: number, color: string, figure: Sticker | null): CutIn {
   const low = Math.min(sw, sh), s = low < 620 ? 1 : low < 1200 ? 2 : low < 1700 ? 3 : 4, W = Math.ceil(sw / s), H = Math.ceil(sh / s), tall = H > W, h = tall ? 66 : 84;
   cv.width = W; cv.height = H; cv.style.width = `${W * s}px`; cv.style.height = `${H * s}px`;
   const c = cv.getContext("2d")!, r = ramp(color), fx = Math.round(W * (tall ? 0.2 : 0.235)), mid = Math.round(H * (tall ? 0.38 : 0.43)), base = cloth(tones(color), W, h, fx / W + 0.12), flat = surface(W, h), f = pen(flat), slip = (x: number) => Math.round((W / 2 - x) * SLOPE), burst = flareFx(color, tall ? 64 : 124);
