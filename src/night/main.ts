@@ -137,7 +137,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="lobby-grid">
     <section class="hero">
       <span class="eyebrow" id="prep-tag">GETTING READY · THE CITY ABOVE</span>
-      <h1 id="prep-title">UP<br><em>TOP</em></h1>
+      <h1 id="prep-title">UP <br><em>TOP</em></h1>
       <p id="prep-text">The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.</p>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <button id="start-m" class="btn primary start-m" disabled>Start</button>
@@ -236,7 +236,7 @@ function renderClass() {
   const c = CLASSES[classId], sk = SKILLS[c.start];
   const locked = !isUnlocked(profile, classId), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk)}</div><div class="drawback">− ${esc(c.drawback)}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : ""}`;
   wireArsenal();
   wireCred();
   renderGear();
@@ -350,7 +350,7 @@ const placeOpen = (p: StageId) => (p === "depths" ? depthsOpen() : p === "tower"
 function renderPlace() {
   const down = place === "depths", up = place === "tower", best = feats(profile).depths ?? 0, top = feats(profile).tower ?? 0;
   $("prep-tag").textContent = down ? "GETTING READY · THE DEPTHS" : up ? "GETTING READY · THE CLOCK TOWER" : "GETTING READY · THE CITY ABOVE";
-  $("prep-title").innerHTML = down ? "THE<br><em>DEPTHS</em>" : up ? "THE<br><em>TOWER</em>" : "UP<br><em>TOP</em>";
+  $("prep-title").innerHTML = down ? "THE <br><em>DEPTHS</em>" : up ? "THE <br><em>TOWER</em>" : "UP <br><em>TOP</em>";
   $("prep-text").textContent = down
     ? `Room by room, floor by floor. Clear a room, take what its door promised, pick the next one. A boss guards every way down, and only the lift behind it brings your loot home.${best ? ` Deepest so far: room ${best}.` : ""}`
     : up ? `Every room lasts one stroke: thirteen seconds. Then time runs back, and whoever you just were fights beside you. Hold, wind, ring and strike together with yourself, floor by floor, up to the keeper nobody talks about.${top ? ` Highest so far: floor ${top}.` : ""}`
