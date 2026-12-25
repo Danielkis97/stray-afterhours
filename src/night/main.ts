@@ -13,6 +13,7 @@ import { foeFace, foeSprite } from "./gfx/enemies";
 import { medalUrl } from "./gfx/bellart";
 import { trophyPic } from "./ui/trophyart";
 import { joltStage, mountStage } from "./ui/setstage";
+import { tileArt } from "./ui/hubart";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -181,7 +182,7 @@ document.getElementById("app")!.innerHTML = `
 </section>
 <section id="hubhud" class="hidden" aria-label="Lowbell">
   <div class="hub-id frame"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span><b id="hub-name"></b><small id="hub-net">LOWBELL · LOCAL</small></span></div>
-  <div class="hub-actions"><button class="btn primary" id="hub-portal">Up top ▶</button><button class="btn" id="hub-locker">Locker</button><button class="btn" id="hub-mirror">Mirror</button><button class="btn" id="hub-codex">Codex</button><button class="btn" id="hub-journal">Journal</button><button class="btn" id="hub-passport">Passport</button><button class="btn" id="hub-orders">Orders</button><button class="btn" id="hub-trophies">Trophies</button><button class="btn" id="hub-settings">Settings</button></div>
+  <div class="hub-actions">${([["portal", "gate", "Up top"], ["locker", "locker", "Locker"], ["mirror", "mirror", "Mirror"], ["codex", "codex", "Codex"], ["journal", "journal", "Journal"], ["passport", "passport", "Passport"], ["orders", "orders", "Orders"], ["trophies", "trophies", "Trophies"], ["settings", "settings", "Settings"]] as const).map(([id, art, name]) => `<button class="btn hub-tile${id === "portal" ? " primary" : ""}" id="hub-${id}"><span>${name}</span><img src="${tileArt(art)}" alt=""/></button>`).join("")}</div>
   <button class="hub-quest hidden" id="hub-quest"></button>
   <div class="quest-note" id="quest-note" role="status"></div>
   <div class="hub-read hidden" id="hub-read" aria-live="polite"></div>
@@ -2173,7 +2174,7 @@ $("hub-portal").onclick = () => { place = "city"; enterPrep(); }; // "Up top" me
 $("hub-locker").onclick = () => openStash();
 const nearlyFull = () => profile.stash.length >= STASH_WARN;
 function renderLockerBadge() {
-  const b = $("hub-locker"); b.textContent = `Locker${profile.unseen ? ` (${profile.unseen} new)` : ""}${nearlyFull() ? ` ${profile.stash.length}/${STASH_MAX}` : ""}`;
+  const b = $("hub-locker"); b.querySelector("em")?.remove(); if (profile.unseen || nearlyFull()) b.insertAdjacentHTML("beforeend", `<em>${nearlyFull() ? `${profile.stash.length}/${STASH_MAX}` : `${profile.unseen} new`}</em>`);
   b.classList.toggle("full", nearlyFull()); b.title = nearlyFull() ? "Nearly full. Salvage what you never wear, or the weakest things are given away." : "";
 }
 $("hub-mirror").onclick = () => openCharacter(false);
