@@ -117,6 +117,7 @@ test("the display is the Tower's own: floor, watch, bell key; the climb survives
   await expect(page.locator(".report").first()).toContainText("FLOOR");
   const save = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}"), KEY) as { history: { tower?: number }[]; best?: unknown };
   expect(save.history[0].tower).toBe(1); expect(save.best ?? null).toEqual(best);
+  await page.click("#again"); await page.waitForFunction(`!!${N}.run?.tower && ${N}.run.time < 9`, undefined, { timeout: 30_000 }); // where the night was, not where a fresh page would start
   expect(errors).toEqual([]);
 });
 
@@ -131,7 +132,10 @@ test("the right gate stays chained until a Tollkeeper has fallen; then it leads 
   expect(await gate()).toEqual([false, "The Tower"]);
   await page.evaluate(`((h) => { const s = h.stations.find((q) => q.id === "arena"); h.x = s.x; h.y = s.y + 14; })(${N}.hub)`);
   await expect(page.locator("#hub-prompt")).toContainText("clock tower", { timeout: 20_000 }); await page.keyboard.press("e");
-  await expect(page.locator("#lobby")).toContainText(/TOWER/); await expect(page.locator("#start")).toHaveText(/Climb/); await page.click("#start");
+  await expect(page.locator("#lobby")).toContainText(/TOWER/); await expect(page.locator("#start")).toHaveText(/Climb/);
+  // "Up top" is the city, even right after somebody stood at another gate.
+  await page.click("#back-hub"); await page.click("#hub-portal"); await expect(page.locator("#lobby")).toContainText(/UP TOP/); await expect(page.locator("#start")).not.toHaveText(/Climb/); await page.click("#back-hub");
+  await page.evaluate(`((h) => { const s = h.stations.find((q) => q.id === "arena"); h.x = s.x; h.y = s.y + 14; })(${N}.hub)`); await expect(page.locator("#hub-prompt")).toContainText("clock tower", { timeout: 20_000 }); await page.keyboard.press("e"); await expect(page.locator("#start")).toHaveText(/Climb/); await page.click("#start");
   await page.waitForFunction(`!!${N}.run?.tower`); await expect(page.locator("#wave")).toHaveText("FLOOR 1");
   expect(errors).toEqual([]);
 });

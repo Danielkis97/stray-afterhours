@@ -342,7 +342,7 @@ export const QUESTS: Quest[] = [
         "Now the end. There's a clock under this town, they say, and it strikes thirteen. I need to know how long you hold the last one. Nobody who hears it ever counts.",
         "If you get up there: two floors. That should do.",
       ] } },
-      { id: "clock", kind: "clock", floor: 2, line: "In the Tower: climb to the second floor and listen to how a stroke ends.", done: "It does not end. It gets so quiet that you cannot tell any more." },
+      { id: "clock", kind: "clock", floor: 2, line: "In the Tower: solve the second floor and listen to how a stroke ends.", done: "It does not end. It gets so quiet that you cannot tell any more." },
       { id: "tank", kind: "talk", line: "The song is about somebody. Ask Tank, he was in that van.", done: "The driver was called Penny. She went back for somebody. She always went back for somebody.", talk: { who: "tank", say: [
         "A second verse. So. And you come to me.",
         "Thirty nights in that van. Everybody thinks it was full. It had one more seat.",

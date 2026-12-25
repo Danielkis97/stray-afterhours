@@ -408,7 +408,7 @@ sound.where = (cue) => {
 // Puts a new or restored Run on screen.
 function attachRun(r: Run, orders: Orders | null) {
   ordersRun = orders;
-  classId = r.classId;
+  classId = r.classId; if (!orders) place = r.stage; // "Go again" goes back to where this night was, also after a restore
   scene = "run";
   net?.pause();
   $("hubhud").classList.add("hidden");
@@ -803,7 +803,7 @@ const host: Host = {
   claim: (i, pay) => { const got = pay(i); if (got) { const f = feats(profile); f.contracts = (f.contracts ?? 0) + 1; announceFeats(checkAchievements(profile), 400); saveProfile(profile); } return got; },
   sound: (c) => sound.play(c), toast: (t, big) => toast(t, big), badge: () => renderLockerBadge(), gear: () => { if (!$("lobby").classList.contains("hidden")) renderGear(); },
   me: () => { const a = activeCharacter(profile)?.appearance, f = a ? figureNow(a, "front", "idle", 0) : speciesAtlas(classId as SpeciesId).portrait, c = document.createElement("canvas"); c.width = f.width; c.height = f.height; pen(c).drawImage(f, 0, 0); return c; },
-  night: () => { if ($("lobby").classList.contains("hidden")) enterPrep(); },
+  night: () => { if ($("lobby").classList.contains("hidden")) { place = "city"; enterPrep(); } },
 };
 const openShop = () => shopStation(host);
 const openContracts = () => boardStation(host);
@@ -2110,7 +2110,7 @@ new IntersectionObserver(([e]) => $("start-m").classList.toggle("near", e.isInte
 $("open-stash").onclick = () => openStash();
 $("open-char").onclick = () => openCharacter(false);
 $("back-hub").onclick = () => enterHub();
-$("hub-portal").onclick = enterPrep;
+$("hub-portal").onclick = () => { place = "city"; enterPrep(); }; // "Up top" means the city, whatever gate was opened last
 $("hub-locker").onclick = () => openStash();
 const nearlyFull = () => profile.stash.length >= STASH_WARN;
 function renderLockerBadge() {

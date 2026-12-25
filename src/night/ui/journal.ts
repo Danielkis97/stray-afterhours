@@ -101,7 +101,7 @@ export function questLine(p: Profile, h: JournalHost) {
   const html = q && s ? `<img class="px" src="${face(q.who)}" alt=""/><span><small>${esc(q.title)}${n ? ` · ${n[0]}/${n[1]}` : ""}</small>${esc(s.line)}</span>` : ""; el.classList.toggle("hidden", !html); if (html === lineShown) return; const step = lineShown && html; lineShown = html; el.innerHTML = html; if (q) el.style.setProperty("--c", q.color); if (step) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); } el.onclick = () => openJournal(h, q?.id);
 }
 const slips: Note[] = []; let until = 0;
-export const tellNote = (n: Note) => { if (n.kind === "step") slips.splice(0, slips.length, ...slips.filter((s) => s.kind !== "step")); slips.push(n); };
+export const tellNote = (n: Note) => { if (n.kind === "step") slips.splice(0, slips.length, ...slips.filter((s) => s.kind !== "step" || s.title !== n.title)); slips.push(n); };
 export const slipsWaiting = () => slips.length;
 /** Every picture. `free`: nothing else wants to be read right now. */
 export function noteTick(now: number, free: boolean, h: JournalHost) {

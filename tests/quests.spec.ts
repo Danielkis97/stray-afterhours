@@ -157,7 +157,10 @@ test("the page: a talk with its answers by keys, the journal with its four pages
   await page.keyboard.press("j"); await expect(page.locator(".journal")).toBeVisible(); await expect(page.locator(".jr-now")).toContainText("four letters"); await expect(page.locator(".jr-now li")).toHaveCount(4);
   for (const t of ["small", "street", "company"]) { await page.keyboard.press("ArrowRight"); await expect(page.locator(`.jr-book.t-${t}`)).toBeVisible(); } await page.keyboard.press("ArrowRight"); await expect(page.locator(".jr-book.t-stories")).toBeVisible();
   await page.click("[data-pin]"); await expect(page.locator("#hub-quest")).toBeHidden(); await page.click("[data-pin]"); await expect(page.locator("#hub-quest")).toBeVisible(); await page.keyboard.press("Escape"); await expect(page.locator(".journal")).toBeHidden();
-  await page.click("#hub-quest"); await expect(page.locator(".journal")).toBeVisible(); await page.keyboard.press("j"); await expect(page.locator(".journal")).toBeHidden(); expect(errors).toEqual([]);
+  await page.click("#hub-quest"); await expect(page.locator(".journal")).toBeVisible();
+  // Two stories that moved in one night are both told; the same story only with its newest step.
+  expect(await page.evaluate(async () => { const { tellNote, slipsWaiting } = await import(/* @vite-ignore */ "/src/night/ui/journal.ts" as string), n = slipsWaiting(); for (const t of ["A", "B", "A"]) tellNote({ kind: "step", title: t, text: "x", color: "#ffffff", who: "poppet" }); return slipsWaiting() - n; })).toBe(2);
+  await page.keyboard.press("j"); await expect(page.locator(".journal")).toBeHidden(); expect(errors).toEqual([]);
 });
 
 test("nobody gets stuck: a lost moth can always be fetched, a seat ends with the visit, the passport waits for a talk, the telescope for no one", async () => {
