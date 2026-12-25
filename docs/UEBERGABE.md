@@ -44,6 +44,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 1. **Bosse in Blender**: Landlord und Mother Moth. Modelle fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`, neben einem Spiel nur ein Prozess auf einem Kern, ohne Spiel drei). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
    Meldet der Packer "CUT OFF", ragt etwas aus dem Rahmen von 208 x 178: die Pose im Modell anpassen, nicht den Rahmen.
    Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
+   Weißer Pelz ohne Falten: `knee` in `TUNE` in `pack.py` (0,5) drückt helle Stellen weich zusammen, die Rohbilder haben genug Stufen.
 2. **Bilder der Stadt mit mehr Rand** (Hexenhütte, Tannen, Portal und 110 andere): die Tabelle `ROOM` in `art/street/models.py` ist fertig. Rendern (`work/tools/street-guard.ps1 <datei mit namen>`), dann `py art/street/pack.py`, dann in der Stadt ansehen.
 3. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
 4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
