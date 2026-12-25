@@ -20,12 +20,12 @@ const mix = blender(BASE);
 const step = (i: number, n: number) => { const p = (i / n) * Math.PI * 2; return { lx: 10 + 9 * Math.sin(p), ly: Math.max(0, 5 * Math.cos(p)), rx: -10 - 9 * Math.sin(p), ry: Math.max(0, -5 * Math.cos(p)) }; };
 const DRAW: Pose = { lean: -0.12, nx: 6, ny: -96, ca: Math.PI - 0.5, fx: -30, fy: -60, hp: -0.1, jaw: 0.3 };
 const THROW: Pose = { lean: 0.18, nx: 46, ny: -66, ca: 1.25, fx: -26, fy: -56, jaw: 0.7, lx: 16, rx: -14 };
-const BAG: Pose = { lean: -0.08, fx: 4, fy: -104, nx: 34, ny: -44, ca: 0.2, hp: -0.25, jaw: 0.6 };
+const BAG: Pose = { lean: -0.08, fx: -46, fy: -113, nx: 34, ny: -44, ca: 0.2, hp: -0.25, jaw: 0.6 };
 const SWING0: Pose = { lean: -0.16, nx: 40, ny: -98, ca: Math.PI * 0.93, wr: 1, wb: Math.PI * 0.25, fx: -30, fy: -62, jaw: 0.3 }; // the cane up beside his hat, the ball swings clear of his face
 const SWING1: Pose = { lean: 0.2, nx: 48, ny: -62, ca: 1.35, wr: 1, wb: 0.4, fx: -22, fy: -54, jaw: 0.8, lx: 18, rx: -16 };
 const RAISE: Pose = { lean: -0.12, nx: 24, ny: -112, ca: Math.PI, fx: -26, fy: -60, bob: -3, hp: -0.25, jaw: 0.6, hat: 1 };
 const SLAM: Pose = { lean: 0.22, nx: 40, ny: -34, ca: 0.05, bob: 3, jaw: 0.9, smash: 1, dust: 1, lx: 16, rx: -14 };
-const KEYS: Pose = { lean: -0.1, fx: 10, fy: -108, nx: 30, ny: -42, ca: 0.15, hp: -0.2, jaw: 0.5 };
+const KEYS: Pose = { lean: -0.1, fx: -45, fy: -114, nx: 30, ny: -42, ca: 0.15, hp: -0.2, jaw: 0.5 }; // both held up beside his head, never in front of it
 const DUCK: Pose = { lean: 0.42, hp: 0.3, nx: 34, ny: -40, ca: 1.0, fx: -30, fy: -46, bob: 3, jaw: 0.4, lx: 18, rx: -18 };
 
 const ANIMS: Figure["anims"] = {
@@ -35,8 +35,8 @@ const ANIMS: Figure["anims"] = {
   wind0: { n: 6, fps: 12, hold: 4, at: (i) => (i < 4 ? mix({}, DRAW, ease(i / 3)) : { ...DRAW, ny: -96 - (i % 2), seed: i }) },
   rel0: { n: 7, fps: 13, at: (i) => ({ ...(i < 3 ? THROW : mix(THROW, {}, ease((i - 2) / 4))), notes: i < 6 ? (i + 1) / 6 : 0, seed: i }) },
   // 1 Rent Due: he hoists a money bag high and shakes it; the coins come down.
-  wind1: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, BAG, ease(i / 4)) : { ...BAG, fy: -104 + (i % 2) * 3, seed: i }) },
-  rel1: { n: 8, fps: 12, at: (i) => ({ ...(i < 4 ? { ...BAG, fy: -100 + (i % 2) * 6 } : mix(BAG, {}, ease((i - 3) / 4))), coins: i < 7 ? (i + 1) / 7 : 0, seed: i }) },
+  wind1: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? mix({}, BAG, ease(i / 4)) : { ...BAG, fy: BAG.fy! + (i % 2) * 3, seed: i }) },
+  rel1: { n: 8, fps: 12, at: (i) => ({ ...(i < 4 ? { ...BAG, fy: BAG.fy! + 2 + (i % 2) * 6 } : mix(BAG, {}, ease((i - 3) / 4))), coins: i < 7 ? (i + 1) / 7 : 0, seed: i }) },
   // 2 Wrecking Ball: a ball on a chain hangs off the cane; he winds it back and lets it fly.
   wind2: { n: 7, fps: 12, hold: 5, at: (i) => (i < 5 ? { ...mix({}, SWING0, ease(i / 4)), wr: Math.min(1, i / 2) } : { ...SWING0, wb: SWING0.wb! + (i % 2) * 0.1, seed: i }) },
   rel2: { n: 7, fps: 14, at: (i) => ([
