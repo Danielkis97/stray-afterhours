@@ -170,6 +170,17 @@ test("on a small window every page of the town shows the button that closes it",
   }
 });
 
+test("every goal on the trophy wall has a picture of its own", async ({ page }) => {
+  await town(page); await page.click("#hub-trophies");
+  await page.waitForFunction("[...document.querySelectorAll('[data-tro]')].every((i) => i.src && i.complete)");
+  const out = await page.evaluate(async () => {
+    const { bare } = await import("/src/night/ui/trophyart.ts" as any), { ACHIEVEMENTS } = await import("/src/night/data/achievements.ts" as any);
+    const empty = [...document.querySelectorAll<HTMLImageElement>("[data-tro]")].filter((i) => { const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext("2d")!; x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 90) n++; return n < 40; }).map((i) => i.dataset.tro);
+    return { bare: bare(ACHIEVEMENTS), empty, all: document.querySelectorAll("[data-tro]").length === ACHIEVEMENTS.length };
+  });
+  expect(out).toEqual({ bare: [], empty: [], all: true });
+});
+
 test("Escape leaves a shrine without a blessing, and a slider in the pause menu", async ({ page }) => {
   await night(page);
   await run(page, "void (() => { const o = r.objectives.find((q) => q.kind === 'shrine' && !q.used); r.keys = 1; r.px = o.x; r.py = o.y + 12; })()");

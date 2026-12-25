@@ -11,6 +11,7 @@ import { credRank, lookFor } from "./gfx/look";
 import { sweepsAhead } from "./gfx/fxbook";
 import { foeFace, foeSprite } from "./gfx/enemies";
 import { medalUrl } from "./gfx/bellart";
+import { trophyPic } from "./ui/trophyart";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -1160,14 +1161,17 @@ function openTrophies() {
   const due = checkAchievements(profile); if (due.length) { saveProfile(profile); announceFeats(due.slice(0, 3), 300); } // reached before the goal was on the wall
   const f = feats(profile), have = ACHIEVEMENTS.filter((a) => f.got[a.id]).length;
   const groups = [...new Set(ACHIEVEMENTS.map((a) => a.group))];
-  overlay(`<div class="trophies" style="max-width:860px"><div class="eyebrow">ACHIEVEMENTS · ${have} / ${ACHIEVEMENTS.length}</div><h2>Trophy wall</h2>
+  overlay(`<div class="trophies"><div class="eyebrow">ACHIEVEMENTS · ${have} / ${ACHIEVEMENTS.length}</div><h2>Trophy wall</h2>
     <div class="tro-bar"><i style="width:${Math.round((have / ACHIEVEMENTS.length) * 100)}%"></i></div>
     ${lifetimeStats()}${runHistory()}
     ${groups.map((g) => `<h3>${esc(g)}</h3><div class="tro-grid">${ACHIEVEMENTS.filter((a) => a.group === g).map((a) => {
       const got = !!f.got[a.id], n = Math.min(a.need, a.have(profile, f));
-      return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><b>${sign(got ? "trophy" : "lock")} ${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div>`;
+      return `<div class="tro${got ? " got" : ""}" data-pad tabindex="0"><div class="tro-pic"><img data-tro="${a.id}" alt=""/></div><div><b>${esc(a.name)}</b><small>${esc(a.text)}</small>${got ? `<em>${new Date(f.got[a.id]).toLocaleDateString()}</em>` : a.need > 1 ? `<span class="tro-p"><i style="width:${Math.round((n / a.need) * 100)}%"></i></span><em>${n.toLocaleString("en")} / ${a.need.toLocaleString("en")}</em>` : ""}</div></div>`;
     }).join("")}</div>`).join("")}
     <div class="modal-actions"><button class="btn primary" id="close">Close</button></div></div>`, "help");
+  // The pictures come a few at a time, from the top: the page is there at once.
+  const wait = Array.from(document.querySelectorAll<HTMLImageElement>("[data-tro]")), by = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
+  const hang = () => { const t0 = performance.now(); while (wait.length && performance.now() - t0 < 7) { const i = wait.shift()!; i.src = trophyPic(by.get(i.dataset.tro!)!); } if (wait[0]?.isConnected) requestAnimationFrame(hang); }; hang();
   $("close").onclick = closeOverlay;
 }
 
