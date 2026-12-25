@@ -10,6 +10,7 @@ import { speciesAtlas, SP_KEY, SP_W, SP_FOOT, type SpeciesId } from "./gfx/speci
 import { credRank, lookFor } from "./gfx/look";
 import { sweepsAhead } from "./gfx/fxbook";
 import { foeFace, foeSprite } from "./gfx/enemies";
+import { medalUrl } from "./gfx/bellart";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -49,7 +50,7 @@ import { recordContracts } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
 import { MATERIALS, MAT_IDS, noMats, type Mats } from "./data/materials";
 import { mats } from "./game/workshop";
-import { pickupSprite } from "./gfx/fx";
+import { pickupSprite, vanSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
@@ -2089,16 +2090,24 @@ function openSettings(back?: () => void) {
   $("set-done").onclick = () => { importArmed = false; settingsBack(); };
 }
 
+/** What there is to know, one picture and one line each: the night first, then the two gates, the bell and the town. */
 function openHelp() {
-  overlay(`<div style="max-width:760px"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2>
-    <div class="cards">
-      <div class="card frame" style="min-height:0"><h3>Move &amp; dash</h3><p>${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>${moveKeys()}</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Elements</h3><p>Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Build</h3><p>Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.</p></div>
-      <div class="card frame" style="min-height:0"><h3>The map</h3><p>Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Bosses</h3><p>A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Extraction van</h3><p>After waves 5, 10, 15 and every fifth wave on, a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.</p></div>
-      <div class="card frame" style="min-height:0"><h3>Golden Rat</h3><p>Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.</p></div>
+  const foe = (k: EnemyKind) => `<img src="${foeImg(k).lit}" alt=""/>`, ic = (...n: number[]) => n.map((q) => `<img src="${icon(q)}" alt=""/>`).join(""), [fa, fb] = SKILLS.burningman.fusion!;
+  const use = TOUCH ? "the use button" : `<kbd data-btn='X'>${keyOf("use")}</kbd>`;
+  const row = (c: string, title: string, pics: string, text: string) => `<article class="frame" style="--c:${c}"><div class="pic">${pics}</div><div><h3>${title}</h3><p>${text}</p></div></article>`;
+  overlay(`<div class="howto"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2><div class="howto-list">
+      ${row("#8af4ff", "Move &amp; dash", sign("dash"), `${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>${moveKeys()}</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.`)}
+      ${row("#ff8a3a", "Elements", (["fire", "frost", "volt", "toxic"] as const).map((e) => `<img src="${elementIcon(e)}" alt=""/>`).join(""), "Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.")}
+      ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
+      ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
+      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.")}
+      ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
+      ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every fifth wave a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
+      ${row("#ffc83a", "Golden Rat", foe("goldrat"), "Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.")}
+      ${row("#8af4ff", "The Depths", sign("swirl"), "The left gate, open once you lasted to wave 10 up top. Room by room, floor by floor. What lies in the side rooms changes the whole dive.")}
+      ${row("#ffcf6a", "The Tower", sign("gong"), "The right gate, open once a Tollkeeper has fallen. Every room lasts thirteen seconds. Then time runs back, and who you just were fights beside you.")}
+      ${row("#ffe08a", "The Bell", `<img src="${medalUrl(1, "home")}" alt=""/>`, "Thirteen strokes are missing, spread over all three worlds. Every one you bring home opens something for good.")}
+      ${row("#8fd8a8", "Lowbell", `<img src="${fishPortrait(FISH[0].id).toDataURL()}" alt=""/>`, `Your town: ${use} to talk, sit, shop and open doors. Ride the board, help the neighbours, fish at Rope's End down by the beach.`)}
     </div><div class="modal-actions"><button class="btn primary" id="close">Got it</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
 }

@@ -1047,6 +1047,15 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .overlay:has(.boards) { background: #05060cf0; }
 .boards { width: min(1120px, 100%); }
 .boards .lede { margin: 4px auto 12px; text-align: center; }
+/* how the night works: one picture and one line each */
+.howto { width: min(1180px, 100%); } .howto-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; text-align: left; }
+.howto article { display: grid; grid-template-columns: 62px 1fr; gap: 12px; align-items: center; padding: 10px 14px 10px 10px; border-left: 3px solid var(--c); }
+.howto .pic { width: 62px; height: 62px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 30%, #14162a), #0b0c16 75%); border: 2px solid color-mix(in srgb, var(--c) 45%, #1a1c30); }
+.howto .pic img { width: 46px; height: 46px; object-fit: contain; image-rendering: pixelated; } .howto .pic img:not(:only-child) { width: 28px; height: 28px; }
+.howto h3 { margin: 0 0 3px; font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1.05; color: var(--c); } .howto p { margin: 0; font-size: 13px; line-height: 1.38; color: #d3d5e6; }
+.howto .modal-actions { margin-top: 14px; }
+@media (max-width: 900px) { .howto-list { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .howto-list { grid-template-columns: 1fr; } .howto article { grid-template-columns: 50px 1fr; } .howto .pic { width: 50px; height: 50px; } .howto .pic img { width: 38px; height: 38px; } .howto .pic img:not(:only-child) { width: 21px; height: 21px; } }
 .boards-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; max-height: 56vh; overflow: auto; text-align: left; padding: 2px; }
 .boards article { background: #11131f; border: 1px solid #23263a; border-top: 3px solid var(--c); padding: 0 10px 10px; display: flex; flex-direction: column; min-width: 0; }
 .boards article.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
@@ -1298,3 +1307,10 @@ body:has(#place.play) .toasts:not(.boss, .plate, .menu) { top: auto; bottom: 196
 .open-night h2 b { font-weight: inherit; }
 .open-night h2 span { white-space: nowrap; }
 @media (max-width: 640px) { .open-night h2 b { display: none; } .open-night h2 span { display: block; font-size: .72em; } }
+
+/* a low window: the rack of boards and the mirror give a little everywhere, so the last line is still there */
+@media (max-height: 780px) and (min-width: 961px) {
+  .boards .pic { padding: 7px 0 3px; } .boards .pic img { width: 120px; height: 56px; } .boards article { padding-bottom: 6px; } .boards article small { margin: 1px 0 5px; }
+  .cr-arch button { padding-top: 0; } .cr-arch canvas { height: 50px; object-fit: cover; object-position: 50% 100%; }
+}
+@media (max-height: 480px) { .boards-list { max-height: 64vh; } }

@@ -160,6 +160,15 @@ test("Escape and B lead back from every menu", async ({ page }) => {
   await page.keyboard.press("Escape"); await expect(page.locator("#lobby")).toBeHidden(); await expect(page.locator("#hubhud")).toBeVisible();
 });
 
+test("on a small window every page of the town shows the button that closes it", async ({ page }) => {
+  await town(page); await page.setViewportSize({ width: 1280, height: 720 });
+  for (const [open, button] of [["openHelp", "#close"], ["openBoards", "#close"], ["openCharacter", "#cr-save"]]) {
+    await page.evaluate(`${N}.${open}(false)`); await expect(page.locator(button), open).toBeInViewport({ ratio: 1 });
+    if (open === "openHelp") { await expect(page.locator(".howto article")).toHaveCount(12); for (const a of await page.locator(".howto article").all()) await expect(a).toBeInViewport({ ratio: 1 }); }
+    await page.keyboard.press("Escape"); await expect(overlay(page), open).toBeHidden();
+  }
+});
+
 test("Escape leaves a shrine without a blessing, and a slider in the pause menu", async ({ page }) => {
   await night(page);
   await run(page, "void (() => { const o = r.objectives.find((q) => q.kind === 'shrine' && !q.used); r.keys = 1; r.px = o.x; r.py = o.y + 12; })()");
