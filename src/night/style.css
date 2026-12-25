@@ -736,7 +736,7 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
 .chip.locked .lock { position: absolute; right: -4px; bottom: -4px; width: 11px; height: 12px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12' shape-rendering='crispEdges'><path fill='%2316121f' d='M2 0h7v1h1v4h1v7H0V5h1V1h1z'/><path fill='%23ffd25c' d='M3 1h5v1h1v3H8V2H3v3H2V2h1zM1 5h9v6H1z'/><path fill='%23fff3b0' d='M1 5h9v1H1z'/><path fill='%237a4a10' d='M5 7h1v3H5z'/></svg>") center / contain no-repeat; image-rendering: pixelated; }
 .codex .ars-tip { margin-top: 8px; }
 .codex { max-width: 900px; width: min(900px, 100%); }
-.codex-list { display: grid; gap: 6px; max-height: 58vh; overflow: auto; padding-right: 6px; }
+.codex-list { display: grid; gap: 6px; max-height: min(58vh, 100vh - 400px); min-height: 180px; overflow: auto; padding-right: 6px; }
 .codex-row { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; align-items: center; padding: 6px 8px; background: #11131f; border: 1px solid #23263a; }
 .codex-row.focus { border-color: var(--gold); }
 .codex-who { display: flex; gap: 8px; align-items: center; } .codex-who img { width: 24px; height: 24px; image-rendering: pixelated; }
@@ -1314,3 +1314,6 @@ body:has(#place.play) .toasts:not(.boss, .plate, .menu) { top: auto; bottom: 196
   .cr-arch button { padding-top: 0; } .cr-arch canvas { height: 50px; object-fit: cover; object-position: 50% 100%; }
 }
 @media (max-height: 480px) { .boards-list { max-height: 64vh; } }
+/* the tip of the night steps back while a page is open: two texts on top of each other are none */
+body:has(#overlay:not(.hidden)) #coach { visibility: hidden; }
+.orders .report { margin-top: 14px; }

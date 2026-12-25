@@ -162,6 +162,7 @@ test("Escape and B lead back from every menu", async ({ page }) => {
 
 test("on a small window every page of the town shows the button that closes it", async ({ page }) => {
   await town(page); await page.setViewportSize({ width: 1280, height: 720 });
+  for (const id of ["#hub-codex", "#hub-passport", "#hub-orders"]) { await page.click(id); await expect(page.locator("#close"), id).toBeInViewport({ ratio: 1 }); await page.keyboard.press("Escape"); await expect(overlay(page), id).toBeHidden(); }
   for (const [open, button] of [["openHelp", "#close"], ["openBoards", "#close"], ["openCharacter", "#cr-save"]]) {
     await page.evaluate(`${N}.${open}(false)`); await expect(page.locator(button), open).toBeInViewport({ ratio: 1 });
     if (open === "openHelp") { await expect(page.locator(".howto article")).toHaveCount(12); for (const a of await page.locator(".howto article").all()) await expect(a).toBeInViewport({ ratio: 1 }); }
