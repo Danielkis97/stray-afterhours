@@ -12,7 +12,9 @@ type Ctx = CanvasRenderingContext2D;
 type RGB = [number, number, number];
 export type Window = { x: number; y: number; w: number; h: number; off: number; c: string };
 export type Sky = { w: number; h: number; mx: number; my: number; mr: number; edge: number; back: HTMLCanvasElement; stars: [number, number, number][]; windows: Window[] };
-type View = Sky & { k: number; tall: boolean; bx: number; by: number; front: HTMLCanvasElement; clouds: HTMLCanvasElement[]; crew: { id: SpeciesId; x: number; flip: boolean; ph: number }[] };
+type View = Sky & { k: number; tall: boolean; bx: number; by: number; front: HTMLCanvasElement; clouds: HTMLCanvasElement[]; crew: { id: SpeciesId; x: number; y: number; flip: boolean; ph: number }[] };
+/** Who stands where: eight at the edge, four behind them on the ridge, each in a gap. A narrow screen shows the first of each. */
+const FRONT: SpeciesId[] = ["frog", "cat", "bear", "robot", "human", "bull", "zombie", "dragon"], RIDGE: SpeciesId[] = ["bunny", "devil", "dog", "alien"];
 const TAU = Math.PI * 2, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const bay = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5;
 export const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -108,9 +110,10 @@ function build(pw: number, ph: number): View {
   row(v, 5, by + 4, 26, 66, "#3c2566", "#321e58", "#5c3a86", 0.13);
   row(v, 9, by + 8, 10, 42, "#20143e", "#180e30", "#4a327a", 0.3);
   roof(v); v.clouds = [cloud(v, 3, 34, "#6a3f86", "#4c2c72"), cloud(v, 8, 26, "#9a4f86", "#6e3a7e")];
-  // Everybody finds a place on the edge; on a narrow screen the ones in front of the bell are enough.
-  const gap = Math.max(31, Math.min(40, (w - 34) / CLASS_IDS.length)), n = Math.min(CLASS_IDS.length, Math.floor((w - 20) / gap)), x0 = (w - (n - 1) * gap) / 2;
-  v.crew = CLASS_IDS.slice(0, n).map((id, i) => ({ id: id as SpeciesId, x: Math.round(x0 + i * gap), flip: x0 + i * gap > w / 2, ph: r() * 9 }));
+  // The back row keeps clear of the menu; everybody looks towards the bell.
+  const n = Math.max(2, Math.min(FRONT.length, Math.floor((w - 52) / 46) + 1)), gap = Math.min(66, (w - 52) / (n - 1)), x0 = (w - gap * (n - 1)) / 2, menu = tall ? 0 : (Math.max(28, Math.min(110, pw * 0.06)) + (ph <= 460 ? Math.min(286, pw * 0.36) : Math.max(330, Math.min(640, pw * 0.31)))) / k;
+  const stand = (id: SpeciesId, x: number, y: number) => v.crew.push({ id, x: Math.round(x), y, flip: x > bx, ph: r() * 9 }), gaps = Array.from({ length: n - 1 }, (_, i) => x0 + gap * (i + 0.5)).filter((x) => x > menu + 14).slice(-RIDGE.length);
+  gaps.forEach((x, i) => stand(RIDGE[i], x, by + 3)); for (let i = 0; i < n; i++) stand(FRONT[i], x0 + gap * i, edge + 2);
   return v;
 }
 export type Title = { strike: (done: () => void) => void; warm: () => number };
@@ -135,7 +138,7 @@ export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook): Tit
     c.globalCompositeOperation = "lighter"; for (let i = 0; i < 26; i++) { const p = (i * 0.618 + t * (0.03 + (i % 5) * 0.008)) % 1, x = v.bx + Math.sin(i * 2.4 + t * 0.4) * (24 + i * 2.2), y = v.edge - 4 - p * 128, a = Math.sin(p * Math.PI); c.fillStyle = a > 0.6 ? "#a8742a" : "#5a3a18"; c.fillRect(Math.round(x), Math.round(y), i % 7 ? 1 : 2, i % 7 ? 1 : 2); } c.globalCompositeOperation = "source-over";
     for (const m of v.crew) {
       const f = Math.floor((t + m.ph) * 6) % SP_FRAMES.idle, jump = q < 0 || still ? 0 : Math.max(0, Math.sin(Math.min(1, Math.max(0, q * 2.4 - Math.abs(m.x - v.bx) / 260)) * Math.PI)) * 5;
-      c.fillStyle = "#0d082288"; c.fillRect(m.x - 9, v.edge + 1, 18, 2); c.drawImage(moonlit(m.id, f, m.flip), Math.round(m.x - SP_W / 2), Math.round(v.edge + 2 - SP_FOOT - jump));
+      c.fillStyle = "#0d082288"; c.fillRect(m.x - 9, m.y - 1, 18, 2); c.drawImage(moonlit(m.id, f, m.flip), Math.round(m.x - SP_W / 2), Math.round(m.y - SP_FOOT - jump));
     }
     if (q >= 0) {
       for (let i = 0; i < 3; i++) { const p = q - i * 0.16; if (p < 0) continue; const R = 26 + p * 300, n = Math.round(R * 1.5); c.fillStyle = ["#fff2c0", "#ffcf6a", "#e08a4a"][i]; const z = 3 - i; for (let j = 0; j < n; j++) { if (j % 4 === 3) continue; const a = (j / n) * TAU; c.fillRect(Math.round(v.bx + Math.cos(a) * R), Math.round(top + 34 + Math.sin(a) * R * 0.86), z, z); } }
