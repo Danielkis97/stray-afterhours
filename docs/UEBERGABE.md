@@ -32,7 +32,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
   lässt ein Foto zurück, Druckwellen schwellen an und brechen auseinander. Regel: keine Zackensterne, keine glatten Linien der Zeichenfläche (`c.stroke()`),
   kein Weiß, das die Figur verdeckt. Linien und Ringe kommen aus `pixline.ts`.
 - **Großer Auftritt** (`gfx/cutin.ts`): Ultimates, Evolutionen und erwachte Rivalen laufen auf einem gemalten Band ein, das Gesicht groß darin.
-- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw, Madame Nine und Dogcatcher. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
+- **Gesichter**: Spielfigur, zwölf Kämpfer, Silverback, Scrapjaw, Madame Nine, Dogcatcher und Landlord. Regel: wenige Töne, keine einzelnen Punkte, Augen als Pixelstempel, Nase und Mund klein.
 - **Trophäen des Hafens**: sieben Stück in der Gruppe "Rope's End" (`data/achievements.ts`), dazu das sechzehnte Brett "One That Got Away" (zehn Arten im Fischbuch).
 - **Handy**: alle Seiten der Stadt passen hochkant und quer bis 720 x 320 (`setScale` in `ui/stage.ts`, Klasse `low`). Der Test "on a phone every service..." in `tests/town.spec.ts` prüft es; `SHOTS=<ordner>` legt Bilder ab.
 - **Glocke** (`gfx/bellart.ts`): gegossene Krone, Klöppel aus Eisen. Sie schwingt nur seitlich, sonst verschwinden Zeilen der Zahlen.
@@ -41,7 +41,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 ## Offen, in dieser Reihenfolge
 
-1. **Bosse in Blender**: Landlord und Mother Moth. Modelle fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`, neben einem Spiel nur ein Prozess auf einem Kern, ohne Spiel drei). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
+1. **Bosse in Blender**: nur noch Mother Moth. Modell fertig, Bilder werden gerendert (`work/tools/blender-guard.ps1`: ein Prozess auf einem Kern, solange jemand am PC sitzt, sonst drei). Danach `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
    Meldet der Packer "CUT OFF", ragt etwas aus dem Rahmen von 208 x 178: die Pose im Modell anpassen, nicht den Rahmen.
    Blasse Figuren überstrahlen unter den Laternen: dann einen Eintrag in `TONE` in `pack_boss.py` anlegen (wie bei Madame Nine).
    Weißer Pelz ohne Falten: `knee` in `TUNE` in `pack.py` (0,5) drückt helle Stellen weich zusammen, die Rohbilder haben genug Stufen.
@@ -80,7 +80,7 @@ Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ab
 ## Entscheidungen des Besitzers
 
 - Der private Test bleibt nur unter dem geheimen Link mit Passwort und soll aktuell gehalten werden (Freigabe vom 23.12.). Nichts auf der normalen Seite verlinkt darauf.
-- Grafikkarte höchstens 80 %. Während er spielt: Blender und Tests nur sanft (seit dem 24.12. erlaubt; ein Prozess, ein Kern), es darf nichts ruckeln. Keine Higgsfield-Bilder mehr (Guthaben).
+- Grafikkarte höchstens 80 %. Solange der Besitzer am PC ist (Maus oder Tastatur in den letzten fünf Minuten, `work/tools/away.ps1`): höchstens ein Test-Browser und ein Blender auf einem Kern, es darf nichts ruckeln (Beschwerde vom 25.12.). Keine Higgsfield-Bilder mehr (Guthaben).
 - Bosse dürfen neu gezeichnet werden, auch Silverback.
 - Angeln ist seit dem 24.12. gewünscht und gehört an den Strand. Die Karte darf dafür wachsen.
 
