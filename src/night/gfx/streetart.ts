@@ -1,7 +1,7 @@
 // How the street's happenings look (game/street): a crate on a parachute with a red flare, a food truck with a lit
 // hatch, a glitching ATM, a hydrant's water column, a hissing gas cloud with its countdown, a transformer's sparks.
 // Sprites on the lit painter (gfx/rig); the rest is drawn per frame. Drawing only.
-import { pixArc, pixPath } from "./pixline";
+import { pixArc, pixOval, pixPath } from "./pixline";
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
@@ -110,24 +110,23 @@ export function streetGround(c: CanvasRenderingContext2D, X: (x: number) => numb
     if (h.kind === "gas") {
       const k = h.t / 6, pulse = 0.35 + 0.35 * Math.abs(Math.sin(t * (4 + k * 10)));
       c.globalAlpha = pulse; pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.62, 1, k > 0.75 ? "#ff5a3a" : "#9aff5a");
-      c.globalAlpha = 0.16 + k * 0.12; c.fillStyle = "#7ad04a"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), h.r * Math.min(1, k * 1.6), h.r * 0.62 * Math.min(1, k * 1.6), 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.16 + k * 0.12; c.fillStyle = "#7ad04a"; pixOval(c, X(h.x), Y(h.y), h.r * Math.min(1, k * 1.6), h.r * 0.62 * Math.min(1, k * 1.6), "#7ad04a");
     } else if (h.kind === "truck") {
-      c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); c.fillStyle = h.on ? "#7ee08a" : "#ffcf80"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 4), h.r, h.r * 0.6, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.18 + 0.06 * Math.sin(t * 3); pixOval(c, X(h.x), Y(h.y + 4), h.r, h.r * 0.6, h.on ? "#7ee08a" : "#ffcf80");
     } else if (h.kind === "geyser") {
-      c.globalAlpha = 0.3; c.fillStyle = "#5ab0ff"; c.beginPath(); c.ellipse(X(h.x), Y(h.y + 2), h.r * Math.min(1, h.t * 2), h.r * 0.55 * Math.min(1, h.t * 2), 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.3; pixOval(c, X(h.x), Y(h.y + 2), h.r * Math.min(1, h.t * 2), h.r * 0.55 * Math.min(1, h.t * 2), "#5ab0ff");
     } else if (h.kind === "fight") {
       // A chalk ring; red and pulsing once the fight is on, the clock running round its rim.
       const on = !!h.on, k = on ? Math.min(1, h.t / FIGHT_SECONDS) : 0;
-      c.globalAlpha = on ? 0.75 + 0.25 * Math.sin(t * 8) : 0.55; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc";
-      for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; if (!on && i % 4 === 3) continue; c.fillRect(X(h.x + Math.cos(a) * h.r) - 1, Y(h.y + Math.sin(a) * h.r * 0.8) - 1, 3, 2); }
-      if (on) { c.fillStyle = "#ffd25c"; c.globalAlpha = 1; for (let i = 0; i < Math.round(64 * k); i++) { const a = -Math.PI / 2 + (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * (h.r + 3)), Y(h.y + Math.sin(a) * (h.r + 3) * 0.8), 1, 1); } }
+      c.globalAlpha = on ? 0.75 + 0.25 * Math.sin(t * 8) : 0.55; pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.8, 2, on ? "#ff5a4a" : "#e8e4dc", 0, Math.PI * 2, on ? undefined : [14, 5]);
+      if (on && k > 0) { c.globalAlpha = 1; pixArc(c, X(h.x), Y(h.y), h.r + 4, (h.r + 4) * 0.8, 2, "#ffd25c", -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); }
       c.globalAlpha = 0.5; c.fillStyle = on ? "#ff5a4a" : "#e8e4dc"; c.fillRect(X(h.x) - 6, Y(h.y), 12, 1); c.fillRect(X(h.x), Y(h.y) - 4, 1, 9);
     } else if (h.kind === "boom") {
       const k = Math.min(1, h.t / 0.85); c.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t * 20)); 
       pixArc(c, X(h.x), Y(h.y), h.r * k, h.r * 0.62 * k, 1, "#ff5a3a");
       pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.62, 1, "#ff5a3a");
     } else if (h.kind === "drop" && !h.landed) {
-      const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05060c"; c.beginPath(); c.ellipse(X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, 0, 0, Math.PI * 2); c.fill();
+      const k = Math.min(1, h.t / 4); c.globalAlpha = 0.25 + k * 0.4; pixOval(c, X(h.x), Y(h.y), 4 + k * 6, 2 + k * 3, "#05060c");
       c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); c.fillStyle = "#ff4a3a"; c.fillRect(X(h.x) - 1, Y(h.y) - 1, 2, 2);
     }
   }
@@ -203,6 +202,7 @@ const TRAIT: Record<string, string[]> = {
   splitter: [".x...x.", "xx...xx", ".x.x.x.", "xx...xx", ".x...x."],
   mender: ["..xxx..", "..xxx..", "xxxxxxx", "..xxx..", "..xxx.."],
 };
+const ROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0, speaks?: Set<number>) {
   const far = (e: Enemy) => (e.x - px) ** 2 + (e.y - py) ** 2;
   const named = after ? new Set(elites.filter((e) => !e.dead && e.affix && far(e) < 170 * 170).sort((a, b) => far(a) - far(b)).slice(0, 3)) : null;
@@ -210,9 +210,10 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
     if (e.dead || !e.affix) continue;
     const a = AFFIX[e.affix], b = e.affix2 && AFFIX[e.affix2]; // b: a second trait, on 2x heat
     if (!after) {
-      c.globalAlpha = 0.35 + 0.2 * Math.sin(t * 5 + e.id); c.fillStyle = a.color;
-      const n = 20, rr = e.r + 5;
-      for (let i = 0; i < n; i++) { const ang = (i / n) * Math.PI * 2 + (e.affix === "swift" ? t * 4 : t * 0.8); if (e.affix === "splitter" && !b && i % 2) continue; if (b) c.fillStyle = i % 2 ? b.color : a.color; c.fillRect(X(e.x + Math.cos(ang) * rr), Y(e.y + Math.sin(ang) * rr * 0.55), 1, 1); }
+      // A flat ring at its feet: a clean line that turns, quick for the swift one, in pieces for the one that splits, two colours for two traits.
+      const rr = e.r + 5, on = Math.max(5, Math.round(rr * 0.9)), off = e.affix === "splitter" ? 4 : 3, turn = (e.affix === "swift" ? t * 4 : t * 0.8) * rr;
+      c.globalAlpha = 0.6 + 0.2 * Math.sin(t * 5 + e.id); pixArc(c, X(e.x), Y(e.y), rr, rr * 0.55, 1, a.color, 0, Math.PI * 2, [on, b ? on + off * 2 : off], -turn);
+      if (b) pixArc(c, X(e.x), Y(e.y), rr, rr * 0.55, 1, b.color, 0, Math.PI * 2, [on, on + off * 2], -turn + on + off);
       c.globalAlpha = 1;
     } else {
       c.globalCompositeOperation = "source-over";
@@ -222,8 +223,7 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
         for (const [d, col] of [[1, "#16121f"], [0, AFFIX[id].color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); } }
         continue;
       }
-      ctxText(c, a.name, X(e.x) - a.name.length * 2 + 1, Y(e.y) - 37, "#16121f"); ctxText(c, a.name, X(e.x) - a.name.length * 2, Y(e.y) - 38, a.color);
-      if (b) { ctxText(c, b.name, X(e.x) - b.name.length * 2 + 1, Y(e.y) - 44, "#16121f"); ctxText(c, b.name, X(e.x) - b.name.length * 2, Y(e.y) - 45, b.color); }
+      for (const [w, up] of (b ? [[a, 38], [b, 46]] : [[a, 38]]) as [{ name: string; color: string }, number][]) { const x = X(e.x) - w.name.length * 2, y = Y(e.y) - up; for (const [i, j] of ROUND) ctxText(c, w.name, x + i, y + j, "#0c0914"); ctxText(c, w.name, x, y, w.color); }
     }
   }
 }
@@ -234,7 +234,7 @@ export function streetGlow(c: CanvasRenderingContext2D, X: (x: number) => number
   for (const h of list) {
     if (h.kind === "fight") { // the ring glows through the night, brighter once the fight is on
       c.fillStyle = h.on ? "#ff5a4a" : "#c8c4bc"; c.globalAlpha = h.on ? 0.55 + 0.25 * Math.sin(t * 8) : 0.3;
-      for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; c.fillRect(X(h.x + Math.cos(a) * h.r) - 1, Y(h.y + Math.sin(a) * h.r * 0.8) - 1, 2, 2); }
+      pixArc(c, X(h.x), Y(h.y), h.r, h.r * 0.8, 2, h.on ? "#ff5a4a" : "#c8c4bc", 0, Math.PI * 2, h.on ? undefined : [14, 5]);
       continue;
     }
     if (h.kind !== "surge") continue;

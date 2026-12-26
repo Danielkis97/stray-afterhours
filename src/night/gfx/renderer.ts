@@ -63,6 +63,8 @@ export class Renderer {
     for (const c of [display, this.buf, this.light, this.neon]) c.addEventListener("contextrestored", () => this.resize());
     this.crew.onChunk = (key, base, emit, rough) => this.got(key, base, emit, rough);
   }
+  /** How far the ground stands back behind the figures, 0 to 1 (gfx/gpu, MIX). */
+  quiet = 1;
   private wide = false;
   setWide(v: boolean) { if (v !== this.wide) { this.wide = v; this.resize(); } }
   resize() {
@@ -271,7 +273,7 @@ export class Renderer {
   lighting(ambient: string, lights: GpuLight[]) {
     if (this.full) {
       const deep = this.map?.stage === "depths", up = this.bare;
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures });
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet });
       return;
     }
     const l = this.lctx;

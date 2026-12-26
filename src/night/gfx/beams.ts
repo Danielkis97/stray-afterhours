@@ -4,14 +4,12 @@ import { ramp } from "./fxbook";
 
 // Pixel beams (owner 28.10.: "no cheap vectors, more depth and detail on lasers"). A beam is a strip baked once per
 // style, colour, width and frame, tileable along its length, and laid down rotated between two points. Lasers burn
-// white in the middle, step out through their ramp to a dark rim and a dithered halo with sparks drifting in it;
+// white in the middle, step out through their ramp to a dark rim and a stepped halo with sparks drifting in it;
 // bright energy pulses run down the core. Water is lit from above, darker underneath, foamy and full of bubbles,
 // with a ragged edge and drops breaking off. Both animate in 4 frames.
 export type BeamStyle = "laser" | "water";
 const L = 48; // strip length, one full period of every pattern
 const cache = new Map<string, HTMLCanvasElement>();
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const dith = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 const TAU = Math.PI * 2;
 // Periodic wobble along the strip so the tiles join without a seam.
 const wave = (x: number, f: number, a: number, b: number) => a * Math.sin((x / L) * TAU * 3 + f * 1.57) + b * Math.sin((x / L) * TAU * 7 - f * 2.1);

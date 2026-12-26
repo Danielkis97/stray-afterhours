@@ -20,7 +20,9 @@ const FULL = `${HEAD}uniform float flip;out vec2 uv;void main(){vec2 p=vec2(floa
 // Which way every pixel faces and whether it belongs to something standing on the ground.
 const PREP = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,G;uniform vec2 px;uniform float split;
 float lum(vec3 c){return dot(c,vec3(.3,.55,.15));}
-float body(vec2 p){if(split<.5)return 0.;vec3 d=abs(texture(F,p).rgb-texture(G,p).rgb);return step(.03,max(d.r,max(d.g,d.b)));}
+float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
+// The shadow under somebody's feet is ground, not a body: it is the ground under a veil of one known colour.
+float body(vec2 p){if(split<.5)return 0.;vec3 f=texture(F,p).rgb,g=texture(G,p).rgb;return step(.03,top(f-g))*step(.012,top(f-mix(g,vec3(.0431,.0471,.0863),.5333)));}
 void main(){float b=body(uv);vec2 n=vec2(0);
  if(b>.5){for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));n+=d*(1.-body(uv+d*px*1.6));n+=d*(1.-body(uv+d*px*3.2))*.4;}float l=length(n);n=l>.01?n/l*min(1.,l*.5):n;}
  else{float l=lum(texture(F,uv-vec2(px.x,0)).rgb),r=lum(texture(F,uv+vec2(px.x,0)).rgb),u=lum(texture(F,uv-vec2(0,px.y)).rgb),d=lum(texture(F,uv+vec2(0,px.y)).rgb);n=clamp(vec2(r-l,d-u)*3.2,-1.,1.);}
@@ -49,18 +51,29 @@ void main(){vec2 v=L.xy-p;float D=length(v),k=D/L.z;if(k>=1.)discard;
   for(float i=0.;i<11.;i++){float t=1.5+i*3.3+j;if(t>D-7.)break;occ=max(occ,texture(M,(p+dir*t)/size).r*(1.-t*t/1600.));}
   sh*=1.-occ*.94;}
  float g=dot(n.rg*2.-1.,dir),z=min(1.,D/14.);
- float face=body?1.+z*(max(g,0.)*.95-max(-g,0.)*.4):1.+z*clamp(g,-.6,.9)*.75;
+ float face=body?1.+z*(max(g,0.)*.5-max(-g,0.)*.35):1.+z*clamp(g,-.6,.9)*.75;
  o=vec4(C.rgb*f*sh*max(face,.15),1);}`;
 
 const OF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;void main(){vec2 d=(p-L.xy)/vec2(L.z,L.z*.62);o=vec4(smoothstep(1.,.6,length(d)));}`;
 
-const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N;uniform vec3 amb;uniform float air,true_;
-void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb,l=texture(A,uv).rgb,t=mix(amb,vec3(dot(amb,vec3(.3,.55,.15))),b*true_)*(1.+b*.55)+l;
+// The ground is one step quieter than whoever stands on it: grains of a pixel or two melt into the tone around them while
+// every real edge stays, colours give a little, and right beside an ink outline it goes dark, so a figure has one closed
+// edge on a pale wall as on black asphalt. The pictures of the ground themselves stay as they are.
+const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G;uniform vec3 amb;uniform vec2 px;uniform float air,true_,quiet;
+float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
+vec3 calm(vec3 c){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
+ for(int i=0;i<12;i++){vec2 d=i<8?vec2(ivec2(i<3?i-1:i==3?-1:i==4?1:i-6,i<3?-1:i<5?0:1)):i<10?vec2(i==8?-2:2,0):vec2(0,i==10?-2:2);
+  vec3 v=texture(G,uv+d*px).rgb;float k=1.-step(.085,top(v-g));s+=v*k;w+=k;if(i<8){all+=v;like+=k;}}
+ vec3 m=like<1.5?all/8.:s/w;m=mix(vec3(dot(m,vec3(.3,.55,.15))),m,.9);
+ float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
+ return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
+void main(){float b=texture(N,uv).b;vec3 c=texture(F,uv).rgb;if(quiet>0.&&b<.5)c=max(calm(c),0.);vec3 l=texture(A,uv).rgb,t=mix(amb,vec3(dot(amb,vec3(.3,.55,.15))),b*true_)*(1.+b*.55)+l;
  vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
  vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
  // Pale fur and cloth keep their folds in full light: above the knee a body is pressed together below white, hue kept.
  float k=.62,top=.93;m=max(x.r,max(x.g,x.b));if(b>.5&&m>k)x*=(k+(top-k)*(1.-exp(-(m-k)/(top-k))))/m;
+ if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
@@ -69,7 +82,7 @@ void main(){vec3 c=texture(F,uv).rgb;vec4 e=texture(E,uv);o=vec4(mix(c,max(c,e.r
 
 const BRIGHT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 px;void main(){vec3 c=vec3(0);for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec3 s=texture(F,uv+(vec2(i,j)*2.-1.)*px).rgb;float m=max(s.r,max(s.g,s.b)),mn=min(s.r,min(s.g,s.b));c+=s*smoothstep(.62,1.,m*(.82+.3*(m-mn)));}o=vec4(c*.25,1);}`;
 const BLUR = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 d;void main(){vec3 c=texture(F,uv).rgb*.227;c+=(texture(F,uv+d*1.385).rgb+texture(F,uv-d*1.385).rgb)*.316;c+=(texture(F,uv+d*3.231).rgb+texture(F,uv-d*3.231).rgb)*.0703;o=vec4(c,1);}`;
-const GLOW = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D A,B,C;uniform float k;void main(){o=vec4((texture(A,uv).rgb*.45+texture(B,uv).rgb*.5+texture(C,uv).rgb*.6)*k,1);}`;
+const GLOW = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D A,B,C;uniform float k;void main(){vec3 g=(texture(A,uv).rgb*.45+texture(B,uv).rgb*.5+texture(C,uv).rgb*.6)*k;o=vec4(g/(1.+1.8*max(g.r,max(g.g,g.b))),1);}`;
 const END = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F;uniform vec2 size;uniform vec4 W[8];uniform int n;uniform vec3 dark,bright;uniform float rich;
 void main(){vec2 p=uv*size,m=vec2(0);float s=0.;for(int i=0;i<n;i++){vec2 v=(p-W[i].xy)*vec2(1,1.25);float d=length(v),w=9.+W[i].z*.08,q=(d-W[i].z)/w;float b=exp(-q*q)*W[i].w;m-=v/max(d,1.)*b*9.;s+=b;}
  vec2 q=(floor(p+m)+.5)/size;vec3 c=texture(F,q).rgb;if(s>.02){vec2 e=vec2(floor(s*2.5+.4),0)/size;c.r=texture(F,q+e).r;c.b=texture(F,q-e).b;}
@@ -204,12 +217,12 @@ export class Gpu {
   under(buf: HTMLCanvasElement) { if (!this.ok) return; this.size(buf.width, buf.height); this.upload(this.ground, buf); this.split = true; }
 
   /** Lights the frame in place. */
-  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { roof: number; air: number; shadows: boolean; lift?: number; figures?: number }) {
+  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { roof: number; air: number; shadows: boolean; lift?: number; figures?: number; quiet?: number }) {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
     this.use("prep"); this.bind(0, this.frame, "F"); this.bind(1, this.split ? this.ground : this.frame, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("split"), this.split ? 1 : 0); this.pass(this.norm, w, h);
-    this.split = false;
+    const under = this.split ? this.ground : this.frame; this.split = false;
     gl.enable(gl.BLEND);
     // Feet of everything that stands.
     let n = 0;
@@ -234,7 +247,7 @@ export class Gpu {
     }
     gl.disable(gl.BLEND);
     const m = parse(ambient).map((v) => v * (opt.lift ?? 1));
-    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); gl.uniform3f(this.u("amb"), m[0], m[1], m[2]); gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
+    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), m[0], m[1], m[2]); gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
     this.emit(ctx, null, 0);
   }
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */

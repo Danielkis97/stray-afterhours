@@ -4,7 +4,7 @@ import { volumeBook } from "./fxsheet";
 
 // Hand-painted pixel flipbooks for hit effects (owner 27.10.: "much better, detailed, hand-painted effects").
 // Built the way pixel artists animate effects frame by frame in top roguelites: a 1-2 frame white flash, a body
-// shaded with a short colour ramp lit from the upper left, hard bands with a dither seam instead of gradients,
+// shaded with a short colour ramp lit from the upper left, hard clean bands instead of gradients,
 // and a dissipation where holes eat in, the colours cool and the shape breaks into flecks. Everything is baked
 // once per size bucket and drawn 1:1 in world pixels, so it stays as crisp as the sprites.
 
@@ -59,11 +59,10 @@ function noise(x: number, y: number, seed: number) {
 // 4x4 Bayer threshold for the dither seam between two bands.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const dith = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-// Pick a ramp index from a continuous value with a dithered seam (v in 0..n-1, lower is brighter).
+// Pick a ramp index from a continuous value with a hard seam (v in 0..n-1, lower is brighter).
 function band(v: number, x: number, y: number, n: number) {
-  // Bands switch at the half step; only a narrow seam around it is dithered, so areas stay flat like hand pixels.
-  const i = Math.floor(v), t = (v - i - 0.5) / 0.3 + 0.5;
-  return Math.max(0, Math.min(n - 1, t > dith(x, y) ? i + 1 : i));
+  // Hard steps, one flat tone beside the next: a pattern in the seams reads as dirt once a hundred of them are on screen (26.12.).
+  void x; void y; return Math.max(0, Math.min(n - 1, Math.round(v)));
 }
 function bake(key: string, n: number, size: number, paint: (p: Pix, k: number, f: number, c: number) => void, outline = true) {
   const hit = cache.get(key);
@@ -107,7 +106,7 @@ function diamond(p: Pix, cx: number, cy: number, r: number, col: string) {
 }
 
 // ---------------------------------------------------------------- stepped flash
-// A flash in hard concentric bands with dithered seams instead of a soft radial gradient. 4 frames.
+// A flash in hard concentric bands with clean seams instead of a soft radial gradient. 4 frames.
 // The outline of an anime burst: long and short spikes of uneven length around a small core, 0.3 to 1 of the radius.
 function burst(a: number, seed: number, n = 11) {
   const u = (a / (Math.PI * 2) + 1) * n + hash2(seed, 3, 7), i = Math.floor(u), t = Math.abs(u - i - 0.5) * 2;
@@ -546,25 +545,6 @@ export function pixelRing(col: string, rad: number, width: number, squash = 0.72
   const cv = p.canvas();
   ringCache.set(key, cv);
   return cv;
-}
-
-// ---------------------------------------------------------------- shield bubble
-// The element shield around an enemy: a rim of one pixel, a breath of its colour along the inside and a glint at the
-// upper left. `loud` = false is the rim alone, for a heap of them.
-const bubbles = new Map<string, HTMLCanvasElement>();
-export function bubble(col: string, rx: number, ry: number, loud: boolean) {
-  rx = Math.max(4, Math.round(rx)); ry = Math.max(4, Math.round(ry));
-  const key = `${col}:${rx}:${ry}:${loud}`, hit = bubbles.get(key); if (hit) return hit;
-  const P = ramp(col), p = new Pix(rx * 2 + 3, ry * 2 + 3), inside = (x: number, y: number) => ((x - rx - 1) / (rx + 0.4)) ** 2 + ((y - ry - 1) / (ry + 0.4)) ** 2 <= 1;
-  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-    if (!inside(x, y)) continue;
-    const dx = (x - rx - 1) / rx, dy = (y - ry - 1) / ry, d = Math.hypot(dx, dy), lit = -dx * 0.6 - dy * 0.8;
-    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) p.set(x, y, lit > 0.45 ? P[0] : lit > -0.3 ? P[2] : P[3]);
-    else if (!loud) continue;
-    else if (d > 0.78 && d < 0.88 && lit > 0.66) p.set(x, y, P[0]);
-    else if (d > 0.84 - 0.1 * lit ? (x + y) % 2 === 0 : d > 0.66 && x % 2 === 0 && y % 2 === 0) p.set(x, y, P[3]);
-  }
-  const cv = p.canvas(); bubbles.set(key, cv); return cv;
 }
 
 // ---------------------------------------------------------------- ice sheet

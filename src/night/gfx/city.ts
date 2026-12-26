@@ -564,7 +564,7 @@ function roofPixel(rm: Roof, base: RGB, x: number, y: number, rh: number, s: num
     if (rm === "tile" || rm === "slate") {
       const ridge = Math.round(rh * 0.42), d = y - ridge;
       if (Math.abs(d) <= 2) return [base, (d === -2 ? 0.34 : d === -1 ? 0.22 : d === 0 ? 0.06 : d === 1 ? -0.16 : -0.42) - (x % 7 === 0 ? 0.16 : 0)]; // ridge tiles
-      return [base, v * 0.4 + soft + (d < 0 ? -0.16 : 0.04)];
+      return [base, Math.max(-0.4, Math.min(0.5, v)) * 0.34 + soft + (d < 0 ? -0.16 : 0.04)]; // rows of tiles, not a grid of dark holes
     }
     if (rm === "metal" && vn(x, y * 0.15, 6, s + 9) > 0.7) return [lerp(base, C("#8a4a2a"), 0.55), v * 0.34 - 0.05]; // rust runs
     if (rm === "green") return [vn(x, y, 11, s + 11) > 0.66 ? lerp(base, C("#8a7a44"), 0.45) : base, v * 0.42 + soft];

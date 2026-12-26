@@ -10,9 +10,8 @@ import { pen, pixelsOf, surface } from "./surface";
 //   echoFx     the figure itself in the shades of one colour (its drawing stays readable), eaten away pixel by pixel from
 //              the feet up, the last crumbs drifting off with a bright edge.
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-// Bright steps meet in a narrow seam; the faint ones at the rim thin out grain by grain, so no light ends in an edge.
-const seam = (v: number, x: number, y: number) => { const i = Math.floor(v), t = v < 2 ? v - i : (v - i - 0.5) / 0.42 + 0.5; return t > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 ? i + 1 : i; };
+// Flat steps of light, each a clean shape of its own; no grain between them.
+const seam = (v: number) => Math.round(v);
 const abgr = (hex: string, a: number) => { const n = parseInt(hex.slice(1), 16); return ((Math.round(a * 255) << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; };
 const canvasOf = (d: Uint32Array, w: number, h: number) => { const cv = surface(w, h), c = pen(cv), im = c.createImageData(w, h); new Uint32Array(im.data.buffer).set(d); c.putImageData(im, 0, 0); return cv; };
 const out = (k: number) => 1 - (1 - k) * (1 - k) * (1 - k);
@@ -46,7 +45,7 @@ function levelsOf(R: number): Levels {
         const o = Math.abs(q - ring); if (o < 0.75) v += RING[f] * (hash2(Math.round(Math.atan2(dy, dx) * 9), f, 7) < k * 0.75 ? 0 : 0.8);
       }
       const s = Math.abs(dx) / half; if (s < 1 && Math.abs(dy) <= 1) v += STREAK[f] * (1 - s) * (dy === 0 ? 1.15 : (1 - s) * 0.55 - k * 0.2);
-      const l = Math.min(7, seam(v * 6, x, y)); if (l > 0) d[y * W + x] = l;
+      const l = Math.min(7, seam(v * 6)); if (l > 0) d[y * W + x] = l;
     }
     for (const q of sparks) { const t = k - q.d * 0.4; if (t <= 0 || t > 0.98 - q.d * 0.3) continue; const e = out(t) * q.v * R, x = Math.round(cx + Math.cos(q.a) * e), y = Math.round(cy + Math.sin(q.a) * e * 0.9 + t * t * R * 0.12), c = t < 0.4 ? 7 : t < 0.75 ? 5 : 4; for (let j = 0; j < q.s; j++) for (let i = 0; i < q.s; i++) if (x + i > 0 && x + i < W && y + j > 0 && y + j < H) d[(y + j) * W + x + i] = c; }
     return (L.at[f] = d);

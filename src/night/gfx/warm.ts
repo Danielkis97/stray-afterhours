@@ -53,7 +53,7 @@ const TABLE: { mode: GlobalCompositeOperation; use: string[]; round?: string[] }
   { mode: "source-over", use: FLAT, round: [...ROUND, "hole", ...FLAT] },
   { mode: "lighter", use: ["image", "faint", "scaled", "fill", "glass", "turned", "turnedFaint", "radial", "linear", "disc"], round: [...ROUND, "image", "faint", "scaled", "fill", "glass", "turned", "turnedFaint", "radial", "disc"] },
   { mode: "lighten", use: ["image", "faint"], round: ["image", "faint"] },
-  { mode: "screen", use: ["image", "faint"], round: ["image", "faint"] },
+  { mode: "screen", use: ["image", "faint", "fill", "glass"], round: ["image", "faint", "fill", "glass"] },
   { mode: "multiply", use: ["image"] },
   { mode: "saturation", use: ["fill", "glass"], round: ["fill", "glass"] }, // the end of a run
   { mode: "color", use: ["fill", "glass"], round: ["fill", "glass"] }, // time runs back in the Tower

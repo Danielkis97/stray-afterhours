@@ -3,6 +3,7 @@
 // has set off himself keeps a thin quiet ring: red means run, and only that.
 import type { Telegraph } from "../game/types";
 import { Pix, mix } from "./pixel";
+import { pixLine, pixPoly } from "./pixline";
 
 type Num = (v: number) => number;
 type Ctx = CanvasRenderingContext2D;
@@ -17,22 +18,21 @@ function hoop(rect: (x: number, y: number, w: number, h: number) => void, cx: nu
   }
 }
 const rings = new Map<string, HTMLCanvasElement>();
-function ring(r: number, color: string, foe: boolean) {
-  const key = `${r}${color}${foe}`; let s = rings.get(key); if (s) return s; if (rings.size > 160) rings.clear();
-  const W = r * 2 + 11, H = Math.round(r * FLAT) * 2 + 11, p = new Pix(W, H), x = W >> 1, y = H >> 1, on = (c: string) => (a: number, b: number, w: number, h: number) => p.rect(a, b, w, h, c);
-  if (foe) { hoop(on(DARK), x, y, r + 2, 5); hoop(on(color), x, y, r + 1, 3); hoop(on(mix(color, "#ffffff", 0.55)), x, y, r + 1, 1); }
-  else { hoop(on(DARK), x, y, r + 1, 2); hoop(on(color), x, y, r, 1); for (let b = 0; b < H; b++) for (let a = 0; a < W; a++) if ((a + b) % 4 > 1) p.data[b * W + a] = 0; }
-  s = p.canvas(); rings.set(key, s); return s;
+/** What the player set off himself: one quiet line. */
+function ring(r: number, color: string) {
+  const key = `${r}${color}`; let s = rings.get(key); if (s) return s; if (rings.size > 160) rings.clear();
+  const W = r * 2 + 11, H = Math.round(r * FLAT) * 2 + 11, p = new Pix(W, H); hoop((a, b, w, h) => p.rect(a, b, w, h, color + "a0"), W >> 1, H >> 1, r, 1); s = p.canvas(); rings.set(key, s); return s;
 }
 type Lane = { img: HTMLCanvasElement; x: number; y: number };
 const lanes = new WeakMap<Telegraph, Lane>(), rooms = new Map<string, Lane>(); // the rooms of one floor plan all share one picture
 function lane(t: Telegraph, foe: boolean): Lane {
   const plan = t.look === "room" ? `${t.line!.len}x${t.line!.w}${t.color}` : ""; let s = plan ? rooms.get(plan) : lanes.get(t); if (s) return s; const { dx, dy, len, w } = t.line!, h = w / 2, C = [0, len].flatMap((a) => [-h, h].map((b) => [dx * a - dy * b, dy * a + dx * b]));
-  const x0 = Math.floor(Math.min(...C.map((q) => q[0]))) - 4, y0 = Math.floor(Math.min(...C.map((q) => q[1]))) - 4, p = new Pix(Math.ceil(Math.max(...C.map((q) => q[0]))) + 5 - x0, Math.ceil(Math.max(...C.map((q) => q[1]))) + 5 - y0), l = mix(t.color, "#ffffff", 0.55);
-  const walk = (o: number, c: string, s: number, from = 0, to = len) => { for (let a = from; a <= to; a += 0.7) p.rect(Math.round(dx * a - dy * o - x0) - (s >> 1), Math.round(dy * a + dx * o - y0) - (s >> 1), s, s, c); };
-  const cross = (a: number, c: string, s: number) => { for (let o = -h; o <= h; o += 0.7) p.rect(Math.round(dx * a - dy * o - x0) - (s >> 1), Math.round(dy * a + dx * o - y0) - (s >> 1), s, s, c); };
+  const x0 = Math.floor(Math.min(...C.map((q) => q[0]))) - 4, y0 = Math.floor(Math.min(...C.map((q) => q[1]))) - 4, p = new Pix(Math.ceil(Math.max(...C.map((q) => q[0]))) + 5 - x0, Math.ceil(Math.max(...C.map((q) => q[1]))) + 5 - y0), l = mix(t.color, "#ffffff", 0.25);
+  // Lines of whole pixels, thick across their way only, so the steps stay even; the dark one lies outside the bright one.
+  const at = (a: number, o: number): [number, number] => [dx * a - dy * o - x0, dy * a + dx * o - y0], run = (a: [number, number], b: [number, number], c: string, s: number) => { const X0 = Math.round(a[0]), Y0 = Math.round(a[1]), X1 = Math.round(b[0]), Y1 = Math.round(b[1]), flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), n = Math.max(Math.abs(X1 - X0), Math.abs(Y1 - Y0)); for (let i = 0; i <= n; i++) { const k = n ? i / n : 0, x = Math.round(X0 + (X1 - X0) * k), y = Math.round(Y0 + (Y1 - Y0) * k); if (flat) p.rect(x, y - (s >> 1), 1, s, c); else p.rect(x - (s >> 1), y, s, 1, c); } };
+  const walk = (o: number, c: string, s: number) => run(at(0, o), at(len, o), c, s), box = (c: string, s: number) => { walk(-h, c, s); walk(h, c, s); run(at(len, -h), at(len, h), c, s); };
   if (w < 6) { if (foe) walk(0, DARK, 3); walk(0, t.color, 1); }
-  else { const e = foe ? 2 : 1; for (const o of [-h, h]) walk(o, DARK, e + 2); cross(len, DARK, e + 2); for (const o of [-h, h]) walk(o, t.color, e); cross(len, t.color, e); if (foe) for (const o of [-h, h]) walk(o, l, 1); }
+  else if (foe) { box(DARK, 4); box(l, 2); } else box(t.color + "a0", 1);
   s = { img: p.canvas(), x: x0, y: y0 }; if (plan) rooms.set(plan, s); else lanes.set(t, s); return s;
 }
 
@@ -67,16 +67,40 @@ function corners(rect: (x: number, y: number, w: number, h: number) => void, c: 
   for (const [g, s, col] of [[1, 5, DARK], [0, 3, "#ffd25c"], [0, 1, "#fff6d0"]] as [number, number, string][]) { c.fillStyle = col; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const cx = Math.round(x + sx * (w / 2 - b)), cy = Math.round(y + sy * (h / 2 - b)); rect(Math.min(cx, cx - sx * 18) - g, cy - (s >> 1), 18 + g * 2, s); rect(cx - (s >> 1), Math.min(cy, cy - sy * 18) - g, s, 18 + g * 2); } }
 }
 
+const NEAR = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]], FAR = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
 export class Warnings {
   private cv = document.createElement("canvas");
   private c = this.cv.getContext("2d")!;
+  private un = document.createElement("canvas"); // every mark that threatens, laid down as one shape
+  private u = this.un.getContext("2d")!;
   /** `me`: the own Stray as just drawn. It stands on the marks, never behind them. */
   draw(to: Ctx, W: number, H: number, list: Telegraph[], X: Num, Y: Num, foe: (t: Telegraph) => boolean, time: number, calm: boolean, me: { img: HTMLCanvasElement; x: number; y: number; dir: number } | null) {
-    if (!list.length) return; const { cv, c } = this; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H); let any = false;
-    for (const t of list) {
-      const k = Math.min(1, t.t / t.max), bad = foe(t), x = X(t.x), y = Y(t.y), late = k > 0.8, hot = late && (calm || Math.floor(time * 10) % 2 === 0) ? "#ffffff" : mix(t.color, "#ffffff", 0.3), rect = (a: number, b: number, w: number, h: number) => c.fillRect(a, b, w, h);
+    if (!list.length) return; const { cv, c } = this; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
+    const rect = (a: number, b: number, w: number, h: number) => c.fillRect(a, b, w, h), hotOf = (t: Telegraph) => (t.t / t.max > 0.8 && (calm || Math.floor(time * 10) % 2 === 0) ? "#ffffff" : mix(t.color, "#ffffff", 0.3));
+    const seen = list.filter((t) => { const x = X(t.x), y = Y(t.y); if (!t.line) return !(x < -t.r - 8 || y < -t.r - 8 || x > W + t.r + 8 || y > H + t.r + 8); const { dx, dy, len, w } = t.line; return t.look === "wheel" || !(Math.max(x, x + dx * len) < -w || Math.min(x, x + dx * len) > W + w || Math.max(y, y + dy * len) < -w || Math.min(y, y + dy * len) > H + w); });
+    if (!seen.length) return;
+    // Marks that lie over each other are one place to keep away from: all of them are laid down as one shape, and the edge is
+    // drawn round that shape, two pixels of its colour and a dark one outside. Ten dogs in a row draw one place, not ten boxes.
+    const plain = (t: Telegraph) => (t.line ? !t.look && t.line.w >= 6 : true), { un, u } = this; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    const takes = (a: number, b: number, d: number, e: number) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, d); y1 = Math.max(y1, e); };
+    if (un.width !== W || un.height !== H) { un.width = W; un.height = H; } else u.clearRect(0, 0, W, H);
+    for (const t of seen) if (plain(t) && foe(t)) {
+      const x = X(t.x), y = Y(t.y); u.fillStyle = mix(t.color, "#ffffff", 0.25);
+      if (t.line) { const { dx, dy, len, w } = t.line, h = w / 2, q: [number, number][] = [[x - dy * h, y + dx * h], [x + dx * len - dy * h, y + dy * len + dx * h], [x + dx * len + dy * h, y + dy * len - dx * h], [x + dy * h, y - dx * h]]; pixPoly(u, q); for (const [a, b] of q) takes(a, b, a, b); }
+      else { const r = Math.max(3, Math.round(t.r)); hoop((a, b, w, h) => u.fillRect(a, b, w, h), x, y, r, r + 1); takes(x - r, y - r, x + r, y + r); }
+    }
+    x0 = Math.max(0, Math.floor(x0) - 4); y0 = Math.max(0, Math.floor(y0) - 4); const bw = Math.min(W, Math.ceil(x1) + 5) - x0, bh = Math.min(H, Math.ceil(y1) + 5) - y0;
+    if (bw > 0 && bh > 0) {
+      const lay = (list: number[][]) => { for (const [a, b] of list) c.drawImage(un, x0, y0, bw, bh, x0 + a, y0 + b, bw, bh); };
+      lay(FAR); c.globalCompositeOperation = "source-in"; c.fillStyle = DARK; c.fillRect(0, 0, W, H); c.globalCompositeOperation = "source-over"; lay(NEAR); c.globalCompositeOperation = "destination-out"; lay([[0, 0]]); c.globalCompositeOperation = "source-over";
+    }
+    for (const t of seen) { const x = X(t.x), y = Y(t.y); if (t.line ? !t.look && t.line.w < 6 : false) { const s = lane(t, foe(t)); c.drawImage(s.img, x + s.x, y + s.y); } else if (plain(t) && !foe(t)) { const s = t.line ? lane(t, false) : null, q = s ?? { img: ring(Math.max(3, Math.round(t.r)), t.color), x: 0, y: 0 }; c.drawImage(q.img, s ? x + q.x : x - (q.img.width >> 1), s ? y + q.y : y - (q.img.height >> 1)); } }
+    // Only the next few say which way they come; the rest is the shape and its colour filling up.
+    const soon = new Set(seen.filter((t) => t.line && plain(t) && foe(t)).sort((a, b) => a.max - a.t - (b.max - b.t)).slice(0, 4));
+    for (const t of seen) {
+      const k = Math.min(1, t.t / t.max), bad = foe(t), x = X(t.x), y = Y(t.y), late = k > 0.8, hot = hotOf(t);
       if (t.line) {
-        const { dx, dy, len, w } = t.line; if (Math.max(x, x + dx * len) < -w || Math.min(x, x + dx * len) > W + w || Math.max(y, y + dy * len) < -w || Math.min(y, y + dy * len) > H + w) { if (t.look !== "wheel") continue; } any = true;
+        const { dx, dy, len, w } = t.line;
         if (t.look === "tooth") { for (const st of [0, Math.max(1, Math.ceil(k * 8))]) { const s = fang(dx, dy, len, w, st && late ? hot : t.color, st); c.globalAlpha = st && !late ? 0.6 : 1; c.drawImage(s, x - (s.width >> 1), y - (s.height >> 1)); } c.globalAlpha = 1; continue; }
         if (t.look === "wheel") { // the light runs out from the hub, field by field, until it meets the rim
           const s = wheel(t), d = 22 + (len - 24) * k, rot = Math.atan2(dy, dx), E = Math.PI / 8 - 4 / d, z = late ? 5 : 3; c.drawImage(s.img, x + s.x, y + s.y); c.fillStyle = hot; if (E > 0) for (let i = 0; i < 4; i++) for (let a = -E; a <= E; a += 1.4 / d) c.fillRect(Math.round(x + Math.cos(rot + i * Math.PI / 2 + a) * d) - (z >> 1), Math.round(y + Math.sin(rot + i * Math.PI / 2 + a) * d) - (z >> 1), z, z); continue;
@@ -86,17 +110,17 @@ export class Warnings {
           const s = lane(t, bad); c.drawImage(s.img, x + s.x, y + s.y); const a = (len - 6) * k, b = (w - 6) * k, l = Math.round(x + len / 2 - a / 2), o = Math.round(y - b / 2), z = late ? 3 : 2; c.fillStyle = hot; c.globalAlpha = late ? 1 : 0.8;
           rect(l, o, Math.round(a), z); rect(l, o + Math.round(b) - z, Math.round(a), z); rect(l, o, z, Math.round(b)); rect(l + Math.round(a) - z, o, z, Math.round(b)); c.globalAlpha = 1; continue;
         }
-        const s = lane(t, bad); c.drawImage(s.img, x + s.x, y + s.y); if (!bad || w < 6) continue; const h = w / 2 - 2, dot = (a: number, o: number, z: number) => c.fillRect(Math.round(x + dx * a - dy * o) - (z >> 1), Math.round(y + dy * a + dx * o) - (z >> 1), z, z);
+        if (!bad || w < 6 || !soon.has(t)) continue; const h = Math.max(2, w / 2 - 3), at = (a: number, o: number): [number, number] => [x + dx * a - dy * o, y + dy * a + dx * o];
         // Arrows run down the lane; behind them comes the edge that is the moment itself.
-        for (let a = (time * 90) % 24; a < len - 4; a += 24) { c.fillStyle = a < len * k ? hot : t.color; c.globalAlpha = a < len * k ? 1 : 0.6; for (let o = 0; o <= h; o += 1) { dot(a + 6 - o * 0.8, o, 2); dot(a + 6 - o * 0.8, -o, 2); } }
-        c.globalAlpha = 1; c.fillStyle = hot; for (let o = -h; o <= h; o++) dot(len * k, o, 3);
+        const wing = Math.min(h, 9), tip = Math.max(4, wing * 1.1), step = Math.max(26, tip * 3);
+        for (let a = (time * 90) % step; a < len - tip - 3; a += step) { c.globalAlpha = a < len * k ? 0.9 : 0.4; pixPoly(c, wing < 6 ? [at(a + tip, 0), at(a, wing), at(a, -wing)] : [at(a + tip, 0), at(a, wing), at(a - 5, wing), at(a + tip - 5, 0), at(a - 5, -wing), at(a, -wing)], a < len * k ? hot : t.color); }
+        c.globalAlpha = 1; const m = len * k; pixLine(c, ...at(m, -h), ...at(m, h), late ? 3 : 2, hot);
       } else {
-        if (x < -t.r - 8 || y < -t.r - 8 || x > W + t.r + 8 || y > H + t.r + 8) continue; any = true; const r = Math.max(3, Math.round(t.r)), s = ring(r, t.color, bad); c.drawImage(s, x - (s.width >> 1), y - (s.height >> 1));
+        const r = Math.max(3, Math.round(t.r));
         if (!bad) { c.fillStyle = t.color; c.globalAlpha = 0.7; if (r * k > 3) hoop(rect, x, y, r * k, 1); c.globalAlpha = 1; continue; }
-        c.fillStyle = hot; if (r * k > 4) hoop(rect, x, y, Math.min(r, r * k), late ? 3 : 2); if (late && hot === "#ffffff") hoop(rect, x, y, r + 1, 2);
+        c.fillStyle = hot; if (r * k > 4) hoop(rect, x, y, Math.min(r, r * k), late ? 2 : 1);
       }
     }
-    if (!any) return;
     if (me) { c.globalCompositeOperation = "destination-out"; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.setTransform(me.dir, 0, 0, 1, me.x + a, me.y + b); c.drawImage(me.img, -me.img.width / 2, 0); } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; }
     to.drawImage(cv, 0, 0);
   }

@@ -1,7 +1,7 @@
 import { FoeView, WINDS } from "./foeview";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
-import { pen } from "../gfx/surface";
+import { pen, pixelsOf } from "../gfx/surface";
 import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
 import type { Appearance } from "../gfx/avatar";
@@ -21,9 +21,9 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
-import { bubble, ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
+import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
-import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixShock } from "../gfx/pixline";
+import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Pix } from "../gfx/pixel";
@@ -90,22 +90,17 @@ function tongue(base: string, light: string, shade: string, rad: number, ink: st
   return b;
 }
 const blobs = new Map<string, HTMLCanvasElement>();
-function softBlob(color: string) {
-  let b = blobs.get(color);
-  if (b) return b;
-  b = document.createElement("canvas"); b.width = b.height = 32;
-  // Dithered in hard pixels, densest at the centre, instead of a smooth gradient.
-  const g = pen(b);
-  g.fillStyle = color;
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const d = Math.hypot(x + 0.5 - 16, y + 0.5 - 16) / 16;
-    if (d < 0.35 || (d < 0.6 && (x + y) % 2 === 0) || (d < 0.9 && x % 2 === 0 && y % 2 === 0)) g.fillRect(x, y, 1, 1);
-  }
-  blobs.set(color, b);
+function softBlob(color: string, size: number) {
+  let b: HTMLCanvasElement | undefined;
+  // Three flat steps of light with hard edges, painted at the size it is shown at: no dots, and never blown up.
+  const n = Math.max(4, Math.round(size / 4) * 4), key = `${color}${n}`; b = blobs.get(key); if (b) return b;
+  b = document.createElement("canvas"); b.width = b.height = n; const g = pen(b), h = n / 2; g.fillStyle = color;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + 0.5 - h, y + 0.5 - h) / h; if (d < 0.95) { g.globalAlpha = d < 0.38 ? 1 : d < 0.66 ? 0.5 : 0.2; g.fillRect(x, y, 1, 1); } }
+  blobs.set(key, b);
   return b;
 }
 const AMBIENT = ["#626a98", "#58608e", "#5a6a8a", "#56708e", "#66658a"];
-// A shot's halo as a dithered pixel ring rather than a soft radial gradient.
+// A shot's halo: flat steps of its colour rather than a soft radial gradient.
 const halos = new Map<string, HTMLCanvasElement>();
 function pixHalo(color: string) {
   let b = halos.get(color);
@@ -114,9 +109,7 @@ function pixHalo(color: string) {
   const g = pen(b);
   for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
     const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 12);
-    if (d < 5) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
-    else if (d < 8 && (x + y) % 2 === 0) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
-    else if (d < 11 && x % 2 === 0 && y % 2 === 0) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+    if (d < 10.5) { g.fillStyle = color; g.globalAlpha = d < 5 ? 1 : d < 7.8 ? 0.5 : 0.2; g.fillRect(x, y, 1, 1); }
   }
   halos.set(color, b);
   return b;
@@ -141,6 +134,26 @@ function tinted(img: HTMLCanvasElement, col: string) {
     m.set(col, cv);
   }
   return cv;
+}
+/** Only the line round a figure, one pixel wide and one pixel away from it, in one colour. Two pixels larger on every side. */
+const edgeCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
+function edged(img: HTMLCanvasElement, col: string) {
+  let m = edgeCache.get(img); if (!m) edgeCache.set(img, (m = new Map())); let cv = m.get(col); if (cv) return cv;
+  const W = img.width + 4, H = img.height + 4, src = pixelsOf(img), on = (x: number, y: number) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && src[(y - 2) * img.width + x - 2] >>> 24 > 127, p = new Pix(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) p.set(x, y, col);
+  cv = p.canvas(); m.set(col, cv); return cv;
+}
+/** A shot of the other side, turned in 16 steps: a lighter picture, a red edge, a dark one outside it. */
+const threats = new Map<string, HTMLCanvasElement>();
+function threat(kind: string, angle: number) {
+  const step = ((Math.round((angle / (Math.PI * 2)) * 16) % 16) + 16) % 16, key = `${kind}:${step}`; let cv = threats.get(key); if (cv) return cv;
+  const img = rotated(shotSprite(kind), `foe-${kind}`, angle), w = img.width, src = pixelsOf(img), W = w + 4, H = img.height + 4, p = new Pix(W, H), on = (x: number, y: number) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && src[(y - 2) * w + x - 2] >>> 24 > 127;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (on(x, y)) { const v = src[(y - 2) * w + x - 2], up = (q: number) => Math.round(q + (255 - q) * 0.35), r = v & 255, g = (v >> 8) & 255, b = (v >> 16) & 255; p.set(x, y, Math.max(r, g, b) < 60 ? "#5a1420" : `#${((up(r) << 16) | (up(g) << 8) | up(b)).toString(16).padStart(6, "0")}`); }
+    else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) p.set(x, y, "#ff4058");
+    else { let near = false; for (let j = -2; j <= 2 && !near; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) <= 2 && on(x + i, y + j)) { near = true; break; } if (near) p.set(x, y, "#1c0612"); }
+  }
+  cv = p.canvas(); threats.set(key, cv); return cv;
 }
 // A ground shadow in hard pixels: a flat ellipse, darker in the middle.
 const shadowCache = new Map<number, HTMLCanvasElement>();
@@ -223,7 +236,7 @@ export class RunView {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, P = BREATH_PAL[pal] ?? BREATH_PAL[0];
     const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp, ang = Math.atan2(vy, vx);
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.25;
-    c.drawImage(softBlob(P[2]), x - ox - rad * 4, y - oy - rad * 4, rad * 8, rad * 8);
+    { const b = softBlob(P[2], rad * 8); c.drawImage(b, Math.round(x - ox) - (b.width >> 1), Math.round(y - oy) - (b.height >> 1)); }
     c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
     for (let i = 4; i >= 1; i--) {
       const k = i / 5, rr = Math.max(1, Math.round(rad * (1 - k * 0.6))), wob = Math.sin(t * 28 + i * 1.7) * rad * 0.35;
@@ -458,7 +471,7 @@ export class RunView {
       }
       // White-hot mouth flash.
       c.globalCompositeOperation = "lighter";
-      c.globalAlpha = 0.5; c.drawImage(softBlob("#fff2a0"), X(ox) - 5, Y(oy) - 5, 10, 10);
+      c.globalAlpha = 0.5; { const b = softBlob("#fff2a0", 12); c.drawImage(b, X(ox) - (b.width >> 1), Y(oy) - (b.height >> 1)); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     }
     if (former || !this.flames.length) return; // one list of flames for all of them: only the living one ages and paints it
@@ -485,7 +498,7 @@ export class RunView {
         } else {
           if (stage > 1 || (f.x * 7 + f.y) % 4 > 1) continue;
           c.globalAlpha = 0.12;
-          c.drawImage(softBlob(f.pal[2]), X(f.x) - size * 2, Y(f.y) - size * 2, size * 4, size * 4);
+          { const b = softBlob(f.pal[2], size * 4); c.drawImage(b, X(f.x) - (b.width >> 1), Y(f.y) - (b.height >> 1)); }
         }
       }
     }
@@ -737,7 +750,7 @@ export class RunView {
     for (const t of run.telegraphs) {
       const k = t.t / t.max;
       if (t.look) { // teeth and rooms (game/late): their edges say it all, the ground only takes the colour
-        if (t.line && t.look === "wheel") { const q = Math.atan2(t.line.dy, t.line.dx); c.fillStyle = t.color; for (let i = 0; i < 4; i++) for (const [far, al] of [[t.line.len, 0.13], [22 + (t.line.len - 22) * k, 0.2]]) { c.globalAlpha = al; c.beginPath(); c.moveTo(X(t.x), Y(t.y)); c.arc(X(t.x), Y(t.y), far, q + i * Math.PI / 2 - Math.PI / 8, q + i * Math.PI / 2 + Math.PI / 8); c.closePath(); c.fill(); } c.globalAlpha = 1; }
+        if (t.line && t.look === "wheel") { const q = Math.atan2(t.line.dy, t.line.dx); c.fillStyle = t.color; for (let i = 0; i < 4; i++) for (const [far, al] of [[t.line.len, 0.13], [22 + (t.line.len - 22) * k, 0.2]]) { c.globalAlpha = al; const p: [number, number][] = [[X(t.x), Y(t.y)]]; for (let j = 0; j <= 12; j++) { const v = q + i * Math.PI / 2 + (j / 12 - 0.5) * Math.PI / 4; p.push([X(t.x) + Math.cos(v) * far, Y(t.y) + Math.sin(v) * far]); } pixPoly(c, p); } c.globalAlpha = 1; }
         else if (t.line && t.look !== "tooth") { c.fillStyle = t.look === "free" ? "#ffd25c" : t.color; c.globalAlpha = t.look === "free" ? 0.1 : 0.1 + 0.16 * k; c.fillRect(X(t.x), Y(t.y) - Math.round(t.line.w / 2), Math.round(t.line.len), Math.round(t.line.w)); c.globalAlpha = 1; }
         continue;
       }
@@ -745,14 +758,8 @@ export class RunView {
       c.strokeStyle = t.color;
       c.fillStyle = t.color;
       if (t.line) {
-        c.save();
-        c.translate(X(t.x), Y(t.y));
-        c.rotate(Math.atan2(t.line.dy, t.line.dx));
-        c.globalAlpha = 0.18;
-        c.fillRect(0, -t.line.w / 2, t.line.len, t.line.w);
-        c.globalAlpha = 0.5;
-        c.fillRect(0, -t.line.w / 2, t.line.len * k, t.line.w);
-        c.restore();
+        const { dx, dy, len, w } = t.line, h = w / 2, x0 = X(t.x), y0 = Y(t.y), slab = (a: number) => pixPoly(c, [[x0 - dy * h, y0 + dx * h], [x0 + dx * a - dy * h, y0 + dy * a + dx * h], [x0 + dx * a + dy * h, y0 + dy * a - dx * h], [x0 + dy * h, y0 - dx * h]]);
+        c.globalAlpha = 0.24; slab(len); c.globalAlpha = 0.42; slab(len * k);
       } else {
         c.globalAlpha = 0.18;
         ellipse(c, X(t.x), Y(t.y), t.r, t.r * 0.7);
@@ -765,8 +772,7 @@ export class RunView {
     // Boss arena: scorched ground under a simulated pixel fire wall (gfx/firering.ts).
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
-      c.globalAlpha = 0.6; c.strokeStyle = "#1a0806"; c.lineWidth = 16;
-      c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.6; pixBand(c, cx, cy, rr + 8, rr + 8, 16, "#1a0806");
       c.globalAlpha = 1;
       // The Kettle (game/late): the line the fire will stop at, there from the first moment and until it opens again.
       if (a.kettle) {
@@ -964,6 +970,7 @@ export class RunView {
         const k = Math.min(1, s.t / s.flight), arc = Math.sin(k * Math.PI) * (s.hostile ? 50 : 36);
         c.fillStyle = "#0006";
         c.fillRect(X(s.x - 2), Y(s.y + 4), 5, 2);
+        if (s.hostile) { this.danger.push(threat(s.kind, s.t * 10), X(s.x), Y(s.y - arc)); continue; }
         c.save();
         c.translate(X(s.x), Y(s.y - arc));
         c.rotate(s.t * 10);
@@ -971,6 +978,8 @@ export class RunView {
         c.restore();
         continue;
       }
+      // What flies at the player is drawn after the light, with the red edge that means danger everywhere.
+      if (s.hostile) { this.danger.push(threat(s.kind, s.kind === "frisbee" || s.kind === "coin" || s.kind === "wheel" ? s.t * 14 : Math.atan2(s.vy, s.vx)), X(s.x), Y(s.y)); continue; }
       c.save();
       c.translate(X(s.x), Y(s.y));
       if (s.kind === "frisbee" || s.kind === "coin" || s.kind === "wheel") c.rotate(s.t * 14);
@@ -1100,14 +1109,15 @@ export class RunView {
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
-    // Emissive layer after lighting: beams, particles, glows.
-    c.globalCompositeOperation = "lighter";
+    // Emissive layer after lighting: beams, particles, glows. "screen", not "screen": light over light grows brighter and keeps
+    // its colour, twenty shots in a row are a red stream and not a white cloud. Fronts are drawn, not shone: they stay lines.
+    c.globalCompositeOperation = "screen";
     for (const g of run.rings) {
       const a = Math.max(0, 1 - g.r / g.max);
       if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
-      if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "lighter"; continue; }
+      if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "screen"; continue; }
       if (g.big) { c.globalAlpha = a * 0.22; pixBand(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * 3.5, g.color); }
-      pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4), g.color, g.max);
+      c.globalCompositeOperation = "source-over"; pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4), g.color, g.max); c.globalCompositeOperation = "screen";
     }
     // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
     for (const t of run.telegraphs) {
@@ -1124,7 +1134,7 @@ export class RunView {
         c.globalAlpha = 1;
         c.globalCompositeOperation = "source-over";
         c.drawImage(img, X(t.x - w / 2), Y(y - h), w, h);
-        c.globalCompositeOperation = "lighter";
+        c.globalCompositeOperation = "screen";
         c.globalAlpha = 0.4 * k;
         c.drawImage(r.glow("#7ad8ff", 40), X(t.x - 40), Y(y - h / 2 - 40));
       }
@@ -1172,7 +1182,7 @@ export class RunView {
       c.fillStyle = p.color; star(R, 0.48); c.fill();
       c.fillStyle = "#ffffff"; star(R * 0.5, 0.5); c.fill();
     }
-    c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1; c.globalCompositeOperation = "screen";
     for (const b of run.beams) {
       const a = Math.max(0, b.life / b.max);
       if (b.cable && b.pts.length === 2) {
@@ -1189,7 +1199,7 @@ export class RunView {
         // The tongue ends in a fat sticky tip.
         if (b.style === "tongue" && reach >= 1) { c.fillStyle = "#14111f"; c.fillRect(X(p1.x) - 4, Y(p1.y) - 4, 9, 8); c.fillStyle = "#e84a7a"; c.fillRect(X(p1.x) - 3, Y(p1.y) - 3, 7, 6); c.fillStyle = "#ffb0cc"; c.fillRect(X(p1.x) - 2, Y(p1.y) - 3, 3, 2); }
         if (reach >= 1 && b.style !== "tongue") { const pl = plug(); c.drawImage(pl, X(p1.x) - 4, Y(p1.y) - 2); }
-        c.globalCompositeOperation = "lighter";
+        c.globalCompositeOperation = "screen";
         continue;
       }
       // Jagged beams are re-zigzagged every frame so lightning crackles.
@@ -1214,14 +1224,14 @@ export class RunView {
         c.globalAlpha = Math.min(1, a * 3);
         c.drawImage(end, X(p1.x) - Math.round(end.width / 2), Y(p1.y) - Math.round(end.height / 2) - (water ? 4 : 0));
         if (!water) c.drawImage(start, X(p0.x) - Math.round(start.width / 2), Y(p0.y) - Math.round(start.height / 2));
-        c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 1; c.globalCompositeOperation = "screen";
         continue;
       }
       // Lightning and the remaining thin beams: a dark pixel outline, the colour, a white-hot core, and sparks at the bends.
       const sp = pts.map((p) => ({ x: X(p.x), y: Y(p.y) }));
       c.globalCompositeOperation = "source-over"; c.globalAlpha = a * 0.8;
       pixPath(c, sp, b.width + 4, "#14111f");
-      c.globalCompositeOperation = "lighter"; c.globalAlpha = a * 0.3;
+      c.globalCompositeOperation = "screen"; c.globalAlpha = a * 0.3;
       pixPath(c, sp, b.width * 3 + 4, color);
       c.globalAlpha = a;
       pixPath(c, sp, b.width + 2, color);
@@ -1229,7 +1239,8 @@ export class RunView {
       if (b.jag) for (let i = 1; i + 1 < sp.length; i += 2) { c.fillStyle = "#ffffff"; c.fillRect(Math.round(sp[i].x) - 1, Math.round(sp[i].y) - 1, 2, 2); }
     }
     c.globalAlpha = 1;
-    if (!this.lowFx) for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { c.globalAlpha = 0.45; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), Math.round(X(s.x)) - 12, Math.round(Y(s.y)) - 12); }
+    // One halo to a place: shots that fly side by side share theirs, so a volley is a band of its colour.
+    if (!this.lowFx) { const lit = this.halos; lit.clear(); for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { const x = Math.round(X(s.x)), y = Math.round(Y(s.y)), at = (x >> 3) * 4096 + (y >> 3); if (lit.has(at)) continue; lit.add(at); lit.add(at + 1); lit.add(at - 1); lit.add(at + 4096); lit.add(at - 4096); c.globalAlpha = s.hostile ? 0.3 : 0.4; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), x - 12, y - 12); } }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {
@@ -1249,7 +1260,7 @@ export class RunView {
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "ring") {
         const rad = p.size * (1.2 - a * 0.6);
-        pixShock(c, X(p.x), Y(p.y), rad, rad * 0.7, 2 + Math.min(3, p.size / 130), a, p.color, p.size);
+        c.globalCompositeOperation = "source-over"; pixShock(c, X(p.x), Y(p.y), rad, rad * 0.7, 2 + Math.min(3, p.size / 130), a, p.color, p.size); c.globalCompositeOperation = "screen";
       } else if (p.kind === "flash") {
         c.globalAlpha = a;
         c.drawImage(r.glow(p.color, Math.max(4, Math.round(p.size))), X(p.x - p.size), Y(p.y - p.size));
@@ -1281,6 +1292,10 @@ export class RunView {
       c.fillRect(X(p.x), Y(p.y), p.kind === "coin" ? 2 : p.size, p.kind === "coin" ? 2 : p.size);
     }
     c.globalAlpha = 1;
+
+    // What flies at the player: over the light and every effect.
+    for (let i = 0; i < this.danger.length; i += 3) { const img = this.danger[i] as HTMLCanvasElement; c.drawImage(img, Math.round(this.danger[i + 1] as number) - (img.width >> 1), Math.round(this.danger[i + 2] as number) - (img.height >> 1)); }
+    this.danger.length = 0;
 
     // HP bars, shields and floating numbers: always readable on top.
     const crowded = run.enemies.length > 60, spoken = this.speakers(crowded);
@@ -1775,7 +1790,8 @@ export class RunView {
     this.pImg = img; this.pX = x; this.pY = y - SP_FOOT; this.pDir = dir < 0 ? -1 : 1;
   }
   // The own Stray is never lost: with enemies in front of it, or in the middle of blasts, it is drawn once more on top
-  // of everything, with a bright pixel outline. Eased in and out so it does not flicker (22.12.).
+  // of everything, cut free of the crowd by one broad dark edge. Eased in and out so it does not flicker (22.12.). The pale
+  // line it had until 26.12. made a sticker of it: no figure of a finished game wears two outlines.
   private seen = 0;
   private playerOnTop(dt: number) {
     const { run, r } = this, img = this.pImg;
@@ -1785,11 +1801,10 @@ export class RunView {
     if (n < 2) for (const p of run.particles) if ((p.kind === "boom" || p.kind === "fx") && p.size >= 14 && p.text !== "dust" && Math.hypot(p.x - run.px, p.y - (run.py - 16)) < p.size + 8 && ++n >= 2) break;
     this.seen = Math.max(0, Math.min(1, this.seen + (n >= 2 ? dt * 7 : -dt * 3)));
     if (this.seen <= 0) return;
-    const c = r.ctx, w = -img.width / 2, dark = tinted(img, "#0d0a16"), rim = tinted(img, mix(TRAIL[run.classId] ?? "#ffffff", "#ffffff", 0.55));
+    const c = r.ctx, w = -img.width / 2, dark = tinted(img, "#07050d");
     c.save(); c.globalCompositeOperation = "source-over"; c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
     c.globalAlpha = this.seen;
     for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) c.drawImage(dark, w + x, y);
-    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(rim, w + x, y);
     c.drawImage(img, w, 0); c.restore(); c.globalAlpha = 1;
   }
 
@@ -1827,6 +1842,8 @@ export class RunView {
     }
     c.globalAlpha = 1;
   }
+  private danger: (HTMLCanvasElement | number)[] = []; // picture, x, y of everything that flies at the player
+  private halos = new Set<number>(); // places on the screen that already have their halo in this frame
   private bossCol(e: Enemy) { return BOSSES[e.kind]?.color ?? "#ffd25c"; }
   // 0..1 through the windup, and 1..0 in the quarter second after the attack leaves.
   private bossBeat(e: Enemy) {
@@ -2100,10 +2117,9 @@ export class RunView {
     if (e.shield) {
       const col = ELEMENT_COLOR[e.shield.el];
       const loud = this.run.enemies.length <= 60 || this.spoken.has(e.id); // in a heap the bubbles added up to a fog
-      const b = bubble(col, wd / 2 + 1, hi / 2 + 3, loud);
-      c.globalAlpha = (loud ? 0.4 : 0.16) + Math.sin(this.t * 5 + e.id) * (loud ? 0.1 : 0.04);
-      c.drawImage(b, Math.round(x - b.width / 2), Math.round(y - hi / 2 - lift - b.height / 2));
-      c.globalAlpha = 1;
+      // One clean line in its colour round the figure itself, outside the ink; it breathes a little.
+      const b = edged(img, mix(col, "#ffffff", 0.2)); c.save(); c.translate(x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0)); if (e.face < 0 && !e.def.structure) c.scale(-1, 1); if (p2) c.scale(1.125, 1.125);
+      c.globalAlpha = (loud ? 0.85 : 0.5) + Math.sin(this.t * 5 + e.id) * 0.12; c.drawImage(b, -bs.ax - 2, -bs.ay - 2); c.restore(); c.globalAlpha = 1;
     }
     if (e.buff > 0 && Math.floor(this.t * 8) % 2) { c.fillStyle = "#ff4fd8"; c.fillRect(x - 1, y - hi - lift - 2, 2, 2); }
     if (e.kind === "hypeman") {
@@ -2114,26 +2130,27 @@ export class RunView {
   }
 }
 
-// 5x5 pixel marks, one shape per element: flame, snowflake, bolt, drop, coin. Drawn with a black outline.
+// Pixel marks, one shape per element: flame, snowflake, bolt, drop, coin, in the same fine pixels as the figures under
+// them (+ light, # colour, - shade), with one dark line round them.
 const MARKS: Record<string, string[]> = {
-  fire: ["..#..", ".##..", ".###.", "#####", ".###."],
-  frost: ["#.#.#", ".###.", "##.##", ".###.", "#.#.#"],
-  volt: ["..##.", ".##..", "####.", "..##.", ".##.."],
-  toxic: ["..#..", ".###.", "#####", "#####", ".###."],
-  cash: [".###.", "#.#.#", ".###.", "#.#.#", ".###."],
+  fire: ["....#....", "...##....", "...###...", ".#.####..", ".##+###..", "-##++###.", "-#+++++#.", "--#+++##.", ".--###-..", "...---..."],
+  frost: ["....#....", ".#..#..#.", "..#.#.#..", "...#+#...", "###+++###", "...#+#...", "..#.#.#..", ".#..#..#.", "....#...."],
+  volt: [".....##..", "....##...", "...+#....", "..+####..", ".++###-..", "....#-...", "...#-....", "..#-.....", "..-......"],
+  toxic: ["....#....", "....#....", "...+##...", "..++###..", ".++####-.", ".+#####-.", ".+####--.", "..###--..", "...---..."],
+  cash: ["..++++#..", ".+####-#.", "+##-+##-#", "+##-+##-#", "+##-+##-#", "+##-+##-#", "+##-+##-#", ".#####--.", "..----..."],
 };
+const signs = new Map<string, HTMLCanvasElement>();
 export function elementMark(c: CanvasRenderingContext2D, el: string, cx: number, cy: number, col: string) {
   const rows = MARKS[el]; if (!rows) return;
-  const x0 = cx - 5, y0 = cy - 5; // drawn at 2x so the shape reads at a glance
-  c.fillStyle = "#000";
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === "#") c.fillRect(x0 + i * 2 - 1, y0 + j * 2 - 1, 4, 4);
-  c.fillStyle = col;
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === "#") c.fillRect(x0 + i * 2, y0 + j * 2, 2, 2);
+  const key = el + col; let s = signs.get(key);
+  if (!s) {
+    const p = new Pix(11, rows.length + 2), tone: Record<string, string> = { "#": col, "+": mix(col, "#ffffff", 0.6), "-": mix(col, "#1a1028", 0.45) };
+    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (tone[r[i]]) p.set(i + 1, j + 1, tone[r[i]]); }); p.outline("#0b0812", false); signs.set(key, (s = p.canvas()));
+  }
+  c.drawImage(s, Math.round(cx) - 5, Math.round(cy) - (s.height >> 1));
 }
 function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
-  c.beginPath();
-  c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
-  c.fill();
+  pixOval(c, x, y, Math.max(0.5, rx), Math.max(0.5, ry), c.fillStyle as string); // hard pixels: a smooth edge beside drawn ones reads as another game
 }
 // Green-tinted copies of enemy frames for Grave Shift ghosts, built once per kind and frame.
 const ghostCache = new Map<string, HTMLCanvasElement>();
