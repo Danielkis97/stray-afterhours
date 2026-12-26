@@ -13,14 +13,14 @@ const ART: Record<ObKind, string[]> = {
   radio: ["p....r....p", "..p.oSo.p..", "p.p.oSo.p.p", "p.p.oSo.p.p", "..p.oso.p..", "p...oso...p", "...os.so...", "...osSso...", "..os...so..", "..osSSSso..", ".ooooooooo."],
   mortar: ["......ooo..", ".....oTTTo.", ".....oTTo..", "....otTo...", "...otTo....", "...otto.oo.", "..ooto.oyo.", ".oAAooAAoo.", "oAaaAAaaAAo", "oaaoaaoaaao", ".ooooooooo."],
   hideout: ["...........", ".ooooooooo.", "oBBBBBBBBBo", "obbbbbbbbbo", "oddoGGGoddo", "oBBogkgoBBo", "obbogggobbo", "obbbooobbbo", "oBBBBBBBBBo", "obddddddbbo", ".ooooooooo."],
-  mark: [".....o.....", "....oGo....", "...oGggo...", "..oGgggyo..", ".oGgggggyo.", "oGgggGgggyo", ".oggggggyo.", "..ogggyyo..", "...ogyyo...", "....oyo....", ".....o....."],
+  mark: ["...o...", "..oGo..", ".oGggo.", "oGgggyo", ".oggyo.", "..oyo..", "...o..."],
 };
 const TICK = ["......oo", ".....oGo", "oo..oGo.", "oGooGo..", ".oGGo...", "..oo...."];
 const made = new Map<string, HTMLCanvasElement>();
-/** One of them, 11 by 11. `tint` colours a landmark. A radio nobody has found is still heard: its waves are there. */
+/** One of them, 11 by 11, a landmark 7 by 7. `tint` colours a landmark. A radio nobody has found is still heard: its waves are there. */
 export function obSprite(kind: ObKind, state: ObState, tint = ""): HTMLCanvasElement {
   const key = `${kind}${state}${tint}`; let s = made.get(key); if (s) return s;
-  s = surface(11, 11); const c = pen(s);
+  s = surface(ART[kind][0].length, ART[kind].length); const c = pen(s);
   ART[kind].forEach((l, y) => [...l].forEach((ch, x) => {
     const q = PAL[ch]; if (!q) return; const wave = kind === "radio" && ch === "p"; if (wave && state === "done") return;
     c.fillStyle = state === "far" && !wave ? (ch === "o" ? "#4d5274" : "#23263c") : state === "done" && kind !== "mark" ? (ch === "o" ? O : "#4a4e64") : tint && ch === "g" ? tint : q; c.fillRect(x, y, 1, 1);
@@ -49,7 +49,8 @@ export function radioSigns(c: CanvasRenderingContext2D, r: Renderer, run: Run, t
     }
   }
   const n = run.boss || run.arena ? null : nearestRadio(run); if (!n || r.onScreen(n.o.x, n.o.y - 30, 0)) return;
-  const cx = r.w / 2, cy = r.h / 2, dx = n.o.x - (r.ox + cx), dy = n.o.y - 30 - (r.oy + cy), k = Math.min((cx - 14) / Math.abs(dx || 1), (cy - 14) / Math.abs(dy || 1)), a = Math.atan2(dy, dx), x = Math.round(cx + dx * k), y = Math.round(cy + dy * k);
+  // On a ring around the middle and not at the very edge: there lie the map, the bars and the tips.
+  const cx = r.w / 2, cy = r.h / 2, a = Math.atan2(n.o.y - 30 - (r.oy + cy), n.o.x - (r.ox + cx)), x = Math.round(cx + Math.cos(a) * r.w * 0.385), y = Math.round(cy + Math.sin(a) * r.h * (a > 0 ? 0.27 : 0.33));
   c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = "#16121f"; c.beginPath(); c.moveTo(9, 0); c.lineTo(-5, -7); c.lineTo(-5, 7); c.closePath(); c.fill(); c.fillStyle = "#ff4fd8"; c.beginPath(); c.moveTo(7, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.closePath(); c.fill(); c.restore();
   const bx = Math.round(x - Math.cos(a) * 16), by = Math.round(y - Math.sin(a) * 16), beat = Math.floor(t * 2.4) % 2;
   c.fillStyle = "#16121f"; c.fillRect(bx - 7, by - 8, 15, 16); c.fillRect(bx - 8, by - 7, 17, 14); c.fillStyle = beat ? "#ff4fd8" : "#8a2a9a"; c.fillRect(bx - 6, by - 8, 13, 1); c.fillRect(bx - 6, by + 7, 13, 1); c.fillRect(bx - 8, by - 6, 1, 12); c.fillRect(bx + 8, by - 6, 1, 12);

@@ -1132,6 +1132,7 @@ const MARK_TIP: Record<MarkKind, string> = {
 };
 function coachStep(r: Run, dt: number) {
   if (coachT > 0 && !mayNotSpeak("intel")) { coachT -= dt; if (coachT <= 0) $("coach").classList.add("hidden"); }
+  if (coachT > 0) stepBack($("coach"), [[r.px, r.py, 12, 40]]);
   if (r.phase !== "play" || overlayMode || r.bossIntro > 0) return;
   if (!r.boss || r.boss.dead) bossSeen = 0; else if (!bossSeen && r.boss.state === 1) bossSeen = 1; else if (bossSeen === 1 && r.boss.state === 0) bossSeen = 2;
   if (r.time > 1.5) tip("move", `Move with ${input.pad.active || device === "touch" ? "the stick" : `<kbd>${moveKeys()}</kbd>`}. Your skills fire on their own. ${btn("dash", "A", dashFor(r.classId).name.toUpperCase())} dashes you through enemies.`);
@@ -1660,13 +1661,13 @@ function openArcana() {
 }
 function pickArcana(i: number) {
   if (!run || run.phase !== "arcana" || !run.arcanaChoices[i]) return;
-  closeOverlay();
+  closeOverlay(); pageTipAt = "";
   run.chooseArcana(i);
   renderSkills();
 }
 function pick(i: number) {
   if (!run || run.phase !== "levelup" || !run.choices[i]) return;
-  closeOverlay();
+  closeOverlay(); pageTipAt = "";
   run.choose(i);
   renderSkills();
   warmCards();

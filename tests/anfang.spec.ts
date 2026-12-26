@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 // The first hour: what the pages say is true, the opening, the goal, and the tips at the right moment.
 const N = "(window.__night)", KEY = "stray-night-profile-v3";
 test.setTimeout(150_000);
-async function open(page: Page, query = "?undercity=", before?: () => void) {
+async function open(page: Page, query = "?undercity=", before?: string | (() => void)) {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140|:3150/, () => {});
   await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })));
   if (before) await page.addInitScript(before);
@@ -74,7 +74,7 @@ test("the opening plays once for a new save, any key ends it, and it never comes
 });
 
 test("a save that has been out before is not made to watch it, and neither is a test", async ({ page, browser }) => {
-  await open(page, "?title&opening&undercity="); await page.evaluate(save({ version: 3, runs: 3, bestWave: 4 })); await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForFunction(`!!(${N} && ${N}.startRun)`, undefined, { timeout: 90_000 });
+  await open(page, "?title&opening&undercity=", save({ version: 3, stash: [], caps: 0, runs: 3, bestWave: 4 })); expect((await stored(page)).runs).toBe(3);
   await page.locator("#wake").click(); await expect(page.locator("#cr-save")).toBeVisible(); await expect(page.locator(".opening")).toHaveCount(0);
   const other = await browser.newContext(), fresh = await other.newPage(); await open(fresh); await expect(fresh.locator("#cr-save")).toBeVisible(); await expect(fresh.locator(".opening")).toHaveCount(0); await other.close();
 });
@@ -132,4 +132,60 @@ test("the goal is never empty, from the first stroke to a bell of gold, and name
     return { steps: all.slice(0, 11).map((n) => goalOf(p(n)).next as string), eleven: goalOf(p(11)) };
   });
   for (const s of out.steps) expect(s).toMatch(/^Next: .+, .+ \d+$/); expect(out.eleven).toEqual({ count: "11 of 13 strokes home", next: "Next: nobody knows who, the Tower, floor 12" });
+});
+
+// ---------------------------------------------------------------- the first nights: radios, tips, plain words
+const R = `${N}.run`, KNOWN = (...ids: string[]) => `localStorage.setItem("stray-night-tips", ${JSON.stringify(JSON.stringify(ids))})`;
+async function night(page: Page) { await page.waitForSelector("#cr-save", { state: "visible" }); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`); await page.evaluate(`${N}.startRun()`); await page.waitForFunction(`${R} && ${R}.phase === "play"`); await page.evaluate(`(() => { const r = ${R}; r.hurtPlayer = () => {}; r.xp = -1e9; })()`); }
+
+test("a radio says that it is on the air, an arrow leads to it, and it stops in the middle of a word", async ({ page }) => {
+  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page);
+  const list = page.locator("#objectives"), feed = page.locator("#intel .radio"); await expect(list.locator(".ob-air")).toHaveText("On the air. They hit harder, last longer and run faster."); await expect(list).not.toContainText("?");
+  await page.evaluate(`${R}.time = 12`); await expect(feed.first()).toContainText("ON THE AIR", { timeout: 20_000 }); await expect(page.locator("#coach")).toHaveAttribute("data-tip", "radio", { timeout: 20_000 }); await expect(page.locator("#coach")).toContainText("Follow the pink arrow");
+  // the arrow: drawn while the nearest radio is out of sight, gone while a boss is about and once all are silent
+  const arrow = (boss = false) => page.evaluate(async (boss) => {
+    const real = (window as unknown as { __night: { run: { px: number; py: number } } }).__night.run, r = boss ? Object.create(real, { boss: { value: {} } }) as typeof real : real, { radioSigns } = await import(/* @vite-ignore */ "/src/night/gfx/objart.ts" as string), c = Object.assign(document.createElement("canvas"), { width: 480, height: 270 }), x = c.getContext("2d")!, ox = r.px - 240, oy = r.py - 135;
+    radioSigns(x, { w: 480, h: 270, ox, oy, onScreen: (a: number, b: number, m = 0) => a > ox - m && a < ox + 480 + m && b > oy - m && b < oy + 270 + m }, r, 1); return x.getImageData(0, 0, 480, 270).data.reduce((n, v, i) => n + (i % 4 === 3 && v ? 1 : 0), 0);
+  }, boss);
+  expect(await arrow()).toBeGreaterThan(200); expect(await arrow(true)).toBe(0);
+  // at the mast it complains, and with the mast goes its line in the list
+  const buff = await page.evaluate(`(() => { const r = ${R}, o = r.objectives.filter((q) => q.kind === "radio").sort((a, b) => Math.hypot(a.x - r.px, a.y - r.py) - Math.hypot(b.x - r.px, b.y - r.py))[0]; globalThis.__o = o; r.px = o.x + 60; r.py = o.y + 40; return o.buff; })()`) as "damage" | "hp" | "speed";
+  await expect(feed.filter({ hasText: "PIRATE RADIO" })).toHaveCount(1, { timeout: 20_000 }); expect(await arrow()).toBeGreaterThan(60);
+  await page.evaluate("globalThis.__o.enemies.forEach((e) => { e.dead = true; })"); await expect(feed.filter({ hasText: "OFF THE AIR" })).toHaveCount(1, { timeout: 20_000 });
+  await expect(list.locator(".ob-air")).not.toContainText({ damage: "hit harder", hp: "last longer", speed: "run faster" }[buff]);
+  await page.evaluate(`${R}.objectives.forEach((o) => { if (o.kind === "radio") o.enemies.forEach((e) => { e.dead = true; }); })`); await expect(list.locator(".ob-air")).toHaveCount(0); expect(await arrow()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("mortar and hideout explain themselves when you come close, once per save", async ({ page }) => {
+  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "radio", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page);
+  for (const [kind, word] of [["mortar", "has you in range"], ["hideout", "drop shrine keys"]]) {
+    await page.evaluate(`(() => { const r = ${R}, o = r.objectives.find((q) => q.kind === "${kind}"); r.px = o.x + 90; r.py = o.y + 90; document.getElementById("coach").classList.add("hidden"); })()`);
+    await expect(page.locator("#coach")).toContainText(word, { timeout: 25_000 }); await expect(page.locator("#coach img")).toHaveCount(1);
+  }
+  const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-tips")!) as string[]); expect(seen).toEqual(expect.arrayContaining(["mortar", "hideout"])); expect(errors).toEqual([]);
+});
+
+test("the first hand of cards, the first evolution, fusion and arcana explain themselves above the cards, and only once", async ({ page }) => {
+  const errors = await open(page); await night(page); const tip = page.locator(".page-tip");
+  const hand = (put: string) => page.evaluate(`(() => { const r = ${R}, was = r.rollChoices; r.rollChoices = function () { const c = was.call(this); ${put}; return c; }; r.pendingLevels = 1; r.openLevelUp(); })()`), take = async () => { await page.waitForTimeout(500); await page.evaluate(`(() => { const r = ${R}; delete r.rollChoices; })()`); await page.keyboard.press("1"); await expect(page.locator(".levelup")).toHaveCount(0); };
+  const clear = async (what: string) => { // it stands above the cards, touches none of them, and nothing leaves the window
+    const b = await page.evaluate(() => { const q = (s: string) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }); return { tip: q(".page-tip")[0], cards: q(".levelup .ecard"), go: q(".levelup .modal-actions")[0], w: innerWidth, h: innerHeight }; });
+    for (const c of b.cards) expect(b.tip.b, what).toBeLessThanOrEqual(c.t + 1); expect(b.tip.l, what).toBeGreaterThanOrEqual(0); expect(b.tip.r, what).toBeLessThanOrEqual(b.w); expect(b.tip.t, what).toBeGreaterThanOrEqual(0); expect(b.go.b, what).toBeLessThanOrEqual(b.h);
+  };
+  const EVO = "const s = this.skills[0]; s.level = 5; c[0] = { type: 'skill', id: s.id, level: 6, evo: true }", sizes: [number, number][] = [[1422, 800], [1280, 720], [844, 390], [390, 844]];
+  await hand(""); await expect(tip).toHaveAttribute("data-tip", "c-first"); await expect(tip).toContainText("The same card again");
+  await page.waitForTimeout(500); await page.keyboard.press("r"); await expect(tip).toHaveAttribute("data-tip", "c-first"); await take(); // dealt again, still the same hand
+  await hand(EVO); await expect(tip).toHaveAttribute("data-tip", "c-evo"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`evolution ${w}x${h}`); } await page.setViewportSize({ width: 1422, height: 800 }); await take();
+  const fuse = await page.evaluate(async () => { const C = await import(/* @vite-ignore */ "/src/night/data/content.ts" as string); return { id: C.FUSIONS[0] as string, parts: C.SKILLS[C.FUSIONS[0]].fusion as string[] }; });
+  await hand(`for (const id of ${JSON.stringify(fuse.parts)}) if (!this.skill(id)) this.skills.push({ id, level: 5, cd: 1, evo: false, t: 0, data: [] }); c[1] = { type: "skill", id: "${fuse.id}", level: 6, evo: true, fuse: true }`); await expect(tip).toHaveAttribute("data-tip", "c-fuse"); await expect(tip.locator("img")).toHaveCount(2); await take();
+  await hand(""); await expect(tip).toHaveCount(0); await take();
+  await page.evaluate(`${R}.openArcana()`); await expect(tip).toHaveAttribute("data-tip", "c-arcana"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`arcana ${w}x${h}`); } await page.setViewportSize({ width: 1422, height: 800 }); await page.keyboard.press("1"); await expect(page.locator(".levelup")).toHaveCount(0);
+  await page.evaluate(`${R}.openArcana()`); await expect(page.locator(".arcana-pick")).toBeVisible(); await expect(tip).toHaveCount(0); expect(errors).toEqual([]);
+});
+
+test("whoever switched the tips off gets none, and the radios still speak", async ({ page }) => {
+  await open(page, "?undercity=", `localStorage.setItem("stray-night-settings", JSON.stringify({ ...JSON.parse(localStorage.getItem("stray-night-settings") ?? "{}"), tips: false }))`); await night(page);
+  await page.evaluate(`${R}.time = 12`); await expect(page.locator("#intel .radio").first()).toContainText("ON THE AIR", { timeout: 20_000 }); await expect(page.locator("#coach")).toBeHidden();
+  await page.evaluate(`(() => { const r = ${R}; r.pendingLevels = 1; r.openLevelUp(); })()`); await expect(page.locator(".levelup .ecard").first()).toBeVisible(); await expect(page.locator(".page-tip")).toHaveCount(0);
 });

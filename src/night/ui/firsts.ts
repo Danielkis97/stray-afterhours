@@ -54,7 +54,7 @@ export function radioStep(run: Run, h: AirHost) {
 /** In the fight, in the bar at the bottom like the others. */
 export function cityTips(r: Run, tip: (id: string, html: string) => void) {
   if (r.indoors || r.boss) return; const near = (o: Objective, d: number) => !o.done && Math.hypot(o.x - r.px, o.y - r.py) < d, pic = (k: ObKind) => `<img class="px" src="${obPic(k, "near")}" alt=""/>`;
-  if (r.time > FIRST_WORD && nearestRadio(r)) tip("radio", `${pic("radio")}A <b>pirate radio</b> is on the air, and it makes all of them tougher. Follow the <b class="air">pink arrow</b> and smash the mast.`);
+  if (r.time > FIRST_WORD && nearestRadio(r)) tip("radio", `${pic("radio")}A <b>pirate radio</b> makes all of them tougher. Follow the <b class="air">pink arrow</b> and smash the mast.`);
   if (r.objectives.some((o) => o.kind === "mortar" && near(o, 290))) tip("mortar", `${pic("mortar")}A <b>mortar</b> has you in range. The shell comes down in the circle, so step out of it. Then go and break the tube.`);
   if (r.objectives.some((o) => o.kind === "hideout" && near(o, 270))) tip("hideout", `${pic("hideout")}A <b>gang hideout</b>. The two towers drop shrine keys, the stash drops a chest. It wakes up when you come close.`);
 }
@@ -62,9 +62,9 @@ export type PageTip = { id: string; pics: string[]; html: string };
 /** Above the cards: what is on the table for the first time. The rarest thing speaks. */
 export function handTip(r: Run, green: boolean): PageTip | null {
   const has = (f: (c: { type: "skill"; id: SkillId; evo: boolean; fuse?: boolean }) => boolean) => { for (const c of r.choices) if (c.type === "skill" && f(c as never)) return c.id; return null; }, name = (id: SkillId) => `<b>${esc(SKILLS[id].name)}</b>`;
-  const fuse = has((c) => !!c.fuse); if (fuse) { const [a, b] = SKILLS[fuse].fusion!; return { id: "c-fuse", pics: [icon(SKILLS[a].icon), icon(SKILLS[b].icon)], html: `${name(a)} and ${name(b)} belong together. The fusion card makes one skill out of two. It frees a slot and does not use up an evolution.` }; }
+  const fuse = has((c) => !!c.fuse); if (fuse) { const [a, b] = SKILLS[fuse].fusion!; return { id: "c-fuse", pics: [icon(SKILLS[a].icon), icon(SKILLS[b].icon)], html: `${name(a)} and ${name(b)} belong together. The fusion makes them one skill, frees a slot and costs no evolution.` }; }
   const evo = has((c) => c.evo); if (evo) return { id: "c-evo", pics: [icon(SKILLS[evo].icon)], html: `${name(evo)} has learned all it can. The gold card turns it into <b>${esc(SKILLS[evo].evo.name)}</b>, its last form. You get two of these a night.` };
-  return green ? { id: "c-first", pics: [icon(SKILLS[r.skills[0].id].icon)], html: "Take one. Skills fire on their own, you only have to stay alive. The same card again makes a skill stronger, and after level 5 it can <b>evolve</b>." } : null;
+  return green ? { id: "c-first", pics: [icon(SKILLS[r.skills[0].id].icon)], html: "Take one. Skills fire on their own. The same card again makes a skill stronger, and after level 5 it can <b>evolve</b>." } : null;
 }
 export const arcanaTip = (r: Run): PageTip => ({ id: "c-arcana", pics: [icon(ARCANA[r.arcanaChoices[0]].icon)], html: "An arcana is a rule for the <b>rest of the night</b>. The upper line is what you gain, the lower line is what it costs. Both are meant." });
 export const pageTip = (t: PageTip) => `<div class="page-tip" data-tip="${t.id}"><i>TIP</i>${t.pics.map((p) => `<img class="px" src="${p}" alt=""/>`).join("")}<span>${t.html}</span></div>`;
