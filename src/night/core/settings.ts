@@ -27,8 +27,13 @@ function load(): Settings {
 /** Another save was chosen: how it is set, or for a fresh one how the game is set right now. */
 export function recallSettings(fresh: boolean) { if (fresh) saveSettings(); else { chosen = null; decided = false; Object.assign(settings, load()); } applyUi(); }
 export const settings: Settings = load();
-/** Applies the interface size to the page (menus, HUD, town). */
-export function applyUi() { document.documentElement.style.setProperty("--ui", String(settings.ui)); }
+/** How much larger a big window draws menus and bars, before the player's own size counts: in half steps like the picture of
+ *  the world, and only where a page keeps at least the room it has at 1360x800. */
+export const roomUi = (w: number, h: number) => Math.max(1, Math.min(4, Math.floor(Math.min(w / 1360, h / 800) * 2) / 2));
+export const uiNow = () => roomUi(innerWidth, innerHeight) * settings.ui;
+/** Applies the interface size to the page (menus, HUD, town): `--room` is the window's part of it, `--ui` all of it.
+ *  The cards of a level-up are dealt as large as three or four of them fit, so that their small print can be read. */
+export function applyUi() { const s = document.documentElement.style, r = roomUi(innerWidth, innerHeight), w = innerWidth / r / settings.ui, h = innerHeight / r / settings.ui; s.setProperty("--room", String(r)); s.setProperty("--ui", String(r * settings.ui)); const d = document.documentElement.dataset, k = w < 1240 || h < 680 ? 2 : h < 770 ? 2.5 : 3; d.cards = String(k); d.four = String(k === 2 || w >= 1610 ? k : w >= 1350 ? 2.5 : 2.25); }
 export function saveSettings() { try { localStorage.setItem(kept.name(KEY), JSON.stringify({ ...settings, light: chosen ?? settings.light })); } catch { /* private mode */ } }
 // A machine that cannot keep up gets the simple light for this session. What the player picked stays in the save, and
 // once they pick again it is their word that counts.

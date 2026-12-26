@@ -7,7 +7,7 @@ test.setTimeout(240_000);
 const N = "window.__night";
 
 test("a new button never leaves two things on one or an action without any", () => {
-  const sound = () => { for (const a of PAD_ACTIONS) { const l = padFor(a.id); if (a.id !== "pause") expect(l.length, a.id).toBeGreaterThan(0); for (const b of PAD_ACTIONS) if (a !== b && a.at.some((w) => b.at.includes(w))) expect(l.filter((n) => padFor(b.id).includes(n)), `${a.id} and ${b.id}`).toEqual([]); } };
+  const sound = () => { const bad: string[] = []; for (const a of PAD_ACTIONS) { const l = padFor(a.id); if (a.id !== "pause" && !l.length) bad.push(`${a.id} has none`); for (const b of PAD_ACTIONS) if (a !== b && a.at.some((w) => b.at.includes(w)) && l.some((n) => padFor(b.id).includes(n))) bad.push(`${a.id} and ${b.id}`); } expect(bad).toEqual([]); };
   resetPad(); sound(); expect(padFor("dash")).toEqual([0, 5, 4, 7]);
   bindPad("ult", 4); expect(padFor("ult")).toEqual([4, 6]); expect(padFor("dash")).toEqual([0, 5, 7]); sound(); // the shoulder leaves the dash
   resetPad(); bindPad("use", 3); expect(padFor("use")).toEqual([3]); expect(padFor("ult")).toEqual([6]); expect(padFor("board")).toEqual([2]); expect(padFor("reroll")).toEqual([3]); sound(); // the board takes what became free, the menu does not mind

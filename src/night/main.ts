@@ -65,7 +65,7 @@ import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, save
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
-import { settings, saveSettings, recallSettings, applyUi, easeLight, pickLight } from "./core/settings";
+import { settings, saveSettings, recallSettings, applyUi, uiNow, easeLight, pickLight } from "./core/settings";
 import { kept } from "./core/store";
 import { faultLines, safely } from "./core/faults";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, recallKeys, resetKeys } from "./core/keys";
@@ -388,7 +388,7 @@ function drawStage(dt: number) {
   c.filter = isUnlocked(profile, classId) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 7) % f.length], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
-  const k = prepGrain(innerWidth, innerHeight), wide = innerWidth / settings.ui, mid = wide > 700 && wide <= 1100 && innerHeight / settings.ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
+  const k = prepGrain(innerWidth, innerHeight), ui = uiNow(), wide = innerWidth / ui, mid = wide > 700 && wide <= 1100 && innerHeight / ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
   if (mid !== $("lobby").classList.contains("mid")) $("lobby").classList.toggle("mid", mid);
   const r = c.canvas.getBoundingClientRect(); drawPrep($<HTMLCanvasElement>("prep-art"), place, k, innerWidth, innerHeight, r.left + r.width / 2, r.bottom - 4 * k, dt);
 }
@@ -2176,7 +2176,7 @@ function openSettings(back?: () => void) {
       + row("Screen flashes", "Soft is kinder to eyes that mind bright light.", opts(opt("flash-full", "Full", !settings.calmFlash), opt("flash-calm", "Soft", settings.calmFlash)))
       + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
       + row("Shield marks", "A shape for every element, not only its colour.", opts(opt("marks-on", "Shapes + colour", settings.marks), opt("marks-off", "Colour only", !settings.marks)))
-      + row("Interface size", "Menus, bars and words.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
+      + row("Interface size", "Menus, bars and words. A large screen draws them larger by itself.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
       + row("Frame limit", "Fewer pictures keep a computer cool. The night runs just as fast.", opts(...LIMITS.map((v) => opt(`fps-${v}`, v ? `${v}` : "None", settings.fps === v))))
       + row("Display", "The whole screen, or a window.", opts(`<button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button>`)))}
     ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => bindRow(a.label, `<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button>`, a.id)).join("")}${PAD_ACTIONS.filter((a) => a.label).map((a) => bindRow(a.label!, `<button class="btn" disabled>${a.id === "pick" ? "ENTER" : "ESC"}</button>`, a.id)).join("")}${bindRow("Pause / back", `<button class="btn" disabled>ESC</button>`, "start")}<div class="bind-reset"><button class="btn" data-set="keys-reset">Reset keys</button><button class="btn" data-set="pad-reset">Reset pad</button></div></div>`
@@ -2626,7 +2626,7 @@ function warmScenes(): WarmScene[] | null {
 const warm = new Warm(warmScenes);
 
 async function boot() {
-  applyUi(); input.pad.onPad = padSeen; pickSet(); onPadChange(() => dressPad(padSet()));
+  applyUi(); addEventListener("resize", applyUi); input.pad.onPad = padSeen; pickSet(); onPadChange(() => dressPad(padSet()));
   watchTabs();
   let early = true; const first = () => { if (!early) return; warm.step(); requestAnimationFrame(first); }; first();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
