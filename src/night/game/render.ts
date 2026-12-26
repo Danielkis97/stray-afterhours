@@ -30,7 +30,7 @@ import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
 import { PLAIN, Tone } from "../gfx/tone";
-import { Warnings } from "../gfx/warnings";
+import { fang, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
@@ -727,6 +727,11 @@ export class RunView {
     }
     for (const t of run.telegraphs) {
       const k = t.t / t.max;
+      if (t.look) { // teeth and rooms (game/late): their edges say it all, the ground only takes the colour
+        if (t.line && t.look === "wheel") { const q = Math.atan2(t.line.dy, t.line.dx); c.fillStyle = t.color; for (let i = 0; i < 4; i++) for (const [far, al] of [[t.line.len, 0.13], [22 + (t.line.len - 22) * k, 0.2]]) { c.globalAlpha = al; c.beginPath(); c.moveTo(X(t.x), Y(t.y)); c.arc(X(t.x), Y(t.y), far, q + i * Math.PI / 2 - Math.PI / 8, q + i * Math.PI / 2 + Math.PI / 8); c.closePath(); c.fill(); } c.globalAlpha = 1; }
+        else if (t.line && t.look !== "tooth") { c.fillStyle = t.look === "free" ? "#ffd25c" : t.color; c.globalAlpha = t.look === "free" ? 0.1 : 0.1 + 0.16 * k; c.fillRect(X(t.x), Y(t.y) - Math.round(t.line.w / 2), Math.round(t.line.len), Math.round(t.line.w)); c.globalAlpha = 1; }
+        continue;
+      }
       c.globalAlpha = 0.25 + 0.35 * k;
       c.strokeStyle = t.color;
       c.fillStyle = t.color;
@@ -1119,6 +1124,7 @@ export class RunView {
     // Weapon sweeps and cut marks: baked pixel crescents and strokes (gfx/fxbook) instead of anti-aliased arcs.
     c.globalCompositeOperation = "source-over";
     for (const p of run.particles) {
+      if (p.kind === "fang") { const k = 1 - p.life / p.max, a = p.angle ?? 0, s = fang(Math.cos(a), Math.sin(a), p.arc ?? 30, p.size, p.color, 9), back = k < 0.45 ? 0 : (k - 0.45) * 40; c.globalAlpha = k > 0.8 ? 0.5 : 1; c.drawImage(s, X(p.x - Math.cos(a) * back) - (s.width >> 1), Y(p.y - Math.sin(a) * back) - (s.height >> 1)); c.globalAlpha = 1; continue; } // a tooth of the Big Bite
       if (p.kind !== "slash" && p.kind !== "cut") continue;
       if (!r.onScreen(p.x, p.y, p.size + 30)) continue;
       c.globalAlpha = 1;
@@ -1218,7 +1224,7 @@ export class RunView {
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {
-      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "fx" || p.kind === "cut" || p.kind === "star" || p.kind === "corpse") continue;
+      if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "fx" || p.kind === "cut" || p.kind === "fang" || p.kind === "star" || p.kind === "corpse") continue;
       if (this.lowFx && (p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && (skip++ & 1)) continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);

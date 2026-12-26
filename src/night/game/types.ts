@@ -107,7 +107,7 @@ export type Zone = {
 
 export type Ring = { x: number; y: number; r: number; max: number; speed: number; damage: number; el: El; color: string; hit: Set<number>; knock: number; width: number; hostile?: boolean; stun?: number; poison?: boolean; slow?: number; smash?: boolean; big?: boolean; bossScale?: number; src?: string };
 
-export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; onDone?: () => void; src?: string; own?: number }; // own: the enemy whose move this marks; it goes when that enemy does
+export type Telegraph = { x: number; y: number; r: number; t: number; max: number; color: string; line?: { dx: number; dy: number; len: number; w: number }; drop?: "meteor" | "duck"; look?: "tooth" | "room" | "free" | "wheel"; onDone?: () => void; src?: string; own?: number }; // own: the enemy whose move this marks; it goes when that enemy does
 
 export type Pickup = {
   kind: "xp" | "heal" | "magnet" | "bomb" | "caps" | "key" | "chest" | "jackpot" | "relic" | "mat";
@@ -125,7 +125,7 @@ export type Particle = {
   life: number; max: number;
   color: string;
   size: number;
-  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "star" | "corpse" | "fx"; // fx: a gfx/fxbook flipbook named by text, ramp in el
+  kind: "spark" | "puff" | "ring" | "text" | "ember" | "shard" | "smoke" | "flash" | "coin" | "glow" | "slash" | "boom" | "cut" | "star" | "corpse" | "fang" | "fx"; // fx: a gfx/fxbook flipbook named by text, ramp in el
   angle?: number;
   arc?: number;
   el?: string;

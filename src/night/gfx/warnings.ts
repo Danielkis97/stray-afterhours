@@ -36,6 +36,37 @@ function lane(t: Telegraph, foe: boolean): Lane {
   s = { img: p.canvas(), x: x0, y: y0 }; lanes.set(t, s); return s;
 }
 
+/** A tooth: broad at the gum, a point at the end. */
+function tooth(rect: (x: number, y: number) => void, dx: number, dy: number, len: number, w: number, from = 0) {
+  for (let a = from; a <= len; a += 0.7) { const h = (w / 2) * (1 - (Math.max(0, a) / len) ** 1.6); for (let o = -h; o <= h; o += 0.7) rect(Math.round(dx * a - dy * o), Math.round(dy * a + dx * o)); }
+}
+const teeth = new Map<string, HTMLCanvasElement>(), GUM = 6;
+/** `step` 0: the empty mark. 1 to 8: how far it is filled, in `color`. 9: the tooth itself, bone with a shaded side. */
+export function fang(dx: number, dy: number, len: number, w: number, color: string, step: number): HTMLCanvasElement {
+  const key = `${dx.toFixed(2)},${dy.toFixed(2)},${len | 0},${w | 0}${color}${step}`; let s = teeth.get(key); if (s) return s; if (teeth.size > 200) teeth.clear();
+  const R = Math.ceil(Math.max(len, w)) + 5, p = new Pix(R * 2, R * 2), on = (c: string) => (x: number, y: number) => p.rect(R + x, R + y, 1, 1, c), off = (x: number, y: number) => { p.data[(R + y) * p.w + R + x] = 0; };
+  if (step === 9) {
+    tooth(on(DARK), dx, dy, len + 3, w + 5, -2); tooth(on("#f6ecd2"), dx, dy, len, w);
+    const side = -dy > 0 ? 1 : -1; for (let a = 0; a < len - 3; a += 0.7) { const h = (w / 2) * (1 - (a / len) ** 1.6); for (let o = h * 0.35; o <= h; o += 0.7) on("#c8b48c")(Math.round(dx * a - dy * o * side), Math.round(dy * a + dx * o * side)); }
+    for (let a = 0; a < GUM; a += 0.7) for (let o = -w / 2; o <= w / 2; o += 0.7) on(a < 2 ? mix(color, "#ffffff", 0.3) : color)(Math.round(dx * a - dy * o), Math.round(dy * a + dx * o));
+  } else if (step) tooth(on(color), dx, dy, (len - 4) * step / 8, (w - 8) * (0.5 + step / 16));
+  else { tooth(on(DARK), dx, dy, len + 3, w + 6, -3); tooth(on(mix(color, "#ffffff", 0.45)), dx, dy, len + 1, w + 2, -1); tooth(off, dx, dy, len - 4, w - 5, 1); }
+  s = p.canvas(); teeth.set(key, s); return s;
+}
+/** Every second field of a roulette wheel, once painted: both edges of each, the hub and the rim. */
+function wheel(t: Telegraph): Lane {
+  let s = lanes.get(t); if (s) return s; const R = Math.round(t.line!.len), M = R + 5, p = new Pix(M * 2, M * 2), rot = Math.atan2(t.line!.dy, t.line!.dx), l = mix(t.color, "#ffffff", 0.55), E = Math.PI / 8;
+  const spot = (a: number, d: number, z: number, c: string) => p.rect(Math.round(M + Math.cos(a) * d) - (z >> 1), Math.round(M + Math.sin(a) * d) - (z >> 1), z, z, c);
+  for (const [z, c] of [[5, DARK], [3, t.color], [1, l]] as [number, string][]) for (let i = 0; i < 4; i++) { const m = rot + i * Math.PI / 2;
+    for (const e of [-1, 1]) for (let d = 22; d <= R; d += 0.7) spot(m + e * (E - 3.2 / d), d, z, c);
+    for (const d of [22, R - 2]) for (let a = -E + 3.2 / d; a <= E - 3.2 / d; a += 0.7 / d) spot(m + a, d, z, c); }
+  s = { img: p.canvas(), x: -M, y: -M }; lanes.set(t, s); return s;
+}
+/** The one safe place among marks: gold corners and a mat in front of the door. */
+function corners(rect: (x: number, y: number, w: number, h: number) => void, c: Ctx, x: number, y: number, w: number, h: number, b: number) {
+  for (const [g, s, col] of [[1, 5, DARK], [0, 3, "#ffd25c"], [0, 1, "#fff6d0"]] as [number, number, string][]) { c.fillStyle = col; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const cx = Math.round(x + sx * (w / 2 - b)), cy = Math.round(y + sy * (h / 2 - b)); rect(Math.min(cx, cx - sx * 18) - g, cy - (s >> 1), 18 + g * 2, s); rect(cx - (s >> 1), Math.min(cy, cy - sy * 18) - g, s, 18 + g * 2); } }
+}
+
 export class Warnings {
   private cv = document.createElement("canvas");
   private c = this.cv.getContext("2d")!;
@@ -45,7 +76,16 @@ export class Warnings {
     for (const t of list) {
       const k = Math.min(1, t.t / t.max), bad = foe(t), x = X(t.x), y = Y(t.y), late = k > 0.8, hot = late && (calm || Math.floor(time * 10) % 2 === 0) ? "#ffffff" : mix(t.color, "#ffffff", 0.3), rect = (a: number, b: number, w: number, h: number) => c.fillRect(a, b, w, h);
       if (t.line) {
-        const { dx, dy, len, w } = t.line; if (Math.max(x, x + dx * len) < -w || Math.min(x, x + dx * len) > W + w || Math.max(y, y + dy * len) < -w || Math.min(y, y + dy * len) > H + w) continue; any = true;
+        const { dx, dy, len, w } = t.line; if (Math.max(x, x + dx * len) < -w || Math.min(x, x + dx * len) > W + w || Math.max(y, y + dy * len) < -w || Math.min(y, y + dy * len) > H + w) { if (t.look !== "wheel") continue; } any = true;
+        if (t.look === "tooth") { for (const st of [0, Math.max(1, Math.ceil(k * 8))]) { const s = fang(dx, dy, len, w, st && late ? hot : t.color, st); c.globalAlpha = st && !late ? 0.6 : 1; c.drawImage(s, x - (s.width >> 1), y - (s.height >> 1)); } c.globalAlpha = 1; continue; }
+        if (t.look === "wheel") { // the light runs out from the hub, field by field, until it meets the rim
+          const s = wheel(t), d = 22 + (len - 24) * k, rot = Math.atan2(dy, dx), E = Math.PI / 8 - 4 / d, z = late ? 5 : 3; c.drawImage(s.img, x + s.x, y + s.y); c.fillStyle = hot; if (E > 0) for (let i = 0; i < 4; i++) for (let a = -E; a <= E; a += 1.4 / d) c.fillRect(Math.round(x + Math.cos(rot + i * Math.PI / 2 + a) * d) - (z >> 1), Math.round(y + Math.sin(rot + i * Math.PI / 2 + a) * d) - (z >> 1), z, z); continue;
+        }
+        if (t.look === "free") { corners(rect, c, x + len / 2, y, len, w, calm ? 2 : Math.floor(time * 5) % 2 + 1); continue; }
+        if (t.look === "room") { // a floor plan: the walls, and a second wall that grows until it meets them
+          const s = lane(t, bad); c.drawImage(s.img, x + s.x, y + s.y); const a = (len - 6) * k, b = (w - 6) * k, l = Math.round(x + len / 2 - a / 2), o = Math.round(y - b / 2), z = late ? 3 : 2; c.fillStyle = hot; c.globalAlpha = late ? 1 : 0.8;
+          rect(l, o, Math.round(a), z); rect(l, o + Math.round(b) - z, Math.round(a), z); rect(l, o, z, Math.round(b)); rect(l + Math.round(a) - z, o, z, Math.round(b)); c.globalAlpha = 1; continue;
+        }
         const s = lane(t, bad); c.drawImage(s.img, x + s.x, y + s.y); if (!bad || w < 6) continue; const h = w / 2 - 2, dot = (a: number, o: number, z: number) => c.fillRect(Math.round(x + dx * a - dy * o) - (z >> 1), Math.round(y + dy * a + dx * o) - (z >> 1), z, z);
         // Arrows run down the lane; behind them comes the edge that is the moment itself.
         for (let a = (time * 90) % 24; a < len - 4; a += 24) { c.fillStyle = a < len * k ? hot : t.color; c.globalAlpha = a < len * k ? 1 : 0.6; for (let o = 0; o <= h; o += 1) { dot(a + 6 - o * 0.8, o, 2); dot(a + 6 - o * 0.8, -o, 2); } }

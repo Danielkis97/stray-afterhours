@@ -34,13 +34,34 @@ function strike(c: Ctx, x: number, y: number, r: number, delay: number, k: numbe
   } });
 }
 /** A straight or wide one: everything `w` broad along `len` from here. */
-function bar(c: Ctx, x: number, y: number, ang: number, len: number, w: number, delay: number, k: number, color: string, beam = Math.max(4, w / 3)) {
+function bar(c: Ctx, x: number, y: number, ang: number, len: number, w: number, delay: number, k: number, color: string, beam = Math.max(4, w / 3), look?: "room") {
   const run = c.run, ux = Math.cos(ang), uy = Math.sin(ang);
-  run.telegraphs.push({ x, y, r: 8, t: 0, max: delay, color, own: c.e.id, line: { dx: ux, dy: uy, len, w }, onDone: () => {
+  run.telegraphs.push({ x, y, r: 8, t: 0, max: delay, color, own: c.e.id, look, line: { dx: ux, dy: uy, len, w }, onDone: () => {
     const rx = run.px - x, ry = run.py - y, along = rx * ux + ry * uy;
     if (along > -SOFT && along < len + SOFT && Math.abs(rx * uy - ry * ux) < w / 2 + SOFT) run.hurtPlayer(c.hit(k), { x, y });
     if (beam) run.beams.push({ pts: [{ x, y: y - 6 }, { x: x + ux * len, y: y - 6 + uy * len }], life: 0.26, max: 0.26, color, width: beam });
     run.shake = Math.min(1, Math.max(run.shake, 0.35));
+  } });
+}
+/** One tooth: it stands where its gum is and bites `len` far. */
+function fang(c: Ctx, x: number, y: number, ang: number, len: number, w: number, delay: number, k: number, color: string) {
+  const run = c.run, dx = Math.cos(ang), dy = Math.sin(ang);
+  run.telegraphs.push({ x, y, r: 8, t: 0, max: delay, color, own: c.e.id, look: "tooth", line: { dx, dy, len, w }, onDone: () => {
+    const rx = run.px - x, ry = run.py - y, along = rx * dx + ry * dy;
+    if (along > -SOFT && along < len + SOFT && Math.abs(rx * dy - ry * dx) < (w / 2) * (1 - Math.max(0, Math.min(1, along / len)) ** 1.6) + SOFT) run.hurtPlayer(c.hit(k), { x, y });
+    run.particles.push({ x, y, vx: 0, vy: 0, life: 0.34, max: 0.34, color, size: w, kind: "fang", angle: ang, arc: len });
+    run.burst(x + dx * len * 0.7, y + dy * len * 0.7, "#ffffff", 2, 70, "shard");
+  } });
+}
+/** Four fields of a roulette wheel with eight, from the hub to the fire: every second one. `rot` is the middle of the first. */
+const HUB = 22;
+function fields(c: Ctx, x: number, y: number, rot: number, far: number, delay: number, k: number, color: string) {
+  const run = c.run;
+  run.telegraphs.push({ x, y, r: 8, t: 0, max: delay, color, own: c.e.id, look: "wheel", line: { dx: Math.cos(rot), dy: Math.sin(rot), len: far, w: 0 }, onDone: () => {
+    const rx = run.px - x, ry = run.py - y, d = Math.hypot(rx, ry), q = Math.PI / 2, off = Math.abs((((Math.atan2(ry, rx) - rot) % q) + q * 1.5) % q - q / 2);
+    if (d > HUB - SOFT && d < far + SOFT && off < Math.PI / 8 + SOFT / Math.max(d, HUB)) run.hurtPlayer(c.hit(k), { x, y });
+    for (let i = 0; i < 4; i++) for (const [j, big] of [[0.35, 0], [0.62, 1], [0.88, 0]]) { const a = rot + i * q, bx = x + Math.cos(a) * far * j, by = y + Math.sin(a) * far * j; if (big) run.explodeFx(bx, by, 34, null, true); else run.burst(bx, by, color, 6, 110, "coin"); }
+    run.shake = Math.min(1, Math.max(run.shake, 0.6));
   } });
 }
 const ring = (c: Ctx) => c.run.arena ?? { x: c.e.x, y: c.e.y, r: 260, t: 1 };
@@ -51,12 +72,12 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
   // Wave 20. Two rows of teeth close over the spot he was looking at; the corners of the mouth stay open.
   gatorking: { name: "The Big Bite", at: "any", windup: 0.7, pose: 0, read: "Two rows of teeth close on you. Leave through the corners of the mouth.", go: (c) => {
     const { px, py } = c.run, a = c.ang, ux = Math.cos(a), uy = Math.sin(a);
-    [92, 58, 24].forEach((off, row) => { for (const side of [-1, 1]) for (let i = -3; i <= 3; i++) {
-      const along = i * 34, out = side * off * (1 - 0.05 * i * i); // the jaw curves in towards its corners
-      strike(c, px + ux * along - uy * out, py + (uy * along + ux * out) * 0.85, 19, 0.95 + row * 0.38, 0.17, row === 2 ? "#e8f8e0" : c.col, i % 3 === 0);
-    } });
-    alive(c, 1.75, () => c.run.sound?.play("slam"));
-    return 1.2;
+    // Upper and lower jaw stand half a tooth apart, so they close into each other; the last row meets in the middle.
+    [132, 90, 40].forEach((off, row) => alive(c, row * 0.42, () => {
+      for (const side of [-1, 1]) for (let i = -2; i <= 2; i++) { const along = (i + side * 0.25) * 42, out = side * off * (1 - 0.055 * i * i); fang(c, px + ux * along - uy * out, py + uy * along + ux * out, a - side * Math.PI / 2, 44, 40, 0.95, 0.17, c.col); }
+      alive(c, 0.95, () => { c.run.sound?.play(row === 2 ? "slam" : "heavy"); c.run.shake = Math.min(1, Math.max(c.run.shake, 0.3 + row * 0.25)); });
+    }));
+    return 1.4;
   } },
 
   // Wave 25. Her flock crosses the ring three times in line abreast. One gap in each line.
@@ -103,9 +124,9 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
   } },
 
   // Wave 45. She turns like the lamp of a lighthouse: two beams, half a turn. Near her one can walk along.
-  mothmother: { name: "Lighthouse", at: "any", windup: 0.7, pose: 5, read: "Two beams go round her like a lamp. Walk with them close to her, or dash through.", go: (c) => {
+  mothmother: { name: "Lighthouse", at: "any", windup: 0.7, pose: 5, read: "Two beams turn like a lamp. Walk with them close to the middle, or dash through.", go: (c) => {
     const run = c.run, x = c.e.x, y = c.e.y, a = ring(c), dir = run.rng.chance(0.5) ? 1 : -1, from = c.ang + dir * 0.7;
-    for (let i = 0; i < 14; i++) alive(c, i * 0.19, () => { for (const half of [0, Math.PI]) bar(c, x, y, from + dir * i * 0.23 + half, a.r * 1.15, 20, 0.8, 0.17, i % 2 ? c.col : "#fff0c8"); });
+    for (let i = 0; i < 10; i++) alive(c, i * 0.27, () => { for (const half of [0, Math.PI]) bar(c, x, y, from + dir * i * 0.32 + half, a.r * 1.15, 20, 0.8, 0.17, i % 2 ? c.col : "#fff0c8"); });
     return 2.4;
   } },
 
@@ -121,8 +142,9 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
         say(c, "TO LET", a.x + fx * W, a.y + fy * H, "#ffd25c", wait);
         for (let i = -nx; i <= nx; i++) for (let j = -ny; j <= ny; j++) {
           if ((i === fx && j === fy) || Math.hypot(Math.max(0, Math.abs(i * W) - W / 2), Math.max(0, Math.abs(j * H) - H / 2)) > a.r - 8) continue;
-          bar(c, a.x + i * W - W / 2 + 2, a.y + j * H, 0, W - 4, H - 4, wait, 0.18, c.col, 0);
+          bar(c, a.x + i * W - W / 2 + 2, a.y + j * H, 0, W - 4, H - 4, wait, 0.18, c.col, 0, "room");
         }
+        run.telegraphs.push({ x: a.x + fx * W - W / 2 + 2, y: a.y + fy * H, r: 8, t: 0, max: wait, color: "#ffd25c", own: c.e.id, look: "free", line: { dx: 1, dy: 0, len: W - 4, w: H - 4 } });
         alive(c, wait, () => { run.sound?.play("slam"); run.shake = 1; for (let i = -nx; i <= nx; i++) for (let j = -ny; j <= ny; j++) if ((i !== fx || j !== fy) && Math.hypot(i * W, j * H) < a.r) run.burst(a.x + i * W, a.y + j * H, (i + j) % 2 ? "#ffd8c8" : c.col, 5, 120, "shard"); });
       });
     }
@@ -147,8 +169,9 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
 
   // Wave 65, second round. The ring is a roulette wheel: every red field, then every silver one, then the ball.
   fatcat: { name: "Red, Then Silver", at: "any", windup: 0.7, pose: 1, read: "First all red fields pay, then all silver ones. Change fields in between.", go: (c) => {
-    const a = ring(c), rot = c.run.rng.range(0, Math.PI / 4), far = a.r - 52, rows = [[0.24, 20], [0.45, 28], [0.7, 37], [1, 47]];
-    for (let i = 0; i < 8; i++) for (const [k, r] of rows) { const q = rot + i * Math.PI / 4; strike(c, a.x + Math.cos(q) * far * k, a.y + Math.sin(q) * far * k, r * (a.r / 280), i % 2 ? 2.05 : 1.1, 0.17, i % 2 ? "#c8d0e8" : "#ff3a4a", k === 0.7); }
+    const a = ring(c), rot = c.run.rng.range(0, Math.PI / 4);
+    fields(c, a.x, a.y, rot, a.r - 8, 1.1, 0.17, "#ff3a4a"); fields(c, a.x, a.y, rot + Math.PI / 4, a.r - 8, 2.05, 0.17, "#c8d0e8");
+    alive(c, 1.1, () => c.run.sound?.play("slam")); alive(c, 2.05, () => c.run.sound?.play("slam"));
     alive(c, 2.3, () => circle(c, "coin", 14, 120, 0.08, 0.9, {}, { x: a.x, y: a.y }));
     return 2.1;
   } },

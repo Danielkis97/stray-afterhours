@@ -876,7 +876,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") bossCard(text);
   if (kind === "phase2") phaseCut(text, data as string);
-  if (kind === "laststand") toast(`LAST STAND · ${text.toUpperCase()} STRIKES TWICE NOW`, true);
+  if (kind === "laststand") toast("LAST STAND · TWO MOVES IN A ROW", true);
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", ASCENDS); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
@@ -1029,7 +1029,7 @@ function bossCard(name: string) {
   bossName(name, def?.kind);
   $("boss-cut-title").textContent = def?.kind === "winder" ? `${def.title}. "You are late. You always are."` : def?.title ?? "";
   // From wave 20 on it says what is new and how to get out of it (game/late).
-  const late = run?.boss?.boss?.late; $("boss-cut-new").innerHTML = (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
+  const late = run?.boss?.boss?.late; $("boss-cut").classList.toggle("two", (late?.tricks.length ?? 0) > 1); $("boss-cut-new").innerHTML = (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
   cut.classList.remove("p2"); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
