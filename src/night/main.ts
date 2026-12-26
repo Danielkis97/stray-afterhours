@@ -35,7 +35,8 @@ import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
-import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, RULES, rulesOf } from "./game/run";
+import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, HEAT_RULES, RULES, rulesOf } from "./game/run";
+import { LATE_TRICKS, LATE_WAVE } from "./game/late";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
@@ -140,7 +141,7 @@ document.getElementById("app")!.innerHTML = `
       <p id="prep-text">The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.</p>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <button id="start-m" class="btn primary start-m" disabled>Start</button>
-      <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
+      <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span><p id="heat-rules" class="hidden"></p></div>
       <div id="daily" class="daily"></div>
     </section>
     <section class="stage"><canvas id="stage" width="${SP_W}" height="${SP_W}"></canvas><div class="plinth"></div></section>
@@ -171,7 +172,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
-  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
+  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em><p id="boss-cut-new"></p></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><canvas id="ult-band" width="1" height="1"></canvas><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
@@ -341,10 +342,13 @@ function syncStartM() {
   m.disabled = b.disabled;
   m.textContent = b.disabled ? b.textContent ?? "" : `Start as ${CLASSES[classId].title} →`;
 }
+/** What this step of heat adds beside the numbers, in words. */
+const heatRules = (h: number) => HEAT_RULES.filter(([step]) => h >= step).map(([, text]) => text);
 document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.onclick = () => {
   heat = Number(b.dataset.heat);
   document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   $("heat-note").textContent = heat === 1 ? "Normal" : `Enemies ×${heat} tougher · score ×${heat}`;
+  $("heat-rules").innerHTML = heatRules(heat).map((r) => `<span>${esc(r)}</span>`).join(""); $("heat-rules").classList.toggle("hidden", heat === 1);
 }));
 
 // The Depths: a mode of its own behind the left gate in town, open once a Stray has reached wave 10 in the city.
@@ -406,6 +410,7 @@ function startRun(orders: Orders | null = null) {
   attachRun(night, orders);
   if (!orders && where === "city") run!.missions.begin(run!, nightMask(profile)); // people by the road, and what the town needs from up there
   if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  if (night.hot(1.5)) for (const r of heatRules(night.heat)) toast(`${night.heat}x · ${r.toUpperCase()}`);
 }
 // The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
 // What the player does or feels stays in the middle.
@@ -871,6 +876,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "wave") { toast(text, true); renderAffinity(); }
   if (kind === "boss") bossCard(text);
   if (kind === "phase2") phaseCut(text, data as string);
+  if (kind === "laststand") toast(`LAST STAND · ${text.toUpperCase()} STRIKES TWICE NOW`, true);
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
   if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", ASCENDS); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
@@ -1022,6 +1028,8 @@ function bossCard(name: string) {
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   bossName(name, def?.kind);
   $("boss-cut-title").textContent = def?.kind === "winder" ? `${def.title}. "You are late. You always are."` : def?.title ?? "";
+  // From wave 20 on it says what is new and how to get out of it (game/late).
+  const late = run?.boss?.boss?.late; $("boss-cut-new").innerHTML = (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
   cut.classList.remove("p2"); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
@@ -1081,7 +1089,7 @@ function phaseCut(line: string, kind: string) {
   bossCutEndsAt = (run?.time ?? 0) + BOSS_PHASE_CUT_SECONDS; bossCutHushed = true;
   $("boss-card").classList.add("hidden"); $("boss-card").classList.remove("play", "paused");
   const def = ENEMIES[kind as keyof typeof ENEMIES], cut = $("boss-cut");
-  $("boss-cut-wave").textContent = "PHASE 2";
+  $("boss-cut-wave").textContent = "PHASE 2"; $("boss-cut-new").textContent = "";
   bossName(def?.name ?? "", kind);
   $("boss-cut-title").textContent = line;
   cut.classList.remove("hidden", "play"); cut.classList.add("p2");
@@ -1383,7 +1391,7 @@ function updateHud(now: number) {
   const foe = run.rivals.foe, boss = run.boss && !run.boss.dead ? run.boss : foe ? foe.e : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16]]);
-  if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : boss.def.name).toUpperCase(); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : `${boss.def.name}${boss.tier && boss.boss?.late ? ` ${"I".repeat(boss.tier + 1)}` : ""}`).toUpperCase(); $("boss").classList.toggle("late", !!boss.boss?.late); $("boss").classList.toggle("stand", !!boss.boss?.late?.stand); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
   const notes = run.tower ? towerNotes(run.tower) : "";
   const obj = run.objectives;
@@ -1939,7 +1947,8 @@ function caughtBy(r: Run) {
   if (foe) return `<div class="caught wise"><img class="px" src="${rivalPicture(foe.id, "strike", foe.angry)}" alt=""/><div><small>CAUGHT BY</small><b>${r.tower ? "Yourself" : esc(CLASSES[foe.id].title)}</b><em>${r.tower ? "the one who never left the top floor" : foe.angry ? "a rival, and still angry" : "a rival"}</em><p>Every move of theirs is marked on the ground first. Step out of the mark, then hit back while they catch their breath.</p></div></div>`;
   const name = def ? def.name : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
-  const trick = def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k];
+  const late = def?.boss && r.wave >= LATE_WAVE && r.stage === "city" && r.rules >= 2 ? LATE_TRICKS[def.kind] : undefined; // it had something new tonight
+  const trick = late ? `${late.name}: ${late.read}` : def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k];
   return `<div class="caught${trick ? " wise" : ""}">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b>${def?.boss && def.title ? `<em>${esc(def.title)}</em>` : ""}${trick ? `<p>${esc(trick)}</p>` : ""}</div></div>`;
 }
 // Pause: the build so far, one card per skill (level pips, element, evolution state, its share of the damage) and
@@ -1952,7 +1961,7 @@ function buildPanel(r: Run) {
     return `<div class="bp-skill${s.evo ? " evo" : ""}" style="--el:${EL_COL(d.element)}"><img src="${icon(d.icon)}" alt=""/><div><b>${esc(s.evo ? d.evo.name : d.name)}</b><small>${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · ${state}</small><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span></div><em>${share}%</em></div>`;
   }).join("");
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
-  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
+  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
 const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star" };
 function damageMeter(r: Run) {
@@ -2110,7 +2119,7 @@ function openBestiary() {
     const img = foeImg(e.kind);
     return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure || e.kind === "regulator" ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
       <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
-      <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}</div>`;
+      <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}${seen && LATE_TRICKS[e.kind] ? `<p class="foe-trick late"><b>From wave ${Math.max(20, (BOSS_CYCLE.indexOf(e.kind) + 1) * 5 + (BOSS_CYCLE.indexOf(e.kind) < 3 ? 50 : 0))}: ${esc(LATE_TRICKS[e.kind]!.name)}.</b> ${esc(LATE_TRICKS[e.kind]!.read)}</p>` : ""}</div>`;
   };
   overlay(`<div class="bestiary" style="max-width:900px"><div class="eyebrow">BESTIARY · ${met} / ${all.length} MET</div><h2>Know the night.</h2>
     ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : g === "Clockwork" ? " works" : ""}">${list.map(card).join("")}</div>`).join("")}

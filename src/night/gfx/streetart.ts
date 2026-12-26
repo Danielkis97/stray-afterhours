@@ -7,7 +7,7 @@ import { Rig, type Brush } from "./rig";
 import { ctxText } from "./font";
 import { atlasFrame, glowOf } from "./streetatlas";
 import { AFFIX, CLAW_COST, DEALS, DEAL_HOLD, DEAL_NEAR, FIGHT_SECONDS, type Claw, type Happening } from "../game/street";
-import type { Enemy } from "../game/types";
+import type { Affix, Enemy } from "../game/types";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
 const em = (c: string): Brush => ({ em: c });
@@ -208,21 +208,22 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
   const named = after ? new Set(elites.filter((e) => !e.dead && e.affix && far(e) < 170 * 170).sort((a, b) => far(a) - far(b)).slice(0, 3)) : null;
   for (const e of elites) {
     if (e.dead || !e.affix) continue;
-    const a = AFFIX[e.affix];
+    const a = AFFIX[e.affix], b = e.affix2 && AFFIX[e.affix2]; // b: a second trait, on 2x heat
     if (!after) {
       c.globalAlpha = 0.35 + 0.2 * Math.sin(t * 5 + e.id); c.fillStyle = a.color;
       const n = 20, rr = e.r + 5;
-      for (let i = 0; i < n; i++) { const ang = (i / n) * Math.PI * 2 + (e.affix === "swift" ? t * 4 : t * 0.8); if (e.affix === "splitter" && i % 2) continue; c.fillRect(X(e.x + Math.cos(ang) * rr), Y(e.y + Math.sin(ang) * rr * 0.55), 1, 1); }
+      for (let i = 0; i < n; i++) { const ang = (i / n) * Math.PI * 2 + (e.affix === "swift" ? t * 4 : t * 0.8); if (e.affix === "splitter" && !b && i % 2) continue; if (b) c.fillStyle = i % 2 ? b.color : a.color; c.fillRect(X(e.x + Math.cos(ang) * rr), Y(e.y + Math.sin(ang) * rr * 0.55), 1, 1); }
       c.globalAlpha = 1;
     } else {
       c.globalCompositeOperation = "source-over";
       if (!named!.has(e)) {
         if (speaks && !speaks.has(e.id)) continue;
-        const rows = TRAIT[e.affix], x0 = X(e.x) - 3, y0 = Y(e.y) - 38;
-        for (const [d, col] of [[1, "#16121f"], [0, a.color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); }
+        for (const [id, dx] of (e.affix2 ? [[e.affix, -5], [e.affix2, 5]] : [[e.affix, 0]]) as [Affix, number][]) { const rows = TRAIT[id], x0 = X(e.x) - 3 + dx, y0 = Y(e.y) - 38;
+        for (const [d, col] of [[1, "#16121f"], [0, AFFIX[id].color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); } }
         continue;
       }
       ctxText(c, a.name, X(e.x) - a.name.length * 2 + 1, Y(e.y) - 37, "#16121f"); ctxText(c, a.name, X(e.x) - a.name.length * 2, Y(e.y) - 38, a.color);
+      if (b) { ctxText(c, b.name, X(e.x) - b.name.length * 2 + 1, Y(e.y) - 44, "#16121f"); ctxText(c, b.name, X(e.x) - b.name.length * 2, Y(e.y) - 45, b.color); }
     }
   }
 }

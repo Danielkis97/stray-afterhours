@@ -21,7 +21,12 @@ export type Move = {
   p1?: boolean; // phase 1 only: dropped at half health, when the phase-two moves take its place (owner 17.11.)
   tele?: (c: Ctx, wind: number) => void; // marks the ground when the windup starts
   go: (c: Ctx) => number; // fires the attack; returns the recovery time
+  free?: (c: Ctx) => boolean; // may it start now? Without it: always
 };
+/** What a keeper brings from wave 20 on (game/late). `moves` is its whole list, its own tricks from `base` on. */
+export type Late = { moves: Move[]; base: number; tricks: (Move & { read: string; pose: number })[]; lent?: string; mixed: boolean; n: number; stand: boolean; pair: boolean };
+/** Below this share of its health a late keeper makes its last stand. */
+export const STAND_AT = 0.25;
 // voice: what is heard when it winds up, and when it lets go; the ear gets the same warning as the eye.
 export type BossDef = { color: string; phase2: string; voice?: [Cue, Cue]; moves: Move[]; shift?: (c: Ctx) => void };
 export const BOSS_CUT_SECONDS = 5;
@@ -112,6 +117,28 @@ export function drain(c: Ctx, k: number, secs: number, r = 46) {
 }
 
 // ---- the runner
+/** The breath between two moves. Heat 3x takes most of it away, and in a last stand every other one. */
+export function breath(run: Run, e: Enemy) {
+  const L = e.boss!.late, k = run.hot(3) && run.boss === e ? 0.4 : 1;
+  if (!L?.stand) return k;
+  L.pair = !L.pair; return L.pair ? 0.12 : k;
+}
+/** A quarter left: it stops, roars, and from here on strikes twice in a row. True while that begins. */
+export function lastStand(run: Run, e: Enemy, color: string) {
+  const b = e.boss!, L = b.late;
+  if (!L || L.stand || b.phase === 0 || e.hp >= e.max * STAND_AT) return false;
+  L.stand = true; b.inv = 1.4; b.z = 0; b.held = false; e.state = 9; e.t = 1.4; e.tell = true;
+  run.ring(e.x, e.y, 210, 260, 0, null, color, { width: 9, knock: 160, hostile: false });
+  run.shake = 1; run.sound?.play("boss"); run.onEvent("laststand", e.def.name, e.kind);
+  return true;
+}
+/** Which move comes next for a late keeper: its own new trick first, the borrowed one third, afterwards the dice. */
+export function lateFirst(b: NonNullable<Enemy["boss"]>, c: Ctx) {
+  const L = b.late; if (!L) return undefined;
+  const n = L.n++, i = n === 0 ? 0 : n === 2 && L.tricks[1] ? 1 : -1;
+  return i >= 0 && (L.tricks[i].free?.(c) ?? true) ? L.base + i : undefined;
+}
+
 export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: number, def: BossDef) {
   const b = e.boss!, p2 = b.phase > 0;
   // Damage as a share of max health, with the wave's own damage growth taken back out (hurtPlayer adds it again).
@@ -132,33 +159,39 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
   if (e.state === 3) { motion(run, c, dt); return; }
-  if (e.state === 2) { if (e.t <= 0) { e.state = 0; e.cd = (p2 ? 1.1 : 1.8) * run.rng.range(0.8, 1.25); e.tell = false; } return; }
+  if ((e.state === 0 || e.state === 2) && lastStand(run, e, def.color)) return;
+  if (e.state === 2) { if (e.t <= 0) { e.state = 0; e.cd = (p2 ? 1.1 : 1.8) * run.rng.range(0.8, 1.25) * breath(run, e); e.tell = false; } return; }
   if (e.state === 0) {
     moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
     if (e.cd > 0) return;
-    const pool = def.moves.map((m, i) => [i, m] as const).filter(([, m]) => (p2 ? !m.p1 : !m.p2));
+    const L = b.late, moves = L?.moves ?? def.moves;
+    const pool = moves.map((m, i) => [i, m] as const).filter(([, m]) => (p2 ? !m.p1 : !m.p2 || L?.mixed) && (m.free?.(c) ?? true));
     const want = dist > 170 ? "far" : dist < 100 ? "near" : "mid";
     const last = b.last ?? [];
     const w = pool.map(([i, m]) => [i, last.length >= 2 && last[0] === i && last[1] === i ? 0 : m.at === "any" ? 1.4 : m.at === want ? 3 : 0.7] as const);
-    const pick = run.rng.weighted(w as unknown as [number, number][]);
+    const pick = lateFirst(b, c) ?? run.rng.weighted(w as unknown as [number, number][]);
     b.v = pick; b.last = [pick, ...last].slice(0, 2); b.held = false;
-    const m = def.moves[pick];
+    const m = moves[pick];
     e.state = 1; e.tell = true;
     e.t = m.windup * (p2 ? 0.8 : 1) * run.rng.range(0.85, 1.3);
     e.dx = Math.cos(c.ang); e.dy = Math.sin(c.ang);
     m.tele?.(c, e.t);
     if (def.voice) run.sound?.play(def.voice[0]);
+    if (L && pick >= L.base) callOut(run, e, m.name, def.color);
     return;
   }
   // Windup: aim stays where it was when the windup began.
   if (e.t > 0) return;
   if (!b.held && run.rng.chance(p2 ? 0.25 : 0.15)) { b.held = true; e.t = run.rng.range(0.25, 0.5); return; }
-  const m = def.moves[b.v ?? 0];
+  const m = (b.late?.moves ?? def.moves)[b.v ?? 0];
   if (def.voice) run.sound?.play(def.voice[1]);
   const rec = m.go({ ...c, ang: Math.atan2(e.dy, e.dx) });
   if (e.state === 1) { e.state = 2; e.t = rec; }
 }
+
+/** A new trick is called by its name while it winds up. */
+export const callOut = (run: Run, e: Enemy, name: string, color: string) => { run.particles.push({ x: e.x, y: e.y - e.r * 3 - 34, vx: 0, vy: -7, life: 1.5, max: 1.5, color, size: 1, kind: "text", text: name.toUpperCase(), big: true }); };
 
 function motion(run: Run, c: Ctx, dt: number) {
   const e = c.e, b = e.boss!;

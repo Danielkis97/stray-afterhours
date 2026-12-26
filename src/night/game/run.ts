@@ -25,6 +25,7 @@ import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSk
 import { rollItem, rollRarity, itemPower, wornPower } from "./loot";
 import { impact, updateSkills } from "./skills";
 import { BOSS_INTRO_SECONDS } from "./bosses";
+import { KETTLE_SECONDS, kettleShut, lateKit } from "./late";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
@@ -48,8 +49,11 @@ export type Stats = {
 export const CONTENT_VERSION = "ns-0.45.0";
 /** Counts up with every rule of a night that changed. A night keeps the number it started with (RunLog.rules, 0 when missing), so an open
  *  one goes on as it began and a recorded one replays the same. 1: upgrades count when gear is compared, a duel with a boss stays a duel,
- *  the alley dealer waits until somebody has stood there for a moment. */
-export const RULES = 1;
+ *  the alley dealer waits until somebody has stood there for a moment. 2: from wave 20 on the keepers of the city bring tricks of their own and
+ *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). */
+export const RULES = 2;
+/** What a step of heat adds beside the numbers. Each one keeps those before it. */
+export const HEAT_RULES: [number, string][] = [[1.5, "Every elite brings a friend"], [2, "Elites carry two traits"], [3, "Bosses hardly pause between moves"]];
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
 const STAGE_RULES: Partial<Record<StageId, string>> = { depths: "+kept1", tower: "+clock1" };
 export const rulesOf = (stage?: StageId) => CONTENT_VERSION + ((stage && STAGE_RULES[stage]) ?? "");
@@ -127,6 +131,8 @@ export class Run {
   log: RunLog = { inputs: [], events: [], rules: RULES };
   /** The rules this night runs under (RULES when it is new). */
   get rules() { return this.log.rules ?? 0; }
+  /** Whether the rule of this step of heat holds tonight. */
+  hot(step: number) { return this.heat >= step && this.rules >= 2; }
   sound: Sound | null = null;
   onEvent: (kind: string, text: string, data?: unknown) => void = () => {};
 
@@ -201,7 +207,7 @@ export class Run {
   boss: Enemy | null = null;
   bossIntro = 0;
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
-  arena: { x: number; y: number; r: number; t: number } | null = null;
+  arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number } } | null = null; // kettle: Silverback closes it in for a while (game/late)
   waveDef: WaveDef = waveDef(0);
   eventT = -1;
   exfil: Exfil | null = null;
@@ -479,7 +485,7 @@ export class Run {
       for (const o of this.enemies) if (!o.dead && !o.def.structure && Math.hypot(o.x - spot.x, o.y - spot.y) < spot.r + 80) { o.dead = true; this.burst(o.x, o.y - 6, "#8a7a68", 6, 60, "smoke"); }
     }
     const e = this.addEnemy(kind, p.x, p.y);
-    e.boss = { phase: 0, pattern: 0 };
+    e.boss = { phase: 0, pattern: 0, late: lateKit(this, kind, tier) };
     // Freeze the whole fight through the intro, the pause, and the boss name banner.
     this.bossIntro = BOSS_INTRO_SECONDS;
     e.state = 9; e.t = this.bossIntro; e.tell = true; e.boss.inv = this.bossIntro;
@@ -565,6 +571,7 @@ export class Run {
   holdInArena(dt: number) {
     const a = this.arena!;
     a.t += dt;
+    if (a.kettle && (a.kettle.t += dt) > KETTLE_SECONDS) a.kettle = undefined;
     const rr = this.arenaRadius();
     const dx = this.px - a.x, dy = this.py - a.y, d = Math.hypot(dx, dy) || 1;
     if (d > rr - 10) {
@@ -616,7 +623,7 @@ export class Run {
       if (d > this.arenaRadius() - 16) { const ux = nx / d, uy = ny / d, dot = s.vx * ux + s.vy * uy; s.vx -= 2 * dot * ux; s.vy -= 2 * dot * uy; s.ricochet = 1; s.life = Math.max(s.life, 1.4); }
     }
   }
-  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 : 0; }
+  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 - (a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
@@ -870,9 +877,9 @@ export class Run {
     this.comboT = 2.5;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     for (const [n, label] of COMBO_TIERS) if (this.combo === n) this.onEvent("combo", label, n);
-    if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite ? 0.06 : 1 / (90 + this.wave * 10));
+    if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite && !e.friend ? 0.06 : 1 / (90 + this.wave * 10));
     if (e.elite) this.hitStop = Math.max(this.hitStop, 0.06);
-    this.score += Math.round((e.def.xp * 10 + (e.elite ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.4 : 1));
+    this.score += Math.round((e.def.xp * 10 + (e.elite && !e.friend ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.4 : 1));
     if (this.has("vampire") && ++this.feedKills % 6 === 0) this.heal(3);
     if (this.has("minibombs") && !e.def.structure && this.rng.chance(0.18)) {
       const x = e.x, y = e.y, dmg = 14 * this.waveScale();
@@ -941,24 +948,25 @@ export class Run {
     if (e.objective) this.onEvent("objective", e.kind);
   }
   private spoils(e: Enemy) {
-    const gems = e.def.boss ? 30 : e.elite ? 6 : 1;
+    const rich = e.elite && !e.friend; // the friend of an elite pays like anybody else
+    const gems = e.def.boss ? 30 : rich ? 6 : 1;
     const bossXp = e.def.boss ? this.needed() : 0;
     for (let i = 0; i < gems; i++) {
       const xp = e.def.boss
         ? Math.floor(bossXp / gems) + (i < bossXp % gems ? 1 : 0)
-        : Math.max(1, Math.round(e.def.xp * (e.elite ? 2 : 1)));
+        : Math.max(1, Math.round(e.def.xp * (rich ? 2 : 1)));
       if (xp > 0) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), xp);
     }
     const luck = this.stats.luck;
     // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
-    if (this.rng.chance((e.elite ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, e.elite ? 40 : 25);
+    if (this.rng.chance((rich ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, rich ? 40 : 25);
     if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
     if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
     if (this.rng.chance(0.002)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
-    if (e.elite) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
+    if (rich) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
     // Crafting materials.
     if (!e.def.boss && !e.def.structure) {
-      if (e.elite) {
+      if (rich) {
         if (this.rng.chance(0.6)) this.dropMat("wire", e.x + 6, e.y, 1);
         if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
         if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);

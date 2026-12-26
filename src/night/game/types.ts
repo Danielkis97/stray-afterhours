@@ -2,6 +2,7 @@ import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, St
 import type { Prop } from "../world/map";
 import type { MatId } from "../data/materials";
 import type { Fx } from "./skills";
+import type { Late } from "./bosses";
 
 export type El = Element | null;
 
@@ -10,6 +11,8 @@ export type Enemy = {
   id: number;
   /** Elite trait rolled by the street (game/street): swift, volatile, splitter or mender. */
   affix?: Affix;
+  /** Heat (rules 2): a second trait from 2x on, and the friend an elite brings along from 1.5x on (it pays like anybody else). */
+  affix2?: Affix; friend?: boolean;
   t2?: number;
   def: EnemyDef;
   kind: EnemyKind;
@@ -39,7 +42,7 @@ export type Enemy = {
   objective?: Objective;
   // inv: seconds of invulnerability (phase change); z: jump height in px; queue: this phase's attack order.
   boss?: { phase: number; pattern: number; inv?: number; z?: number; queue?: number[]; held?: boolean; last?: number[]; v?: number; waves?: number; air?: number; tx?: number; ty?: number;
-    mk?: number; ma?: number; mt?: number; mspd?: number; mdmg?: number; mhit?: boolean };
+    mk?: number; ma?: number; mt?: number; mspd?: number; mdmg?: number; mhit?: boolean; late?: Late }; // late: what it brings from wave 20 on (game/late)
   tick: number; // DOT tick accumulator
   tier: number; // boss cycle or split generation
   loot: number; // XP stolen by bandits

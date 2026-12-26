@@ -89,6 +89,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .boss-bar em { font-style: normal; font-size: 10px; letter-spacing: .3em; color: #c89a8a; margin-left: 10px; text-transform: uppercase; }
 .boss-bar .bar { height: 16px; margin-top: 5px; border: 2px solid #0a0b14; border-radius: 3px; box-shadow: 0 0 0 1px #8a2a2a; }
 .boss-bar .bar i { background: linear-gradient(180deg, #ffb0a0 0%, #ff4a3a 35%, #a01a22 100%); box-shadow: inset 0 1px 0 #ffffff88; }
+.boss-bar.late .bar::before { content: ""; position: absolute; z-index: 1; left: 25%; top: 0; bottom: 0; width: 2px; background: #0a0b14; box-shadow: 2px 0 0 #ffd8c880; }
+.boss-bar.stand { border-color: #ff8a3a; box-shadow: inset 0 0 0 2px #0a0b14, inset 0 0 0 3px #ffb04a88, 0 0 30px #ff7a2a99; } .boss-bar.stand .bar i { background: linear-gradient(180deg, #fff0c0 0%, #ff9a3a 35%, #c83a1a 100%); }
 .boss-bar .bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, #ffffff40 45%, transparent 60%); background-size: 220% 100%; animation: shine 2.4s linear infinite; }
 @keyframes shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .hud-map { position: absolute; right: 14px; top: 12px; width: 182px; padding: 9px; }
@@ -221,7 +223,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hero .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: var(--gold); }
 .start-row { display: flex; gap: 12px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
 .start-row .btn.primary { font-size: 26px; padding: 14px 34px; }
-.heat { display: flex; gap: 4px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 16px; }
+.heat { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 16px; }
+#heat-rules { flex-basis: 100%; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 6px; color: #ffd8c0; } #heat-rules.hidden { display: none; } #heat-rules span { padding: 2px 7px; border: 1px solid #7a3a22; background: #1c0f10; }
 .heat button { padding: 5px 10px; border: 1px solid var(--line); background: #0b0c16; font-family: var(--mono); font-size: 12px; }
 .heat button[aria-pressed="true"] { border-color: var(--fire); color: var(--fire); }
 #lobby.deep .hero h1 em { color: #6af0c0; } #lobby.tower .hero h1 em { color: #ffcf6a; }
@@ -494,6 +497,8 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
 .bc-txt b { font-family: var(--display); font-size: clamp(52px, 10vw, 168px); line-height: .86; color: #fff6e6; margin: 14px 0 0; text-shadow: 5px 5px 0 #05050a; }
 .bc-txt b span { display: block; animation: bc-word var(--t) cubic-bezier(.12, 1, .2, 1) both; animation-delay: calc(var(--i) * .12s); }
 .bc-txt u { display: block; height: 5px; width: 100%; margin: 16px 0 12px; background: linear-gradient(90deg, var(--ult), color-mix(in srgb, var(--ult) 0%, #0000)); transform-origin: left; animation: bc-line var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+#boss-cut-new { margin: 16px 0 0; display: grid; gap: 8px; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .5s both; } #boss-cut-new:empty { display: none; } #boss-cut-new span { display: block; max-width: 46ch; padding: 7px 12px; background: #07060dd8; border-left: 4px solid var(--ult); font-size: clamp(13px, 1.25vw, 19px); line-height: 1.35; color: #fff0e0; }
+.bc-txt #boss-cut-new b { display: block; font-family: var(--mono); font-size: .82em; letter-spacing: .12em; line-height: 1.5; margin: 0; color: color-mix(in srgb, var(--ult) 60%, #fff); text-shadow: none; }
 .bc-txt em { font-style: normal; font-family: var(--display); font-size: clamp(18px, 2.4vw, 40px); letter-spacing: .08em; color: color-mix(in srgb, var(--ult) 45%, #fff); text-shadow: 3px 3px 0 #05050a; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .25s both; }
 .bc-flash { inset: 0; background: radial-gradient(circle at 74% 48%, #fff, color-mix(in srgb, var(--ult) 70%, #fff) 30%, #0000 78%); animation: bc-flash var(--t) linear both; }
 .bc-bar { left: 0; right: 0; height: 8.5vh; background: #000; }

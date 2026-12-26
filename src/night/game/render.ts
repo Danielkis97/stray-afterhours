@@ -11,6 +11,7 @@ import type { Look } from "../gfx/hero";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
 import { clockworkPose } from "../gfx/clockworkart";
 import { BOSSES } from "./bossdefs";
+import { KETTLE_MARK } from "./late";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
@@ -753,6 +754,13 @@ export class RunView {
       c.globalAlpha = 0.6; c.strokeStyle = "#1a0806"; c.lineWidth = 16;
       c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 1;
+      // The Kettle (game/late): the line the fire will stop at, there from the first moment and until it opens again.
+      if (a.kettle) {
+        const to = a.r - a.kettle.by, late = a.kettle.t < KETTLE_MARK && Math.floor(this.t * 8) % 2 === 0;
+        pixArc(c, cx, cy, to, to, 5, "#0c0914", 0, Math.PI * 2, [10, 7], -this.t * 14);
+        pixArc(c, cx, cy, to, to, 3, late ? "#ffffff" : "#6ab0ff", 0, Math.PI * 2, [10, 7], -this.t * 14);
+        if (a.kettle.t < 2.9) for (let i = 0; i < 16; i++) { const q = (i / 16) * Math.PI * 2, d = to + 12 + ((1 - (this.t * 1.4) % 1) * Math.max(0, rr - to - 24)), gx = Math.cos(q), gy = Math.sin(q); c.fillStyle = "#6ab0ff"; for (let k = -3; k <= 3; k++) c.fillRect(Math.round(cx + gx * (d + Math.abs(k) * 1.5) - gy * k * 2), Math.round(cy + gy * (d + Math.abs(k) * 1.5) + gx * k * 2), 2, 2); }
+      }
     }
 
     // Y-sorted world.
@@ -1816,13 +1824,13 @@ export class RunView {
     const v = this.bv(e), now = this.run.time, mv = e.boss!.v ?? 0, dt = now - v.ts;
     let a = "idle", t = now;
     // A phase-two move without its own drawing yet borrows the pose of the move it is closest to.
-    const am = rig.has("wind" + mv) ? mv : ({ dogcatcher: 0, fatcat: 1, gatorking: 3, pigeonqueen: 2 } as Record<string, number>)[e.kind] ?? mv;
+    const L = e.boss!.late, am = L && mv >= L.base ? L.tricks[mv - L.base]?.pose ?? 0 : rig.has("wind" + mv) ? mv : ({ dogcatcher: 0, fatcat: 1, gatorking: 3, pigeonqueen: 2 } as Record<string, number>)[e.kind] ?? mv;
     if (e.state === 9 && rig.has("shift")) { a = "shift"; t = dt; }
     else if (rig.scheme === "states") {
       // The Rat King's own state machine: 1 throw, 2 slams, 3 belly flop; each lets go straight back into state 0.
-      const after = ["", "relA", "relB", "land"][v.prev] ?? "";
+      const after = ["", "relA", "relB", "land", "", "relB", "relB"][v.prev] ?? ""; // 5 and 6: his tricks of the second round (game/late)
       if (e.state === 1) { a = "windA"; t = dt; }
-      else if (e.state === 2) { a = "windB"; t = dt; }
+      else if (e.state === 2 || e.state > 4) { a = "windB"; t = dt; }
       else if (e.state === 3) { a = (e.boss!.z ?? 0) > 0 ? "air" : "crouch"; t = dt; }
       else if (e.state === 0 && after && !rig.at(after, dt).done) { a = after; t = dt; }
       else if (e.state === 0 && e.freeze <= 0 && e.stun <= 0) a = "walk";
@@ -1925,6 +1933,18 @@ export class RunView {
   // Dogcatcher, money from the ceiling for Fatcat, ripples for the Sewer King, feathers in orbit for the Duchess,
   // taser sparks for Silverback, nine spirit lights for Madame Nine, welding sparks for Scrapjaw, a lamp halo for
   // Mother Moth, falling notices for the Landlord, sewer gas for the Rat King. All of it lives in the view.
+  /** A keeper from wave 20 on stands on a dial of thirteen marks (game/late): they light up one by one while a trick of
+   *  its own winds up, and in the last stand all of them burn and turn. */
+  private lateDial(e: Enemy, x: number, y: number) {
+    const c = this.r.ctx, L = e.boss!.late!, col = this.bossCol(e), R = e.r * 2.6 + 8, { wind } = this.bossBeat(e);
+    const own = e.boss!.v !== undefined && (BOSSES[e.kind] ? e.state === 1 && e.boss!.v >= L.base : e.state > 4 && e.state !== 9), lit = L.stand ? 13 : own ? Math.ceil(wind * 13) : 0, turn = L.stand ? this.t * 0.9 : 0;
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2 - Math.PI / 2 + turn, px = Math.round(x + Math.cos(a) * R), py = Math.round(y + Math.sin(a) * R * 0.42), on = i < lit;
+      c.fillStyle = "#0c0914"; c.fillRect(px - 2, py - 2, 5, 4);
+      c.fillStyle = on ? (L.stand && Math.floor(this.t * 6 + i) % 13 === 0 ? "#ffffff" : col) : mix(col, "#14111f", 0.6); c.fillRect(px - 1, py - 1, 3, 2);
+      if (on) { c.fillStyle = "#ffffff"; c.fillRect(px, py - 1, 1, 1); }
+    }
+  }
   private phaseTwoFx(e: Enemy, x: number, y: number) {
     const c = this.r.ctx, t = this.t, col = this.bossCol(e), R = e.r, rnd = Math.random;
     const ring = (rx: number, ry: number, w: number, color: string, a: number) => { c.globalAlpha = a; pixEllipse(c, x, y, Math.round(rx), Math.round(ry), w, color); c.globalAlpha = 1; };
@@ -2037,6 +2057,7 @@ export class RunView {
     // eighth taller, drags afterimages even at a walk, and carries a mark of its own (phaseTwoFx).
     const p2 = !!e.boss && e.boss.phase > 0;
     if (p2 && !this.lowFx) this.phaseTwoFx(e, x, y);
+    if (e.boss?.late) this.lateDial(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
     c.save();
     c.translate(x, y - lift - (e.boss ? 0 : bounce));

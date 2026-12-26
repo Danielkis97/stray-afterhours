@@ -1,7 +1,7 @@
 import { ELEMENT_COLOR, type EnemyKind } from "../data/content";
 import type { Run } from "./run";
 import type { Enemy, Shot } from "./types";
-import { runBoss } from "./bosses";
+import { breath, callOut, lastStand, lateFirst, runBoss, type Ctx } from "./bosses";
 import { BOSSES } from "./bossdefs";
 import { updateNest } from "./dive";
 import { updateClockwork } from "./clockwork";
@@ -605,6 +605,7 @@ function plagueBreath(e: Enemy) {
   return pts;
 }
 
+const RAT_GOLD = "#ffd25c";
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
   const b = e.boss!, p2 = b.phase > 0;
   const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.45 : 1);
@@ -620,16 +621,20 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     return;
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
+  // His second round (wave 55, game/late): new tricks run as states 5 and 6. They take their share of the health like every other keeper's.
+  const L = b.late, late = (ang: number): Ctx => ({ run, e, p2, hit: (k) => (hit(k) * (1 + run.wave * 0.012)) / (1 + run.wave * 0.035), ang, dist, col: RAT_GOLD });
+  if (L && e.state === 0 && lastStand(run, e, RAT_GOLD)) return;
   if (e.state === 0) {
     moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
     if (e.cd <= 0) {
       // Weighted by distance; a third repeat in a row is ruled out.
       const w = dist > 170 ? [3, 1.5, 1] : dist < 100 ? [0.7, 2, 3] : [1.2, 1.5, 1.4];
-      if (p2) w.push(dist < 220 ? 1.4 : 0.6); // 4: Plague Breath, phase two only (owner 17.11.: new moves, not the old ones harder)
-      const last = b.last ?? [];
+      if (p2 || L?.mixed) w.push(dist < 220 ? 1.4 : 0.6); // 4: Plague Breath, phase two only (owner 17.11.: new moves, not the old ones harder)
+      if (L) { if (w.length < 4) w.push(0); for (const t of L.tricks) w.push(t.free?.(late(0)) ?? true ? 1.5 : 0); }
+      const last = b.last ?? [], first = L && lateFirst(b, late(0));
       if (last.length >= 2 && last[0] === last[1]) w[last[0] - 1] = 0;
-      e.state = 1 + run.rng.weighted(w.map((x, i) => [i, x] as const));
+      e.state = 1 + (first !== undefined ? 4 + first : run.rng.weighted(w.map((x, i) => [i, x] as const)));
       b.last = [e.state, ...last].slice(0, 2);
       b.held = false;
       e.tell = true;
@@ -646,8 +651,15 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
       }
       if (e.state === 4) { e.t = 1.05; for (const [x, y] of plagueBreath(e)) run.telegraphs.push({ x, y, r: 30, t: 0, max: e.t, color: "#8ad83a", own: e.id }); }
       // Playtest 26.10.: three leaps in a row could not be dodged; phase two chains two, with a real pause between.
+      if (e.state > 4) { const t = L!.tricks[e.state - 5]; e.t = t.windup * (p2 ? 0.8 : 1) * run.rng.range(0.85, 1.3); callOut(run, e, t.name, RAT_GOLD); }
       if (e.state === 3) { b.pattern = p2 ? 2 : 1; e.t = b.v === 1 && !p2 ? 1.1 : 0.35; }
     }
+    return;
+  }
+  if (e.state > 4) {
+    if (e.t > 0) return;
+    run.sound?.play("throw");
+    e.cd = L!.tricks[e.state - 5].go(late(Math.atan2(e.dy, e.dx))) + (p2 ? 1.1 : 1.8) * run.rng.range(0.8, 1.25) * breath(run, e); e.state = 0; e.tell = false;
     return;
   }
   // Delayed release now and then: hold the swing a moment longer, so mashing dash early whiffs; reading it works.
@@ -669,7 +681,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
       for (let i = 0; i < 6; i++) wheel(base + (i / 6) * Math.PI * 2, "curve", dir * 1.3, 220);
     } else for (const off of [-0.35, 0, 0.35]) wheel(base + off, run.rng.pick(modes), run.rng.chance(0.5) ? 1.4 : -1.4);
     run.sound?.play("throw");
-    e.state = 0; e.cd = (p2 ? 1.1 : 2.2) * run.rng.range(0.8, 1.25); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 1.1 : 2.2) * run.rng.range(0.8, 1.25) * breath(run, e); e.tell = false;
     return;
   }
   if (e.state === 2) {
@@ -697,7 +709,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
         }
       });
     }
-    e.state = 0; e.cd = (p2 ? 2 : 3.2) * run.rng.range(0.8, 1.2); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 2 : 3.2) * run.rng.range(0.8, 1.2) * breath(run, e); e.tell = false;
     return;
   }
   // 4: Plague Breath (phase two). A cone of plague clouds rolls out from him and lingers, taking the ground near him
@@ -706,7 +718,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     if (e.t > 0) return;
     plagueBreath(e).forEach(([x, y], k) => run.later(Math.floor(k / 3) * 0.12, () => run.zones.push({ kind: "acid", x, y, r: 30, dps: hit(0.05), el: "toxic", t: 0, life: 4, tick: 0, hostile: true })));
     run.sound?.play("throw"); run.shake = Math.max(run.shake, 0.5);
-    e.state = 0; e.cd = 2.1 * run.rng.range(0.85, 1.2); e.tell = false;
+    e.state = 0; e.cd = 2.1 * run.rng.range(0.85, 1.2) * breath(run, e); e.tell = false;
     return;
   }
   // 3: Belly Flop. Phase 1 variant 1 crouches long (the feint), variant 2 throws two wheels on landing.
@@ -740,7 +752,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     run.shake = 1;
     b.pattern--;
     if (b.pattern > 0) { e.t = run.rng.range(0.75, 1); return; }
-    e.state = 0; e.cd = (p2 ? 1.4 : 2.6) * run.rng.range(0.8, 1.25); e.tell = false;
+    e.state = 0; e.cd = (p2 ? 1.4 : 2.6) * run.rng.range(0.8, 1.25) * breath(run, e); e.tell = false;
   }
 }
 

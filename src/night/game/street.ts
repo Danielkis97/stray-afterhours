@@ -77,8 +77,10 @@ export class StreetLife {
   private used = new Set<Prop>();
   private hunts: { e: Enemy; chest: number; caps: number; text: string }[] = [];
   elites: Enemy[] = [];
+  private hot: Rng;
   constructor(run: Run) {
     this.rng = new Rng(((run.seed | 0) ^ 0x5f3759df) >>> 0);
+    this.hot = new Rng(((run.seed | 0) ^ 0x2545f491) >>> 0);
     this.nextT = 34 + this.rng.range(0, 16);
     this.vends = run.map.props.filter((p) => p.kind === "vending");
     this.hydrants = run.map.props.filter((p) => p.kind === "hydrant");
@@ -352,19 +354,26 @@ export class StreetLife {
       if (!e.elite || e.affix || e.def.boss || e.def.structure || e.dead || e.kind === "regulator") continue;
       e.affix = run.wave < 1 ? "swift" : this.rng.pick<Affix>(TOWER_ONLY.includes(e.kind) ? ["swift", "volatile"] : ["swift", "volatile", "splitter", "mender"]); // clockwork neither splits nor mends
       this.elites.push(e);
+      // Heat (rules 2): from 2x on a second trait, from 1.5x on a friend of the same kind, half as tough and without the loot. Dice of their own.
+      if (run.hot(2) && run.wave > 0) e.affix2 = this.hot.pick<Affix>((TOWER_ONLY.includes(e.kind) ? ["swift", "volatile"] as Affix[] : ["swift", "volatile", "splitter", "mender"] as Affix[]).filter((a) => a !== e.affix));
+      if (run.hot(1.5) && !e.friend && !e.twin && !e.objective) {
+        const a = this.hot.range(0, Math.PI * 2), x = e.x + Math.cos(a) * 20, y = e.y + Math.sin(a) * 16, ok = e.def.flying || !run.col.circleBlocked(x, y, 7);
+        const f = run.addEnemy(e.kind, ok ? x : e.x, ok ? y : e.y, { elite: true }); f.friend = true; f.hp = f.max *= 0.5;
+      }
     }
     for (const e of this.elites) {
+      const has = (a: Affix) => e.affix === a || e.affix2 === a;
       if (!e.dead) {
-        if (e.affix === "swift") e.buff = Math.max(e.buff, 0.2);
-        else if (e.affix === "mender") {
+        if (has("swift")) e.buff = Math.max(e.buff, 0.2);
+        if (has("mender")) {
           e.t2 = (e.t2 ?? 0) - dt;
           if (e.t2 <= 0) { e.t2 = 2.2; run.eachEnemyNear(e.x, e.y, 80, (o) => { if (o !== e && !o.dead && !o.def.boss && Math.hypot(o.x - e.x, o.y - e.y) < 80) o.hp = Math.min(o.max, o.hp + o.max * 0.08); }); run.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.5, max: 0.5, color: "#7aff6a", size: 30, kind: "ring" }); }
         }
         continue;
       }
       if (e.hp > 0) continue; // escaped (a bounty), not killed
-      if (e.affix === "volatile") { this.list.push({ id: this.id++, kind: "boom", x: e.x, y: e.y, t: 0, life: 1, r: 46, tick: 0, zaps: [] }); }
-      else if (e.affix === "splitter") for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; run.addEnemy(e.kind, e.x + Math.cos(a) * 12, e.y + Math.sin(a) * 12, {}); }
+      if (has("volatile")) { this.list.push({ id: this.id++, kind: "boom", x: e.x, y: e.y, t: 0, life: 1, r: 46, tick: 0, zaps: [] }); }
+      if (has("splitter")) for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; run.addEnemy(e.kind, e.x + Math.cos(a) * 12, e.y + Math.sin(a) * 12, {}); }
     }
     this.elites = this.elites.filter((e) => !e.dead);
   }
