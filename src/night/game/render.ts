@@ -39,6 +39,7 @@ import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
+import { radioSigns } from "../gfx/objart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
 import { crossGlow, crossGround, crossLights, crossObjects, crossTargets } from "../gfx/bellart";
 import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
@@ -1547,6 +1548,7 @@ export class RunView {
     for (const h of run.street.list) if (h.kind === "bounty" && h.target && !h.target.dead) targets.push({ x: h.target.x, y: h.target.y, color: "#ff6a3a" }); else if (h.kind === "fight" || h.kind === "drop" || h.kind === "dealer") targets.push({ x: h.x, y: h.y, color: h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : "#ff8a5a" });
     for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
     if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
+    radioSigns(c, r, run, this.t);
     for (const t of targets) {
       if (r.onScreen(t.x, t.y, -10)) continue;
       const cx = r.w / 2, cy = r.h / 2, dx = t.x - (r.ox + cx), dy = t.y - (r.oy + cy);

@@ -1,8 +1,8 @@
 // What the people behind the counters have heard. Once after every run each of them says something about it; after that
 // they go back to their own lines, one per visit, and never change it while somebody is still reading.
-import { CLASSES, ENEMIES, type ClassId } from "../data/content";
+import { CLASSES, CLASS_IDS, ENEMIES, type ClassId } from "../data/content";
 import type { NpcId } from "../data/npcs";
-import type { Profile } from "./loot";
+import { isUnlocked, type Profile } from "./loot";
 
 export type Gates = { depths: boolean; tower: boolean; need: number };
 const foe = (k?: string) => (k === "rival" ? "One of your own kind" : ENEMIES[k as keyof typeof ENEMIES]?.name);
@@ -27,13 +27,14 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
       if (h.depths && home) return "Back out of the left gate, and on your own feet. That is two more than most.";
       if (!g.depths) return `${g.need} waves, I said. You have ${p.bestWave}. The bar is heavy and I am patient.`;
       return g.tower ? "Both gates are open. In all my years I never had to choose which one to look at." : "Left gate is up. The right one still wants a stroke of the bell.";
-    case "curator": { const n = p.unlocked.length; return n >= CLASS_COUNT ? "All twelve awake. I have nothing left to dust but myself." : `${n} of twelve awake. The others twitch when you walk past. I pretend not to see it.`; }
+    case "curator": { const n = CLASS_IDS.filter((c) => isUnlocked(p, c)).length; if (n < CLASS_IDS.length) return `${n} of twelve awake. The others twitch when you walk past. I pretend not to see it.`;
+      if (who && by) return `The statue of ${who} has a new scratch. ${by}, by the look of it. I am leaving it in. It is history now.`;
+      return who && home ? `${who} came home on their own two feet. I turned that plinth half a step into the light.` : "All twelve awake. I have nothing left to dust but myself."; }
     case "tinker": return mats >= 20 ? "I can smell the scrap on you from here. Put it on the table before it starts to sing by itself." : by ? `${by} left teeth marks in your gear. I can take them out. Or make them part of the pattern.` : null;
     case "banker": return p.unseen > 0 ? `${plural(p.unseen, "new thing")} in your locker. I counted twice. I always count twice.` : by ? "Your bag stayed up there. The locker is dry, the locks hold, and I am sorry. In that order." : null;
   }
 }
-const CLASS_COUNT = Object.keys(CLASSES).length;
 const FIRST: Record<NpcId, string | null> = {
   merchant: "New face. Look all you want, sugar. Looking is the last free thing in Lowbell.", fixer: "Never seen your name on my board. Go up, come back, and I will spell it right.", barber: null,
-  gatekeeper: "You haven't been up top yet. Start there. The violet arch, not these two.", curator: "Your statue is the warm one. Touch it. It likes that.", tinker: null, banker: "An empty locker is a promise. I keep promises behind steel.",
+  gatekeeper: "You haven't been up top yet. Start there. The violet arch, not these two.", curator: "You live down here. Up there a Waker goes out for you. The warm statue is tonight's. Touch another, if you like.", tinker: null, banker: "An empty locker is a promise. I keep promises behind steel.",
 };

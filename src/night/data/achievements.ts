@@ -7,7 +7,7 @@ import { LAW_IDS, LAWS } from "./oddnights";
 import { NOTES } from "./notes";
 import { ENEMIES, TOWER_ONLY } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
-import type { Profile } from "../game/loot";
+import { ALL_AWAKE, type Profile } from "../game/loot";
 import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
 import { ERRANDS, QUESTS } from "./quests";
 import { MISSION_KINDS } from "./missions";
@@ -46,7 +46,8 @@ export type Achievement = { id: string; name: string; text: string; need: number
 const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss && e.kind !== "rival" && !TOWER_ONLY.includes(e.kind)).map((e) => e.kind as string);
 const bossName = (k: string) => ENEMIES[k as keyof typeof ENEMIES]?.name ?? k;
 const heatWave = (f: Feats, h: number) => f.heat?.[String(h)] ?? 0;
-const strays = (p: Profile) => SPECIES_IDS.filter((s) => p.unlocked?.includes(s)).length;
+// While all twelve are open from the start, being open is no feat: then a night played as somebody counts.
+const strays = (p: Profile) => SPECIES_IDS.filter((s) => (ALL_AWAKE ? (p.perClass?.[s]?.runs ?? 0) > 0 : p.unlocked?.includes(s))).length;
 const straysAt = (p: Profile, w: number) => SPECIES_IDS.filter((s) => (p.perClass?.[s]?.bestWave ?? 0) >= w).length;
 
 const A: Achievement[] = [];
@@ -90,16 +91,16 @@ add("Builds", "evo-2", "Fully Evolved", "Evolve two skills in one run.", 2, (_, 
 add("Builds", "level-20", "Seasoned", "Reach level 20 in a run.", 20, (_, f) => f.topLevel ?? 0);
 add("Builds", "level-40", "Maxed Out", "Reach level 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
 // strays
-add("Wakers", "strays-4", "Gang of Four", "Unlock 4 Wakers.", 4, (p) => strays(p));
-add("Wakers", "strays-8", "Full Crew", "Unlock 8 Wakers.", 8, (p) => strays(p));
-add("Wakers", "strays-12", "Nobody Sleeps", "Unlock all 12 Wakers.", 12, (p) => strays(p));
+add("Wakers", "strays-4", "Gang of Four", ALL_AWAKE ? "Finish a night as 4 different Wakers." : "Unlock 4 Wakers.", 4, (p) => strays(p));
+add("Wakers", "strays-8", "Full Crew", ALL_AWAKE ? "Finish a night as 8 different Wakers." : "Unlock 8 Wakers.", 8, (p) => strays(p));
+add("Wakers", "strays-12", "Nobody Sleeps", ALL_AWAKE ? "Finish a night as every one of the 12 Wakers." : "Unlock all 12 Wakers.", 12, (p) => strays(p));
 add("Wakers", "versatile", "Versatile", "Reach wave 10 with 6 different Wakers.", 6, (p) => straysAt(p, 10));
 add("Wakers", "master-of-all", "Master of All", "Reach wave 20 with all 12 Wakers.", 12, (p) => straysAt(p, 20));
 // the depths
 add("The Depths", "depths-1", "Down the Drain", "Go down into The Depths.", 1, (_, f) => (f.depths ? 1 : 0));
 add("The Depths", "depths-10", "Tunnel Rat", "Reach the 10th room in The Depths.", 10, (_, f) => f.depths ?? 0);
 add("The Depths", "bottom-1", "What the Bell Dropped", "Stand at the bottom of the Depths and come back up.", 1, (p) => Object.values(p.perClass ?? {}).filter((r) => r?.bottoms).length);
-add("The Depths", "boss-broodmother", "Bad Eggs", "Defeat Mother Murk, the First Nest, on the second floor of The Depths.", 1, (p) => (p.bosses.includes("broodmother") ? 1 : 0));
+add("The Depths", "nest-broodmother", "Bad Eggs", "Defeat Mother Murk, the First Nest, on the second floor of The Depths.", 1, (p) => (p.bosses.includes("broodmother") ? 1 : 0));
 add("The Depths", "pact-1", "Small Print", "Strike a bargain with the idol.", 1, (_, f) => f.pacts ?? 0);
 add("The Depths", "cells-1", "Draughty", "Break into a walled-off cell in The Depths.", 1, (_, f) => f.cells ?? 0);
 add("The Depths", "cells-25", "House Hunter", "Break into 25 walled-off cells.", 25, (_, f) => f.cells ?? 0);
@@ -186,6 +187,7 @@ export const ACHIEVEMENTS = A;
 /** Marks every newly reached achievement as earned and returns them. */
 export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
   const f = feats(p), fresh: Achievement[] = [];
+  if (f.got["boss-broodmother"]) f.got["nest-broodmother"] ??= f.got["boss-broodmother"]; // two trophies shared one id until 26.12.: who has one has both
   for (const a of A) if (!f.got[a.id] && a.have(p, f) >= a.need) { f.got[a.id] = now; fresh.push(a); }
   return fresh;
 }

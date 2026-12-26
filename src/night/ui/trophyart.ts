@@ -69,7 +69,7 @@ const PIC: Record<string, () => string> = {
   bestiary: () => foe("bruiser"), goldrat: () => foe("goldrat"), "goldrat-10": () => foe("goldrat"), "boss-1": () => keepUrl("tooth"), "boss-all": () => cup("moon", "11"),
   "kills-run-1500": () => cup("ember", "1.5K"), "evo-1": () => skill("snapshot"), "evo-2": () => skill("burningman"),
   "strays-4": () => waker(3), "strays-8": () => waker(7), "strays-12": () => waker(11), versatile: () => waker(5), "master-of-all": () => waker(0),
-  "depths-1": () => pixelSign("swirl"), "pact-1": () => pixelSign("card"), "cells-1": () => keepUrl("cellkey"), "cells-25": () => keepUrl("cellkey"), "notes-1": () => prop("w_bottle"), "notes-all": () => prop("w_mailbox"),
+  "depths-1": () => pixelSign("swirl"), "nest-broodmother": () => foe("nest"), "pact-1": () => pixelSign("card"), "cells-1": () => keepUrl("cellkey"), "cells-25": () => keepUrl("cellkey"), "notes-1": () => prop("w_bottle"), "notes-all": () => prop("w_mailbox"),
   "tower-1": () => pixelSign("gong"), "tower-early": () => keepUrl("watch"), "tower-bells": () => keepUrl("clapper"), "tower-26": () => cup("moon", "3"),
   "clock-kin": () => foe("windup"), "clock-regulator": () => foe("regulator"), "clock-dealer": () => foe("secondhand"), "clock-winder": () => foe("winder"), "clock-jam": () => keepUrl("crowkey"), "clock-minute": () => keepUrl("seconds"),
   "heat-1.5": () => cup("bronze", "1.5"), "heat-2": () => cup("silver", "2"), "heat-3": () => cup("ember", "3"),

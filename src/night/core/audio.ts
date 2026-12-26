@@ -449,6 +449,18 @@ export class Sound {
     // The seams between the slabs, closer together the faster it goes.
     if (on && ground < 2 && t > this.nextSeam) { this.nextSeam = t + (ground === 1 ? 0.07 : 0.16) / Math.max(0.2, k) * (0.85 + Math.random() * 0.3); this.tone(190 + k * 70, 80, 0.03, 0.02 + k * 0.026, "square"); }
   }
+  // A pirate radio somewhere near: a bad speaker that crackles, and a voice in it that never says a clear word. Called every
+  // frame like the wheels, so it falls silent by itself. near: 0..1, voice: which of the three stations.
+  private nextWord = 0; private word = 0;
+  radio(near: number, side: number, voice: number) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const on = this.enabled && near > 0.03; if (!on && !this.layers.has("air")) return;
+    const t = this.ctx.currentTime, g = this.layer("air", "bandpass", 2100, 2.4).gain; g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0.016 * near : 0, t, 0.08); if (on) g.setTargetAtTime(0, t + 0.2, 0.08);
+    if (!on || t < this.nextWord) return;
+    const k = this.word++ % 11, f = [92, 138, 205][voice] * (0.88 + Math.random() * 0.26), pace = [0.19, 0.15, 0.1][voice], v = 0.03 * near; this.nextWord = t + (k === 10 ? 0.7 : k === 5 ? pace * 2 : pace); this.sink = this.place(side);
+    if (k === 10) { this.hiss(0.16, v * 0.9, 3200); return; }
+    this.tone(f, f * (k % 3 ? 0.86 : 1.2), pace * 0.8, v, "sawtooth"); this.tone(f * (k % 2 ? 7 : 5), f * (k % 2 ? 5 : 8), pace * 0.6, v * 0.35, "square"); if (k % 4 === 1) this.hiss(0.04, v * 0.8, 4200);
+  }
   stopMusic() { if (this.ctx && this.filePlaying) this.playFile(null); }
   tickMusic() {
     if (!this.enabled || !this.music || !this.ctx || this.ctx.state !== "running") { this.stopMusic(); return; }

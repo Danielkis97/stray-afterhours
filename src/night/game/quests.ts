@@ -27,7 +27,7 @@ import { hash2 } from "../core/rng";
 /** A talk as the app shows it (ui/journal): who, what, and what can be answered. `end` gets the choice, "" when there was none, null when somebody walked away from one. */
 export type TalkScene = { who: FolkId; title: string; color: string; say: Say[]; choice?: Choice[]; offer?: boolean; end(choice: string | null): void };
 /** Something worth telling: a new story, the next step, the end of one, a small thing done. */
-export type Note = { kind: "new" | "step" | "done" | "errand"; /** In place of the line above the title. */ over?: string; title: string; text: string; color: string; who?: FolkId; gift?: string; caps?: number };
+export type Note = { kind: "new" | "step" | "done" | "errand" | "word"; /** In place of the line above the title. */ over?: string; title: string; text: string; color: string; who?: FolkId | "curator"; gift?: string; caps?: number };
 export type QuestLink = { profile(): Profile; save(): void; open(place: "depths" | "tower"): boolean; talk(s: TalkScene): void; tell(n: Note): void; changed(): void };
 export type Target = { quest: QuestId; x: number; y: number; color: string; sign: "!" | "?"; /** Somewhere in this circle: one has to look. */ wide?: number };
 
