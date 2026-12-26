@@ -58,3 +58,19 @@ test("a large screen draws the interface larger, the player's own size counts on
   await page.setViewportSize({ width: 3440, height: 1440 }); await expect.poll(async () => (await world()).houses).toBe(2); expect(await world()).toEqual({ left: 376, right: 376, k: 1, houses: 2 }); expect(await ui()).toBe("1.5");
   await page.setViewportSize({ width: 1920, height: 1080 }); await expect.poll(world).toEqual({ left: 0, right: 0, k: 1, houses: 0 }); expect(errors).toEqual([]);
 });
+
+test("a boss enters between two bars of the same height on every screen, and all its words stand between them", async ({ page }) => {
+  test.setTimeout(180_000); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await town(page, 1280, 720);
+  // The entrance as it stands in the middle of its time, with the longest name and no waiting for a real boss.
+  const look = (w: number, h: number, ui: number) => page.evaluate(`(async () => { const S = await import("/src/night/core/settings.ts"); S.settings.ui = ${ui}; S.applyUi();
+    document.querySelector("#hud").classList.remove("hidden"); const c = document.querySelector("#boss-cut"); c.className = "bcut play"; document.querySelector("#boss-cut-wave").textContent = "BOSS \u00b7 WAVE 20"; document.querySelector("#boss-cut-name").innerHTML = "BIG CHEESE II".split(" ").map((t, i) => '<span style="--i:' + i + '">' + t + "</span>").join(" "); document.querySelector("#boss-cut-title").textContent = "The Rat King";
+    for (const a of c.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 2400; }
+    const r = (q) => c.querySelector(q).getBoundingClientRect(), top = r(".bc-bar.top"), bot = r(".bc-bar.bot"), t = r(".bc-txt"); c.className = "bcut hidden";
+    return { bar: Math.round(top.height / innerHeight * 1000) / 10, over: t.top >= top.bottom, under: t.bottom <= bot.top, inside: t.right <= innerWidth }; })()`);
+  for (const [w, h, ui] of [[1280, 720, 1], [1280, 720, 1.3], [1422, 800, 1], [2560, 1440, 1], [2560, 1440, 1.3], [3840, 2160, 1]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+    expect(await look(w, h, ui), `${w}x${h} at ${ui}`).toEqual({ bar: 8.5, over: true, under: true, inside: true });
+  }
+  expect(errors).toEqual([]);
+});

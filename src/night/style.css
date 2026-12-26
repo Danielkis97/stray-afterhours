@@ -490,24 +490,24 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
   background: radial-gradient(circle, #0000 32%, #05050a55 34%) 0 0 / 10px 10px, linear-gradient(100deg, color-mix(in srgb, var(--ult) 30%, #05050a), color-mix(in srgb, var(--ult) 88%, #05050a) 60%, color-mix(in srgb, var(--ult) 40%, #05050a)); animation: bc-slash var(--t) cubic-bezier(.16, .9, .2, 1) both; }
 .bc-slash.two { background: #05050a; transform: scale(1.06); margin: 14px 10px 0 0; animation-name: bc-slash2; }
 .bc-fig { position: absolute; right: 25%; bottom: 13%; display: flex; justify-content: center; align-items: flex-end; width: 0; animation: bc-fig var(--t) cubic-bezier(.16, .9, .2, 1) both; }
-.bc-fig i { position: absolute; bottom: -16px; width: 46vw; height: 44px; background: radial-gradient(closest-side, #05050ae0, #05050a00); }
+.bc-fig i { position: absolute; bottom: -16px; width: calc(46vw / var(--ui, 1)); height: 44px; background: radial-gradient(closest-side, #05050ae0, #05050a00); }
 .bc-fig canvas { flex: none; image-rendering: pixelated; position: relative; animation: bc-lit var(--t) linear both; }
 .bc-txt { position: absolute; left: 6%; bottom: 17%; max-width: 60%; display: grid; justify-items: start; }
-.bc-txt small { font-family: var(--mono); font-weight: 700; font-size: clamp(11px, 1.2vw, 17px); letter-spacing: .42em; color: #05050a; background: var(--ult); padding: 5px 2px 5px 12px; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) both; }
-.bc-txt b { font-family: var(--display); font-size: clamp(52px, 10vw, 168px); line-height: .86; color: #fff6e6; margin: 14px 0 0; text-shadow: 5px 5px 0 #05050a; }
+.bc-txt small { font-family: var(--mono); font-weight: 700; font-size: clamp(11px, 1.2vw / var(--ui, 1), 17px); letter-spacing: .42em; color: #05050a; background: var(--ult); padding: 5px 2px 5px 12px; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) both; }
+.bc-txt b { font-family: var(--display); font-size: clamp(calc(52px / var(--ui, 1)), 10vw / var(--ui, 1), 168px); line-height: .86; color: #fff6e6; margin: 14px 0 0; text-shadow: 5px 5px 0 #05050a; }
 .bc-txt b span { display: block; animation: bc-word var(--t) cubic-bezier(.12, 1, .2, 1) both; animation-delay: calc(var(--i) * .12s); }
 .bc-txt u { display: block; height: 5px; width: 100%; margin: 16px 0 12px; background: linear-gradient(90deg, var(--ult), color-mix(in srgb, var(--ult) 0%, #0000)); transform-origin: left; animation: bc-line var(--t) cubic-bezier(.16, .9, .2, 1) both; }
 #boss-cut-new { margin: 16px 0 0; display: grid; gap: 8px; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .5s both; } #boss-cut-new:empty { display: none; } #boss-cut-new span { display: block; max-width: 46ch; padding: 7px 12px; background: #07060dd8; border-left: 4px solid var(--ult); font-size: clamp(13px, 1.25vw, 19px); line-height: 1.35; color: #fff0e0; }
 .bc-txt #boss-cut-new b { display: block; font-family: var(--mono); font-size: .82em; letter-spacing: .12em; line-height: 1.5; margin: 0; color: color-mix(in srgb, var(--ult) 60%, #fff); text-shadow: none; }
-.bc-txt em { font-style: normal; font-family: var(--display); font-size: clamp(18px, 2.4vw, 40px); letter-spacing: .08em; color: color-mix(in srgb, var(--ult) 45%, #fff); text-shadow: 3px 3px 0 #05050a; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .25s both; }
+.bc-txt em { font-style: normal; font-family: var(--display); font-size: clamp(18px, 2.4vw / var(--ui, 1), 40px); letter-spacing: .08em; color: color-mix(in srgb, var(--ult) 45%, #fff); text-shadow: 3px 3px 0 #05050a; animation: bc-in var(--t) cubic-bezier(.16, .9, .2, 1) .25s both; }
 .bc-flash { inset: 0; background: radial-gradient(circle at 74% 48%, #fff, color-mix(in srgb, var(--ult) 70%, #fff) 30%, #0000 78%); animation: bc-flash var(--t) linear both; }
-.bc-bar { left: 0; right: 0; height: 8.5vh; background: #000; }
+.bc-bar { left: 0; right: 0; height: calc(8.5vh / var(--ui, 1)); background: #000; }
 .bc-bar.top { top: 0; animation: bc-top var(--t) ease both; } .bc-bar.bot { bottom: 0; animation: bc-bot var(--t) ease both; }
 @keyframes bc-all { 0% { opacity: 0; } 4%, 90% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bc-pan { from { transform: scale(1.12) translateX(-1.5%); } to { transform: scale(1.02) translateX(1%); } }
 @keyframes bc-slash { 0%, 17% { transform: translateX(70%) skewX(-14deg); opacity: 0; } 24% { transform: none; opacity: 1; } 100% { transform: translateX(-2.5%); opacity: 1; } }
 @keyframes bc-slash2 { 0%, 18% { transform: translateX(80%) skewX(-14deg) scale(1.06); opacity: 0; } 27% { transform: scale(1.06); opacity: 1; } 100% { transform: translateX(-1%) scale(1.06); opacity: 1; } }
-@keyframes bc-fig { 0% { transform: translateX(16vw); } 14% { transform: translateX(1.4vw); } 100% { transform: translateX(-2.4vw); } }
+@keyframes bc-fig { 0% { transform: translateX(calc(16vw / var(--ui, 1))); } 14% { transform: translateX(calc(1.4vw / var(--ui, 1))); } 100% { transform: translateX(calc(-2.4vw / var(--ui, 1))); } }
 @keyframes bc-lit { 0%, 17% { filter: brightness(0) drop-shadow(0 0 2px var(--ult)) drop-shadow(0 0 14px var(--ult)); } 18% { filter: brightness(3.2) saturate(0); } 25%, 100% { filter: brightness(1.08) drop-shadow(0 0 2px #05050a) drop-shadow(0 0 3px var(--ult)) drop-shadow(0 0 22px color-mix(in srgb, var(--ult) 70%, #0000)); } }
 @keyframes bc-glow { 0% { opacity: .5; } 17% { opacity: .7; } 20% { opacity: 1; } 60% { opacity: .75; } 100% { opacity: .9; } }
 @keyframes bc-in { 0%, 22% { transform: translateX(-60px); opacity: 0; } 29%, 100% { transform: none; opacity: 1; } }
@@ -526,7 +526,7 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
 .bcut:not(.p2) .bc-slash.two { display: none; }
 .bcut.p2 .bc-slash { top: 6%; right: 3%; width: 40%; height: 44%; }
 .bcut.p2 .bc-fig { bottom: 52%; right: 22%; } .bcut.p2 .bc-fig i { display: none; }
-.bcut.p2 .bc-txt { bottom: auto; top: 13%; } .bcut.p2 .bc-txt b { font-size: clamp(38px, 6vw, 100px); } .bcut.p2 .bc-txt b span { display: inline-block; margin-right: .22em; }
+.bcut.p2 .bc-txt { bottom: auto; top: 13%; } .bcut.p2 .bc-txt b { font-size: clamp(38px, 6vw / var(--ui, 1), 100px); } .bcut.p2 .bc-txt b span { display: inline-block; margin-right: .22em; }
 .bcut.p2 .bc-txt em { font-size: clamp(15px, 1.7vw, 28px); }
 .bcut.p2 .bc-flash { background: radial-gradient(circle at 76% 26%, #fff, color-mix(in srgb, var(--ult) 70%, #fff) 18%, #0000 46%); }
 @media (max-aspect-ratio: 1/1) {
