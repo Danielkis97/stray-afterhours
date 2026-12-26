@@ -16,6 +16,7 @@ import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
 import { mountTitle, type Title } from "./ui/title";
 import { firstWord } from "./ui/goal";
+import { arcanaTip, cityList, cityTips, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
@@ -1118,6 +1119,10 @@ function tip(id: string, html: string) {
   seenTips.add(id); saveTips();
   const el = $("coach"); el.dataset.tip = id; el.innerHTML = `<b>TIP</b><span>${html}</span>`; el.classList.remove("hidden"); coachT = 9;
 }
+/** A tip above the cards stays for as long as this hand is open, also when it is dealt again. */
+let pageTipAt = "";
+const aboveCards = (t: PageTip | null, hand: string) => { if (!t) return ""; const at = `${hand}:${t.id}`; if (pageTipAt !== at) { if (!settings.tips || seenTips.has(t.id)) return ""; seenTips.add(t.id); saveTips(); pageTipAt = at; } return pageTip(t); };
+const airHost: AirHost = { say: (text, life, make) => say("intel", text, life, make, true), radio: (near, side, voice) => sound.radio(near, side, voice), cue: () => sound.play("warble") };
 const MARK_TIP: Record<MarkKind, string> = {
   gong: "The <b>Big Gong</b>. Dash into it: its sound knocks everyone around you off their feet.",
   deck: "The <b>dance floor</b> still has power. Step on the lit tile, then the next. Eight in a row bring the house down.",
@@ -1131,6 +1136,7 @@ function coachStep(r: Run, dt: number) {
   if (!r.boss || r.boss.dead) bossSeen = 0; else if (!bossSeen && r.boss.state === 1) bossSeen = 1; else if (bossSeen === 1 && r.boss.state === 0) bossSeen = 2;
   if (r.time > 1.5) tip("move", `Move with ${input.pad.active || device === "touch" ? "the stick" : `<kbd>${moveKeys()}</kbd>`}. Your skills fire on their own. ${btn("dash", "A", dashFor(r.classId).name.toUpperCase())} dashes you through enemies.`);
   if (r.time > 3 && r.enemies.some((e) => e.shield && !e.def.boss)) tip("shield", "Some enemies carry an element shield. Hit them with the <b>matching element</b> and it shatters; other elements barely scratch it.");
+  cityTips(r, tip);
   if (r.keys > 0) tip("key", `You found a <b>shrine key</b>. Find a Lucky Cat shrine and use it with ${btn("use", "X", "A TAP")} for a blessing.`);
   if (r.tower) {
     const w = r.tower, bell = btn("use", "X", "THE BELL BUTTON");
@@ -1399,14 +1405,10 @@ function updateHud(now: number) {
   if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : `${boss.def.name}${boss.tier && boss.boss?.late ? ` ${"I".repeat(boss.tier + 1)}` : ""}`).toUpperCase(); $("boss").classList.toggle("late", !!boss.boss?.late); $("boss").classList.toggle("stand", !!boss.boss?.late?.stand); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
   const notes = run.tower ? towerNotes(run.tower) : "";
-  const obj = run.objectives;
-  // One pip per objective (owner 23.11.: "0/3 · 3?" read as noise): gold when cleared, a ring once it has been seen
-  // on the map, a question mark while it is still hidden somewhere in the city.
-  const pips = (k: string) => obj.filter((o) => o.kind === k).map((o) => (o.done ? `<i class="ok">●</i>` : run!.isRevealed(o.x, o.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join("") || "–";
-  const all = (k: string) => obj.some((o) => o.kind === k) && obj.filter((o) => o.kind === k).every((o) => o.done);
-  const line = (label: string, v: string, done: boolean) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
-  if (run.tower) { if (notes !== notesShown) $("objectives").innerHTML = notesShown = notes; } else $("objectives").innerHTML = notesShown = line("Hideouts", pips("hideout"), all("hideout")) + line("Radios", pips("radio"), all("radio")) + line("Mortars", pips("mortar"), all("mortar")) + line("Shrines used", String(obj.filter((o) => o.kind === "shrine" && o.used).length), false) + line("Landmarks", run.marks.list.map((m) => (m.woken ? `<i class="ok">●</i>` : run!.isRevealed(m.x, m.y) ? `<i>○</i>` : `<i class="unk">?</i>`)).join(""), run.marks.woken === 5) + line("Rerolls", String(run.rerolls), false);
-  $("objectives").title = run.tower ? "" : "● cleared · ○ found · ? not found yet";
+  // One picture per objective (owner 23.11.: "0/3 · 3?" read as noise): ticked when dealt with, in colour once it has been
+  // seen, only a shape while it is still hidden somewhere in the city (ui/firsts).
+  if (run.tower) { if (notes !== notesShown) $("objectives").innerHTML = notesShown = notes; } else { const list = cityList(run); if (list !== notesShown) $("objectives").innerHTML = notesShown = list; }
+  $("objectives").title = run.tower ? "" : "Dark: not found yet. In colour: found. Ticked: dealt with.";
   renderSkills(); renderCrew();
   const shrine = nearShrine(run);
   const hint = $("interact");
@@ -1640,7 +1642,7 @@ function choiceCard(r: Run, c: Choice, i: number): EpicCard {
 function openLevelUp() {
   if (!run) return;
   const r = run, cards = r.choices.map((c, i) => epicCardHtml(choiceCard(r, c, i))).join("");
-  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
+  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2>${aboveCards(handTip(r, !profile.runs), `${r.level}.${r.pendingLevels}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   tiltCards();
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
@@ -1651,7 +1653,7 @@ const arcanaCard = (a: (typeof ARCANA)[ArcanaId], i: number): EpicCard => ({ att
 function openArcana() {
   if (!run) return;
   const cards = run.arcanaChoices.map((id, i) => epicCardHtml(arcanaCard(ARCANA[id], i))).join("");
-  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.indoors ? `FLOOR ${(run.dive ?? run.tower)!.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
+  overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.indoors ? `FLOOR ${(run.dive ?? run.tower)!.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2>${aboveCards(arcanaTip(run), `a${run.arcana.length}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
   tiltCards();
@@ -2232,7 +2234,7 @@ function openHelp() {
       ${row("#ff8a3a", "Elements", (["fire", "frost", "volt", "toxic"] as const).map((e) => `<img src="${elementIcon(e)}" alt=""/>`).join(""), "Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.")}
       ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
       ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
-      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. Pirate radios buff enemies until you silence them.")}
+      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. A pirate radio makes them all tougher until you smash its mast: follow the pink arrow.")}
       ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
       ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every fifth wave a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
       ${row("#ffc83a", "Golden Rat", foe("goldrat"), "Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.")}
@@ -2505,7 +2507,7 @@ function picture(now: number) {
   if (run && view) {
     // A choice without cards on the table would stand still for good: deal them again.
     if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
-    coachStep(run, dt);
+    coachStep(run, dt); radioStep(run, airHost);
     if (run.phase === "play" && run.time - lastSuspend > 30) saveSuspend();
     pace(dt);
     const particleCap = low ? 700 : 1300;
