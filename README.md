@@ -10,7 +10,7 @@ The game is in development and not released.
 
 ## What is in it
 
-- **The city**: waves, twelve Tollkeepers, elements, evolutions and fusions, arcana, extraction vans, and a morning for whoever lasts.
+- **The city**: waves, ten Tollkeepers, elements, evolutions and fusions, arcana, extraction vans, and a morning for whoever lasts.
 - **The Depths**: a way down in rooms, with finds one carries home.
 - **The Tower**: thirteen seconds to a room, and whoever you just were climbs with you.
 - **Lowbell**: people with stories, a harbour with a fishing rod, a skateboard, a journal, and the bell that connects all of it.

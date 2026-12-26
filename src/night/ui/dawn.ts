@@ -1,7 +1,7 @@
 // Dawn: what happens when the last Tollkeeper of the city falls (owner 26.12.: the city can be won). The sun comes up
 // over a roof, the night is added up, and there are two ways on: home as the one who won, or back into the dark, where the
 // keepers return stronger. Whoever goes home sees everybody once more who was awake that night.
-import { BOSS_CYCLE, CLASSES, ENEMIES, type ClassId, type EnemyKind } from "../data/content";
+import { CLASSES, ENEMIES, type ClassId, type EnemyKind } from "../data/content";
 import { TOLLS, strokeName } from "../data/lore";
 import { NAMED_NPCS } from "../data/npcs";
 import type { Cue } from "../core/audio";
@@ -100,7 +100,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 type Page = { over: (r: Run) => string; title: string; lines: string[]; count: string; go: [string, string]; stay: [string, string]; back: [string, string]; last: [string, string] };
 const CITY: Page = { over: (r) => `WAVE ${r.wave + 1} · ${clock(r.time)} INTO THE NIGHT`, title: "Dawn.", count: "WAVES", go: ["Go home. You won.", "Everything you carry comes with you."], stay: ["Stay awake.", "The Tollkeepers come back stronger, and nothing is safe yet."], back: ["Fine.", "The sun looks at you for a moment and goes back to bed."], last: ["Good morning.", "Sleep well. The clock strikes thirteen again tonight."],
   lines: ["The Landlord is out of keys, and the sun comes up without asking him.", "Behind the windows people turn over. None of them will ever know what you did tonight.", "The hour is over, and you are still standing."] };
-const BOTTOM: Page = { over: (r) => `ROOM ${r.wave + 1} · ${clock(r.time)} BELOW THE CITY`, title: "The bottom.", count: "ROOMS", go: ["Go up. You found it.", "Everything you carry comes with you."], stay: ["Dive on.", "The current goes round. The keepers come back stronger, and nothing is safe yet."], back: ["As you like.", "The water takes you by the collar. It knows the way."], last: ["Mind the step.", "It is a long way up. Somebody left a light on for you."],
+const BOTTOM: Page = { over: (r) => `ROOM ${r.wave + 1} · ${clock(r.time)} BELOW THE CITY`, title: "The bottom.", count: "ROOMS", go: ["Go up. You found it.", "Everything you carry comes with you."], stay: ["Dive on.", "The way goes round. The keepers come back stronger, and nothing is safe yet."], back: ["As you like.", "The water takes you by the collar. It knows the way."], last: ["Mind the step.", "It is a long way up. Somebody left a light on for you."],
   lines: ["Under the last grate there is no floor any more, only water that has never moved.", "Here lies the first bell, and everything it ever shook loose: minutes, keys, half a song.", "It is very quiet, and it is not sad."] };
 const pageOf = (r: Run) => (r.stage === "depths" ? BOTTOM : CITY);
 
@@ -125,7 +125,7 @@ export function showDawn(run: Run, h: DawnHost) {
 function roll(page: HTMLElement, run: Run, h: DawnHost) {
   const face = (src: string, name: string, text: string, big = false) => `<figure class="${big ? "big" : ""}"><img class="px" src="${src}" alt=""/><figcaption><b>${esc(name)}</b><span>${esc(text)}</span></figcaption></figure>`, own = (s: ClassId) => speciesAtlas(s as SpeciesId).portrait.toDataURL();
   const part = (title: string, html: string, cls = "") => (html ? `<section class="${cls}"><h3>${title}</h3>${html}</section>` : ""), foe = (k: EnemyKind) => foeFace(k).toDataURL();
-  const kept = BOSS_CYCLE.filter((k) => run.bossKinds.has(k)).map((k) => { const toll = TOLLS.find((q) => q.keeper === k); return face(foe(k), ENEMIES[k].name, toll ? `kept the ${strokeName(toll.n)}` : ENEMIES[k].title ?? ""); }).join("");
+  const kept = ([...run.bossKinds] as EnemyKind[]).filter((k) => TOLLS.some((t) => t.keeper === k)).map((k) => { const toll = TOLLS.find((q) => q.keeper === k); return face(foe(k), ENEMIES[k].name, toll ? `kept the ${strokeName(toll.n)}` : ENEMIES[k].title ?? ""); }).join("");
   const street = Object.entries(run.killsBy).filter(([k]) => { const d = ENEMIES[k as EnemyKind]; return d && !d.boss && !d.structure; }).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => face(foe(k as EnemyKind), ENEMIES[k as EnemyKind].name, `${n.toLocaleString("en")} times`)).join("");
   page.classList.add("roll"); page.querySelector(".dawn-words")!.outerHTML = `<div class="dawn-roll"><div class="dawn-strip"><img class="dawn-mark px" src="${wordmark()}" alt="Thirteen Tolls"/>
     ${part("IT WAS YOUR NIGHT", face(own(run.classId), CLASSES[run.classId].title, h.name && h.name !== "Waker" ? `sent out by ${h.name}` : CLASSES[run.classId].style, true), "you")}
@@ -136,7 +136,7 @@ function roll(page: HTMLElement, run: Run, h: DawnHost) {
   const view = $1(".dawn-roll")!, strip = $1(".dawn-strip")!; let y = 0, was = performance.now(), over = false, fast = false;
   const end = () => { if (over) return; over = true; removeEventListener("keydown", key, true); removeEventListener("keyup", up, true); h.done(); };
   // Held down, everything runs faster; Escape and the button end it.
-  const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.repeat) { e.stopPropagation(); end(); } if (e.key === " " || e.key === "ArrowDown") { fast = true; e.preventDefault(); } }, up = () => { fast = false; }; addEventListener("keydown", key, true); addEventListener("keyup", up, true); page.onpointerdown = (e) => { fast = !(e.target as HTMLElement).closest("button"); }; page.onpointerup = page.onpointercancel = up;
+  const key = (e: KeyboardEvent) => { if (e.key.toLowerCase() === "escape" && !e.repeat) { e.stopPropagation(); end(); } if (e.key === " " || e.key === "ArrowDown") { fast = true; e.preventDefault(); } }, up = () => { fast = false; }; addEventListener("keydown", key, true); addEventListener("keyup", up, true); page.onpointerdown = (e) => { fast = !(e.target as HTMLElement).closest("button"); }; page.onpointerup = page.onpointercancel = up;
   $1("#dawn-skip")!.onclick = end; $1("#dawn-skip")!.focus({ preventScroll: true });
   if (h.calm) { view.classList.add("still"); $1("#dawn-skip")!.textContent = "Go on"; return; }
   const frame = (now: number) => { if (!page.isConnected) { end(); return; } const far = strip.offsetHeight - view.clientHeight * 0.5 - 60, dt = Math.min(0.1, (now - was) / 1000); was = now; y += dt * (fast ? 5 : 1) * Math.max(34, view.clientHeight * 0.075); strip.style.transform = `translateY(${Math.round(view.clientHeight * 0.72 - y)}px)`; if (y > far + view.clientHeight * 0.72 + view.clientHeight * 0.3) { end(); return; } requestAnimationFrame(frame); };

@@ -168,7 +168,7 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
   } },
 
   // Wave 65, second round. The ring is a roulette wheel: every red field, then every silver one, then the ball.
-  fatcat: { name: "Red, Then Silver", at: "any", windup: 0.7, pose: 1, read: "First all red fields pay, then all silver ones. Change fields in between.", go: (c) => {
+  fatcat: { name: "Red, Then Silver", at: "any", windup: 0.7, pose: 1, read: "First every red field strikes, then every silver one. Change fields in between.", go: (c) => {
     const a = ring(c), rot = c.run.rng.range(0, Math.PI / 4);
     fields(c, a.x, a.y, rot, a.r - 8, 1.1, 0.17, "#ff3a4a"); fields(c, a.x, a.y, rot + Math.PI / 4, a.r - 8, 2.05, 0.17, "#c8d0e8");
     alive(c, 1.1, () => c.run.sound?.play("slam")); alive(c, 2.05, () => c.run.sound?.play("slam"));

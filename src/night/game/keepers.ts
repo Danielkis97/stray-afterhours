@@ -16,7 +16,7 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
     case "merchant":
       if (by) return `${by}, was it? I have something against that, sugar. I also have it for sale.`;
       if (p.caps >= 600) return `${plural(p.caps, "cap")}. I can hear you coming from the bridge, sugar.`;
-      return home && !h.depths && !h.tower ? "You made the van. People who make the van have pockets. Come closer." : null;
+      return h.how === "extracted" && !h.depths && !h.tower ? "You made the van. People who make the van have pockets. Come closer." : null;
     case "fixer":
       if (h.tower) return `Floor ${h.tower} of the Tower. I have no paper for that. I will print some.`;
       if (h.depths) return "You smell of the Depths. I pay extra for people who come back smelling like that. Not much extra.";

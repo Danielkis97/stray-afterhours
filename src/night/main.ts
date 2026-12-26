@@ -34,6 +34,7 @@ import { gild, loose, markBell, packBits, type Mark, goldStrokes, homeStrokes } 
 import { WORKS_SRC } from "./data/works";
 import { Hub, emoteIcon } from "./game/hub";
 import { TALE_COLOR } from "./game/taletown";
+import { CHAPTERS } from "./data/tale";
 import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
@@ -403,6 +404,7 @@ function startShowcase() {
 
 // ---------------------------------------------------------------- run lifecycle
 let ordersRun: Orders | null = null; // set while a Night Orders run is being played
+let newSign: LawId | null = null; // an odd goal reached in this night, booked at once; the sign is announced when one is home
 function startRun(orders: Orders | null = null) {
   if (run) return;
   if (!isUnlocked(profile, classId)) { renderClass(); return; }
@@ -729,7 +731,7 @@ function bookRun(run: Run): Booked {
   safely(() => { for (const t of questRun(profile, run)) tellNote({ kind: "step", title: QUEST[t.quest].title, text: t.next?.line ?? t.done.done, color: QUEST[t.quest].color, who: QUEST[t.quest].who }); });
   if (ordersRun) {
     const o = ordersRun, r = bookOrders(profile, o, { score: run.score, wave: run.wave + 1, reached: run.law?.n ?? run.wave + 1, met: !!run.law?.met });
-    if (r.first) news.push(() => setTimeout(() => toast(`A NEW SIGN BURNS IN LOWBELL · ${LAWS[o.law!].name.toUpperCase()}`, true), 600)); else if (r.best) news.push(() => setTimeout(() => toast(o.odd ? "YOUR BEST ODD NIGHT" : o.day ? "YOUR BEST TONIGHT" : "NEW NIGHT ORDERS BEST", true), 600));
+    if (r.first || (o.odd && newSign === o.law)) { newSign = null; news.push(() => setTimeout(() => toast(`A NEW SIGN BURNS IN LOWBELL · ${LAWS[o.law!].name.toUpperCase()}`, true), 600)); } else if (r.best) news.push(() => setTimeout(() => toast(o.odd ? "YOUR BEST ODD NIGHT" : o.day ? "YOUR BEST TONIGHT" : "NEW NIGHT ORDERS BEST", true), 600));
   }
   const how = won ? "won" : secured ? "extracted" : run.abandoned ? "abandoned" : "died";
   profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(ordersRun?.law ? { law: ordersRun.law } : {}), ...(run.stage === "depths" ? { depths: true } : {}), ...(run.tower ? { tower: run.tower.floor + 1 } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
@@ -808,7 +810,7 @@ function syncHub() {
   if (!hub) return;
   hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
   hub.spotter.host = placeHost;
-  hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh(); hub.odd.link = { done: () => oddDone(profile), open: () => { sound.play("page"); openOrders("odd"); } }; hub.tale.link = { profile: () => profile, call: (c) => tellNote({ kind: "new", title: "Thirteen Tolls", text: c.call, color: TALE_COLOR, who: c.who }) };
+  hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh(); hub.odd.link = { done: () => oddDone(profile), open: () => { sound.play("page"); openOrders("odd"); } }; hub.tale.link = { profile: () => profile, call: (c) => tellNote({ kind: "new", over: c === CHAPTERS[0] ? undefined : "A NEW CHAPTER", title: "Thirteen Tolls", text: c.call, color: TALE_COLOR, who: c.who }) };
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
   hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => { hub!.travel = null; hub!.skate.stow(true); talkView.show(s); }, tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
@@ -892,7 +894,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
-  if (kind === "lawmet") { const L = LAWS[text as LawId]; if (ordersRun?.odd) { sound.play("star"); introduce(L.color, "GOAL REACHED · IT COUNTS, WHATEVER HAPPENS NOW", L.name, L.done); } }
+  if (kind === "lawmet") { const L = LAWS[text as LawId]; if (ordersRun?.odd) { const e = ((profile.odd ??= {})[L.id] ??= { score: 0, best: 0, tries: 0 }); if (!e.done) { e.done = Date.now(); newSign = L.id; saveProfile(profile); } sound.play("star"); introduce(L.color, "GOAL REACHED · IT COUNTS, WHATEVER HAPPENS NOW", L.name, L.done); } }
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
   if (kind === "nightevent") toast(`TONIGHT: ${text.toUpperCase()} · ${String(data).toUpperCase()}`, true);
   if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
@@ -1171,7 +1173,7 @@ function coachStep(r: Run, dt: number) {
 // ---------------------------------------------------------------- Night Orders: the week, tonight, the odd nights (ui/orders)
 function openOrders(at?: OrdersTab) {
   board({
-    profile: () => profile, who: () => classId, title: (id) => CLASSES[id].title, free: () => isUnlocked(profile, classId), overlay: (html) => overlay(html, "help"), close: closeOverlay, start: startRun, sound: (c) => sound.play(c),
+    profile: () => profile, who: () => classId, title: (id) => CLASSES[id].title, free: () => isUnlocked(profile, classId), overlay: (html) => overlay(html, "help"), close: closeOverlay, start: (o) => { if (loadSuspend()) { offerResume(); return; } startRun(o); }, sound: (c) => sound.play(c),
     faces: () => `<div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>`,
     cards: (ids) => ids.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join(""),
     ready: (again) => {
@@ -1698,8 +1700,8 @@ function endFigure(r: Run, how: "won" | "fell" | "left") {
 }
 /** The house rule of the night: its sign, what it says and how far one is. `over`: on the last page, what came of it. */
 function lawPanel(r: Run, over = false) {
-  const l = r.law; if (!l) return ""; const L = LAWS[l.main], odd = !!ordersRun?.odd, n = Math.min(l.n, l.of), unit = { wave: "waves", keeper: "keepers", rat: "rats", rival: "duels" }[L.unit] ?? "";
-  return `<div class="law-panel${odd && l.met ? " ok" : ""}" style="--c:${L.color}"><img class="px" src="${oddUrl(l.main, !odd || l.met)}" alt=""/><div><small>${odd ? (over ? (l.met ? "ITS SIGN BURNS IN LOWBELL" : "THE SIGN STAYS DARK FOR NOW") : "ODD NIGHT") : "TONIGHT'S ORDER"}</small><b>${L.name}</b><span>${over ? (odd && l.met ? L.done : odd ? L.goal : L.rule) : L.rule}</span></div>${odd ? `<em>${n}<i>/ ${l.of} ${unit}</i></em>` : ""}</div>`;
+  const l = r.law; if (!l) return ""; const L = LAWS[l.main], odd = !!ordersRun?.odd, lit = l.met || !!profile.odd?.[l.main]?.done, n = Math.min(l.n, l.of), unit = { wave: "waves", keeper: "keepers", rat: "rats", rival: "duels" }[L.unit] ?? "";
+  return `<div class="law-panel${odd && lit ? " ok" : ""}" style="--c:${L.color}"><img class="px" src="${oddUrl(l.main, !odd || lit)}" alt=""/><div><small>${odd ? (over ? (lit ? "ITS SIGN BURNS IN LOWBELL" : "THE SIGN STAYS DARK FOR NOW") : "ODD NIGHT") : "TONIGHT'S ORDER"}</small><b>${L.name}</b><span>${over ? (odd && l.met ? L.done : odd ? L.goal : L.rule) : L.rule}</span></div>${odd ? `<em>${n}<i>/ ${l.of} ${unit}</i></em>` : ""}</div>`;
 }
 function openPause() {
   if (!run || run.phase !== "play") return;
@@ -1929,7 +1931,7 @@ function renderCrew() {
 function openDawn(r: Run) {
   r.phase = "paused"; sound.play("toll");
   showDawn(r, { overlay: (html) => overlay(html, "dawn"), sound: (c) => sound.play(c), look: lookOf(r, credRank(credLevel(credOf(classRecord(profile, r.classId as SpeciesId))))), name: activeCharacter(profile)?.name ?? "", calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    home: () => { r.phase = "play"; r.chooseDawn(true); bookRun(r); }, stay: () => { closeOverlay(); r.phase = "play"; r.chooseDawn(false); }, done: () => { if (run === r) openEnd(); } });
+    home: () => { r.phase = "play"; r.chooseDawn(true); bookRun(r); }, stay: () => { if (run !== r || halted) return; closeOverlay(); r.phase = "play"; r.chooseDawn(false); }, done: () => { if (run === r && !halted) openEnd(); } });
 }
 function openEnd() {
   if (!run || overlayMode === "end") return;

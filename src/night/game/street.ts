@@ -17,6 +17,7 @@ import { MAP_H, MAP_W, T, TILE, idx, type Prop } from "../world/map";
 import type { Run } from "./run";
 import type { Affix, Enemy } from "./types";
 import { ENEMIES, TOWER_ONLY, type EnemyKind } from "../data/content";
+import { IDLE_DEALS } from "../data/oddnights";
 
 export type StreetKind = "drop" | "surge" | "geyser" | "truck" | "atm" | "gas" | "blackout" | "bounty" | "fight" | "dealer" | "boom";
 export type Happening = {
@@ -124,6 +125,7 @@ export class StreetLife {
   private hunt(e: Enemy, chest: number, caps: number, text: string) { this.hunts.push({ e, chest, caps, text }); }
 
   start(run: Run, kind: StreetKind): boolean {
+    if ((kind === "blackout" && run.law?.has("dark")) || (kind === "truck" && run.law?.has("lives"))) return false; // it is dark already; nothing heals
     let at: { x: number; y: number } | null = null, life = 10, r = 40;
     if (kind === "surge") { const l = this.near(this.lamps, run, 260); if (!l) return false; at = { x: l.x, y: l.y }; life = 10; r = 96; }
     else if (kind === "geyser") { const h = this.near(this.hydrants, run, 320); if (!h) return false; at = { x: h.x, y: h.y }; life = 9; r = 50; }
@@ -141,7 +143,7 @@ export class StreetLife {
     if (kind === "blackout") this.blackout = life;
     if (kind === "atm") { const n = 8 + this.rng.int(7); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; run.drop("caps", at.x + Math.cos(a) * 10, at.y + Math.sin(a) * 6, 1 + this.rng.int(3)); } }
     if (kind === "drop") h.mimic = run.wave >= 2 && this.rng.chance(0.2);
-    if (kind === "dealer") h.deal = this.rng.int(DEALS.length);
+    if (kind === "dealer") { const ok = DEALS.map((_, i) => i).filter((i) => !run.law?.ids.some((l) => IDLE_DEALS[l]?.includes(i))); h.deal = ok[this.rng.int(ok.length)]; }
     if (kind === "bounty") {
       const e = run.addEnemy(this.poolKind(run, true), at.x, at.y, { elite: true });
       e.hp *= 1.5; e.max *= 1.5; h.target = e;

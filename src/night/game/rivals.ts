@@ -113,7 +113,7 @@ export class Rivals {
       return;
     }
     if (this.down) { this.sit(run, this.down, dt); return; }
-    if (run.wave < this.next || run.boss || run.exfil || run.waveT < 5 || (this.wait -= dt) > 0) return;
+    if (run.wave < this.next || run.law?.has("staff") || run.boss || run.exfil || run.waveT < 5 || (this.wait -= dt) > 0) return;
     for (let k = 0; k < 40; k++) {
       const a = this.rng.range(0, Math.PI * 2), x = run.px + Math.cos(a) * 125, y = run.py + Math.sin(a) * 80;
       if (x < 200 || y < 200 || x > MAP_W * TILE - 200 || y > MAP_H * TILE - 200 || run.col.circleBlocked(x, y, 14) || !run.col.clearLine(run.px, run.py - 4, x, y - 4)) continue;

@@ -10,7 +10,7 @@ State of 26 December 2026. For a release every line needs an answer. **Open** me
 | Tollkeepers and enemies from Blender | own models, rendered and packed by own scripts | `art/figures` | own work |
 | Houses, trees and things of town and land | own models, rendered and packed by own scripts | `art/street` | own work |
 | `public/brand/scene/broodmother.webp`, `winder.webp` | own scripts | `art/scene` | own work |
-| `public/brand/scene/*` from 14 November (eleven lairs, `win`, `lose`) | **open** | none in the project | **open**: where do they come from, and may they be sold? Since 26 December they are shown in the pixel raster of the game |
+| `public/brand/scene/*` from 14 November (ten lairs, `win`, `lose`) | **open** | none in the project | **open**: where do they come from, and may they be sold? Since 26 December they are shown in the pixel raster of the game |
 | Art behind the cards | own models, rendered and packed by own scripts | `art/cards` | own work |
 | `public/strays`, `public/models`, `logo-paper.svg`, `night-menu.webp`, `society-wordmark.webp` | the first prototype | none | not used by the game; to be left out of a store build |
 

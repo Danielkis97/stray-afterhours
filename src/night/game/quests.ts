@@ -16,6 +16,7 @@ import { FOLK, type FolkId } from "../data/folk";
 import { AFTER, BOAT_NAMES, DOOR_FAR, DOOR_NAME, DOOR_TOWN, ERRANDS, ERRAND, POSTCARDS, QUEST, QUESTS, SHELF, WELL_SAYS, WALL_WORD, type Choice, type Errand, type ErrandId, type Find, type Quest, type QuestId, type Say, type Step, type Talk } from "../data/quests";
 import * as book from "./questbook";
 import { sayOf, TALE_COLOR, tellChapter } from "./taletown";
+import { CHAPTERS } from "../data/tale";
 import { active, advance, bookOf, carriedFor, choose, count, countOf, errand, find, openAsks, openFinds, pickOf, setCount, setErrand, stateOf, stepOf, talkOf, type Turn } from "./questbook";
 import * as pic from "../gfx/questart";
 import type { Art } from "../gfx/questart";
@@ -26,7 +27,7 @@ import { hash2 } from "../core/rng";
 /** A talk as the app shows it (ui/journal): who, what, and what can be answered. `end` gets the choice, "" when there was none, null when somebody walked away from one. */
 export type TalkScene = { who: FolkId; title: string; color: string; say: Say[]; choice?: Choice[]; offer?: boolean; end(choice: string | null): void };
 /** Something worth telling: a new story, the next step, the end of one, a small thing done. */
-export type Note = { kind: "new" | "step" | "done" | "errand"; title: string; text: string; color: string; who?: FolkId; gift?: string; caps?: number };
+export type Note = { kind: "new" | "step" | "done" | "errand"; /** In place of the line above the title. */ over?: string; title: string; text: string; color: string; who?: FolkId; gift?: string; caps?: number };
 export type QuestLink = { profile(): Profile; save(): void; open(place: "depths" | "tower"): boolean; talk(s: TalkScene): void; tell(n: Note): void; changed(): void };
 export type Target = { quest: QuestId; x: number; y: number; color: string; sign: "!" | "?"; /** Somewhere in this circle: one has to look. */ wide?: number };
 
@@ -88,7 +89,7 @@ export class Quests implements HubSystem {
   talk(q: Person): boolean {
     const p = this.p, L = this.link; if (!p || !L) return false; const id = q.d.id;
     const T = this.hub.tale, ch = T.due; if (ch?.who === id) { // the story of the game comes before everything else, even with a stranger
-      this.partner = q; L.talk({ who: id, title: `Thirteen Tolls · ${ch.title}`, color: TALE_COLOR, say: sayOf(ch, T.hung), end: () => { this.partner = null; if (!tellChapter(p)) return; const w = this.hub.folk; if (!w.has(`met:${id}`)) p.world!.seen.push(`met:${id}`); this.play("star"); L.tell({ kind: "step", title: "Thirteen Tolls", text: ch.change, color: TALE_COLOR, who: id }); T.refresh(); this.keep(); } }); return true;
+      this.partner = q; L.talk({ who: id, title: `Thirteen Tolls · ${ch.title}`, color: TALE_COLOR, say: sayOf(ch, T.hung), end: (c) => { this.partner = null; if (c === null || !tellChapter(p)) return; const w = this.hub.folk; if (!w.has(`met:${id}`)) p.world!.seen.push(`met:${id}`); this.play("star"); L.tell({ kind: ch === CHAPTERS[CHAPTERS.length - 1] ? "done" : "step", title: "Thirteen Tolls", text: ch.change, color: TALE_COLOR, who: id }); T.refresh(); this.keep(); } }); return true;
     }
     for (const Q of active(p)) { const t = talkOf(p, Q.id, id); if (t) { this.scene(q, Q, t); return true; } }
     const e = carriedFor(p, id); if (e) { this.partner = q; const E = ERRAND[e]; L.talk({ who: id, title: E.title, color: GOLD, say: E.thanks ?? [], end: () => { this.partner = null; this.finish(e); } }); return true; }

@@ -12,7 +12,7 @@ test.afterAll(shut);
 
 test("an upgraded piece stays on; a night from before keeps the old comparison", async () => {
   const page = await room(SETUP);
-  const out = await page.evaluate(() => { const G = (globalThis as any).G;
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G;
     const base = { slot: "weapon", stats: [], upgrade: 0 }, worn = { ...base, id: "a", name: "A", rarity: "legendary", level: 10, upgrade: 5 }, find = { ...base, id: "b", name: "B", rarity: "legendary", level: 20 };
     return { plain: G.itemPower(find) > G.itemPower(worn), work: G.wornPower(find) > G.wornPower(worn), now: G.make(G.RULES).better(find, worn), then: G.make(undefined).better(find, worn), empty: G.make(G.RULES).better(find), same: G.wornPower(find) === G.itemPower(find) }; });
   expect(out).toEqual({ plain: true, work: false, now: false, then: true, empty: true, same: true });

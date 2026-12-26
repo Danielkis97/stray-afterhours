@@ -11,7 +11,7 @@ import type { Run, Stats } from "./run";
 
 const PACE = 1.33, STAFF_FIRST = 18, STAFF_REST = 13, GOLD_EVERY = 13, HAND = 5, TALENTS = 4, FAR = 135;
 /** Passives that would be a wasted card under a rule. */
-const USELESS: Partial<Record<LawId, readonly PassiveId[]>> = { lives: ["nine", "armor", "regen"], dash: ["haste", "multi"] };
+const USELESS: Partial<Record<LawId, readonly PassiveId[]>> = { lives: ["nine", "armor", "regen", "laststand", "bushido", "spareparts"], dash: ["haste", "multi"] };
 
 export class Law {
   readonly ids: LawId[]; private rng: Rng;
@@ -49,7 +49,7 @@ export class Law {
     const r = this.run, own = r.skills[0]; own.level = 3; r.pendingLevels = 0;
     const deck = this.rng.shuffle((Object.keys(SKILLS) as SkillId[]).filter((id) => r.deck.has(id) && !SKILLS[id].signature && !SKILLS[id].fusion && id !== own.id)).slice(0, HAND);
     for (const id of deck) r.skills.push({ id, level: 2, cd: 0.6, evo: false, t: 0, data: [] });
-    for (const id of this.rng.shuffle((Object.keys(PASSIVES) as PassiveId[]).filter((id) => kitHasPassive(r.classId, id) && id !== "greed")).slice(0, TALENTS)) r.passives.set(id, 2);
+    for (const id of this.rng.shuffle((Object.keys(PASSIVES) as PassiveId[]).filter((id) => kitHasPassive(r.classId, id) && id !== "greed" && id !== "spareparts" && !(id === "regen" && r.stats.noRegen))).slice(0, TALENTS)) r.passives.set(id, 2);
   }
   /** The hand gets better: every second wave, and with every keeper. */
   wave(i: number) {

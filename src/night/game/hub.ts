@@ -210,7 +210,7 @@ export class Hub {
     this.nearNpc = null;
     const who = this.folk.near; if (who && this.near && (Math.hypot(who.x - this.x, who.y - this.y) / 34 < best - 0.3 || this.quests.wants(who.d.id))) this.near = null; // clearly at them, not at the thing behind them; or they have waited for somebody
     if (!this.near && who) this.nearNpc = { name: who.d.name, role: { role: who.d.role } };
-    this.nearSpot = this.spotter.pick(this.near ? best : this.nearNpc ? 1.2 : 1.5);
+    this.nearSpot = this.spotter.pick(this.near ? best : this.nearNpc ? (this.quests.wants(who!.d.id) ? 0 : 1.2) : 1.5);
     if (this.nearSpot) this.near = this.nearNpc = null;
     if (this.skate.v > 170) this.near = this.nearNpc = this.nearSpot = null; // rushing past is not stopping by
     for (const n of this.named) {

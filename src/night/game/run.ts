@@ -1464,9 +1464,9 @@ export class Run {
     }
     if (this.has("magnetar") && (this.magnetT -= dt) <= 0) { this.magnetT = 10; for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; }
     if (this.exfil) {
-      const x = this.exfil;
-      if (x.left > 10 && x.left - dt <= 10) { this.onEvent("toast", "VAN LEAVES IN 10s · GET IN"); this.sound?.play("honk"); }
-      x.left -= dt;
+      const x = this.exfil, gone = this.law?.holds() ? 0 : dt; // it waits as long as a keeper holds the ring
+      if (x.left > 10 && x.left - gone <= 10) { this.onEvent("toast", "VAN LEAVES IN 10s · GET IN"); this.sound?.play("honk"); }
+      x.left -= gone;
       const inside = Math.hypot(this.px - x.x, (this.py - x.y) * 1.3) < EXFIL_RADIUS;
       x.channel = inside ? x.channel + dt : Math.max(0, x.channel - dt * 2);
       if (x.channel >= EXFIL_CHANNEL) {

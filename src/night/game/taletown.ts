@@ -32,7 +32,7 @@ export function tellChapter(p: Profile): Chapter | null {
 }
 for (const d of FOLK) { d.lines.push(...(TOWN[d.id] ?? [])); d.round.push(...(VISITS[d.id] ?? [])); }
 
-const PERPETUA = ["I am only resting. I have been only resting for a hundred years, but never sitting down.", "You take milk. You always take milk. ... You would not remember that.", "Listen to it. A quarter turn too much, every night. That is where the extra minutes are from.", "The city? It winds itself now and then. Things do, if one lets them."];
+const PERPETUA = ["I am only resting. I have been only resting for a hundred years.", "You take milk. You always take milk. ... You would not remember that.", "Listen to it. A quarter turn too much, every night. That is where the extra minutes are from.", "The city? It winds itself now and then. Things do, if one lets them."];
 const BEAM = 118;
 export class TaleTown implements HubSystem {
   due: Chapter | null = null; told = 0; hung: number[] = [];

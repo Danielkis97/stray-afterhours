@@ -163,7 +163,7 @@ export class Pals {
       case "duchess": return this.crowd(run, run.px, run.py, 72) >= 4;
       case "echo": return this.crowd(run, run.px, run.py, 130) >= 5 || run.shots.some((s) => s.hostile && Math.hypot(s.x - run.px, s.y - run.py) < 110);
       case "pip": { let n = 0; for (const q of run.pickups) if (!q.pulled && this.brings(q.kind) && Math.hypot(q.x - run.px, q.y - run.py) < ROUND[p.rank]) n++; if (n < 5) return false; run.sound?.play("coo"); return true; }
-      case "gran": return run.hp < run.stats.maxHp * 0.75;
+      case "gran": return !run.law?.has("lives") && run.hp < run.stats.maxHp * 0.75;
       case "fingers": return !run.boss;
       default: return false;
     }

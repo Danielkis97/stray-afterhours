@@ -11,8 +11,8 @@ export type LawDef = { id: LawId; name: string; color: string; /** The rule, in 
 export const LAWS: Record<LawId, LawDef> = {
   dark: { id: "dark", name: "Unpaid Bill", color: "#8a9aff", of: 10, unit: "wave", goal: "Reach wave 10.", start: "NOBODY PAID FOR THE LIGHT",
     rule: "The city has not paid for its electricity. No lamp burns all night. Whatever is far away from you creeps, and what is close has already seen you.", done: "The bill was paid by somebody who wants to stay unknown." },
-  dash: { id: "dash", name: "Hands Full", color: "#5af0e0", of: 8, unit: "wave", goal: "Reach wave 8.", start: "ONLY YOUR DASH HURTS",
-    rule: "You carry the shopping. Your skills stay silent, only the dash hurts. It comes back three times as fast, and every skill level you take makes it hit harder.", done: "Nothing was dropped. One egg." },
+  dash: { id: "dash", name: "Hands Full", color: "#5af0e0", of: 8, unit: "wave", goal: "Reach wave 8.", start: "YOUR DASH DOES THE WORK",
+    rule: "You carry the shopping. Your skills stay silent and your dash does the work. It comes back three times as fast, and every skill level you take makes it hit harder.", done: "Nothing was dropped. One egg." },
   lives: { id: "lives", name: "Three Lives", color: "#ff5a8a", of: 10, unit: "wave", goal: "Reach wave 10.", start: "THREE LIVES. NO MORE",
     rule: "Every hit costs one of your three lives, however small it is. Nothing heals. Every new wave gives one back, and every Tollkeeper you beat gives back all of them.", done: "The other six are still in the drawer." },
   staff: { id: "staff", name: "Staff Meeting", color: "#ffb04a", of: 5, unit: "keeper", goal: "Beat five Tollkeepers.", start: "THE KEEPERS COME ONE AFTER THE OTHER",
@@ -28,6 +28,9 @@ export const LAWS: Record<LawId, LawDef> = {
 };
 /** Cards whose price or gift means nothing under a rule: they are not dealt that night. */
 export const IDLE_CARDS: Partial<Record<LawId, readonly ArcanaId[]>> = { lives: ["glass", "vampire", "secondwind", "overclock"], dash: ["overclock", "coldblood"], hand: ["rushhour"] };
+/** Gifts of a shrine and deals of the alley dealer (by their place in DEALS) that would be empty or free under a rule. */
+export const IDLE_GIFTS: Partial<Record<LawId, readonly string[]>> = { lives: ["hp", "armor"], dash: ["multi", "haste"], hand: ["reroll"] };
+export const IDLE_DEALS: Partial<Record<LawId, readonly number[]>> = { lives: [0, 2, 4, 5], dash: [1, 2] };
 export const lawBits = (ids: readonly LawId[]) => ids.reduce((n, id) => n | (1 << LAW_IDS.indexOf(id)), 0);
 export const lawsOf = (bits: number) => LAW_IDS.filter((_, i) => bits & (1 << i));
 

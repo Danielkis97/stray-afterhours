@@ -1,6 +1,7 @@
 import { TILE } from "../world/map";
 import type { Run } from "./run";
 import type { Objective } from "./types";
+import { IDLE_GIFTS } from "../data/oddnights";
 
 const BUFF_LABEL = { damage: "+25% enemy damage", hp: "+30% enemy health", speed: "+15% enemy speed" } as const;
 
@@ -151,7 +152,7 @@ export function nearShrine(run: Run) {
 }
 export function rollBlessings(run: Run) {
   run.log.events.push([run.tick, 3, 0]);
-  return run.rng.shuffle([...BLESSINGS]).slice(0, 3);
+  return run.rng.shuffle(BLESSINGS.filter((b) => !run.law?.ids.some((l) => IDLE_GIFTS[l]?.includes(b.id)))).slice(0, 3);
 }
 export function useShrine(run: Run, o: Objective, b: Blessing, index = -1) {
   if (run.keys <= 0 || o.used) return false;
