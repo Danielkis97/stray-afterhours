@@ -143,6 +143,11 @@ export function missing(p: Profile, stage: StageId): { icon: string; text: strin
   }
   return out;
 }
+/** The stroke that comes next for the whole bell: what the city still has, then the Depths, then the Tower. */
+export function nextStroke(p: Profile): { n: number; who: string; where: string } | null {
+  for (const stage of ["city", "depths", "tower"] as StageId[]) { const m = missing(p, stage)[0], n = m?.icon.startsWith("stroke:") && !m.text.startsWith("Gold") ? Number(m.icon.slice(7)) : 0; if (n) return { n, who: known(n) ? keeperName(n) : "nobody knows who", where: whereOf(n).find((w) => w.stage === stage)!.text }; }
+  return null;
+}
 const depth = (s: string) => Number(s.match(/\d+/)?.[0] ?? 0);
 
 export type Mark = { home: number[]; gold: number[]; keeps: KeepId[] };

@@ -13,6 +13,7 @@ import { keepPicture, panelPicture, signSprite, smallArt } from "../gfx/questart
 import { pickupSprite } from "../gfx/fx";
 import { giverLook } from "../gfx/missionart";
 import { REGIONS } from "../world/places";
+import { goalLine } from "./goal";
 import { esc } from "./host";
 
 export type JournalHost = {
@@ -104,7 +105,7 @@ let lineShown = "";
 /** Under the name of the town: the story one has in mind and its next step. */
 export function questLine(p: Profile, h: JournalHost) {
   const el = $1("#hub-quest"); if (!el) return; const id = p.quests?.pin as QuestId | undefined, q = id && stateOf(p, id) === "on" ? QUEST[id] : null, s = q ? stepOf(p, q.id) : null, n = q ? countOf(p, q.id) : null;
-  const html = q && s ? `<img class="px" src="${face(q.who)}" alt=""/><span><small>${esc(q.title)}${n ? ` · ${n[0]}/${n[1]}` : ""}</small>${esc(s.line)}</span>` : ""; el.classList.toggle("hidden", !html); if (html === lineShown) return; const step = lineShown && html; lineShown = html; el.innerHTML = html; if (q) el.style.setProperty("--c", q.color); if (step) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); } el.onclick = () => openJournal(h, q?.id);
+  const html = q && s ? `<img class="px" src="${face(q.who)}" alt=""/><span><small>${esc(q.title)}${n ? ` · ${n[0]}/${n[1]}` : ""}</small>${esc(s.line)}</span>` : ""; el.classList.toggle("hidden", !html); goalLine(p, !!html); if (html === lineShown) return; const step = lineShown && html; lineShown = html; el.innerHTML = html; if (q) el.style.setProperty("--c", q.color); if (step) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); } el.onclick = () => openJournal(h, q?.id);
 }
 const slips: Note[] = []; let until = 0;
 export const tellNote = (n: Note) => { if (n.kind === "step") slips.splice(0, slips.length, ...slips.filter((s) => s.kind !== "step" || s.title !== n.title)); slips.push(n); };
@@ -112,7 +113,7 @@ export const slipsWaiting = () => slips.length;
 /** Every picture. `free`: nothing else wants to be read right now. */
 export function noteTick(now: number, free: boolean, h: JournalHost) {
   const el = $1("#quest-note"); if (!el) return; if (!free) { if (until && now < until) until = now + 400; el.classList.add("wait"); return; } el.classList.remove("wait"); if (now < until + 260) { if (now >= until) el.classList.remove("in"); return; } if (until) { until = 0; el.classList.remove("in"); return; }
-  const n = slips.shift(); if (!n) return; const big = n.kind === "new" || n.kind === "done", over = { new: "A NEW STORY", step: "GOES ON", done: "TOLD TO THE END", errand: "SMALL THING, DONE" }[n.kind]; until = now + { new: 5200, step: 3600, done: 7600, errand: 5200 }[n.kind];
+  const n = slips.shift(); if (!n) return; const big = n.kind === "new" || n.kind === "done", over = { new: "A NEW STORY", step: "GOES ON", done: "TOLD TO THE END", errand: "SMALL THING, DONE", word: "A WORD FROM THE HALL" }[n.kind]; until = now + { new: 5200, step: 3600, done: 7600, errand: 5200, word: 9500 }[n.kind];
   el.className = `quest-note ${n.kind}${big ? " big" : ""}`; el.style.setProperty("--c", n.color); const q = QUESTS.find((x) => x.title === n.title);
   el.innerHTML = `${n.who ? `<div class="qn-face"><img class="px" src="${face(n.who)}" alt=""/></div>` : ""}<div class="qn-text"><small>${over}</small><b>${esc(n.title)}</b><p>${esc(n.text)}</p>${n.gift || n.caps ? `<em>${n.gift ? esc(n.gift) : ""}${n.caps ? `${n.gift ? " · " : ""}+${n.caps} caps` : ""}</em>` : ""}${n.kind === "new" && !h.touch() ? `<i><kbd data-btn='RB'>${h.key("journal")}</kbd> journal</i>` : ""}</div>${n.kind === "done" && q ? `<img class="px qn-panel" src="${panelPicture(q.id)}" alt=""/>` : ""}`; void el.offsetWidth; el.classList.add("in"); if (n.kind === "done") h.sound("level");
 }

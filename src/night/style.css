@@ -1407,3 +1407,12 @@ body:has(#overlay:not(.hidden)) #coach { visibility: hidden; }
 @media (max-width: 900px) { #lobby::before { background: linear-gradient(180deg, #07061ad0 0, #07061a88 60%, #07061a66 100%); } .top nav { gap: 7px; } .top nav .hub-tile { width: 56px; height: 54px; font-size: 12px; } .top nav .hub-tile img { width: 34px; height: 34px; } }
 /* ---- the first hour (ui/opening, ui/firsttips) ---- */
 .title-ver { position: absolute; right: 12px; bottom: 8px; font: normal 11px/1 var(--mono); letter-spacing: .06em; color: #c9bce8; opacity: .62; text-shadow: 0 1px 0 #0a0822; pointer-events: none; }
+.overlay:has(.opening) { padding: 0; overflow: hidden; background: #05060c; cursor: pointer; } #overlay > .opening { zoom: 1; } .opening { position: fixed; inset: 0; overflow: hidden; } #op-art { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.op-say { position: absolute; left: 0; right: 0; bottom: 0; height: var(--low, 16vh); margin: 0; padding: 0 clamp(16px, 9vw, 190px); display: grid; place-items: center; text-align: center; zoom: 1; font: 600 clamp(17px, 1.75vw, 34px)/1.25 var(--body); color: #f0e6d0; text-wrap: balance; } .op-say b { color: #ffd98a; font-weight: 700; } .op-say span { animation: op-say .36s steps(4) backwards; }
+@keyframes op-say { from { opacity: 0; transform: translateY(6px); } }
+.op-skip { position: absolute; right: 10px; top: 0; height: 7vh; min-height: 24px; padding: 0 6px; background: none; border: 0; font: 12px/1 var(--mono); letter-spacing: .06em; color: #a99cc9; cursor: pointer; } .op-skip:is(:hover, :focus-visible) { outline: none; color: #ffe9b0; }
+@media (max-width: 719px) and (orientation: portrait) { .op-say { padding: 0 22px; font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { .op-say span { animation: none; } }
+.hub-goal { --c: #ffd25c; } .hub-goal img { width: 52px; height: 44px; margin: -4px 0; align-self: center; } .quest-note.word { max-width: min(600px, 92vw); }
+@media (max-width: 640px) { .hub-goal { width: max-content; max-width: 88vw; } .quest-note.word { top: 292px; } }
+@media (max-height: 520px) { .hub-goal img { width: 39px; height: 33px; } .quest-note.word { top: auto; bottom: 14px; left: 146px; max-width: calc(100vw / var(--ui, 1) - 380px); padding: 7px 14px 8px 7px; gap: 12px; translate: 0 40px; } .quest-note.word.in { translate: 0 0; } }

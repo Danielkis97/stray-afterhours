@@ -36,5 +36,5 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
 }
 const FIRST: Record<NpcId, string | null> = {
   merchant: "New face. Look all you want, sugar. Looking is the last free thing in Lowbell.", fixer: "Never seen your name on my board. Go up, come back, and I will spell it right.", barber: null,
-  gatekeeper: "You haven't been up top yet. Start there. The violet arch, not these two.", curator: "Your statue is the warm one. Touch it. It likes that.", tinker: null, banker: "An empty locker is a promise. I keep promises behind steel.",
+  gatekeeper: "You haven't been up top yet. Start there. The violet arch, not these two.", curator: "You live down here. Up there a Waker goes out for you. The warm statue is tonight's. Touch another, if you like.", tinker: null, banker: "An empty locker is a promise. I keep promises behind steel.",
 };

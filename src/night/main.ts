@@ -15,6 +15,8 @@ import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
 import { mountTitle, type Title } from "./ui/title";
+import { firstWord } from "./ui/goal";
+import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
 import { atlasFrame, loadStreet } from "./gfx/streetatlas";
@@ -187,7 +189,7 @@ document.getElementById("app")!.innerHTML = `
 <section id="hubhud" class="hidden" aria-label="Lowbell">
   <div class="hub-id frame"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span><b id="hub-name"></b><small id="hub-net">THE THIRTEENTH HOUR</small></span></div>
   <div class="hub-actions">${([["portal", "gate", "Up top"], ["locker", "locker", "Locker"], ["mirror", "mirror", "Mirror"], ["codex", "codex", "Codex"], ["journal", "journal", "Journal"], ["passport", "passport", "Passport"], ["orders", "orders", "Orders"], ["trophies", "trophies", "Trophies"], ["settings", "settings", "Settings"]] as const).map(([id, art, name]) => `<button class="btn hub-tile${id === "portal" ? " primary" : ""}" id="hub-${id}"><span>${name}</span><img src="${tileArt(art)}" alt=""/></button>`).join("")}</div>
-  <button class="hub-quest hidden" id="hub-quest"></button>
+  <button class="hub-quest hidden" id="hub-quest"></button><button class="hub-quest hub-goal hidden" id="hub-goal"></button>
   <div class="quest-note" id="quest-note" role="status"></div>
   <div class="hub-read hidden" id="hub-read" aria-live="polite"></div>
   <div class="hub-prompt frame hidden" id="hub-prompt"></div>
@@ -212,7 +214,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" = "";
+let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" | "opening" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -762,6 +764,7 @@ function enterHub(arrive = false) {
   renderLockerBadge();
   // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
   if (arrive) bellHint(1100, true); else if (!bellTold) bellHint(2600); bellTold = true;
+  if (!profile.runs && !profile.first?.molt) { (profile.first ??= {}).molt = true; saveProfile(profile); tellNote(firstWord); }
 }
 const bellHint = (ms: number, arrive = false) => setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, ms);
 // Expedition prep: the class and loadout screen, opened from the portal.
@@ -1525,7 +1528,14 @@ function wake() {
   title!.strike(() => { titled = false; title = null; closeOverlay(); welcome(); });
 }
 /** What waits behind the title: a face for whoever is new, or the night that is still open. */
-function welcome() { if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
+function welcome() { if (firstTime()) { (profile.first ??= {}).opening = true; saveProfile(profile); playOpening(() => openCharacter(true)); } else if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
+/** The opening plays by itself once, for a save in which nothing has happened yet. Tests walk past it like past the title; `?opening` shows it to them. */
+const firstTime = () => !profile.first?.opening && !activeCharacter(profile) && !profile.runs && (!(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("opening"));
+let opening: Opening | null = null;
+function playOpening(then: () => void) {
+  overlay(openingPage(skipHint(placeHost.device())), "opening");
+  opening = runOpening({ sound: (c) => sound.play(c), hush: () => { sound.stopMusic(); sound.ambience(null, ""); }, pad: () => input.pad.pressed.size > 0, device: () => placeHost.device() }, () => { opening = null; closeOverlay(); then(); });
+}
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
 // the level in the corner crystal, rules on the text plate. It deals in face down and flips; legendaries burn.
 type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; title: string; tag: string; gem: string; body: string; delay: number };
@@ -1859,6 +1869,7 @@ const bookHost: JournalHost = { profile: () => profile, save: () => saveProfile(
 const talkView = new TalkView(bookHost);
 function openBook() { if (scene === "hub" && !overlayMode) { sound.play("page"); openJournal(bookHost); } }
 $("hub-journal").onclick = openBook;
+$("hub-goal").onclick = () => { if (scene === "hub" && !overlayMode) { sound.play("page"); bellStation(host); } };
 /** Who Else Is Awake: everybody one has kept company, and the shadows of the others with a word about their habits. */
 function openAwake(at?: CritterId, back?: RegionId) {
   const w = worldOf(profile), id = at ?? CRITTERS.find((q) => !met(w, q.id))?.id ?? "cat", q = CRITTER[id], has = met(w, id), n = CRITTERS.filter((x) => met(w, x.id)).length;
@@ -2009,11 +2020,11 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="codex-side"><div class="codex-card" aria-hidden="true"></div><div class="ars-tip" id="codex-tip"><b>${pickWord()} a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn" id="to-opening">The Opening ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
   $("to-bestiary").onclick = () => openBestiary();
-  $("to-notes").onclick = () => openNotes();
+  $("to-notes").onclick = () => openNotes(); $("to-opening").onclick = () => playOpening(() => openCodex());
   $("to-sights").onclick = () => openSights();
   $("to-rivals").onclick = () => openRivals();
   $("to-bell").onclick = () => bellStation(host, "how");
@@ -2156,7 +2167,7 @@ function openSettings(back?: () => void) {
       + row("Interface size", "Menus, bars and words.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
       + row("Display", "The whole screen, or a window.", opts(`<button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button>`)))}
     ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div>`
-      + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
+      + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`)) + row("The opening", "How the thirteen strokes were lost. Under a minute.", opts(`<button class="btn" data-set="opening">Watch it again</button>`))
       + row("Pad rumble", "A push in the hand with every heavy hit.", opts(opt("rumble-on", "On", settings.rumble), opt("rumble-off", "Off", !settings.rumble)))
       + `<p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>`)}
     ${group("tape", "Your save", row("Save data", "A file to keep, or to carry to another computer.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? `${pickWord()} again: replace my progress` : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`))}
@@ -2178,6 +2189,7 @@ function openSettings(back?: () => void) {
     else if (k.startsWith("ui-")) { settings.ui = +k.slice(3); applyUi(); }
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
+    else if (k === "opening") { const back = settingsBack; playOpening(() => openSettings(back)); return; }
     else if (k === "export") { exportSave(); return; }
     else if (k === "far-on" || k === "far-off") settings.farSound = k === "far-on";
     else if (k === "import") { if (!importArmed) { importArmed = true; again(); return; } importArmed = false; $<HTMLInputElement>("set-file").click(); return; }
@@ -2489,7 +2501,7 @@ function picture(now: number) {
   if (groundwork()) { if (run && (!run.tower || roomAhead(run.tower, 8))) bossAhead(run, 8); warm.step(); return; }
   warm.step(!overlayMode);
   padStep(dt);
-  if (title && overlayMode === "title" && title.warm() > 40) return; // the town has been drawn once, now it waits behind the picture
+  if (overlayMode === "opening" || (title && overlayMode === "title" && title.warm() > 40)) return; // the town has been drawn once, now it waits behind the picture
   if (run && view) {
     // A choice without cards on the table would stand still for good: deal them again.
     if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
@@ -2596,6 +2608,6 @@ async function boot() {
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, playOpening, get opening() { return opening; }, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
 }
 boot().catch((e) => { document.getElementById("curtain")?.remove(); reportError(e); trip(); requestAnimationFrame(frame); });

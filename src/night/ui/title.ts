@@ -69,7 +69,7 @@ export function twinkle(c: Ctx, v: Sky, t: number) { for (const [x, y, s] of v.s
 export function lights(c: Ctx, v: Sky, t: number, q = -1) { for (const w of v.windows) { const o = (t / 46 + w.off) % 1, on = q >= 0 ? w.off * 0.42 > q : o < 0.8; if (on) { c.fillStyle = w.c; c.fillRect(w.x, w.y, w.w, w.h); c.fillStyle = "#fff0c0"; c.fillRect(w.x, w.y, w.w, 1); } } }
 export function starry(v: Sky, low: number) { const r = dice(13); for (let i = 0; i < (v.w * v.h) / 620; i++) { const x = Math.floor(r() * v.w), y = Math.floor(Math.pow(r(), 1.4) * low); if (Math.hypot(x - v.mx, y - v.my) > v.mr + 7) v.stars.push([x, y, r()]); } }
 /** The roof everybody stands on: tiles, a kerb the moon catches, a chimney or two. */
-function roof(v: View) {
+export function roof(v: Pick<View, "w" | "h" | "by" | "bx" | "edge" | "front">) {
   const c = pen(v.front), r = dice(77), px = (x: number, y: number, w: number, h: number, q: string) => { c.fillStyle = q; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const top = v.by + 1;
   px(0, top, v.w, v.h - top, "#241a44");
@@ -89,7 +89,7 @@ export function cloud(v: { w: number }, seed: number, h: number, a: string, b: s
 }
 /** A figure as the moon sees it: the colours sink into the night, the upper edge catches the light. */
 const dusk = new Map<string, HTMLCanvasElement>();
-function moonlit(id: SpeciesId, f: number, flip: boolean) {
+export function moonlit(id: SpeciesId, f: number, flip: boolean) {
   const key = `${id}${f}${flip}`, hit = dusk.get(key); if (hit) return hit;
   const src = speciesAtlas(id).frames.idle[f], g = surface(src.width, src.height), c = pen(g); if (flip) { c.translate(src.width, 0); c.scale(-1, 1); } c.drawImage(src, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
   const d = c.getImageData(0, 0, g.width, g.height), p = d.data, solid = Uint8Array.from({ length: g.width * g.height }, (_, i) => (p[i * 4 + 3] > 40 ? 1 : 0));
