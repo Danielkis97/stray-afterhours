@@ -31,6 +31,13 @@ export const sunMark = (all: boolean): Art => art(`sunmark${all}`, 36, 34, (p) =
   p.disc(18, 20, 11, "#e8702a"); p.disc(18, 20, 10, "#ffb03a"); p.disc(17, 18, 7, "#ffe07a"); p.disc(16, 17, 4, "#fff6cc");
   for (const [x, w, h] of [[1, 8, 7], [9, 6, 11], [15, 8, 6], [23, 5, 12], [28, 7, 8]] as const) { p.rect(x, 33 - h, w, h, "#2a2240"); p.hline(x, 33 - h, w, "#ff9a5a"); for (let y = 35 - h; y < 32; y += 3) p.set(x + 2 + (y % 2), y, "#ffd25c"); }
 }, 18, 33);
+/** The same morning after a night at three times the heat: a red sun behind black smoke, and the roofs burn along their edges. */
+export const redSun = (): Art => art("redsun", 36, 34, (p) => {
+  for (let i = 0; i < 7; i++) { const a = Math.PI + (i + 0.5) * (Math.PI / 7), h = i % 2 ? 17 : 15; p.line(18 + Math.cos(a) * 12, 20 + Math.sin(a) * 12, 18 + Math.cos(a) * h, 20 + Math.sin(a) * h, i % 2 ? "#ff5a3a" : "#c8243a"); }
+  p.disc(18, 20, 11, "#7a1230"); p.disc(18, 20, 10, "#d8283a"); p.disc(17, 18, 7, "#ff5a3a"); p.disc(16, 17, 4, "#ffb06a"); p.rect(5, 17, 13, 2, "#3a1430"); p.rect(16, 21, 15, 2, "#3a1430"); p.rect(20, 13, 9, 1, "#3a1430");
+  for (const [x, w, h] of [[1, 8, 7], [9, 6, 11], [15, 8, 6], [23, 5, 12], [28, 7, 8]] as const) { p.rect(x, 33 - h, w, h, "#1c1024"); p.hline(x, 33 - h, w, "#ff5a3a"); }
+  for (const [x, y] of [[4, 27], [11, 24], [25, 23], [31, 27]] as const) { p.rect(x, y, 3, 4, "#ff7a3a"); p.rect(x + 1, y - 2, 1, 3, "#ff7a3a"); p.rect(x + 1, y + 1, 1, 3, "#ffe07a"); }
+}, 18, 33);
 export const sunkBell = (): Art => art("sunkbell", 36, 34, (p) => {
   p.rect(15, 1, 6, 4, "#1c5a54"); p.rect(16, 2, 4, 2, "#0c2430"); p.poly([[12, 5], [24, 5], [28, 11], [29, 22], [7, 22], [8, 11]], "#2a7a6a"); p.poly([[12, 5], [16, 5], [13, 11], [12, 22], [7, 22], [8, 11]], "#5ac8a4"); p.poly([[23, 5], [24, 5], [28, 11], [29, 22], [25, 22], [24, 11]], "#174a48"); p.hline(9, 9, 19, "#c87a3a"); p.hline(9, 10, 12, "#ffb060"); p.set(22, 14, "#a85a2a"); p.set(23, 15, "#c87a3a"); p.set(20, 17, "#c87a3a");
   p.rect(1, 22, 34, 11, "#0e3a48"); p.hline(1, 22, 34, "#8ae8d4"); p.hline(9, 25, 18, "#2a7a7a"); p.hline(4, 28, 12, "#1c5a64"); p.hline(18, 30, 13, "#1c5a64"); p.set(6, 25, "#ffe07a"); p.set(29, 27, "#ffe07a"); p.set(24, 24, "#fff6cc");

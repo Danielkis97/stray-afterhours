@@ -15,7 +15,7 @@ import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
 import { mountTitle, type Title } from "./ui/title";
-import { firstWord } from "./ui/goal";
+import { firstWord, wantsAWord } from "./ui/goal";
 import { arcanaTip, cityList, cityTips, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
@@ -1914,7 +1914,7 @@ const bookHost: JournalHost = { profile: () => profile, save: () => saveProfile(
 const talkView = new TalkView(bookHost);
 function openBook() { if (scene === "hub" && !overlayMode) { sound.play("page"); openJournal(bookHost); } }
 $("hub-journal").onclick = openBook;
-$("hub-goal").onclick = () => { if (scene === "hub" && !overlayMode) { sound.play("page"); bellStation(host); } };
+$("hub-goal").onclick = () => { if (scene === "hub" && !overlayMode) { sound.play("page"); if (wantsAWord(profile)) openJournal(bookHost); else bellStation(host); } };
 /** Who Else Is Awake: everybody one has kept company, and the shadows of the others with a word about their habits. */
 function openAwake(at?: CritterId, back?: RegionId) {
   const w = worldOf(profile), id = at ?? CRITTERS.find((q) => !met(w, q.id))?.id ?? "cat", q = CRITTER[id], has = met(w, id), n = CRITTERS.filter((x) => met(w, x.id)).length;

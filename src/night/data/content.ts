@@ -417,7 +417,7 @@ const BASE_SKILLS: Record<Exclude<SkillId, StraySkillId>, SkillDef> = {
 };
 export const SKILLS = { ...BASE_SKILLS, ...STRAY_DEFS } as Record<SkillId, SkillDef>;
 // Packs are written in parallel; a repeated id would silently replace a skill and a repeated name confuses players.
-if (import.meta.env.DEV) {
+if (import.meta.env?.DEV) { // no env when a test reads this file without a browser
   const seen = new Set<string>();
   for (const id of Object.keys(STRAY_DEFS)) if (id in BASE_SKILLS) throw Error(`skill id ${id} is used twice`);
   for (const d of Object.values(SKILLS)) { if (seen.has(d.name) && !d.fusion) throw Error(`skill name ${d.name} is used twice`); seen.add(d.name); }

@@ -168,7 +168,7 @@ test("using a station puts the board away", async ({ page }) => {
 test("the rack shows sixteen decks, says how to earn them, and remembers the choice", async ({ page }) => {
   const errors = await town(page);
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => { try { return "bestWave" in JSON.parse(localStorage.getItem(k)!); } catch { return false; } })!; const p = JSON.parse(localStorage.getItem(key)!); p.bestWave = 12; localStorage.setItem(key, JSON.stringify(p));
+    const key = "stray-night-profile-v3"; const p = JSON.parse(localStorage.getItem(key)!); p.bestWave = 12; localStorage.setItem(key, JSON.stringify(p));
     (window as unknown as { __night: { openBoards(): void } }).__night.openBoards();
   });
   await expect(page.locator(".boards article")).toHaveCount(16);

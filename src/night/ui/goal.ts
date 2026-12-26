@@ -1,6 +1,7 @@
 // The main goal in the town: how many of the thirteen strokes are home, whose is next and where. It stands under the name of
 // the town as long as no story is pinned there. And the one sentence that tells a new face how this works.
 import { goldStrokes, homeStrokes, loose, missing, nextStroke } from "../data/bell";
+import { dueChapter } from "../game/taletown";
 import type { Profile } from "../game/loot";
 import type { Note } from "../game/quests";
 import { bellSprite } from "../gfx/bellart";
@@ -14,11 +15,13 @@ export function goalOf(p: Profile): { count: string; next: string } {
   const gold = (["city", "depths", "tower"] as const).flatMap((s) => missing(p, s)).find((m) => m.icon.startsWith("stroke:"));
   return { count: `The bell is whole · ${goldStrokes(p).length} of 13 gold`, next: gold ? gold.text : "Every stroke is gold. The hour is yours." };
 }
+/** Somebody has the next chapter of the story to tell, and every stroke one has already hangs: then that comes first. */
+export const wantsAWord = (p: Profile) => (loose(p).length ? null : dueChapter(p));
 let shown = "";
 /** Fills the line, or makes room for a pinned story. */
 export function goalLine(p: Profile, pinned: boolean) {
   const el = document.getElementById("hub-goal"); if (!el) return; el.classList.toggle("hidden", pinned); if (pinned) return;
-  const g = goalOf(p), hung = homeStrokes(p).filter((n) => !loose(p).includes(n)), gold = goldStrokes(p), key = `${g.count}|${g.next}|${hung}|${gold}`; if (key === shown) return;
+  const due = wantsAWord(p), g = due ? { count: goalOf(p).count, next: due.call } : goalOf(p), hung = homeStrokes(p).filter((n) => !loose(p).includes(n)), gold = goldStrokes(p), key = `${g.count}|${g.next}|${hung}|${gold}`; if (key === shown) return;
   const moved = !!shown; shown = key; el.innerHTML = `<img class="px" src="${bellSprite(11, { hung, gold }).img.toDataURL()}" alt=""/><span><small>${esc(g.count)}</small>${esc(g.next)}</span>`;
   if (moved) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); }
 }

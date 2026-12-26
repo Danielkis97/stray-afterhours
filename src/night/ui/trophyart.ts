@@ -7,7 +7,7 @@ import { foeSprite } from "../gfx/enemies";
 import { atlasFrame } from "../gfx/streetatlas";
 import { propSprite } from "../gfx/props";
 import { keepUrl, medalUrl } from "../gfx/bellart";
-import { carvedPlinth, sunMark, sunkBell, tollLamp } from "../gfx/taleart";
+import { carvedPlinth, sunMark, redSun, sunkBell, tollLamp } from "../gfx/taleart";
 import { fishPortrait, floatSprite } from "../gfx/fishart";
 import { findIcon } from "../gfx/findart";
 import { icon, pixelSign, slotIcon } from "../gfx/icons";
@@ -77,7 +77,7 @@ const PIC: Record<string, () => string> = {
   "world-stamps": () => stampSprite("plaza").toDataURL(), "world-toys": () => prop("w_toy", 2), "world-lanterns": () => prop("w_stonelantern"), "world-graves": () => prop("w_tomb"), "world-boat": () => prop("w_rowboat"), "world-letters": () => prop("w_mailbox"),
   "world-stories": () => pixelSign("crow"), "world-sky": () => prop("w_telescope"), "world-choir": () => prop("w_windchime"), "world-line": () => deckPicture("alley"),
   "fish-1": () => floatSprite("cork").toDataURL(), "fish-13": () => fish(4), "fish-25": () => fish(9), "fish-still": () => fish(13), "fish-great": () => fish(18), "fish-long": () => fish(21), "fish-100": () => prop("w_bucket"),
-  "dawn-1": () => trim(sunMark(false).img), "dawn-12": () => trim(sunMark(true).img), "bottom-1": () => trim(sunkBell().img), "tale-1": () => trim(tollLamp(true).img), "tale-6": () => trim(carvedPlinth().img),
+  "dawn-1": () => trim(sunMark(false).img), "dawn-12": () => trim(sunMark(true).img), "dawn-hot": () => trim(redSun().img), "bottom-1": () => trim(sunkBell().img), "tale-1": () => trim(tollLamp(true).img), "tale-6": () => trim(carvedPlinth().img),
   "bell-1": () => medalUrl(1, "home"), "bell-7": () => medalUrl(7, "home"), "bell-13": () => medalUrl(13, "home"), "bell-gold": () => medalUrl(13, "gold"), "bell-keeps": () => keepUrl("hook"), "bell-hour": () => keepUrl("tide"),
   "kept-1": () => findIcon(FINDS[0].id).toDataURL(), "kept-18": () => findIcon(FINDS[7].id).toDataURL(), "kept-all": () => findIcon(FINDS[20].id).toDataURL(), "pairs-1": () => findIcon(FINDS[12].id).toDataURL(), "pairs-all": () => findIcon(FINDS[30].id).toDataURL(),
   "story-1": () => prop("w_campfire"), "story-5": () => prop("w_guitar"), "story-all": () => prop("w_catangel"), "small-5": () => prop("w_basket"), "small-all": () => prop("w_backpack"), "road-1": () => prop("w_boombox"), "road-25": () => prop("w_sled"), "road-kinds": () => prop("w_tent"),

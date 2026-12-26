@@ -60,6 +60,18 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - **Acht besondere Nächte und "Tonight"** (`data/oddnights.ts`, `game/law.ts`, `ui/orders.ts`, `game/oddtown.ts`): jede hat eine Hausregel und ein Ziel; wer es einmal
   schafft, dessen Schild leuchtet für immer an der Tafel auf dem Platz. "Tonight" nimmt jeden Tag eine der acht Regeln, für alle gleich. Im Protokoll ist die Regel
   das Ereignis 27 auf Tick 0. Eine neue Regel: Eintrag in `LAWS`, Haken in `Law`, Schild in `gfx/oddart.ts`; die Reihenfolge von `LAW_IDS` nie ändern (Bits).
+- **Kanten und Linien** seit dem 26.12. (Wunsch des Besitzers: "wir sind nicht polished", verglichen mit neun erfolgreichen Roguelikes). Regeln für jedes neue Bild:
+  eine Figur hat **eine** geschlossene dunkle Kante, keine zweite helle; keine Punktmuster in Effekten, sondern harte Stufen; ein Pixelraster für alles (kein Zeichen doppelt
+  so groß); sich überdeckende Warnflächen teilen sich **eine** Kante (`gfx/warnings.ts`); gegnerische Schüsse haben eine rote Kante und liegen über dem Licht (`threat` in
+  `game/render.ts`); Licht wird mit "screen" gelegt, nie mit "lighter", damit nichts zu Weiß zusammenläuft; der Boden bleibt eine Stufe ruhiger als alles, was sich bewegt
+  (`calm()` in `gfx/gpu.ts`, `quiet`: 1 in der Nacht, 0,6 in der Stadt). Linien und Ringe nur aus `gfx/pixline.ts`. Formen, die gleich bleiben, einmal malen und aufheben.
+- **Der Anfang** (`ui/opening.ts`, `gfx/openart.ts`, `ui/goal.ts`, `ui/firsts.ts`): Eröffnung von 39 Sekunden für ein neues Spiel (ansehen mit `?title&opening`), Hauptziel unter dem
+  Stadtnamen (wartet jemand mit einem Kapitel, steht das dort), Tipps zum richtigen Zeitpunkt, Radios mit eigener Stimme und Pfeil.
+- **Klang** (`core/cues.ts`, `core/body.ts`, `core/room.ts`, `core/bake.ts`): eigene Klänge für zwölf Ultimates, jeden Keeper und die großen Momente, neun Stimmfamilien für Gegner, Hall
+  je Ort, leise Schritte. Der Wagen fährt vor, macht die Tür auf und fährt ab (`game/getaway.ts`); die Regeln der Nacht ändert das nicht.
+- **Technik**: Bewegung zwischen zwei Schritten auf schnellen Bildschirmen, Bildgrenze, Qualität nach der Rechenzeit eines Bildes; drei Spielstände auf dem Titel (`ui/slots.ts`), eine
+  Datei mit allem (Spielstand, offene Nacht, Einstellungen, Tasten); drei Arten von Controllern mit eigenen Zeichen, Tasten frei belegbar, Name mit dem Stick; die Oberfläche
+  wächst mit dem Fenster (`roomUi` in `core/settings.ts`), nichts am Schreibtisch unter 12 Pixel. Größen in `vw` in einem vergrößerten Bereich immer durch `var(--ui, 1)` teilen.
 
 ## Offen, in dieser Reihenfolge
 
@@ -71,7 +83,8 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
    `work/tools/street-guard.ps1 <datei mit namen>`, `py art/street/pack.py` und in der Stadt ansehen.
 3. Namen: sieben Kämpfer heißen seit dem 24.12. anders (Hotshot, Backdraft, Brother Bass, Rattlejack, Underdog, Nightshade, Bareknuckle). Bewohner und Ladenbesitzer haben schon eigene Namen.
 4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
-5. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
+5. Was für Steam noch fehlt, mit Stand: `docs/audit/steam.md`.
+6. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
 
 ## Der Stadt-Server (`server/undercity.mjs`)
 
