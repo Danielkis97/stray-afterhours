@@ -915,7 +915,7 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .foe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .foe { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; background: #12131c; border: 1px solid #ffffff14; border-radius: 6px; text-align: center; }
 .foe.boss { border-color: #e8b83a55; }
-.foe-pic { height: 72px; display: flex; align-items: end; justify-content: center; }
+.foe-pic { height: 72px; align-self: stretch; display: flex; align-items: end; justify-content: center; }
 .foe-pic img { image-rendering: pixelated; max-height: 72px; max-width: 120px; transform: scale(2); transform-origin: bottom center; }
 .foe.boss .foe-pic, .foe.big .foe-pic { height: 108px; }
 .foe.boss .foe-pic img, .foe.big .foe-pic img { transform: none; max-height: 104px; max-width: 124px; }
@@ -1405,3 +1405,5 @@ body:has(#overlay:not(.hidden)) #coach { visibility: hidden; }
 /* Too narrow for three columns (main.ts sets the class: a large interface makes a window narrower too): the figure stands beside the words, the choice below both. */
 #lobby.mid .lobby-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #lobby.mid .panel { grid-column: 1 / -1; } #lobby.mid .hero h1 { font-size: 76px; } #lobby.mid .hero h1 br { display: none; } #lobby.mid .stage { position: static; min-height: 0; height: calc(100vh / var(--ui, 1) - 216px); }
 @media (max-width: 900px) { #lobby::before { background: linear-gradient(180deg, #07061ad0 0, #07061a88 60%, #07061a66 100%); } .top nav { gap: 7px; } .top nav .hub-tile { width: 56px; height: 54px; font-size: 12px; } .top nav .hub-tile img { width: 34px; height: 34px; } }
+/* ---- the first hour (ui/opening, ui/firsttips) ---- */
+.title-ver { position: absolute; right: 12px; bottom: 8px; font: normal 11px/1 var(--mono); letter-spacing: .06em; color: #c9bce8; opacity: .62; text-shadow: 0 1px 0 #0a0822; pointer-events: none; }

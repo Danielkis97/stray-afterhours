@@ -140,7 +140,7 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
       </section>
     </div>
     <div class="modal-actions"><button class="btn primary cr-go" id="cr-save">${opts.first ? "Step into Lowbell →" : "Save look"}</button>${opts.first ? "" : `<button class="btn" id="cr-cancel">Cancel</button>`}</div>
-    <p class="fine">Your look is yours: any kind, colours and outfit. Up in the city your class adds its own silhouette, weapon and effects on top. Saved on this device only.</p>
+    <p class="fine">This is you, down here in Lowbell: any kind, colours and outfit. Up in the city one of the twelve Wakers goes out for you.</p>
   </div>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
   // Little pictures of what one can pick, always on the Stray as it looks right now. They are painted a few per frame.

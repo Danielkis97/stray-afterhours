@@ -1,4 +1,5 @@
 import type { SpeciesId } from "../gfx/species";
+import { ALL_AWAKE } from "../game/loot";
 
 // Named Undercity characters who run the town's services, and the barks townsfolk say in passing.
 export type NpcId = "merchant" | "fixer" | "barber" | "gatekeeper" | "curator" | "banker" | "tinker";
@@ -16,8 +17,8 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
     "Somebody wants a boss dead. Somebody always wants a boss dead.",
   ] },
   barber: { id: "barber", name: "Lady Clipz", title: "Barber", species: "human", station: "mirror", lines: [
-    "Sit. New look, same Waker. Nobody up top will recognise you.",
-    "The mirror only changes how you look out here. Up there you fight as yourself.",
+    "Sit. New look, same you. Nobody down here will be fooled.",
+    "The mirror changes who you are down here. Up there a Waker goes out for you.",
   ] },
   gatekeeper: { id: "gatekeeper", name: "Old Rivets", title: "Gatekeeper", species: "bull", station: "depths", lines: [
     "These gates were sealed before I was born. Something behind them is waking up.",
@@ -29,7 +30,7 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [
     "Twelve Wakers, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
-    "The dark statues? Still asleep. Earn them, and they open their eyes.",
+    ALL_AWAKE ? "The empty plinth at the end? Nobody ever told me what to carve on it. I dust it anyway." : "The dark statues? Still asleep. Earn them, and they open their eyes.",
     "Every legend in this hall started with one bad night.",
   ] },
   tinker: { id: "tinker", name: "Kiln", title: "Tinker", species: "dragon", station: "workshop", lines: [

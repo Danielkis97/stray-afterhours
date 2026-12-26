@@ -59,7 +59,7 @@ import { pickupSprite, vanSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, ALL_AWAKE, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
@@ -115,6 +115,8 @@ const keyOf = (id: string) => keyLabel(keyFor(KEY_ACTIONS.find((a) => a.id === i
 const KEY_E = { toString: () => (TOUCH ? "TAP" : keyOf("use")) };
 /** The walking keys as one word when they are letters (WASD), else side by side. */
 function moveKeys() { const k = ["up", "left", "down", "right"].map(keyOf); return k.includes("unbound") ? "↑ ← ↓ →" : k.join(k.every((x) => x.length === 1 && x > "@" && x < "[") ? "" : " "); }
+/** What a hand does to a thing on a page: click, tap or press, by what it held last. */
+const pickWord = () => ({ key: "Click", touch: "Tap", pad: "Press" })[placeHost.device()];
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -183,7 +185,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="joystick" id="stick"><span id="knob"></span></div>
 </section>
 <section id="hubhud" class="hidden" aria-label="Lowbell">
-  <div class="hub-id frame"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span><b id="hub-name"></b><small id="hub-net">LOWBELL · LOCAL</small></span></div>
+  <div class="hub-id frame"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><span><b id="hub-name"></b><small id="hub-net">THE THIRTEENTH HOUR</small></span></div>
   <div class="hub-actions">${([["portal", "gate", "Up top"], ["locker", "locker", "Locker"], ["mirror", "mirror", "Mirror"], ["codex", "codex", "Codex"], ["journal", "journal", "Journal"], ["passport", "passport", "Passport"], ["orders", "orders", "Orders"], ["trophies", "trophies", "Trophies"], ["settings", "settings", "Settings"]] as const).map(([id, art, name]) => `<button class="btn hub-tile${id === "portal" ? " primary" : ""}" id="hub-${id}"><span>${name}</span><img src="${tileArt(art)}" alt=""/></button>`).join("")}</div>
   <button class="hub-quest hidden" id="hub-quest"></button>
   <div class="quest-note" id="quest-note" role="status"></div>
@@ -304,7 +306,7 @@ function arsenal(cls: ClassId) {
     ${row("Street skills", street.length + 1, street.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
     <div class="ars-deck">Every run deals a hand of ${DECK_OWN} own and ${DECK_STREET} street skills, always with your fusion pair.</div>
     ${row("Passives", mine.length + KITS[cls].passives.length, mine.map((id) => chip("passive", id, " own")).join("") + KITS[cls].passives.map((id) => chip("passive", id)).join(""))}
-    <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>Tap an icon to read it.</span></div>
+    <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>${pickWord()} an icon to read it.</span></div>
   </div>`;
 }
 // The prep panel and the codex each have their own tip box (both can be in the page at once).
@@ -329,7 +331,7 @@ function renderGear() {
 function renderDaily() {
   renderPlace();
   const left = runsLeft(profile);
-  $("daily").innerHTML = `${left >= 99 ? "PLAYTEST BUILD · unlimited runs" : `${left} / 3 runs left today · resets 00:00 UTC`}${profile.best ? ` · BEST ${profile.best.toLocaleString("en")} · WAVE ${profile.bestWave}` : ""} · ${profile.caps} caps`;
+  $("daily").innerHTML = [left >= 99 ? "" : `${left} / 3 runs left today · resets 00:00 UTC`, profile.best ? `BEST ${profile.best.toLocaleString("en")} · WAVE ${profile.bestWave}` : "", `${profile.caps} caps`].filter(Boolean).join(" · ");
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId);
   b.disabled = left <= 0 || locked;
@@ -535,7 +537,7 @@ function offerResume() {
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
   const drop = () => { clearSuspend(); closeOverlay(); };
-  if (fresh) askTwice($("drop-run"), "Click again: lose its loot", drop); else $("drop-run").onclick = drop;
+  if (fresh) askTwice($("drop-run"), `${pickWord()} again: lose its loot`, drop); else $("drop-run").onclick = drop;
 }
 let restoring = 0; // counts up with every restore; the one before it, or one that was called off, stops at its next slice
 function resumeRun(st: Suspend) {
@@ -574,7 +576,7 @@ function restoreFailed(st: Suspend) {
   overlay(`<div style="max-width:560px"><div class="eyebrow">A TORN PAGE</div><h2>This night will not open.</h2><p class="lede">Something in its record does not add up. It stays saved: try once more, leave it for later, or ${st.bag ? "let the night go and take the bag home" : "let it go"}. Your locker, caps and records are fine.</p>
     <div class="modal-actions"><button class="btn primary" id="resume-run">Try again</button><button class="btn" id="resume-stop">Back to town</button><button class="btn" id="drop-run">${st.bag ? "Take the bag home" : "Abandon it"}</button>${COPY_REPORT}</div></div>`, "restore");
   $("resume-run").onclick = () => resumeRun(st); $("resume-stop").onclick = stopRestore; bindReport();
-  askTwice($("drop-run"), st.bag ? "Click again: end this night" : "Click again: lose its loot", () => { const b = payBag(st); stopRestore(); if (b) toast(`BAG BROUGHT HOME · ${b.found.length} ITEMS · ${b.caps} CAPS`, true); });
+  askTwice($("drop-run"), `${pickWord()} again: ${st.bag ? "end this night" : "lose its loot"}`, () => { const b = payBag(st); stopRestore(); if (b) toast(`BAG BROUGHT HOME · ${b.found.length} ITEMS · ${b.caps} CAPS`, true); });
 }
 
 // ---------------------------------------------------------------- when something goes wrong
@@ -709,7 +711,7 @@ function bookRun(run: Run): Booked {
   const head = run.cross?.has("token") ? 5 : run.cross?.has("crowkey") ? 4 : 0;
   safely(() => { freshCred = run.wave > head || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
   safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
-  safely(() => { freshUnlocks = checkUnlocks(profile); });
+  safely(() => { freshUnlocks = checkUnlocks(profile); if (ALL_AWAKE) freshUnlocks = []; }); // nobody was asleep
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
   safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, extracted: secured,
@@ -1514,7 +1516,7 @@ function openTitle() {
   titled = true; const ch = activeCharacter(profile), home = homeStrokes(profile);
   overlay(`<div class="title-page"><canvas id="title-art" aria-hidden="true"></canvas><div class="title-menu"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><p>The clock strikes thirteen. The city sleeps. <b>You do not.</b></p>
     <button class="btn primary" id="wake">Wake up ▶</button><button class="btn" id="title-how">How the night works</button><button class="btn" id="title-set">Settings</button>
-    <small>${ch ? `${esc(ch.name)} · ${home.length} of 13 strokes home` : "A new night"}</small></div></div>`, "title");
+    <small>${ch ? `${esc(ch.name)} · ${home.length} of 13 strokes home` : "A new night"}</small></div><i class="title-ver">${CONTENT_VERSION.replace("ns-", "v")}</i></div>`, "title");
   title = mountTitle($<HTMLCanvasElement>("title-art"), () => ({ hung: homeStrokes(profile), gold: goldStrokes(profile) }));
   $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $("wake").focus({ preventScroll: true });
 }
@@ -1709,7 +1711,7 @@ function openPause() {
   $("save-quit").onclick = saveAndQuit;
   $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
   $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
-  askTwice($("quit"), "Click again: lose its loot", () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); });
+  askTwice($("quit"), `${pickWord()} again: lose its loot`, () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); });
 }
 function resume() {
   if (!run || run.phase !== "paused") return;
@@ -1931,7 +1933,7 @@ function openEnd() {
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   endFigure(r, secured ? "won" : died ? "fell" : "left");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
@@ -2006,7 +2008,7 @@ function openCodex(focus: ClassId = classId) {
   }).join("");
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
-    <div class="codex-side"><div class="codex-card" aria-hidden="true"></div><div class="ars-tip" id="codex-tip"><b>Tap a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div></div>
+    <div class="codex-side"><div class="codex-card" aria-hidden="true"></div><div class="ars-tip" id="codex-tip"><b>${pickWord()} a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div></div>
     <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
@@ -2157,7 +2159,7 @@ function openSettings(back?: () => void) {
       + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
       + row("Pad rumble", "A push in the hand with every heavy hit.", opts(opt("rumble-on", "On", settings.rumble), opt("rumble-off", "Off", !settings.rumble)))
       + `<p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>`)}
-    ${group("tape", "Your save", row("Save data", "A file to keep, or to carry to another computer.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`))}
+    ${group("tape", "Your save", row("Save data", "A file to keep, or to carry to another computer.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? `${pickWord()} again: replace my progress` : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`))}
     </div></div>`, "settings");
   mountStage($("set-stage"));
   const again = () => { saveSettings(); openSettings(settingsBack); const b = document.querySelector<HTMLElement>(`[data-set="${last}"]`) ?? $("set-done"); b.focus(); };
@@ -2371,7 +2373,7 @@ function joinTown() {
 let netShown = "";
 function renderNet() {
   if (!net) return;
-  const text = net.state === "online" ? `ONLINE · TOWN ${net.inst} · ${net.count} HERE` : net.state === "connecting" ? "CONNECTING..." : net.state === "offline" ? "OFFLINE · SOLO TOWN" : "LOWBELL · LOCAL";
+  const text = net.state === "online" ? `ONLINE · TOWN ${net.inst} · ${net.count} HERE` : net.state === "connecting" ? "CONNECTING..." : net.state === "offline" ? "NO CONNECTION · ALONE IN TOWN" : "THE THIRTEENTH HOUR";
   const key = text + net.emotes.join();
   if (key === netShown) return;
   netShown = key;

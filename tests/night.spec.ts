@@ -902,8 +902,8 @@ test("a long end screen keeps its buttons in reach and puts what is new before t
   expect(box.y + box.height).toBeLessThanOrEqual(720);
   expect(await page.locator(".end-screen").evaluate((e) => e.scrollHeight)).toBeGreaterThan(720);
   await expect(page.locator(".caught p")).toContainText("fire burns through");
-  const order = await page.locator(".end-screen").evaluate((e) => { const at = (q: string) => e.querySelector(q)?.getBoundingClientRect().top ?? -1; return [at(".unlocked-banner"), at(".dmeter")]; });
-  expect(order[0]).toBeGreaterThan(0); expect(order[0]).toBeLessThan(order[1]);
+  const order = await page.locator(".end-screen").evaluate((e) => { const at = (q: string) => e.querySelector(q)?.getBoundingClientRect().top ?? -1; return [at(".unlocked-banner, .cred.end"), at(".dmeter"), e.querySelectorAll(".unlocked-banner:not(.skill)").length]; }); // all twelve are open for now: nobody is announced as unlocked
+  expect(order[0]).toBeGreaterThan(0); expect(order[0]).toBeLessThan(order[1]); expect(order[2]).toBe(0);
   await page.click("#home"); await expect(page.locator(".end-screen")).toHaveCount(0);
 });
 
