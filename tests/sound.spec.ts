@@ -10,10 +10,10 @@ async function bare(page: Page) {
   page.on("console", (m) => { if (m.type() === "error") console.log(`[page] ${m.text().slice(0, 300)}`); });
   await page.route("**/sound-bare", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>sound</title>" })); await page.goto("/sound-bare");
 }
-const hear = (page: Page, cues: string[], seeds = [1]) => page.evaluate(async ([cues, seeds]) => {
+const hear = (page: Page, cues: string[], seeds = [1], thin = false) => page.evaluate(async ([cues, seeds, thin]) => {
   const { render, gauge } = await import(/* @vite-ignore */ "/tests/hear.ts" as string) as typeof Ears, out: Record<string, H[]> = {};
-  for (const c of cues) { out[c] = []; for (const s of seeds) out[c].push(gauge(await render(c, 6, s))); } return out;
-}, [cues, seeds] as const);
+  for (const c of cues) { out[c] = []; for (const s of seeds) out[c].push(gauge(await render(c, 6, s, thin))); } return out;
+}, [cues, seeds, thin] as const);
 const named = (page: Page, of: string) => page.evaluate(async (of) => (await import(/* @vite-ignore */ "/src/night/core/cues.ts" as string)).names(of) as string[], of);
 const nearest = (page: Page, all: Record<string, H[]>) => page.evaluate(async (all) => {
   const { apart } = await import(/* @vite-ignore */ "/tests/hear.ts" as string) as typeof Ears, k = Object.keys(all), out: [number, string, string][] = [];
@@ -25,7 +25,7 @@ const OLD_BIG = ["boss", "roar", "slam", "gong", "toll", "train", "stamp", "boom
 
 test("no cue clips, clicks or shouts: every one of them against what was there before", async ({ page }) => {
   await bare(page);
-  const big = await hear(page, OLD_BIG), small = await hear(page, OLD_SMALL), loud = most(big, (h) => h.loud), short = most(big, (h) => h.short), little = most(small, (h) => h.loud);
+  const big = await hear(page, OLD_BIG, [1], true), small = await hear(page, OLD_SMALL, [1], true), loud = most(big, (h) => h.loud), short = most(big, (h) => h.short), little = most(small, (h) => h.loud);
   const LONG: Record<string, [number, number]> = { ult: [1, 2.4], boss: [1.9, 3], turn: [1.4, 2.6], stand: [1, 1.9], fell: [1.9, 3], moment: [0.3, 2.6] };
   for (const of of Object.keys(LONG)) for (const [cue, all] of Object.entries(await hear(page, await named(page, of), [1, 2]))) for (const h of all) {
     expect.soft(h.peak, `${cue} peak`).toBeLessThan(0.4); expect.soft(h.loud, `${cue} loudness`).toBeLessThan(loud + 1.5); expect.soft(h.short, `${cue} loudest moment`).toBeLessThan(short + 1.5); expect.soft(h.loud, `${cue} can be heard`).toBeGreaterThan(-38.5);
@@ -59,10 +59,10 @@ test("a full street stays a street: thirty that fall in one second are hardly lo
   const r = await page.evaluate(async () => {
     const { night, gauge } = await import(/* @vite-ignore */ "/tests/hear.ts" as string) as typeof Ears, foes = ["rat", "pigeon", "hound", "skater", "drone", "sludge", "ghostcat", "roach", "bruiser", "crow"];
     const street = (own: boolean) => { let f = 0; return (play: (c: string) => void) => { f++; play("hit"); if (f % 2) play(own ? `c:fall:${foes[f % 10]}` : "kill"); if (f % 5 === 0) { play("gem"); if (own) play(`c:wind:${foes[(f / 5) % 10]}`); } if (f % 9 === 0) play("crit"); }; };
-    const one = async (own: boolean) => { const n = await night(2.5, street(own)); return { made: n.made, ...gauge(n.sound) }; }; return { old: await one(false), now: await one(true) };
+    const one = async (own: boolean) => { const n = await night(2.5, street(own), 1, !own); return { made: n.made, ...gauge(n.sound) }; }; return { old: await one(false), now: await one(true) };
   });
   console.log(`before ${r.old.loud.toFixed(1)} dB peak ${r.old.peak.toFixed(2)} with ${r.old.made} cues, now ${r.now.loud.toFixed(1)} dB peak ${r.now.peak.toFixed(2)} with ${r.now.made}`);
-  expect(r.now.peak * 0.56, "before the compressor there is still room").toBeLessThan(0.7); expect(r.now.loud).toBeLessThan(r.old.loud + 5); expect(r.now.made).toBeLessThan(2.5 * 70);
+  expect(r.now.peak * 0.56, "before the compressor there is still room").toBeLessThan(0.7); expect(r.now.loud).toBeLessThan(r.old.loud + 3); expect(r.now.made).toBeLessThan(2.5 * 70);
 });
 
 test("the rules ask for the right voice: every fighter, every keeper, and only those one can see", async ({ page }) => {
@@ -84,4 +84,36 @@ test("the rules ask for the right voice: every fighter, every keeper, and only t
   expect(r.keepers).toEqual(r.names.map((k) => [`c:boss:${k}`, `c:turn:${k}`, `c:fell:${k}`]));
   expect(r.seen).toContain("c:fall:rat"); expect(r.unseen).toContain("kill"); expect(r.unseen.some((c) => c.startsWith("c:"))).toBe(false);
   console.log("still with the old knock:", r.unknown.join(" ") || "nobody"); expect(r.unknown.filter((k) => k.startsWith("no cue"))).toEqual([]);
+});
+
+test("the frequent cues have a body and a tail now, and are as loud as they were", async ({ page }) => {
+  await bare(page);
+  const list = await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/night/core/body.ts" as string)).BODIED as string[]), seeds = [1, 2, 3, 4], now = await hear(page, list, seeds), old = await hear(page, list, seeds, true), mean = (l: H[], f: (h: H) => number) => l.reduce((s, h) => s + f(h), 0) / l.length;
+  expect(list.length).toBeGreaterThan(19);
+  for (const c of list) {
+    expect.soft(Math.abs(mean(now[c], (h) => h.short) - mean(old[c], (h) => h.short)), `${c}: as loud in its loudest moment`).toBeLessThan(1.6); expect.soft(mean(now[c], (h) => h.loud), `${c}: hardly louder as a whole`).toBeLessThan(mean(old[c], (h) => h.loud) + 2.6);
+    expect.soft(mean(now[c], (h) => h.length), `${c} has a tail`).toBeGreaterThan(mean(old[c], (h) => h.length) * 1.05); const m = Math.abs(Math.log2(mean(now[c], (h) => h.centre) / mean(old[c], (h) => h.centre))); expect.soft(m, `${c} is still itself: ${m.toFixed(2)} octaves away`).toBeLessThan(1.3);
+    for (const h of now[c]) { expect.soft(h.peak, `${c} peak`).toBeLessThan(0.4); expect.soft(h.last, `${c} ends softly`).toBeLessThan(0.008); }
+  }
+});
+
+test("steps are the softest thing in the street, and every ground has its own", async ({ page }) => {
+  await bare(page);
+  const got = await hear(page, await named(page, "step"), [1, 2, 3]), hit = most(await hear(page, ["hit"]), (h) => h.short);
+  for (const [c, all] of Object.entries(got)) for (const h of all) { expect.soft(h.short, `${c} is soft`).toBeLessThan(hit - 8); expect.soft(h.length, `${c} is short`).toBeLessThan(0.3); expect.soft(h.last, `${c} ends softly`).toBeLessThan(0.004); }
+  const near = await nearest(page, got); console.log("steps", near.map(([d, a, b]) => `${d.toFixed(3)} ${a} ${b}`).join("  ")); expect(near[0][0]).toBeGreaterThan(0.05);
+});
+
+test("rooms: the sewer hangs on longest, the town hardly answers, and no room makes the fight louder", async ({ page }) => {
+  await bare(page);
+  const r = await page.evaluate(async () => {
+    const { ears, inRoom, render, gauge } = await import(/* @vite-ignore */ "/tests/hear.ts" as string) as typeof Ears, dry = await render("boom", 1.4, 1), out: Record<string, { more: number; peak: number; last: number; late: number; energy: number; even: number }> = {}, a = gauge(dry);
+    for (const id of ["street", "depths", "tower", "town"] as const) {
+      const [l, rr] = ears(id), h = gauge(await inRoom(id, dry)), sum = (d: Float32Array, from = 0) => d.reduce((s, v, i) => (i >= from ? s + v * v : s), 0), at = Math.floor(0.3 * 44100);
+      out[id] = { more: h.loud - a.loud, peak: h.peak, last: h.last, late: sum(l, at) / sum(l), energy: sum(l), even: sum(rr) / sum(l) };
+    } return out;
+  });
+  console.log(Object.entries(r).map(([k, v]) => `${k} +${v.more.toFixed(2)} dB, late ${(v.late * 100).toFixed(1)} %`).join("  "));
+  for (const v of Object.values(r)) { expect(v.more).toBeLessThan(1.2); expect(v.peak).toBeLessThan(0.6); expect(v.last).toBeLessThan(0.004); expect(v.energy).toBeCloseTo(1, 3); expect(v.even).toBeCloseTo(1, 3); }
+  expect(r.depths.late).toBeGreaterThan(r.tower.late); expect(r.tower.late).toBeGreaterThan(r.street.late); expect(r.street.late).toBeGreaterThan(r.town.late);
 });

@@ -1,5 +1,6 @@
 import { FoeView, WINDS } from "./foeview";
-import { voice } from "./ears";
+import { tread, voice } from "./ears";
+import { MAP_W, TILE } from "../world/map";
 import { Getaway } from "./getaway";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
@@ -1748,6 +1749,7 @@ export class RunView {
     if (this.snap) { const g = this.snap; g.t += dt; if (g.t >= 0.62) this.snap = null; else { echo(g, 0.62, "#ffffff", 0.26); finder(c, Math.round(g.x - r.ox) - 19, Math.round(g.y - r.oy) - 46, 38, 50, g.t / 0.62); } }
     // Footfalls kick up a little dust.
     if (anim === "run" && k !== this.stepK && k % 3 === 0 && run.particles.length < 820) run.particles.push({ x: run.px - dir0 * 5, y: run.py - 1, vx: -dir0 * 10, vy: -8, life: 0.35, max: 0.35, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
+    if (anim === "run" && k !== this.stepK && k % 4 === 1 && run.phase === "play") tread(run, run.map.tiles[Math.floor(run.py / TILE) * MAP_W + Math.floor(run.px / TILE)]);
     this.stepK = k;
     if (run.root > 0) for (let i = -8; i <= 8; i += 4) pixLine(c, x + i, y - 26, x - i, y, 1, "#c8b070");
     c.save();

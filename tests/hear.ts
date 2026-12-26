@@ -2,7 +2,9 @@
 // bright it is. Used by tests/sound.spec.ts and tools/hear.cjs; runs in the page of the dev server and never ships.
 import { Sound, type Cue } from "../src/night/core/audio";
 import { Shelf } from "../src/night/core/bake";
-import { VOICES } from "../src/night/core/cues";
+import { BODIES } from "../src/night/core/body";
+import { STEPS, VOICES } from "../src/night/core/cues";
+import { Echo, impulse, type RoomId } from "../src/night/core/room";
 import { loudest } from "../src/night/core/loud";
 
 export const RATE = 44100;
@@ -12,32 +14,40 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 /** Everything the page rolls while a cue is made is the same on every run. */
 function rolled<T>(seed: number, f: () => T): T { const was = Math.random; Math.random = dice(seed); try { return f(); } finally { Math.random = was; } }
 
-let hiss: Float32Array | null = null, shelf: Shelf | null = null;
+let hiss: Float32Array | null = null, shelf: Shelf | null = null, bare: Shelf | null = null;
 function noiseOf(c: BaseAudioContext) {
   if (!hiss) { const r = dice(7); hiss = new Float32Array(RATE); for (let i = 0; i < RATE; i++) hiss[i] = r() * 2 - 1; }
   const b = c.createBuffer(1, RATE, RATE); b.getChannelData(0).set(hiss); return b;
 }
 /** One cue as the engine builds it, before the volume of the settings and the compressor. */
-export async function render(cue: string, seconds = 6, seed = 1): Promise<Float32Array> {
-  const { c, s } = await engine(seconds);
+/** `thin`: the frequent cues as they were before they had a body (core/body). */
+export async function render(cue: string, seconds = 6, seed = 1, thin = false): Promise<Float32Array> {
+  const { c, s } = await engine(seconds, thin);
   rolled(seed, () => s.make(cue as Cue, 0.92 + Math.random() * 0.16));
   return (await c.startRendering()).getChannelData(0);
 }
 /** A whole stretch of a night: `script` is called sixty times a second and plays what it likes, with every limit of the
  *  engine in force. Returns what came out and how many cues were let through. */
-export async function night(seconds: number, script: (play: (cue: string) => void, t: number) => void, seed = 1) {
-  const { c, s } = await engine(seconds + 3); let now = 0, made = 0; const make = s.make;
+export async function night(seconds: number, script: (play: (cue: string) => void, t: number) => void, seed = 1, thin = false) {
+  const { c, s } = await engine(seconds + 3, thin); let now = 0, made = 0; const make = s.make;
   Object.defineProperty(c, "state", { get: () => "running" }); Object.defineProperty(c, "currentTime", { get: () => now }); s.enabled = true; s.mus = null;
   s.make = function (cue, r) { made++; make.call(this, cue, r); };
   rolled(seed, () => { for (now = 0; now < seconds; now += 1 / 60) script((cue) => s.play(cue as Cue), now); });
   return { sound: (await c.startRendering()).getChannelData(0), made };
 }
-async function engine(seconds: number) {
-  const c = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE); if (!shelf) { const was = Math.random; Math.random = dice(3); shelf = new Shelf(noiseOf(c)); await shelf.bake(VOICES); Math.random = was; }
+async function engine(seconds: number, thin = false) {
+  const c = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE); if (!shelf) { const was = Math.random; Math.random = dice(3); shelf = new Shelf(noiseOf(c)); await shelf.bake([...VOICES, ...STEPS, ...BODIES]); bare = new Shelf(noiseOf(c)); await bare.bake(VOICES); Math.random = was; }
   const s = new Sound() as unknown as { enabled: boolean; mus: GainNode | null; play(cue: Cue): void; shelf: Shelf; ctx: BaseAudioContext; noise: AudioBuffer; sfx: GainNode; sink: AudioNode | null; make(cue: Cue, r: number): void };
-  s.ctx = c; s.shelf = shelf; s.noise = noiseOf(c); s.sfx = c.createGain(); s.sfx.connect(c.destination); s.sink = s.sfx;
+  s.ctx = c; s.shelf = thin ? bare! : shelf; s.noise = noiseOf(c); s.sfx = c.createGain(); s.sfx.connect(c.destination); s.sink = s.sfx;
   return { c, s };
 }
+
+/** A sound in one of the rooms (core/room), left ear: dry and echo together. */
+export async function inRoom(id: RoomId, d: Float32Array, seconds = 4): Promise<Float32Array> {
+  const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE), src = c.createBufferSource(), b = c.createBuffer(1, d.length, RATE); b.getChannelData(0).set(d); src.buffer = b; src.connect(c.destination);
+  const was = Math.random; Math.random = dice(5); try { new Echo(c, src, c.destination).go(id); } finally { Math.random = was; } src.start(); return (await c.startRendering()).getChannelData(0);
+}
+export const ears = (id: RoomId) => impulse(id, RATE, dice(5));
 
 function fft(re: Float32Array, im: Float32Array) {
   const n = re.length;

@@ -1,8 +1,10 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 import { STRAY_SOUNDS } from "../strays";
 import { Shelf, type Baked } from "./bake";
-import { told, VOICES } from "./cues";
+import { BODIES, takes } from "./body";
+import { next, STEPS, told, VOICES } from "./cues";
 import { Pen } from "./pen";
+import { Echo } from "./room";
 export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
@@ -27,6 +29,8 @@ const CHATTER = new Set<Cue>(["hit", "hitfire", "hitfrost", "hitvolt", "hittoxic
 const DUCK = new Set<Cue>(["hurt", "boss", "level", "roar", "end", "chest", "break"]);
 
 const LOUD = 0.7; // the whole mix, before the compressor
+/** ?thin in the address: the frequent cues without their body and no room around them, to hear the difference. */
+const THIN = typeof location !== "undefined" && /[?&]thin\b/.test(location.search);
 const PREFS = "stray-night-sound";
 type Prefs = { enabled: boolean; music: boolean; sfxVol: number; musicVol: number };
 function loadPrefs(): Prefs {
@@ -108,7 +112,8 @@ export class Sound {
         this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        this.shelf = new Shelf(this.noise); void this.shelf.bake(VOICES);
+        this.shelf = new Shelf(this.noise); void this.shelf.bake(THIN ? [...VOICES, ...STEPS] : [...BODIES, ...VOICES, ...STEPS]);
+        if (!THIN) this.echo = new Echo(this.ctx, this.sfx, this.master);
       }
       if (!this.resting) void this.ctx.resume().catch(() => {});
     } catch {
@@ -170,6 +175,7 @@ export class Sound {
   }
   /** The recipe of a cue, played right now; `r` shifts its pitch a little. */
   private make(cue: Cue, r: number) {
+    const n = takes(cue), full = n ? this.shelf?.get(`${cue}#${next(cue, n)}`) : null; if (full) { this.spin(full, this.sink ?? this.sfx!, r); return; }
     switch (cue) {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;
       case "throw": this.hiss(0.12, 0.04, 900); this.tone(300, 520, 0.08, 0.012); break;
@@ -303,18 +309,21 @@ export class Sound {
     }
   }
   private shelf: Shelf | null = null;
+  private echo: Echo | null = null;
+  /** How loud the next small cue is, 1 as written: whoever plays it sets it and puts it back (game/ears). */
+  soft = 1;
   private crowd = 0; private crowdT = 0;
   /** A cue of core/cues: from the shelf where there is one, painted live otherwise. */
   private tell(name: string) {
     const t = told(name), c = this.ctx!, now = c.currentTime; if (!t || !this.noise) return;
     // Where many fall at once each is a little softer: a street that is cleared is one large sound, not thirty.
-    let vol = t.vol; if (t.small) { this.crowd = this.crowd * Math.exp((this.crowdT - now) / 0.4) + 1; this.crowdT = now; vol /= 1 + 0.42 * (this.crowd - 1); }
-    const out = c.createGain(); out.gain.value = vol; out.connect(this.sink ?? this.sfx!);
+    let vol = t.vol; if (t.small) { this.crowd = this.crowd * Math.exp((this.crowdT - now) / 0.4) + 1; this.crowdT = now; vol /= 1 + 0.28 * (this.crowd - 1); }
+    const out = c.createGain(); out.gain.value = vol * this.soft; out.connect(this.sink ?? this.sfx!);
     const pen = new Pen({ ctx: c, out, noise: this.noise }, now), take = t.shelf?.(), b = take && this.shelf?.get(take.name);
     if (b) this.spin(b, out, take.rate); else t.make(pen);
     t.under?.(pen);
   }
-  private spin(b: Baked, to: AudioNode, rate = 1) { const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = b.buf; s.playbackRate.value = rate; g.gain.value = b.gain; s.connect(g); g.connect(to); s.start(); }
+  private spin(b: Baked, to: AudioNode, rate = 1) { const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = b.buf; s.playbackRate.value = rate; g.gain.value = b.gain; s.connect(g); g.connect(to); s.start(c.currentTime); }
   // ---------------------------------------------------------------- music
   // Drum & bass, all synthesised (owner 26.10.: "hype, drum and bass"). Night: 172 BPM two-step in A minor, a
   // breakbeat with ghost snares, a detuned Reese bass through the drive, a soft sine pad and a plucked arpeggio
@@ -430,6 +439,7 @@ export class Sound {
   private nextTick = 0; private tocks = 0;
   ambience(place: "city" | "depths" | "tower" | "town" | null, sky: string) {
     if (!this.ctx || this.ctx.state !== "running") return;
+    if (place) this.echo?.go(place === "city" ? "street" : place);
     const t = this.ctx.currentTime, on = this.enabled;
     const want: [string, BiquadFilterType, number, number, number][] = [
       ["hum", "lowpass", 150, 0.6, place === "city" ? 0.05 : place === "town" ? 0.035 * this.wet : 0],
