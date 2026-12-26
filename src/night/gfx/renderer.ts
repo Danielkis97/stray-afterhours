@@ -8,6 +8,10 @@ import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
 export const TARGET_HEIGHT = 400;
+/** So many game pixels of a night are shown side by side, or a 16:9 picture if that is more. */
+const NIGHT_WIDE = 768;
+/** How much of the window's width a night takes: all of it, unless the window is much wider than high. An even rest, for two sides alike. */
+export function spanOf(W: number, H: number, scale: number, cssHigh: number) { const most = Math.round(Math.max(NIGHT_WIDE, (H / scale) * 16 / 9) * scale); return W / H > 2.2 && cssHigh >= 700 && W > most + 48 * scale ? most + ((W - most) & 1) : W; }
 type Picture = HTMLCanvasElement | ImageBitmap;
 /** A painted piece of ground. `born`: when it came, if a rough one was shown before it (it fades in over that). */
 type Piece = { base: Picture; emit: Picture | null; born: number };
@@ -67,6 +71,9 @@ export class Renderer {
   }
   private wide = false;
   setWide(v: boolean) { if (v !== this.wide) { this.wide = v; this.resize(); } }
+  /** On a very wide screen a night is not shown further than its enemies stand off when they come: `side` pixels of the page stay free on both sides (gfx/wings). */
+  private night = false; side = 0; onSize: () => void = () => {};
+  setNight(v: boolean) { if (v !== this.night) { this.night = v; this.resize(); } }
   resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
@@ -80,12 +87,14 @@ export class Renderer {
     if (this.wide && W / this.scale < 480) this.scale = Math.max(1, this.scale - 0.5);
     // Never zero: a hidden or minimised window reports no size, and a 0 px light canvas makes drawImage throw
     // (the frame loop died and the game stayed black).
-    this.w = Math.max(1, Math.ceil(W / this.scale));
+    const X = this.night ? spanOf(W, H, this.scale, innerHeight) : W; this.side = (W - X) / 2 / dpr;
+    if (X !== W) this.display.width = X; this.display.style.width = X === W ? "" : `${X / dpr}px`; this.display.style.left = X === W ? "" : `${this.side}px`;
+    this.w = Math.max(1, Math.ceil(X / this.scale));
     this.h = Math.max(1, Math.ceil(H / this.scale));
     this.buf.width = this.light.width = this.neon.width = this.w;
     this.buf.height = this.light.height = this.neon.height = this.h;
     this.ctx.imageSmoothingEnabled = false;
-    this.dctx.imageSmoothingEnabled = false;
+    this.dctx.imageSmoothingEnabled = false; this.onSize();
   }
   setMap(map: CityMap) {
     this.map = map;

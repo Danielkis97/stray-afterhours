@@ -73,6 +73,7 @@ import { packSave, playClock, unpackSave } from "./game/saves";
 import { bindSlots, slotRow } from "./ui/slots";
 import { PAD_ACTIONS, PAD_SETS, START, bindPad, buttonName, hit, holds, onPadChange, padFor, padSeen, padSeenSet, padSet, padWord, pickSet, recallPad, resetPad, type PadAct } from "./core/padkeys";
 import { dressPad, padImg } from "./gfx/padart";
+import { wings } from "./gfx/wings";
 import { lettersOpen, lettersStep, openLetters } from "./ui/letters";
 import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } from "./data/boards";
 import { TRICKS } from "./game/skate";
@@ -1330,8 +1331,8 @@ let hudHp = 0, hudLv = 0;
 let lastBeat = 0;
 /** A bar somebody stands under fades back so that they can be seen, and comes again once they are well clear of it. Figures: feet x, y, half width, height. */
 function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
-  const b = el.getBoundingClientRect(), k = innerWidth / renderer.display.width * renderer.scale, was = el.classList.contains("under"), m = was ? 10 : -2;
-  el.classList.toggle("under", who.some(([x, y, w, h]) => { const X = (x - renderer.ox) * k, Y = (y - renderer.oy) * k; return X + w * k > b.left - m && X - w * k < b.right + m && Y > b.top - m && Y - h * k < b.bottom + m; }));
+  const b = el.getBoundingClientRect(), k = (innerWidth - renderer.side * 2) / renderer.display.width * renderer.scale, was = el.classList.contains("under"), m = was ? 10 : -2;
+  el.classList.toggle("under", who.some(([x, y, w, h]) => { const X = (x - renderer.ox) * k + renderer.side, Y = (y - renderer.oy) * k; return X + w * k > b.left - m && X - w * k < b.right + m && Y > b.top - m && Y - h * k < b.bottom + m; }));
 }
 function updateHud(now: number) {
   if (!run) return;
@@ -2557,7 +2558,7 @@ function picture(now: number) {
     }
     if (isOver(run) && booked?.run !== run) bookRun(run);
     if (run.phase === "dead") run.afterlife(dt);
-    renderer.setWide(!!run.arena);
+    renderer.setNight(true); renderer.setWide(!!run.arena);
     between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);
     if (run.phase !== "dead" && faceAhead(run, 2.5)) { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
@@ -2569,6 +2570,7 @@ function picture(now: number) {
     sound.ambience(run.stage, run.sky);
     sound.tickMusic();
   } else if (hub && (scene === "hub" || scene === "prep")) {
+    renderer.setNight(false);
     if (scene === "hub") pace(dt);
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
     if ((hub.quiet = scene === "hub" && overlayMode === "talk")) hub.step(dt, 0, 0); // whoever is talked to breathes, and the rain falls on
@@ -2626,7 +2628,7 @@ function warmScenes(): WarmScene[] | null {
 const warm = new Warm(warmScenes);
 
 async function boot() {
-  applyUi(); addEventListener("resize", applyUi); input.pad.onPad = padSeen; pickSet(); onPadChange(() => dressPad(padSet()));
+  applyUi(); addEventListener("resize", applyUi); renderer.onSize = () => wings(renderer.side, innerHeight, renderer.scale / Math.min(2, devicePixelRatio || 1), $("world")); input.pad.onPad = padSeen; pickSet(); onPadChange(() => dressPad(padSet()));
   watchTabs();
   let early = true; const first = () => { if (!early) return; warm.step(); requestAnimationFrame(first); }; first();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }

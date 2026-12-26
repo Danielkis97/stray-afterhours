@@ -50,5 +50,9 @@ test("a large screen draws the interface larger, the player's own size counts on
   await page.click("#hub-portal"); await expect(page.locator("#start")).toBeInViewport({ ratio: 1 }); await page.click("#start"); await page.waitForFunction(`${N}.run?.phase === "play" && ${N}.run.time > 0.4`, null, { timeout: 60_000 });
   await page.evaluate(`void (${N}.run.ult = 1)`); await page.keyboard.press("q"); await expect(page.locator("#ult-cut")).toBeVisible();
   const band = await page.evaluate(() => { const r = document.querySelector("#ult-cut")!.getBoundingClientRect(), c = document.querySelector<HTMLCanvasElement>("#ult-band")!, b = c.getBoundingClientRect(); return { fits: Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, whole: Number.isInteger(Math.round((b.width / c.width) * 1000) / 1000), wide: b.width - innerWidth }; }); expect(band.fits).toBe(true); expect(band.whole).toBe(true); expect(Math.abs(band.wide)).toBeLessThan(12);
-  await deal(page, 3); expect(await cards(page)).toEqual({ over: [0, 0], cut: 0 }); expect(errors).toEqual([]);
+  await deal(page, 3); expect(await cards(page)).toEqual({ over: [0, 0], cut: 0 });
+  // A very wide window shows no more of a night than a common one: houses stand at its sides, and the town has all of it.
+  const world = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#world")!, r = c.getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, k: r.width / c.width, houses: [...document.querySelectorAll(".wings canvas")].filter((e) => (e as HTMLElement).checkVisibility()).length }; });
+  await page.setViewportSize({ width: 3440, height: 1440 }); await expect.poll(async () => (await world()).houses).toBe(2); expect(await world()).toEqual({ left: 376, right: 376, k: 1, houses: 2 }); expect(await ui()).toBe("1.5");
+  await page.setViewportSize({ width: 1920, height: 1080 }); await expect.poll(world).toEqual({ left: 0, right: 0, k: 1, houses: 0 }); expect(errors).toEqual([]);
 });
