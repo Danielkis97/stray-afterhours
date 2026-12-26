@@ -850,7 +850,7 @@ function syncHub() {
 }
 // The stations of the town are painted places (ui/stage); this is what they need from here.
 const host: Host = {
-  load: () => (profile = loadProfile()), profile: () => profile, save: () => saveProfile(profile), overlay: (html, mode) => overlay(html, mode), close: () => closeOverlay(),
+  load: () => (profile = loadProfile()), profile: () => profile, save: () => { saveProfile(profile); questLine(profile, bookHost); }, overlay: (html, mode) => overlay(html, mode), close: () => closeOverlay(),
   claim: (i, pay) => { const got = pay(i); if (got) { const f = feats(profile); f.contracts = (f.contracts ?? 0) + 1; announceFeats(checkAchievements(profile), 400); saveProfile(profile); } return got; },
   sound: (c) => sound.play(c), toast: (t, big) => toast(t, big), badge: () => renderLockerBadge(), gear: () => { if (!$("lobby").classList.contains("hidden")) renderGear(); },
   me: () => { const a = activeCharacter(profile)?.appearance, f = a ? figureNow(a, "front", "idle", 0) : speciesAtlas(classId as SpeciesId).portrait, c = document.createElement("canvas"); c.width = f.width; c.height = f.height; pen(c).drawImage(f, 0, 0); return c; },
@@ -1576,7 +1576,7 @@ function welcome() { if (firstTime()) { (profile.first ??= {}).opening = true; s
 const firstTime = () => !profile.first?.opening && !activeCharacter(profile) && !profile.runs && (!(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("opening"));
 let opening: Opening | null = null;
 function playOpening(then: () => void) {
-  overlay(openingPage(skipHint(placeHost.device())), "opening");
+  overlay(openingPage(skipHint(placeHost.device())), "opening"); $("savenote").classList.add("hidden"); // it comes back with the first picture after the opening
   opening = runOpening({ sound: (c) => sound.play(c), hush: () => { sound.stopMusic(); sound.ambience(null, ""); }, pad: () => input.pad.pressed.size > 0, device: () => placeHost.device() }, () => { opening = null; closeOverlay(); then(); });
 }
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
@@ -2508,6 +2508,7 @@ function padStep(dt: number) {
   }
   if (p.scroll) { const page = isUp("overlay") ? $("overlay") : scene === "prep" || scene === "intro" ? $("lobby") : null; if (page) scrollPage(page, p.scroll * dt * 1100); }
   if (!p.pressed.size && !p.nav) return;
+  if (p.pressed.size && sound.enabled && !sound.line) sound.unlock(); // whoever has only a pad never clicks and never types
   const key = (k: string) => dispatchEvent(new KeyboardEvent("keydown", { key: k }));
   const ovl = !$("overlay").classList.contains("hidden");
   const playing = !!run && run.phase === "play" && !overlayMode && scene === "run";
@@ -2688,7 +2689,7 @@ async function boot() {
   document.getElementById("curtain")?.remove();
   // Tests and bots walk straight into the town; `?title` shows them the picture as well.
   let door = ""; try { door = sessionStorage.getItem(DOOR) ?? ""; sessionStorage.removeItem(DOOR); } catch { /* no such thing here */ }
-  if (door === "woken") welcome();
+  if (door === "woken") { if (sound.enabled) sound.unlock(); welcome(); } // the click on "Wake up" came before the page was loaded anew
   else if (door === "title" || !(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("title")) openTitle();
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();

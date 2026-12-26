@@ -95,7 +95,8 @@ test("the board in town opens the odd nights; a night begins with its rule, is s
   expect(await page.evaluate(`[${N}.run.law?.main, ${N}.run.stats.maxHp]`)).toEqual(["lives", 3]);
   await page.evaluate(`(() => { const r = ${N}.run; r.phase = "play"; r.devSkipWave(9); })()`); await expect(page.locator("#law")).toContainText("DONE", { timeout: 15_000 });
   await page.evaluate(`(() => { const r = ${N}.run; r.hp = 1; r.time += 5; r.enemies = []; for (let i = 0; i < 4; i++) { r.phase = "play"; r.hp = Math.min(r.hp, 1); r.hurtPlayer(50); } })()`);
-  await expect.poll(() => page.evaluate(`JSON.parse(localStorage.getItem("${KEY}")).odd?.lives?.done > 0`), { timeout: 30_000 }).toBe(true); expect(await page.evaluate(`JSON.parse(localStorage.getItem("${KEY}")).feats.got["odd-lives"] > 0`)).toBe(true); expect(errors).toEqual([]);
+  await expect.poll(() => page.evaluate(`JSON.parse(localStorage.getItem("${KEY}")).odd?.lives?.done > 0`), { timeout: 30_000 }).toBe(true); // the goal is booked the moment it is reached, its trophy when the night is over
+  await expect.poll(() => page.evaluate(`JSON.parse(localStorage.getItem("${KEY}")).feats?.got?.["odd-lives"] > 0`), { timeout: 30_000 }).toBe(true); expect(errors).toEqual([]);
 });
 for (const [name, width, height] of [["phone on its side", 844, 390], ["phone upright", 390, 844], ["small screen", 1024, 600]] as const) test(`the three pages fit: ${name}`, async ({ page }) => {
   test.setTimeout(120_000); await page.setViewportSize({ width, height }); await town(page); await page.evaluate(`${N}.hub.odd.link.open()`);

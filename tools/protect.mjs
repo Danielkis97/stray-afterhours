@@ -34,7 +34,7 @@ writeFileSync(join(out, "payload.bin"), Buffer.concat([Buffer.from(salt), Buffer
 writeFileSync(join(out, "index.html"), `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <meta name="robots" content="noindex, nofollow"/><meta name="referrer" content="no-referrer"/><title>Private</title>
-<style>html,body{margin:0;height:100%;background:#0d0e18;color:#ece4d0;font:15px system-ui,sans-serif}
+<style id="gate-style">html,body{margin:0;height:100%;background:#0d0e18;color:#ece4d0;font:15px system-ui,sans-serif}
 #gate{height:100%;display:grid;place-items:center}form{display:grid;gap:10px;width:min(320px,86vw)}
 input,button{font:inherit;padding:11px 12px;border-radius:6px;border:1px solid #3a3e5c;background:#161827;color:inherit}
 button{background:#f0c060;color:#1a1208;border:0;font-weight:600;cursor:pointer}p{margin:0;min-height:1.2em;color:#ff8a7a;font-size:13px}</style></head>
@@ -49,7 +49,7 @@ async function open(pw){
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,data);
   const {js,css}=JSON.parse(new TextDecoder().decode(plain));
   try{sessionStorage.setItem("pk",pw)}catch{}
-  document.getElementById("gate").remove();
+  document.getElementById("gate").remove();document.getElementById("gate-style").remove(); // its colours for text and buttons are not the game's
   const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
   // Inline module script: works under a CSP that allows unsafe-inline but not blob: scripts.
   const script=document.createElement("script");script.type="module";script.textContent=js;document.body.appendChild(script);

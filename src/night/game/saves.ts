@@ -79,8 +79,8 @@ export function unpackSave(text: string): Unpacked {
   put.set(PROFILE, flat);
   if (whole) {
     put.set(NIGHT, night ? JSON.stringify(night) : null); put.set(PLAYED, num(d.played) && d.played > 0 ? String(Math.round(d.played)) : null);
-    if (Array.isArray(d.tips)) put.set(TIPS, JSON.stringify(d.tips.filter((t) => typeof t === "string")));
-    for (const [k, key] of Object.entries(SET)) if (obj(set[k])) put.set(key, JSON.stringify(set[k])); // who reads them knows what fits
+    if (d.tips === null || Array.isArray(d.tips)) put.set(TIPS, d.tips ? JSON.stringify((d.tips as unknown[]).filter((t) => typeof t === "string")) : null);
+    for (const [k, key] of Object.entries(SET)) if (obj(set[k]) || set[k] === null) put.set(key, set[k] ? JSON.stringify(set[k]) : null); // who reads them knows what fits
   }
   const who = p.characters.find((c) => c.id === p!.activeCharacter) ?? p.characters[0];
   return { error: null, whole, night: !!night, name: who?.name ?? "", write() {

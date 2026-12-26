@@ -29,15 +29,16 @@ export class Between {
     this.add(run.pals.crew); this.one(run.rivals.friend); this.one(run.missions.cur?.walk); this.add(run.marks.crows); this.add(run.street.list);
     if (run.tower) this.add(run.tower.selves);
     if (run.dive) { const f = run.dive.finds; this.add(f.motes); this.one(f.crab); this.one(f.diver); this.one(f.fish); }
-    this.value(run, "lift");
+    this.value(run, "lift"); this.value(run, "time"); // the van and the lifts read their way off the clock
     for (const r of run.rings) this.value(r, "r");
+    for (const s of run.shots) if (s.flight !== undefined) this.value(s, "t"); // how high a lob is
     for (const e of run.enemies) if (e.boss?.z !== undefined) this.value(e.boss, "z");
-    for (const s of run.skills) if (s.id === "snowglobe") for (let i = 0; i < s.data.length; i++) this.value(s.data, i);
+    for (const s of run.skills) if (s.id === "snowglobe" || s.id === "drones" || s.id === "thunderdome" || s.id === "blizzard") for (let i = 0; i < s.data.length; i++) this.value(s.data, i);
   }
   /** Draws the run as it was `k` of the way from the step before the last to the last one. */
   show(run: Run, k: number, draw: () => void) {
-    // After a fall the dust settles picture by picture, not in steps.
-    if (this.run !== run || run.phase === "dead" || !(k < 1)) { draw(); return; }
+    // After a fall the dust settles picture by picture, not in steps, and so does the street behind a van that has left.
+    if (this.run !== run || run.phase === "dead" || run.phase === "extracted" || !(k < 1)) { draw(); return; }
     const { things, from, to, n, bags, names, vals, ends, m } = this, back = 1 - k, x = run.px, y = run.py;
     for (let i = 0, j = 0; i < n; i++, j += 2) {
       const s = things[i], sx = (to[j] = s.x), sy = (to[j + 1] = s.y), dx = from[j] - sx, dy = from[j + 1] - sy;

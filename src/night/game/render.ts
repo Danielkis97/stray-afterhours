@@ -153,7 +153,7 @@ function edged(img: HTMLCanvasElement, col: string) {
 const threats = new Map<string, HTMLCanvasElement>();
 function threat(kind: string, angle: number) {
   const step = ((Math.round((angle / (Math.PI * 2)) * 16) % 16) + 16) % 16, key = `${kind}:${step}`; let cv = threats.get(key); if (cv) return cv;
-  const img = rotated(shotSprite(kind), `foe-${kind}`, angle), w = img.width, src = pixelsOf(img), W = w + 4, H = img.height + 4, p = new Pix(W, H), on = (x: number, y: number) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && src[(y - 2) * w + x - 2] >>> 24 > 127;
+  const img = rotated(kind === "wave" ? bladeWave() : shotSprite(kind), `foe-${kind}`, angle), w = img.width, src = pixelsOf(img), W = w + 4, H = img.height + 4, p = new Pix(W, H), on = (x: number, y: number) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && src[(y - 2) * w + x - 2] >>> 24 > 127;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (on(x, y)) { const v = src[(y - 2) * w + x - 2], up = (q: number) => Math.round(q + (255 - q) * 0.35), r = v & 255, g = (v >> 8) & 255, b = (v >> 16) & 255; p.set(x, y, Math.max(r, g, b) < 60 ? "#5a1420" : `#${((up(r) << 16) | (up(g) << 8) | up(b)).toString(16).padStart(6, "0")}`); }
     else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) p.set(x, y, "#ff4058");
@@ -310,7 +310,7 @@ export class RunView {
       c.fillStyle = "#1a2a12"; c.fillRect(nx - 3, ny - 1, 5, 4); c.fillRect(nx + 1, ny - 8, 2, 8);
       c.fillStyle = i % 2 ? "#e8ff9a" : color; c.fillRect(nx - 2, ny, 3, 2); c.fillRect(nx + 1, ny - 7, 1, 7); c.fillRect(nx + 2, ny - 7, 2, 2);
     }
-    c.globalAlpha = 1; c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1; c.globalCompositeOperation = "screen";
   }
   // Character junk shots (gfx/fun ART): lobbed things arc, dropped things fall straight, spinners spin, the rest point
   // where they fly. A few have no sprite: the laser pointer's dot and smoke rings are drawn here.
@@ -947,7 +947,7 @@ export class RunView {
       if (s.kind === "bolt" && s.el === "volt" && !s.hostile) { this.comet(s.x, s.y, s.vx, s.vy, Math.min(6, 2 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1 : 0)), s.t, 2); continue; }
       if (s.kind === "soul") { this.comet(s.x, s.y, s.vx || 0.01, s.vy, 3 + (s.evo ? 1.5 : 0), s.t, 3); continue; }
       if (s.kind === "orb") { this.comet(s.x, s.y, s.vx, s.vy, 3.5 + (s.bounce ?? 1) * 0.5 + (s.evo ? 1.5 : 0), s.t, s.evo ? 4 : 0); continue; }
-      if (s.kind === "seed" || s.kind === "wave") {
+      if ((s.kind === "seed" || s.kind === "wave") && !s.hostile) {
         const img = s.kind === "seed" ? seed() : bladeWave();
         c.save(); c.translate(X(s.x), Y(s.y));
         c.rotate(Math.atan2(s.vy, s.vx));
@@ -1247,7 +1247,7 @@ export class RunView {
     }
     c.globalAlpha = 1;
     // One halo to a place: shots that fly side by side share theirs, so a volley is a band of its colour.
-    if (!this.lowFx) { const lit = this.halos; lit.clear(); for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { const x = Math.round(X(s.x)), y = Math.round(Y(s.y)), at = (x >> 3) * 4096 + (y >> 3); if (lit.has(at)) continue; lit.add(at); lit.add(at + 1); lit.add(at - 1); lit.add(at + 4096); lit.add(at - 4096); c.globalAlpha = s.hostile ? 0.3 : 0.4; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), x - 12, y - 12); } }
+    if (!this.lowFx) { const lit = this.halos; lit.length = 0; for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { const x = Math.round(X(s.x)), y = Math.round(Y(s.y)), n = lit.length; let i = 0; while (i < n && (Math.abs(lit[i] - x) > 9 || Math.abs(lit[i + 1] - y) > 9)) i += 2; if (i < n) continue; lit.push(x, y); c.globalAlpha = s.hostile ? 0.3 : 0.4; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), x - 12, y - 12); } }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {
@@ -1853,7 +1853,7 @@ export class RunView {
     c.globalAlpha = 1;
   }
   private danger: (HTMLCanvasElement | number)[] = []; // picture, x, y of everything that flies at the player
-  private halos = new Set<number>(); // places on the screen that already have their halo in this frame
+  private halos: number[] = []; // places on the screen that already have their halo in this frame
   private bossCol(e: Enemy) { return BOSSES[e.kind]?.color ?? "#ffd25c"; }
   // 0..1 through the windup, and 1..0 in the quarter second after the attack leaves.
   private bossBeat(e: Enemy) {

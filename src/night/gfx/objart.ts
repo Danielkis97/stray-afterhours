@@ -1,5 +1,6 @@
 // The small pictures of what the gangs have put up in the city: for the list beside the map, for the tips and for the arrow
 // that leads to a radio. And what one sees of a radio that is on the air: rings off its speakers, and a sign at the edge.
+import { pixArc, pixPoly } from "./pixline";
 import type { Run } from "../game/run";
 import type { Objective } from "../game/types";
 import type { Renderer } from "./renderer";
@@ -45,13 +46,13 @@ export function radioSigns(c: CanvasRenderingContext2D, r: Renderer, run: Run, t
     if (o.kind !== "radio" || o.done || !r.onScreen(o.x, o.y - 40, 70)) continue; const x = Math.round(o.x - r.ox), y = Math.round(o.y - r.oy) - MAST + 6;
     for (let i = 0; i < 3; i++) {
       const p = (t * 0.55 + i / 3) % 1, R = 7 + p * REACH, wide = 0.75; c.fillStyle = p < 0.35 ? "#ffc0f0" : p < 0.7 ? "#ff4fd8" : "#8a2a9a";
-      for (const s of [-1, 1]) for (let a = -wide, n = Math.ceil(R * 1.6), k = 0; k <= n; k++, a += (wide * 2) / n) if (p < 0.7 || k % 2) c.fillRect(Math.round(x + s * Math.cos(a) * R), Math.round(y + Math.sin(a) * R), p < 0.5 ? 2 : 1, 1);
+      for (const m of [0, Math.PI]) pixArc(c, x, y, R, R, p < 0.5 ? 2 : 1, c.fillStyle as string, m - wide, m + wide);
     }
   }
   const n = run.boss || run.arena ? null : nearestRadio(run); if (!n || r.onScreen(n.o.x, n.o.y - 30, 0)) return;
   // On a ring around the middle and not at the very edge: there lie the map, the bars and the tips.
   const cx = r.w / 2, cy = r.h / 2, a = Math.atan2(n.o.y - 30 - (r.oy + cy), n.o.x - (r.ox + cx)), x = Math.round(cx + Math.cos(a) * r.w * 0.385), y = Math.round(cy + Math.sin(a) * r.h * (a > 0 ? 0.27 : 0.33));
-  c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = "#16121f"; c.beginPath(); c.moveTo(9, 0); c.lineTo(-5, -7); c.lineTo(-5, 7); c.closePath(); c.fill(); c.fillStyle = "#ff4fd8"; c.beginPath(); c.moveTo(7, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.closePath(); c.fill(); c.restore();
+  const tip = (l: number, b: number, h: number, col: string) => { const q = (u: number, v: number): [number, number] => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]; pixPoly(c, [q(l, 0), q(b, -h), q(b, h)], col); }; tip(9, -5, 7, "#16121f"); tip(7, -4, 5, "#ff4fd8");
   const bx = Math.round(x - Math.cos(a) * 16), by = Math.round(y - Math.sin(a) * 16), beat = Math.floor(t * 2.4) % 2;
   c.fillStyle = "#16121f"; c.fillRect(bx - 7, by - 8, 15, 16); c.fillRect(bx - 8, by - 7, 17, 14); c.fillStyle = beat ? "#ff4fd8" : "#8a2a9a"; c.fillRect(bx - 6, by - 8, 13, 1); c.fillRect(bx - 6, by + 7, 13, 1); c.fillRect(bx - 8, by - 6, 1, 12); c.fillRect(bx + 8, by - 6, 1, 12);
   c.drawImage(obSprite("radio", "near"), bx - 5, by - 5);

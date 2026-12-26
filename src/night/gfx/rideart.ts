@@ -35,10 +35,10 @@ let road: HTMLCanvasElement | null = null;
 export const BEAM = 128;
 export function beam(): HTMLCanvasElement {
   if (road) return road;
-  const H = 46, o = surface(BEAM, H), c = pen(o), d = c.createImageData(BEAM, H), grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const H = 46, o = surface(BEAM, H), c = pen(o), d = c.createImageData(BEAM, H);
   for (let x = 0; x < BEAM; x++) for (let y = 0; y < H; y++) {
     const half = 3 + x * 0.15, q = Math.abs(y - H / 2 + 0.5) / half; if (q >= 1) continue;
-    const v = (1 - x / BEAM) ** 0.9 * (1 - q * q) * 4 + (grid[(y & 3) * 4 + (x & 3)] / 16 - 0.5), n = Math.max(0, Math.min(4, Math.round(v))); if (!n) continue;
+    const v = (1 - x / BEAM) ** 0.9 * (1 - q * q) * 4, n = Math.max(0, Math.min(4, Math.round(v))); if (!n) continue;
     const i = (y * BEAM + x) * 4; d.data[i] = 255; d.data[i + 1] = 232; d.data[i + 2] = 178; d.data[i + 3] = [0, 22, 46, 74, 104][n];
   }
   c.putImageData(d, 0, 0); return (road = o);
