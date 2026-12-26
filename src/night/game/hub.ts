@@ -427,7 +427,7 @@ export class Hub {
     for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: gateGlow(st), a: 1 });
     lights.push({ x: (HUB_X0 + 75.5) * TILE, y: (HUB_Y0 + 28.4) * TILE - 20, r: 84, color: "#8ae8ff", a: 0.9, own: true }); // the records screen shines by itself
     for (const s of this.systems) s.lights?.(r, (l) => lights.push(l));
-    r.lighting(this.life.sky.ambient(clockAmbient()), lights);
+    r.quiet = 0.6; r.lighting(this.life.sky.ambient(clockAmbient()), lights); // nobody fights here: the land may speak up more than a street does
     r.emissive();
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
     for (const [img, gx, gy] of glow) c.drawImage(img, gx, gy);

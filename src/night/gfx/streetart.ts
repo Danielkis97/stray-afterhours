@@ -202,6 +202,12 @@ const TRAIT: Record<string, string[]> = {
   splitter: [".x...x.", "xx...xx", ".x.x.x.", "xx...xx", ".x...x."],
   mender: ["..xxx..", "..xxx..", "xxxxxxx", "..xxx..", "..xxx.."],
 };
+const art = new Map<string, HTMLCanvasElement>();
+function kept(key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) { let cv = art.get(key); if (cv) return cv; if (art.size > 600) art.clear(); cv = document.createElement("canvas"); cv.width = w; cv.height = h; paint(cv.getContext("2d")!); art.set(key, cv); return cv; }
+/** The ring at an elite's feet, one step of its turn. */
+const ringArt = (rr: number, a: string, b: string, on: number, off: number, step: number) => { const R = Math.ceil(rr) + 2, H = Math.ceil(rr * 0.55) + 2; return kept(`${rr.toFixed(1)}${a}${b}${off},${step}`, R * 2 + 1, H * 2 + 1, (c) => { pixArc(c, R, H, rr, rr * 0.55, 1, a, 0, Math.PI * 2, [on, b ? on + off * 2 : off], -step); if (b) pixArc(c, R, H, rr, rr * 0.55, 1, b, 0, Math.PI * 2, [on, on + off * 2], -step + on + off); }); };
+/** A name over a head, dark all round so that it reads on fire as on snow. */
+const nameArt = (text: string, color: string) => kept(text + color, text.length * 4 + 3, 9, (c) => { for (const [i, j] of ROUND) ctxText(c, text, 1 + i, 1 + j, "#0c0914"); ctxText(c, text, 1, 1, color); });
 const ROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0, speaks?: Set<number>) {
   const far = (e: Enemy) => (e.x - px) ** 2 + (e.y - py) ** 2;
@@ -212,8 +218,8 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
     if (!after) {
       // A flat ring at its feet: a clean line that turns, quick for the swift one, in pieces for the one that splits, two colours for two traits.
       const rr = e.r + 5, on = Math.max(5, Math.round(rr * 0.9)), off = e.affix === "splitter" ? 4 : 3, turn = (e.affix === "swift" ? t * 4 : t * 0.8) * rr;
-      c.globalAlpha = 0.6 + 0.2 * Math.sin(t * 5 + e.id); pixArc(c, X(e.x), Y(e.y), rr, rr * 0.55, 1, a.color, 0, Math.PI * 2, [on, b ? on + off * 2 : off], -turn);
-      if (b) pixArc(c, X(e.x), Y(e.y), rr, rr * 0.55, 1, b.color, 0, Math.PI * 2, [on, on + off * 2], -turn + on + off);
+      const g = ringArt(rr, a.color, b ? b.color : "", on, off, ((Math.round(turn) % (b ? 2 * (on + off) : on + off)) + 2 * (on + off)) % (b ? 2 * (on + off) : on + off));
+      c.globalAlpha = 0.6 + 0.2 * Math.sin(t * 5 + e.id); c.drawImage(g, X(e.x) - (g.width >> 1), Y(e.y) - (g.height >> 1));
       c.globalAlpha = 1;
     } else {
       c.globalCompositeOperation = "source-over";
@@ -223,7 +229,7 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
         for (const [d, col] of [[1, "#16121f"], [0, AFFIX[id].color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); } }
         continue;
       }
-      for (const [w, up] of (b ? [[a, 38], [b, 46]] : [[a, 38]]) as [{ name: string; color: string }, number][]) { const x = X(e.x) - w.name.length * 2, y = Y(e.y) - up; for (const [i, j] of ROUND) ctxText(c, w.name, x + i, y + j, "#0c0914"); ctxText(c, w.name, x, y, w.color); }
+      for (const [w, up] of (b ? [[a, 38], [b, 46]] : [[a, 38]]) as [{ name: string; color: string }, number][]) { const g = nameArt(w.name, w.color); c.drawImage(g, X(e.x) - w.name.length * 2 - 1, Y(e.y) - up - 1); }
     }
   }
 }

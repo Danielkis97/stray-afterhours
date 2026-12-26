@@ -44,6 +44,24 @@ test("the Staff Meeting: a keeper every wave, never two at once, and a rest afte
   expect(most).toBe(1); expect(came.slice(0, 3)).toEqual(["ratking", "dogcatcher", "fatcat"]); expect(rest).toBeGreaterThan(9); expect(r.law!.n).toBeGreaterThanOrEqual(3); expect(r.dawn).toBeFalsy();
 });
 
+test("nobody is offered what his rule takes away again", async () => {
+  const { rollBlessings, BLESSINGS } = await load<typeof import("../src/night/game/objectives")>("game/objectives"), S = await load<typeof import("../src/night/game/street")>("game/street");
+  const gifts = (id: LawId | null) => { const r = night(id), seen = new Set<string>(); for (let i = 0; i < 200; i++) for (const b of rollBlessings(r)) seen.add(b.id); return seen; };
+  expect(gifts(null).size).toBe(BLESSINGS.length); for (const [id, off] of Object.entries(O.IDLE_GIFTS) as [LawId, string[]][]) { const seen = gifts(id); expect(seen.size).toBe(BLESSINGS.length - off.length); for (const b of off) expect(seen.has(b)).toBe(false); }
+  for (const off of Object.values(O.IDLE_DEALS)) for (const i of off!) expect(S.DEALS[i]).toBeTruthy(); // the numbers are places in that list
+  // Rattlejack cannot heal over time: four talents that all do something.
+  const jack = night("hand", "robot"); expect(jack.passives.size).toBe(4); expect(jack.passives.has("regen") || jack.passives.has("spareparts")).toBe(false);
+  // It is dark already, and nothing heals: neither the blackout nor the food truck comes.
+  const dark = night("dark"), lives = night("lives"); dark.wave = lives.wave = 4; for (let i = 0; i < 20; i++) { expect(dark.street.start(dark, "blackout")).toBe(false); expect(lives.street.start(lives, "truck")).toBe(false); }
+});
+
+test("the van waits while a keeper of the Staff Meeting holds the ring", () => {
+  const r = night("staff"); r.hurtPlayer = () => {}; walk(r, 60, () => { if (r.boss) r.boss.hp = r.boss.max; }); expect(r.boss).toBeTruthy(); r.phase = "play";
+  const left = () => (r.exfil as unknown as { left: number }).left; r.exfil = { x: r.px + 400, y: r.py, left: 12, channel: 0 } as never;
+  for (let i = 0; i < 60; i++) { r.boss!.hp = r.boss!.max; r.phase = "play"; r.step(1 / 60, 0, 0, false); } expect(left()).toBeCloseTo(12, 5);
+  const plain = walk(night(null), 6); plain.phase = "play"; plain.exfil = { x: plain.px + 400, y: plain.py, left: 12, channel: 0 } as never; for (let i = 0; i < 60; i++) { plain.phase = "play"; plain.step(1 / 60, 0, 0, false); } expect(12 - (plain.exfil as unknown as { left: number }).left).toBeGreaterThan(0.8);
+});
+
 test("tonight takes all eight rules in turn, never one twice in a row, and never a card that means nothing", () => {
   const day = (n: number) => O.dayKey(new Date(Date.UTC(2026, 11, 1) + n * 864e5)), list = Array.from({ length: 1600 }, (_, n) => O.tonight(day(n)));
   for (let i = 1; i < list.length; i++) expect(list[i].law, day(i)).not.toBe(list[i - 1].law);

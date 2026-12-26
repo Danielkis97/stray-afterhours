@@ -36,6 +36,14 @@ function lane(t: Telegraph, foe: boolean): Lane {
   s = { img: p.canvas(), x: x0, y: y0 }; if (plan) rooms.set(plan, s); else lanes.set(t, s); return s;
 }
 
+/** The inside of a lane as one picture: laid under the figures as a tint, and part of the common shape above them. */
+const slabs = new WeakMap<Telegraph, Lane>();
+export function slab(t: Telegraph): Lane {
+  let s = slabs.get(t); if (s) return s; const { dx, dy, len, w } = t.line!, h = w / 2, q: [number, number][] = [[-dy * h, dx * h], [dx * len - dy * h, dy * len + dx * h], [dx * len + dy * h, dy * len - dx * h], [dy * h, -dx * h]];
+  const x = Math.floor(Math.min(...q.map((p) => p[0]))) - 1, y = Math.floor(Math.min(...q.map((p) => p[1]))) - 1, img = document.createElement("canvas"); img.width = Math.ceil(Math.max(...q.map((p) => p[0]))) + 2 - x; img.height = Math.ceil(Math.max(...q.map((p) => p[1]))) + 2 - y;
+  pixPoly(img.getContext("2d")!, q.map(([a, b]) => [a - x, b - y]), t.color); s = { img, x, y }; slabs.set(t, s); return s;
+}
+
 /** A tooth: broad at the gum, a point at the end. */
 function tooth(rect: (x: number, y: number) => void, dx: number, dy: number, len: number, w: number, from = 0) {
   for (let a = from; a <= len; a += 0.7) { const h = (w / 2) * (1 - (Math.max(0, a) / len) ** 1.6); for (let o = -h; o <= h; o += 0.7) rect(Math.round(dx * a - dy * o), Math.round(dy * a + dx * o)); }
@@ -85,14 +93,15 @@ export class Warnings {
     const takes = (a: number, b: number, d: number, e: number) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, d); y1 = Math.max(y1, e); };
     if (un.width !== W || un.height !== H) { un.width = W; un.height = H; } else u.clearRect(0, 0, W, H);
     for (const t of seen) if (plain(t) && foe(t)) {
-      const x = X(t.x), y = Y(t.y); u.fillStyle = mix(t.color, "#ffffff", 0.25);
-      if (t.line) { const { dx, dy, len, w } = t.line, h = w / 2, q: [number, number][] = [[x - dy * h, y + dx * h], [x + dx * len - dy * h, y + dy * len + dx * h], [x + dx * len + dy * h, y + dy * len - dx * h], [x + dy * h, y - dx * h]]; pixPoly(u, q); for (const [a, b] of q) takes(a, b, a, b); }
-      else { const r = Math.max(3, Math.round(t.r)); hoop((a, b, w, h) => u.fillRect(a, b, w, h), x, y, r, r + 1); takes(x - r, y - r, x + r, y + r); }
+      const x = X(t.x), y = Y(t.y);
+      if (t.line) { const s = slab(t); u.drawImage(s.img, x + s.x, y + s.y); takes(x + s.x, y + s.y, x + s.x + s.img.width, y + s.y + s.img.height); }
+      else { u.fillStyle = t.color; const r = Math.max(3, Math.round(t.r)); hoop((a, b, w, h) => u.fillRect(a, b, w, h), x, y, r, r + 1); takes(x - r, y - r, x + r, y + r); }
     }
     x0 = Math.max(0, Math.floor(x0) - 4); y0 = Math.max(0, Math.floor(y0) - 4); const bw = Math.min(W, Math.ceil(x1) + 5) - x0, bh = Math.min(H, Math.ceil(y1) + 5) - y0;
     if (bw > 0 && bh > 0) {
+      u.globalCompositeOperation = "source-atop"; u.fillStyle = "#ffffff40"; u.fillRect(x0, y0, bw, bh); u.globalCompositeOperation = "source-over"; // the edge is a step lighter than the tint
       const lay = (list: number[][]) => { for (const [a, b] of list) c.drawImage(un, x0, y0, bw, bh, x0 + a, y0 + b, bw, bh); };
-      lay(FAR); c.globalCompositeOperation = "source-in"; c.fillStyle = DARK; c.fillRect(0, 0, W, H); c.globalCompositeOperation = "source-over"; lay(NEAR); c.globalCompositeOperation = "destination-out"; lay([[0, 0]]); c.globalCompositeOperation = "source-over";
+      lay(FAR); c.globalCompositeOperation = "source-in"; c.fillStyle = DARK; c.fillRect(x0 - 4, y0 - 4, bw + 8, bh + 8); c.globalCompositeOperation = "source-over"; lay(NEAR); c.globalCompositeOperation = "destination-out"; lay([[0, 0]]); c.globalCompositeOperation = "source-over";
     }
     for (const t of seen) { const x = X(t.x), y = Y(t.y); if (t.line ? !t.look && t.line.w < 6 : false) { const s = lane(t, foe(t)); c.drawImage(s.img, x + s.x, y + s.y); } else if (plain(t) && !foe(t)) { const s = t.line ? lane(t, false) : null, q = s ?? { img: ring(Math.max(3, Math.round(t.r)), t.color), x: 0, y: 0 }; c.drawImage(q.img, s ? x + q.x : x - (q.img.width >> 1), s ? y + q.y : y - (q.img.height >> 1)); } }
     // Only the next few say which way they come; the rest is the shape and its colour filling up.

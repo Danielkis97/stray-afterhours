@@ -30,7 +30,7 @@ import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
 import { PLAIN, Tone } from "../gfx/tone";
-import { fang, Warnings } from "../gfx/warnings";
+import { fang, slab, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
@@ -758,8 +758,8 @@ export class RunView {
       c.strokeStyle = t.color;
       c.fillStyle = t.color;
       if (t.line) {
-        const { dx, dy, len, w } = t.line, h = w / 2, x0 = X(t.x), y0 = Y(t.y), slab = (a: number) => pixPoly(c, [[x0 - dy * h, y0 + dx * h], [x0 + dx * a - dy * h, y0 + dy * a + dx * h], [x0 + dx * a + dy * h, y0 + dy * a - dx * h], [x0 + dy * h, y0 - dx * h]]);
-        c.globalAlpha = 0.24; slab(len); c.globalAlpha = 0.42; slab(len * k);
+        const { dx, dy, len, w } = t.line, h = w / 2, x0 = X(t.x), y0 = Y(t.y), fill = (a: number) => pixPoly(c, [[x0 - dy * h, y0 + dx * h], [x0 + dx * a - dy * h, y0 + dy * a + dx * h], [x0 + dx * a + dy * h, y0 + dy * a - dx * h], [x0 + dy * h, y0 - dx * h]]);
+        const s = slab(t); c.globalAlpha = 0.24; c.drawImage(s.img, x0 + s.x, y0 + s.y); c.globalAlpha = 0.42; fill(len * k);
       } else {
         c.globalAlpha = 0.18;
         ellipse(c, X(t.x), Y(t.y), t.r, t.r * 0.7);
@@ -1061,7 +1061,7 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
-    r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
+    r.quiet = 1; r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
@@ -2069,8 +2069,7 @@ export class RunView {
       ellipse(c, Math.round(e.x + e.dx - r.ox), Math.round(e.y + e.dy - r.oy), 26, 18);
       c.globalAlpha = 1;
     }
-    c.fillStyle = "#0b0c1688";
-    ellipse(c, x, y, Math.max(5, e.r), Math.max(2, e.r * 0.4));
+    const under = footShade(Math.max(5, e.r)); c.drawImage(under, x - (under.width >> 1), y - (under.height >> 1));
     const disguised = e.kind === "mimic" && e.state === 0;
     const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0 && !disguised && !(e.kind === "possum" && e.state === 9);
     const now = this.run.time, small = !e.boss && !e.def.structure; if (small) this.foes.look(e, now, this.run.px, this.run.py, this.run.tower?.state === "rewind");
@@ -2148,6 +2147,12 @@ export function elementMark(c: CanvasRenderingContext2D, el: string, cx: number,
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (tone[r[i]]) p.set(i + 1, j + 1, tone[r[i]]); }); p.outline("#0b0812", false); signs.set(key, (s = p.canvas()));
   }
   c.drawImage(s, Math.round(cx) - 5, Math.round(cy) - (s.height >> 1));
+}
+/** The shadow under somebody's feet, one picture per size. */
+const shades: HTMLCanvasElement[] = [];
+function footShade(r: number) {
+  const R = Math.round(r); let cv = shades[R]; if (cv) return cv; const h = Math.max(2, Math.round(r * 0.4)); cv = document.createElement("canvas"); cv.width = R * 2 + 3; cv.height = h * 2 + 3;
+  pixOval(cv.getContext("2d")!, R + 1, h + 1, R, h, "#0b0c1688"); return (shades[R] = cv);
 }
 function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
   pixOval(c, x, y, Math.max(0.5, rx), Math.max(0.5, ry), c.fillStyle as string); // hard pixels: a smooth edge beside drawn ones reads as another game
