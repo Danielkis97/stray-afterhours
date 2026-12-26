@@ -1,4 +1,4 @@
-# Übergabe, 25. Dezember 2026
+# Übergabe, 26. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -74,6 +74,17 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - Verbrennende und schmelzende Gegner kosten je 0,09 und 0,07 ms, einfaches Umfallen fast nichts. Deshalb das Budget `FALLS` in `game/render.ts`.
 - Große Bilder werden vorher in Häppchen gemalt: Bosse (`bossSlices`), der nächste Raum im Turm samt Zahnrädern (`roomAhead` in `gfx/towerart.ts`).
 - Alles, was einmal gemalt und behalten wird, kommt aus `surface()` und `pen()` (`gfx/surface.ts`), sonst ist es nach einem Absturz der Grafik leer.
+
+- Das große Gesicht im Band (Ultimate, Aufstieg, Rivale) wird vorher in kleinen Schritten gemalt (`faceAhead` in `main.ts`, `cutAhead` in `gfx/cutin.ts`).
+  Ein neues Band mit einer anderen Farbe dort eintragen, sonst stockt das Bild bis zu einer Zehntelsekunde.
+
+## Fallen, in die wir schon getappt sind
+
+- **Größe der Oberfläche** (Einstellungen, 90 bis 130 %): `zoom: var(--ui)` vergrößert alles in `#overlay` und `#lobby`. Bilder, die das Fenster füllen
+  und mit `innerWidth` oder `getBoundingClientRect` gemessen werden, brauchen `zoom: calc(1 / var(--ui))`, Höhen mit `100vh` brauchen `/ var(--ui)`.
+- **Eingefrorene Testkopie**: ein Vite-Server mit `watch: null` liefert nach einem Wechsel des Standes den alten Code weiter. Nach jedem Einfrieren neu
+  starten und vergleichen, was er wirklich ausliefert. Sonst prüfen die Tests den falschen Stand und sind trotzdem grün.
+- **Breite von Bildern der Stadt**: rechts ist Platz für den Schatten. Wer wissen will, wo ein Haus steht, nimmt den Umriss (`Life.covers`), nicht die Bildbreite.
 
 ## Neue Regeln in einer Nacht: so geht es
 
