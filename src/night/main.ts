@@ -933,6 +933,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "bell" && !run?.tower) introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
   if (kind === "district") { toast(`DISCOVERED: ${text}`, true); sound.play("c:quarter"); }
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
+  if (kind === "extracted") { coachT = 0; $("coach").classList.add("hidden"); } // no advice about a van that has just left
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
   if (kind === "victory" && run?.dawn === "home") return; // the morning goes on first (openDawn), and ends on the last page
@@ -1404,6 +1405,7 @@ function updateHud(now: number) {
     $("wave-left").textContent = d.state === "fight" ? (d.cur.kind === "boss" ? "boss hall" : `${d.left} left`) : d.shaft ? "the way down is open" : "choose a door";
   }
   if (run.tower) { $("wave").textContent = `FLOOR ${run.tower.floor + 1}`; $("wave-left").textContent = towerLine(run.tower); }
+  if (run.phase === "extracted") $("wave-left").textContent = "ON THE WAY HOME";
   const bellB = $("btn-bell"); bellB.classList.toggle("hidden", !run.tower);
   if (run.tower) { const tw = run.tower, ready = tw.state === "stroke" && tw.t >= 0.8; bellB.classList.toggle("ready", ready); $("bell-cd").style.transform = `scaleY(${tw.state === "stroke" ? (ready ? 0 : 1 - tw.t / 0.8) : 1})`; }
   diveHud(run, diveHost);

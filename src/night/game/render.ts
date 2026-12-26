@@ -63,6 +63,8 @@ const BREATH_PAL = [
   ["#ffffff", "#f0ffb0", "#b8ff6a", "#5ad83a", "#2a8a2a", "#2a3a2a", "#0e3a12"],
   ["#ffffff", "#ffe0f8", "#ff8ae8", "#ff4fd8", "#b02ae0", "#3a1a4a", "#3a0a4a"], // hellfire (evolved Smoker)
 ];
+/** Skills that turn round whoever plays them, whatever the ground is like. */
+const ROUND_HIM = new Set<string>(["coldshoulder", "drones", "snowglobe", "spraycan", "thunderdome"]);
 // Crisp shaded pixel puffs (lit top-left, darker rim) so the fire reads as painted pixel art, not a blur.
 const balls = new Map<string, HTMLCanvasElement>();
 function pixBall(base: string, light: string, shade: string, rad: number) {
@@ -220,7 +222,7 @@ export class RunView {
   private brokenIn = new WeakSet<object>(); // cells whose new floor is already painted
   /** The van and the lifts, and whoever leaves with them. */
   private ride: Getaway;
-  constructor(private run: Run, private r: Renderer) { this.ride = new Getaway(run, r); this.enterMap(); this.foes.tells = (e) => { if (run.sound) voice(run.sound, "wind", e); }; }
+  constructor(private run: Run, private r: Renderer) { this.ride = new Getaway(run, r); this.enterMap(); this.foes.tells = (e) => { if (run.sound && r.onScreen(e.x, e.y, 0)) voice(run.sound, "wind", e); }; }
   /** Also called when the player drops to the next floor of The Depths. */
   enterMap() {
     const { run, r } = this;
@@ -464,7 +466,7 @@ export class RunView {
   // A laser: wide soft halo, a flickering coloured body, a white-hot core and glowing ends.
   private drawBreath(sk: { level: number; evo: boolean; data: number[] }, dt: number, former = false) {
     const { run, r } = this, c = r.ctx, ox0 = r.ox, oy0 = r.oy, X = (x: number) => x - ox0, Y = (y: number) => y - oy0;
-    if (run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
+    if (this.showPlayer && run.time - (sk.data[1] ?? -9) < 0.16 && this.flames.length < 500) {
       const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
       const prism = sk.evo || sk.level >= 7, el = Math.floor(run.time / 2.5) % 4;
       const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
@@ -1045,11 +1047,11 @@ export class RunView {
     }
     for (const z of run.zones) if (z.kind === "well" && lights.length < 240) lights.push({ x: z.x, y: z.y, r: z.r * 1.2, color: "#8a4aff", a: 0.8 });
     for (let i = 0; i < Math.min(12, run.allies.length); i++) lights.push({ x: run.allies[i].x, y: run.allies[i].y - 8, r: 34, color: "#8cf05a", a: 0.6, own: true });
-    if (run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage, own: true });
-    if (run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7, own: true });
-    if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1, own: true });
+    if (this.showPlayer && run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage, own: true });
+    if (this.showPlayer && run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7, own: true });
+    if (this.showPlayer && run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1, own: true });
     this.ride.lights(lights);
-    if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
+    if (run.exfil && run.phase !== "extracted") lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
     // A big flash lights the ground, but never so much that whoever stands in it is burnt away to white.
@@ -1370,7 +1372,7 @@ export class RunView {
     // Player health bar under the feet, Tollan style.
     const hpw = this.showPlayer ? 24 : 0;
     c.fillStyle = "#16121f";
-    c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
+    if (hpw) c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
     c.fillStyle = "#4a1a24";
     c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, hpw, 2);
     c.fillStyle = run.hp / run.stats.maxHp < 0.3 ? "#ff5a4a" : "#7ee08a";
@@ -1612,6 +1614,7 @@ export class RunView {
   private orbits(dt: number, former: boolean) {
     const { run, r } = this, c = r.ctx, ox = r.ox, oy = r.oy, X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
     for (const sk of run.skills) {
+      if (!this.showPlayer && ROUND_HIM.has(sk.id)) continue; // whoever is on the way home took it along
       if (sk.id === "neonbeam" && sk.data[0] > 0 && this.showPlayer) {
         // The disco ball hangs over the player while the lasers sweep, turning (gfx/fun).
         const img = discoBall(Math.floor(this.t * 10));

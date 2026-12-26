@@ -14,15 +14,17 @@ test("somebody gets out: three seconds in the circle, the save at once, the last
   await page.evaluate(`${N}.startRun()`); await page.waitForFunction(`${N}.run && ${N}.run.phase === "play" && ${N}.run.time > 0.2`, undefined, { timeout: 20_000 });
   const r = await page.evaluate(async () => {
     const run = (window as unknown as { __night: { run: Record<string, any> } }).__night.run, said: string[] = [], next = () => new Promise((f) => requestAnimationFrame(f)), saved = () => JSON.parse(localStorage.getItem("stray-night-profile-v3")!), play = run.sound.play.bind(run.sound);
-    run.sound.play = (c: string) => { said.push(c); play(c); }; run.hurtPlayer = () => {}; run.xp = -1e9; run.score = 50000; run.caps = 60; const was = saved().caps as number; run.devSkipWave(5);
+    run.sound.play = (c: string) => { said.push(c); play(c); }; run.hurtPlayer = () => {}; run.xp = -1e9; run.score = 50000; run.caps = 60; const was = saved().caps as number; run.devSkipWave(5); for (const s of ["drones", "neonbeam"]) run.devSetSkill(s, 5);
     const left = run.exfil.left as number, busy = () => { if (run.phase === "levelup") run.choose(0); if (run.phase === "arcana") run.chooseArcana(0); };
     while (45 - run.exfil.left < 2) { busy(); run.px = run.exfil.x + 80; run.py = run.exfil.y; await next(); } run.exfil.channel = 0; const from = run.time as number;
     while (run.phase !== "extracted") { busy(); run.px = run.exfil.x + 8; run.py = run.exfil.y + 6; await next(); } const took = run.time - from, clock = run.time as number, at = performance.now(), end = () => !!document.querySelector(".end-screen");
-    await next(); await next(); const caps = saved().caps - was, how = saved().history[0], early = end(); while (!end() && performance.now() - at < 6000) await next();
-    return { left, took, caps, how: how.how, time: how.time, clock, early, wait: performance.now() - at, stood: run.time === clock, said: said.filter((c) => /van|honk/.test(c)) };
+    run.beams.push({ pts: [{ x: run.px, y: run.py }, { x: run.px + 90, y: run.py }], life: 0.3, max: 0.3, color: "#fff", width: 9 }); run.rings.push({ x: run.px, y: run.py, r: 9, max: 90, speed: 200, damage: 0, el: null, color: "#fff", hit: new Set(), knock: 0, width: 4 });
+    await next(); await next(); const caps = saved().caps - was, how = saved().history[0], early = end(); while (performance.now() - at < 900) await next(); const clockSays = document.getElementById("wave-left")!.textContent, tip = !document.getElementById("coach")!.classList.contains("hidden"), air = run.beams.length + run.rings.length; while (!end() && performance.now() - at < 6000) await next();
+    return { left, took, caps, how: how.how, time: how.time, clock, early, clockSays, tip, air, wait: performance.now() - at, stood: run.time === clock, said: said.filter((c) => /van|honk/.test(c)) };
   });
   expect(r.left).toBe(45); expect(r.took).toBeGreaterThan(2.9); expect(r.took).toBeLessThan(3.2);
   expect(r.caps, "caps and pay are in the save two pictures later").toBeGreaterThanOrEqual(160); expect(r.how).toBe("extracted"); expect(r.time).toBe(Math.round(r.clock)); expect(r.stood, "the clock of the night stands still during the show").toBe(true);
+  expect(r.clockSays, "the van does not wait any more").toBe("ON THE WAY HOME"); expect(r.tip, "nor does anybody explain how to get in").toBe(false); expect(r.air, "no beam hangs over the empty street").toBe(0);
   expect(r.early).toBe(false); expect(r.wait).toBeGreaterThan(1900); expect(r.wait).toBeLessThan(4000);
   expect(r.said).toEqual(["c:vancome", "honk", "c:vandoor", "c:vanshut", "c:vango"]); await expect(page.locator("#overlay")).toContainText("EXTRACTED"); expect(errors).toEqual([]);
 });
@@ -46,4 +48,16 @@ test("the show only watches: a night with it and one without are the same night,
   expect(r.a.phase).toBe("extracted"); expect(r.a.on).toBe(true); expect(r.a.lights).toBeGreaterThan(2); expect(r.a.said).toEqual(["c:vancome", "honk", "c:vandoor", "c:vanshut", "c:vango"]);
   expect(r.miss.phase).toBe("play"); expect(r.miss.gone).toBe(true); expect(r.miss.on, "nobody was taken along").toBe(false); expect(r.miss.said).toEqual(["c:vancome", "honk", "c:vango"]);
   expect(r.lift.phase).toBe("extracted"); expect(r.lift.said).toEqual(["c:liftcome", "c:liftgate", "c:liftshut", "c:liftgo"]); expect(r.up.said).toEqual(["c:liftcome", "c:liftgo"]);
+});
+
+test("a van that waits longer comes just as quickly: the thirteen seconds of the keepsake are at the end", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(async () => {
+    const P = "/src/night/", { Run } = await import(/* @vite-ignore */ P + "game/run.ts"), { Getaway } = await import(/* @vite-ignore */ P + "game/getaway.ts"), out: number[][] = [];
+    for (const more of [0, 13]) {
+      const run = new Run("cat", {}, 11, 1), ride = new Getaway(run, { onScreen: () => true, ox: run.px - 320, oy: 0 }); run.xp = -1e9; run.hurtPlayer = () => {}; ride.step(1 / 60); run.devSkipWave(5); run.exfil.left += more; const far: number[] = [];
+      for (let i = 0; i < 130; i++) { run.step(1 / 60, 0, 0, false); ride.step(1 / 60); if (i % 60 === 0 || i === 120) { const l: { x: number; r: number }[] = []; ride.lights(l); far.push(Math.round((l.find((q) => q.r === 40)?.x ?? -1e6) - 42 - run.exfil.x)); } } out.push(far);
+    } return out;
+  });
+  expect(r[0][2], "after two seconds it stands at its place").toBe(0); expect(r[1]).toEqual(r[0]);
 });

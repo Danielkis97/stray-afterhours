@@ -89,7 +89,8 @@ export class Getaway {
     if (home >= 0.05) this.leapt = true;
     return this.leapt;
   }
-  private arrived(s: Stop) { return s.born < 0 ? 1 : Math.min(1, (s.lift ? this.run.time - s.born : EXFIL_WINDOW - s.at.left) / COME); }
+  /** How much of the way in is behind it. Not read from the time it has left: a keepsake can add to that (game/crossings). */
+  private arrived(s: Stop) { return s.born < 0 ? 1 : Math.min(1, (this.run.time - s.born) / COME); }
   /** Where it is right now: on its way in, standing, or on its way out. `z` is the height of the lift. */
   private at(s: Stop, out = s === this.stop ? this.home - GO : this.run.time - (s as Gone).left - 0.12) {
     const go = Math.max(0, out), a = this.arrived(s);
@@ -179,9 +180,12 @@ export class Getaway {
   }
 }
 
-/** The crowd runs after it and gives up. The night is over and on the books by then; nothing here counts any more. */
+/** The crowd runs after it and gives up, and whatever was still in the air burns out. The night is over and on the books by
+ *  then; nothing here counts any more. */
 export function chase(run: Run, dt: number) {
   run.telegraphs.length = 0;
+  for (const b of run.beams) b.life -= dt; run.beams = run.beams.filter((b) => b.life > 0);
+  for (const g of run.rings) g.r += g.speed * dt; run.rings = run.rings.filter((g) => g.r < g.max);
   for (const s of run.shots) { s.x += s.vx * dt; s.y += s.vy * dt; s.t += dt; s.life -= dt; } run.shots = run.shots.filter((s) => s.life > 0);
   const x = run.exfil; if (!x) return;
   for (const e of run.enemies) {

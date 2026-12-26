@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
 import type * as Ears from "./hear";
 // The sounds of the night (src/night/core/cues, pen, bake). Nobody can listen in a test, so every cue is painted into memory and
 // measured: loudness against what was there before, clipping, clicks, length, and whether one can tell them apart.
@@ -84,6 +85,27 @@ test("the rules ask for the right voice: every fighter, every keeper, and only t
   expect(r.keepers).toEqual(r.names.map((k) => [`c:boss:${k}`, `c:turn:${k}`, `c:fell:${k}`]));
   expect(r.seen).toContain("c:fall:rat"); expect(r.unseen).toContain("kill"); expect(r.unseen.some((c) => c.startsWith("c:"))).toBe(false);
   console.log("still with the old knock:", r.unknown.join(" ") || "nobody"); expect(r.unknown.filter((k) => k.startsWith("no cue"))).toEqual([]);
+});
+
+test("the big moments speak too, and no name in the game is without a sound", async ({ page }) => {
+  await bare(page);
+  // A name nobody has painted would only be silent, so every one that is written down in the game is looked up.
+  const files = ["src/night/main.ts", ...readdirSync("src/night/game").filter((f) => f.endsWith(".ts")).map((f) => `src/night/game/${f}`)];
+  const written = [...new Set(files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/"(c:[a-z]+(?::[a-z]+)?)"/g)].map((m) => m[1])))];
+  for (const c of ["c:wave", "c:region", "c:trophy", "c:quarter", "c:ready", "c:ascend", "c:rival", "c:awake", "c:due", "c:room", "c:pact", "c:duck"]) expect(written).toContain(c);
+  const r = await page.evaluate(async (written) => {
+    const P = "/src/night/", { Run } = await import(/* @vite-ignore */ P + "game/run.ts"), { KEEPERS, told } = await import(/* @vite-ignore */ P + "core/cues.ts");
+    const fresh = () => { const run = new Run("cat", {}, 5, 1), said: string[] = []; run.sound = { play: (c: string) => said.push(c) }; return { run, said }; };
+    const go = (run: any, n: number, till = () => false) => { for (let i = 0; i < n && !till(); i++) { run.hp = run.stats.maxHp; run.bossIntro = 0; if (run.phase !== "play") run.phase = "play"; run.step(1 / 60, 0, 0, false); } };
+    const a = fresh(); a.run.chargeUlt(2); a.run.chargeUlt(2); a.run.ascend(); a.run.ascend();
+    const b = fresh(); b.run.rivals.start(b.run, b.run.px + 80, b.run.py); const foe = b.run.rivals.foe.e; go(b.run, 150); foe.hp = foe.max * 0.4; go(b.run, 120, () => b.said.includes("c:awake"));
+    const stand: Record<string, number> = {};
+    for (const k of Object.keys(KEEPERS)) { const { run, said } = fresh(); run.wave = 40; run.spawnBoss(k); const e = run.boss; if (!e?.boss.late) continue; e.boss.phase = 1; e.hp = e.max * 0.2; go(run, 900, () => { if (run.boss) e.hp = e.max * 0.2; return said.includes(`c:stand:${k}`); }); stand[k] = said.filter((c) => c.startsWith("c:stand:")).length; }
+    return { silent: written.filter((c) => !told(c.slice(2))), ready: a.said.filter((c) => c === "c:ready").length, ascend: a.said.filter((c) => c === "c:ascend").length, rival: b.said.filter((c) => c === "c:rival").length, awake: b.said.filter((c) => c === "c:awake").length, stand };
+  }, written);
+  console.log("last stands heard:", JSON.stringify(r.stand));
+  expect(r.silent).toEqual([]); expect([r.ready, r.ascend, r.rival, r.awake]).toEqual([1, 1, 1, 1]);
+  expect(Object.keys(r.stand).length).toBeGreaterThan(5); expect(Object.values(r.stand).every((n) => n === 1)).toBe(true);
 });
 
 test("the frequent cues have a body and a tail now, and are as loud as they were", async ({ page }) => {
