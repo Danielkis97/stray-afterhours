@@ -1,5 +1,6 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 import { STRAY_SOUNDS } from "../strays";
+import { kept } from "./store";
 export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
@@ -26,7 +27,10 @@ const PREFS = "stray-night-sound";
 type Prefs = { enabled: boolean; music: boolean; sfxVol: number; musicVol: number };
 function loadPrefs(): Prefs {
   const d = { enabled: true, music: true, sfxVol: 0.8, musicVol: 0.7 };
-  try { return { ...d, ...JSON.parse(localStorage.getItem(PREFS) ?? "{}") }; } catch { return d; }
+  try {
+    const p = { ...d, ...JSON.parse(localStorage.getItem(kept.name(PREFS)) ?? "{}") } as Prefs, vol = (v: unknown, or: number) => (typeof v === "number" && v >= 0 && v <= 1 ? v : or);
+    return { ...p, sfxVol: vol(p.sfxVol, d.sfxVol), musicVol: vol(p.musicVol, d.musicVol) };
+  } catch { return d; }
 }
 
 export class Sound {
@@ -46,7 +50,9 @@ export class Sound {
   set sfxVol(v: number) { this.vol.sfx = v; if (this.sfx) this.sfx.gain.value = v; this.save(); }
   get musicVol() { return this.vol.music; }
   set musicVol(v: number) { this.vol.music = v; if (this.mus) this.mus.gain.value = v; this.save(); }
-  private save() { try { localStorage.setItem(PREFS, JSON.stringify({ enabled: this.enabled, music: this.musicOn, sfxVol: this.vol.sfx, musicVol: this.vol.music })); } catch { /* preferences are optional */ } }
+  private save() { try { localStorage.setItem(kept.name(PREFS), JSON.stringify({ enabled: this.enabled, music: this.musicOn, sfxVol: this.vol.sfx, musicVol: this.vol.music })); } catch { /* preferences are optional */ } }
+  /** Another save was chosen: how loud it is there, or for a fresh one as loud as it is now. */
+  recall(fresh: boolean) { if (fresh) { this.save(); return; } const p = loadPrefs(); this.enabled = p.enabled; this.musicOn = p.music; this.vol = { sfx: p.sfxVol, music: p.musicVol }; if (this.sfx) this.sfx.gain.value = p.sfxVol; if (this.mus) this.mus.gain.value = p.musicVol; }
   private sfx: GainNode | null = null;
   private mus: GainNode | null = null;
   private budgetT = 0;

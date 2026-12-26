@@ -61,14 +61,16 @@ import { pickupSprite, vanSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, forgetRescue, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
-import { settings, saveSettings, applyUi, easeLight, pickLight } from "./core/settings";
+import { settings, saveSettings, recallSettings, applyUi, easeLight, pickLight } from "./core/settings";
 import { kept } from "./core/store";
 import { faultLines, safely } from "./core/faults";
-import { KEY_ACTIONS, bindKey, keyFor, keyLabel, resetKeys } from "./core/keys";
+import { KEY_ACTIONS, bindKey, keyFor, keyLabel, recallKeys, resetKeys } from "./core/keys";
+import { packSave, playClock, unpackSave } from "./game/saves";
+import { bindSlots, slotRow } from "./ui/slots";
 import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } from "./data/boards";
 import { TRICKS } from "./game/skate";
 import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
@@ -626,7 +628,7 @@ function trip() {
 function saveText(name: string, text: string, type = "application/json") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const exportSave = () => saveText(`thirteen-tolls-save-${new Date().toISOString().slice(0, 10)}.json`, exportProfile());
+const exportSave = () => { safely(() => { if (run && !isOver(run)) saveSuspend(); }); playClock.flush(); saveText(`thirteen-tolls-save-${new Date().toISOString().slice(0, 10)}.json`, packSave()); };
 let rescueRead = false;
 /** The note at the bottom edge: what is wrong with the save, and what helps. It waits until no fight is on. */
 function saveNote() {
@@ -1103,8 +1105,9 @@ function phaseCut(line: string, kind: string) {
 // ---------------------------------------------------------------- first-time tips
 // Steam plan 4: the first time a system shows up in a run, a short line explains it, once per profile.
 const TIPS_KEY = "stray-night-tips";
-const seenTips = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? "[]") as string[]; } catch { return []; } })());
-const saveTips = () => { try { localStorage.setItem(TIPS_KEY, JSON.stringify([...seenTips])); } catch { /* private mode */ } };
+const readTips = () => { try { const l = JSON.parse(localStorage.getItem(kept.name(TIPS_KEY)) ?? "[]"); return (Array.isArray(l) ? l : []) as string[]; } catch { return []; } };
+const seenTips = new Set<string>(readTips());
+const saveTips = () => { try { localStorage.setItem(kept.name(TIPS_KEY), JSON.stringify([...seenTips])); } catch { /* private mode */ } };
 let coachT = 0, bossSeen = 0; // bossSeen: 1 while a boss's first attack is on its way, 2 once it is over
 /** What does it on the device in the player's hands: the bound key, the pad's button, or the button on the screen. */
 function btn(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `<kbd data-btn='${pad}'>${pad}</kbd>` : `<kbd>${device === "touch" || k === "unbound" ? esc(screen) : k}</kbd>`; }
@@ -1513,16 +1516,33 @@ function closeOverlay() {
 // The title: the first thing one sees. "Wake up" strikes the bell, the eye closes, and the town is there.
 let titled = false, title: Title | null = null;
 function openTitle() {
-  titled = true; const ch = activeCharacter(profile), home = homeStrokes(profile);
+  titled = true;
   overlay(`<div class="title-page"><canvas id="title-art" aria-hidden="true"></canvas><div class="title-menu"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><p>The clock strikes thirteen. The city sleeps. <b>You do not.</b></p>
-    <button class="btn primary" id="wake">Wake up ▶</button><button class="btn" id="title-how">How the night works</button><button class="btn" id="title-set">Settings</button>
-    <small>${ch ? `${esc(ch.name)} · ${home.length} of 13 strokes home` : "A new night"}</small></div></div>`, "title");
+    ${slotRow()}<button class="btn primary" id="wake">Wake up ▶</button><button class="btn" id="title-how">How the night works</button><button class="btn" id="title-set">Settings</button>
+    <small>${esc(whoWakes())}</small></div></div>`, "title");
   title = mountTitle($<HTMLCanvasElement>("title-art"), () => ({ hung: homeStrokes(profile), gold: goldStrokes(profile) }));
+  bindSlots($("overlay"), changeSave, noSaves);
   $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $("wake").focus({ preventScroll: true });
 }
+// Another of the three saves was taken up, or the chosen one emptied. Its settings, keys and loudness count at once; the town
+// behind the title still belongs to the one before, so the page is loaded anew behind the closed eye.
+let strange = false;
+function changeSave(fresh: boolean) {
+  strange = true; forgetRescue(); rescueRead = false; recallSettings(fresh); recallKeys(fresh); sound.recall(fresh); seenTips.clear(); for (const t of readTips()) seenTips.add(t);
+  playClock.load(); profile = loadProfile(); refreshHudKeys(); saveNote();
+  const row = document.querySelector(".saves"), line = document.querySelector(".title-menu > small"); if (!row || !line) { openTitle(); return; }
+  row.outerHTML = slotRow(true); line.textContent = whoWakes(); bindSlots($("overlay"), changeSave, noSaves); ($("overlay").querySelector<HTMLElement>(`[data-undo="${kept.slot}"]`) ?? $("wake")).focus({ preventScroll: true });
+}
+const noSaves = () => toast("THIS BROWSER KEEPS NO SAVES", true), whoWakes = () => { const ch = activeCharacter(profile); return ch ? `${ch.name} · ${homeStrokes(profile).length} of 13 strokes home${kept.read(SUSPEND) ? " · a night is still open" : ""}` : "A new night"; };
+/** Loads the page anew. Nothing of this one is written any more: what is on the disk is what counts. `door`: what waits after it. */
+function turnPage(door: "title" | "woken" | "" = "") { try { if (door) sessionStorage.setItem(DOOR, door); } catch { /* then the title comes up as always */ } kept.closed = true; location.reload(); }
+const DOOR = "stray-night-door";
 function wake() {
   const page = document.querySelector(".title-page"); if (!titled || overlayMode !== "title" || !page || page.classList.contains("gone")) return; page.classList.add("gone"); sound.play("gong");
-  title!.strike(() => { titled = false; title = null; closeOverlay(); welcome(); });
+  title!.strike(() => {
+    if (strange && !kept.failing) { turnPage("woken"); return; }
+    titled = false; title = null; closeOverlay(); if (strange) { hub = null; renderPicks(); renderClass(); renderDaily(); enterHub(); } welcome(); // a browser that keeps nothing: on in this tab
+  });
 }
 /** What waits behind the title: a face for whoever is new, or the night that is still open. */
 function welcome() { if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
@@ -2160,7 +2180,8 @@ function openSettings(back?: () => void) {
       + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
       + row("Pad rumble", "A push in the hand with every heavy hit.", opts(opt("rumble-on", "On", settings.rumble), opt("rumble-off", "Off", !settings.rumble)))
       + `<p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>`)}
-    ${group("tape", "Your save", row("Save data", "A file to keep, or to carry to another computer.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`))}
+    ${group("tape", "Your save", row("Save data", "One file with everything: locker, open night, settings and keys.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`)
+      + (titled ? "" : row("Three saves", "The title keeps three beds, one for each of you.", opts(`<button class="btn" data-set="title">Back to the title</button>`))))}
     </div></div>`, "settings");
   mountStage($("set-stage"));
   const again = () => { saveSettings(); openSettings(settingsBack); const b = document.querySelector<HTMLElement>(`[data-set="${last}"]`) ?? $("set-done"); b.focus(); };
@@ -2181,6 +2202,7 @@ function openSettings(back?: () => void) {
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
     else if (k === "export") { exportSave(); return; }
+    else if (k === "title") { if (kept.failing || (run && !isOver(run) && !saveSuspend())) { noSaves(); return; } playClock.flush(); turnPage("title"); return; }
     else if (k === "far-on" || k === "far-off") settings.farSound = k === "far-on";
     else if (k === "import") { if (!importArmed) { importArmed = true; again(); return; } importArmed = false; $<HTMLInputElement>("set-file").click(); return; }
     else if (k === "fullscreen") { const done = () => again(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => { holdEscape(); done(); }, done); return; }
@@ -2188,12 +2210,14 @@ function openSettings(back?: () => void) {
   }));
   $<HTMLInputElement>("set-file").onchange = async (ev) => {
     const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return;
-    if (importProfile(await f.text())) {
-      profile = loadProfile();
+    const got = unpackSave(await f.text());
+    if (got.error !== null) toast(got.error.toUpperCase(), true);
+    else {
+      run = null; got.write(); profile = loadProfile(); // the night on the screen is over: it must not write over the one that just came in
       // A browser that keeps nothing would forget it with the reload: then it is used as it is, in this tab.
-      if (kept.failing) { settingsBack(); if (scene !== "run") { renderPicks(); renderClass(); renderDaily(); enterHub(); } toast("SAVE IMPORTED FOR THIS TAB ONLY · THE BROWSER DID NOT TAKE IT", true); }
-      else { toast("SAVE IMPORTED", true); location.reload(); }
-    } else toast("THAT FILE IS NOT A THIRTEEN TOLLS SAVE", true);
+      if (kept.failing) { recallSettings(false); recallKeys(false); sound.recall(false); playClock.load(); view = null; $("hud").classList.add("hidden"); settingsBack(); renderPicks(); renderClass(); renderDaily(); enterHub(); toast("SAVE IMPORTED FOR THIS TAB ONLY · THE BROWSER DID NOT TAKE IT", true); }
+      else { toast("SAVE IMPORTED", true); turnPage(titled ? "title" : ""); }
+    }
   };
   document.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach((b) => (b.onclick = () => {
     keyCapture = b.dataset.bind!; last = ""; openSettings(settingsBack);
@@ -2337,8 +2361,8 @@ const BTN = "button:not(:disabled), a[href], select, input[type=range]";
 document.addEventListener("pointerover", (e) => { const b = (e.target as Element).closest?.(BTN); if (b && !b.contains(e.relatedTarget as Node | null)) sound.play("tick"); });
 document.addEventListener("focusin", () => { if (input.pad.active) sound.play("tick"); });
 document.addEventListener("click", (e) => { if ((e.target as Element).closest?.(BTN)) sound.play("click"); }, true);
-addEventListener("pagehide", () => saveSuspend());
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveSuspend(); if (!kept.closed) sound.rest(document.hidden && !settings.farSound); });
+addEventListener("pagehide", () => { saveSuspend(); playClock.flush(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { saveSuspend(); playClock.flush(); } if (!kept.closed) sound.rest(document.hidden && !settings.farSound); });
 // A pad that drops out mid-run (battery, cable) pauses the game, as consoles do.
 addEventListener("gamepaddisconnected", () => { if (run?.phase === "play") { openPause(); toast("CONTROLLER DISCONNECTED", true); } });
 
@@ -2490,7 +2514,8 @@ function picture(now: number) {
   if (groundwork()) { if (run && (!run.tower || roomAhead(run.tower, 8))) bossAhead(run, 8); warm.step(); return; }
   warm.step(!overlayMode);
   padStep(dt);
-  if (title && overlayMode === "title" && title.warm() > 40) return; // the town has been drawn once, now it waits behind the picture
+  if (title && overlayMode === "title" && title.warm() > 40) { feedStep(); return; } // the town has been drawn once, now it waits behind the picture
+  if (run ? run.phase !== "paused" : scene === "hub" && !titled) playClock.tick(dt);
   if (run && view) {
     // A choice without cards on the table would stand still for good: deal them again.
     if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
@@ -2585,7 +2610,7 @@ async function boot() {
   let early = true; const first = () => { if (!early) return; warm.step(); requestAnimationFrame(first); }; first();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
   await loadStreet(); streetReady = true; early = false;
-  profile = loadProfile(); saveNote(); // another tab may just have put its night away
+  profile = loadProfile(); playClock.load(); saveNote(); // another tab may just have put its night away
   renderPicks();
   renderClass();
   renderDaily();
@@ -2593,7 +2618,9 @@ async function boot() {
   requestAnimationFrame(frame);
   document.getElementById("curtain")?.remove();
   // Tests and bots walk straight into the town; `?title` shows them the picture as well.
-  if (!(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("title")) openTitle();
+  let door = ""; try { door = sessionStorage.getItem(DOOR) ?? ""; sessionStorage.removeItem(DOOR); } catch { /* no such thing here */ }
+  if (door === "woken") welcome();
+  else if (door === "title" || !(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("title")) openTitle();
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.

@@ -1,5 +1,6 @@
 // Player settings that change only how the game looks and feels, never the simulation: screen shake, damage
 // numbers, full-screen flashes, pad rumble. Kept in localStorage next to the sound preferences.
+import { kept } from "./store";
 export type Settings = {
   shake: number; // 0..1 of the full screen shake
   numbers: "all" | "crits" | "off"; // damage numbers: every hit, only crits and callouts, or none
@@ -16,12 +17,18 @@ const KEY = "stray-night-settings";
 const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1, farSound: false, fps: 0 };
 
 function load(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULTS }; }
+  try {
+    const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(kept.name(KEY)) ?? "{}") } as Settings;
+    for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) if (typeof s[k] !== typeof DEFAULTS[k] || (typeof s[k] === "number" && !(s[k] as number >= 0))) (s as Record<string, unknown>)[k] = DEFAULTS[k]; // a file from somewhere else may hold anything
+    return s;
+  } catch { return { ...DEFAULTS }; }
 }
+/** Another save was chosen: how it is set, or for a fresh one how the game is set right now. */
+export function recallSettings(fresh: boolean) { if (fresh) saveSettings(); else { chosen = null; decided = false; Object.assign(settings, load()); } applyUi(); }
 export const settings: Settings = load();
 /** Applies the interface size to the page (menus, HUD, town). */
 export function applyUi() { document.documentElement.style.setProperty("--ui", String(settings.ui)); }
-export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify({ ...settings, light: chosen ?? settings.light })); } catch { /* private mode */ } }
+export function saveSettings() { try { localStorage.setItem(kept.name(KEY), JSON.stringify({ ...settings, light: chosen ?? settings.light })); } catch { /* private mode */ } }
 // A machine that cannot keep up gets the simple light for this session. What the player picked stays in the save, and
 // once they pick again it is their word that counts.
 let chosen: Settings["light"] | null = null, decided = false;
