@@ -1,5 +1,8 @@
 // Synthesised sound effects plus a quiet generative bassline. No audio files.
 import { STRAY_SOUNDS } from "../strays";
+import { Shelf, type Baked } from "./bake";
+import { told, VOICES } from "./cues";
+import { Pen } from "./pen";
 export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" | "kill" | "dash" | "gem" | "level" | "boom" | "zap" | "hurt" | "chest" | "shield" | "break" | "boss" | "coin" | "end" | "throw" | "key"
   | "gun" | "fire" | "ice" | "beam" | "bubble" | "slam" | "blade" | "pop" | "crack" | "laser" | "honk" | "roar" | "whoosh" | "bass" | "howl" | "heart" | "coo" | "slap"
   // The 36 Stray-only skills (owner 28.10.: a sound of their own each).
@@ -11,7 +14,9 @@ export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" 
   // The things one can use in the open world (game/spots). lamp, note and echo carry a number: which one.
   | "hint" | "stamp" | "page" | "found" | "sit" | "splash" | "petals" | "toll" | "answer" | "owl" | "lens" | "star" | "feat" | "crackle" | "snow" | "thump" | "cork" | "sip" | "beacon" | "horn" | "brew" | "ghost" | `lamp:${number}` | `note:${number}` | `echo:${number}`
   // Sounds from the Stray packs (src/night/strays), named s:<sound>.
-  | `s:${string}`;
+  | `s:${string}`
+  // The big moments, the keepers and the voices of the street (core/cues), named c:<what>:<who>.
+  | `c:${string}`;
 const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, hitfire: 0.045, hitfrost: 0.045, hitvolt: 0.045, hittoxic: 0.045, crit: 0.12, heavy: 0.1, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
   pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12, gong: 0.3 };
@@ -72,6 +77,8 @@ export class Sound {
   }
   /** Where on the screen a cue comes from, -1 left to 1 right; 0 for everything without a place of its own. */
   where: ((cue: Cue) => number) | null = null;
+  /** Where in the world the next cue comes from, set by whoever knows it better than `where`. */
+  at: number | null = null;
   /** The side the last cue was played on, for tests. */
   side = 0;
   private sides = new Map<number, StereoPannerNode>();
@@ -101,6 +108,7 @@ export class Sound {
         this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        this.shelf = new Shelf(this.noise); void this.shelf.bake(VOICES);
       }
       if (!this.resting) void this.ctx.resume().catch(() => {});
     } catch {
@@ -145,18 +153,23 @@ export class Sound {
   }
   play(cue: Cue) {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
-    const now = this.ctx.currentTime, gap = GAP[cue] ?? 0;
-    if (now - (this.last.get(cue) ?? -1) < gap) return;
+    const own = cue.startsWith("c:") ? told(cue.slice(2)) : null, key = own ? `c:${own.group}` as Cue : cue;
+    const now = this.ctx.currentTime, gap = own ? own.gap : GAP[cue] ?? 0;
+    if (now - (this.last.get(key) ?? -1) < gap || (own?.with && now - (this.last.get(`c:${own.with}`) ?? -1) < 0.12)) return;
     if (now - this.budgetT > 0.1) { this.budgetT = now; this.budgetN = 0; }
-    if (CHATTER.has(cue) && this.budgetN >= 7) return;
+    if ((own ? own.small : CHATTER.has(cue)) && this.budgetN >= 7) return;
     this.budgetN++;
-    this.last.set(cue, now);
-    if (DUCK.has(cue) && this.mus) {
+    this.last.set(key, now); if (own?.with) this.last.set(`c:${own.with}`, now);
+    const duck = own ? own.duck : DUCK.has(cue) ? 0.35 : 0;
+    if (duck && this.mus) {
       const g = this.mus.gain;
-      g.cancelScheduledValues(now); g.setTargetAtTime(this.vol.music * 0.45, now, 0.02); g.setTargetAtTime(this.vol.music, now + 0.35, 0.25);
+      g.cancelScheduledValues(now); g.setTargetAtTime(this.vol.music * 0.45, now, 0.02); g.setTargetAtTime(this.vol.music, now + duck, 0.25);
     }
     this.sink = this.place(this.where?.(cue) ?? 0);
-    const r = 0.92 + Math.random() * 0.16;
+    this.make(cue, 0.92 + Math.random() * 0.16);
+  }
+  /** The recipe of a cue, played right now; `r` shifts its pitch a little. */
+  private make(cue: Cue, r: number) {
     switch (cue) {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;
       case "throw": this.hiss(0.12, 0.04, 900); this.tone(300, 520, 0.08, 0.012); break;
@@ -281,13 +294,27 @@ export class Sound {
       case "brew": for (let i = 0; i < 7; i++) this.tone((180 + Math.random() * 260) * r, 520 + Math.random() * 300, 0.09, 0.03, "sine", i * 0.11); this.tone(660, 1320, 0.5, 0.018, "triangle", 0.7); break;
       case "ghost": this.tone(587, 580, 0.9, 0.016, "sine"); this.tone(740, 733, 1.1, 0.014, "sine", 0.16); this.tone(880, 872, 1.3, 0.012, "sine", 0.34); break;
       default:
-        if (cue.startsWith("s:")) STRAY_SOUNDS[cue.slice(2)]?.(this.synth, r);
+        if (cue.startsWith("c:")) this.tell(cue.slice(2));
+        else if (cue.startsWith("s:")) STRAY_SOUNDS[cue.slice(2)]?.(this.synth, r);
         else if (cue.startsWith("lamp:")) { const f = [262, 294, 330, 392, 440, 523, 587, 659, 784][Number(cue.slice(5))] ?? 523; this.hiss(0.16, 0.05, 1400); this.tone(f, f, 1.6, 0.035, "sine", 0.05); this.tone(f * 2, f * 2, 0.9, 0.014, "sine", 0.07); }
         else if (cue.startsWith("note:") || cue.startsWith("echo:")) { const far = cue[0] === "e", f = [262, 294, 330, 392, 440, 523, 587][Number(cue.slice(5))] ?? 440, v = far ? 0.3 : 1; this.tone(f * 0.98, f, 0.5, 0.05 * v, "sine", far ? 0.06 : 0); this.tone(f * 2, f * 2.01, 0.22, 0.018 * v, "triangle", far ? 0.06 : 0); if (far) this.tone(f, f * 0.995, 0.8, 0.009, "sine", 0.32); else this.tone(150, 320, 0.09, 0.05, "sine"); }
         break;
       case "end": [294, 247, 196, 147].forEach((f, i) => this.tone(f, f * 0.85, 0.4, 0.05, "triangle", i * 0.1)); break;
     }
   }
+  private shelf: Shelf | null = null;
+  private crowd = 0; private crowdT = 0;
+  /** A cue of core/cues: from the shelf where there is one, painted live otherwise. */
+  private tell(name: string) {
+    const t = told(name), c = this.ctx!, now = c.currentTime; if (!t || !this.noise) return;
+    // Where many fall at once each is a little softer: a street that is cleared is one large sound, not thirty.
+    let vol = t.vol; if (t.small) { this.crowd = this.crowd * Math.exp((this.crowdT - now) / 0.4) + 1; this.crowdT = now; vol /= 1 + 0.28 * (this.crowd - 1); }
+    const out = c.createGain(); out.gain.value = vol; out.connect(this.sink ?? this.sfx!);
+    const pen = new Pen({ ctx: c, out, noise: this.noise }, now), take = t.shelf?.(), b = take && this.shelf?.get(take.name);
+    if (b) this.spin(b, out, take.rate); else t.make(pen);
+    t.under?.(pen);
+  }
+  private spin(b: Baked, to: AudioNode, rate = 1) { const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = b.buf; s.playbackRate.value = rate; g.gain.value = b.gain; s.connect(g); g.connect(to); s.start(); }
   // ---------------------------------------------------------------- music
   // Drum & bass, all synthesised (owner 26.10.: "hype, drum and bass"). Night: 172 BPM two-step in A minor, a
   // breakbeat with ghost snares, a detuned Reese bass through the drive, a soft sine pad and a plucked arpeggio

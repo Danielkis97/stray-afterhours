@@ -159,7 +159,7 @@ export class Dive {
     this.cur = r; this.path.push(r.id); this.roomT = 0; this.surge = null; this.surgeT = 5; this.valveCd = 0;
     this.state = "fight"; this.toys = this.layToys(r);
     run.startWave(this.floor * ROOMS_PER_FLOOR + r.row - 1);
-    run.shake = Math.max(run.shake, 0.5); run.sound?.play("boss");
+    run.shake = Math.max(run.shake, 0.5); if (r.kind !== "boss") run.sound?.play("c:room");
     this.finds.room();
     if (r.kind === "boss") return; // startWave brought the boss
     run.onEvent("room", r.kind === "flood" && this.rails ? "LAST TRAIN" : ROOM_NAME[r.kind], r);
@@ -223,7 +223,7 @@ export class Dive {
       if (s.hold < PACT_HOLD) continue;
       this.stones = [];
       s.pact.apply(run, this); run.recompute(); run.hp = Math.min(run.hp, run.stats.maxHp); run.blessings.push(s.pact.name); this.pacts++;
-      run.sound?.play("boss"); run.shake = Math.max(run.shake, 0.6);
+      run.sound?.play("c:pact"); run.shake = Math.max(run.shake, 0.6);
       run.particles.push({ x: s.x, y: s.y - 10, vx: 0, vy: 0, life: 0.7, max: 0.7, color: s.pact.color, size: 170, kind: "ring" }, { x: s.x, y: s.y - 14, vx: 0, vy: 0, life: 0.35, max: 0.35, color: s.pact.color, size: 60, kind: "flash" });
       run.onEvent("toast", `${s.pact.name.toUpperCase()} · ${s.pact.give.toUpperCase()}`);
       return;

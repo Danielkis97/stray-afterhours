@@ -58,7 +58,7 @@ export function startUltimate(run: Run) {
   run.hitStop = Math.max(run.hitStop, 0.3);
   run.shake = 1;
   run.castT = 0.5;
-  run.sound?.play("boss");
+  run.sound?.play(`c:ult:${run.classId}`);
   run.particles.push({ x: run.px, y: run.py - 14, vx: 0, vy: 0, life: 0.6, max: 0.6, color: def.color, size: 90, kind: "flash" });
   run.particles.push({ x: run.px, y: run.py - 6, vx: 0, vy: 0, life: 0.7, max: 0.7, color: def.color, size: 200, kind: "ring" });
   run.onEvent("ult", run.ultEcho ? "ENCORE!" : run.ultLevel > 1 ? `${def.name.toUpperCase()} ${["", "II", "III", "IV", "MAX"][up]}` : def.name.toUpperCase(), run.classId);

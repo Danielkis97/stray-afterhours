@@ -1,4 +1,5 @@
 import { FoeView, WINDS } from "./foeview";
+import { voice } from "./ears";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
 import { pen } from "../gfx/surface";
@@ -194,7 +195,7 @@ export class RunView {
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
   private brokenIn = new WeakSet<object>(); // cells whose new floor is already painted
-  constructor(private run: Run, private r: Renderer) { this.enterMap(); }
+  constructor(private run: Run, private r: Renderer) { this.enterMap(); this.foes.tells = (e) => { if (run.sound) voice(run.sound, "wind", e); }; }
   /** Also called when the player drops to the next floor of The Depths. */
   enterMap() {
     const { run, r } = this;

@@ -7,6 +7,7 @@ import { Collision } from "../world/collision";
 import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
+import { fallen } from "./ears";
 import { Tower } from "./tower";
 import { clockworkFalls, clockworkOpen } from "./clockwork";
 import { TOWER_NAMES, generateTower } from "../world/tower";
@@ -495,7 +496,7 @@ export class Run {
     e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1);
     this.boss = e;
     this.clampBossInArena();
-    this.sound?.play("boss");
+    this.sound?.play(`c:boss:${kind}`);
     this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
   }
   // A point just outside the visible screen, reachable on foot.
@@ -885,7 +886,7 @@ export class Run {
       const x = e.x, y = e.y, dmg = 14 * this.waveScale();
       this.telegraphs.push({ x, y, r: 28 * this.stats.area, t: 0, max: 0.7, color: "#ffb04a", onDone: () => this.explode(x, y, 28 * this.stats.area, dmg, "fire", false) });
     }
-    this.sound?.play("kill");
+    fallen(this, e);
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
     // The body pops, flashes white and squashes flat before it fades (drawn by the renderer).
@@ -986,13 +987,13 @@ export class Run {
     this.shake = 1;
     this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.9, max: 0.9, color: "#ffd25c", size: 260, kind: "ring" });
     this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.8, max: 0.8, color: "#ffd25c", size: 110, kind: "flash" });
-    this.sound?.play("boss");
+    this.sound?.play("c:ascend");
     this.onEvent("ascend", ASCENSIONS[this.classId].name.toUpperCase(), this.classId);
   }
   chargeUlt(v: number) {
     if (this.ult >= 1) return;
     this.ult = Math.min(1, this.ult + v);
-    if (this.ult >= 1) { this.sound?.play("level"); this.onEvent("ultready", ""); }
+    if (this.ult >= 1) { this.sound?.play("c:ready"); this.onEvent("ultready", ""); }
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
   devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }

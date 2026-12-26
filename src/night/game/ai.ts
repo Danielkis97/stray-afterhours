@@ -615,7 +615,7 @@ function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number
     b.phase = 1; b.inv = 1.8; b.z = 0; b.held = false;
     e.state = 9; e.t = 1.8; e.tell = true;
     run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
-    run.shake = 1; run.sound?.play("boss");
+    run.shake = 1; run.sound?.play("c:turn:ratking");
     run.ring(e.x, e.y, 260, 220, hit(0.15), null, "#ff5a4a", { hostile: true, width: 8 });
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
     return;
