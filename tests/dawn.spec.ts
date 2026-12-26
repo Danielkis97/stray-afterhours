@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { room, shut } from "./bare";
 
 // The city can be won (rules 2): the Landlord falls, the sun comes up, and one goes home or stays awake.
 const start = async (page: Page, size?: { width: number; height: number }) => {
@@ -14,10 +15,12 @@ const toDawn = async (page: Page) => {
   await expect(page.locator("#dawn-home")).toBeVisible();
 };
 
-test("the Landlord's fall opens the morning, only in the city and only under the new rules, and both answers replay", async ({ page }) => {
-  test.setTimeout(120_000); const errors = await start(page);
+// The rules need no page.
+test.afterAll(shut);
+test("the Landlord's fall opens the morning, only in the city and only under the new rules, and both answers replay", async () => {
+  test.setTimeout(120_000); const page = await room("");
   const out = await page.evaluate(async () => {
-    const { Run, RULES } = await (Function("return import('/src/night/game/run.ts')")() as Promise<any>), hooks = { openShrine() {}, pickShrine() {} };
+    const { Run, RULES } = await (globalThis as any).load("game/run"), hooks = { openShrine() {}, pickShrine() {} };
     const key = (q: any) => [Math.round(q.score), q.kills, Math.round(q.px * 100), Math.round(q.hp * 100), q.wave, q.phase, q.dawn, q.enemies.length].join();
     const play = (o: any, answer?: boolean) => { const r = new Run("bull", {}, 77, o.heat ?? 1, [], [], o.stage ?? "city"); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k: string) => r.said.push(k); r.phase = "play"; r.devSkipWave(o.wave ?? 49); r.devKillBoss();
       let open = -1, hurt = 0; for (let i = 0; i < 60 * (o.s ?? 30) && !["dead", "victory"].includes(r.phase); i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.chooseArcana(0);
@@ -30,18 +33,18 @@ test("the Landlord's fall opens the morning, only in the city and only under the
     return { opens: home.open > 0 && home.open < 7, hurt: home.hurt, home: [home.r.phase, home.r.dawn, home.r.said.includes("victory")], stay: [stay.r.dawn, stay.r.time > stay.open + 5 || stay.r.phase === "dead", stay.r.said.includes("cityyours")],
       same: [again(home.r) === key(home.r), again(stay.r) === key(stay.r), again(hot.r, 3) === key(hot.r)], wait: wait.r.dawn, old: [old.r.dawn, old.r.said.includes("cityyours")], rat: rat.r.dawn, second: [second.r.dawn, home.r.score > wait.r.score] };
   });
-  expect(out).toEqual({ opens: true, hurt: 0, home: ["victory", "home", true], stay: ["stay", true, true], same: [true, true, true], wait: "open", old: ["", true], rat: "", second: ["", true] }); expect(errors).toEqual([]);
+  expect(out).toEqual({ opens: true, hurt: 0, home: ["victory", "home", true], stay: ["stay", true, true], same: [true, true, true], wait: "open", old: ["", true], rat: "", second: ["", true] });
 });
 
-test("the Depths have a bottom: below the eleventh keeper, once, and never before", async ({ page }) => {
-  test.setTimeout(120_000); const errors = await start(page);
+test("the Depths have a bottom: below the eleventh keeper, once, and never before", async () => {
+  test.setTimeout(120_000); const page = await room("");
   const out = await page.evaluate(async () => {
-    const { Run, RULES } = await (Function("return import('/src/night/game/run.ts')")() as Promise<any>);
+    const { Run, RULES } = await (globalThis as any).load("game/run");
     const at = (floor: number, rules = RULES) => { const r = new Run("bull", {}, 77, 1, [], [], "depths"); r.log.rules = rules; r.onEvent = () => {}; r.phase = "play"; r.dive.floor = floor; r.devSkipWave(floor * 5 + 4); const kind = r.boss?.kind; r.devKillBoss();
       for (let i = 0; i < 60 * 9 && r.dawn !== "open"; i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.chooseArcana(0); r.hp = r.stats.maxHp; r.step(1 / 60, 0, 0, false); } const dawn = r.dawn; r.chooseDawn(true); return [kind, dawn, r.phase]; };
     return { last: at(10), before: at(9), old: at(10, 1), again: at(21) };
   });
-  expect(out.last).toEqual(["ratking", "open", "victory"]); expect(out.before.slice(0, 2)).toEqual(["landlord", ""]); expect(out.old[1]).toBe(""); expect(out.again[1]).toBe(""); expect(errors).toEqual([]);
+  expect(out.last).toEqual(["ratking", "open", "victory"]); expect(out.before.slice(0, 2)).toEqual(["landlord", ""]); expect(out.old[1]).toBe(""); expect(out.again[1]).toBe("");
 });
 
 test("home with the sun: a closed window brings it back, everything is safe, the names roll and the night is on the books", async ({ page }) => {
