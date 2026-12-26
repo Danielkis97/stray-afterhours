@@ -1,5 +1,6 @@
 // How rivals look (rules in game/rivals): the other Strays in their own figures, with the same awakening the player has.
 // A dark red edge and a hot ring say "enemy", a light edge says "friend". Drawing only.
+import { pixOval } from "./pixline";
 import { ctxText } from "./font";
 import { mix } from "./pixel";
 import { atlasFrame } from "./streetatlas";
@@ -45,7 +46,7 @@ export function drawRival(c: Ctx, X: Num, Y: Num, e: Enemy, rv: Rivals, t: numbe
     : e.state === 1 ? frame(f.id, up, "attack", Math.min(swing * 0.34, Math.max(0, 0.6 - e.t)))
     : e.state === 2 ? frame(f.id, up, "attack", swing * 0.4 + (f.t % 10 > 0 ? Math.max(0, 0.6 - e.t) : 0))
     : e.state === 3 ? frame(f.id, up, z > 4 ? "ult" : "dash", t, z <= 4) : frame(f.id, up, "run", t, true);
-  c.globalAlpha = 0.4; c.fillStyle = "#05040c"; c.beginPath(); c.ellipse(x, y, z > 4 ? 7 : 11, z > 4 ? 3 : 4.5, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+  c.globalAlpha = 0.4; c.fillStyle = "#05040c"; pixOval(c, x, y, z > 4 ? 7 : 11, z > 4 ? 3 : 4.5, c.fillStyle as string); c.globalAlpha = 1;
   ring(c, x, y, 17, "#ff3a4a", 0, e.tell ? t * 3 : t);
   if ((e.state === 3 || up) && t - ghostT > 0.05) { ghostT = t; ghosts.push({ img, x: e.x, y: e.y - z, face: e.face, t, col }); if (ghosts.length > 10) ghosts.shift(); }
   for (const g of ghosts) { const a = 0.42 - (t - g.t) * 1.6; if (a <= 0 || t < g.t) continue; c.save(); c.globalAlpha = a; c.translate(X(g.x), Y(g.y) - SP_FOOT); if (g.face < 0) c.scale(-1, 1); c.drawImage(tint(g.img, g.col), -g.img.width / 2, 0); c.restore(); }
@@ -59,14 +60,14 @@ export function rivalGround(c: Ctx, X: Num, Y: Num, rv: Rivals, t: number, on: O
 export function rivalObjects(list: (y: number, draw: () => void) => void, c: Ctx, X: Num, Y: Num, rv: Rivals, t: number, on: On) {
   const d = rv.down, f = rv.friend;
   if (d && on(d.x, d.y, 60)) list(d.y, () => { // on one knee: the figure sinks and tips forward
-    const img = frame(d.id, false, "die", 0.28), x = X(d.x), y = Y(d.y); c.globalAlpha = 0.4; c.fillStyle = "#05040c"; c.beginPath(); c.ellipse(x, y, 12, 4.5, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+    const img = frame(d.id, false, "die", 0.28), x = X(d.x), y = Y(d.y); c.globalAlpha = 0.4; c.fillStyle = "#05040c"; pixOval(c, x, y, 12, 4.5, c.fillStyle as string); c.globalAlpha = 1;
     body(c, img, x, y, d.bx > d.x ? 1 : -1, "#fff2c8");
   });
   if (d && on(d.bx, d.by, 40)) list(d.by, () => { const s = atlasFrame("chest"), x = X(d.bx), y = Y(d.by), hop = d.t < 0.6 ? Math.round(Math.sin((d.t / 0.6) * Math.PI) * 26) : 0;
     if (s) c.drawImage(s.img, x - s.ax, y - s.ay - hop); else { c.fillStyle = "#16121f"; c.fillRect(x - 9, y - 13 - hop, 18, 14); c.fillStyle = "#a8703a"; c.fillRect(x - 8, y - 12 - hop, 16, 12); c.fillStyle = "#ffcf4a"; c.fillRect(x - 2, y - 8 - hop, 4, 4); } });
   if (f && on(f.x, f.y, 70)) list(f.y, () => {
     const x = X(f.x), y = Y(f.y), img = f.state === "hit" ? frame(f.id, true, "attack", f.t) : f.state === "bye" ? frame(f.id, true, "victory", f.t) : frame(f.id, true, f.cd > 0 ? "run" : "dash", t, true);
-    c.globalAlpha = 0.4; c.fillStyle = "#05040c"; c.beginPath(); c.ellipse(x, y, 11, 4.5, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+    c.globalAlpha = 0.4; c.fillStyle = "#05040c"; pixOval(c, x, y, 11, 4.5, c.fillStyle as string); c.globalAlpha = 1;
     ring(c, x, y, 16, RIVAL_COLOR[f.id], 0, t); body(c, img, x, y, f.face, "#e8fff4");
   });
 }

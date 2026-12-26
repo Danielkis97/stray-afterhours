@@ -2,6 +2,7 @@
 // comes by and remember it. Who they are and what they say stands in data/folk.ts; how they look in gfx/folkart.ts.
 // Everything is found on the map itself (props, spots, paths, shores), so it stays right when the map changes.
 // Cosmetic only: nothing here touches a run.
+import { pixOval } from "../gfx/pixline";
 import type { Renderer } from "../gfx/renderer";
 import type { GpuLight } from "../gfx/gpu";
 import type { Hub, HubSystem } from "./hub";
@@ -396,7 +397,7 @@ export class Folk implements HubSystem {
       if (!this.started || !r.onScreen(p.x, p.y, HEAD + 14)) continue;
       const { img, lift } = this.look(p, r), off = p.hop > 0 ? p.hopY * Math.sin(Math.min(1, (0.42 - p.hop) / 0.2) * 1.57) : 0, X = Math.round(p.x - r.ox), Y = Math.round(p.y + off - r.oy), seat = p.mode === "act" && !!p.goal?.seat, k = p.trick;
       add(p.y + (seat ? 0.6 : 0), () => {
-        if (!seat) { c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X, Y, Math.max(4, (p.d.small ? 6 : 7) - lift * 0.12), 3, 0, 0, 6.283); c.fill(); }
+        if (!seat) { c.fillStyle = "#0b0c1688"; pixOval(c, X, Y, Math.max(4, (p.d.small ? 6 : 7) - lift * 0.12), 3, c.fillStyle as string); }
         if (p.step.ride && p.mode === "walk" || k && k.s !== "ready" && k.s !== "back") {
           const loose = k && (k.s === "fall" || k.s === "sit"), d = deckFrame(p.d.id === "tansy" ? "nine" : "tag", p.face > 0 ? 0 : 8, loose && k.s === "fall" ? Math.floor(k.t * 22) : 0, k?.s === "air" ? 2 : 0), bx = loose ? Math.round(k.x + Math.min(34, (k.s === "fall" ? k.t : 0.6) * 58) - r.ox) : X; c.drawImage(d.img, bx - d.ax, Y - d.ay - (loose ? 0 : Math.round(k?.z ?? 0)));
         }

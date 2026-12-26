@@ -1,6 +1,7 @@
 // Pictures for the stories of Lowbell (rules in game/quests, words in data/quests): Monday the dog, the forty-first lamp,
 // forty feet of boat in one piece and in two, a whole door, the long wall, and the small things one finds on the way.
 // Every picture is painted once and kept. Whole pixels, dark edges, light from the upper left.
+import { pixOval } from "./pixline";
 import { Pix, darken, lighten, mix, type Color } from "./pixel";
 import { text, textWidth } from "./font";
 import { strip, type Beast } from "./lifeart";
@@ -139,7 +140,7 @@ export const monday = (): Beast => once("monday", () => ({ w: 38, h: 22, ax: 18,
   lie: strip([pose(LIE("d")), pose(LIE("d"))]), up: strip([pose(LIE("k"))]),
 } }));
 export function drawBeastAt(c: Ctx, b: Beast, anim: string, frame: number, x: number, y: number, face: number, z = 0) {
-  c.fillStyle = "#0b0c1677"; c.beginPath(); c.ellipse(x, y, 14 - Math.min(6, z * 0.2), 3.5, 0, 0, 6.283); c.fill();
+  c.fillStyle = "#0b0c1677"; pixOval(c, x, y, 14 - Math.min(6, z * 0.2), 3.5, c.fillStyle as string);
   const s = b.a[anim] ?? b.a.stand, f = face < 0 ? s.l : s.r; c.drawImage(f[((Math.floor(frame) % f.length) + f.length) % f.length], Math.round(x - (face < 0 ? b.w - 1 - b.ax : b.ax)), Math.round(y - b.ay - z));
 }
 export const blanket = () => art("blanket", 44, 14, (p) => { p.ellipse(22, 8, 19, 4.5, "#8a4a6a"); for (let x = 5; x < 40; x += 6) p.vline(x, 5, 7, "#c86a8a"); p.hline(6, 6, 32, "#e8a0b0"); p.ellipse(22, 11, 17, 1.5, "#5a2c4a"); }, 22, 9);

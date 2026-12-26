@@ -1,6 +1,7 @@
 // The bell of Lowbell and everything that crosses between the worlds, in pixels: the bell in its thirteen pieces and the
 // belfry it hangs in, the medals of the strokes, the keepsakes and the works, and what stands on the ground in a run
 // (game/crossings). Drawing only: nothing in here feeds back into the game.
+import { pixOval } from "./pixline";
 import { KEEP, type KeepId } from "../data/bell";
 import type { WorksId } from "../data/works";
 import type { Crossings, Thing } from "../game/crossings";
@@ -182,7 +183,7 @@ const colorOf = (q: Thing) => q.pact?.color ?? KEEP[q.keep].color;
 /** On the ground: the ring one stands in, and the cold light of a clock that holds the street. */
 export function crossGround(c: Ctx, X: Num, Y: Num, k: Crossings, run: Run, t: number, on: On) {
   for (const q of k.things) {
-    if (!on(q.x, q.y, 60) || q.gone || q.t >= 0) continue; const x = X(q.x), y = Y(q.y), col = colorOf(q); c.globalAlpha = 0.4; c.fillStyle = "#08060e"; c.beginPath(); c.ellipse(x, y + 1, 26, 17, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+    if (!on(q.x, q.y, 60) || q.gone || q.t >= 0) continue; const x = X(q.x), y = Y(q.y), col = colorOf(q); c.globalAlpha = 0.4; c.fillStyle = "#08060e"; pixOval(c, x, y + 1, 26, 17, c.fillStyle as string); c.globalAlpha = 1;
     hoop(c, x, y + 1, 25, col, 1, 3, t * 0.7); if (q.hold > 0) hoop(c, x, y + 1, 29, "#fffbe0", Math.min(1, q.hold / q.need));
   }
   // The strike of the clockwork, being wound: thirteen dots round the feet of whoever wears it.

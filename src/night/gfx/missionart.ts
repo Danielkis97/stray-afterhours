@@ -1,7 +1,7 @@
 // Pictures for the short jobs in the city (rules in game/missions, words in data/missions): eleven people with a look of
 // their own, the parcel, two doors, a shutter that jams, four plates and an angry box, a net on a pole, and what lies on
 // the ground around a pie that is gone. Whole pixels; whatever has to be read is drawn after the night has darkened the picture.
-import { pixArc } from "./pixline";
+import { pixArc, pixOval } from "./pixline";
 import { Pix } from "./pixel";
 import { ctxText } from "./font";
 import { art, once, questSign, smallArt, type Art } from "./questart";
@@ -75,12 +75,12 @@ export function missionGround(c: Ctx, X: Num, Y: Num, q: Missions, run: Run, t: 
   if (m.state === "offer" && on(m.x, m.y, 60)) { const k = (t * 0.7) % 1; c.fillStyle = col; for (let i = 0; i < 20; i++) { const g = (i / 20) * 6.283; c.globalAlpha = (1 - k) * 0.8 * a; c.fillRect(X(m.x + Math.cos(g) * (12 + k * 26)) - 1, Y(m.y + Math.sin(g) * (12 + k * 26) * 0.55) - 1, 2, 1); } c.globalAlpha = 1; }
   if (m.kind === "net" && m.state !== "offer" && on(m.tx, m.ty, NET_R + 10)) {
     c.fillStyle = m.count >= m.hp ? "#ffffff" : col; for (let i = 0; i < 48; i++) { const g = (i / 48) * 6.283 + t * 0.2; if (i % 4 === 3) continue; c.globalAlpha = a * 0.9; c.fillRect(X(m.tx + Math.cos(g) * NET_R) - 1, Y(m.ty + Math.sin(g) * NET_R * 0.66) - 1, 3, 2); }
-    c.globalAlpha = 0.12 * a; c.beginPath(); c.ellipse(X(m.tx), Y(m.ty), NET_R, NET_R * 0.66, 0, 0, 6.283); c.fill(); c.globalAlpha = 1;
+    c.globalAlpha = 0.12 * a; pixOval(c, X(m.tx), Y(m.ty), NET_R, NET_R * 0.66, c.fillStyle as string); c.globalAlpha = 1;
   }
   if (m.kind === "wire" && m.state !== "offer") for (let i = 0; i < 4; i++) { const p = m.plates[i]; if (!p) continue; c.globalAlpha = a; for (let k = 1; k < 9; k++) { c.fillStyle = DIM[i]; c.fillRect(X(m.x + (p.x - m.x) * (k / 9)), Y(m.y + (p.y - m.y) * (k / 9) + Math.sin(k * 0.8) * 2), 2, 1); } put(c, X, Y, plate(i, p.lit > 0.25), p.x, p.y); c.globalAlpha = 1; }
   if (m.kind === "liar" && m.state !== "offer" && on(m.x, m.y, 90)) { // what the ground has to say about it
     const s = m.guilty === 1 ? -1 : 1, kind = CASES[m.n].trace, ax = kind === "wet" ? m.x + s * 104 : m.x, ay = kind === "wet" ? m.y + 34 : m.y + 16, bx = m.x + s * 46, by = m.y + 8; c.globalAlpha = a;
-    if (kind === "wet") { c.fillStyle = "#4a7ab0"; c.beginPath(); c.ellipse(X(ax), Y(ay), 20, 9, 0, 0, 6.283); c.fill(); c.fillStyle = "#a8d8f8"; c.fillRect(X(ax) - 9, Y(ay) - 4, 10, 1); c.fillRect(X(ax) + 3, Y(ay) + 2, 7, 1); }
+    if (kind === "wet") { c.fillStyle = "#4a7ab0"; pixOval(c, X(ax), Y(ay), 20, 9, c.fillStyle as string); c.fillStyle = "#a8d8f8"; c.fillRect(X(ax) - 9, Y(ay) - 4, 10, 1); c.fillRect(X(ax) + 3, Y(ay) + 2, 7, 1); }
     for (let i = 1; i < 11; i++) { const k = i / 11, x = ax + (bx - ax) * k, y = ay + (by - ay) * k + Math.sin(k * 3.1) * 7; if (kind === "crumbs") for (let j = 0; j < 4; j++) { c.fillStyle = ["#ffdc9a", "#e0a050", "#b87030"][(i + j) % 3]; c.fillRect(X(x + (hash2(i, j, 3) - 0.5) * 12), Y(y + (hash2(i, j, 8) - 0.5) * 7), 2, 2); } else { const l = i % 2 ? 1 : -1; c.fillStyle = kind === "wet" ? "#8ac8f0" : "#fff8f0"; c.fillRect(X(x) - 2, Y(y + l * 3), 5, 2); c.fillRect(X(x) + (s > 0 ? 3 : -3), Y(y + l * 3), 2, 1); } } c.globalAlpha = 1;
   }
   if (m.kind === "parcel" && m.fall > 0) { c.globalAlpha = 0.8; pixArc(c, X(m.tx), Y(m.ty), BOOM_R, BOOM_R * 0.62, 1, "#ff7a3a"); c.globalAlpha = 1; }

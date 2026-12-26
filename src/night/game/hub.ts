@@ -1,4 +1,4 @@
-import { pixPath } from "../gfx/pixline";
+import { pixPath, pixOval } from "../gfx/pixline";
 import { Collision } from "../world/collision";
 import { pen } from "../gfx/surface";
 import { generateHub, type Station } from "../world/hub";
@@ -302,12 +302,12 @@ export class Hub {
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) yield* this.squares[j * N + i];
   }
   private drawLook(c: CanvasRenderingContext2D, x: number, y: number, l: HeroLook) {
-    if (l.shadow !== false) { c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(x, y, 8, 3, 0, 0, Math.PI * 2); c.fill(); }
+    if (l.shadow !== false) { c.fillStyle = "#0b0c1688"; pixOval(c, x, y, 8, 3, c.fillStyle as string); }
     c.save(); c.translate(x, y - (l.lift ?? 0)); if (l.flip) c.scale(-1, 1); c.drawImage(l.img, -l.ax, -l.ay); c.restore();
   }
   /** Somebody on their own two feet: the shadow and the picture of this moment. */
   private drawStray(c: CanvasRenderingContext2D, x: number, y: number, look: Appearance, view: View, flip: boolean, [anim, at]: [WAnim, number], wind: number) {
-    c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(x, y, 10, 3.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#0b0c1688"; pixOval(c, x, y, 10, 3.5, c.fillStyle as string);
     const img = figureAt(look, view, anim, at, anim === "idle" ? windOn(look, wind, flip, at) : 0); if (!img) return;
     c.save(); c.translate(x, y - AV_FOOT); if (flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
   }
@@ -356,7 +356,7 @@ export class Hub {
       } });
     }
     for (const p of this.yard) if (r.onScreen(p.x, p.y, 40)) list.push({ y: p.y, draw: () => {
-      c.fillStyle = "#0b0c1688"; c.beginPath(); c.ellipse(X(p.x), Y(p.y), 9, 3.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#0b0c1688"; pixOval(c, X(p.x), Y(p.y), 9, 3.5, c.fillStyle as string);
       const fly = PAL_FLIES[p.id]; drawPal(c, X(p.x), Y(p.y), p.id, p.moving || fly ? Math.floor(p.t * (fly ? 10 : 8)) % 6 : 0, p.face, fly ? 14 + Math.sin(p.t * 3) * 2 : 0);
     } });
     for (const n of this.named) {

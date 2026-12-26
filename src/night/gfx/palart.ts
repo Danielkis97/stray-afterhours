@@ -1,7 +1,7 @@
 // How the Lost Ones look (rules in game/pals): eight figures from art/figures/pals.py, the pound wagon and its bars from
 // art/street/pound.py. Friends carry a light outline and stand on a ring of their colour, so nobody takes them for
 // enemies. Drawing only.
-import { pixArc } from "./pixline";
+import { pixArc, pixOval } from "./pixline";
 import { figure } from "./figatlas";
 import { mix, Pix } from "./pixel";
 import { ctxText } from "./font";
@@ -58,7 +58,7 @@ export function drawPal(c: Ctx, x: number, y: number, id: PalId, frame: number, 
 export function palGround(c: Ctx, X: Num, Y: Num, ps: Pals, t: number, on: On) {
   for (const p of ps.crew) {
     if (!on(p.x, p.y, 40)) continue;
-    const x = X(p.x), y = Y(p.y); c.globalAlpha = 0.34; c.fillStyle = "#05040c"; c.beginPath(); c.ellipse(x, y, 10, 4, 0, 0, Math.PI * 2); c.fill();
+    const x = X(p.x), y = Y(p.y); c.globalAlpha = 0.34; c.fillStyle = "#05040c"; pixOval(c, x, y, 10, 4, c.fillStyle as string);
     c.globalAlpha = 0.5; pixArc(c, x, y, 12, 5, 1, PALS[p.id].color); c.globalAlpha = 1;
   }
   const w = ps.wagon;

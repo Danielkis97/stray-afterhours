@@ -1,6 +1,7 @@
 // How the five landmarks look while they are awake (rules in game/landmarks): the lit tiles of the dance floor, crows,
 // falling containers, the wall of water, the Thirteenth Bell. The landmarks themselves are Blender models
 // (art/street/marks.py) that stand in the map as props. Drawing only.
+import { pixOval } from "./pixline";
 import { mix, Pix } from "./pixel";
 import { ctxText, textWidth } from "./font";
 import { atlasFrame, glowOf } from "./streetatlas";
@@ -44,7 +45,7 @@ export function markGround(c: Ctx, X: Num, Y: Num, lm: Landmarks, run: Run, t: n
   for (const d of lm.drops) {
     if (d.t >= DROP_TIME || !on(d.x, d.y, 80)) continue;
     const k = d.t / DROP_TIME, x = X(d.x), y = Y(d.y);
-    c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05040c"; c.beginPath(); c.ellipse(x, y, DROP_R * (0.35 + 0.5 * k), DROP_R * 0.7 * (0.35 + 0.5 * k), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+    c.globalAlpha = 0.25 + k * 0.4; c.fillStyle = "#05040c"; pixOval(c, x, y, DROP_R * (0.35 + 0.5 * k), DROP_R * 0.7 * (0.35 + 0.5 * k), c.fillStyle as string); c.globalAlpha = 1;
     ring(c, x, y, DROP_R, "#ff9a4a", k, t * 2);
   }
 }
