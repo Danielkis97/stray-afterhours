@@ -260,8 +260,12 @@ export class Gpu {
     const gl = this.gl; gl.uniform2f(this.u("size"), w, h); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, n * 10);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
+  private sync: WebGLSync | null = null;
+  /** Ask once before every picture: is the card still busy with the one before? */
+  late() { const f = this.sync, gl = this.gl; if (!f) return false; this.sync = null; if (!this.ok) return false; const done = gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED; gl.deleteSync(f); return !done; }
   /** The finished frame onto the screen: graded and bent pixels hard, bloom soft on top. */
-  present(out: CanvasRenderingContext2D, buf: HTMLCanvasElement, scale: number, shocks: Shock[], glow: number, grade: Grade) {
+  present(out: CanvasRenderingContext2D, buf: HTMLCanvasElement, scale: number, shocks: Shock[], glow: number, grade: Grade) { this.finish(out, buf, scale, shocks, glow, grade); const gl = this.gl; if (!this.sync) { this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } }
+  private finish(out: CanvasRenderingContext2D, buf: HTMLCanvasElement, scale: number, shocks: Shock[], glow: number, grade: Grade) {
     const gl = this.gl, w = buf.width, h = buf.height;
     this.size(w, h); this.upload(this.frame, buf); gl.disable(gl.BLEND);
     const list = shocks.slice(0, 8), W = new Float32Array(32); list.forEach((s, i) => W.set([s.x, s.y, s.r, s.k], i * 4));

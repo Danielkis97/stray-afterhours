@@ -15,10 +15,14 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "map", label: "World map (in town)", canon: "m" },
   { id: "journal", label: "Journal (in town)", canon: "j" },
 ];
+import { kept } from "./store";
 const KEY = "stray-night-keys";
 // chosen key -> canonical key
-let map: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(map)); } catch { /* private mode */ } };
+const load = (): Record<string, string> => { try { const m = JSON.parse(localStorage.getItem(kept.name(KEY)) ?? "{}"); return Object.fromEntries(Object.entries(m ?? {}).filter(([k, c]) => /^(.|[a-z0-9]{1,24})$/su.test(k) && KEY_ACTIONS.some((a) => a.canon === c))) as Record<string, string>; } catch { return {}; } };
+let map = load();
+const save = () => { try { localStorage.setItem(kept.name(KEY), JSON.stringify(map)); } catch { /* private mode */ } };
+/** Another save was chosen: its keys, or for a fresh one those that are in use. */
+export function recallKeys(fresh: boolean) { if (fresh) save(); else map = load(); }
 
 /** The key the game should see for a pressed key (lower case, as KeyboardEvent.key). */
 export function translate(k: string): string {

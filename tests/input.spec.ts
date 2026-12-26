@@ -174,7 +174,7 @@ test("the settings show on a small stage what they do, and none of them is missi
   const errs: string[] = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 }); await town(page); await page.click("#hub-settings");
   const all = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-set]")].map((b) => b.dataset.set).sort());
-  expect(all).toEqual(["export", "far-off", "far-on", "flash-calm", "flash-full", "fullscreen", "import", "keys-reset", "light-full", "light-simple", "marks-off", "marks-on", "num-all", "num-crits", "num-off", "rumble-off", "rumble-on", "tips-off", "tips-on", "tips-reset", "ui-0.9", "ui-1", "ui-1.15", "ui-1.3"]);
+  expect(all).toEqual(["export", "far-off", "far-on", "flash-calm", "flash-full", "fps-0", "fps-120", "fps-30", "fps-40", "fps-60", "fps-90", "fullscreen", "import", "keys-reset", "light-full", "light-simple", "marks-off", "marks-on", "num-all", "num-crits", "num-off", "pad-reset", "pads-auto", "pads-nintendo", "pads-playstation", "pads-xbox", "rumble-off", "rumble-on", "tips-off", "tips-on", "tips-reset", "title", "ui-0.9", "ui-1", "ui-1.15", "ui-1.3"]);
   for (const id of ["#set-sfx", "#set-music", "#set-shake", "#set-done"]) await expect(page.locator(id)).toBeVisible();
   await expect(page.locator("[data-bind]")).toHaveCount(11);
   // The door is in reach however far one has read, and the stage moves on after every press.

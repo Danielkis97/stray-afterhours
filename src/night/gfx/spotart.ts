@@ -5,6 +5,8 @@ import { Pix, darken, lighten, mix, type Color } from "./pixel";
 import { ctxText, text, textWidth } from "./font";
 import { appearanceKey, type Appearance, type AvAnim, type View } from "./avatar";
 import { skinOf } from "./walker_parts";
+import { padPix } from "./padart";
+import { padFor, padSet } from "../core/padkeys";
 import { figureNow, handsAt, paintWalker, WANIMS, WK_FOOT, WK_WATER, WK_X, type WAnim } from "./walker";
 import { REGIONS, type RegionId } from "../world/places";
 import type { GhostAct } from "../data/placetexts";
@@ -57,7 +59,7 @@ const FINGER = ["...oo....", "..oppo...", "..oppo...", "..oppooo.", "..oppppoo",
 /** The key itself: a cap, a pad button or a paw that taps; `down` is one pixel lower. */
 function keyCap(p: Pix, x: number, y: number, key: string, device: Device, down: boolean): number {
   if (device === "touch") { art(FINGER, { o: INK, p: "#fff3d6", P: "#f0d8a8", s: "#d8b888" }, x + 1, y + (down ? 2 : 1), p); return 11; }
-  if (device === "pad") { const d = down ? 1 : 0; p.disc(x + 6, y + 7, 6, INK); p.disc(x + 6, y + 7, 5, "#1f5fa8"); p.disc(x + 6, y + 5 + d, 5, "#4aa3ff"); p.hline(x + 4, y + 1 + d, 5, "#a8d4ff"); text(p, "X", x + 5, y + 3 + d, "#ffffff"); return 13; }
+  if (device === "pad") { const b = padPix(padSet(), padFor("use")[0]); p.draw(b, x, y - 2 + (down ? 1 : 0)); return b.w; }
   const arrow = ARROWS[key], w = Math.max(13, arrow ? 13 : textWidth(key) + 8), d = down ? 1 : 0;
   p.rect(x + 1, y, w - 2, 14, INK); p.rect(x, y + 1, w, 12, INK); p.rect(x + 1, y + 1 + d, w - 2, 12 - d, "#a89a86"); p.rect(x + 1, y + 1 + d, w - 2, 9, "#f6eedd"); p.hline(x + 2, y + 1 + d, w - 4, "#ffffff"); p.set(x + 1, y + 1 + d, "#dccfb8"); p.set(x + w - 2, y + 1 + d, "#dccfb8");
   if (arrow) art(arrow, { x: INK }, x + 4, y + 3 + d, p); else text(p, key, x + ((w - textWidth(key)) >> 1), y + 3 + d, INK);
@@ -65,7 +67,7 @@ function keyCap(p: Pix, x: number, y: number, key: string, device: Device, down:
 }
 /** Key, name and what it does, on one small sign with a tip that points at the thing. */
 export function plateSprite(device: Device, key: string, name: string, use: string): Plate {
-  return once(`plate|${device}|${key}|${name}|${use}`, () => {
+  return once(`plate|${device}|${device === "pad" ? `${padSet()}${padFor("use")[0]}` : key}|${name}|${use}`, () => {
     const make = (down: boolean) => {
       const probe = new Pix(80, 20), kw = keyCap(probe, 0, 0, key, device, false), tw = Math.max(textWidth(name), textWidth(use)), w = kw + tw + 14, h = 21, p = new Pix(w, h + 4);
       p.rect(2, 0, w - 4, h, INK); p.rect(0, 2, w, h - 4, INK); p.rect(1, 1, w - 2, h - 2, INK);

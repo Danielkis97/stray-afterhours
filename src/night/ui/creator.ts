@@ -120,7 +120,7 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
     <header class="cr-head">
       <div><div class="eyebrow">${opts.first ? "WELCOME TO LOWBELL · WHO JUST WOKE UP?" : "MIRROR · CHANGE YOUR LOOK"}</div>
       <h2>${opts.first ? "Who are you tonight?" : "New look."}</h2></div>
-      <label class="cr-name"><span>STREET NAME</span><input id="cr-name" maxlength="18" value="${esc(opts.name)}" autocomplete="off" placeholder="Type a name…"/></label>
+      <label class="cr-name"><span>STREET NAME</span><input id="cr-name" data-letters maxlength="18" value="${esc(opts.name)}" autocomplete="off" placeholder="Type a name…"/></label>
     </header>
     <div class="creator-grid">
       <section class="creator-preview frame">

@@ -174,11 +174,12 @@ const KEY = "stray-night-profile-v3";
 const LEGACY_KEYS = ["stray-night-profile-v2"];
 export const DAILY_RUNS = 3;
 const localId = () => `local-${Math.floor(Math.random() * 1e12).toString(36)}`;
+export { empty as emptyProfile };
 const empty = (): Profile => ({ version: 3, accountId: localId(), stash: [], equipped: {}, caps: 0, best: 0, runs: 0, wins: 0, days: {}, bestWave: 0, unlocked: [...STARTERS], bosses: [], kills: 0, characters: [], activeCharacter: null, unseen: 0 });
 
 // Storage adapter: local today, an API client later. Callers only use loadProfile/saveProfile. write says whether it worked.
-export type ProfileStore = { read(key: string): string | null; write(key: string, value: string): boolean | void };
-export const localStore: ProfileStore = { read: (k) => kept.read(k), write: (k, v) => kept.write(k, v) };
+export type ProfileStore = { read(key: string, slot?: number): string | null; write(key: string, value: string, slot?: number): boolean | void };
+export const localStore: ProfileStore = { read: (k, s) => kept.read(k, s), write: (k, v, s) => kept.write(k, v, s) };
 let store: ProfileStore = localStore;
 export const setProfileStore = (s: ProfileStore) => { store = s; };
 
@@ -193,7 +194,10 @@ export function migrateProfile(raw: Record<string, unknown>): Profile {
   return { ...empty(), ...(p as Profile) };
 }
 
-export function loadProfile(): Profile {
+/** Which of the three saves a profile was read from. It is written back there and nowhere else, whatever is chosen in between. */
+const homeOf = new WeakMap<Profile, number>();
+export function loadProfile(): Profile { const p = readProfile(); homeOf.set(p, kept.slot); return p; }
+function readProfile(): Profile {
   try {
     const cur = store.read(KEY);
     if (cur) {
@@ -218,7 +222,8 @@ export function loadProfile(): Profile {
 const BACKUP = KEY + ".bak";
 /** Set once a save could not be read: its text, and whether yesterday's copy took its place. */
 export let rescue: { text: string; from: "backup" | "nothing" } | null = null;
-function parseSave(text: string): Profile | null {
+export const forgetRescue = () => { rescue = null; };
+export function parseSave(text: string): Profile | null {
   try { const p = JSON.parse(text); return p?.version === 3 && Array.isArray(p.stash) && typeof p.caps === "number" ? { ...empty(), ...p } : null; } catch { return null; }
 }
 export function exportProfile(): string { return store.read(KEY) ?? JSON.stringify(empty()); }
@@ -235,11 +240,11 @@ export function importProfile(text: string): boolean {
 }
 /** False if the browser did not take it; the profile is then held in memory (core/store) and tried again later. */
 export function saveProfile(p: Profile): boolean {
-  const cur = store.read(KEY), day = new Date().toISOString().slice(0, 10);
-  if (cur && store.read(BACKUP + ".day") !== day && parseSave(cur)) { store.write(BACKUP, cur); store.write(BACKUP + ".day", day); }
+  const at = homeOf.get(p) ?? kept.slot, cur = store.read(KEY, at), day = new Date().toISOString().slice(0, 10);
+  if (cur && store.read(BACKUP + ".day", at) !== day && parseSave(cur)) { store.write(BACKUP, cur, at); store.write(BACKUP + ".day", day, at); }
   const gone = trimStash(p);
   for (const i of p.stash) i.state = Object.values(p.equipped).includes(i.id) ? "equipped" : "stash";
-  const ok = store.write(KEY, JSON.stringify(p)) !== false;
+  const ok = store.write(KEY, JSON.stringify(p), at) !== false;
   if (gone.length) onTrim(gone);
   return ok;
 }
