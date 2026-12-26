@@ -51,7 +51,7 @@ export const LINTEL = 25;
 export function grate(open: number): HTMLCanvasElement {
   const id = `grate${open}`, hit = kept.get(id); if (hit) return hit.img;
   const o = surface(60, 74), c = pen(o), w = 42 * (1 - (open / STEPS) * 0.8), n = 6, top = 24, foot = 63, at = (i: number) => Math.round(9 + (i * w) / (n - 1));
-  for (let i = 0; i + 1 < n; i++) for (let y = top + 2; y + 9 <= foot; y += 9) { pixLine(c, at(i), y, at(i + 1), y + 8, 1, "#4a5266"); pixLine(c, at(i), y + 8, at(i + 1), y, 1, "#5e6880"); }
+  for (let i = 0; i + 1 < n; i++) for (let y = top + 20; y + 9 <= foot; y += 9) { pixLine(c, at(i), y, at(i + 1), y + 8, 1, "#4a5266"); pixLine(c, at(i), y + 8, at(i + 1), y, 1, "#5e6880"); }
   for (let i = 0; i < n; i++) { c.fillStyle = "#0c0e1a"; c.fillRect(at(i) + 1, top, 1, foot - top); c.fillStyle = i === n - 1 ? "#d8a830" : "#a4aec6"; c.fillRect(at(i), top, 1, foot - top); }
   kept.set(id, { img: o, glow: null, ax: 30, ay: 68 }); return o;
 }

@@ -295,7 +295,7 @@ export function towerGlow(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number
   const close = tw.pedestals.filter((p) => Math.hypot(run.px - p.x, run.py - p.y) < 40).sort((a, b) => Math.hypot(run.px - a.x, run.py - a.y) - Math.hypot(run.px - b.x, run.py - b.y))[0];
   if (close) tag(c, close.m.text.toUpperCase(), X(d.cx), Y(close.y) + 24, close.m.color); else if (tw.pedestals.length) tag(c, "TAKE ONE MOVEMENT", X(d.cx), Y(tw.pedestals[0].y) - 66, "#ffcf6a");
   prices(c, X, Y, tw.offers, run, on);
-  if (run.exfil && on(run.exfil.x, run.exfil.y, 60)) tag(c, "LIFT DOWN: KEEP EVERYTHING", X(run.exfil.x), Y(run.exfil.y) - 96, "#5af0a0");
+  if (run.exfil && run.phase !== "extracted" && on(run.exfil.x, run.exfil.y, 60)) tag(c, "LIFT DOWN: KEEP EVERYTHING", X(run.exfil.x), Y(run.exfil.y) - 96, "#5af0a0");
 }
 const gem = (col: string, s: number) => pic(`mv:${col}:${s}`, 26, 26, (p) => { const T = tones(...ramp(col, "#0c0814", "#ffffff", 0.84, 0.7)), w = new Uint32Array(p.data.buffer); for (let y = 0; y < 26; y++) for (let x = 0; x < 26; x++) { const u = (x - 12.5) / 11, v = (y - 12.5) / 11, e = Math.hypot(u, v), a = (Math.atan2(v, u) / TAU) * 10 + s / STEPS + 20, tooth = Math.abs((a % 1) - 0.5) < 0.27; if (e > (tooth ? 1.08 : 0.86)) continue; if (e > (tooth ? 0.98 : 0.78) || (e > 0.22 && e < 0.32)) { w[y * 26 + x] = 0xff140c12; continue; } if (e < 0.22) { w[y * 26 + x] = 0xffffffff; continue; } w[y * 26 + x] = tone(T, facing(u * 0.7, v * 0.7) + (e > 0.6 ? 0.12 : -0.1), x, y); } });
 function sign(c: Ctx, X: Num, Y: Num, s: Stair, run: Run, t: number) {
