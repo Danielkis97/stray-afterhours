@@ -63,7 +63,7 @@ export type PageTip = { id: string; pics: string[]; html: string };
 export function handTip(r: Run, green: boolean): PageTip | null {
   const has = (f: (c: { type: "skill"; id: SkillId; evo: boolean; fuse?: boolean }) => boolean) => { for (const c of r.choices) if (c.type === "skill" && f(c as never)) return c.id; return null; }, name = (id: SkillId) => `<b>${esc(SKILLS[id].name)}</b>`;
   const fuse = has((c) => !!c.fuse); if (fuse) { const [a, b] = SKILLS[fuse].fusion!; return { id: "c-fuse", pics: [icon(SKILLS[a].icon), icon(SKILLS[b].icon)], html: `${name(a)} and ${name(b)} belong together. The fusion makes them one skill, frees a slot and costs no evolution.` }; }
-  const evo = has((c) => c.evo); if (evo) return { id: "c-evo", pics: [icon(SKILLS[evo].icon)], html: `${name(evo)} has learned all it can. The gold card turns it into <b>${esc(SKILLS[evo].evo.name)}</b>, its last form. You get two of these a night.` };
+  const evo = has((c) => c.evo); if (evo) return { id: "c-evo", pics: [icon(SKILLS[evo].icon)], html: `${name(evo)} has learned all it can. The gold card turns it into <b>${esc(SKILLS[evo].evo.name)}</b>. You get two of these a night.` };
   return green ? { id: "c-first", pics: [icon(SKILLS[r.skills[0].id].icon)], html: "Take one. Skills fire on their own. The same card again makes a skill stronger, and after level 5 it can <b>evolve</b>." } : null;
 }
 export const arcanaTip = (r: Run): PageTip => ({ id: "c-arcana", pics: [icon(ARCANA[r.arcanaChoices[0]].icon)], html: "An arcana is a rule for the <b>rest of the night</b>. The upper line is what you gain, the lower line is what it costs. Both are meant." });

@@ -66,7 +66,7 @@ export const CHAPTERS: Chapter[] = [
   { need: 11, title: "Eleven", who: "quill", call: "Quill, the poet on the beach, wants to show you a page.",
     say: [
       "They found the Landlord's ledger, and somebody left it near me. I read things that are near me.",
-      "Eleven keepers, and every one of them paid him rent for a stroke that was not theirs. He was very thorough. He underlined.",
+      "Eleven keepers, and ten of them paid him rent for a stroke that was not theirs. The eleventh is himself. He was very thorough. He underlined.",
       "Then there is a twelfth line: 'P. winds it. Does not pay. Offers tea.' And a thirteenth, and that one is not in his hand.",
       ["", "He turns the book round. 'Kept by me. So that nobody can sell it. Paid in full, every night.' No name."],
       "I know handwriting. It is all I know. Would you write something for me? Anything. 'Good evening', for example.",

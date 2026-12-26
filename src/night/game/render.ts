@@ -1247,7 +1247,7 @@ export class RunView {
     }
     c.globalAlpha = 1;
     // One halo to a place: shots that fly side by side share theirs, so a volley is a band of its colour.
-    if (!this.lowFx) { const lit = this.halos; lit.length = 0; for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { const x = Math.round(X(s.x)), y = Math.round(Y(s.y)), n = lit.length; let i = 0; while (i < n && (Math.abs(lit[i] - x) > 9 || Math.abs(lit[i + 1] - y) > 9)) i += 2; if (i < n) continue; lit.push(x, y); c.globalAlpha = s.hostile ? 0.3 : 0.4; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), x - 12, y - 12); } }
+    if (!this.lowFx) { const lit = this.halos; lit.length = 0; for (const s of run.shots) if (!s.flight && s.kind !== "junk" && s.kind !== "pigeon" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 20)) { const x = Math.round(X(s.x)), y = Math.round(Y(s.y)), n = lit.length; let i = 0; while (i < n && (Math.abs(lit[i] - s.x) >= 9.6 || Math.abs(lit[i + 1] - s.y) >= 9.6)) i += 2; if (i < n) continue; lit.push(s.x, s.y); c.globalAlpha = s.hostile ? 0.3 : 0.4; c.drawImage(pixHalo(s.hostile ? "#ff5a5a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0"), x - 12, y - 12); } }
     c.globalAlpha = 1;
     let skip = 0;
     for (const p of run.particles) {

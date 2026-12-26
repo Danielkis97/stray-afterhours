@@ -30,7 +30,7 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [
     "Twelve Wakers, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
-    ALL_AWAKE ? "The empty plinth at the end? Nobody ever told me what to carve on it. I dust it anyway." : "The dark statues? Still asleep. Earn them, and they open their eyes.",
+    ALL_AWAKE ? "The plinth at the end? Nobody ever told me what to carve on it. I only dust it." : "The dark statues? Still asleep. Earn them, and they open their eyes.",
     "Every legend in this hall started with one bad night.",
   ] },
   tinker: { id: "tinker", name: "Kiln", title: "Tinker", species: "dragon", station: "workshop", lines: [

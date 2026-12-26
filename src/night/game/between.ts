@@ -22,6 +22,9 @@ export class Between {
   private one(s: Spot | null | undefined) { if (s) this.add([s]); }
   private value(bag: unknown, name: string | number) { const b = bag as Record<string, number>, i = this.m++; this.bags[i] = b; this.names[i] = name as string; this.vals[i] = b[name]; }
 
+  /** What circles round somebody keeps its places itself. */
+  private round(s: { id: string; data: number[] }) { if (s.id === "snowglobe" || s.id === "drones" || s.id === "thunderdome" || s.id === "blizzard") for (let i = 0; i < s.data.length; i++) this.value(s.data, i); }
+
   /** Before every step: where everything is now. */
   mark(run: Run) {
     this.run = run; this.n = this.m = 0; this.px = run.px; this.py = run.py;
@@ -33,7 +36,8 @@ export class Between {
     for (const r of run.rings) this.value(r, "r");
     for (const s of run.shots) if (s.flight !== undefined) this.value(s, "t"); // how high a lob is
     for (const e of run.enemies) if (e.boss?.z !== undefined) this.value(e.boss, "z");
-    for (const s of run.skills) if (s.id === "snowglobe" || s.id === "drones" || s.id === "thunderdome" || s.id === "blizzard") for (let i = 0; i < s.data.length; i++) this.value(s.data, i);
+    for (const s of run.skills) this.round(s); if (run.tower) for (const q of run.tower.selves) for (const s of q.skills) this.round(s);
+    for (const t of run.telegraphs) if (t.drop) this.value(t, "t"); // how high a falling thing still is
   }
   /** Draws the run as it was `k` of the way from the step before the last to the last one. */
   show(run: Run, k: number, draw: () => void) {

@@ -52,8 +52,9 @@ export const CONTENT_VERSION = "ns-0.45.0";
 /** Counts up with every rule of a night that changed. A night keeps the number it started with (RunLog.rules, 0 when missing), so an open
  *  one goes on as it began and a recorded one replays the same. 1: upgrades count when gear is compared, a duel with a boss stays a duel,
  *  the alley dealer waits until somebody has stood there for a moment. 2: from wave 20 on the keepers of the city bring tricks of their own and
- *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). */
-export const RULES = 2;
+ *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). 3: nobody falls
+ *  down the last shaft of the Depths before the page "The bottom." has asked (game/dive). */
+export const RULES = 3;
 /** What a step of heat adds beside the numbers. Each one keeps those before it. */
 export const HEAT_RULES: [number, string][] = [[1.5, "Every elite brings a friend"], [2, "Elites carry two traits"], [3, "Bosses hardly pause between moves"]];
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */

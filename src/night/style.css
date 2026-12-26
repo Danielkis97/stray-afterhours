@@ -1072,8 +1072,8 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 .versus .half b { position: absolute; bottom: 17%; font-family: var(--display); font-weight: 400; font-size: clamp(30px, 6.4vw, 92px); line-height: 1; color: #fff6e0; text-shadow: 5px 5px 0 #05050a; } .versus .a b { left: 9%; } .versus .b b { right: 9%; }
 .versus strong { position: absolute; left: 50%; top: 42%; font-family: var(--display); font-weight: 400; font-size: clamp(70px, 14vw, 200px); line-height: 1; color: #fff; text-shadow: 6px 6px 0 #05050a, -3px -3px 0 #05050a; translate: -50% -50%; }
 .versus p { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font-size: clamp(15px, 1.7vw, 24px); color: #fff; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
-.versus.play .a { animation: vs-a 2.45s cubic-bezier(.15, .9, .2, 1) both; } .versus.play .b { animation: vs-b 2.45s cubic-bezier(.15, .9, .2, 1) both; }
-.versus.play strong { animation: vs-w 2.45s linear both; } .versus.play p { animation: vs-p 2.45s linear both; }
+.versus.play .a { animation: vs-a var(--len, 2.45s) cubic-bezier(.15, .9, .2, 1) both; } .versus.play .b { animation: vs-b var(--len, 2.45s) cubic-bezier(.15, .9, .2, 1) both; }
+.versus.play strong { animation: vs-w var(--len, 2.45s) linear both; } .versus.play p { animation: vs-p var(--len, 2.45s) linear both; }
 @keyframes vs-a { 0% { transform: translateX(-110%); } 13% { transform: none; } 86% { transform: translateX(1.5%); } 100% { transform: translateX(-120%); } }
 @keyframes vs-b { 0% { transform: translateX(110%); } 13% { transform: none; } 86% { transform: translateX(-1.5%); } 100% { transform: translateX(120%); } }
 @keyframes vs-w { 0%, 11% { opacity: 0; scale: 4; } 17% { opacity: 1; scale: .92; } 21%, 84% { opacity: 1; scale: 1; } 94%, 100% { opacity: 0; scale: 1.7; } }

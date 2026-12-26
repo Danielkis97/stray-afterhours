@@ -998,7 +998,7 @@ function versus(id: ClassId, angry: boolean) {
   el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(run.tower ? "You went on. I stayed at the top and counted your steps." : angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
   $("place").classList.remove("play");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
-  clearTimeout(versusTimer); versusTimer = window.setTimeout(() => el.classList.add("hidden"), VERSUS_SECONDS * 1000 + 150);
+  clearTimeout(versusTimer); const fast = run.law?.pace(1) ?? 1; el.style.setProperty("--len", `${(2.45 / fast).toFixed(3)}s`); versusTimer = window.setTimeout(() => el.classList.add("hidden"), (VERSUS_SECONDS * 1000 + 150) / fast);
 }
 function introduce(color: string, over: string, name: string, line: string) {
   const el = $("place"); el.style.setProperty("--c", color);
@@ -2031,7 +2031,7 @@ function buildPanel(r: Run) {
     return `<div class="bp-skill${s.evo ? " evo" : ""}" style="--el:${EL_COL(d.element)}"><img src="${icon(d.icon)}" alt=""/><div><b>${esc(s.evo ? d.evo.name : d.name)}</b><small>${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · ${state}</small><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span></div><em>${share}%</em></div>`;
   }).join("");
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
-  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}/2</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
+  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}${r.law?.has("hand") ? "" : "/2"}</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
 const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star" };
 function damageMeter(r: Run) {
