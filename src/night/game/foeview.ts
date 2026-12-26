@@ -1,10 +1,11 @@
 // How a street enemy moves in the picture: it crouches while it really aims, strikes when the blow really leaves, holds the
 // strike through a charge, and its legs go as fast as the ground passes under them. Looks only: this reads the enemy and
 // never writes to it, so a run and its replay do not notice.
+import { SPEAKS } from "./ears";
 import type { Enemy } from "./types";
 
-type Foe = Pick<Enemy, "id" | "kind" | "x" | "y" | "vx" | "vy" | "r" | "t" | "cd" | "state" | "tell" | "freeze" | "stun" | "def" | "anim">;
-type Seen = { x: number; y: number; at: number; step: number; slow: number; aim: boolean; rel: number; bite: number };
+type Foe = Pick<Enemy, "id" | "kind" | "x" | "y" | "vx" | "vy" | "r" | "t" | "cd" | "state" | "tell" | "freeze" | "stun" | "def" | "anim" | "elite">;
+type Seen = { x: number; y: number; at: number; step: number; slow: number; aim: boolean; rel: number; bite: number; /** it has been heard winding up */ said?: boolean };
 /** What a wind-up runs on: the timer it counts down, from how much, and in which state (none: whenever `tell` is on). */
 type Wind = { on: "t" | "cd"; from: number; state?: number; go?: number };
 export const WINDS: Partial<Record<Enemy["kind"], Wind>> = {
@@ -18,6 +19,8 @@ const BITES = new Set<Enemy["kind"]>(["rat", "pigeon", "roach", "moth", "plaguer
 const STRIKE = 0.12, REST = 0.17, BITE = 0.34, AGAIN = 0.8, SHOUT = 1.2;
 
 export class FoeView {
+  /** Somebody in the picture begins to wind up. */
+  tells: ((e: Foe) => void) | null = null;
   private seen = new WeakMap<object, Seen>();
   private of(e: Foe, now: number) { let v = this.seen.get(e); if (!v) this.seen.set(e, (v = { x: e.x, y: e.y, at: now, step: e.id * 0.37 + 100, slow: 0, aim: false, rel: -9, bite: -9 })); return v; }
   /** Once a frame per enemy, on the run's own clock. `back`: time runs back (the Tower), and so do the legs. */
@@ -31,6 +34,7 @@ export class FoeView {
       const w = WINDS[e.kind], held = e.freeze > 0 || e.stun > 0, aim = !!w && !held && (w.state === undefined ? e.tell : e.state === w.state);
       if (v.aim && !aim && !held && (w!.on === "t" || e.cd > w!.from)) v.rel = now;
       v.aim = aim;
+      const told = !held && (aim || (!w && e.tell)); if (told && !v.said && !back && !SPEAKS.has(e.kind)) this.tells?.(e); v.said = told;
       if (!aim && now - v.bite > (e.kind === "hypeman" ? SHOUT : AGAIN) && !held && (e.kind === "hypeman" || (BITES.has(e.kind) && Math.hypot(e.x - px, e.y - py) < e.r + 14))) v.bite = now;
     }
     return v;

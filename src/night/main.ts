@@ -42,6 +42,7 @@ import { Input, gameKey } from "./core/input";
 import { focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
+import { chase, HOME_SECONDS } from "./game/getaway";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, HEAT_RULES, RULES, rulesOf } from "./game/run";
 import { LATE_TRICKS, LATE_WAVE } from "./game/late";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
@@ -441,7 +442,8 @@ let boomX: number | null = null;
 const MINE = new Set<string>(["hit", "kill", "hurt", "shield", "break", "gem", "coin", "key", "dash", "level", "end", "chest", "click", "tick"]);
 sound.where = (cue) => {
   const r = run; if (!r || scene !== "run" || MINE.has(cue)) return 0;
-  let x: number | null = cue === "boom" ? boomX : cue === "honk" ? r.exfil?.x ?? null : null;
+  if (cue.startsWith("c:") && sound.at === null) return 0; // the large moments fill the room
+  let x: number | null = sound.at ?? (cue === "boom" ? boomX : cue === "honk" ? r.exfil?.x ?? null : null);
   if (x === null && cue !== "boom") {
     if (r.boss && r.src === r.boss.kind) x = r.boss.x;
     else if (r.src in ENEMIES) {
@@ -867,7 +869,7 @@ function mapUp() {
   if (!hub || worldMap) return; const h = hub, seen = () => worldOf(profile).seen, mark = (flag: string) => { if (!seen().includes(flag)) { seen().push(flag); saveProfile(profile); } };
   meetAnimals(h); worldMap = new WorldMap(h, { seen, mark, stamps: () => worldOf(profile).stamps, ride: (x, y) => { h.travel = null; h.travelTo(x, y); return !!h.travel; }, close: closeOverlay, sound: (c) => sound.play(c) });
   const map = worldMap, reads = (r: Renderer, y0: number, y1: number) => h.spotter.reads(r, y0, y1);
-  h.systems.unshift((banner = new RegionBanner(h, seen, mark, () => sound.play("level"), reads, () => !!overlayMode || h.folk.people.some((p) => p.page >= 0), openThing))); h.systems.push({ step: () => map.walk() }); // first, so that every sign and every word is drawn over it
+  h.systems.unshift((banner = new RegionBanner(h, seen, mark, () => sound.play("c:region"), reads, () => !!overlayMode || h.folk.people.some((p) => p.page >= 0), openThing))); h.systems.push({ step: () => map.walk() }); // first, so that every sign and every word is drawn over it
 }
 // The book of everybody who is awake (data/critters) and what the people of a region lend to whoever filled its page.
 const toysOf = (r: RegionId) => hub?.spots.filter((s) => s.kind === "toy" && s.region === r).map((s) => s.n ?? 0) ?? [];
@@ -897,7 +899,7 @@ function drawHubMap(now: number) {
 
 function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "toast") toast(text);
-  if (kind === "wave") { toast(text, true); renderAffinity(); }
+  if (kind === "wave") { toast(text, true); renderAffinity(); if (!run?.boss) sound.play("c:wave"); } // a keeper brings his own bell
   if (kind === "boss") bossCard(text);
   if (kind === "phase2") phaseCut(text, data as string);
   if (kind === "laststand") toast("LAST STAND · TWO MOVES IN A ROW", true);
@@ -928,12 +930,12 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "palrank") { const d = PALS[text as PalId], n = Number(data); toast(`${d.name.toUpperCase()} TRUSTS YOU MORE · ${d.ranks[n - 2].toUpperCase()}`, true); sound.play("level"); }
   if (kind === "palrise") introduce(PALS.gran.color, "GRAN PLAYS DEAD WITH YOU", "Nobody was dead", "\"See? Works every time.\"");
   if (kind === "bell" && !run?.tower) introduce("#a8c0ff", "ALL FIVE ARE AWAKE", text, "Nobody built it. Everybody stops to listen.");
-  if (kind === "district") toast(`DISCOVERED: ${text}`, true);
+  if (kind === "district") { toast(`DISCOVERED: ${text}`, true); sound.play("c:quarter"); }
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
   if (kind === "victory" && run?.dawn === "home") return; // the morning goes on first (openDawn), and ends on the last page
-  if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900); }
+  if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? HOME_SECONDS * 1000 : kind === "dead" ? 1700 : 900); }
   if (kind === "room") { const r = data as Room; $("place").classList.remove("play"); toast(text, true); const hint = r.kind === "flood" && run?.dive?.rails ? "IT STILL RUNS · STEP ON A VALVE TO CALL IT YOURSELF" : ROOM_HINT[r.kind]; if (hint) toast(hint); renderAffinity(); }
   if (kind === "note") foundNote(data as number);
   if (kind === "roomclear") toast(text, true);
@@ -945,7 +947,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   }
   if (run?.tower) towerEvent(kind, text, data);
   if (run?.dive) { diveEvent(run, kind, text, data, diveHost); if ((kind === "find" || kind === "pair") && noteKept(feats(profile), kind, data)) saveProfile(profile); }
-  if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
+  if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); }
 }
 
 const diveHost: DiveHost = { toast: (t, big) => toast(t, big), introduce, key: () => (TOUCH ? "TAP" : keyOf("use")), press: () => pressHint("use", "X", "ITS BUTTON"), use: () => { if (run?.phase === "play") openShrine(); } };
@@ -1214,7 +1216,7 @@ function troCard(a: Achievement) {
   el.innerHTML = `<div class="tro got"><div class="tro-pic"><img src="${trophyPic(a)}" alt=""/></div><div><small>TROPHY</small><b>${esc(a.name)}</b><small>${esc(a.text)}</small></div></div>`; return el;
 }
 function announceFeats(list: Achievement[], delay: number) {
-  list.forEach((a, i) => setTimeout(() => { say("toasts", `ACHIEVEMENT · ${a.name.toUpperCase()}`, 4200, () => troCard(a), true); sound.play("level"); }, delay + i * 1400));
+  list.forEach((a, i) => setTimeout(() => { say("toasts", `ACHIEVEMENT · ${a.name.toUpperCase()}`, 4200, () => troCard(a), true); sound.play("c:trophy"); }, delay + i * 1400));
 }
 function lifetimeStats() {
   const f = feats(profile);
@@ -2598,7 +2600,7 @@ function picture(now: number) {
       stepping = dashQueued = false;
     }
     if (isOver(run) && booked?.run !== run) bookRun(run);
-    if (run.phase === "dead") run.afterlife(dt);
+    if (run.phase === "dead") run.afterlife(dt); else if (run.phase === "extracted") { run.afterlife(dt * 3); chase(run, dt); } // booked above
     renderer.setWide(!!run.arena);
     between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);

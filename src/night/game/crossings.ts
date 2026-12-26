@@ -133,7 +133,7 @@ export class Crossings {
       for (const o of this.things) if (o.kind === "stone" && o !== q) o.gone = true;
       const p = q.pact!; p.apply(run, { gift: (what: "epic" | "pearls") => this.gift(what) } as Parameters<Pact["apply"]>[1]);
       run.recompute(); run.hp = Math.min(run.hp, run.stats.maxHp); run.blessings.push(p.name);
-      run.sound?.play("boss"); run.shake = Math.max(run.shake, 0.6); this.flash(q.x, q.y - 12, p.color); run.onEvent("toast", `${p.name.toUpperCase()} · ${p.give.toUpperCase()}`);
+      run.sound?.play("c:pact"); run.shake = Math.max(run.shake, 0.6); this.flash(q.x, q.y - 12, p.color); run.onEvent("toast", `${p.name.toUpperCase()} · ${p.give.toUpperCase()}`);
     }
     if (q.kind === "font") { run.heal(run.stats.maxHp); run.sound?.play("glug"); run.burst(q.x, q.y - 16, "#6ad8ff", 24, 90); this.flash(run.px, run.py - 10, "#6ad8ff"); }
     if (q.kind === "crate") {

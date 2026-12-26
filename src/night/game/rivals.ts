@@ -132,7 +132,7 @@ export class Rivals {
     e.boss = { phase: angry ? 1 : 0, pattern: 0, inv: VERSUS_SECONDS }; e.spawn = 0; e.state = 9; e.t = 0.5; e.tell = false; e.face = x < run.px ? 1 : -1;
     this.foe = { id, e, t: 0, angry };
     run.bossIntro = VERSUS_SECONDS;
-    run.sound?.play("boss");
+    run.sound?.play("c:rival");
     run.onEvent("rival", id, angry);
   }
   /** The top of the Tower: somebody with your face and your moves, as strong as a boss, who does not leave. */
@@ -140,7 +140,7 @@ export class Rivals {
     const e = run.addEnemy("rival", x, y);
     e.max = e.hp = hp; e.boss = { phase: 0, pattern: 0, inv: VERSUS_SECONDS }; e.spawn = 0; e.state = 9; e.t = 0.5; e.face = x < run.px ? 1 : -1;
     this.foe = { id: run.classId, e, t: 0, angry: true };
-    run.bossIntro = VERSUS_SECONDS; run.sound?.play("boss"); run.onEvent("mirror", run.classId);
+    run.bossIntro = VERSUS_SECONDS; run.sound?.play("c:rival"); run.onEvent("mirror", run.classId);
   }
   /** Called for the rival instead of the usual enemy brain. */
   think(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
@@ -149,7 +149,7 @@ export class Rivals {
     if (b.phase === 0 && e.hp < e.max * 0.5) { // awakens: a short breath, not a boss's long one
       b.phase = 1; b.inv = 1.3; b.z = 0; b.mk = 0; b.held = false; e.state = 9; e.t = 1.3; e.tell = false;
       run.ring(e.x, e.y, 120, 220, 0, null, RIVAL_COLOR[f.id], { width: 9, knock: 200, hostile: false });
-      run.shake = 1; run.sound?.play("level"); run.onEvent("rivalup", f.id);
+      run.shake = 1; run.sound?.play("c:awake"); run.onEvent("rivalup", f.id);
       return;
     }
     runBoss(run, e, dt, dist, speed, { color: RIVAL_COLOR[f.id], phase2: "", moves: MOVES[f.id], voice: ["whoosh", "blade"] });

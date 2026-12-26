@@ -297,7 +297,7 @@ export class Tower {
   /** Thirteen strokes for nothing: the tower takes its due, and the room starts over, a little softer. */
   private toll() {
     const run = this.run;
-    run.hp = Math.max(1, run.hp * 0.5); run.hurtT = 0.25; run.shake = 1; run.sound?.play("boss");
+    run.hp = Math.max(1, run.hp * 0.5); run.hurtT = 0.25; run.shake = 1; run.sound?.play("c:due");
     this.selves = []; this.stroke = 1; this.mercy *= 0.6;
     run.onEvent("toast", "THIRTEEN STROKES FOR NOTHING · THE TOWER TAKES HALF YOUR HEALTH");
   }

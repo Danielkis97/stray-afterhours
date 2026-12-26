@@ -4,7 +4,9 @@
 // happens round them (who comes how fast, how long somebody stands still, rain, wind, each other) and not to a clock;
 // nobody is simulated far from the player. Three or four things happen seldom and in one place only. Looks only.
 import { hash2 } from "../core/rng";
+import { Sound } from "../core/audio";
 import { Soundscape, type Cry } from "../core/soundscape";
+import { step } from "./ears";
 import type { GpuLight } from "../gfx/gpu";
 import { critterOf, type CritterId } from "../data/critters";
 import { beastOf, drawBeast, fishSprite, FISH_R, holeSprite, printSprite, PUFF_N, PUFF_R, puffStrip, shadeSprite, wispSprite, type Print } from "../gfx/lifeart";
@@ -139,7 +141,7 @@ export class Life implements HubSystem {
     for (const p of this.prints) p.t += dt; while (this.prints.length && this.prints[0].t > this.prints[0].life) this.prints.shift();
     if (far || air) return; const d = Math.hypot(dx, dy); if (d < 0.05) return; this.stride += d; if (this.stride < (roll ? 7 : 11)) return; this.stride = 0; this.foot = -this.foot;
     const a = Math.atan2(dy, dx), x = this.x, y = this.y, g = this.ground(x, y), sky = this.sky, ox = -Math.sin(a) * 3 * this.foot, oy = Math.cos(a) * 2 * this.foot;
-    this.print(roll ? x : x + ox, roll ? y : y + oy, a, roll ? "roll" : "paw");
+    this.print(roll ? x : x + ox, roll ? y : y + oy, a, roll ? "roll" : "paw"); if (!roll && this.foot > 0) step(Sound.now, g, sky.wetAt(x, y) > 0.5);
     if (g === T.Snow) { if (roll) sky.throw("snow", x, y, 1, -dx * 9 + rnd(-24, 24), -dy * 9 + rnd(-10, 10), rnd(20, 46), "#eaf4ff", 1); else if (Math.random() < 0.4) this.air.cry("snow", 0, 0, 0.7); }
     else if (g === T.Sand || g === T.Path || g === T.Soil || g === T.Gravel) { if (!roll && Math.random() < 0.12) sky.throw("dust", x - Math.cos(a) * 6, y, 1, rnd(-6, 6), -2, 6, g === T.Sand ? "#c8b48c" : "#8a7868", 0.7); }
     else if (g === T.Litter || g === T.Grass) { if (roll) { sky.shake(x, y, 1); if (Math.random() < 0.3) sky.throw("leaf", x + rnd(-6, 6), y, 1, rnd(-14, 14), 0, 0, pick(["#a8703c", "#7ca04c", "#c09a40"]), 3); } if (Math.random() < (roll ? 0.5 : 0.18)) this.air.cry("rustle", 0, 0, 0.8); }

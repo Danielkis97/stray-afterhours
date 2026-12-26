@@ -390,7 +390,7 @@ export function updateSkills(run: Run, dt: number) {
             const tgt = run.nearest(px, py, 260);
             const t = tgt ? toward(run, tgt) : { x: run.face, y: 0 };
             shot(run, "bigduck", run.px - t.x * 40, run.py - 10 - t.y * 40, t.x, t.y, 150, dmg * 1.6, "frost", { pierce: 999, r: 18, life: 3.2, evo: true });
-            run.sound?.play("boss");
+            run.sound?.play("c:duck");
           }
         }
         if (s.cd > 0) break;
@@ -2479,7 +2479,7 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       s.data[0] = (s.data[0] ?? 0) + 1;
       const turn = s.data[0] * 0.4;
       for (let i = 0; i < 4; i++) { const a = turn + (i * Math.PI) / 2; shot(run, "bigduck", run.px, run.py - 10, Math.cos(a), Math.sin(a), 170, dmg * 1.4, "frost", { pierce: 999, r: 18, life: 2.6, evo: true }); }
-      run.sound?.play("boss");
+      run.sound?.play("c:duck");
       return true;
     }
     case "fetch": {

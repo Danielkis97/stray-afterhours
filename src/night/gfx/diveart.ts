@@ -437,7 +437,7 @@ export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number
   }
   prices(c, X, Y, dive.offers, run, on);
   nookGlow(c, X, Y, dive, run, t, on);
-  if (run.exfil && on(run.exfil.x, run.exfil.y, 60)) label("LIFT UP: KEEP EVERYTHING", run.exfil.x, run.exfil.y - 96, "#5af0a0");
+  if (run.exfil && run.phase !== "extracted" && on(run.exfil.x, run.exfil.y, 60)) label("LIFT UP: KEEP EVERYTHING", run.exfil.x, run.exfil.y - 96, "#5af0a0");
   for (const s of dive.stones) if (on(s.x, s.y, 80)) {
     const near = Math.hypot(run.px - s.x, run.py - s.y) < 40, y = s.y + 22, x = X(s.x), k = s.hold / PACT_HOLD;
     // A flame in the colour of the bargain, and what it says.

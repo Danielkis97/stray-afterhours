@@ -129,7 +129,7 @@ export function lastStand(run: Run, e: Enemy, color: string) {
   if (!L || L.stand || b.phase === 0 || e.hp >= e.max * STAND_AT) return false;
   L.stand = true; b.inv = 1.4; b.z = 0; b.held = false; e.state = 9; e.t = 1.4; e.tell = true;
   run.ring(e.x, e.y, 210, 260, 0, null, color, { width: 9, knock: 160, hostile: false });
-  run.shake = 1; run.sound?.play("boss"); run.onEvent("laststand", e.def.name, e.kind);
+  run.shake = 1; run.sound?.play(`c:stand:${e.kind}`); run.onEvent("laststand", e.def.name, e.kind);
   return true;
 }
 /** Which move comes next for a late keeper: its own new trick first, the borrowed one third, afterwards the dice. */
@@ -152,7 +152,7 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
     b.phase = 1; b.inv = BOSS_CUT_SECONDS; b.z = 0; b.mk = 0; b.held = false;
     e.state = 9; e.t = BOSS_CUT_SECONDS; e.tell = true;
     run.onEvent("phase2", def.phase2, e.kind);
-    run.shake = 1; run.sound?.play("boss");
+    run.shake = 1; run.sound?.play(`c:turn:${e.kind}`);
     wave({ ...c, p2: true }, 0.12, def.color);
     def.shift?.({ ...c, p2: true });
     return;
