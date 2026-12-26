@@ -1458,4 +1458,5 @@ html[data-cards="3"] .codex-card { height: 400px; } html:not([data-cards="2"]) .
   .brand span, .hero .eyebrow { letter-spacing: 0.13em; }
   .boss-bar em, .caught small, .combo span { letter-spacing: 0.15em; }
   .boards-tricks span small, .bp-passive small, .cred-head small { font-size: 12px; }
+  .boards-tricks span { line-height: 1.2; } .boards-list { max-height: max(180px, min(56vh / var(--room, 1), 100vh / var(--ui, 1) - 336px)); }
 }
