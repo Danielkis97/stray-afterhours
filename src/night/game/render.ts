@@ -1,5 +1,6 @@
 import { FoeView, WINDS } from "./foeview";
 import { voice } from "./ears";
+import { Getaway } from "./getaway";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
 import { pen } from "../gfx/surface";
@@ -16,7 +17,7 @@ import { KETTLE_MARK } from "./late";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
-import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, vanSprite, ufoSprite, handSprite } from "../gfx/fx";
+import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { glowOf } from "../gfx/streetatlas";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
@@ -40,7 +41,7 @@ import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
-import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { diveGlow, diveGround, diveLights, diveObjects } from "../gfx/diveart";
 import { crossGlow, crossGround, crossLights, crossObjects, crossTargets } from "../gfx/bellart";
 import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
@@ -195,11 +196,13 @@ export class RunView {
   // Cosmetic only: the player's avatar dressed in the class outfit. Null falls back to the class sprite.
   look: Appearance | null = null;
   private brokenIn = new WeakSet<object>(); // cells whose new floor is already painted
-  constructor(private run: Run, private r: Renderer) { this.enterMap(); this.foes.tells = (e) => { if (run.sound) voice(run.sound, "wind", e); }; }
+  /** The van and the lifts, and whoever leaves with them. */
+  private ride: Getaway;
+  constructor(private run: Run, private r: Renderer) { this.ride = new Getaway(run, r); this.enterMap(); this.foes.tells = (e) => { if (run.sound) voice(run.sound, "wind", e); }; }
   /** Also called when the player drops to the next floor of The Depths. */
   enterMap() {
     const { run, r } = this;
-    this.buckets.clear(); this.flames = []; this.eye = null; this.lean = { x: 0, y: 0 };
+    this.ride.clear(); this.buckets.clear(); this.flames = []; this.eye = null; this.lean = { x: 0, y: 0 };
     if (!run.map.dive && !run.map.tower && !run.map.baked) run.map.motifs ??= laid(run.map);
     r.setMap(run.map);
     for (const p of run.map.props) {
@@ -490,8 +493,8 @@ export class RunView {
 
   draw(dt: number) {
     const { run, r } = this;
-    this.t += dt;
-    const sh = run.shake * settings.shake; // the player's shake setting scales the picture only
+    this.t += dt; if (this.ride.step(dt)) this.showPlayer = false;
+    const pals = this.ride.crew(run.pals), sh = run.shake * settings.shake; // the player's shake setting scales the picture only
     r.shakeX = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
     r.shakeY = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
     if (run.hurtT > this.lastHurt + 0.05) rumble(0.5, 0.3, 120);
@@ -528,7 +531,7 @@ export class RunView {
     streetGround(c, X, Y, run.street.list, this.t);
     rivalGround(c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionGround(c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
-    palGround(c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m));
+    palGround(c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossGround(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
@@ -716,7 +719,8 @@ export class RunView {
       c.globalAlpha = 1;
     }
     // Extraction zone with channel progress.
-    if (run.exfil) {
+    this.ride.ground(c, X, Y);
+    if (run.exfil && run.phase !== "extracted") {
       const x = run.exfil, k = x.channel / EXFIL_CHANNEL;
       c.globalAlpha = 0.18 + Math.sin(this.t * 4) * 0.06;
       c.fillStyle = "#5af0a0";
@@ -784,7 +788,7 @@ export class RunView {
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
     rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
-    palObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
+    palObjects((y, draw) => list.push({ y, draw }), c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
@@ -813,10 +817,7 @@ export class RunView {
       if (!r.onScreen(e.x, e.y, 90)) continue;
       list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
     }
-    if (run.exfil) {
-      const v = run.exfil, img = run.indoors ? lift(Math.floor(this.t * 2)) : vanSprite(Math.floor(this.t * 4));
-      list.push({ y: v.y - EXFIL_RADIUS * 0.55, draw: () => c.drawImage(img.img, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay)) }); const g = glowOf(img.img); if (g) shine(g, X(v.x - img.ax), Y(v.y - EXFIL_RADIUS * 0.55 - img.ay));
-    }
+    this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
     if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
@@ -996,7 +997,7 @@ export class RunView {
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     if (run.tower) towerLights(lights, run.tower, run, this.t);
     streetLights(lights, run.street.list, this.t);
-    palLights(lights, run.pals, this.t); rivalLights(lights, run.rivals);
+    palLights(lights, pals, this.t); rivalLights(lights, run.rivals);
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossLights(lights, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1022,6 +1023,7 @@ export class RunView {
     if (run.rage > 0.2) lights.push({ x: run.px, y: run.py - 14, r: 50 + run.rage * 70, color: "#ff3a3a", a: run.rage, own: true });
     if (run.skill("abduction")) lights.push({ x: run.px, y: run.py - 50, r: 60, color: "#5af0ff", a: 0.7, own: true });
     if (run.skill("burningman")) lights.push({ x: run.px, y: run.py - 16, r: 150 + Math.sin(this.t * 9) * 12, color: "#ff4fd8", a: 1, own: true });
+    this.ride.lights(lights);
     if (run.exfil) lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
@@ -1302,7 +1304,7 @@ export class RunView {
     this.playerOnTop(dt);
     if (this.showPlayer) rivalWords(c, X, Y, run.rivals, run, this.t);
     if (this.showPlayer) missionWords(c, X, Y, run.missions, run, this.t, r.w, run.px, run.py);
-    if (this.showPlayer) palGlow(c, X, Y, run.pals, run, this.t, r.w, r.h);
+    if (this.showPlayer) palGlow(c, X, Y, pals, run, this.t, r.w, r.h);
     // Review 11.11.: in a crowd the numbers piled into one unreadable block over the fight. Each number now claims
     // its box: crits and callouts first, then the freshest plain hits; a plain number that would cover another is
     // left out, a crit moves up a line instead. Drawing only, the simulation is untouched.
@@ -2042,7 +2044,7 @@ export class RunView {
     ellipse(c, x, y, Math.max(5, e.r), Math.max(2, e.r * 0.4));
     const disguised = e.kind === "mimic" && e.state === 0;
     const moving = !e.def.structure && e.freeze <= 0 && e.stun <= 0 && !disguised && !(e.kind === "possum" && e.state === 9);
-    const now = this.run.time, small = !e.boss && !e.def.structure; if (small) this.foes.look(e, now, this.run.px, this.run.py, this.run.tower?.state === "rewind");
+    const now = this.run.time + this.ride.after, small = !e.boss && !e.def.structure; if (small) this.foes.look(e, now, this.run.px, this.run.py, this.run.tower?.state === "rewind");
     const rests = small && !e.def.flying && this.foes.rests(e), pace = small && !e.def.flying ? this.foes.step(e) : e.anim;
     const frame = moving ? (rests ? 0 : Math.floor(pace) % s.frames.length) : e.def.structure ? Math.floor(e.life * 2) % s.frames.length : 0;
     // A rigged enemy plays its own move through the wind-up instead of holding one frame.

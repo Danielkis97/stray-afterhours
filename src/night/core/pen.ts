@@ -20,7 +20,7 @@ export class Pen {
   private env(o: Env): [GainNode, number, number] {
     const c = this.l.ctx, t = this.t0 + (o.at ?? 0), end = t + o.dur, g = c.createGain(), up = Math.min(o.a ?? 0.004, o.dur * 0.9), q = g.gain;
     q.setValueAtTime(0, t); q.linearRampToValueAtTime(o.vol, t + up); if (o.hold) q.setValueAtTime(o.vol, t + up + (o.dur - up) * Math.min(0.92, o.hold));
-    q.exponentialRampToValueAtTime(o.vol * 0.004, Math.max(t + up + 0.001, end - 0.006)); q.linearRampToValueAtTime(0, end);
+    q.exponentialRampToValueAtTime(o.vol * 0.004, Math.max(t + up + 0.001, end - Math.min(0.006, o.dur * 0.2))); q.linearRampToValueAtTime(0, end);
     let out: AudioNode = this.l.out;
     if (o.trem) { const [deep, ...rate] = o.trem, w = c.createOscillator(), k = c.createGain(), m = c.createGain(); m.gain.value = 1 - deep / 2; k.gain.value = deep / 2; this.glide(w.frequency, rate, t, o.dur); w.connect(k); k.connect(m.gain); m.connect(out); w.start(t); w.stop(end); out = m; }
     g.connect(out); return [g, t, end];

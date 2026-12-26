@@ -32,6 +32,11 @@ test("no cue clips, clicks or shouts: every one of them against what was there b
     expect.soft(h.first, `${cue} starts softly`).toBeLessThan(0.05); expect.soft(h.last, `${cue} ends softly`).toBeLessThan(0.004);
     expect.soft(h.length, `${cue} length`).toBeGreaterThan(LONG[of][0]); expect.soft(h.length, `${cue} length`).toBeLessThan(LONG[of][1]);
   }
+  // The way home: doors are short and soft, an engine may take its time.
+  for (const [cue, all] of Object.entries(await hear(page, await named(page, "ride"), [1, 2]))) for (const h of all) {
+    const door = /door|gate|shut/.test(cue); expect.soft(h.peak, `${cue} peak`).toBeLessThan(0.35); expect.soft(h.loud, `${cue} loudness`).toBeLessThan(loud); expect.soft(h.short, `${cue} can be heard`).toBeGreaterThan(-38);
+    expect.soft(h.first, `${cue} starts softly`).toBeLessThan(0.05); expect.soft(h.last, `${cue} ends softly`).toBeLessThan(0.006); expect.soft(h.length, `${cue} length`).toBeLessThan(door ? 0.6 : 2.6); expect.soft(h.length, `${cue} length`).toBeGreaterThan(door ? 0.2 : 1.4);
+  }
   for (const of of ["wind", "fall"]) for (const [cue, all] of Object.entries(await hear(page, (await named(page, of)).flatMap((c) => [c, `${c}:e`]), [1, 2]))) for (const h of all) {
     const e = cue.endsWith(":e"); expect.soft(h.peak, `${cue} peak`).toBeLessThan(e ? 0.2 : 0.12); expect.soft(h.loud, `${cue} loudness`).toBeLessThan(little + (e ? 6 : 1)); expect.soft(h.loud, `${cue} can be heard`).toBeGreaterThan(-51);
     expect.soft(h.first, `${cue} starts softly`).toBeLessThan(0.03); expect.soft(h.last, `${cue} ends softly`).toBeLessThan(0.008); expect.soft(h.length, `${cue} length`).toBeLessThan(1.1);

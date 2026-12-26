@@ -35,6 +35,7 @@ import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
+import { chase, HOME_SECONDS } from "./game/getaway";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, HEAT_RULES, RULES, rulesOf } from "./game/run";
 import { LATE_TRICKS, LATE_WAVE } from "./game/late";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
@@ -908,7 +909,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
-  if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900); }
+  if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? HOME_SECONDS * 1000 : kind === "dead" ? 1700 : 900); }
   if (kind === "room") { const r = data as Room; $("place").classList.remove("play"); toast(text, true); const hint = r.kind === "flood" && run?.dive?.rails ? "IT STILL RUNS · STEP ON A VALVE TO CALL IT YOURSELF" : ROOM_HINT[r.kind]; if (hint) toast(hint); renderAffinity(); }
   if (kind === "note") foundNote(data as number);
   if (kind === "roomclear") toast(text, true);
@@ -920,7 +921,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   }
   if (run?.tower) towerEvent(kind, text, data);
   if (run?.dive) { diveEvent(run, kind, text, data, diveHost); if ((kind === "find" || kind === "pair") && noteKept(feats(profile), kind, data)) saveProfile(profile); }
-  if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); sound.play("honk"); }
+  if (kind === "exfil") { toast(`EXTRACTION VAN ARRIVED · ${EXFIL_WINDOW}s · SECURE YOUR LOOT`, true); }
 }
 
 const diveHost: DiveHost = { toast: (t, big) => toast(t, big), introduce, key: () => (TOUCH ? "TAP" : keyOf("use")), press: () => pressHint("use", "X", "ITS BUTTON"), use: () => { if (run?.phase === "play") openShrine(); } };
@@ -2508,7 +2509,7 @@ function picture(now: number) {
       stepping = dashQueued = false;
     }
     if (isOver(run) && booked?.run !== run) bookRun(run);
-    if (run.phase === "dead") run.afterlife(dt);
+    if (run.phase === "dead") run.afterlife(dt); else if (run.phase === "extracted") { run.afterlife(dt * 3); chase(run, dt); } // booked above
     renderer.setWide(!!run.arena);
     view.draw(dt);
     updateHud(now);

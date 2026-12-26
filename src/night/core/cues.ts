@@ -1,6 +1,7 @@
 // The big moments and the voices of the night. core/audio plays them under names that begin with "c:"
 //   c:ult:<fighter>   c:boss:<keeper>  c:turn:<keeper>  c:stand:<keeper>  c:fell:<keeper>
 //   c:wind:<enemy>    c:fall:<enemy>   both with ":e" behind them for an elite
+//   c:vancome c:vandoor c:vanshut c:vango, and the same for a lift
 //   c:wave c:ready c:ascend c:rival c:awake c:trophy c:region c:quarter c:room c:pact c:due c:duck
 // Every recipe is painted with the instruments of core/pen. Which one is heard, and which of its variants, never touches
 // the dice of a run: the only chance in here is the engine's own.
@@ -162,6 +163,26 @@ const MOMENT: Record<string, Def> = {
   duck: [0.71, (p, k) => { quack(p, 0, 138 * k, 0.12); quack(p, 0.21, 124 * k, 0.13); p.drum(0, 0.08, 110, 50, 0.2, 0.2); }],
 };
 
+// ---------------------------------------------------------------- the way home (game/getaway)
+/** An engine: a dirty string under a lid, and the shake of the four pistons in it. */
+const motor = (p: Pen, at: number, dur: number, vol: number, hz: number[], cut: number[], o: { a?: number; hold?: number } = {}) => { p.tone({ at, dur, vol, a: o.a ?? 0.05, hold: o.hold ?? 0.5, hz, type: "sawtooth", dirt: 2, cut, q: 1.4, trem: [0.55, ...hz.map((f) => f / 3)] as [number, ...number[]] }); p.tone({ at, dur, vol: vol * 0.7, a: o.a ?? 0.05, hold: o.hold ?? 0.5, hz: hz.map((f) => f * 0.5), type: "triangle" }); };
+/** A chain over a wheel, `n` links. `slow` over 1: it runs down. */
+const chain = (p: Pen, at: number, n: number, gap: number, slow: number, vol: number) => { for (let i = 0; i < n; i++) { p.air({ at, dur: 0.018, vol: vol * p.r(0.7, 1), f: [p.r(2300, 3300), 1500], q: 2.4 }); p.metal({ at, dur: 0.05, vol: vol * 0.16, hz: p.r(1150, 1400), parts: [1, 2.31] }); at += gap; gap *= slow; } };
+const RIDE: Record<string, Def> = {
+  // It comes round the corner, the tyres hiss on the wet, it brakes and sits down.
+  vancome: [0.8, (p) => { motor(p, 0, 1.55, 0.075, [128, 104, 82, 50], [420, 1100, 800, 320], { a: 0.85, hold: 0.2 }); p.air({ dur: 1.5, vol: 0.06, a: 1.05, hold: 0.2, f: [900, 1900, 1100], q: 0.8 }); p.tone({ at: 1.12, dur: 0.34, vol: 0.011, a: 0.08, hold: 0.4, hz: [2350, 2180, 2050], vib: [30, 23] }); p.drum(1.5, 0.09, 95, 48, 0.2, 0.3); p.grains(1.56, 0.12, 4, 0.045, 1600, 2600, 0.02, 3); }],
+  // A side door on its rail, and the stop at the end of it.
+  vandoor: [0.75, (p) => { p.air({ dur: 0.24, vol: 0.1, a: 0.05, hold: 0.6, f: [420, 900], q: 1.2 }); p.grains(0.02, 0.2, 7, 0.05, 1500, 2700, 0.02, 2); p.drum(0.23, 0.12, 190, 88, 0.12, 0.6); p.metal({ at: 0.23, dur: 0.2, vol: 0.014, hz: 640, parts: [1, 1.61, 2.7] }); }],
+  vanshut: [0.8, (p) => { p.air({ dur: 0.13, vol: 0.08, a: 0.08, f: [900, 480], q: 1.2 }); p.drum(0.12, 0.2, 150, 54, 0.26, 0.8); p.metal({ at: 0.12, dur: 0.24, vol: 0.02, hz: 410, parts: [1, 1.61, 2.7, 4.4] }); p.air({ at: 0.15, dur: 0.04, vol: 0.07, f: [2600, 1700], q: 2 }); }],
+  // Somebody puts a foot down: a chirp, first gear, second gear, and the street is quiet again.
+  vango: [0.8, (p) => { p.tone({ dur: 0.2, vol: 0.02, a: 0.02, hold: 0.4, hz: [1750, 1500, 1250], type: "triangle", vib: [70, 31] }); p.air({ dur: 0.34, vol: 0.08, f: [2300, 1200], q: 1.6 }); motor(p, 0, 0.66, 0.1, [64, 110, 168], [500, 1500, 1900], { a: 0.06, hold: 0.8 }); motor(p, 0.62, 1.4, 0.085, [112, 150, 172], [1500, 1000, 260], { a: 0.05, hold: 0.15 }); p.air({ at: 0.3, dur: 1.5, vol: 0.05, a: 0.4, f: [1500, 700], q: 0.8 }); }],
+  // Out of the dark on a rope: a winch, a chain that runs down, the floor, a small bell.
+  liftcome: [0.8, (p) => { motor(p, 0, 1.5, 0.05, [66, 60, 42], [380, 520, 240], { a: 0.2, hold: 0.55 }); chain(p, 0.03, 17, 0.056, 1.055, 0.055); p.drum(1.56, 0.2, 105, 40, 0.4, 0.6); p.metal({ at: 1.56, dur: 0.6, vol: 0.022, hz: 233, parts: [1, 2.4, 3.9, 6.1] }); p.metal({ at: 1.72, dur: 0.8, vol: 0.026, hz: 1318.5, parts: [1, 2.01, 3.02] }); }],
+  liftgate: [0.8, (p) => { chain(p, 0, 9, 0.034, 0.95, 0.07); p.air({ dur: 0.26, vol: 0.05, a: 0.05, hold: 0.5, f: [1300, 2200], q: 1.5 }); p.metal({ at: 0.27, dur: 0.22, vol: 0.022, hz: 720, parts: [1, 1.52, 2.61] }); }],
+  liftshut: [0.8, (p) => { chain(p, 0, 7, 0.026, 0.94, 0.07); p.drum(0.19, 0.12, 210, 90, 0.14, 0.7); p.metal({ at: 0.19, dur: 0.34, vol: 0.03, hz: 520, parts: [1, 1.52, 2.61, 4.2] }); }],
+  liftgo: [0.8, (p) => { p.metal({ dur: 0.7, vol: 0.028, hz: 1318.5, parts: [1, 2.01, 3.02] }); p.drum(0.1, 0.12, 90, 45, 0.25, 0.4); motor(p, 0.1, 1.85, 0.062, [40, 62, 84], [260, 620, 300], { a: 0.25, hold: 0.4 }); chain(p, 0.14, 24, 0.085, 0.965, 0.05); p.air({ at: 0.3, dur: 1.5, vol: 0.04, a: 0.7, f: [400, 1300], q: 1 }); }],
+};
+
 // ---------------------------------------------------------------- the street: nine families
 /** `loud`: decibels this family is quieter than the others; its members come by the dozen. */
 type Family = { wind: Make[]; fall: Make[]; loud?: number };
@@ -282,12 +303,13 @@ function find(name: string): Told | null {
     return { make: (p) => { const v = next(key, list.length); list[v](p, k * p.r(0.94, 1.06), v); }, shelf: () => ({ name: `${key}:${next(key, list.length)}`, rate: k * (0.94 + Math.random() * 0.12) }), under: up ? (p) => under(p, 1, 0) : undefined,
       group: what === "fall" ? "fall" : `wind:${V[0]}`, gap: what === "fall" ? 0.045 : 0.22, small: !up, duck: 0, with: what === "wind" ? "wind" : undefined, vol: up ? 1.3 : 1 };
   }
+  if (what in RIDE) return big(name, RIDE[what], what.endsWith("go") ? 0.9 : 0);
   return what in MOMENT ? big(name, MOMENT[what], what === "duck" || what === "quarter" ? 0 : what === "ascend" ? 1.6 : 0.6) : null;
 }
 /** The cue of that name (without its "c:"), or null for one nobody has written. */
 export function told(name: string): Told | null { let t = known.get(name); if (t === undefined) known.set(name, (t = find(name))); return t; }
 /** Every name there is, by group, for the tests and for tools/hear. */
 export function names(of = ""): string[] {
-  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`) };
+  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), ride: Object.keys(RIDE), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`) };
   return (of ? all[of] ?? [] : Object.values(all).flat()).map((n) => `c:${n}`);
 }

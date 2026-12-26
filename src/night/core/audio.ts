@@ -308,7 +308,7 @@ export class Sound {
   private tell(name: string) {
     const t = told(name), c = this.ctx!, now = c.currentTime; if (!t || !this.noise) return;
     // Where many fall at once each is a little softer: a street that is cleared is one large sound, not thirty.
-    let vol = t.vol; if (t.small) { this.crowd = this.crowd * Math.exp((this.crowdT - now) / 0.4) + 1; this.crowdT = now; vol /= 1 + 0.28 * (this.crowd - 1); }
+    let vol = t.vol; if (t.small) { this.crowd = this.crowd * Math.exp((this.crowdT - now) / 0.4) + 1; this.crowdT = now; vol /= 1 + 0.42 * (this.crowd - 1); }
     const out = c.createGain(); out.gain.value = vol; out.connect(this.sink ?? this.sfx!);
     const pen = new Pen({ ctx: c, out, noise: this.noise }, now), take = t.shelf?.(), b = take && this.shelf?.get(take.name);
     if (b) this.spin(b, out, take.rate); else t.make(pen);
