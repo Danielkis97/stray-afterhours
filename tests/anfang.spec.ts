@@ -189,3 +189,11 @@ test("whoever switched the tips off gets none, and the radios still speak", asyn
   await page.evaluate(`${R}.time = 12`); await expect(page.locator("#intel .radio").first()).toContainText("ON THE AIR", { timeout: 20_000 }); await expect(page.locator("#coach")).toBeHidden();
   await page.evaluate(`(() => { const r = ${R}; r.pendingLevels = 1; r.openLevelUp(); })()`); await expect(page.locator(".levelup .ecard").first()).toBeVisible(); await expect(page.locator(".page-tip")).toHaveCount(0);
 });
+
+test("a radio is heard before it is seen, and not across the city", async ({ page }) => {
+  await open(page, "?undercity=", `localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: true, music: false, sfxVol: 0, musicVol: 0 }))`); await night(page); // no volume, but the engine runs
+  await page.mouse.click(700, 500);
+  const at = (dx: number) => page.evaluate(`(async () => { const { Sound } = await import("/src/night/core/audio.ts"), s = Sound.now, r = ${R}, o = r.objectives.find((q) => q.kind === "radio" && !q.done); r.px = o.x + ${dx}; r.py = o.y; await new Promise((ok) => setTimeout(ok, 900)); const word = s.word; await new Promise((ok) => setTimeout(ok, 600)); return { on: s.layers.get("air")?.gain.value ?? 0, words: s.word - word, state: s.ctx?.state }; })()`) as Promise<{ on: number; words: number; state: string }>;
+  await expect.poll(async () => (await at(300)).state, { timeout: 20_000 }).toBe("running"); const near = await at(-60), mid = await at(300), far = await at(2600);
+  expect(near.on).toBeGreaterThan(mid.on); expect(mid.on).toBeGreaterThan(0.001); expect(mid.words).toBeGreaterThan(1); expect(far.on).toBeLessThan(0.0005); expect(far.words).toBe(0);
+});
