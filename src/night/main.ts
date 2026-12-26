@@ -377,7 +377,8 @@ function drawStage(dt: number) {
   c.filter = isUnlocked(profile, classId) ? "none" : "brightness(0.25) saturate(0)";
   c.drawImage(f[Math.floor(stageT * 7) % f.length], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
-  const k = prepGrain(innerWidth, innerHeight); if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
+  const k = prepGrain(innerWidth, innerHeight), wide = innerWidth / settings.ui, mid = wide > 700 && wide <= 1100 && innerHeight / settings.ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
+  if (mid !== $("lobby").classList.contains("mid")) $("lobby").classList.toggle("mid", mid);
   const r = c.canvas.getBoundingClientRect(); drawPrep($<HTMLCanvasElement>("prep-art"), place, k, innerWidth, innerHeight, r.left + r.width / 2, r.bottom - 4 * k, dt);
 }
 
@@ -872,7 +873,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "phase2") phaseCut(text, data as string);
   if (kind === "ult") ultCard(text, data as ClassId);
   if (kind === "evo" && run) { const d = SKILLS[data as keyof typeof SKILLS], fused = !!run.skill(d.id)?.fused; ultCard(text, run.classId, fused ? "FUSION" : `${d.name.toUpperCase()} · EVOLUTION`, fused ? "#ff4fd8" : "#ffd25c", icon(d.icon)); }
-  if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", "#ffd25c"); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
+  if (kind === "ascend") { ultCard(text, data as ClassId, "ASCENSION", ASCENDS); toast(ASCENSIONS[data as ClassId].text); renderSkills(); }
   if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
@@ -981,8 +982,9 @@ const CUT_MS = 1700;
 /** The face of the Waker as awakened as it is right now, large, on a band of this colour. */
 const faceOf = (cls: ClassId): [string, () => HTMLCanvasElement] => { const look = view?.waking, rank = Math.min(2, look?.rank ?? 0); return [`${cls}:${rank}:${look?.el ?? ""}`, () => speciesAtlas(cls as SpeciesId, look && { ...look, rank }).frames.idle[0]]; };
 const cutFace = (cls: ClassId, color: string) => cutFigure(...faceOf(cls), color);
-/** The bar is half full: the face for the banner is painted now, a little each frame, so that nothing stops when the moment comes. */
-const faceAhead = (r: Run, ms: number) => (!r.rivals.foe || cutAhead(...rivalFace(r.rivals.foe.id), ms)) && (r.ult < 0.5 || cutAhead(...faceOf(r.classId), ULTIMATES[r.classId].color, ms));
+const ASCENDS = "#ffd25c"; // the band of an ascension
+/** The bar is half full, or the golden relic lies there: the face for the banner is painted now, a little each frame, so that nothing stops when the moment comes. */
+const faceAhead = (r: Run, ms: number) => (!r.rivals.foe || cutAhead(...rivalFace(r.rivals.foe.id), ms)) && (r.ult < 0.5 || cutAhead(...faceOf(r.classId), ULTIMATES[r.classId].color, ms)) && (!r.pickups.some((p) => p.kind === "relic") || cutAhead(...faceOf(r.classId), ASCENDS, ms));
 /** A rival awakens in the middle of a duel: theirs is painted from the first bow on. */
 const rivalFace = (id: ClassId): [string, () => HTMLCanvasElement, string] => [`rival:${id}`, () => rivalStand(id), RIVAL_COLOR[id]];
 // Evolutions and fusions reuse the band in gold with the skill's icon instead of the Waker.
@@ -1509,7 +1511,7 @@ function openTitle() {
   $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $("wake").focus({ preventScroll: true });
 }
 function wake() {
-  if (!titled || overlayMode !== "title") return; document.querySelector(".title-page")!.classList.add("gone"); sound.play("gong");
+  const page = document.querySelector(".title-page"); if (!titled || overlayMode !== "title" || !page || page.classList.contains("gone")) return; page.classList.add("gone"); sound.play("gong");
   title!.strike(() => { titled = false; title = null; closeOverlay(); welcome(); });
 }
 /** What waits behind the title: a face for whoever is new, or the night that is still open. */
@@ -2295,7 +2297,8 @@ addEventListener("keydown", (e) => {
   if (field) { if (e.key !== "Escape") return; if (field.type !== "range") { field.blur(); return; } }
   const k = gameKey(e);
   if (k === "enter" && scene === "hub" && !overlayMode && net?.state === "online") { e.preventDefault(); openChat(); return; }
-  if (overlayMode === "title") { if (["enter", " "].includes(k) && !document.activeElement?.closest("button")) wake(); return; }
+  // The space bar is held back for the dash (core/input), so on the title it presses the button by hand.
+  if (overlayMode === "title") { const b = document.activeElement?.closest<HTMLElement>("button"); if (!e.repeat && (k === " " || (k === "enter" && !b))) b ? b.click() : wake(); return; }
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }

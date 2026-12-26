@@ -77,7 +77,8 @@ export function iconCanvas(index: number): HTMLCanvasElement {
   return cv;
 }
 /** The icon as it was drawn, without the finish: for whoever paints it large and gives it a finish of its own. */
-export const plainIcon = (index: number) => rawIcon(index);
+export const plainIcon = (index: number) => { let q = plain.get(index); if (!q) plain.set(index, (q = rawIcon(index))); return q; };
+const plain = new Map<number, HTMLCanvasElement>();
 export function icon(index: number): string {
   const key = `i${index}`;
   const hit = cache.get(key);

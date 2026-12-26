@@ -67,7 +67,7 @@ const PIC: Record<string, () => string> = {
   "kills-run-1500": () => cup("ember", "1.5K"), "evo-1": () => skill("snapshot"), "evo-2": () => skill("burningman"),
   "strays-4": () => waker(3), "strays-8": () => waker(7), "strays-12": () => waker(11), versatile: () => waker(5), "master-of-all": () => waker(0),
   "depths-1": () => pixelSign("swirl"), "pact-1": () => pixelSign("card"), "cells-1": () => keepUrl("cellkey"), "cells-25": () => keepUrl("cellkey"), "notes-1": () => prop("w_bottle"), "notes-all": () => prop("w_mailbox"),
-  "tower-1": () => pixelSign("gong"), "tower-early": () => keepUrl("watch"), "tower-bells": () => keepUrl("clapper"),
+  "tower-1": () => pixelSign("gong"), "tower-early": () => keepUrl("watch"), "tower-bells": () => keepUrl("clapper"), "tower-26": () => cup("moon", "3"),
   "clock-kin": () => foe("windup"), "clock-regulator": () => foe("regulator"), "clock-dealer": () => foe("secondhand"), "clock-winder": () => foe("winder"), "clock-jam": () => keepUrl("crowkey"), "clock-minute": () => keepUrl("seconds"),
   "heat-1.5": () => cup("bronze", "1.5"), "heat-2": () => cup("silver", "2"), "heat-3": () => cup("ember", "3"),
   "full-gear": () => slotIcon("jacket", "#4aa8ff"), legendary: () => slotIcon("charm", "#ffa53a"), "legendary-10": () => slotIcon("hat", "#ffa53a"), "contract-1": () => prop("w_notice"), "contract-30": () => prop("w_signpost"), "caps-10000": () => keepUrl("token"),
@@ -84,7 +84,7 @@ export function trophyPic(a: Achievement): string {
   let u = seen.get(a.id); if (u) return u;
   try {
     u = PIC[a.id]?.() ?? (a.id.startsWith("boss-") ? foe(a.id.slice(5) as EnemyKind) : a.id.startsWith("wave-") ? row(a.id, [5, 10, 15, 20, 25, 30, 40]) : a.id.startsWith("kills-") ? row(a.id, [1000, 10000, 50000, 250000])
-      : a.id.startsWith("level-") ? row(a.id, [20, 40], ["silver", "gold"]) : a.id.startsWith("depths-") ? row(a.id, [10, 25], ["silver", "gold"]) : a.id.startsWith("tower-") ? row(a.id, [4, 8, 13, 26]) : cup("gold", ""));
+      : a.id.startsWith("level-") ? row(a.id, [20, 40], ["silver", "gold"]) : a.id.startsWith("depths-") ? row(a.id, [10, 25], ["silver", "gold"]) : a.id.startsWith("tower-") ? row(a.id, [4, 8, 13]) : cup("gold", ""));
   } catch { u = pixelSign("trophy"); }
   seen.set(a.id, u); return u;
 }

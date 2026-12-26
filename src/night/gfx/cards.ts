@@ -212,7 +212,7 @@ const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bay = (x: number, y: number) => (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 const hsh = (x: number, y: number, s: number) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-export type SceneLayers = { sky: string; mid: string; vig: string };
+export type SceneLayers = { sky: string; vig: string };
 const layerCache = new Map<string, SceneLayers>();
 // Layers are painted 8 px larger than the window (4 px margin all round) so they can slide for parallax.
 export const LAYER_PAD = 4;
@@ -232,22 +232,12 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   const hit = layerCache.get(key);
   if (hit) return hit;
   const W = WINDOW.w + LAYER_PAD * 2, H = WINDOW.h + LAYER_PAD * 2, C = SKY[scene], sky = new Pix(W, H), cx = W / 2, cy = 50, ground = 70;
-  let p = sky;
+  const p = sky;
   const place = backdrop(scene);
   if (place) {
-    // The rendered place is the far layer. In front of it only the light the subject stands in.
-    const mid = new Pix(W, H);
-    for (let y = ground - 2; y < ground + 9; y++) for (let x = cx - 26; x < cx + 26; x++) {
-      const e = ((x - cx) / 26) ** 2 + ((y - ground - 3) / 5) ** 2;
-      if (e < 1 && bay(x, y) < (1 - e) * 0.9) mid.set(x, y, C[3]);
-    }
-    if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 12 : 7); i++) {
-      const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground);
-      mid.set(x, y, "#ffffff"); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) mid.set(x + dx, y + dy, C[8]);
-    }
     let far = skyCache.get(scene); // the same place behind every rarity
     if (!far) skyCache.set(scene, far = place.toDataURL());
-    const out = { sky: far, mid: mid.url(), vig: vignette() };
+    const out = { sky: far, vig: vignette() };
     layerCache.set(key, out);
     return out;
   }
@@ -265,9 +255,7 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
     else if (d < 20 && bay(x, y) < (20 - d) / 9) p.set(x, y, C[4]);
     else if (ray && bay(x + 1, y) < 0.55 - d / 120) p.set(x, y, C[Math.max(3, Math.min(4, Math.floor(4.6 - d / 30)))]);
   }
-  // Scenery per element, on the middle layer.
-  const mid = new Pix(W, H);
-  p = mid;
+  // Scenery per element.
   const S = C[7], SL = C[8];
   if (scene === "none") {
     // City at night: a row of blocks with lit windows, a moon.
@@ -315,7 +303,7 @@ export function cardScene(scene: Scene, rarity: Rarity): SceneLayers {
   }
   // Rarity sparkles in the sky; the vignette is its own layer that stays put with the frame.
   if (rarity === "epic" || rarity === "legendary") for (let i = 0; i < (rarity === "legendary" ? 10 : 6); i++) { const x = Math.floor(hsh(i, 7, 13) * W), y = Math.floor(hsh(i, 8, 13) * ground); sky.set(x, y, "#ffffff"); sky.set(x - 1, y, C[8]); sky.set(x + 1, y, C[8]); sky.set(x, y - 1, C[8]); sky.set(x, y + 1, C[8]); }
-  const out = { sky: sky.url(), mid: mid.url(), vig: vignette() };
+  const out = { sky: sky.url(), vig: vignette() };
   layerCache.set(key, out);
   return out;
 }

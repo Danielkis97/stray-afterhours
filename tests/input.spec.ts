@@ -216,6 +216,17 @@ test("every goal on the trophy wall has a picture of its own", async ({ page }) 
   expect(out).toEqual({ bare: [], empty: [], all: true });
 });
 
+test("a large interface: the title and the page before a night still fill the window, and the space bar wakes", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140/, () => {}); await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => { localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })); localStorage.setItem("stray-night-settings", JSON.stringify({ ui: 1.3 })); });
+  await page.goto("/night.html?all&title&undercity=", { timeout: 90_000, waitUntil: "domcontentloaded" }); await expect(page.locator("#wake")).toBeFocused({ timeout: 90_000 });
+  const art = (q: string) => page.evaluate((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right - innerWidth, below: r.bottom - innerHeight }; }, q);
+  for (const v of Object.values(await art("#title-art"))) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(8); } await expect(page.locator("#title-set")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Space"); await expect(page.locator("#cr-save")).toBeVisible({ timeout: 45_000 }); await page.click("#cr-save"); await page.click("#hub-portal", { timeout: 45_000 }); await expect(page.locator("#start")).toBeInViewport({ ratio: 1 });
+  for (const v of Object.values(await art("#prep-art"))) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(8); }
+  await expect(page.locator("#stage")).toBeInViewport({ ratio: 1 }); expect(await page.evaluate(() => { const l = document.querySelector("#lobby")!; return l.scrollWidth - l.clientWidth; })).toBeLessThanOrEqual(1); expect(errors).toEqual([]);
+});
+
 test("the title wakes into the town: settings come back to it, a new face is asked for, the bell strikes once", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140/, () => {});
   await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })));

@@ -316,7 +316,7 @@ export class Hub {
       const s = this.life.sky.bend(p as Prop, still); // plants give way to the wind
       if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
       // Whoever walks behind a tree or a house stays visible: what stands in front of them turns to glass for as long.
-      const hides = p.y > this.y + 2 && still.img.height > 44 && this.x > p.x - still.ax + 8 && this.x < p.x - still.ax + still.img.width - 8 && this.y - 20 > p.y - still.ay + 4 && this.y - 26 < p.y, f = this.glass.get(p as Prop) ?? 1;
+      const hides = p.y > this.y + 2 && still.img.height > 44 && this.x > p.x - still.ax + 8 && this.x < p.x - still.ax + still.img.width - 8 && this.y - 20 > p.y - still.ay + 4 && this.y - 26 < p.y && this.life.covers(p as Prop, this.x, this.y - 20), f = this.glass.get(p as Prop) ?? 1;
       if (hides || f < 1) { const n = hides ? Math.max(0.34, f - dt * 4) : Math.min(1, f + dt * 3); if (n >= 1) this.glass.delete(p as Prop); else this.glass.set(p as Prop, n); }
       const a = this.glass.get(p as Prop) ?? 1;
       list.push({ y: p.y, draw: () => { if (a < 1) c.globalAlpha = a; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); if (a < 1) c.globalAlpha = 1; } });

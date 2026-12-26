@@ -111,7 +111,7 @@ function build(pw: number, ph: number): View {
   row(v, 9, by + 8, 10, 42, "#20143e", "#180e30", "#4a327a", 0.3);
   roof(v); v.clouds = [cloud(v, 3, 34, "#6a3f86", "#4c2c72"), cloud(v, 8, 26, "#9a4f86", "#6e3a7e")];
   // The back row keeps clear of the menu; everybody looks towards the bell.
-  const n = Math.max(2, Math.min(FRONT.length, Math.floor((w - 52) / 46) + 1)), gap = Math.min(66, (w - 52) / (n - 1)), x0 = (w - gap * (n - 1)) / 2, menu = tall ? 0 : (Math.max(28, Math.min(110, pw * 0.06)) + (ph <= 460 ? Math.min(286, pw * 0.36) : Math.max(330, Math.min(640, pw * 0.31)))) / k;
+  const n = Math.max(2, Math.min(FRONT.length, Math.floor((w - 52) / 46) + 1)), gap = Math.min(66, (w - 52) / (n - 1)), x0 = (w - gap * (n - 1)) / 2, menu = tall ? 0 : Math.min(settings.ui, 1.12) * (Math.max(28, Math.min(110, pw * 0.06)) + (ph <= 460 ? Math.min(286, pw * 0.36) : Math.max(330, Math.min(640, pw * 0.31)))) / k;
   const stand = (id: SpeciesId, x: number, y: number) => v.crew.push({ id, x: Math.round(x), y, flip: x > bx, ph: r() * 9 }), gaps = Array.from({ length: n - 1 }, (_, i) => x0 + gap * (i + 0.5)).filter((x) => x > menu + 14).slice(-RIDGE.length);
   gaps.forEach((x, i) => stand(RIDGE[i], x, by + 3)); for (let i = 0; i < n; i++) stand(FRONT[i], x0 + gap * i, edge + 2);
   return v;

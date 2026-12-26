@@ -197,6 +197,10 @@ export class Life implements HubSystem {
     for (let x = 0; x < w; x++) for (let y = 0; y < s.ay; y++) if (d[(y * w + x) * 4 + 3] > 200) { out[x] = y; break; }
     this.rims.set(key, out); return out;
   }
+  /** Does the thing itself (not its shadow, nor the empty room of its picture) stand in front of this spot? */
+  covers(p: Prop, x: number, y: number): boolean {
+    const s = propSprite(p), rim = this.rim(p), u = Math.round(x - p.x + s.ax), v = y - p.y + s.ay; for (const q of [u - 5, u, u + 5]) if (q >= 0 && q < rim.length && rim[q] < v) return true; return false;
+  }
   /** Where a bird could sit on a thing: spots along its outline from above, as offsets from its feet. */
   perches(p: Prop, n: number, low = 0.35): Pt[] {
     const key = `${p.kind}:${p.variant}:${n}`, hit = this.tops.get(key); if (hit) return hit; const s = propSprite(p), rim = this.rim(p), all: Pt[] = [];
