@@ -2,6 +2,7 @@
 // comes by and remember it. Who they are and what they say stands in data/folk.ts; how they look in gfx/folkart.ts.
 // Everything is found on the map itself (props, spots, paths, shores), so it stays right when the map changes.
 // Cosmetic only: nothing here touches a run.
+import { isHome } from "../data/bell";
 import { pixOval } from "../gfx/pixline";
 import type { Renderer } from "../gfx/renderer";
 import type { GpuLight } from "../gfx/gpu";
@@ -89,7 +90,7 @@ export class Folk implements HubSystem {
       case "ride": return this.t - this.rode < 40;
       case "unseen": return this.regions < 8;
       case "allseen": return this.regions >= 8;
-      case "ninth": return this.has("tale:ninth");
+      case "ninth": return this.has("tale:ninth"); case "taken": return !!pr && isHome(pr, 13); /* somebody stands on the thirteenth plinth (game/belltown) */
       case "wait9": return this.known >= 8 && !this.has("tale:ninth");
     }
     const c = k.indexOf(":");

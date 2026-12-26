@@ -83,7 +83,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hud-wave .aff { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
 .hud-wave .aff img { width: 20px; height: 20px; image-rendering: pixelated; filter: drop-shadow(0 0 4px #fff6); }
 .hud-wave .district { font-size: 10px; letter-spacing: .2em; color: var(--gold); margin-top: 3px; }
-.boss-bar { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: min(560px, 72vw); text-align: center; padding: 6px 12px 10px; border-color: #8a2a2a; box-shadow: inset 0 0 0 2px #0a0b14, inset 0 0 0 3px #ff5a4a44, 0 0 24px #ff3a2a55; }
+.boss-bar { position: absolute; left: 50%; top: calc(16px + var(--wave, 88px)); transform: translateX(-50%); width: min(560px, 72vw); text-align: center; padding: 6px 12px 10px; border-color: #8a2a2a; box-shadow: inset 0 0 0 2px #0a0b14, inset 0 0 0 3px #ff5a4a44, 0 0 24px #ff3a2a55; }
 .boss-bar.under { opacity: .35; } .boss-bar { transition: opacity .18s steps(3); }
 .boss-bar b { font-family: var(--display); font-size: 20px; letter-spacing: .08em; color: #ffc8b8; text-shadow: 0 2px 0 #000, 0 0 10px #ff3a2a; }
 .boss-bar em { font-style: normal; font-size: 10px; letter-spacing: .3em; color: #c89a8a; margin-left: 10px; text-transform: uppercase; }
@@ -126,7 +126,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @media (max-width: 640px) { .interact-hint { bottom: 230px; max-width: 92vw; text-align: center; } }
 .toasts { position: fixed; z-index: 40; left: 50%; top: 132px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; text-align: center; pointer-events: none !important; }
 /* never on top of the boss's health */
-.toasts.boss { top: 186px; }
+.toasts.boss { top: calc(98px + var(--wave, 88px)); }
 /* outside a fight there is a picture or a menu behind the words: they come on a plate, at the top */
 .toasts.plate { top: 96px; } .toasts.menu { top: 14px; }
 .toasts.plate .toast { padding: 5px 16px 6px; background: #12131f; border: 2px solid #0a0b14; box-shadow: 0 0 0 2px var(--gold), 0 4px 0 2px #05060c; }
@@ -1527,4 +1527,5 @@ html[data-cards="3"] .codex-card { height: 400px; } html:not([data-cards="2"]) .
 .intel-card.word.radio { border-left-color: #ff4fd8; } .intel-card.radio small { color: #ff9ae8; letter-spacing: .1em; } .intel-card.radio b { color: var(--c); } .intel-card.radio span { font-size: 12px; color: #f0e6d0; } .intel-card.radio img { width: 33px; height: 33px; }
 .coach span img { width: 22px; height: 22px; margin: -5px 8px -5px 0; vertical-align: middle; image-rendering: pixelated; } .coach span b.air { color: #ff8ae4; } .coach.under { opacity: .3; } .coach span b:first-child { font-family: inherit; color: #ffd25c; background: none; padding: 0; letter-spacing: 0; }
 .page-tip { display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: min(760px, 92vw); margin: 2px auto 10px; padding: 7px 14px 7px 8px; background: #0d0e16ee; border: 2px solid #e8b83a; border-radius: 6px; box-shadow: 0 4px 0 #000; font-size: 15px; line-height: 1.35; text-align: left; color: var(--text); } .page-tip i { font: 400 14px/1 var(--display); color: #0d0e16; background: #e8b83a; padding: 4px 7px; border-radius: 3px; letter-spacing: .08em; } .page-tip img { width: 48px; height: 48px; margin: -5px -3px; image-rendering: pixelated; flex: none; } .page-tip b { color: #ffd25c; }
+html[data-low="true"] .levelup:has(.page-tip) :is(.eyebrow, .lvtitle) { margin: 0; } html[data-low="true"] .levelup:has(.page-tip) .lvtitle { font-size: 30px; line-height: 1; } html[data-low="true"] .levelup .page-tip { max-width: min(1120px, 94vw / var(--ui, 1)); margin: 3px auto 5px; padding: 3px 12px 3px 6px; line-height: 1.25; } html[data-low="true"] .levelup .page-tip img { width: 32px; height: 32px; margin: -2px 0; }
 @media (max-height: 500px) { .page-tip { max-width: 96vw; margin: 0 auto 4px; padding: 3px 9px 3px 4px; gap: 7px; font-size: 12px; line-height: 1.25; } .page-tip img { width: 24px; height: 24px; margin: 0; } .page-tip i { font-size: 11px; padding: 3px 5px; } }

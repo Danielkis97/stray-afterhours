@@ -52,7 +52,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 - **Späte Nacht** seit dem 26.12. (`game/late.ts`, Freigabe des Besitzers): ab Welle 20 hat jeder Tollkeeper einen neuen Trick und einen letzten Stand;
   im zweiten Durchgang leiht er sich dazu einen Trick von einem anderen. Jede Stufe der Hitze (1,5 / 2 / 3) hat eine eigene Regel, die die ganze Nacht
-  und in allen drei Welten gilt (`HEAT_RULES` in `game/run.ts`, `run.hot(stufe)`). Vor Welle 20 ist bei normaler Hitze nichts anders. Regelnummer 2.
+  und in allen drei Welten gilt (`HEAT_RULES` in `game/run.ts`, `run.hot(stufe)`). Vor Welle 20 ist bei normaler Hitze nichts anders. Regelnummer 2. Regelnummer 3: in der Tiefe fällt niemand in den letzten Schacht, bevor die Seite "The bottom." gefragt hat.
 - **Man kann gewinnen** (`ui/dawn.ts`): fällt der Landlord zum ersten Mal, geht über der Stadt die Sonne auf, mit Abspann und Wahl: heim als Sieger oder wach
   bleiben. In der Tiefe wartet unter dem elften Keeper (Kammer 55) der Grund mit derselben Wahl. Im Protokoll ist das Ereignis 16.
 - **Die Geschichte in sechs Kapiteln** (`data/tale.ts`, `game/taletown.ts`, `gfx/taleart.ts`): wer Schläge in die Glocke gehängt hat, dem erzählt jemand in Lowbell das
@@ -108,6 +108,10 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
   und mit `innerWidth` oder `getBoundingClientRect` gemessen werden, brauchen `zoom: calc(1 / var(--ui))`, Höhen mit `100vh` brauchen `/ var(--ui)`.
 - **Eingefrorene Testkopie**: ein Vite-Server mit `watch: null` liefert nach einem Wechsel des Standes den alten Code weiter. Nach jedem Einfrieren neu
   starten und vergleichen, was er wirklich ausliefert. Sonst prüfen die Tests den falschen Stand und sind trotzdem grün.
+- **Passwortseite der Website** (`tools/protect.mjs`): ihre eigenen Farben und Schriftgrößen blieben nach dem Öffnen liegen und färbten Texte und Knöpfe des
+  Spiels um (blassrosa Schrift). Sie nimmt sie jetzt mit. Wer dort etwas ändert, spielt die gepackte Seite einmal durch, nicht nur das Spiel im Entwicklermodus.
+- **Bewegung zwischen zwei Schritten** (`game/between.ts`): was seine Lage selbst in `s.data`, `s.t` oder aus `run.time` ausrechnet, muss dort eingetragen werden,
+  sonst ruckelt es auf Bildschirmen mit mehr als 60 Hz neben der Figur her.
 - **Breite von Bildern der Stadt**: rechts ist Platz für den Schatten. Wer wissen will, wo ein Haus steht, nimmt den Umriss (`Life.covers`), nicht die Bildbreite.
 
 ## Neue Regeln in einer Nacht: so geht es

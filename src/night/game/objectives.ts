@@ -126,7 +126,7 @@ export function updateObjectives(run: Run, dt: number) {
           if (o.buff === "hp") run.perm.hp += 0.06;
           if (o.buff === "speed") run.perm.speed += 0.04;
           run.recompute();
-          run.onEvent("toast", `RADIO SILENCED · ${o.buff === "damage" ? "+3% DAMAGE" : o.buff === "hp" ? run.law?.has("lives") ? "THEY ARE WEAKER NOW" : "+6% HEALTH" : "+4% SPEED"}`);
+          run.onEvent("toast", `RADIO SILENCED · ${o.buff === "damage" ? "+3% DAMAGE" : o.buff === "hp" ? run.law?.has("lives") ? "NEW ONES ARE WEAKER" : "+6% HEALTH" : "+4% SPEED"}`);
         } else run.onEvent("toast", "MORTAR RIG DESTROYED");
       }
     }

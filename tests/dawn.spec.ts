@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { room, shut } from "./bare";
+import { load, room, shut } from "./bare";
 
 // The city can be won (rules 2): the Landlord falls, the sun comes up, and one goes home or stays awake.
 const start = async (page: Page, size?: { width: number; height: number }) => {
@@ -45,6 +45,14 @@ test("the Depths have a bottom: below the eleventh keeper, once, and never befor
     return { last: at(10), before: at(9), old: at(10, 1), again: at(21) };
   });
   expect(out.last).toEqual(["ratking", "open", "victory"]); expect(out.before.slice(0, 2)).toEqual(["landlord", ""]); expect(out.old[1]).toBe(""); expect(out.again[1]).toBe("");
+});
+
+test("under the last keeper of the Depths nobody falls on before the page has asked; an older night goes on as it began", async () => {
+  const { Run, RULES } = await load<any>("game/run");
+  const walk = (rules: number) => { const r: any = new Run("bull", {}, 77, 1, [], [], "depths"); r.log.rules = rules; r.onEvent = () => {}; r.phase = "play"; r.dive.floor = 10; r.devSkipWave(54); r.devKillBoss(); r.dive.cur = r.dive.rooms.find((q: any) => q.kind === "boss"); r.dive.clear(); // his room is won: the shaft opens
+    for (let i = 0; i < 60 * 9 && r.dawn !== "open" && r.dive.floor === 10; i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.chooseArcana(0); r.hp = r.stats.maxHp; if (r.dive.shaft) { r.px = r.dive.shaft.x; r.py = r.dive.shaft.y; } r.step(1 / 60, 0, 0, false); } // straight into the hole
+    if (r.dawn === "open") { r.phase = "play"; for (let i = 0; i < 5; i++) r.step(1 / 60, 0, 0, false); } return [r.dive.floor, r.dawn]; };
+  expect(walk(RULES)).toEqual([10, "open"]); expect(walk(2)).toEqual([11, "soon"]);
 });
 
 test("home with the sun: a closed window brings it back, everything is safe, the names roll and the night is on the books", async ({ page }) => {

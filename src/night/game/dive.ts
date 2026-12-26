@@ -476,7 +476,7 @@ export class Dive {
   private fall(dt: number) {
     const s = this.shaft!, run = this.run;
     s.k = Math.min(1, s.k + dt * 1.6);
-    if (s.k < 1 || (run.rules >= 3 && run.dawn === "soon") || Math.hypot(run.px - s.x, (run.py - s.y) * 1.4) > 20) return; // under the last keeper nobody falls before the page has asked
+    if (s.k < 1 || (run.rules >= 3 && (run.dawn === "soon" || run.dawn === "open")) || Math.hypot(run.px - s.x, (run.py - s.y) * 1.4) > 20) return; // under the last keeper nobody falls before the page has asked
     for (const q of run.pickups.slice()) { q.age = -999; run.collect(q); if (run.phase !== "play") { run.pickups = run.pickups.filter((p) => p !== q); return; } } // nothing earned stays behind
     this.floor++;
     run.setMap(generateDepths(run.seed, this.floor));

@@ -848,11 +848,11 @@ export const FOLK: FolkDef[] = [
     round: [{ at: "station:statue#next+-16,8", act: "dust", hold: "duster", t: [7, 9], face: 1 }],
     lines: [
       ["first", "Twelve legends. Twenty-four ears. Somebody has to do the ears."],
-      ["stamps8+!tale6", "Could you stand still for a moment? No reason. Plinth size."],
+      ["stamps8+!taken", "Could you stand still for a moment? No reason. Plinth size."],
       ["boss", "The papers only show {boss}'s good side. You found the other one. The floor."],
-      ["met:nacho+!tale6", "The fast one comes by and tries out the empty plinth. I dust around him."],
+      ["met:nacho+!taken", "The fast one comes by and tries out the empty plinth. I dust around him."],
       "Every Waker in this hall was a nobody once. I dust them as if I had known them.",
-      ["!tale6", "The empty plinth I do twice. It should be ready."],
+      ["!taken", "The empty plinth I do twice. It should be ready."],
     ],
     hop: "Dust! You are raising DUST!" },
 ];

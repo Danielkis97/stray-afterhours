@@ -1338,7 +1338,7 @@ function renderSkills() {
   const key = run.skills.map((s) => `${s.id}${s.level}${s.evo}`).join() + [...run.passives].join() + run.arcana.join();
   if (key === skillKey) return;
   skillKey = key;
-  $("skills").innerHTML = run.skills.map((s) => `<div data-id="${s.id}" class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" style="--el:${EL_COL(SKILLS[s.id].element)}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}/2</span><span class="sep"></span>` +
+  $("skills").innerHTML = run.skills.map((s) => `<div data-id="${s.id}" class="slot${s.evo ? " evo" : s.level >= 5 ? " ready" : ""}" style="--el:${EL_COL(SKILLS[s.id].element)}" title="${SKILLS[s.id].name}${s.evo ? ` · evolved: ${SKILLS[s.id].evo.name}` : s.level >= 5 ? " · ready to evolve" : ` · evolves at level 5`}"><img src="${icon(SKILLS[s.id].icon)}" alt=""/><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span>${s.level >= 7 ? "<b class=\"asc\">ASC</b>" : s.fused ? "<b class=\"fuse\">FUSE</b>" : s.evo ? "<b>EVO</b>" : ""}</div>`).join("") + `<span class="evo-count" title="Evolutions used this run">EVO ${run.evos}${run.law?.has("hand") ? "" : "/2"}</span><span class="sep"></span>` +
     [...run.passives].map(([id, n]) => `<div class="slot passive${PASSIVES[id].only ? " own" : ""}" title="${PASSIVES[id].name} · level ${n}: ${PASSIVES[id].describe(n)}"><img src="${icon(PASSIVES[id].icon)}" alt=""/><b>${n}</b></div>`).join("") +
     (run.arcana.length ? `<span class="sep"></span>` + run.arcana.map((id) => `<div class="slot arcana" style="--accent:${ARCANA[id].color}" title="${ARCANA[id].name}: ${ARCANA[id].gain} ${ARCANA[id].cost}"><img src="${icon(ARCANA[id].icon)}" alt=""/><b>${ARCANA[id].numeral}</b></div>`).join("") : "");
   // Two skills that can become one are tied together with a pink thread; it is thick once both are ready.
@@ -2417,6 +2417,8 @@ addEventListener("keydown", (e) => {
   if (k === "e" && !e.repeat) useNear();
 });
 addEventListener("keyup", (e) => worldMap?.keyUp(gameKey(e)));
+// The bar of a keeper hangs right under the panel of the wave, however many lines that has tonight (style.css, --wave).
+new ResizeObserver(() => { const h = document.querySelector<HTMLElement>(".hud-wave")!.offsetHeight; if (h) document.documentElement.style.setProperty("--wave", `${h}px`); }).observe(document.querySelector(".hud-wave")!);
 addEventListener("blur", () => { if (run?.phase === "play") openPause(); });
 // In full screen the browser takes Escape for itself: ask for it, so that it pauses and only holding it leaves full screen.
 // Where that is not granted, leaving full screen pauses.
