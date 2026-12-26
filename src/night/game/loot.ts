@@ -100,13 +100,15 @@ export type Profile = {
   perClass?: Partial<Record<Species, ClassRecord>>; // records per playable Stray, for the unlock chain
   feats?: Feats; // achievements and the lifetime counters behind them (data/achievements)
   orders?: OrdersRecord; // this week's Night Orders best (data/orders)
+  tonight?: import("../data/oddnights").DayRecord; // the best of Tonight's Order, and how many nights one went out for it
+  odd?: Partial<Record<import("../data/oddnights").LawId, import("../data/oddnights").OddRecord>>; // the eight odd nights
   history?: RunEntry[]; // the last 20 runs, newest first
   bell?: import("../data/bell").BellSave; // strokes hung, endings seen, what is packed (data/bell)
   quests?: import("./questbook").QuestSave; // the stories of the town, errands and keepsakes (data/quests); cosmetic only
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 // One finished run in the history list (trophy wall).
-export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "won" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean; tower?: number };
+export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "won" | "died" | "abandoned"; by?: string; orders?: boolean; law?: string; depths?: boolean; tower?: number };
 export type ClassRecord = { dawns?: number; dawnHeat?: number; bottoms?: number; bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number; cred?: number; talents?: TalentId[] };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
 /** This Waker saw the sun come up over the city: how often, and at which heat at best. */

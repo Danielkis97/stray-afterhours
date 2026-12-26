@@ -3,6 +3,7 @@
 import { ENDINGS, KEEP, KEEPS, WORLD_COLOR, WORLD_NAME, bellOf, canWind, closer, dueEnding, giftOf, goldStrokes, hasGift, homeStrokes, keeperName, loose, missing, ownKeeps, packed, pockets, sawEnding, togglePack, tookLine, usable, whereOf, type KeepId, type Keepsake, type Mark } from "../data/bell";
 import { MATERIALS, type MatId } from "../data/materials";
 import { TOLLS, strokeName } from "../data/lore";
+import { LAST } from "../data/tale";
 import { SWAPS, SWAP_RATE, mats, swapMats } from "../game/workshop";
 import type { Profile } from "../game/loot";
 import type { Run } from "../game/run";
@@ -43,10 +44,12 @@ const scene: Paint = (r, at, { tall }) => {
   r.light("#5a5298", [{ x: cx, y: b.y + b.h * 0.6, r: b.w * 1.25, col: "#ffc070", a: 1 }, { x: side.x + side.w / 2, y: side.y + side.h * 0.4, r: Math.max(170, side.w * 0.7), col: "#ffd8a0", a: 0.55 }, { x: sign.x + sign.w / 2, y: sign.y + 8, r: 110, col: "#ffb060", a: 0.5 }]);
 };
 
+/** What its keeper said when the stroke was gone. */
+const lastWord = (n: number) => { const k = TOLLS[n - 1].keeper; return (k && LAST[k]) ?? ""; };
 function strokeCard(p: Profile, h: Host) {
   const n = stroke, home = homeStrokes(p).includes(n), gold = goldStrokes(p).includes(n), g = giftOf(n), where = whereOf(n);
   return `<section class="b-card" data-dress="paper:${n}"><div class="b-face${home ? "" : " dark"}" data-dress="metal"><img src="${face(n, h)}" alt=""/></div>
-    <div class="b-txt"><h3>${ROMAN[n]} <span>${esc(cap(strokeName(n)))}</span>${home ? `<em class="${gold ? "gold" : ""}">${gold ? "GOLD" : "HOME"}</em>` : ""}</h3><b>${esc(n > 11 && !home ? "Nobody has a name for them" : keeperName(n))}</b><p>${esc(tookLine(n, home))}</p>
+    <div class="b-txt"><h3>${ROMAN[n]} <span>${esc(cap(strokeName(n)))}</span>${home ? `<em class="${gold ? "gold" : ""}">${gold ? "GOLD" : "HOME"}</em>` : ""}</h3><b>${esc(n > 11 && !home ? "Nobody has a name for them" : keeperName(n))}</b><p>${esc(tookLine(n, home))}</p>${home && lastWord(n) ? `<p class="b-last">"${esc(lastWord(n))}"</p>` : ""}
     <p class="b-where">${home ? (gold ? "Won twice. It will not be taken again." : canWind(p) ? (n === 12 ? "Climb to floor 12 on a wound night to turn it to gold." : n === 13 ? "Beat yourself on a wound night to turn it to gold." : "Beat its keeper on a wound night to turn it to gold.") : "It hangs where it belongs.") : `Find ${n === 13 ? "yourself" : "them"}: ${where.map((w) => `<i style="--c:${WORLD_COLOR[w.stage]}">${esc(w.text)}</i>`).join(" ")}`}</p></div></section>
     <section class="b-gift${home ? " on" : ""}" data-dress="blue:${n}"><img src="${medalUrl(n, gold ? "gold" : home ? "home" : "gone")}" alt=""/><div><small>${home ? "It opened" : "It will open"}</small><h3>${esc(g.name)}</h3><p>${esc(g.text)}</p></div>${home && (n === 12 || n === 13) ? `<button class="btn" data-again="${n}">See it again</button>` : ""}</section>
     <div class="b-all">${ALL.map((i) => { const on = homeStrokes(p).includes(i); return `<span class="${on ? "on" : ""}${i === n ? " at" : ""}"><b>${ROMAN[i]}</b>${esc(giftOf(i).name)}</span>`; }).join("")}</div>`;

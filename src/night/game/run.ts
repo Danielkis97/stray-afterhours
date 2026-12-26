@@ -30,6 +30,7 @@ import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
+import { Law } from "./law";
 import { drawDeck, kitHasPassive } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
@@ -123,6 +124,7 @@ export class Run {
   /** The Depths' own rules (game/dive); null in the city. */
   dive: Dive | null = null;
   tower: Tower | null = null; // and up in the clock
+  law: Law | null = null; // the house rule of an odd night (game/law)
   cross: Crossings | null = null; // what came along from the other two worlds (game/crossings)
   readonly cls: ClassDef;
   readonly classId: ClassId;
@@ -328,6 +330,8 @@ export class Run {
   }
   /** Keepsakes and a wound night, packed before the first step: event 20 of the log, always at tick 0. */
   pack(bits: number) { if (this.tick || !bits) return; this.log.events.push([0, 20, bits]); (this.cross ??= new Crossings(this)).unpack(bits); }
+  /** The house rule of an odd night, before the first step: event 27 of the log, always at tick 0. */
+  decree(bits: number) { if (this.tick || !bits) return; this.log.events.push([0, 27, bits]); this.law = new Law(this, bits); this.law.begin(); }
   private bucketBreakables() {
     this.breakBuckets.clear();
     this.breakables = this.map.props.filter((p) => p.hp);
@@ -423,7 +427,7 @@ export class Run {
       noRegen: !!m.noRegen,
       levelCap: this.classId === "robot" ? 75 : 60, // owner 26.10.: room to grow over 50 waves
     };
-    this.dive?.finds.stats(this.stats);
+    this.dive?.finds.stats(this.stats); this.law?.stats(this.stats);
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
@@ -435,7 +439,7 @@ export class Run {
     this.wave = i;
     this.waveT = 0;
     this.chestsWave = 0;
-    this.waveDef = waveDef(i, this.stage);
+    this.waveDef = waveDef(i, this.stage); const due = this.law?.keeper(i); if (due) { this.waveDef.boss = due.kind; this.waveDef.bossTier = due.tier; } this.law?.wave(i);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
     if (this.dive) {
@@ -496,7 +500,7 @@ export class Run {
     e.tier = tier;
     // Boss health grows faster than the old linear wave curve, so late-run builds don't erase the fight.
     const bossStamina = 1.35 + this.wave * 0.02;
-    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1);
+    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1) * (this.law?.tough ?? 1);
     this.boss = e;
     this.clampBossInArena();
     this.sound?.play("boss");
@@ -806,7 +810,7 @@ export class Run {
   openArcana() {
     if (this.arcana.length >= ARCANA_IDS.length) return; // all twelve in hand: a table without cards could never be left
     this.arcanaReroll = 1;
-    this.arcanaChoices = this.rng.shuffle(ARCANA_IDS.filter((a) => !this.has(a))).slice(0, 3);
+    this.arcanaChoices = this.rng.shuffle(ARCANA_IDS.filter((a) => !this.has(a) && !this.law?.spare(a))).slice(0, 3); if (!this.arcanaChoices.length) return;
     this.phase = "arcana";
     this.sound?.play("level");
     this.onEvent("arcana", "");
@@ -816,7 +820,7 @@ export class Run {
     if (this.arcanaReroll <= 0 || this.phase !== "arcana") return false;
     this.log.events.push([this.tick, 12, 0]);
     this.arcanaReroll--;
-    const pool = ARCANA_IDS.filter((a) => !this.has(a));
+    const pool = ARCANA_IDS.filter((a) => !this.has(a) && !this.law?.spare(a));
     const fresh = pool.filter((a) => !this.arcanaChoices.includes(a));
     this.arcanaChoices = this.rng.shuffle(fresh.length >= 3 ? fresh : pool).slice(0, 3);
     return true;
@@ -859,7 +863,7 @@ export class Run {
     }
     if (clockworkFalls(this, e)) return;
     e.dead = true;
-    this.tower?.fell(e); this.dive?.finds.fell(e);
+    this.tower?.fell(e); this.dive?.finds.fell(e); this.law?.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
     // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
     if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
@@ -950,7 +954,7 @@ export class Run {
       if (this.rules >= 2 && !this.dawn && this.dive && this.dive.floor === DEPTHS_BOSSES.length - 1) { this.dawn = "soon"; this.dawnT = 3.6; } // the last keeper of the way down: below him there is only the water
       if (e.kind === "landlord" && e.tier === 0) {
         this.score += 50000 * this.heat;
-        if (this.rules >= 2 && this.stage === "city" && !this.dawn) { this.dawn = "soon"; this.dawnT = 3.6; } else this.later(1.3, () => this.onEvent("cityyours", ""));
+        if (this.rules >= 2 && this.stage === "city" && !this.dawn && !this.law?.has("staff")) { this.dawn = "soon"; this.dawnT = 3.6; } else this.later(1.3, () => this.onEvent("cityyours", ""));
       }
     }
     if (e.objective) this.onEvent("objective", e.kind);
@@ -981,7 +985,7 @@ export class Run {
         if (this.stage === "depths" && this.wave >= 2 && this.rng.chance(0.2)) this.dropMat("pearl", e.x, e.y - 6, 1); // only down here
       } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
     }
-    if (e.kind === "goldrat") { this.goldRats++; this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
+    if (e.kind === "goldrat") { this.goldRats++; if (this.law && !this.law.chest) { for (let i = 0; i < 4; i++) this.drop("caps", e.x + i * 6 - 9, e.y, 2); this.onEvent("toast", `GOLDEN RAT NUMBER ${this.goldRats}`); return; } this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
   }
   ascend() {
     const sig = this.skill(this.cls.start);
@@ -1083,7 +1087,7 @@ export class Run {
     if (g > 0) { this.burnGot += g; this.heal(g); }
   }
   heal(n: number) {
-    if (this.hp <= 0) return;
+    if (this.hp <= 0 || this.law?.has("lives")) return;
     this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
     // Healing works at three quarters strength while a boss lives.
     this.hp = Math.min(this.stats.maxHp, this.hp + n * (this.boss ? 0.75 : 1));
@@ -1100,7 +1104,7 @@ export class Run {
     if (!pure && this.dive?.finds.block(src)) return;
     // Armor is flat but can never cut a hit below 30 %: stacked gear used to turn every late hit into 1 damage.
     const raw = dmg * this.heat * (1 + this.radioBuff.damage) * (1 + this.wave * 0.035) * (this.has("overclock") ? 1.35 : 1);
-    const d = pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
+    const d = this.law?.has("lives") ? 1 : pure ? Math.round(dmg) : Math.max(1, Math.round(Math.max(raw * 0.3, raw - this.stats.armor)));
     this.lastHit = (src as Enemy | undefined)?.def ? (src as Enemy).kind : (src as { src?: string } | undefined)?.src || this.src || this.lastHit;
     this.hp -= d;
     if (this.hp <= 0) this.tower?.borrow();
@@ -1110,7 +1114,7 @@ export class Run {
       this.hp = Math.max(1, this.stats.maxHp * this.passive("undying") * 0.06);
       this.particles.push({ x: this.px, y: this.py - 40, vx: 0, vy: -24, life: 1, max: 1, color: "#8cf05a", size: 1, kind: "text", text: "UNDYING", big: true });
     }
-    this.iframes = 0.55;
+    this.iframes = this.law?.has("lives") ? 1.5 : 0.55;
     if (this.hp <= 0 && this.talent("nottonight") && !this.lastStandUsed) {
       this.lastStandUsed = true; this.hp = 1; this.iframes = 2; this.ult = 1; this.hitStop = 0.3;
       this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.6, max: 0.6, color: "#ffd25c", size: 200, kind: "ring" });
@@ -1169,6 +1173,7 @@ export class Run {
 
   // ------------------------------------------------------------ levelling
   gainXp(v: number) {
+    if (this.law?.has("hand")) { this.score += v * 5; return; }
     if (this.level >= this.stats.levelCap) { this.overflow += v; this.score += v * 5; return; }
     this.xp += v * this.stats.xp;
     while (this.xp >= this.needed() && this.level < this.stats.levelCap) {
@@ -1202,7 +1207,7 @@ export class Run {
       // New skills come from this run's deck (data/kits drawDeck).
       for (const id of Object.keys(SKILLS) as SkillId[]) if (!this.skill(id) && !SKILLS[id].signature && !SKILLS[id].fusion && this.deck.has(id)) pool.push([{ type: "skill", id, level: 1, evo: false }, this.affinity.includes(SKILLS[id].element!) ? 2.4 : 1.4]);
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
-      if (!kitHasPassive(this.classId, id)) continue;
+      if (!kitHasPassive(this.classId, id) || this.law?.useless(id)) continue;
       const n = this.passive(id);
       if (n >= PASSIVES[id].max) continue;
       if (!n && this.passives.size >= MAX_PASSIVES) continue;
@@ -1220,7 +1225,7 @@ export class Run {
       pool.splice(c, 1);
     }
     // Fill the rest with basic boosts so late levels still matter.
-    const boosts = this.rng.shuffle(["damage", "hp", "speed", "area", "haste"] as BoostStat[]);
+    const boosts = this.rng.shuffle(["damage", "hp", "speed", "area", "haste"] as BoostStat[]); if (this.law?.has("lives")) boosts.splice(boosts.indexOf("hp"), 1);
     while (out.length < count && boosts.length) out.push({ type: "boost", stat: boosts.pop()! });
     return out;
   }
@@ -1419,6 +1424,7 @@ export class Run {
     this.tick++;
     mx = qx / 127; my = qy / 127;
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.15; }
+    if (this.law) dt = this.law.pace(dt);
     this.time += dt;
     this.animT += dt;
     if (this.bossIntro > 0) {
@@ -1428,7 +1434,7 @@ export class Run {
     if (this.tower?.state === "rewind") { this.tower.rewind(dt); this.updateParticles(dt); this.shake = Math.max(0, this.shake - dt * 2.5); return; }
     this.waveT += dt;
     if (this.dive) this.district = this.dive.floor % 5; else if (this.tower) this.district = this.tower.quarter; else { this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE)); this.explore(); }
-    if (this.dive) this.dive.step(dt); else if (this.tower) this.tower.step(dt); else if (this.waveT >= WAVE_SECONDS) this.startWave(this.wave + 1);
+    if (this.dive) this.dive.step(dt); else if (this.tower) this.tower.step(dt); else if (this.waveT >= WAVE_SECONDS && !this.law?.holds()) this.startWave(this.wave + 1);
     if (this.bossIntro > 0) {
       this.tickBossIntro(dt);
       if (this.bossIntro > 0) return;
@@ -1447,7 +1453,7 @@ export class Run {
     this.marks.step(this, dt);
     this.pals.step(this, dt);
     this.rivals.step(this, dt);
-    this.cross?.step(dt);
+    this.cross?.step(dt); this.law?.step(dt);
     this.missions.step(this, dt);
     if (this.dawn === "soon" && (this.dawnT -= dt) <= 0) this.dawn = "open";
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
@@ -1533,7 +1539,7 @@ export class Run {
 
     this.rebuildHash();
     if (this.talents.length) this.talentStep(dt);
-    updateSkills(this, dt);
+    if (!this.law?.mute) updateSkills(this, dt);
     if (this.tower) { this.src = ""; this.tower.cast(dt, updateSkills); }
     if (this.ultT > 0) {
       this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = "";
@@ -2234,6 +2240,7 @@ export class Run {
         else if (type === 15) r.useGadget();
         else if (type === 16) r.chooseDawn(value === 1);
         else if (type === 20) r.pack(value);
+        else if (type === 27) r.decree(value);
         else if (type === 25) r.missions.begin(r, value);
         else if (type === 26) r.missions.replay(r, value);
         else if (type === 10) r.devSetPassive((Object.keys(PASSIVES) as PassiveId[])[Math.floor(value / 10)], value % 10);

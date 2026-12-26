@@ -25,6 +25,8 @@ the animals stand up, talk and own the street. They call themselves **Wakers**. 
 - The five landmarks up top are the old hammers of the bell. All five in one night strike thirteen.
 - The bell hangs in the belfry at the head of the Hall and comes back stroke by stroke (`data/bell.ts`). Every stroke gives something back: a drawing for Kiln, a pocket, a quieter reforge.
 - The twelfth stroke is in the Tower. Perpetua keeps it: she winds the clock every night, a quarter turn more than it needs. Whoever hands her the winding key signs for it in her book, always in the same handwriting: yours. The thirteenth is you.
+- The story is told in the town, in six chapters (`data/tale.ts`), when 1, 4, 7 and 11 strokes hang in the bell, and with the twelfth and the thirteenth. Rascal, Button, Rook and Quill each hold a piece of it: a plinth he dusts twice, a cap in the fountain every night, a line in a notebook for nineteen years, a page in the Landlord's ledger. All four know it is you before you do, and nobody wants to say it first. Hints begin with the third chapter; nobody says "you" before Perpetua does.
+- Every chapter leaves something at the bell that stays: lamps, stars and buttons, a line in chalk, the Landlord's sign upside down, Perpetua with her tea, flowers.
 - Keepsakes are small things that belong to one world and open something in another (`KEEPS`). Works are what a world puts into your clothes: clockwork from the Tower, tidework from the Depths, neonwork from up top (`data/works.ts`). All three together are the Thirteenth Hour.
 - After the last stroke the keepers want their old jobs back. A wound night brings them out worse than before, and they pay in gold for the bell.
 

@@ -95,6 +95,9 @@ export class Rivals {
   readonly fought: ClassId[] = [];
   constructor(run: Run) { this.rng = new Rng(((run.seed | 0) ^ 0x21a7b) >>> 0); }
 
+  /** An odd night (game/law): a duel in every wave from the second on. */
+  often() { this.every = 1; this.next = 1; }
+  private every = RIVAL_EVERY;
   /** Nearly half of what a boss of this hour has, read off the curve of the boss cycle. */
   private health(wave: number) {
     const at = (i: number) => { const w = i * 5 + 4; return ENEMIES[BOSS_CYCLE[Math.min(BOSS_CYCLE.length - 1, Math.max(0, i))]].hp * (1 + w * 0.1) * 3 * (1.35 + w * 0.02); };
@@ -121,11 +124,11 @@ export class Rivals {
   private start(run: Run, x: number, y: number) {
     const angry = !!this.grudge, rest = CLASS_IDS.filter((c) => c !== run.classId && c !== this.owes && !this.fought.includes(c));
     const id = this.grudge ?? this.rng.pick(rest.length ? rest : CLASS_IDS.filter((c) => c !== run.classId));
-    this.grudge = null; this.next = run.wave + RIVAL_EVERY; this.fought.push(id);
+    this.grudge = null; this.next = run.wave + this.every; this.fought.push(id);
     // The street makes room.
     for (const o of run.enemies) if (!o.dead && !o.def.structure && !o.elite && Math.hypot(o.x - run.px, o.y - run.py) < 170) { o.dead = true; run.burst(o.x, o.y - 6, "#8a7a68", 5, 60, "smoke"); }
     const e = run.addEnemy("rival", x, y);
-    e.max = e.hp = this.health(run.wave) * run.heat * (angry ? 1.25 : 1);
+    e.max = e.hp = this.health(run.wave) * run.heat * (angry ? 1.25 : 1) * (run.law ? Math.min(1, 0.3 + run.wave * 0.12) : 1);
     e.boss = { phase: angry ? 1 : 0, pattern: 0, inv: VERSUS_SECONDS }; e.spawn = 0; e.state = 9; e.t = 0.5; e.tell = false; e.face = x < run.px ? 1 : -1;
     this.foe = { id, e, t: 0, angry };
     run.bossIntro = VERSUS_SECONDS;
@@ -159,7 +162,7 @@ export class Rivals {
   /** Health gone: nobody dies here. */
   yield(run: Run, e: Enemy) {
     const f = this.foe; e.dead = true; if (!f || f.e !== e) return;
-    this.foe = null;
+    this.foe = null; run.law?.duel();
     if (run.tower) { run.shake = 1; run.hitStop = 0.35; run.ring(e.x, e.y, 260, 320, 0, null, RIVAL_COLOR[f.id], { width: 9 }); run.burst(e.x, e.y - 14, RIVAL_COLOR[f.id], 30, 170, "spark"); return; } // the Tower takes it from here
     let bx = e.x + 84, by = e.y; // the bag lands a few steps away, on the side with more room
     for (const [dx, dy] of [[84, 0], [-84, 0], [0, 70], [0, -70], [60, 50], [-60, 50], [60, -50], [-60, -50]]) if (!run.col.circleBlocked(e.x + dx, e.y + dy, 10) && run.col.clearLine(e.x, e.y - 4, e.x + dx, e.y + dy - 4)) { bx = e.x + dx; by = e.y + dy; break; }

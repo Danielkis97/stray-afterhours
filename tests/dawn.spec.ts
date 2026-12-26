@@ -49,7 +49,7 @@ test("home with the sun: a closed window brings it back, everything is safe, the
   for (const k of ["j", "m", "Escape", "b"]) await page.keyboard.press(k); await expect(page.locator(".dawn")).toBeVisible(); // nothing lies down over it
   await page.evaluate(() => { const r = (window as any).__night.run; r.caps += 40; dispatchEvent(new Event("pagehide")); Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await page.reload();
-  await page.locator("#resume-run").click({ timeout: 60_000 }); await expect(page.locator("#dawn-home")).toBeVisible({ timeout: 60_000 });
+  await page.locator("#resume-run").click({ timeout: 60_000 }); await page.click("#resume", { timeout: 60_000 }); /* a night that comes back waits on the pause page */ await expect(page.locator("#dawn-home")).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(600); await page.click("#dawn-home"); await expect(page.locator(".dawn-roll")).toContainText("The Landlord");
   const saved = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("stray-night-profile-v3")!); return { wins: s.wins, how: s.history[0].how, dawns: s.perClass[s.history[0].cls].dawns, feat: !!s.feats.got["dawn-1"], open: localStorage.getItem("stray-night-suspend") }; });
   expect(saved).toMatchObject({ wins: 1, how: "won", dawns: 1, feat: true, open: null });

@@ -15,6 +15,7 @@ import { MAP_W, TILE } from "../world/map";
 import { FOLK, type FolkId } from "../data/folk";
 import { AFTER, BOAT_NAMES, DOOR_FAR, DOOR_NAME, DOOR_TOWN, ERRANDS, ERRAND, POSTCARDS, QUEST, QUESTS, SHELF, WELL_SAYS, WALL_WORD, type Choice, type Errand, type ErrandId, type Find, type Quest, type QuestId, type Say, type Step, type Talk } from "../data/quests";
 import * as book from "./questbook";
+import { sayOf, TALE_COLOR, tellChapter } from "./taletown";
 import { active, advance, bookOf, carriedFor, choose, count, countOf, errand, find, openAsks, openFinds, pickOf, setCount, setErrand, stateOf, stepOf, talkOf, type Turn } from "./questbook";
 import * as pic from "../gfx/questart";
 import type { Art } from "../gfx/questart";
@@ -86,6 +87,9 @@ export class Quests implements HubSystem {
   /** Somebody was spoken to: true when it was about a story. The first words of a stranger are always their own. */
   talk(q: Person): boolean {
     const p = this.p, L = this.link; if (!p || !L) return false; const id = q.d.id;
+    const T = this.hub.tale, ch = T.due; if (ch?.who === id) { // the story of the game comes before everything else, even with a stranger
+      this.partner = q; L.talk({ who: id, title: `Thirteen Tolls · ${ch.title}`, color: TALE_COLOR, say: sayOf(ch, T.hung), end: () => { this.partner = null; if (!tellChapter(p)) return; const w = this.hub.folk; if (!w.has(`met:${id}`)) p.world!.seen.push(`met:${id}`); this.play("star"); L.tell({ kind: "step", title: "Thirteen Tolls", text: ch.change, color: TALE_COLOR, who: id }); T.refresh(); this.keep(); } }); return true;
+    }
     for (const Q of active(p)) { const t = talkOf(p, Q.id, id); if (t) { this.scene(q, Q, t); return true; } }
     const e = carriedFor(p, id); if (e) { this.partner = q; const E = ERRAND[e]; L.talk({ who: id, title: E.title, color: GOLD, say: E.thanks ?? [], end: () => { this.partner = null; this.finish(e); } }); return true; }
     const Q = this.offer(id); if (Q && this.t - (this.refused.get(Q.id) ?? -99) > 45) {
@@ -314,6 +318,8 @@ export class Quests implements HubSystem {
 
   // ---------------------------------------------------------------- for the map
   /** Where the stories want one to go: the people, the places, or roughly the region when one has to look. */
+  /** Has somebody something to say that one came for? Then they go before a statue or a stall right next to them. */
+  wants(id: string) { const p = this.link?.profile(); return !!p && (this.hub.tale.due?.who === id || active(p).some((Q) => !!talkOf(p, Q.id, id as never)) || !!carriedFor(p, id)); }
   targets(all = true): Target[] {
     const p = this.p, out: Target[] = []; if (!p) return out; const pin = p.quests?.pin, add = (q: Quest, x: number, y: number, sign: "!" | "?" = "?", wide?: number) => out.push({ quest: q.id, x, y, color: q.color, sign, wide });
     for (const Q of active(p)) {
@@ -324,6 +330,7 @@ export class Quests implements HubSystem {
       else if (s.kind === "lead") { const m = this.moth, go = m.on && !m.lost; add(Q, go ? s.to[0] * TILE : m.on ? m.x : s.from[0] * TILE, go ? s.to[1] * TILE : m.on ? m.y : s.from[1] * TILE); }
       else { const g = this.station(s.kind === "below" ? "depths" : s.kind === "clock" ? "arena" : "portal"); add(Q, g.x, g.y); }
     }
+    const ch = this.hub.tale.due; if (ch && (all || !pin)) { const q = this.who(ch.who); out.push({ quest: "toll" as QuestId, x: q.x, y: q.y, color: TALE_COLOR, sign: "!" }); }
     if (all) for (const Q of QUESTS) if (stateOf(p, Q.id) === "new" && this.offer(Q.who)?.id === Q.id) { const q = this.who(Q.who); add(Q, q.x, q.y, "!"); }
     return out;
   }
@@ -390,7 +397,7 @@ export class Quests implements HubSystem {
     if (h.spotter.rest || h.skate.v > 200 || this.partner) return;
     // Over heads: "!" somebody has something on their mind, "?" somebody waits for an answer.
     for (const q of h.folk.people) {
-      if (q.say || !r.onScreen(q.x, q.y, 80)) continue; let col = "", s: "!" | "?" = "?"; for (const Q of active(p)) if (talkOf(p, Q.id, q.d.id)) col = Q.color; if (!col && carriedFor(p, q.d.id)) col = GOLD; if (!col) { const Q = this.offer(q.d.id); if (Q) { col = Q.color; s = "!"; } } if (!col) continue;
+      if (q.say || !r.onScreen(q.x, q.y, 80)) continue; let col = "", s: "!" | "?" = "?"; if (h.tale.due?.who === q.d.id) { col = TALE_COLOR; s = "!"; } if (!col) for (const Q of active(p)) if (talkOf(p, Q.id, q.d.id)) col = Q.color; if (!col && carriedFor(p, q.d.id)) col = GOLD; if (!col) { const Q = this.offer(q.d.id); if (Q) { col = Q.color; s = "!"; } } if (!col) continue;
       const b = pic.questSign(s, col), mine = q === h.folk.near && !h.near && !h.nearSpot, up = h.folk.tall(q.d) + (mine ? 42 * z : 7) + Math.abs(Math.sin(t * 2.6)) * 3, x = X(q.x), y = Y(q.y) - Math.round(up); c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.45; c.drawImage(r.glow(col, 18), x - 18, y - 9 * z - 18); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.drawImage(b, x - Math.round((b.width * z) / 2), y - b.height * z, b.width * z, b.height * z);
     }
     // How long one still has to stand still.

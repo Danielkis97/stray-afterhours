@@ -33,6 +33,7 @@ import { bellWatch, clearCards, crossCard, endBell, endings, openBell as bellSta
 import { gild, loose, markBell, packBits, type Mark, goldStrokes, homeStrokes } from "./data/bell";
 import { WORKS_SRC } from "./data/works";
 import { Hub, emoteIcon } from "./game/hub";
+import { TALE_COLOR } from "./game/taletown";
 import { Input, gameKey } from "./core/input";
 import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
@@ -51,7 +52,9 @@ import { ARCANA, type ArcanaId } from "./data/arcana";
 import type { Choice } from "./game/types";
 import { cardArtReady } from "./gfx/cardart";
 import { BOSSES } from "./game/bossdefs";
-import { ordersFor, weekEnds, type Orders } from "./data/orders";
+import type { Orders } from "./data/orders";
+import { lawBits, LAWS, type LawId } from "./data/oddnights";
+import { bookOrders, oddDone, openOrders as board, type OrdersTab } from "./ui/orders";
 import type { StageId } from "./world/map";
 import { recordContracts } from "./game/town";
 import { NAMED_NPCS, type NpcId } from "./data/npcs";
@@ -164,7 +167,7 @@ document.getElementById("app")!.innerHTML = `
     <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>${sign("key")} <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="hp-wrap"><span class="heart" id="hp-heart">♥</span><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i></div></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
-  <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div></div>
+  <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div><div class="law hidden" id="law"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-job hidden" id="job"></div>
@@ -410,10 +413,11 @@ function startRun(orders: Orders | null = null) {
   // Night Orders: the same for everyone, so no gear and 1x heat.
   const where: StageId = orders || !placeOpen(place) ? "city" : place;
   const night = orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile));
-  if (!orders) night.pack(packBits(profile, where)); // keepsakes and a wound night (game/crossings), before the first step
+  if (orders?.law) night.decree(lawBits([orders.law])); else if (!orders) night.pack(packBits(profile, where)); // a house rule, or keepsakes and a wound night (game/crossings), before the first step
   attachRun(night, orders);
   if (!orders && where === "city") run!.missions.begin(run!, nightMask(profile)); // people by the road, and what the town needs from up there
-  if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders?.law ? LAWS[orders.law].start : orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  if (orders?.odd) toast(`YOUR GOAL · ${LAWS[orders.law!].goal.toUpperCase()}`);
   if (night.hot(1.5)) for (const r of heatRules(night.heat)) toast(`${night.heat}x · ${r.toUpperCase()}`);
 }
 // The fight is heard where it is seen: wind-ups of bosses and elites, blasts and the van come from their side of the screen.
@@ -535,7 +539,7 @@ function offerResume() {
   if (!st || run || overlayMode) return;
   const fresh = st.content === rulesOf(st.stage) && (st.rules ?? 0) <= RULES, bag = fresh || !st.bag ? null : payBag(st); // a night without a list of its loot stays until its end has been read
   overlay(`<div class="open-night"><div class="eyebrow">A NIGHT IS STILL OPEN</div><h2>${esc(CLASSES[st.classId].title)}<b> · </b><span>${st.stage === "depths" ? "The Depths, " : st.stage === "tower" ? "The Tower, " : ""}${standsAt(st)}</span></h2>
-    <p class="lede">${clock(st.time)} into the night${st.orders ? ` · Night Orders ${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
+    <p class="lede">${clock(st.time)} into the night${st.orders ? ` · ${st.orders.odd ? "Odd night: " : st.orders.day ? "Tonight's Order " : "Night Orders "}${esc(st.orders.week)}` : ""}. ${fresh ? "Pick it up where you left it." : bag ? "The city changed since, so this night cannot go on. Your bag made it home." : "The game was updated since, so this night can no longer be restored. Its loot is lost; your records stay."}</p>${bag ? bagHtml(bag) : ""}
     <div class="modal-actions">${fresh ? `<button class="btn primary" id="resume-run">Continue the night ▶</button>` : ""}<button class="btn" id="drop-run">${fresh ? "Abandon it" : "OK"}</button></div></div>`, "help");
   if (fresh) $("resume-run").onclick = () => resumeRun(st);
   const drop = () => { clearSuspend(); closeOverlay(); };
@@ -703,7 +707,8 @@ function bookRun(run: Run): Booked {
   if (!deep) profile.best = Math.max(profile.best, Math.round(run.score));
   profile.bestWave = Math.max(profile.bestWave, cityWave);
   profile.kills += run.kills;
-  for (const k of run.bossKinds) if (!profile.bosses.includes(k)) profile.bosses.push(k);
+  const keepers = run.law?.has("staff") ? new Set<string>() : run.bossKinds; // at their meeting they carry no strokes
+  for (const k of keepers) if (!profile.bosses.includes(k)) profile.bosses.push(k);
   freshCred = null; freshSkills = []; freshUnlocks = []; freshBond = []; freshFeats = [];
   safely(() => { const done = recordContracts(profile, { wave: cityWave, kills: run.kills, extracted: secured, classId: run.classId, bosses: run.bossKills });
     if (done.length) news.push(() => setTimeout(() => toast(`CONTRACT${done.length > 1 ? "S" : ""} DONE · CLAIM AT THE BOARD`, true), 300)); });
@@ -712,7 +717,7 @@ function bookRun(run: Run): Booked {
   // Two keepsakes begin a climb further up: what they skip is no night's work yet.
   const head = run.cross?.has("token") ? 5 : run.cross?.has("crowkey") ? 4 : 0;
   safely(() => { freshCred = run.wave > head || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
-  safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
+  safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), keepers, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
   if (won) safely(() => run.stage === "depths" ? recordBottom(profile, run.classId as SpeciesId) : recordDawn(profile, run.classId as SpeciesId, run.heat));
   safely(() => { freshUnlocks = checkUnlocks(profile); });
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
@@ -722,13 +727,11 @@ function bookRun(run: Run): Booked {
   safely(() => { if (run.cross?.wound) gild(profile, run.bossKinds, run.tower?.best ?? 0, run.tower?.climbs ?? 0); });
   safely(() => { for (const t of questRun(profile, run)) tellNote({ kind: "step", title: QUEST[t.quest].title, text: t.next?.line ?? t.done.done, color: QUEST[t.quest].color, who: QUEST[t.quest].who }); });
   if (ordersRun) {
-    const o = profile.orders?.week === ordersRun.week ? profile.orders : { week: ordersRun.week, score: 0, wave: 0, tries: 0 };
-    o.tries++;
-    if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; news.push(() => setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600)); }
-    profile.orders = o;
+    const o = ordersRun, r = bookOrders(profile, o, { score: run.score, wave: run.wave + 1, reached: run.law?.n ?? run.wave + 1, met: !!run.law?.met });
+    if (r.first) news.push(() => setTimeout(() => toast(`A NEW SIGN BURNS IN LOWBELL · ${LAWS[o.law!].name.toUpperCase()}`, true), 600)); else if (r.best) news.push(() => setTimeout(() => toast(o.odd ? "YOUR BEST ODD NIGHT" : o.day ? "YOUR BEST TONIGHT" : "NEW NIGHT ORDERS BEST", true), 600));
   }
   const how = won ? "won" : secured ? "extracted" : run.abandoned ? "abandoned" : "died";
-  profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}), ...(run.tower ? { tower: run.tower.floor + 1 } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
+  profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(ordersRun?.law ? { law: ordersRun.law } : {}), ...(run.stage === "depths" ? { depths: true } : {}), ...(run.tower ? { tower: run.tower.floor + 1 } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
   safely(() => { freshFeats = checkAchievements(profile); }); news.push(() => announceFeats(freshFeats, 900));
   // The saved night goes last, once its result is on the books.
   saveProfile(profile);
@@ -804,7 +807,7 @@ function syncHub() {
   if (!hub) return;
   hub.skate.deck = deckOf(profile); hub.skate.sound = sound; hub.skate.onLine = lineDone;
   hub.spotter.host = placeHost;
-  hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh();
+  hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh(); hub.odd.link = { done: () => oddDone(profile), open: () => { sound.play("page"); openOrders("odd"); } }; hub.tale.link = { profile: () => profile, call: (c) => tellNote({ kind: "new", title: "Thirteen Tolls", text: c.call, color: TALE_COLOR, who: c.who }) };
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
   hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => { hub!.travel = null; hub!.skate.stow(true); talkView.show(s); }, tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
   hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
@@ -888,6 +891,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "ultready") { toast(`ULTIMATE READY · ${pressHint("ult", "Y", "ULT")}`, true); }
   if (kind === "ultup") { toast(text, true); }
   if (kind === "combo") toast(`${text} · ${data} CHAIN`, true);
+  if (kind === "lawmet") { const L = LAWS[text as LawId]; if (ordersRun?.odd) { sound.play("star"); introduce(L.color, "GOAL REACHED · IT COUNTS, WHATEVER HAPPENS NOW", L.name, L.done); } }
   if (kind === "cityyours") { toast("THE CITY IS YOURS", true); setTimeout(() => toast("ENDLESS NIGHT · THE BOSSES RETURN STRONGER", true), 1400); }
   if (kind === "nightevent") toast(`TONIGHT: ${text.toUpperCase()} · ${String(data).toUpperCase()}`, true);
   if (kind === "newfoe") foeCard(data as keyof typeof ENEMIES);
@@ -1163,25 +1167,20 @@ function coachStep(r: Run, dt: number) {
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("ult", "Y", "ULT")} unleashes it.`);
 }
 
-// ---------------------------------------------------------------- Night Orders (weekly run)
-function openOrders(dealt?: "dealt") {
-  const o = ordersFor(), rec = profile.orders?.week === o.week ? profile.orders : null;
-  const left = Math.max(0, weekEnds().getTime() - Date.now()), d = Math.floor(left / 864e5), h = Math.floor((left % 864e5) / 36e5);
-  const day = Math.min(6, Math.max(0, 6 - d)), who = CLASSES[classId], open = isUnlocked(profile, classId);
-  overlay(`<div class="orders"><div class="ord-say"><div class="eyebrow">NIGHT ORDERS · ${o.week}</div><h2>One city. Same for everyone.</h2>
-    <p class="lede">This week every Waker runs the same city with the same two arcana from the first second. No gear, 1x heat. Pick your Waker and beat your best before Monday.</p>
-    <div class="ord-week" role="img" aria-label="${d} days and ${h} hours left">${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((n, i) => `<span class="${i < day ? "gone" : i === day ? "now" : ""}"><img src="${medalUrl(i + 1, i < day ? "gone" : i === day ? "gold" : "home")}" alt=""/>${n}</span>`).join("")}<b>${d ? `${d} day${d === 1 ? "" : "s"} ` : ""}${h} h left</b></div>
-    <div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>
-    <div class="report"><div><small>YOUR BEST</small><b>${rec ? rec.score.toLocaleString("en") : "-"}</b></div><div><small>WAVE</small><b>${rec ? rec.wave : "-"}</b></div><div><small>TRIES</small><b>${rec?.tries ?? 0}</b></div><div><small>WAKER</small><b>${esc(who.title)}</b></div></div>
-    <div class="modal-actions"><button class="btn primary" id="orders-go" ${open ? "" : "disabled"}>Take the orders ▶</button><button class="btn" id="close">Not now</button></div></div>
-    <div class="ord-cards${dealt === "dealt" ? " dealt" : ""}">${o.arcana.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join("")}</div></div>`, "help");
-  tiltCards(); fitFaces();
-  document.querySelectorAll<HTMLButtonElement>("[data-who]").forEach((b) => (b.onclick = () => {
-    const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`LOCKED · ${UNLOCKS[q]?.goal.toUpperCase() ?? "NOT AWAKE YET"}`); sound.play("thunk"); return; }
-    if (q !== classId) { classId = q; syncHub(); renderPicks(); renderClass(); } sound.play("click"); openOrders("dealt"); document.querySelector<HTMLElement>(`[data-who="${q}"]`)?.focus();
-  }));
-  $("orders-go").onclick = () => { closeOverlay(); startRun(o); };
-  $("close").onclick = closeOverlay;
+// ---------------------------------------------------------------- Night Orders: the week, tonight, the odd nights (ui/orders)
+function openOrders(at?: OrdersTab) {
+  board({
+    profile: () => profile, who: () => classId, title: (id) => CLASSES[id].title, free: () => isUnlocked(profile, classId), overlay: (html) => overlay(html, "help"), close: closeOverlay, start: startRun, sound: (c) => sound.play(c),
+    faces: () => `<div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>`,
+    cards: (ids) => ids.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join(""),
+    ready: (again) => {
+      tiltCards(); fitFaces();
+      document.querySelectorAll<HTMLButtonElement>("[data-who]").forEach((b) => (b.onclick = () => {
+        const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`LOCKED · ${UNLOCKS[q]?.goal.toUpperCase() ?? "NOT AWAKE YET"}`); sound.play("thunk"); return; }
+        if (q !== classId) { classId = q; syncHub(); renderPicks(); renderClass(); } sound.play("click"); again(); document.querySelector<HTMLElement>(`[data-who="${q}"]`)?.focus();
+      }));
+    },
+  }, at);
 }
 
 // ---------------------------------------------------------------- achievements
@@ -1205,7 +1204,7 @@ function runHistory() {
   if (!h.length) return "";
   const by = (k?: string) => { if (!k) return ""; const d = ENEMIES[k as keyof typeof ENEMIES]; return d ? d.name : SRC_NAME[k] ?? k; };
   const how = (e: RunEntry) => e.how === "won" ? `<b class="ok">${e.depths ? "Found the bottom" : "Saw the sun"}</b>` : e.how === "extracted" ? `<b class="ok">Got out</b>` : e.how === "abandoned" ? "Left" : `Caught${e.by ? ` by ${esc(by(e.by))}` : ""}`;
-  return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : e.tower ? " · Tower" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.tower ? `floor ${e.tower}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
+  return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.law ? ` · ${LAWS[e.law as LawId]?.name ?? "Orders"}` : e.orders ? " · Orders" : e.depths ? " · Depths" : e.tower ? " · Tower" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.tower ? `floor ${e.tower}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
 }
 function openTrophies() {
   const due = checkAchievements(profile); if (due.length) { saveProfile(profile); announceFeats(due.slice(0, 3), 300); } // reached before the goal was on the wall
@@ -1358,7 +1357,7 @@ function updateHud(now: number) {
   $("bag-wrap").classList.toggle("risk", run.found.length > 0);
   $("hp-text").textContent = String(Math.ceil(run.hp));
   const hpK = Math.max(0, run.hp / run.stats.maxHp);
-  $("hp").style.transform = `scaleX(${hpK})`;
+  $("hp").style.transform = `scaleX(${hpK})`; $("hp-bar").classList.toggle("lives", !!run.law?.has("lives"));
   // The red chip lags behind the bar (a delayed CSS transition), so every hit shows how much it took.
   $("hp-chip").style.transform = `scaleX(${hpK})`;
   if (run.hp < hudHp - 0.5) { const bar = $("hp-bar"); bar.classList.remove("hit"); void bar.offsetWidth; bar.classList.add("hit"); }
@@ -1371,6 +1370,8 @@ function updateHud(now: number) {
   $("wave").textContent = `WAVE ${run.wave + 1}`;
   $("time").textContent = clock(run.time);
   $("wave-left").textContent = run.exfil ? `VAN LEAVES IN ${Math.max(0, Math.ceil(run.exfil.left))}s` : (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
+  const L = run.law, odd = L ? LAWS[L.main] : null; $("law").classList.toggle("hidden", !odd); // the house rule and its goal
+  if (L && odd) { $("law").style.setProperty("--c", odd.color); $("law").classList.toggle("ok", L.met); $("law").textContent = `${odd.name.toUpperCase()} · ${ordersRun?.odd ? (L.met ? "DONE" : `${Math.min(L.n, L.of)} / ${L.of}`) : "TONIGHT"}`; if (L.holds() && run.waveT >= 60) $("wave-left").textContent = "beat the keeper"; else if (L.has("staff") && !run.exfil) $("wave-left").textContent = `next keeper in ${Math.max(0, Math.ceil(60 - run.waveT))}s`; }
   if (run.dive) {
     const d = run.dive;
     $("wave").textContent = `FLOOR ${d.floor + 1}`;

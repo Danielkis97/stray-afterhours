@@ -6,6 +6,7 @@ import { BOSS_CYCLE, ENEMIES, type EnemyKind, type Slot } from "./content";
 import { feats, type Feats } from "./achievements";
 import { TOLLS, strokeName, strokesOf } from "./lore";
 import { TOLLWORK } from "./works";
+import { CHAPTERS } from "./tale";
 import type { StageId } from "../world/map";
 import type { Profile } from "../game/loot";
 import type { Run } from "../game/run";
@@ -17,6 +18,7 @@ export type BellSave = {
   pack?: Partial<Record<StageId, KeepId[]>>; // what goes along into each world
   gold?: number[]; // strokes won a second time, on a wound night
   wind?: boolean; // the next night is wound up
+  told?: number; // chapters of the story one has listened to (data/tale, game/taletown)
 };
 export const bellOf = (p: Profile): BellSave => (p.bell ??= {});
 
@@ -46,6 +48,10 @@ export const hasGift = (p: Profile, k: GiftKind) => { const home = homeStrokes(p
 export const goldStrokes = (p: Profile) => { const home = homeStrokes(p); return (bellOf(p).gold ?? []).filter((n) => home.includes(n)); };
 /** Home, but still lying at the foot of the bell. */
 export const loose = (p: Profile) => { const hung = bellOf(p).hung ?? []; return homeStrokes(p).filter((n) => !hung.includes(n)); };
+/** The strokes that hang in the bell: brought home, and put back by hand. */
+export const hungOf = (p: Profile) => { const hung = bellOf(p).hung ?? []; return homeStrokes(p).filter((n) => hung.includes(n)); };
+/** How many chapters of the story have been told (data/tale). */
+export const toldOf = (p: Profile) => Math.max(0, Math.min(CHAPTERS.length, Math.floor(bellOf(p).told ?? 0) || 0));
 export const pockets = (p: Profile) => 1 + homeStrokes(p).filter((n) => giftOf(n).kind === "pocket").length;
 
 export const WORLD_NAME: Record<StageId, string> = { city: "Up top", depths: "The Depths", tower: "The Tower" };

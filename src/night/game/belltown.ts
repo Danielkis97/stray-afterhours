@@ -1,6 +1,6 @@
 // The belfry at the head of the Hall: the bell of Lowbell hangs there in as many pieces as have come home, the loose ones
 // lie at its foot, and in front of it stands the thirteenth plinth, empty until somebody has earned it.
-import { goldStrokes, homeStrokes, loose } from "../data/bell";
+import { goldStrokes, homeStrokes, loose, toldOf } from "../data/bell";
 import { TILE, type Prop } from "../world/map";
 import { HUB_X0, HUB_Y0 } from "../world/hub";
 import { belfry, bellSprite, clapper, plinthArt, strokeMedal, swingBell } from "../gfx/bellart";
@@ -37,7 +37,7 @@ export class BellTown implements HubSystem {
   usables(add: (u: Usable) => void) {
     if (!this.link) return; const n = this.home.length, left = this.left.length, mine = this.home.includes(13);
     add({ id: "bell", x: this.x, y: this.y + 22, up: 54, reach: 40, name: "The Bell", use: left ? `Hang ${left === 1 ? "a stroke" : `${left} strokes`} back in` : n === 13 ? "Listen" : `${n} of 13 strokes are home`, hint: "Thirteen Tollkeepers took it apart, a stroke each. Whatever you bring back hangs here, and opens something.", act: () => { this.toll(); this.link!.open(); } });
-    add({ id: "plinth13", x: this.plinth.x, y: this.plinth.y + 8, up: 9999, reach: 34, quiet: true, name: mine ? "The Thirteenth Keeper" : "The empty plinth", use: mine ? "looks familiar" : `${13 - n} ${n === 12 ? "stroke" : "strokes"} to go`, hint: mine ? "They finally knew what to carve. The ears are a little too big. They always are." : "It belongs to whoever brings all thirteen back. Nobody has carved a name yet.", act: () => {} });
+    add({ id: "plinth13", x: this.plinth.x, y: this.plinth.y + 8, up: 9999, reach: 34, quiet: true, name: mine ? "The Thirteenth Keeper" : "The empty plinth", use: mine ? "looks familiar" : `${13 - n} ${n === 12 ? "stroke" : "strokes"} to go`, hint: mine && toldOf(this.link.profile()) >= 6 ? "HERE STANDS WHOEVER WAS AWAKE. The letters are a little crooked. Rascal did them himself." : mine ? "They finally knew what to carve. The ears are a little too big. They always are." : "It belongs to whoever brings all thirteen back. Nobody has carved a name yet.", act: () => {} });
   }
   private seen(r: Renderer) { return r.onScreen(this.x, this.y - 40, 190); }
   things(r: Renderer, add: (y: number, draw: () => void) => void) {

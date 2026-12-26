@@ -27,6 +27,8 @@ import { Spots, type HeroLook, type Usable } from "./spots";
 import { Falls } from "../gfx/falls";
 import { MoonGate } from "../gfx/moongate";
 import { BellTown } from "./belltown";
+import { TaleTown } from "./taletown";
+import { OddTown } from "./oddtown";
 import { DECK_TOP } from "../gfx/skateart";
 import { Skate } from "./skate";
 import { Life } from "./life";
@@ -129,6 +131,9 @@ export class Hub {
   readonly folk: Folk;
   /** The belfry at the head of the Hall (game/belltown). */
   readonly bell: BellTown;
+  /** The story of the thirteen tolls: who wants a word, and what is different since (game/taletown). */
+  readonly tale: TaleTown;
+  readonly odd: OddTown;
   /** The stories of the town: talks, finds, errands and what they change (game/quests). */
   readonly quests: Quests;
   /** The same people for other systems: where they are and whether they walk. They shout for themselves (barkCd). */
@@ -156,6 +161,8 @@ export class Hub {
     this.systems.push(new Falls());
     this.systems.push(new MoonGate(this));
     this.systems.push((this.bell = new BellTown(this, this.col)));
+    this.systems.push((this.tale = new TaleTown(this, this.col)));
+    this.systems.push((this.odd = new OddTown(this, this.col)));
   }
   // Put the player back at the portal after a run, with an arrival flash.
   arriveAtPortal() {
@@ -201,7 +208,7 @@ export class Hub {
     for (const s of this.stations) { const gate = s.id === "portal", d = Math.hypot((s.x - this.x) / (gate ? 72 : 40), (s.y + 6 - this.y) / (gate ? 54 : 40)); if (d < best) { best = d; this.near = s; } }
     // Townsfolk you can talk to when no station is closer.
     this.nearNpc = null;
-    const who = this.folk.near; if (who && this.near && Math.hypot(who.x - this.x, who.y - this.y) / 34 < best - 0.3) this.near = null; // clearly at them, not at the thing behind them
+    const who = this.folk.near; if (who && this.near && (Math.hypot(who.x - this.x, who.y - this.y) / 34 < best - 0.3 || this.quests.wants(who.d.id))) this.near = null; // clearly at them, not at the thing behind them; or they have waited for somebody
     if (!this.near && who) this.nearNpc = { name: who.d.name, role: { role: who.d.role } };
     this.nearSpot = this.spotter.pick(this.near ? best : this.nearNpc ? 1.2 : 1.5);
     if (this.nearSpot) this.near = this.nearNpc = null;
