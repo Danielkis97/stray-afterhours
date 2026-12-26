@@ -18,7 +18,7 @@ export function cityList(run: Run): string {
   const pics = (k: ObKind) => run.objectives.filter((o) => o.kind === k).map((o) => `<img src="${obPic(k, o.done ? "done" : run.isRevealed(o.x, o.y) ? "near" : "far")}" alt="${o.done ? "done" : run.isRevealed(o.x, o.y) ? "found" : "not found yet"}"/>`).join("") || "–";
   const all = (k: ObKind) => run.objectives.some((o) => o.kind === k) && run.objectives.filter((o) => o.kind === k).every((o) => o.done), line = (label: string, v: string, done = false) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
   const air = (["damage", "hp", "speed"] as Buff[]).filter((b) => run.objectives.some((o) => o.kind === "radio" && !o.done && o.buff === b)).map((b) => DOES[b]);
-  return line("Radios", pics("radio"), all("radio")) + (air.length ? `<p class="ob-air">On the air. They ${air.length > 1 ? `${air.slice(0, -1).join(", ")} and ${air[air.length - 1]}` : air[0]}.</p>` : "")
+  return line("Radios", pics("radio"), all("radio")) + (air.length ? `<p class="ob-air">On the air: enemies ${air.length > 1 ? `${air.slice(0, -1).join(", ")} and ${air[air.length - 1]}` : air[0]}.</p>` : "")
     + line("Mortars", pics("mortar"), all("mortar")) + line("Hideouts", pics("hideout"), all("hideout"))
     + line("Landmarks", run.marks.list.map((m) => `<img src="${obPic("mark", m.woken || run.isRevealed(m.x, m.y) ? "near" : "far", m.woken || run.isRevealed(m.x, m.y) ? MARK_COLOR[m.kind] : "")}" class="${m.woken ? "" : "rest"}" alt=""/>`).join(""), run.marks.woken === 5)
     + line("Shrines used", String(run.objectives.filter((o) => o.kind === "shrine" && o.used).length)) + line("Rerolls", String(run.rerolls));
@@ -28,8 +28,8 @@ export function cityList(run: Run): string {
 type Station = { name: string; color: string; hello: string; near: string; last: string };
 export const STATIONS: Record<Buff, Station> = {
   damage: { name: "Knuckle FM", color: "#ff6a5a", hello: "This one goes out to all of you with teeth. Use them.", near: "Somebody is at my mast. Would somebody else please bite them?", last: "And after the break, a song about brea" },
-  hp: { name: "Thick Skin Radio", color: "#ffb04a", hello: "Breathe in. That did not hurt. Nothing hurts. Good vermin.", near: "There is a visitor. Stay calm. Stand in the way.", last: "Repeat after me: nothing can hur" },
-  speed: { name: "Rush Hour", color: "#8af4ff", hello: "Legs, legs, legs! Nobody asked you where!", near: "They are here they are here run at them run!", last: "Faster! Faster! Fas" },
+  hp: { name: "Thick Hide Radio", color: "#ffb04a", hello: "Breathe in. That did not hurt. Nothing hurts. Good vermin.", near: "There is a visitor. Stay calm. Stand in the way.", last: "Repeat after me: nothing can hur" },
+  speed: { name: "Radio Hurry", color: "#8af4ff", hello: "Legs, legs, legs! Nobody asked you where!", near: "They are here they are here run at them run!", last: "Faster! Faster! Fas" },
 };
 export type AirHost = { say(text: string, life: number, make: () => HTMLElement): void; radio(near: number, side: number, voice: number): void; cue(): void };
 const FIRST_WORD = 13, PAUSE = 7, EAR = 460;
@@ -54,7 +54,7 @@ export function radioStep(run: Run, h: AirHost) {
 /** In the fight, in the bar at the bottom like the others. */
 export function cityTips(r: Run, tip: (id: string, html: string) => void) {
   if (r.indoors || r.boss) return; const near = (o: Objective, d: number) => !o.done && Math.hypot(o.x - r.px, o.y - r.py) < d, pic = (k: ObKind) => `<img class="px" src="${obPic(k, "near")}" alt=""/>`;
-  if (r.time > FIRST_WORD && nearestRadio(r)) tip("radio", `${pic("radio")}A <b>pirate radio</b> makes all of them tougher. Follow the <b class="air">pink arrow</b> and smash the mast.`);
+  if (r.time > FIRST_WORD && nearestRadio(r)) tip("radio", `${pic("radio")}A <b>pirate radio</b> makes every enemy tougher. Follow the <b class="air">pink arrow</b> and smash the mast.`);
   if (r.objectives.some((o) => o.kind === "mortar" && near(o, 290))) tip("mortar", `${pic("mortar")}A <b>mortar</b> has you in range. The shell comes down in the circle, so step out of it. Then go and break the tube.`);
   if (r.objectives.some((o) => o.kind === "hideout" && near(o, 270))) tip("hideout", `${pic("hideout")}A <b>gang hideout</b>. The two towers drop shrine keys, the stash drops a chest. It wakes up when you come close.`);
 }
@@ -63,8 +63,13 @@ export type PageTip = { id: string; pics: string[]; html: string };
 export function handTip(r: Run, green: boolean): PageTip | null {
   const has = (f: (c: { type: "skill"; id: SkillId; evo: boolean; fuse?: boolean }) => boolean) => { for (const c of r.choices) if (c.type === "skill" && f(c as never)) return c.id; return null; }, name = (id: SkillId) => `<b>${esc(SKILLS[id].name)}</b>`;
   const fuse = has((c) => !!c.fuse); if (fuse) { const [a, b] = SKILLS[fuse].fusion!; return { id: "c-fuse", pics: [icon(SKILLS[a].icon), icon(SKILLS[b].icon)], html: `${name(a)} and ${name(b)} belong together. The fusion makes them one skill, frees a slot and costs no evolution.` }; }
-  const evo = has((c) => c.evo); if (evo) return { id: "c-evo", pics: [icon(SKILLS[evo].icon)], html: `${name(evo)} has learned all it can. The gold card turns it into <b>${esc(SKILLS[evo].evo.name)}</b>, its last form. You get two of these a night.` };
+  const evo = has((c) => c.evo); if (evo) return { id: "c-evo", pics: [icon(SKILLS[evo].icon)], html: `${name(evo)} has learned all it can. The gold card evolves it into <b>${esc(SKILLS[evo].evo.name)}</b>, which is far stronger. You get two of these a night.` };
   return green ? { id: "c-first", pics: [icon(SKILLS[r.skills[0].id].icon)], html: "Take one. Skills fire on their own. The same card again makes a skill stronger, and after level 5 it can <b>evolve</b>." } : null;
 }
-export const arcanaTip = (r: Run): PageTip => ({ id: "c-arcana", pics: [icon(ARCANA[r.arcanaChoices[0]].icon)], html: "An arcana is a rule for the <b>rest of the night</b>. The upper line is what you gain, the lower line is what it costs. Both are meant." });
+export const arcanaTip = (r: Run): PageTip => ({ id: "c-arcana", pics: [icon(ARCANA[r.arcanaChoices[0]].icon)], html: "An arcana is a rule for the <b>rest of the night</b>. The upper line is what you gain, the lower line is what it costs. Both count." });
 export const pageTip = (t: PageTip) => `<div class="page-tip" data-tip="${t.id}"><i>TIP</i>${t.pics.map((p) => `<img class="px" src="${p}" alt=""/>`).join("")}<span>${t.html}</span></div>`;
+/** The cards are laid out to the last line of the window. Where the tip does not fit on top of them the headline makes room, and then the tip gets small. */
+export function fitTip() {
+  const page = document.querySelector<HTMLElement>(".levelup:has(.page-tip)"), box = document.getElementById("overlay"), foot = page?.querySelector(".modal-actions"); if (!page || !box || !foot) return;
+  page.classList.remove("tight", "tighter"); for (const c of ["tight", "tighter"]) if (foot.getBoundingClientRect().bottom + box.scrollTop > box.clientHeight - 6) page.classList.add(c);
+}
