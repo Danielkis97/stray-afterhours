@@ -138,7 +138,7 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
     for (let k = 0; k < 3; k++) {
       const next = run.rng.shuffle(spots.slice()).find(([i, j]) => inside(cx + i, cy + j)) ?? [0, 0]; cx += next[0]; cy += next[1];
       const fx = cx, fy = cy, wait = k ? 1.45 : 1.6;
-      alive(c, k ? 1.6 + (k - 1) * 1.45 : 0, () => {
+      alive(c, k ? 1.65 + (k - 1) * 1.5 : 0, () => {
         say(c, "TO LET", a.x + fx * W, a.y + fy * H, "#ffd25c", wait);
         for (let i = -nx; i <= nx; i++) for (let j = -ny; j <= ny; j++) {
           if ((i === fx && j === fy) || Math.hypot(Math.max(0, Math.abs(i * W) - W / 2), Math.max(0, Math.abs(j * H) - H / 2)) > a.r - 8) continue;

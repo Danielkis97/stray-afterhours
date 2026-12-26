@@ -56,6 +56,10 @@ add("The night", "first-night", "Clocked In", "Live through your first thirteent
 const WAVE_NAMES: Record<number, string> = { 5: "Warming Up", 10: "Night Owl", 15: "Past Midnight", 20: "Night Veteran", 25: "Still Standing", 30: "Dawn Patrol", 40: "Endless Night" };
 for (const w of [5, 10, 15, 20, 25, 30, 40]) add("The night", `wave-${w}`, WAVE_NAMES[w], `Reach wave ${w}.`, w, (p) => p.bestWave);
 add("The night", "extract-1", "Out with the Goods", "Get your loot out of the city once.", 1, (_, f) => f.extracted ?? 0);
+const dawns = (p: Profile) => Object.values(p.perClass ?? {}).filter((r) => r?.dawns);
+add("The night", "dawn-1", "First Light", "Beat the Landlord and go home with the sun.", 1, (p) => dawns(p).length);
+add("The night", "dawn-12", "Twelve Mornings", "See the sun come up with every Waker.", 12, (p) => dawns(p).length);
+add("The night", "dawn-hot", "Red Morning", "See the sun come up on 3x heat.", 3, (p) => Math.max(0, ...dawns(p).map((r) => r!.dawnHeat ?? 0)));
 add("The night", "extract-25", "Regular", "Get your loot out 25 times.", 25, (_, f) => f.extracted ?? 0);
 add("The night", "runs-100", "Lifer", "Finish 100 nights.", 100, (p) => finished(p));
 add("The night", "marks-all", "Sightseeing", "Wake all five landmarks of the city, one night or many.", 5, (_, f) => f.marks?.length ?? 0);
@@ -92,6 +96,7 @@ add("Wakers", "master-of-all", "Master of All", "Reach wave 20 with all 12 Waker
 // the depths
 add("The Depths", "depths-1", "Down the Drain", "Go down into The Depths.", 1, (_, f) => (f.depths ? 1 : 0));
 add("The Depths", "depths-10", "Tunnel Rat", "Reach the 10th room in The Depths.", 10, (_, f) => f.depths ?? 0);
+add("The Depths", "bottom-1", "What the Bell Dropped", "Stand at the bottom of the Depths and come back up.", 1, (p) => Object.values(p.perClass ?? {}).filter((r) => r?.bottoms).length);
 add("The Depths", "boss-broodmother", "Bad Eggs", "Defeat Mother Murk, the First Nest, on the second floor of The Depths.", 1, (p) => (p.bosses.includes("broodmother") ? 1 : 0));
 add("The Depths", "pact-1", "Small Print", "Strike a bargain with the idol.", 1, (_, f) => f.pacts ?? 0);
 add("The Depths", "cells-1", "Draughty", "Break into a walled-off cell in The Depths.", 1, (_, f) => f.cells ?? 0);

@@ -135,7 +135,7 @@ export function lastStand(run: Run, e: Enemy, color: string) {
 /** Which move comes next for a late keeper: its own new trick first, the borrowed one third, afterwards the dice. */
 export function lateFirst(b: NonNullable<Enemy["boss"]>, c: Ctx) {
   const L = b.late; if (!L) return undefined;
-  const n = L.n++, i = n === 0 ? 0 : n === 2 && L.tricks[1] ? 1 : -1;
+  const n = L.n++ % 6, i = n === 0 ? 0 : n === 2 && L.tricks[1] ? 1 : -1;
   return i >= 0 && (L.tricks[i].free?.(c) ?? true) ? L.base + i : undefined;
 }
 

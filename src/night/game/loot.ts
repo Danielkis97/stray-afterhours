@@ -106,9 +106,14 @@ export type Profile = {
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
 // One finished run in the history list (trophy wall).
-export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean; tower?: number };
-export type ClassRecord = { bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number; cred?: number; talents?: TalentId[] };
+export type RunEntry = { at: number; cls: string; wave: number; score: number; kills: number; time: number; how: "extracted" | "won" | "died" | "abandoned"; by?: string; orders?: boolean; depths?: boolean; tower?: number };
+export type ClassRecord = { dawns?: number; dawnHeat?: number; bottoms?: number; bestWave: number; best: number; bosses: string[]; runs?: number; kills?: number; bestEvos?: number; cred?: number; talents?: TalentId[] };
 export const classRecord = (p: Profile, s: Species): ClassRecord => p.perClass?.[s] ?? { bestWave: 0, best: 0, bosses: [] };
+/** This Waker saw the sun come up over the city: how often, and at which heat at best. */
+export function recordDawn(p: Profile, s: Species, heat: number) { const r = classRecord(p, s); p.perClass = { ...p.perClass, [s]: { ...r, dawns: (r.dawns ?? 0) + 1, dawnHeat: Math.max(r.dawnHeat ?? 0, heat) } }; }
+/** This Waker stood at the bottom of the Depths. */
+export function recordBottom(p: Profile, s: Species) { const r = classRecord(p, s); p.perClass = { ...p.perClass, [s]: { ...r, bottoms: (r.bottoms ?? 0) + 1 } }; }
+export const dawnsOf = (p: Profile) => Object.values(p.perClass ?? {}).filter((r) => r?.dawns).length;
 export function recordRun(p: Profile, s: Species, wave: number, score: number, bosses: Iterable<string>, kills = 0, evos = 0, finished = true) {
   const r = { ...classRecord(p, s) };
   // Only a run played to its end counts as one: an abandoned run still adds its kills and records.

@@ -10,7 +10,7 @@ const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString
 
 /** The first thing a keeper has to say after the last run, or null when nothing worth a word has happened. */
 export function heard(p: Profile, id: NpcId, g: Gates): string | null {
-  const h = p.history?.[0], who = h && CLASSES[h.cls as ClassId]?.title, by = h?.how === "died" ? foe(h.by) : undefined, home = h?.how === "extracted", mats = Object.values(p.materials ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+  const h = p.history?.[0], who = h && CLASSES[h.cls as ClassId]?.title, by = h?.how === "died" ? foe(h.by) : undefined, home = h?.how === "extracted" || h?.how === "won", mats = Object.values(p.materials ?? {}).reduce((a, b) => a + (b ?? 0), 0);
   if (!h) return FIRST[id];
   switch (id) {
     case "merchant":

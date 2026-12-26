@@ -27,6 +27,8 @@ import { openShop as shopStation } from "./ui/shop";
 import { openContracts as boardStation } from "./ui/board";
 import { openWorkshop as workStation, type Tool } from "./ui/workshop";
 import { openStash as lockerStation } from "./ui/locker";
+import { showDawn } from "./ui/dawn";
+import { endAir, fitScene } from "./ui/endair";
 import { bellWatch, clearCards, crossCard, endBell, endings, openBell as bellStation, prepBell } from "./ui/bell";
 import { gild, loose, markBell, packBits, type Mark, goldStrokes, homeStrokes } from "./data/bell";
 import { WORKS_SRC } from "./data/works";
@@ -59,7 +61,7 @@ import { pickupSprite, vanSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
-import { payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
+import { recordBottom, recordDawn, payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, exportProfile, importProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
@@ -122,7 +124,7 @@ const SPECIES: ClassId[] = [...CLASS_IDS];
 // Public assets resolve against the deploy base so the game also works under a sub-path.
 const asset = (p: string) => import.meta.env.BASE_URL + p;
 // Bosses that have a picture of their lair in public/brand/scene.
-const SCENES = new Set(["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother"]);
+const SCENES = new Set(["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother", "winder"]);
 // Character portraits are the in-game species sprites.
 const portraits: Partial<Record<ClassId, string>> = {};
 const portrait = (s: ClassId) => (portraits[s] ??= speciesAtlas(s as SpeciesId).portrait.toDataURL());
@@ -139,9 +141,10 @@ document.getElementById("app")!.innerHTML = `
       <span class="eyebrow" id="prep-tag">GETTING READY · THE CITY ABOVE</span>
       <h1 id="prep-title">UP <br><em>TOP</em></h1>
       <p id="prep-text">The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.</p>
+      <div id="heat-rules" class="hidden"></div>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <button id="start-m" class="btn primary start-m" disabled>Start</button>
-      <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span><p id="heat-rules" class="hidden"></p></div>
+      <div class="heat" aria-label="Heat">HEAT <button data-heat="1" aria-pressed="true">1x</button><button data-heat="1.5">1.5x</button><button data-heat="2">2x</button><button data-heat="3">3x</button><span id="heat-note">Normal</span></div>
       <div id="daily" class="daily"></div>
     </section>
     <section class="stage"><canvas id="stage" width="${SP_W}" height="${SP_W}"></canvas><div class="plinth"></div></section>
@@ -210,7 +213,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" = "";
+let overlayMode: "" | "dawn" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -233,10 +236,11 @@ function fitFaces(root: ParentNode = document) {
   }
 }
 addEventListener("resize", () => fitFaces());
+fitScene(); addEventListener("resize", () => fitScene());
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const locked = !isUnlocked(profile, s);
-    return `<button data-sp="${s}" style="--c:${ULTIMATES[s].color}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="px" data-face="${s}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}</button>`;
+    return `<button data-sp="${s}" style="--c:${ULTIMATES[s].color}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="px" data-face="${s}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}${classRecord(profile, s as SpeciesId).dawns ? `<i class="sunup${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? " hot" : ""}" title="Saw the sun come up${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? ` on ${classRecord(profile, s as SpeciesId).dawnHeat}x heat` : ""}"></i>` : ""}</button>`;
   }).join("");
   fitFaces($("picks"));
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; renderPicks(); renderClass(); }));
@@ -347,8 +351,8 @@ const heatRules = (h: number) => HEAT_RULES.filter(([step]) => h >= step).map(([
 document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((b) => (b.onclick = () => {
   heat = Number(b.dataset.heat);
   document.querySelectorAll<HTMLButtonElement>("[data-heat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  $("heat-note").textContent = heat === 1 ? "Normal" : `Enemies ×${heat} tougher · score ×${heat}`;
-  $("heat-rules").innerHTML = heatRules(heat).map((r) => `<span>${esc(r)}</span>`).join(""); $("heat-rules").classList.toggle("hidden", heat === 1);
+  $("heat-note").textContent = heat === 1 ? "Normal" : "";
+  $("heat-rules").innerHTML = `<b>HEAT ${heat}x</b><span>Enemies ×${heat} tougher, score ×${heat}</span>${heatRules(heat).map((r) => `<span>${esc(r)}</span>`).join("")}`; $("heat-rules").classList.toggle("hidden", heat === 1); $("prep-text").classList.toggle("hidden", heat !== 1); // it stands where the story stood, so the page stays as high as it was
 }));
 
 // The Depths: a mode of its own behind the left gate in town, open once a Stray has reached wave 10 in the city.
@@ -639,7 +643,7 @@ function saveNote() {
     $("note-ok").onclick = () => { if (kept.retry()) toast("SAVED", true); else $("note-ok").textContent = "Still not"; };
   } else el.innerHTML = "";
 }
-function noteStep() { $("savenote").classList.toggle("hidden", !$("savenote").firstChild || (scene === "run" && !overlayMode) || ["levelup", "arcana", "shrine", "away"].includes(overlayMode)); }
+function noteStep() { $("savenote").classList.toggle("hidden", !$("savenote").firstChild || (scene === "run" && !overlayMode) || ["levelup", "arcana", "shrine", "dawn", "away"].includes(overlayMode)); }
 kept.onTrouble = () => saveNote();
 onStashTrim((gone) => toast(`LOCKER FULL · ${gone.length} WEAK ITEM${gone.length > 1 ? "S" : ""} GIVEN AWAY`, true));
 addEventListener("beforeunload", (e) => { if (kept.failing) e.preventDefault(); });
@@ -678,7 +682,7 @@ function bookRun(run: Run): Booked {
   const news: Booked["news"] = [];
   if (booked?.run === run) return booked;
   profile = loadProfile(); bellWas = markBell(profile);
-  const secured = run.phase === "extracted";
+  const won = run.phase === "victory", secured = won || run.phase === "extracted"; // home with the sun is home with everything
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
   // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
   const deep = run.indoors, cityWave = deep ? 0 : run.wave + 1;
@@ -695,7 +699,7 @@ function bookRun(run: Run): Booked {
   const earned = pay;
   profile.caps += earned;
   profile.runs++;
-  if (run.phase === "victory") profile.wins++;
+  if (won) profile.wins++;
   if (!deep) profile.best = Math.max(profile.best, Math.round(run.score));
   profile.bestWave = Math.max(profile.bestWave, cityWave);
   profile.kills += run.kills;
@@ -709,6 +713,7 @@ function bookRun(run: Run): Booked {
   const head = run.cross?.has("token") ? 5 : run.cross?.has("crowkey") ? 4 : 0;
   safely(() => { freshCred = run.wave > head || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
   safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), run.bossKinds, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
+  if (won) safely(() => run.stage === "depths" ? recordBottom(profile, run.classId as SpeciesId) : recordDawn(profile, run.classId as SpeciesId, run.heat));
   safely(() => { freshUnlocks = checkUnlocks(profile); });
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
@@ -722,7 +727,7 @@ function bookRun(run: Run): Booked {
     if (Math.round(run.score) > o.score) { o.score = Math.round(run.score); o.wave = run.wave + 1; news.push(() => setTimeout(() => toast("NEW NIGHT ORDERS BEST", true), 600)); }
     profile.orders = o;
   }
-  const how = secured ? "extracted" : run.abandoned ? "abandoned" : "died";
+  const how = won ? "won" : secured ? "extracted" : run.abandoned ? "abandoned" : "died";
   profile.history = [{ at: Date.now(), cls: run.classId, wave: run.wave + 1, score: Math.round(run.score), kills: run.kills, time: Math.round(run.time), how, ...(how === "died" && run.lastHit ? { by: run.lastHit } : {}), ...(ordersRun ? { orders: true } : {}), ...(run.stage === "depths" ? { depths: true } : {}), ...(run.tower ? { tower: run.tower.floor + 1 } : {}) } as RunEntry, ...(profile.history ?? [])].slice(0, 20);
   safely(() => { freshFeats = checkAchievements(profile); }); news.push(() => announceFeats(freshFeats, 900));
   // The saved night goes last, once its result is on the books.
@@ -907,6 +912,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "item") lootCard(data as { item: Item; equipped: boolean; jackpot: boolean });
   // Death drains the colour out of the night before the report comes up.
   if (kind === "dead") $("world").classList.add("dying");
+  if (kind === "victory" && run?.dawn === "home") return; // the morning goes on first (openDawn), and ends on the last page
   if (kind === "dead" || kind === "victory" || kind === "extracted") { const r = run; setTimeout(() => { if (run === r && !halted) openEnd(); }, kind === "extracted" ? 400 : kind === "dead" ? 1700 : 900); }
   if (kind === "room") { const r = data as Room; $("place").classList.remove("play"); toast(text, true); const hint = r.kind === "flood" && run?.dive?.rails ? "IT STILL RUNS · STEP ON A VALVE TO CALL IT YOURSELF" : ROOM_HINT[r.kind]; if (hint) toast(hint); renderAffinity(); }
   if (kind === "note") foundNote(data as number);
@@ -1198,7 +1204,7 @@ function runHistory() {
   const h = profile.history ?? [];
   if (!h.length) return "";
   const by = (k?: string) => { if (!k) return ""; const d = ENEMIES[k as keyof typeof ENEMIES]; return d ? d.name : SRC_NAME[k] ?? k; };
-  const how = (e: RunEntry) => e.how === "extracted" ? `<b class="ok">Got out</b>` : e.how === "abandoned" ? "Left" : `Caught${e.by ? ` by ${esc(by(e.by))}` : ""}`;
+  const how = (e: RunEntry) => e.how === "won" ? `<b class="ok">${e.depths ? "Found the bottom" : "Saw the sun"}</b>` : e.how === "extracted" ? `<b class="ok">Got out</b>` : e.how === "abandoned" ? "Left" : `Caught${e.by ? ` by ${esc(by(e.by))}` : ""}`;
   return `<h3>Last nights</h3><table class="tro-hist"><tr><th>When</th><th>Waker</th><th>Wave</th><th>Time</th><th>Kills</th><th>Score</th><th>End</th></tr>${h.map((e) => `<tr><td>${new Date(e.at).toLocaleDateString()}${e.orders ? " · Orders" : e.depths ? " · Depths" : e.tower ? " · Tower" : ""}</td><td>${esc(CLASSES[e.cls as ClassId]?.title ?? e.cls)}</td><td>${e.depths ? `room ${e.wave}` : e.tower ? `floor ${e.tower}` : e.wave}</td><td>${clock(e.time)}</td><td>${e.kills.toLocaleString("en")}</td><td>${e.score.toLocaleString("en")}</td><td>${how(e)}</td></tr>`).join("")}</table>`;
 }
 function openTrophies() {
@@ -1227,7 +1233,7 @@ const words: Word[] = [], spoken = new Map<Element, { w: Word; t: number }>();
 const wordClock = () => (run ? run.time : performance.now() / 1000); // stands still while cards are up
 const isUp = (id: string) => !$(id).classList.contains("hidden");
 function mayNotSpeak(feed: Word["feed"]) {
-  if (["levelup", "arcana", "shrine"].includes(overlayMode)) return true;
+  if (["levelup", "arcana", "shrine", "dawn"].includes(overlayMode)) return true;
   return !!run && (isUp("boss-cut") || (feed === "toasts" && (isUp("ult-cut") || isUp("versus"))));
 }
 function say(feed: Word["feed"], text: string, life: number, make: () => HTMLElement, big = false) {
@@ -1481,7 +1487,7 @@ const ROOM_HINT: Partial<Record<Room["kind"], string>> = {
 // ---------------------------------------------------------------- overlays
 // Cards and the report come up in the middle of a fight: whoever is still hammering dash must not take one by accident.
 // For this long nothing on them answers to A, a tap or a click. The number keys do.
-const GUARD_MS = 450, GUARDED = ["levelup", "arcana", "shrine", "end"];
+const GUARD_MS = 450, GUARDED = ["levelup", "arcana", "shrine", "dawn", "end"];
 let guardUntil = 0, guardTimer = 0;
 function overlay(html: string, mode: typeof overlayMode) {
   const box = $("overlay"), again = overlayMode === mode && !box.classList.contains("hidden");
@@ -1912,16 +1918,24 @@ function renderCrew() {
   if (key !== crewKey) { crewKey = key; $("crew").innerHTML = crew.map((p) => `<div style="--c:${PALS[p.id].color}" title="${esc(PALS[p.id].name)}: ${esc(PALS[p.id].does)}"><img src="${palPicture(p.id)}" alt=""/><i></i><b>${"★".repeat(p.rank)}</b></div>`).join("") + (owes ? `<div class="owes" style="--c:${RIVAL_COLOR[owes]}" title="${esc(CLASSES[owes].title)} turns up at the next boss"><img src="${rivalPicture(owes)}" alt=""/></div>` : ""); }
   crew.forEach((p, i) => { const el = $("crew").children[i] as HTMLElement | undefined; if (!el) return; const k = palReady(p); (el.children[1] as HTMLElement).style.transform = `scaleX(${k.toFixed(2)})`; el.classList.toggle("ready", k >= 1 || p.act >= 0); });
 }
+/** The last keeper is down and the sun comes up. The night stands still until there is an answer; it is on the books before the names roll. */
+function openDawn(r: Run) {
+  r.phase = "paused"; sound.play("toll");
+  showDawn(r, { overlay: (html) => overlay(html, "dawn"), sound: (c) => sound.play(c), look: lookOf(r, credRank(credLevel(credOf(classRecord(profile, r.classId as SpeciesId))))), name: activeCharacter(profile)?.name ?? "", calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    home: () => { r.phase = "play"; r.chooseDawn(true); bookRun(r); }, stay: () => { closeOverlay(); r.phase = "play"; r.chooseDawn(false); }, done: () => { if (run === r) openEnd(); } });
+}
 function openEnd() {
   if (!run || overlayMode === "end") return;
   const r = run;
   const { secured, pay, carried, news } = bookRun(r);
   for (const say of news.splice(0)) say();
-  const died = r.phase === "dead" && !r.abandoned;
-  // The end screen sits over a mood picture: dawn over the rooftops when the loot got out, a wet empty alley when not.
-  $("overlay").style.setProperty("--scene", `url("${asset(`brand/scene/${secured ? "win" : "lose"}.webp`)}")`);
+  const died = r.phase === "dead" && !r.abandoned, won = r.phase === "victory";
+  // The end screen sits over a mood picture: the roof at dusk when the loot got out, the morning when the city is won, and
+  // where it ended when not: a wet empty alley, the room of the keeper of that part of the Depths, the room behind the clock.
+  const lair = r.tower ? "winder" : r.dive ? DEPTHS_BOSSES[Math.floor(r.wave / 5) % DEPTHS_BOSSES.length] : "lose", back = secured ? "win" : lair;
+  $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
-  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px"><div class="eyebrow">${secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
+  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px"><div class="eyebrow">${won ? `${r.dive ? "THE BOTTOM · NOTHING LIES DEEPER" : "DAWN · THE CITY IS YOURS"}${r.heat > 1 ? ` · ${r.heat}x HEAT` : ""}` : secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${won ? r.dive ? "All the way down." : "Good morning." : secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
     <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE"}</small><b>${r.tower ? r.tower.floor + 1 : r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
@@ -1932,6 +1946,7 @@ function openEnd() {
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
     <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count. Saved on this device only.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+  endAir($("overlay"), won ? r.dive ? "deep" : "dawn" : back === "win" ? "leaves" : back === "lose" ? "rain" : "dust", matchMedia("(prefers-reduced-motion: reduce)").matches);
   endFigure(r, secured ? "won" : died ? "fell" : "left");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
@@ -2311,6 +2326,7 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "arcana") { if (["1", "2", "3"].includes(k)) pickArcana(Number(k) - 1); if (k === "r" && run?.rerollArcana()) openArcana(); return; }
   if (overlayMode === "levelup") { if (["1", "2", "3", "4"].includes(k)) pick(Number(k) - 1); if (k === "r" && run?.reroll()) openLevelUp(); return; }
   if (overlayMode === "shrine" && ["1", "2", "3"].includes(k)) { chooseBlessing(Number(k) - 1); return; }
+  if (overlayMode === "dawn") { if (["1", "2"].includes(k) && !e.repeat && performance.now() > guardUntil) document.getElementById(k === "1" ? "dawn-home" : "dawn-stay")?.click(); return; } // no book and no map over the sunrise
   if (overlayMode === "map") { e.preventDefault(); if (["escape", "m", "b"].includes(k)) { if (!e.repeat) closeOverlay(); } else worldMap?.key(k); return; }
   if (overlayMode === "talk") { e.preventDefault(); if (!e.repeat) talkView.key(k); return; }
   if (overlayMode === "journal") { if (k === "j" && !e.repeat) closeOverlay(); if (["arrowleft", "arrowright", "a", "d"].includes(k)) turnJournal(bookHost, k === "a" || k === "arrowleft" ? -1 : 1); }
@@ -2490,7 +2506,7 @@ function picture(now: number) {
   if (title && overlayMode === "title" && title.warm() > 40) return; // the town has been drawn once, now it waits behind the picture
   if (run && view) {
     // A choice without cards on the table would stand still for good: deal them again.
-    if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); }
+    if (!overlayMode) { if (run.phase === "levelup") openLevelUp(); else if (run.phase === "arcana") openArcana(); else if (run.dawn === "open" && ["play", "paused"].includes(run.phase)) openDawn(run); }
     coachStep(run, dt);
     if (run.phase === "play" && run.time - lastSuspend > 30) saveSuspend();
     pace(dt);

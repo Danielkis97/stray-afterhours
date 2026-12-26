@@ -75,7 +75,7 @@ export type RunResult = {
   pal?: PalId;
   // The place the run is in (since ns-0.37.0); the city when missing.
   stage?: StageId;
-  outcome: "extracted" | "died" | "abandoned" | "in_progress";
+  outcome: "extracted" | "won" | "died" | "abandoned" | "in_progress";
   wave: number; kills: number; score: number; level: number; time: number; ticks: number; log: RunLog;
 };
 export const MAX_SKILLS = 6;
@@ -145,6 +145,10 @@ export class Run {
   moving = false;
   hp = 100;
   iframes = 0;
+  /** Where the last blow against the player came from. For the picture only. */
+  blow = { x: 0, y: 1, at: -9 };
+  /** Rules 2: the last keeper of the city, or of the Depths, has fallen. First a few seconds of peace, then the sun waits for an answer (ui/dawn). */
+  dawn: "" | "soon" | "open" | "stay" | "home" = ""; private dawnT = 0;
   hurtT = 0;
   dashT = 0; dashCd = 0; dashX = 0; dashY = 0;
   dashBuf = 0; // a press shortly before the cooldown ends still dashes when it does
@@ -943,7 +947,11 @@ export class Run {
       this.onEvent("toast", `${e.def.name.toUpperCase()} IS DOWN`);
       if (e.kind === "fatcat" && !this.fatcatDown) { this.fatcatDown = true; this.onEvent("toast", "THE CHAIRMAN FELL. THE NIGHT GOES ON."); }
       // The tenth boss closes the cycle: the city is yours, and the night turns endless (bosses return stronger).
-      if (e.kind === "landlord" && e.tier === 0) { this.score += 50000 * this.heat; this.later(1.3, () => this.onEvent("cityyours", "")); }
+      if (this.rules >= 2 && !this.dawn && this.dive && this.dive.floor === DEPTHS_BOSSES.length - 1) { this.dawn = "soon"; this.dawnT = 3.6; } // the last keeper of the way down: below him there is only the water
+      if (e.kind === "landlord" && e.tier === 0) {
+        this.score += 50000 * this.heat;
+        if (this.rules >= 2 && this.stage === "city" && !this.dawn) { this.dawn = "soon"; this.dawnT = 3.6; } else this.later(1.3, () => this.onEvent("cityyours", ""));
+      }
     }
     if (e.objective) this.onEvent("objective", e.kind);
   }
@@ -1082,7 +1090,7 @@ export class Run {
   }
   // `pure` damage (the arena fire) ignores dash, armor and wave scaling.
   hurtPlayer(dmg: number, src?: { x: number; y: number }, pure = false) {
-    if (this.iframes > 0 || (this.dashT > 0 && !pure) || this.phase !== "play") return;
+    if (this.iframes > 0 || (this.dashT > 0 && !pure) || this.phase !== "play" || this.dawn === "soon" || this.dawn === "open") return;
     if (!pure && this.passive("loyal") && this.rng.chance(this.passive("loyal") * 0.04)) {
       this.iframes = 0.3;
       this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.7, max: 0.7, color: "#d8f040", size: 1, kind: "text", text: "GOOD BOY!", big: true });
@@ -1110,6 +1118,7 @@ export class Run {
     }
     this.hurtT = 0.25;
     this.shake = Math.min(1, this.shake + 0.35);
+    if (src) { const d = Math.hypot(this.px - src.x, this.py - src.y); if (d > 0.5) this.blow = { x: (this.px - src.x) / d, y: (this.py - src.y) / d, at: this.time }; }
     if (this.classId === "bull") this.rage = Math.min(1, this.rage + 0.14 * (1 + this.passive("seeingred") * 0.12));
     // Spiked Collar: the nearest attacker takes damage back.
     const th = this.passive("thorns");
@@ -1145,6 +1154,12 @@ export class Run {
       this.sound?.play("end");
       this.onEvent("dead", "");
     }
+  }
+  /** Home with the first light, or back into the dark: from there on the night goes as it always went. */
+  chooseDawn(home: boolean) {
+    if (this.dawn !== "open") return;
+    this.log.events.push([this.tick, 16, home ? 1 : 0]); this.dawn = home ? "home" : "stay";
+    if (home) this.win(); else { this.iframes = Math.max(this.iframes, 1); if (this.stage === "city") this.onEvent("cityyours", ""); }
   }
   win() {
     this.phase = "victory";
@@ -1434,6 +1449,7 @@ export class Run {
     this.rivals.step(this, dt);
     this.cross?.step(dt);
     this.missions.step(this, dt);
+    if (this.dawn === "soon" && (this.dawnT -= dt) <= 0) this.dawn = "open";
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.critT > 0) this.critT -= dt;
     if (this.classId === "bull") {
@@ -2216,6 +2232,7 @@ export class Run {
         else if (type === 13) r.devBossPhase();
         else if (type === 14) r.strikeBell();
         else if (type === 15) r.useGadget();
+        else if (type === 16) r.chooseDawn(value === 1);
         else if (type === 20) r.pack(value);
         else if (type === 25) r.missions.begin(r, value);
         else if (type === 26) r.missions.replay(r, value);

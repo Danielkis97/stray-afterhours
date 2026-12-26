@@ -168,7 +168,14 @@ function dwellerPose(e: Enemy) {
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
 const FALLS = 3.6, FALL_COST: Record<string, number> = { fire: 0.09, toxic: 0.07, frost: 0.03, hit: 0.005 }; // and so many milliseconds of long falls at once (measured 25.12.): 40 may burn or 50 melt, whoever burns beyond that gets the short one, too
+/** How far the picture stands off, `t` seconds after a blow in the direction (x, y): out, back, and out. Up to four pixels. */
+export function kick(j: { t: number; x: number; y: number }, power: number): [number, number] {
+  if (power <= 0) return [0, 0];
+  const swing = Math.cos(j.t * 58) * 3.6 * power, n = Math.floor(j.t * 30), side = (((n * 7919) % 13) / 13 - 0.46) * 2.4 * power;
+  return [j.x * swing - j.y * side, j.y * swing + j.x * side];
+}
 export class RunView {
+  private jolt = { t: 9, x: 0, y: 1, was: 0 };
   private foes = new FoeView();
   lowFx = false; // set by the frame loop on slow devices
   private lastHurt = 0;
@@ -490,9 +497,11 @@ export class RunView {
   draw(dt: number) {
     const { run, r } = this;
     this.t += dt;
-    const sh = run.shake * settings.shake; // the player's shake setting scales the picture only
-    r.shakeX = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
-    r.shakeY = sh > 0 ? (Math.random() - 0.5) * sh * 6 : 0;
+    // A blow pushes the picture the way it pushed the player and swings out; everything else knocks from below. At its own
+    // pace, not once per picture: on a fast screen it was a hum. The player's setting scales the picture only.
+    const sh = run.shake * settings.shake, jolt = this.jolt;
+    if (run.shake > jolt.was + 0.12) { const b = run.blow; jolt.t = 0; if (run.time - b.at < 0.06) { jolt.x = b.x; jolt.y = b.y; } else { jolt.x = 0; jolt.y = 1; } }
+    jolt.was = run.shake; jolt.t += dt; const [kx, ky] = kick(jolt, sh); r.shakeX = kx; r.shakeY = ky;
     if (run.hurtT > this.lastHurt + 0.05) rumble(0.5, 0.3, 120);
     if (run.ultFlash > this.lastUlt + 0.3) rumble(1, 0.8, 380);
     this.lastHurt = run.hurtT; this.lastUlt = run.ultFlash;
@@ -2065,8 +2074,10 @@ export class RunView {
     if (p2 && !this.lowFx) this.phaseTwoFx(e, x, y);
     if (e.boss?.late) this.lateDial(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
+    // Struck: two pixels back and one down for a moment, away from the player. A strong one gives only one.
+    const hit = small && e.flash > -0.04 && !disguised ? (e.flash > 0 ? 2 : 1) - (e.elite ? 1 : 0) : 0, hx = hit * (e.x < this.run.px ? -1 : 1);
     c.save();
-    c.translate(x, y - lift - (e.boss ? 0 : bounce));
+    c.translate(x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0));
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
     if (p2) c.scale(1.125, 1.125);
     if (e.boss) this.bossAura(e, bs);

@@ -25,15 +25,15 @@ function ring(r: number, color: string, foe: boolean) {
   s = p.canvas(); rings.set(key, s); return s;
 }
 type Lane = { img: HTMLCanvasElement; x: number; y: number };
-const lanes = new WeakMap<Telegraph, Lane>();
+const lanes = new WeakMap<Telegraph, Lane>(), rooms = new Map<string, Lane>(); // the rooms of one floor plan all share one picture
 function lane(t: Telegraph, foe: boolean): Lane {
-  let s = lanes.get(t); if (s) return s; const { dx, dy, len, w } = t.line!, h = w / 2, C = [0, len].flatMap((a) => [-h, h].map((b) => [dx * a - dy * b, dy * a + dx * b]));
+  const plan = t.look === "room" ? `${t.line!.len}x${t.line!.w}${t.color}` : ""; let s = plan ? rooms.get(plan) : lanes.get(t); if (s) return s; const { dx, dy, len, w } = t.line!, h = w / 2, C = [0, len].flatMap((a) => [-h, h].map((b) => [dx * a - dy * b, dy * a + dx * b]));
   const x0 = Math.floor(Math.min(...C.map((q) => q[0]))) - 4, y0 = Math.floor(Math.min(...C.map((q) => q[1]))) - 4, p = new Pix(Math.ceil(Math.max(...C.map((q) => q[0]))) + 5 - x0, Math.ceil(Math.max(...C.map((q) => q[1]))) + 5 - y0), l = mix(t.color, "#ffffff", 0.55);
   const walk = (o: number, c: string, s: number, from = 0, to = len) => { for (let a = from; a <= to; a += 0.7) p.rect(Math.round(dx * a - dy * o - x0) - (s >> 1), Math.round(dy * a + dx * o - y0) - (s >> 1), s, s, c); };
   const cross = (a: number, c: string, s: number) => { for (let o = -h; o <= h; o += 0.7) p.rect(Math.round(dx * a - dy * o - x0) - (s >> 1), Math.round(dy * a + dx * o - y0) - (s >> 1), s, s, c); };
   if (w < 6) { if (foe) walk(0, DARK, 3); walk(0, t.color, 1); }
   else { const e = foe ? 2 : 1; for (const o of [-h, h]) walk(o, DARK, e + 2); cross(len, DARK, e + 2); for (const o of [-h, h]) walk(o, t.color, e); cross(len, t.color, e); if (foe) for (const o of [-h, h]) walk(o, l, 1); }
-  s = { img: p.canvas(), x: x0, y: y0 }; lanes.set(t, s); return s;
+  s = { img: p.canvas(), x: x0, y: y0 }; if (plan) rooms.set(plan, s); else lanes.set(t, s); return s;
 }
 
 /** A tooth: broad at the gum, a point at the end. */
