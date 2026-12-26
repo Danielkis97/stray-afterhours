@@ -54,6 +54,7 @@ import { cardArtReady } from "./gfx/cardart";
 import { BOSSES } from "./game/bossdefs";
 import type { Orders } from "./data/orders";
 import { lawBits, LAWS, type LawId } from "./data/oddnights";
+import { oddUrl } from "./gfx/oddart";
 import { bookOrders, oddDone, openOrders as board, type OrdersTab } from "./ui/orders";
 import type { StageId } from "./world/map";
 import { recordContracts } from "./game/town";
@@ -1695,6 +1696,11 @@ function endFigure(r: Run, how: "won" | "fell" | "left") {
   };
   requestAnimationFrame(step);
 }
+/** The house rule of the night: its sign, what it says and how far one is. `over`: on the last page, what came of it. */
+function lawPanel(r: Run, over = false) {
+  const l = r.law; if (!l) return ""; const L = LAWS[l.main], odd = !!ordersRun?.odd, n = Math.min(l.n, l.of), unit = { wave: "waves", keeper: "keepers", rat: "rats", rival: "duels" }[L.unit] ?? "";
+  return `<div class="law-panel${odd && l.met ? " ok" : ""}" style="--c:${L.color}"><img class="px" src="${oddUrl(l.main, !odd || l.met)}" alt=""/><div><small>${odd ? (over ? (l.met ? "ITS SIGN BURNS IN LOWBELL" : "THE SIGN STAYS DARK FOR NOW") : "ODD NIGHT") : "TONIGHT'S ORDER"}</small><b>${L.name}</b><span>${over ? (odd && l.met ? L.done : odd ? L.goal : L.rule) : L.rule}</span></div>${odd ? `<em>${n}<i>/ ${l.of} ${unit}</i></em>` : ""}</div>`;
+}
 function openPause() {
   if (!run || run.phase !== "play") return;
   run.phase = "paused";
@@ -1704,7 +1710,7 @@ function openPause() {
     <div class="pz-stand" style="--ac:${ELEMENT_COLOR[SKILLS[CLASSES[run.classId].start].element ?? "none"]}"><canvas width="${SP_W}" height="80" aria-hidden="true"></canvas><b>${esc(CLASSES[run.classId].title)}</b><i class="pz-life${life < 0.3 ? " low" : ""}"><i style="width:${Math.round(life * 100)}%"></i></i><small>${Math.ceil(run.hp)} / ${Math.round(run.stats.maxHp)} HEALTH</small></div>
     <div class="modal-actions pz-menu"><button class="btn primary" id="resume">Resume</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div></aside>
     <div class="pz-main"><div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
-    ${buildPanel(run)}${divePanel(run)}
+    ${lawPanel(run)}${buildPanel(run)}${divePanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="pz-sound"><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div></div>`, "pause");
@@ -1941,7 +1947,7 @@ function openEnd() {
     <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    ${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
+    ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>

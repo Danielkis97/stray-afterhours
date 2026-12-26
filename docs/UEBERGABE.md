@@ -50,6 +50,17 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - **Regeln der Nacht** haben eine Nummer (`RULES` in `game/run.ts`, `STAGE_RULES` für Tiefe und Turm). Eine Nacht wird nach der Nummer nachgespielt,
   mit der sie begann. Passt sie gar nicht mehr, wird die Tasche ausgezahlt (`payBag` in `main.ts`).
 
+- **Späte Nacht** seit dem 26.12. (`game/late.ts`, Freigabe des Besitzers): ab Welle 20 hat jeder Tollkeeper einen neuen Trick und einen letzten Stand;
+  im zweiten Durchgang leiht er sich dazu einen Trick von einem anderen. Jede Stufe der Hitze (1,5 / 2 / 3) hat eine eigene Regel, die die ganze Nacht
+  und in allen drei Welten gilt (`HEAT_RULES` in `game/run.ts`, `run.hot(stufe)`). Vor Welle 20 ist bei normaler Hitze nichts anders. Regelnummer 2.
+- **Man kann gewinnen** (`ui/dawn.ts`): fällt der Landlord zum ersten Mal, geht über der Stadt die Sonne auf, mit Abspann und Wahl: heim als Sieger oder wach
+  bleiben. In der Tiefe wartet unter dem elften Keeper (Kammer 55) der Grund mit derselben Wahl. Im Protokoll ist das Ereignis 16.
+- **Die Geschichte in sechs Kapiteln** (`data/tale.ts`, `game/taletown.ts`, `gfx/taleart.ts`): wer Schläge in die Glocke gehängt hat, dem erzählt jemand in Lowbell das
+  nächste Kapitel. Danach steht am Glockenturm etwas Neues, die Leute reden anders, und die Glockenseite zeigt die letzten Worte des Keepers. Erste Seite im Tagebuch.
+- **Acht besondere Nächte und "Tonight"** (`data/oddnights.ts`, `game/law.ts`, `ui/orders.ts`, `game/oddtown.ts`): jede hat eine Hausregel und ein Ziel; wer es einmal
+  schafft, dessen Schild leuchtet für immer an der Tafel auf dem Platz. "Tonight" nimmt jeden Tag eine der acht Regeln, für alle gleich. Im Protokoll ist die Regel
+  das Ereignis 27 auf Tick 0. Eine neue Regel: Eintrag in `LAWS`, Haken in `Law`, Schild in `gfx/oddart.ts`; die Reihenfolge von `LAW_IDS` nie ändern (Bits).
+
 ## Offen, in dieser Reihenfolge
 
 1. Alle elf Bosse kommen aus Blender. Neue Bilder: `work/tools/blender-guard.ps1 <name>` (ein Prozess auf einem Kern, solange jemand am PC sitzt, sonst drei), dann `py art/figures/pack_boss.py <name>` und im Kampf ansehen.
@@ -91,6 +102,9 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 `RULES` um eins erhöhen, das neue Verhalten hinter `this.rules >= n` stellen, das alte daneben stehen lassen. Änderungen nur in der Tiefe oder im Turm:
 Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ablehnt, steht nicht im Protokoll und darf deshalb nichts verändern.
 
+**Nächte ohne Browser**: `tests/bare.ts` lädt die Dateien des Spiels über vite in den Testprozess. 200 Sekunden Nacht dauern dort eine Sekunde, ein Bot spielt
+sie, und das Protokoll wird nachgespielt (`tests/odd.spec.ts`). Alles, was nur Regeln prüft, gehört dorthin. Nur nichts Gemaltes: dort gibt es keine Zeichenfläche.
+
 ## Bosse in Blender, die Lehren
 
 - Blender liegt auf **H** (`H:\Programme\Blender 5.2\blender.exe`), alte Rohbilder in `H:\Blender-Daten`. Laufwerk C ist knapp: dort nichts Großes ablegen.
@@ -105,6 +119,7 @@ Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ab
 - Der private Test bleibt nur unter dem geheimen Link mit Passwort und soll aktuell gehalten werden (Freigabe vom 23.12.). Nichts auf der normalen Seite verlinkt darauf.
 - Grafikkarte höchstens 80 %. Solange der Besitzer am PC ist (Maus oder Tastatur in den letzten fünf Minuten, `work/tools/away.ps1`): höchstens ein Test-Browser und ein Blender auf einem Kern, es darf nichts ruckeln (Beschwerde vom 25.12.). Keine Higgsfield-Bilder mehr (Guthaben).
 - Bosse dürfen neu gezeichnet werden, auch Silverback.
+- Bosse im zweiten Durchgang und Regeln der Hitze (G10) sind seit dem 26.12. freigegeben und gebaut: "Ab Welle 20 stärkere Bosse und eigene Hitze-Regeln, sonst nichts ändern".
 - Angeln ist seit dem 24.12. gewünscht und gehört an den Strand. Die Karte darf dafür wachsen.
 
 ## Noch offen beim Besitzer
@@ -112,4 +127,4 @@ Zusatz in `STAGE_RULES` ändern. Tests: `tests/rules.spec.ts`. Was eine Taste ab
 1. Dürfen Hintergrund-Maler auf der geheimen Seite laufen? Das ändert eine Sicherheitseinstellung (CSP) und braucht ein klares Ja.
 2. Soll der neue Stand auch auf `main`? Besucher des Repos sehen dort noch einen sehr alten Stand.
 3. Hosting für echte Mitspieler in der Stadt.
-4. Drei Regeln, die Werte verändern: Reaktionen zwischen Elementen (G4), die verlorene Tasche wartet in der nächsten Nacht (G5), Bosse im zweiten Durchgang (G10).
+4. Zwei Regeln, die Werte verändern: Reaktionen zwischen Elementen (G4), die verlorene Tasche wartet in der nächsten Nacht (G5).

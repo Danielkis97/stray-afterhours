@@ -35,7 +35,7 @@ export function openOrders(h: OrdersHost, at?: OrdersTab, dealt = false) {
   } else if (tab === "day") {
     night = tonight(); const L = LAWS[night.law!], rec = p.tonight?.day === dayKey() ? p.tonight : null, hr = Math.floor(dayLeft() / 36e5), min = Math.floor((dayLeft() % 36e5) / 6e4);
     left = `<div class="eyebrow">TONIGHT'S ORDER · ${new Date(`${night.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).toUpperCase()}</div><h2 style="color:${L.color}">${L.name}</h2>
-      <p class="lede">${L.rule}</p><p class="ord-note">The same city, the same card and the same rule for everybody, until midnight. ${hr ? `${hr} h ` : ""}${min} min left. Tomorrow it is another one.</p>
+      <p class="lede">${L.rule}</p><p class="ord-note">The same city, the same card and the same rule for everybody in the world. ${hr ? `${hr} h ` : ""}${min} min left, then it is another one.</p>
       ${h.faces()}${report([["YOUR BEST", num(rec?.score)], ["WAVE", num(rec?.wave)], ["TRIES", `${rec?.tries ?? 0}`], ["NIGHTS IN ALL", `${p.tonight?.days ?? 0}`]])}${acts("Take tonight's order ▶")}`;
     right = `<div class="ord-plate"><img class="px" src="${oddUrl(night.law!, true)}" alt=""/></div>${h.cards(night.arcana, dealt)}`;
   } else {
