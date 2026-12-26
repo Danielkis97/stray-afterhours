@@ -2162,7 +2162,7 @@ export function elementMark(c: CanvasRenderingContext2D, el: string, cx: number,
 const shades: HTMLCanvasElement[] = [];
 function footShade(r: number) {
   const R = Math.round(r); let cv = shades[R]; if (cv) return cv; const h = Math.max(2, Math.round(r * 0.4)); cv = document.createElement("canvas"); cv.width = R * 2 + 3; cv.height = h * 2 + 3;
-  pixOval(cv.getContext("2d")!, R + 1, h + 1, R, h, "#0b0c1688"); return (shades[R] = cv);
+  pixOval(pen(cv), R + 1, h + 1, R, h, "#0b0c1688"); return (shades[R] = cv);
 }
 function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
   pixOval(c, x, y, Math.max(0.5, rx), Math.max(0.5, ry), c.fillStyle as string); // hard pixels: a smooth edge beside drawn ones reads as another game

@@ -1,6 +1,7 @@
 // Where it is about to hurt. The soft fill lies on the ground under everybody (game/render); the edges are drawn after
 // the light, as hard bright pixels on a dark line, so neither the night nor a crowd can swallow them. What the player
 // has set off himself keeps a thin quiet ring: red means run, and only that.
+import { pen } from "./surface";
 import type { Telegraph } from "../game/types";
 import { Pix, mix } from "./pixel";
 import { pixLine, pixPoly } from "./pixline";
@@ -41,7 +42,7 @@ const slabs = new WeakMap<Telegraph, Lane>();
 export function slab(t: Telegraph): Lane {
   let s = slabs.get(t); if (s) return s; const { dx, dy, len, w } = t.line!, h = w / 2, q: [number, number][] = [[-dy * h, dx * h], [dx * len - dy * h, dy * len + dx * h], [dx * len + dy * h, dy * len - dx * h], [dy * h, -dx * h]];
   const x = Math.floor(Math.min(...q.map((p) => p[0]))) - 1, y = Math.floor(Math.min(...q.map((p) => p[1]))) - 1, img = document.createElement("canvas"); img.width = Math.ceil(Math.max(...q.map((p) => p[0]))) + 2 - x; img.height = Math.ceil(Math.max(...q.map((p) => p[1]))) + 2 - y;
-  pixPoly(img.getContext("2d")!, q.map(([a, b]) => [a - x, b - y]), t.color); s = { img, x, y }; slabs.set(t, s); return s;
+  pixPoly(pen(img), q.map(([a, b]) => [a - x, b - y]), t.color); s = { img, x, y }; slabs.set(t, s); return s;
 }
 
 /** A tooth: broad at the gum, a point at the end. */

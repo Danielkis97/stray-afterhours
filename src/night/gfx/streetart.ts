@@ -1,6 +1,7 @@
 // How the street's happenings look (game/street): a crate on a parachute with a red flare, a food truck with a lit
 // hatch, a glitching ATM, a hydrant's water column, a hissing gas cloud with its countdown, a transformer's sparks.
 // Sprites on the lit painter (gfx/rig); the rest is drawn per frame. Drawing only.
+import { pen, surface } from "./surface";
 import { pixArc, pixOval, pixPath } from "./pixline";
 import { mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
@@ -203,7 +204,7 @@ const TRAIT: Record<string, string[]> = {
   mender: ["..xxx..", "..xxx..", "xxxxxxx", "..xxx..", "..xxx.."],
 };
 const art = new Map<string, HTMLCanvasElement>();
-function kept(key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) { let cv = art.get(key); if (cv) return cv; if (art.size > 600) art.clear(); cv = document.createElement("canvas"); cv.width = w; cv.height = h; paint(cv.getContext("2d")!); art.set(key, cv); return cv; }
+function kept(key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) { let cv = art.get(key); if (cv) return cv; if (art.size > 600) art.clear(); cv = surface(w, h); paint(pen(cv)); art.set(key, cv); return cv; }
 /** The ring at an elite's feet, one step of its turn. */
 const ringArt = (rr: number, a: string, b: string, on: number, off: number, step: number) => { const R = Math.ceil(rr) + 2, H = Math.ceil(rr * 0.55) + 2; return kept(`${rr.toFixed(1)}${a}${b}${off},${step}`, R * 2 + 1, H * 2 + 1, (c) => { pixArc(c, R, H, rr, rr * 0.55, 1, a, 0, Math.PI * 2, [on, b ? on + off * 2 : off], -step); if (b) pixArc(c, R, H, rr, rr * 0.55, 1, b, 0, Math.PI * 2, [on, on + off * 2], -step + on + off); }); };
 /** A name over a head, dark all round so that it reads on fire as on snow. */
