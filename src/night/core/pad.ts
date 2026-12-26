@@ -15,6 +15,10 @@ export class Pad {
   /** The right stick up and down: it turns the pages of a long list. */
   scroll = 0;
   private held: boolean[] = [];
+  /** Which pad speaks, and who wants to know when it is another one. */
+  private index = -1;
+  private id = "";
+  onPad: (id: string) => void = () => {};
   private navDir = "";
   private navT = 0;
 
@@ -22,8 +26,11 @@ export class Pad {
     this.pressed.clear();
     this.nav = "";
     const pads = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : [];
-    let gp: Gamepad | null = null;
-    for (const p of pads) if (p && p.connected) { gp = p; break; }
+    // The pad that was used last goes on until another one is touched.
+    const live = Array.from(pads).filter((p): p is Gamepad => !!p && p.connected), busy = (p: Gamepad) => p.buttons.some((b) => b?.pressed) || Math.hypot(p.axes[0] ?? 0, p.axes[1] ?? 0) > 0.5;
+    let gp: Gamepad | null = live.find((p) => p.index === this.index) ?? live[0] ?? null;
+    if (gp && live.length > 1 && !busy(gp)) gp = live.find(busy) ?? gp;
+    if (gp && (gp.index !== this.index || gp.id !== this.id)) { this.index = gp.index; this.id = gp.id; this.held = []; this.onPad(gp.id ?? ""); }
     if (!gp) { this.vec.x = this.vec.y = this.scroll = 0; this.held = []; return; }
     const s = gp.axes[3] ?? 0; this.scroll = Math.abs(s) < DEAD ? 0 : (s - Math.sign(s) * DEAD) / (1 - DEAD); if (this.scroll) this.active = true;
     const b = (i: number) => !!gp!.buttons[i]?.pressed;
@@ -49,7 +56,7 @@ export class Pad {
 
 /** The buttons a pad can reach right now: inside the open overlay if there is one (scrolled away ones too), else everything visible. */
 export function focusables(root: ParentNode = document): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input[type=range], [data-pad]")).filter((el) => {
+  return Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input[type=range], input[data-letters], [data-pad]")).filter((el) => {
     if (el.closest(".hidden")) return false;
     const r = el.getBoundingClientRect();
     return r.width > 2 && r.height > 2 && (root !== document || (r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth)) && getComputedStyle(el).visibility !== "hidden";

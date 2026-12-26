@@ -11,10 +11,11 @@ export type Settings = {
   light: "full" | "simple"; // real shadows, relief and bloom on the graphics card, or the plain night
   ui: number; // interface size: menus and HUD scale (0.9..1.3)
   farSound: boolean; // keep playing while the tab is hidden
+  pads: "auto" | "xbox" | "playstation" | "nintendo"; // whose buttons are drawn (core/padkeys); auto: those of the pad in the hand
   fps: number; // so many pictures a second at most (core/pace LIMITS); 0: as many as the screen shows
 };
 const KEY = "stray-night-settings";
-const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1, farSound: false, fps: 0 };
+const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1, farSound: false, pads: "auto", fps: 0 };
 
 function load(): Settings {
   try {

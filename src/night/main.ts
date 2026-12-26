@@ -32,7 +32,7 @@ import { gild, loose, markBell, packBits, type Mark, goldStrokes, homeStrokes } 
 import { WORKS_SRC } from "./data/works";
 import { Hub, emoteIcon } from "./game/hub";
 import { Input, gameKey } from "./core/input";
-import { PAD, focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
+import { focusables, stepFocus, focusEl, refocus, scrollPage } from "./core/pad";
 import { Sound } from "./core/audio";
 import { CRED_LEVELS, CRED_MAX, TIERS, activeTalents, credLevel, credOf, pickTalent, type TalentId } from "./data/mastery";
 import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, HEAT_RULES, RULES, rulesOf } from "./game/run";
@@ -71,6 +71,9 @@ import { faultLines, safely } from "./core/faults";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, recallKeys, resetKeys } from "./core/keys";
 import { packSave, playClock, unpackSave } from "./game/saves";
 import { bindSlots, slotRow } from "./ui/slots";
+import { PAD_ACTIONS, PAD_SETS, START, bindPad, buttonName, hit, holds, onPadChange, padFor, padSeen, padSeenSet, padSet, padWord, pickSet, recallPad, resetPad, type PadAct } from "./core/padkeys";
+import { dressPad, padImg } from "./gfx/padart";
+import { lettersOpen, lettersStep, openLetters } from "./ui/letters";
 import { DECKS, DECK_IDS, claimDecks, deckOf, deckOpen, worldOf, type DeckId } from "./data/boards";
 import { TRICKS } from "./game/skate";
 import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
@@ -1112,7 +1115,7 @@ let coachT = 0, bossSeen = 0; // bossSeen: 1 while a boss's first attack is on i
 /** What does it on the device in the player's hands: the bound key, the pad's button, or the button on the screen. */
 function btn(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `<kbd data-btn='${pad}'>${pad}</kbd>` : `<kbd>${device === "touch" || k === "unbound" ? esc(screen) : k}</kbd>`; }
 /** The same in plain words, for the big messages. */
-function pressHint(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `PRESS ${pad}` : device === "touch" ? `TAP ${screen}` : k === "unbound" ? `CLICK ${screen}` : `PRESS ${k}`; }
+function pressHint(act: string, pad: string, screen: string) { const k = keyOf(act); return input.pad.active ? `PRESS ${padWord(act as PadAct) ?? pad}` : device === "touch" ? `TAP ${screen}` : k === "unbound" ? `CLICK ${screen}` : `PRESS ${k}`; }
 function tip(id: string, html: string) {
   if (!settings.tips || seenTips.has(id) || coachT > 0) return;
   seenTips.add(id); saveTips();
@@ -1528,7 +1531,7 @@ function openTitle() {
 // behind the title still belongs to the one before, so the page is loaded anew behind the closed eye.
 let strange = false;
 function changeSave(fresh: boolean) {
-  strange = true; forgetRescue(); rescueRead = false; recallSettings(fresh); recallKeys(fresh); sound.recall(fresh); seenTips.clear(); for (const t of readTips()) seenTips.add(t);
+  strange = true; forgetRescue(); rescueRead = false; recallSettings(fresh); recallKeys(fresh); recallPad(fresh); pickSet(); sound.recall(fresh); seenTips.clear(); for (const t of readTips()) seenTips.add(t);
   playClock.load(); profile = loadProfile(); refreshHudKeys(); saveNote();
   const row = document.querySelector(".saves"), line = document.querySelector(".title-menu > small"); if (!row || !line) { openTitle(); return; }
   row.outerHTML = slotRow(true); line.textContent = whoWakes(); bindSlots($("overlay"), changeSave, noSaves); ($("overlay").querySelector<HTMLElement>(`[data-undo="${kept.slot}"]`) ?? $("wake")).focus({ preventScroll: true });
@@ -2176,10 +2179,11 @@ function openSettings(back?: () => void) {
       + row("Interface size", "Menus, bars and words.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
       + row("Frame limit", "Fewer pictures keep a computer cool. The night runs just as fast.", opts(...LIMITS.map((v) => opt(`fps-${v}`, v ? `${v}` : "None", settings.fps === v))))
       + row("Display", "The whole screen, or a window.", opts(`<button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button>`)))}
-    ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div>`
+    ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => bindRow(a.label, `<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button>`, a.id)).join("")}${PAD_ACTIONS.filter((a) => a.label).map((a) => bindRow(a.label!, `<button class="btn" disabled>${a.id === "pick" ? "ENTER" : "ESC"}</button>`, a.id)).join("")}${bindRow("Pause / back", `<button class="btn" disabled>ESC</button>`, "start")}<div class="bind-reset"><button class="btn" data-set="keys-reset">Reset keys</button><button class="btn" data-set="pad-reset">Reset pad</button></div></div>`
+      + row("Pad buttons", "What is printed on yours.", opts(opt("pads-auto", `By itself (${PAD_MAKE[padSeenSet()]})`, settings.pads === "auto"), ...PAD_SETS.map((s) => opt(`pads-${s}`, `${[3, 2, 1, 0].map((n) => padImg(s, n)).join("")} ${PAD_MAKE[s]}`, settings.pads === s))))
       + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
       + row("Pad rumble", "A push in the hand with every heavy hit.", opts(opt("rumble-on", "On", settings.rumble), opt("rumble-off", "Off", !settings.rumble)))
-      + `<p class="fine">Controllers work everywhere: the stick moves, A picks, B goes back, Y rerolls or fires the ultimate, X uses shrines and stations, Menu pauses.</p>`)}
+      + `<p class="fine">A pad works everywhere: the stick walks through the streets and through every page. ${padImg(padSet(), START)} always pauses and leads back.</p>`)}
     ${group("tape", "Your save", row("Save data", "One file with everything: locker, open night, settings and keys.", `<div class="set-opts"><button class="btn" data-set="export">Export save</button><button class="btn" data-set="import">${importArmed ? "Click again: replace my progress" : "Import save"}</button><input type="file" id="set-file" accept=".json,application/json" hidden/></div>`)
       + (titled ? "" : row("Three saves", "The title keeps three beds, one for each of you.", opts(`<button class="btn" data-set="title">Back to the title</button>`))))}
     </div></div>`, "settings");
@@ -2190,7 +2194,7 @@ function openSettings(back?: () => void) {
   $<HTMLInputElement>("set-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
   $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = +(ev.target as HTMLInputElement).value; saveSettings(); joltStage(); const l = (ev.target as HTMLElement).parentElement; if (l?.firstChild) l.firstChild.textContent = `${Math.round(settings.shake * 100)}% `; };
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
-    const k = b.dataset.set!; last = k;
+    const k = b.dataset.set!; last = k; padCapture = "";
     if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
     else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
     else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
@@ -2199,6 +2203,8 @@ function openSettings(back?: () => void) {
     else if (k === "marks-on" || k === "marks-off") settings.marks = k === "marks-on";
     else if (k.startsWith("ui-")) { settings.ui = +k.slice(3); applyUi(); }
     else if (k.startsWith("fps-")) settings.fps = +k.slice(4);
+    else if (k.startsWith("pads-")) { settings.pads = k.slice(5) as typeof settings.pads; pickSet(); }
+    else if (k === "pad-reset") resetPad();
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
     else if (k === "export") { exportSave(); return; }
@@ -2215,7 +2221,7 @@ function openSettings(back?: () => void) {
     else {
       run = null; got.write(); profile = loadProfile(); // the night on the screen is over: it must not write over the one that just came in
       // A browser that keeps nothing would forget it with the reload: then it is used as it is, in this tab.
-      if (kept.failing) { recallSettings(false); recallKeys(false); sound.recall(false); playClock.load(); view = null; $("hud").classList.add("hidden"); settingsBack(); renderPicks(); renderClass(); renderDaily(); enterHub(); toast("SAVE IMPORTED FOR THIS TAB ONLY · THE BROWSER DID NOT TAKE IT", true); }
+      if (kept.failing) { recallSettings(false); recallKeys(false); recallPad(false); pickSet(); sound.recall(false); playClock.load(); view = null; $("hud").classList.add("hidden"); settingsBack(); renderPicks(); renderClass(); renderDaily(); enterHub(); toast("SAVE IMPORTED FOR THIS TAB ONLY · THE BROWSER DID NOT TAKE IT", true); }
       else { toast("SAVE IMPORTED", true); turnPage(titled ? "title" : ""); }
     }
   };
@@ -2233,8 +2239,21 @@ function openSettings(back?: () => void) {
     };
     addEventListener("keydown", grab, true);
   }));
-  $("set-done").onclick = () => { importArmed = false; settingsBack(); };
+  document.querySelectorAll<HTMLButtonElement>("[data-padbind]").forEach((b) => (b.onclick = () => {
+    padCapture = b.dataset.padbind as PadAct; openSettings(settingsBack); document.querySelector<HTMLElement>(`[data-padbind="${padCapture}"]`)?.focus();
+    const no = (ev: KeyboardEvent) => { removeEventListener("keydown", no, true); if (!padCapture) return; ev.preventDefault(); ev.stopImmediatePropagation(); padCaptured(-1); }; addEventListener("keydown", no, true);
+  }));
+  $("set-done").onclick = () => { importArmed = false; padCapture = ""; settingsBack(); };
 }
+const PAD_MAKE = { xbox: "Xbox, Deck", playstation: "PlayStation", nintendo: "Nintendo" };
+let padCapture: PadAct | "" = ""; // the action whose new button is being waited for
+/** One action: its name, its key, its buttons on the pad. */
+function bindRow(label: string, key: string, id: string) {
+  const a = PAD_ACTIONS.find((q) => q.key === id || q.id === id), set = padSet();
+  return `<div class="bind"><span>${label}</span>${key}${a ? `<button class="btn" data-padbind="${a.id}" aria-label="${label}, on the pad: ${padFor(a.id).map((n) => buttonName(n)).join(", ")}">${padCapture === a.id ? "Press…" : padFor(a.id).map((n) => padImg(set, n)).join("")}</button>` : `<button class="btn" disabled>${padImg(set, id === "start" ? START : "stick")}</button>`}</div>`;
+}
+/** The next button of the pad belongs to that action; Start, or any key, leaves it as it was. */
+function padCaptured(n: number) { const id = padCapture as PadAct; if (n >= 0 && !bindPad(id, n)) return; padCapture = ""; if (overlayMode !== "settings") return; openSettings(settingsBack); document.querySelector<HTMLElement>(`[data-padbind="${id}"]`)?.focus(); }
 
 /** What there is to know, one picture and one line each: the night first, then the two gates, the bell and the town. */
 function openHelp() {
@@ -2419,7 +2438,7 @@ function closeChat() { $("hub-chat").classList.add("hidden"); ($("hub-chat-in") 
 $("hub-chat").addEventListener("submit", (e) => { e.preventDefault(); const t = ($("hub-chat-in") as HTMLInputElement).value.trim(); if (t) net?.chat(t); closeChat(); });
 $("hub-chat-in").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") closeChat(); });
 $("hub-chat-in").addEventListener("blur", () => setTimeout(closeChat, 0));
-$("hub-chat-btn").onclick = () => openChat();
+$("hub-chat-btn").onclick = () => { if (input.pad.active) openLetters($("hub-chat-in") as HTMLInputElement, () => ($("hub-chat") as HTMLFormElement).requestSubmit()); else openChat(); };
 
 // ---------------------------------------------------------------- loop
 const STEP = 1 / 60;
@@ -2434,9 +2453,11 @@ function padStep(dt: number) {
   const p = input.pad;
   p.poll(dt);
   document.body.classList.toggle("pad", p.active);
+  if (lettersOpen()) { lettersStep(p); return; }
+  if (padCapture) { const n = [...p.pressed][0]; p.pressed.clear(); p.nav = ""; p.vec.x = p.vec.y = 0; if (n !== undefined) padCaptured(n === START ? -1 : n); return; }
   if (overlayMode === "map" && worldMap) { // the stick is a hand on the map
-    worldMap.stick(p.vec.x, p.vec.y, dt); if (p.take(PAD.A)) worldMap.key("enter"); if (p.take(PAD.RB) || p.take(PAD.RT)) worldMap.padZoom(1); if (p.take(PAD.LB) || p.take(PAD.LT)) worldMap.padZoom(-1);
-    if (p.take(PAD.B) || p.take(PAD.VIEW) || p.take(PAD.MENU)) closeOverlay(); p.vec.x = p.vec.y = 0; return;
+    worldMap.stick(p.vec.x, p.vec.y, dt); if (hit(p, "pick")) worldMap.key("enter"); if (hit(p, "next")) worldMap.padZoom(1); if (hit(p, "prev")) worldMap.padZoom(-1);
+    if (hit(p, "back") || hit(p, "map") || p.take(START)) closeOverlay(); p.vec.x = p.vec.y = 0; return;
   }
   if (p.scroll) { const page = isUp("overlay") ? $("overlay") : scene === "prep" || scene === "intro" ? $("lobby") : null; if (page) scrollPage(page, p.scroll * dt * 1100); }
   if (!p.pressed.size && !p.nav) return;
@@ -2452,28 +2473,28 @@ function padStep(dt: number) {
     const slider = cur instanceof HTMLInputElement && cur.type === "range" ? cur : null;
     if (slider && (p.nav === "left" || p.nav === "right")) { slider.value = String(+slider.value + (p.nav === "right" ? 1 : -1) * (+slider.step || 0.05)); slider.dispatchEvent(new Event("input")); slider.dispatchEvent(new Event("change")); }
     else if (p.nav) stepFocus(list, p.nav);
-    if (ovl && performance.now() < guardUntil) p.take(PAD.A);
-    if (p.take(PAD.A)) { if (cur && list.includes(cur)) { cur.click(); if (ovl && "pad" in cur.dataset) tellMissing(cur); } else refocus(list); }
-    if (p.take(PAD.B)) { if (walking) cur?.blur(); else key("escape"); }
-    if (p.take(PAD.MENU)) key("escape");
-    if (p.take(PAD.Y)) key("r");
-    if (overlayMode === "journal") { if (p.take(PAD.RB) || p.take(PAD.RT)) turnJournal(bookHost, 1); if (p.take(PAD.LB) || p.take(PAD.LT)) turnJournal(bookHost, -1); }
+    if (ovl && performance.now() < guardUntil) hit(p, "pick");
+    if (hit(p, "pick")) { if (cur instanceof HTMLInputElement && "letters" in cur.dataset) openLetters(cur); else if (cur && list.includes(cur)) { cur.click(); if (ovl && "pad" in cur.dataset) tellMissing(cur); } else refocus(list); }
+    if (hit(p, "back")) { if (walking) cur?.blur(); else key("escape"); }
+    if (p.take(START)) key("escape");
+    if (hit(p, "reroll")) key("r");
+    if (overlayMode === "journal") { if (hit(p, "next")) turnJournal(bookHost, 1); if (hit(p, "prev")) turnJournal(bookHost, -1); }
     return;
   }
   if (playing) {
-    if (p.take(PAD.A) || p.take(PAD.RB) || p.take(PAD.LB) || p.take(PAD.RT)) input.pressed.add(" ");
-    if (p.take(PAD.X)) key("e");
-    if (p.take(PAD.Y) || p.take(PAD.LT)) key("q");
-    if (p.take(PAD.MENU) || p.take(PAD.B)) key("escape");
+    if (hit(p, "dash")) input.pressed.add(" ");
+    if (hit(p, "use")) key("e");
+    if (hit(p, "ult")) key("q");
+    if (p.take(START) || hit(p, "pause")) key("escape");
     return;
   }
   if (walking) {
-    if (p.take(PAD.Y)) key("b");
-    if (hub?.skate.on && p.take(PAD.A)) input.pressed.add(" "); // on the board A jumps, X still uses things
-    if (p.take(PAD.A) || p.take(PAD.X)) key("e");
-    if (p.take(PAD.VIEW)) { openMap(); return; }
-    if (p.take(PAD.RB) || p.take(PAD.LB)) { openBook(); return; }
-    if (p.take(PAD.MENU)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
+    if (hit(p, "board")) key("b");
+    if (hub?.skate.on && hit(p, "pick")) input.pressed.add(" "); // on the board A jumps, X still uses things
+    if (hit(p, "pick") || hit(p, "use")) key("e");
+    if (hit(p, "map")) { openMap(); return; }
+    if (hit(p, "journal")) { openBook(); return; }
+    if (p.take(START)) { const l = focusables(); if (l[0]) focusEl(l[0]); }
   }
 }
 
@@ -2552,7 +2573,7 @@ function picture(now: number) {
     sound.ambience("town", "rain"); sound.stopMusic(); // the run's song ends when you leave the night
     if ((hub.quiet = scene === "hub" && overlayMode === "talk")) hub.step(dt, 0, 0); // whoever is talked to breathes, and the rain falls on
     if (scene === "hub" && !overlayMode) {
-      const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && input.pad.down(PAD.A));
+      const m = input.move(), sk = hub.skate; if (input.take(" ")) sk.pop(); sk.held = popHeld || input.down(" ") || (input.pad.active && holds(input.pad, "pick"));
       hub.step(dt, m.x, m.y);
       if (now - deckT > 3000) { deckT = now; newDecks(); }
     }
@@ -2605,7 +2626,7 @@ function warmScenes(): WarmScene[] | null {
 const warm = new Warm(warmScenes);
 
 async function boot() {
-  applyUi();
+  applyUi(); input.pad.onPad = padSeen; pickSet(); onPadChange(() => dressPad(padSet()));
   watchTabs();
   let early = true; const first = () => { if (!early) return; warm.step(); requestAnimationFrame(first); }; first();
   try { await document.fonts.ready; } catch { /* fonts are optional */ }
