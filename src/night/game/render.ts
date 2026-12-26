@@ -503,7 +503,7 @@ export class RunView {
       // In a boss fight the view leans a quarter of the way towards him, slowly, so his head comes out from under the bar.
       const b = run.boss && !run.boss.dead ? run.boss : null, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
       this.lean.x += ((b ? on((b.x - run.px) * 0.25, -60, 60) : 0) - this.lean.x) * k; this.lean.y += ((b ? on((b.y - 60 - run.py) * 0.3, -52, 26) : 0) - this.lean.y) * k;
-      r.follow(run.px + Math.round(this.lean.x), run.py - 12 + Math.round(this.lean.y));
+      r.follow(run.px + Math.round(this.lean.x) + (r.w & 1) / 2, run.py - 12 + Math.round(this.lean.y) + (r.h & 1) / 2); // the half: in a picture an odd number of pixels wide the player would tremble by one
     }
     r.warm(run.px, run.py, 1);
     r.ground();

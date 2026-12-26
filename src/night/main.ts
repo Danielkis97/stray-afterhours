@@ -39,6 +39,8 @@ import { Run, SECTIONS, EXFIL_WINDOW, CONTENT_VERSION, HEAT_RULES, RULES, rulesO
 import { LATE_TRICKS, LATE_WAVE } from "./game/late";
 import { BOSS_BANNER_DELAY_SECONDS, BOSS_BANNER_SECONDS, BOSS_CUT_SECONDS, BOSS_PHASE_CUT_SECONDS } from "./game/bosses";
 import { RunView } from "./game/render";
+import { Between } from "./game/between";
+import { LIMITS, Pace } from "./core/pace";
 import { DEPTHS_BOSSES, ROOMS_PER_FLOOR, type Dive } from "./game/dive";
 import { diveCarried, diveEvent, diveHud, divePanel, diveTips, drawPlan, keptPage, noteKept, type DiveHost } from "./ui/dive";
 import { GOAL_HINT, WORKS_NAME, towerKeeper, type Stair } from "./game/tower";
@@ -2152,6 +2154,7 @@ function openSettings(back?: () => void) {
       + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
       + row("Shield marks", "A shape for every element, not only its colour.", opts(opt("marks-on", "Shapes + colour", settings.marks), opt("marks-off", "Colour only", !settings.marks)))
       + row("Interface size", "Menus, bars and words.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
+      + row("Frame limit", "Fewer pictures keep a computer cool. The night runs just as fast.", opts(...LIMITS.map((v) => opt(`fps-${v}`, v ? `${v}` : "None", settings.fps === v))))
       + row("Display", "The whole screen, or a window.", opts(`<button class="btn" data-set="fullscreen">${document.fullscreenElement ? "Leave full screen" : "Full screen"}</button>`)))}
     ${group("pad", "Keys and pad", `<div class="set-keys">${KEY_ACTIONS.map((a) => `<label>${a.label}<button class="btn${keyFor(a) ? "" : " warn"}" data-bind="${a.id}">${keyCapture === a.id ? "Press a key…" : keyLabel(keyFor(a))}</button></label>`).join("")}<label>Pause / back<button class="btn" disabled>ESC</button></label><button class="btn" data-set="keys-reset">Reset keys</button></div>`
       + row("Tips", "A line of help when something is new.", opts(opt("tips-on", "On", settings.tips), opt("tips-off", "Off", !settings.tips), `<button class="btn" data-set="tips-reset">Show all again</button>`))
@@ -2174,6 +2177,7 @@ function openSettings(back?: () => void) {
     else if (k === "light-full" || k === "light-simple") pickLight(k === "light-full" ? "full" : "simple");
     else if (k === "marks-on" || k === "marks-off") settings.marks = k === "marks-on";
     else if (k.startsWith("ui-")) { settings.ui = +k.slice(3); applyUi(); }
+    else if (k.startsWith("fps-")) settings.fps = +k.slice(4);
     else if (k === "keys-reset") { resetKeys(); refreshHudKeys(); }
     else if (k === "tips-reset") { seenTips.clear(); saveTips(); settings.tips = true; toast("TIPS WILL SHOW AGAIN", true); }
     else if (k === "export") { exportSave(); return; }
@@ -2450,19 +2454,15 @@ function padStep(dt: number) {
 }
 
 let deckT = 0; // when the save was last searched for newly earned decks
-let frameEma = 16, slowT = 0, fastT = 0, heavyT = 0, low = false, upWait = 8, upAt = -1e9;
-/** Measured in the town and in the night alike, and kept on the way from one to the other. First fewer effects, then, if
- *  that is not enough, the simple light for this session. Back up only in a quiet moment, and later each time it did not last. */
+const tempo = new Pace(), between = new Between();
+/** Measured in the town and in the night alike, and kept on the way from one to the other: the work behind a picture, never
+ *  how far apart they come (core/pace). First fewer effects, then, if that is not enough, the simple light for this session.
+ *  Back up only in a quiet moment, and later each time it did not last. */
 function pace(dt: number) {
+  const late = renderer.late();
   if (!warm.done) return; // the frames of the warm-up say nothing about this machine
-  frameEma += (dt * 1000 - frameEma) * 0.05;
-  const quiet = !run || (!(run.boss && !run.boss.dead) && run.enemies.length < 60);
-  if (frameEma > 19) { slowT += dt; fastT = 0; if (!low && slowT > 1.25) { low = true; if (performance.now() - upAt < 60_000) upWait = Math.min(240, upWait * 4); } }
-  else if (frameEma < 17.2) { fastT += dt; slowT = 0; if (low && quiet && fastT > upWait) { low = false; upAt = performance.now(); } }
-  else { slowT = 0; fastT = 0; }
-  heavyT = low && frameEma > 24 ? heavyT + dt : 0;
-  if (heavyT > 4) { heavyT = 0; if (easeLight()) toast("SIMPLE LIGHT FOR NOW · THIS KEEPS IT SMOOTH · SETTINGS > LIGHT"); }
-  if (view) view.lowFx = low; if (hub) hub.lowFx = low;
+  if (tempo.judge(dt, !run || (!(run.boss && !run.boss.dead) && run.enemies.length < 60), settings.fps, late) && easeLight()) toast("SIMPLE LIGHT FOR NOW · THIS KEEPS IT SMOOTH · SETTINGS > LIGHT");
+  if (view) view.lowFx = tempo.low; if (hub) hub.lowFx = tempo.low;
 }
 // The first picture of a new place waits until its ground is painted (Renderer.waiting). Nothing moves meanwhile: no step
 // of the run, no input is used up, and the curtain in front of it stays closed. Whoever starts a night before the warm-up
@@ -2477,9 +2477,12 @@ function groundwork() {
 }
 function frame(now: number) {
   requestAnimationFrame(frame); // first, so that nothing below can stop the pictures
+  if (!tempo.due(now, settings.fps)) return;
+  tempo.begin();
   if (halted) { last = now; safely(() => padStep(0)); input.endFrame(); return; }
   const good = Math.max(0, Math.min(100, now - last)) * 0.006; // forgotten by the clock, not by the picture: on a fast screen a fault that kept coming back was forgiven in between
   try { picture(now); faultN = Math.max(0, faultN - good); } catch (e) { stumble(e); }
+  tempo.end();
 }
 function picture(now: number) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the time of a picture may lie a little before the click that set `last`
@@ -2494,7 +2497,7 @@ function picture(now: number) {
     coachStep(run, dt);
     if (run.phase === "play" && run.time - lastSuspend > 30) saveSuspend();
     pace(dt);
-    const particleCap = low ? 700 : 1300;
+    const particleCap = tempo.low ? 700 : 1300;
     if (run.particleCap !== particleCap) run.setParticleCap(particleCap);
     acc += dt;
     // On screens above 60 Hz many frames run no simulation step; a dash press is held until the next step
@@ -2502,14 +2505,14 @@ function picture(now: number) {
     if (input.take(" ") || input.take("shift")) dashQueued = true;
     while (acc >= STEP) {
       const m = input.move();
-      acc -= STEP; stepping = true;
+      acc -= STEP; stepping = true; between.mark(run);
       run.step(STEP, m.x, m.y, dashQueued);
       stepping = dashQueued = false;
     }
     if (isOver(run) && booked?.run !== run) bookRun(run);
     if (run.phase === "dead") run.afterlife(dt);
     renderer.setWide(!!run.arena);
-    view.draw(dt);
+    between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);
     if (run.phase !== "dead" && faceAhead(run, 2.5)) { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
     sound.bossMode = !!run.boss && run.phase !== "dead";
@@ -2594,6 +2597,6 @@ async function boot() {
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, get ahead() { return ahead; } };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, get worldMap() { return worldMap; }, warm, tempo, between, get ahead() { return ahead; } };
 }
 boot().catch((e) => { document.getElementById("curtain")?.remove(); reportError(e); trip(); requestAnimationFrame(frame); });

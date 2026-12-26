@@ -44,6 +44,8 @@ export class Renderer {
   /** Light and finish on the graphics card (gfx/gpu); without it the plain multiply light below does the job. */
   private gpu = new Gpu(new URLSearchParams(location.search).has("gpu"));
   get full() { return this.gpu.ok && settings.light === "full"; }
+  /** Ask once before every picture: is the graphics card still busy with the one before? */
+  late() { return this.gpu.late(); }
   /** Feet of what stands around, for this frame's shadows; shockwaves that bend the picture (screen pixels). */
   occluders: Occluder[] = [];
   shocks: Shock[] = [];
