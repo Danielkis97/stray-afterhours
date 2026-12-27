@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { closest } from "../src/night/data/codex";
 
 // The last page of a night is a slip of the toll office: what is on it is true, nothing lies over it, and whoever caught you
 // stands on the other side. And a stone that is picked up sparkles.
@@ -38,4 +39,9 @@ test("a stone that is picked up opens in its colour and lights the edge of whoev
   const seen = await page.evaluate(async () => { const { Glints } = await import("/src/night/gfx/glints.ts" as any), g = new Glints(), p = { kind: "xp", v: 60, x: 0, y: 0, age: 1, pulled: true }, lies = { kind: "xp", v: 1, x: 0, y: 0, age: 1 }; const out: unknown[] = [];
     g.step([p, lies], 0.016); out.push(g.list.length); p.age = -1; g.step([lies], 0.016); out.push(g.list.length, g.list[0].col, g.rim.k > 0.8); lies.age = -1; g.step([], 0.016); out.push(g.list.length); for (let i = 0; i < 30; i++) g.step([], 0.016); out.push(g.list.length, g.rim.k); return out; });
   expect(seen).toEqual([0, 1, "#ffd25c", true, 1, 0, 0]);
+});
+test("the last page names the skill that is closest, and stops when all are earned", () => {
+  const none = closest("cat", { bestWave: 0, bosses: [] })!; expect([none.goal.text, none.have, none.left]).toEqual(["Finish a night", 0, 8]);
+  const near = closest("cat", { bestWave: 13, bosses: ["ratking"], runs: 6, kills: 900, bestEvos: 1 })!; expect([near.goal.text, near.have, near.goal.need, near.left]).toEqual(["Reach wave 15", 13, 15, 3]);
+  expect(closest("cat", { bestWave: 40, bosses: ["a", "b", "c"], runs: 60, kills: 9000, bestEvos: 4 })).toBeNull();
 });

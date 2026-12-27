@@ -699,7 +699,7 @@ test("skill codex: new own skills start locked, stay out of the deck, and the fi
   await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string }; r.phase = "play"; });
   await page.keyboard.press("Escape");
   await page.click("#quit"); await page.click("#quit"); // it asks twice
-  await expect(page.locator(".unlocked-banner.skill")).toContainText("BALL OF YARN");
+  await expect(page.locator(".ns-new")).toContainText("Ball of Yarn");
   await page.click("#home");
   await page.click("#hub-codex");
   await expect(page.locator(".codex-row.focus small")).toHaveText("8/15");

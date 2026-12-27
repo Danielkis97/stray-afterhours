@@ -31,6 +31,7 @@ import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "..
 import { ctxText } from "../gfx/font";
 import { Glints } from "../gfx/glints";
 import { HourDial } from "../gfx/hourdial";
+import { Veil } from "../gfx/veil";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
@@ -1116,17 +1117,19 @@ export class RunView {
     // Explosions are drawn after lighting so they always read at full brightness.
     // Hand-painted flipbooks (gfx/fxbook): baked at the exact size and drawn 1:1, never scaled, so they stay as crisp
     // as the sprites. Explosions come out 1.5x the hit radius (owner 27.10.: Tollan's still look a notch more unfair).
+    this.veil.measure(run.particles, run.rings, r.w, r.h, (x, y, pad) => r.onScreen(x, y, pad), dt);
     for (const p of run.particles) {
       if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || p.text === "splat" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
       const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.5) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
       // A big blast drives a ring of dust along the ground, under the fireball.
       if (p.kind === "boom" && p.size >= 24) {
         const dust = fxFrames("dust", "none", p.size * 1.7), d = dust[Math.min(dust.length - 1, Math.floor((1 - p.life / p.max) * dust.length))];
-        c.globalAlpha = 0.8; c.drawImage(d, X(p.x - d.width / 2), Y(p.y - d.height / 2 + p.size * 0.25)); c.globalAlpha = 1;
+        c.globalAlpha = 0.8 * this.veil.now * this.veil.now; c.drawImage(d, X(p.x - d.width / 2), Y(p.y - d.height / 2 + p.size * 0.25)); c.globalAlpha = 1;
       }
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
-      c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+      c.globalAlpha = this.veil.of(1 - p.life / p.max); c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
+    c.globalAlpha = 1;
     // Emissive layer after lighting: beams, particles, glows. "screen", not "screen": light over light grows brighter and keeps
     // its colour, twenty shots in a row are a red stream and not a white cloud. Fronts are drawn, not shone: they stay lines.
     c.globalCompositeOperation = "screen";
@@ -1135,7 +1138,7 @@ export class RunView {
       if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
       if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "screen"; continue; }
       if (g.big) { c.globalAlpha = a * 0.22; pixBand(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * 3.5, g.color); }
-      c.globalCompositeOperation = "source-over"; pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4), g.color, g.max); c.globalCompositeOperation = "screen";
+      c.globalCompositeOperation = "source-over"; pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4) * (g.hostile ? 1 : this.veil.now), g.color, g.max); c.globalCompositeOperation = "screen";
     }
     // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
     for (const t of run.telegraphs) {
@@ -1264,17 +1267,18 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "fx" || p.kind === "cut" || p.kind === "fang" || p.kind === "star" || p.kind === "corpse") continue;
       if (this.lowFx && (p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && (skip++ & 1)) continue;
+      if ((p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && this.veil.skip(p)) continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring" && p.size * 1.2 <= 140 && p.color[0] === "#" && p.color.length === 7) {
         // Pixel shockwave with a bright leading edge (gfx/fxbook) instead of an anti-aliased stroke.
         const fr = ringFx(p.color, p.size * 1.2), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
-        c.globalAlpha = Math.min(1, a * 1.8);
+        c.globalAlpha = Math.min(1, a * 1.8) * this.veil.now;
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "flash" && p.color[0] === "#" && p.color.length === 7) {
         // Anything larger than a spark is light through a lens (gfx/flare); the small ones are a stepped star of a few pixels.
         const fr = p.size >= 18 ? flareFx(p.color, p.size) : flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
-        c.globalAlpha = 1;
+        c.globalAlpha = this.veil.now;
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "ring") {
         const rad = p.size * (1.2 - a * 0.6);
@@ -1729,7 +1733,7 @@ export class RunView {
   private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
   private longFall = new WeakMap<object, boolean>(); // which bodies on the ground fall the long way
   private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
-  private dial = new HourDial();
+  private dial = new HourDial(); private veil = new Veil();
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;

@@ -34,3 +34,9 @@ export const goalDone = (g: Goal | null, r: CodexStats) => !g || g.have(r) >= g.
 export function lockedSkills(cls: ClassId, r: CodexStats, all = false): SkillId[] {
   return all ? [] : ownSkills(cls).filter((s) => !goalDone(s.goal, r)).map((s) => s.id);
 }
+/** The skill whose goal is closest to done, or null when a Waker has them all. */
+export function closest(cls: ClassId, rec: CodexStats): { id: SkillId; goal: Goal; have: number; left: number } | null {
+  const open = ownSkills(cls).filter((s): s is { id: SkillId; goal: Goal } => !!s.goal && !goalDone(s.goal, rec)); let best: { id: SkillId; goal: Goal } | null = null, share = -1;
+  for (const s of open) { const k = s.goal.have(rec) / s.goal.need; if (k > share + 1e-6) { share = k; best = s; } }
+  return best && { ...best, have: Math.min(best.goal.have(rec), best.goal.need), left: open.length };
+}

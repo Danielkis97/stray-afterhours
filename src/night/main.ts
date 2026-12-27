@@ -123,6 +123,7 @@ import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement }
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 import { missionTargets } from "./gfx/missionart";
+import { nextSkillHtml } from "./ui/nextskill";
 import { SHOPS, TILES, freshlyOpen, shutSign, tileOpen } from "./game/shutters";
 import { jobLine, noteTick, openJournal, questLine, TalkView, tellNote, turnJournal, type JournalHost } from "./ui/journal";
 import { mend, nightMask, questRun } from "./game/questbook";
@@ -2006,7 +2007,7 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
-    ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
+    ${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
@@ -2235,6 +2236,7 @@ function openSettings(back?: () => void) {
       + row("Screen shake", "How hard the city takes a blow.", `<div class="vols">${slide("set-shake", `${Math.round(settings.shake * 100)}%`, settings.shake, 0.1)}</div>`)
       + row("Screen flashes", "Soft is kinder to eyes that mind bright light.", opts(opt("flash-full", "Full", !settings.calmFlash), opt("flash-calm", "Soft", settings.calmFlash)))
       + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
+      + row("Own effects", "In a crowd your blasts step back, so that you see what comes.", opts(opt("fx-auto", "Step back", settings.fx === "auto"), opt("fx-full", "Always full", settings.fx === "full"), opt("fx-less", "Always light", settings.fx === "less")))
       + row("Shield marks", "A shape for every element, not only its colour.", opts(opt("marks-on", "Shapes + colour", settings.marks), opt("marks-off", "Colour only", !settings.marks)))
       + row("Interface size", "Menus, bars and words. A large screen draws them larger by itself.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
       + row("Frame limit", "Fewer pictures keep a computer cool. The night runs just as fast.", opts(...LIMITS.map((v) => opt(`fps-${v}`, v ? `${v}` : "None", settings.fps === v))))
@@ -2256,6 +2258,7 @@ function openSettings(back?: () => void) {
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.set!; last = k; padCapture = "";
     if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
+    else if (k.startsWith("fx-")) settings.fx = k.slice(3) as typeof settings.fx;
     else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
     else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
     else if (k === "tips-on" || k === "tips-off") settings.tips = k === "tips-on";
