@@ -5,6 +5,8 @@ import { breath, callOut, lastStand, lateFirst, runBoss, type Ctx } from "./boss
 import { BOSSES } from "./bossdefs";
 import { updateNest } from "./dive";
 import { updateClockwork } from "./clockwork";
+import { keeperMove, mayStrike, turnLine, turnsNow, walkTo } from "./pair";
+import { MECHANICS } from "./mechanics";
 // The dwellers of the lower floors: how far a kettle boils over, a towel flies, a ghost car runs, and for how long.
 export const KETTLE_R = 46, TOWEL = 180, CAR_RUN = 380, CAR_TIME = 0.42;
 
@@ -27,7 +29,7 @@ function moveToward(run: Run, e: Enemy, tx: number, ty: number, speed: number, d
   }
   const sx = dx * speed * dt, sy = dy * speed * dt;
   if (e.def.flying) { e.x += sx; e.y += sy; }
-  else if (run.col.move(e, sx, sy, e.r * 0.6) && straight) {
+  else if ((e.def.boss ? keeperMove(run, e, sx, sy) : run.col.move(e, sx, sy, e.r * 0.6)) && straight) {
     // Sees the player but its body hangs on a corner: go round it the way the flow field says.
     const f = run.flow.dir(e.x, e.y);
     if (f) run.col.move(e, f.x * speed * dt, f.y * speed * dt, e.r * 0.6);
@@ -75,6 +77,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
     if (dist < e.r + 7 && e.def.damage > 0) run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1) * (e.buff > 0 ? 1.2 : 1), e);
   };
   const kind: EnemyKind = e.kind;
+  if (e.def.boss && run.rules >= 4) { const m = MECHANICS[kind]; m?.step?.(run, e, dt); if (e.dead || m?.busy?.(run, e)) return; }
   switch (kind) {
     case "rat":
     case "pigeon":
@@ -608,26 +611,28 @@ function plagueBreath(e: Enemy) {
 const RAT_GOLD = "#ffd25c";
 function bossRatKing(run: Run, e: Enemy, dt: number, dist: number, speed: number) {
   const b = e.boss!, p2 = b.phase > 0;
-  const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.45 : 1);
+  // In a later place of the row his blows are measured like everybody else's (rules 4); in the first one they stay as they were.
+  const even = run.rules >= 4 && (e.boss!.place ?? 0) > 0 ? (1 + run.wave * 0.012) / (1 + run.wave * 0.035) : 1;
+  const hit = (k: number) => run.stats.maxHp * k * (p2 ? 1.45 : 1) * even;
   e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
-  if (b.phase === 0 && e.hp < e.max * 0.5) {
+  if (b.phase === 0 && turnsNow(run, e)) {
     b.phase = 1; b.inv = 1.8; b.z = 0; b.held = false;
     e.state = 9; e.t = 1.8; e.tell = true;
-    run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
-    run.shake = 1; run.sound?.play("c:turn:ratking");
+    if (run.duo) run.onEvent("phase2", turnLine(run, e, ""), e.kind); else run.onEvent("toast", "PHASE 2: BIG CHEESE IS FURIOUS");
+    run.shake = 1; run.sound?.play("c:turn:ratking"); if (run.turnNow) MECHANICS.ratking?.turn?.(run, e);
     run.ring(e.x, e.y, 260, 220, hit(0.15), null, "#ff5a4a", { hostile: true, width: 8 });
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
+    if (!run.duo) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; run.addEnemy("rat", e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60); }
     return;
   }
   if (e.state === 9) { if (e.t <= 0) { e.state = 0; e.cd = 0.8; e.tell = false; } return; }
   // His second round (wave 55, game/late): new tricks run as states 5 and 6. They take their share of the health like every other keeper's.
-  const L = b.late, late = (ang: number): Ctx => ({ run, e, p2, hit: (k) => (hit(k) * (1 + run.wave * 0.012)) / (1 + run.wave * 0.035), ang, dist, col: RAT_GOLD });
+  const L = b.late, late = (ang: number): Ctx => ({ run, e, p2, hit: (k) => (even < 1 ? hit(k) : (hit(k) * (1 + run.wave * 0.012)) / (1 + run.wave * 0.035)), ang, dist, col: RAT_GOLD });
   if (L && e.state === 0 && lastStand(run, e, RAT_GOLD)) return;
   if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
+    const to = walkTo(run, e); moveToward(run, e, to.x, to.y, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
-    if (e.cd <= 0) {
+    if (e.cd <= 0 && mayStrike(run, e)) {
       // Weighted by distance; a third repeat in a row is ruled out.
       const w = dist > 170 ? [3, 1.5, 1] : dist < 100 ? [0.7, 2, 3] : [1.2, 1.5, 1.4];
       if (p2 || L?.mixed) w.push(dist < 220 ? 1.4 : 0.6); // 4: Plague Breath, phase two only (owner 17.11.: new moves, not the old ones harder)
