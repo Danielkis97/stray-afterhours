@@ -271,7 +271,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
   .hud-wave { top: 146px; left: 14px; transform: none; min-width: 0; padding: 3px 10px 5px; } .hud-wave .title { font-size: 16px; }
   .hud-wave .sub { font-size: 10px; } .hud-wave .district { font-size: 9px; letter-spacing: .14em; } .hud-wave .aff img { width: 16px; height: 16px; }
   .hud-map { top: 12px; } .objectives { display: none; }
-  .boss-bar { top: 226px; left: 10px; right: 10px; width: auto; transform: none; padding: 4px 8px 7px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 11px; margin-top: 3px; }
+  .boss-bar { top: calc(150px + var(--wave, 76px)); left: 10px; right: 10px; width: auto; transform: none; padding: 4px 8px 7px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 11px; margin-top: 3px; }
   .overlay { background: #05060cf0; }
   .bar.hp { width: 110px; }
   .card { width: 100%; min-height: 0; }
@@ -445,7 +445,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 @media (max-width: 920px) and (min-width: 641px) { .hub-id { gap: 8px; padding: 6px 10px; } .hub-id img { height: 38px; } .hub-id b { font-size: 18px; } .hub-id small { display: none; } }
 @media (max-width: 1060px) and (min-width: 641px) { .hub-actions { gap: 6px; } .hub-actions .hub-tile { width: 56px; height: 58px; font-size: 12px; } .hub-actions .hub-tile.primary { width: 60px; } .hub-tile img { width: 33px; height: 33px; margin-top: 3px; } }
 .hub-prompt { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 10px 16px; font-size: 14px; }
-.hub-help { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.hub-help { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: #d3d5e6; text-shadow: 1px 0 0 #05060c, -1px 0 0 #05060c, 0 1px 0 #05060c, 0 -1px 0 #05060c, 0 2px 0 #05060c; }
 
 .found.lost .item { opacity: .45; filter: grayscale(.8); text-decoration: line-through; }
 
@@ -578,7 +578,7 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
   .toast { font-size: 14px; }
   .toast.big { font-size: 20px; }
   .toasts { top: 250px; width: 92vw; }
-  .toasts.boss { top: 262px; } .toasts.plate { top: 212px; } .toasts.menu { top: 10px; } .toasts.plate .toast.big { font-size: 18px; }
+  .toasts.boss { top: calc(186px + var(--wave, 76px)); } .toasts.plate { top: 212px; } .toasts.menu { top: 10px; } .toasts.plate .toast.big { font-size: 18px; }
   .combo { top: 160px; left: auto; right: 14px; justify-items: end; }
   .combo b { font-size: 24px; }
   .ult-card b, .boss-card b { font-size: 40px; }
@@ -680,9 +680,9 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .hud-wave { top: 6px; padding: 3px 12px 4px; min-width: 0; } .hud-wave .title { font-size: 16px; } .hud-wave .sub { font-size: 10px; }
   .hud-wave .aff img { width: 14px; height: 14px; } .hud-wave .district { font-size: 8px; margin-top: 1px; }
   .hud-map { top: 6px; right: 8px; width: auto; padding: 5px; } .hud-map canvas { width: 92px; height: 92px; } .objectives { display: none; }
-  .boss-bar { top: 74px; width: min(420px, 44vw); padding: 3px 10px 6px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 10px; margin-top: 3px; }
+  .boss-bar { top: calc(10px + var(--wave, 64px)); width: min(420px, 44vw); padding: 3px 10px 6px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 10px; margin-top: 3px; }
   .toasts { top: 112px; } .toast { font-size: 13px; } .toast.big { font-size: 18px; }
-  .toasts.boss { top: 126px; } .toasts.plate { top: 64px; } .toasts.menu { top: 8px; } .toasts.plate .toast.big { font-size: 16px; }
+  .toasts.boss { top: calc(62px + var(--wave, 64px)); } .toasts.plate { top: 64px; } .toasts.menu { top: 8px; } .toasts.plate .toast.big { font-size: 16px; }
   .combo { top: 118px; left: 10px; } .combo b { font-size: 22px; }
   .hud-buttons { bottom: 30px; right: 8px; } .hud-buttons button { height: 42px; min-width: 60px; }
   .hud-xp { left: 8px; right: 8px; bottom: 4px; height: 20px; } .hud-xp span { font-size: 12px; } .hud-xp .lv-badge { width: 26px; height: 26px; font-size: 13px; }
@@ -1008,7 +1008,9 @@ body.pad kbd[data-btn="L"]::after { border-radius: 50%; background: #9aa0b8; }
 @keyframes place-b { 0% { letter-spacing: .3em; } 22%, 100% { letter-spacing: .02em; } }
 @keyframes place-i { 0%, 8% { width: 0; } 34%, 100% { width: 62%; } }
 @media (prefers-reduced-motion: reduce) { .place.play b, .place.play i { animation: none; } }
-@media (max-width: 640px) and (orientation: portrait) { .place { top: 212px; } .place small { letter-spacing: .2em; } }
+@media (max-width: 640px) and (orientation: portrait) { .place { top: 212px; } .place small { letter-spacing: .06em; } }
+body:has(#boss:not(.hidden)) .place { top: max(21%, calc(94px + var(--wave, 88px))); } /* never over the bar of a keeper */
+@media (max-width: 640px) { body:has(#boss:not(.hidden)) .place { top: calc(204px + var(--wave, 76px)); } } @media (max-height: 500px) and (min-width: 641px) { body:has(#boss:not(.hidden)) .place { top: calc(62px + var(--wave, 64px)); } }
 @media (max-height: 520px) { .place { top: 14%; } .place b { font-size: 40px; } }
 
 /* Notes from below: a page on screen when one is found, all of them in the Codex. */
@@ -1487,7 +1489,7 @@ img.px.pad-btn { display: inline-block; image-rendering: pixelated; background: 
 @media (min-width: 2040px) and (min-height: 1200px) { .save-slot > i { height: 78px; } .save-slot > i img { width: 96px; height: 96px; margin-top: -14px; } .save-slot b { font-size: 16px; } .save-slot :is(em, span) { font-size: 13px; } } /* these grew by themselves before; now the page does */
 .wings { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } .wings canvas { position: absolute; top: 0; image-rendering: pixelated; } /* the houses beside a very wide night (gfx/wings) */
 /* The cards of a level-up as large as they fit (applyUi), and then all of their small print has 12 px. Four of them stand a little smaller. */
-html[data-cards="3"] .levelup .ecard { --s: 3; } html[data-cards="2.5"] .levelup .ecard { --s: 2.5; } html[data-four="2.5"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 2.5; } html[data-four="2.25"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 2.25; } .levelup .cards:has(.ecard:nth-child(4)) { flex-wrap: nowrap; } html[data-cards="3"] :is(.codex-card, .ord-cards) .ecard { --s: 2; }
+html[data-cards="3"] .levelup .ecard { --s: 3; } html[data-cards="2.5"] .levelup .ecard { --s: 2.5; } html[data-four="2.5"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 2.5; } html[data-four="2.25"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 2.25; } .evo-note i { font-style: normal; } .evo-note .brief { display: none; } .levelup .cards:has(.ecard:nth-child(4)) .evo-note .brief { display: inline; } .levelup .cards:has(.ecard:nth-child(4)) .evo-note .long { display: none; } .levelup .cards:has(.ecard:nth-child(4)) { flex-wrap: nowrap; } @media (min-width: 641px) { .levelup .cards:has(.ecard:nth-child(4)) { gap: 18px; } html[data-four="1.75"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 1.75; } html:is([data-four="1.35"], [data-four="1.2"]) .levelup .cards:has(.ecard:nth-child(4)) { gap: 12px; } html[data-four="1.2"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 1.2; } html[data-four="1.35"] .levelup .cards:has(.ecard:nth-child(4)) .ecard { --s: 1.35; } html[data-four="2x2"] .levelup .cards:has(.ecard:nth-child(4)) { flex-wrap: wrap; max-width: 600px; } } html[data-cards="3"] :is(.codex-card, .ord-cards) .ecard { --s: 2; }
 .ec-tag, .ec-text .el { --f: calc(3.6px * var(--s)); } .ec-text .evo-note { --f: calc(3.5px * var(--s)); } .ec-text p { --f: calc(5.4px * var(--s)); } .ec-text p.short { --f: calc(7.8px * var(--s)); } .ec-text p.mid { --f: calc(4.75px * var(--s)); } .ec-text p.long { --f: calc(4.1px * var(--s)); } .ec-text p.cost { --f: calc(4.8px * var(--s)); } .ec-text .cost::before { --f: calc(3.4px * var(--s)); }
 :is(html[data-cards="2.5"] .levelup, html[data-cards="3"] :is(.levelup, .codex-card, .ord-cards)) :is(.ec-tag, .ec-text p, .ec-text .el, .ec-text .evo-note, .ec-text .cost::before) { font-size: max(12px, var(--f)); }
 :is(html[data-cards="2.5"] .levelup, html[data-cards="3"] :is(.levelup, .codex-card, .ord-cards)) .ec-text { left: calc(15px * var(--s)); width: calc(98px * var(--s)); top: calc(125px * var(--s)); height: calc(58px * var(--s)); gap: calc(1.2px * var(--s)); line-height: 1.24; } html[data-cards="3"] .levelup .ec-text { left: calc(18px * var(--s)); width: calc(92px * var(--s)); }
@@ -1523,9 +1525,10 @@ html[data-cards="3"] .codex-card { height: 400px; } html:not([data-cards="2"]) .
 .hub-goal { --c: #ffd25c; } .hub-goal img { width: 52px; height: 44px; margin: -4px 0; align-self: center; } .quest-note.word { max-width: min(600px, 92vw); }
 @media (max-width: 640px) { .hub-goal { width: max-content; max-width: 88vw; } .quest-note.word { top: 292px; } }
 @media (max-height: 520px) { .hub-goal img { width: 39px; height: 33px; } .quest-note.word { top: auto; bottom: 14px; left: 146px; max-width: calc(100vw / var(--ui, 1) - 380px); padding: 7px 14px 8px 7px; gap: 12px; translate: 0 40px; } .quest-note.word.in { translate: 0 0; } }
-.objectives div img { zoom: 2; margin: 0 0 0 2.5px; image-rendering: pixelated; vertical-align: middle; } .objectives div img.rest { filter: brightness(.62); } .objectives .ob-air { margin: 2px 0 4px; padding-left: 8px; max-width: 160px; border-left: 3px solid #ff4fd8; color: #ff9ae8; line-height: 1.4; }
+.objectives div img { zoom: 2; margin: 0 0 0 2.5px; image-rendering: pixelated; vertical-align: middle; } .objectives b:has(img:nth-child(5)) img { margin-left: 1px; } .objectives div img.rest { filter: brightness(.62); } .objectives .ob-air { margin: 2px 0 4px; padding-left: 8px; max-width: 160px; border-left: 3px solid #ff4fd8; color: #ff9ae8; line-height: 1.4; }
 .intel-card.word.radio { border-left-color: #ff4fd8; } .intel-card.radio small { color: #ff9ae8; letter-spacing: .1em; } .intel-card.radio b { color: var(--c); } .intel-card.radio span { font-size: 12px; color: #f0e6d0; } .intel-card.radio img { width: 33px; height: 33px; }
 .coach span img { width: 22px; height: 22px; margin: -5px 8px -5px 0; vertical-align: middle; image-rendering: pixelated; } .coach span b.air { color: #ff8ae4; } .coach.under { opacity: .3; } .coach span b:first-child { font-family: inherit; color: #ffd25c; background: none; padding: 0; letter-spacing: 0; }
 .page-tip { display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: min(760px, 92vw); margin: 2px auto 10px; padding: 7px 14px 7px 8px; background: #0d0e16ee; border: 2px solid #e8b83a; border-radius: 6px; box-shadow: 0 4px 0 #000; font-size: 15px; line-height: 1.35; text-align: left; color: var(--text); } .page-tip i { font: 400 14px/1 var(--display); color: #0d0e16; background: #e8b83a; padding: 4px 7px; border-radius: 3px; letter-spacing: .08em; } .page-tip img { width: 48px; height: 48px; margin: -5px -3px; image-rendering: pixelated; flex: none; } .page-tip b { color: #ffd25c; }
 html[data-low="true"] .levelup:has(.page-tip) :is(.eyebrow, .lvtitle) { margin: 0; } html[data-low="true"] .levelup:has(.page-tip) .lvtitle { font-size: 30px; line-height: 1; } html[data-low="true"] .levelup .page-tip { max-width: min(1120px, 94vw / var(--ui, 1)); margin: 3px auto 5px; padding: 3px 12px 3px 6px; line-height: 1.25; } html[data-low="true"] .levelup .page-tip img { width: 32px; height: 32px; margin: -2px 0; }
 @media (max-height: 500px) { .page-tip { max-width: 96vw; margin: 0 auto 4px; padding: 3px 9px 3px 4px; gap: 7px; font-size: 12px; line-height: 1.25; } .page-tip img { width: 24px; height: 24px; margin: 0; } .page-tip i { font-size: 11px; padding: 3px 5px; } }
+@media (max-height: 384px) { .levelup:has(.page-tip) .lvtitle { display: none; } }

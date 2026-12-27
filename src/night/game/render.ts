@@ -141,6 +141,14 @@ function tinted(img: HTMLCanvasElement, col: string) {
   }
   return cv;
 }
+/** A figure with a dark rim two pixels wide, as one picture: faded in as a whole it never turns dark on the way. */
+const rimCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+function rimmed(img: HTMLCanvasElement) {
+  let cv = rimCache.get(img); if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = img.width + 4; cv.height = img.height + 4; const c = pen(cv), dark = tinted(img, "#07050d");
+  for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) c.drawImage(dark, x + 2, y + 2);
+  c.drawImage(img, 2, 2); rimCache.set(img, cv); return cv;
+}
 /** Only the line round a figure, one pixel wide and one pixel away from it, in one colour. Two pixels larger on every side. */
 const edgeCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
 function edged(img: HTMLCanvasElement, col: string) {
@@ -1183,11 +1191,11 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind !== "star" || !r.onScreen(p.x, p.y, 40)) continue;
       const life = p.life / p.max, k = 1 - life, R = p.size * (0.7 + Math.min(1, k * 5) * 0.5);
-      const star = (rad: number, inner: number) => { c.beginPath(); for (let i = 0; i < 16; i++) { const a = p.angle! + (i / 16) * Math.PI * 2, d = i % 2 ? rad * inner : rad * (i % 4 ? 0.8 : 1); c.lineTo(X(p.x) + Math.cos(a) * d, Y(p.y) + Math.sin(a) * d * 0.85); } c.closePath(); };
+      const star = (rad: number, inner: number, col: string) => { const q: [number, number][] = []; for (let i = 0; i < 16; i++) { const a = p.angle! + (i / 16) * Math.PI * 2, d = i % 2 ? rad * inner : rad * (i % 4 ? 0.8 : 1); q.push([X(p.x) + Math.cos(a) * d, Y(p.y) + Math.sin(a) * d * 0.85]); } pixPoly(c, q, col); };
       c.globalAlpha = Math.min(1, life * 2.5);
-      c.fillStyle = "#1a1418"; star(R + 2, 0.5); c.fill();
-      c.fillStyle = p.color; star(R, 0.48); c.fill();
-      c.fillStyle = "#ffffff"; star(R * 0.5, 0.5); c.fill();
+      star(R + 2, 0.5, "#1a1418");
+      star(R, 0.48, p.color);
+      star(R * 0.5, 0.5, "#ffffff");
     }
     c.globalAlpha = 1; c.globalCompositeOperation = "screen";
     for (const b of run.beams) {
@@ -1560,14 +1568,8 @@ export class RunView {
       const cx = r.w / 2, cy = r.h / 2, dx = t.x - (r.ox + cx), dy = t.y - (r.oy + cy);
       const k = Math.min((cx - 14) / Math.abs(dx || 1), (cy - 14) / Math.abs(dy || 1));
       const x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx);
-      c.save();
-      c.translate(Math.round(x), Math.round(y));
-      c.rotate(a);
-      c.fillStyle = "#16121f";
-      c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -6); c.lineTo(-5, 6); c.closePath(); c.fill();
-      c.fillStyle = t.color;
-      c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-4, 4); c.closePath(); c.fill();
-      c.restore();
+      const mx = Math.round(x), my = Math.round(y), ca = Math.cos(a), sa = Math.sin(a), tip = (l: number, b: number, h: number, col: string) => pixPoly(c, [[mx + l * ca, my + l * sa], [mx + b * ca + h * sa, my + b * sa - h * ca], [mx + b * ca - h * sa, my + b * sa + h * ca]], col);
+      tip(8, -5, 6, "#16121f"); tip(6, -4, 4, t.color);
     }
   }
 
@@ -1653,7 +1655,7 @@ export class RunView {
           if (!e) continue;
           const lift = Math.min(1, sk.t * 3) * 10;
           c.globalAlpha = 0.3; c.fillStyle = "#5af0ff";
-          c.beginPath(); c.moveTo(X(ux + 9), Y(uy + 10)); c.lineTo(X(ux + 17), Y(uy + 10)); c.lineTo(X(e.x + 12), Y(e.y + 2)); c.lineTo(X(e.x - 12), Y(e.y + 2)); c.closePath(); c.fill();
+          pixPoly(c, [[X(ux + 9), Y(uy + 10)], [X(ux + 17), Y(uy + 10)], [X(e.x + 12), Y(e.y + 2)], [X(e.x - 12), Y(e.y + 2)]]);
           c.globalAlpha = 0.8; pixLine(c, X(ux + 13), Y(uy + 10), X(e.x), Y(e.y - lift), 1, "#c8ffff");
           c.globalAlpha = 1;
         }
@@ -1811,11 +1813,9 @@ export class RunView {
     if (n < 2) for (const p of run.particles) if ((p.kind === "boom" || p.kind === "fx") && p.size >= 14 && p.text !== "dust" && Math.hypot(p.x - run.px, p.y - (run.py - 16)) < p.size + 8 && ++n >= 2) break;
     this.seen = Math.max(0, Math.min(1, this.seen + (n >= 2 ? dt * 7 : -dt * 3)));
     if (this.seen <= 0) return;
-    const c = r.ctx, w = -img.width / 2, dark = tinted(img, "#07050d");
+    const c = r.ctx;
     c.save(); c.globalCompositeOperation = "source-over"; c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
-    c.globalAlpha = this.seen;
-    for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) c.drawImage(dark, w + x, y);
-    c.drawImage(img, w, 0); c.restore(); c.globalAlpha = 1;
+    c.globalAlpha = this.seen; c.drawImage(rimmed(img), -img.width / 2 - 2, -2); c.restore(); c.globalAlpha = 1;
   }
 
   // ---- Boss presentation (review 11.11., owner: the bosses should look alive and their attacks should read).

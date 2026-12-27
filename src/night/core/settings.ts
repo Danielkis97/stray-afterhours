@@ -34,7 +34,9 @@ export const uiNow = () => roomUi(innerWidth, innerHeight) * settings.ui;
 /** Applies the interface size to the page (menus, HUD, town): `--room` is the window's part of it, `--ui` all of it.
  *  The cards of a level-up are dealt as large as three or four of them fit, so that their small print can be read.
  *  `low`: there is little room left over them, a tip has to make itself thin. */
-export function applyUi() { const s = document.documentElement.style, r = roomUi(innerWidth, innerHeight), w = innerWidth / r / settings.ui, h = innerHeight / r / settings.ui; s.setProperty("--room", String(r)); s.setProperty("--ui", String(r * settings.ui)); const d = document.documentElement.dataset, k = w < 1240 || h < 680 ? 2 : h < 770 ? 2.5 : 3; d.cards = String(k); d.low = String(w >= 900 && h > 500 && h < 880); d.four = String(k === 2 || w >= 1610 ? k : w >= 1350 ? 2.5 : 2.25); }
+/** How large four cards stand side by side in a page this wide; "2x2" where only two rows of two have room (a tablet held upright). */
+export const fourUi = (w: number, h: number, k: number) => k === 2 ? (w >= 1110 ? "2" : h >= 960 ? "2x2" : w >= 982 ? "1.75" : w >= 740 ? "1.35" : "1.2") : w >= 1622 ? String(k) : w >= 1366 ? "2.5" : "2.25";
+export function applyUi() { const s = document.documentElement.style, r = roomUi(innerWidth, innerHeight), w = innerWidth / r / settings.ui, h = innerHeight / r / settings.ui; s.setProperty("--room", String(r)); s.setProperty("--ui", String(r * settings.ui)); const d = document.documentElement.dataset, k = w < 1240 || h < 680 ? 2 : h < 770 ? 2.5 : 3; d.cards = String(k); d.low = String(w > 640 && h > 500 && h < (w < 900 ? 1100 : 880)); d.four = fourUi(w, h, k); }
 export function saveSettings() { try { localStorage.setItem(kept.name(KEY), JSON.stringify({ ...settings, light: chosen ?? settings.light })); } catch { /* private mode */ } }
 // A machine that cannot keep up gets the simple light for this session. What the player picked stays in the save, and
 // once they pick again it is their word that counts.

@@ -1,4 +1,4 @@
-import { pixPath, pixOval } from "../gfx/pixline";
+import { pixPath, pixOval, pixPoly } from "../gfx/pixline";
 import { Collision } from "../world/collision";
 import { pen } from "../gfx/surface";
 import { generateHub, type Station } from "../world/hub";
@@ -249,7 +249,7 @@ export class Hub {
       c.globalCompositeOperation = "lighter";
       // Projector beam from the floor.
       c.globalAlpha = 0.18; c.fillStyle = "#5af0ff";
-      c.beginPath(); c.moveTo(X(hx) - 6, Y(hy + 40)); c.lineTo(X(hx) - 54, Y(hy - 20)); c.lineTo(X(hx) + 54, Y(hy - 20)); c.lineTo(X(hx) + 6, Y(hy + 40)); c.closePath(); c.fill();
+      pixPoly(c, [[X(hx) - 6, Y(hy + 40)], [X(hx) - 54, Y(hy - 20)], [X(hx) + 54, Y(hy - 20)], [X(hx) + 6, Y(hy + 40)]]);
       const flick = Math.random() < 0.04 ? 0.25 : 0.7;
       c.globalAlpha = flick; c.drawImage(img, X(hx) - SP_W * 1.5, Y(hy) + 11 - SP_FOOT * 3, SP_W * 3, SP_H * 3);
       c.globalCompositeOperation = "source-over";

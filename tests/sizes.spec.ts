@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { roomUi } from "../src/night/core/settings";
+import { fourUi, roomUi } from "../src/night/core/settings";
 
 // How large the interface is: by itself from the window, by the player on top of it, and nothing on a desktop too small to read.
 test.setTimeout(200_000);
@@ -7,6 +7,8 @@ const N = "window.__night";
 
 test("a page never gets less room than it was fitted for, and phones stay as they are", () => {
   expect([[1280, 800], [1422, 800], [1920, 1080], [2560, 1440], [3440, 1440], [2560, 1600], [3840, 2160], [844, 390], [390, 844], [1024, 1366]].map(([w, h]) => roomUi(w, h))).toEqual([1, 1, 1, 1.5, 1.5, 1.5, 2.5, 1, 1, 1]);
+  // Four cards of a level-up always fit side by side (or two by two on an upright tablet): cards, the gaps between them, the edge of the page.
+  for (let w = 760; w <= 2000; w += 1) for (const [h, k] of [[600, 2], [700, w < 1240 ? 2 : 2.5], [1100, w < 1240 ? 2 : 3]]) { const how = fourUi(w, h, k), s = how === "2x2" ? 2 : Number(how), across = how === "2x2" ? 2 : 4; expect(across * 128 * s + (across - 1) * (s === 1.35 ? 12 : 18) + 32, `${w}x${h}: ${how}`).toBeLessThanOrEqual(w); }
   const bad: string[] = []; for (let w = 300; w < 7000; w += 37) for (let h = 300; h < 4000; h += 41) { const r = roomUi(w, h); if (r < 1 || r > 4 || (r > 1 && (w / r < 1360 || h / r < 800))) bad.push(`${w}x${h}: ${r}`); } expect(bad).toEqual([]);
 });
 
