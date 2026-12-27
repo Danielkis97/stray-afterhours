@@ -1,6 +1,7 @@
 import type { Element, EnemyDef, EnemyKind, PassiveId, Rarity, SkillId, Slot, Stat } from "../data/content";
 import type { Prop } from "../world/map";
 import type { MatId } from "../data/materials";
+import type { HourId } from "../data/smallhours";
 import type { Fx } from "./skills";
 import type { Late } from "./bosses";
 
@@ -174,7 +175,9 @@ export type Choice =
   | { type: "passive"; id: PassiveId; level: number }
   | { type: "heal" }
   | { type: "caps" }
-  | { type: "boost"; stat: BoostStat };
+  | { type: "boost"; stat: BoostStat }
+  | { type: "hour"; id: HourId; level: number } // the cards of the small hours (data/smallhours)
+  | { type: "grow"; id: string }; // one of the two ways an ability can grow (data/abilities)
 // Basic upgrades every Stray shares; they fill level-ups once skills and passives run out.
 export type BoostStat = "damage" | "hp" | "speed" | "area" | "haste";
 

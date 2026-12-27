@@ -40,6 +40,8 @@ export class FlowField {
       if (y < y1 && this.walk[i + MAP_W] && this.dist[i + MAP_W] > d) { this.dist[i + MAP_W] = d; this.queue[tail++] = i + MAP_W; }
     }
   }
+  /** Is this tile floor and not wall, gates included? */
+  open(px: number, py: number) { const x = Math.floor(px / TILE), y = Math.floor(py / TILE); return x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && this.walk[y * MAP_W + x] === 1; }
   at(px: number, py: number) {
     const x = Math.floor(px / TILE), y = Math.floor(py / TILE);
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 65535;
