@@ -52,8 +52,9 @@ const RULES: Record<ClassId, Rule> = {
   cat: (() => {
     const shoot = (r: Run, a: Ability) => {
       const k = a.has("wide") ? 1.5 : 1, w = 170 * k, h = 112 * k, self = a.has("selfie"), d = heading(r), x = r.px + (self ? 0 : d.x * w * 0.56), y = r.py - 8 + (self ? 0 : d.y * h * 0.62);
-      a.frames.push({ x, y, w, h, t: a.span, max: a.span }); a.t = a.span; flash(r, x, y, 60, "#ffffff"); r.sound?.play("c:shutter");
+      a.frames.push({ x, y, w, h, t: a.span, max: a.span }); a.t = a.span; flash(r, x, y, 60, "#ffffff"); r.sound?.play("c:shutter"); for (const e of r.enemies) still(e, a.frames[a.frames.length - 1]);
     };
+    const still = (e: Enemy, f: Frame) => { if (e.dead || e.spawn > 0 || !inFrame(f, e.x, e.y - e.r)) return; if (e.def.boss) { e.slow = Math.max(e.slow, 0.5); e.slowT = Math.max(e.slowT, 0.2); } else if (!e.def.structure) e.stun = Math.max(e.stun, HELD); };
     const develop = (r: Run, a: Ability, f: Frame) => {
       flash(r, f.x, f.y, 90, "#ffffff", 0.25); r.sound?.play("c:shutter");
       for (const e of [...r.enemies]) if (!e.dead && e.spawn <= 0 && inFrame(f, e.x, e.y - e.r)) strike(r, e, 1.3, "volt", { knock: 60, ...from(e, f.x, f.y) });
@@ -65,7 +66,7 @@ const RULES: Record<ClassId, Rule> = {
       step: (r, a, dt) => {
         for (const f of a.frames) {
           f.t -= dt; if (a.has("selfie") && f === a.frames[0]) { f.x = r.px; f.y = r.py - 8; }
-          for (const e of r.enemies) if (!e.dead && e.spawn <= 0 && inFrame(f, e.x, e.y - e.r)) { if (e.def.boss) { e.slow = Math.max(e.slow, 0.5); e.slowT = Math.max(e.slowT, 0.2); } else if (!e.def.structure) e.stun = Math.max(e.stun, HELD); }
+          for (const e of r.enemies) still(e, f);
           if (f.t <= 0) develop(r, a, f);
         }
         a.frames = a.frames.filter((f) => f.t > 0);
@@ -213,7 +214,7 @@ const RULES: Record<ClassId, Rule> = {
       a.held = a.held.filter((e) => !e.dead); if (!a.held.length) { a.t = 0; return; }
       const dogs = r.allies.filter((p) => p.pet);
       a.held.forEach((e, i) => {
-        if (e.def.boss) { e.slow = Math.max(e.slow, 0.45); e.slowT = Math.max(e.slowT, 0.2); } else { e.stun = Math.max(e.stun, HELD); e.tell = false; }
+        if (e.def.boss) { e.slow = Math.max(e.slow, 0.45); e.slowT = Math.max(e.slowT, 0.2); } else { e.stun = Math.max(e.stun, HELD); e.tell = false; e.vx = e.vy = 0; }
         if (a.has("throat")) e.mark = r.time;
         if (a.has("drag") && !e.def.boss && a.age > 0.3) { const d = from(me(r), e.x, e.y); if (d.d > 30) r.col.move(e, d.kx * 150 * dt, d.ky * 150 * dt, e.r * 0.6); }
         const h = dogs[i]; if (h) { const s = e.x >= r.px ? -1 : 1, x = e.x + s * (e.r + 5), y = e.y + 1, k = Math.min(1, dt * 12); h.x += (x - h.x) * k; h.y += (y - h.y) * k; h.face = -s; h.target = e; }

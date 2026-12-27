@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
-  testMatch: ["pixel.spec.ts", "night.spec.ts", "world.spec.ts", "skate.spec.ts", "folk.spec.ts", "life.spec.ts", "engine.spec.ts", "walker.spec.ts", "input.spec.ts", "safety.spec.ts", "tower.spec.ts", "moves.spec.ts", "town.spec.ts", "fishing.spec.ts", "books.spec.ts", "kanal.spec.ts", "welten.spec.ts", "quests.spec.ts", "uhrwerk.spec.ts", "rules.spec.ts", "late.spec.ts", "dawn.spec.ts", "tale.spec.ts", "odd.spec.ts", "undercity.spec.ts", "pace.spec.ts", "saves.spec.ts", "pad.spec.ts", "sizes.spec.ts", "anfang.spec.ts", "sound.spec.ts", "getaway.spec.ts"],
+  testMatch: ["pixel.spec.ts", "night.spec.ts", "world.spec.ts", "skate.spec.ts", "folk.spec.ts", "life.spec.ts", "engine.spec.ts", "walker.spec.ts", "input.spec.ts", "safety.spec.ts", "tower.spec.ts", "moves.spec.ts", "town.spec.ts", "fishing.spec.ts", "books.spec.ts", "kanal.spec.ts", "welten.spec.ts", "quests.spec.ts", "uhrwerk.spec.ts", "rules.spec.ts", "late.spec.ts", "dawn.spec.ts", "tale.spec.ts", "odd.spec.ts", "undercity.spec.ts", "pace.spec.ts", "saves.spec.ts", "pad.spec.ts", "sizes.spec.ts", "anfang.spec.ts", "sound.spec.ts", "getaway.spec.ts", "abilities.spec.ts"],
   timeout: 90_000,
   workers: 1,
   fullyParallel: false,
