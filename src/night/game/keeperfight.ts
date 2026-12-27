@@ -47,7 +47,7 @@ export function ready(run: Run, t: Turn) {
   for (const e of [run.boss, run.second]) if (e?.boss) e.boss.place = t.n;
 }
 /** The first tick after the name card. */
-export function begin(run: Run) { for (const e of [run.boss, run.second]) if (e && !e.dead) MECHANICS[e.kind]?.begin?.(run, e); }
+export function begin(run: Run) { run.sound?.play(`c:air:${run.arena?.air?.kind ?? "fire"}`); for (const e of [run.boss, run.second]) if (e && !e.dead) MECHANICS[e.kind]?.begin?.(run, e); }
 
 /** The crew of a keeper for this place in the row: who does not walk the streets yet does not come along either. */
 export function crewOf(run: Run, kinds: EnemyKind[]) {

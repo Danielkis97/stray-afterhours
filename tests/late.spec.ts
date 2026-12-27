@@ -3,10 +3,10 @@ import { room, shut } from "./bare";
 
 // The Tollkeepers from wave 20 on (game/late) and what each step of heat adds (rules 2).
 const SETUP = `(async () => {
-  const [{ Run, RULES, HEAT_RULES }, late, { ENEMIES }] = await Promise.all(["game/run", "game/late", "data/content"].map((p) => load(p)));
+  const [{ Run, RULES, HEAT_RULES }, late, { ENEMIES, BOSS_CYCLE }] = await Promise.all(["game/run", "game/late", "data/content"].map((p) => load(p)));
   const hooks = { openShrine() {}, pickShrine() {} };
-  // A night with nobody but the keeper; blows are counted instead of felt.
-  const make = (wave, o = {}) => { const r = new Run("cat", {}, o.seed ?? 5, o.heat ?? 1); r.log.rules = o.rules ?? RULES; r.said = []; r.hits = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.hurtPlayer = (n) => { r.hits.push(n); }; r.xp = -1e9; r.phase = "play"; r.devSkipWave(wave - 1); r.bossIntro = 0; if (r.boss) { r.boss.boss.inv = 0; r.boss.hp = r.boss.max = 1e12; } return r; };
+  // A night with nobody but the keeper; blows are counted instead of felt. Rules 4 shuffles the row: here everybody comes where he used to.
+  const make = (wave, o = {}) => { const r = new Run("cat", {}, o.seed ?? 5, o.heat ?? 1); r.log.rules = o.rules ?? RULES; r.said = []; r.hits = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.hurtPlayer = (n) => { r.hits.push(n); }; r.xp = -1e9; r.phase = "play"; if (r.rules >= 4 && wave % 5 === 0) r.devTurn(wave / 5 - 1, { kind: BOSS_CYCLE[(wave / 5 - 1) % 10], air: "fire" }); r.devSkipWave(wave - 1); r.bossIntro = 0; if (r.boss) { r.boss.boss.inv = 0; r.boss.hp = r.boss.max = 1e12; } return r; };
   const go = (r, s, each, dx = 0, dy = 0) => { for (let i = 0; i < s * 60; i++) { r.phase = "play"; r.bossIntro = 0; r.xp = -1e9; r.waveT = Math.max(r.waveT ?? 0, 1); r.step(1 / 60, dx, dy, false); if (each?.(i) === false) return i / 60; } return s; };
   const tick = (r, dt) => { for (const t of r.timers) { t.t -= dt; if (t.t <= 0) t.fn(); } r.timers = r.timers.filter((t) => t.t > 0); };
   globalThis.L = { tick, Run, RULES, HEAT_RULES, late, ENEMIES, hooks, make, go };
@@ -58,7 +58,7 @@ test("every blow of a trick lands inside its mark and nowhere else", async () =>
 test("the last stand comes once, and every other pause is gone after it", async () => {
   test.setTimeout(120_000); const page = await room(SETUP);
   const out = await page.evaluate(() => { const L = (globalThis as any).L; return ["gatorking:20", "ratking:55", "scrapjaw:40"].map((k) => { const [kind, w] = k.split(":"), r = L.make(Number(w)), e = r.boss; L.go(r, 6); const before = !!e.boss.late.stand;
-      e.hp = e.max * 0.24; const cds: number[] = []; let was = e.state; L.go(r, 30, () => { if (was !== 0 && e.state === 0) cds.push(Math.round(e.cd * 100) / 100); was = e.state; });
+      e.hp = e.max * 0.24; const cds: number[] = []; let was = e.state; L.go(r, 60, () => { if (was !== 0 && e.state === 0) cds.push(Math.round(e.cd * 100) / 100); was = e.state; });
       return { kind, same: e.kind === kind, before, after: e.boss.late.stand, said: r.said.filter((s: string) => s.startsWith("laststand")).length, short: cds.filter((c) => c <= 0.3).length, long: cds.filter((c) => c > 0.3).length }; }); });
   for (const o of out) { expect(o.same).toBe(true); expect(o.before).toBe(false); expect(o.after).toBe(true); expect(o.said).toBe(1); expect(o.short, JSON.stringify(o)).toBeGreaterThan(0); expect(o.long, JSON.stringify(o)).toBeGreaterThan(0); }
  

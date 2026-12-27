@@ -77,6 +77,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
     if (dist < e.r + 7 && e.def.damage > 0) run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1) * (e.buff > 0 ? 1.2 : 1), e);
   };
   const kind: EnemyKind = e.kind;
+  if (run.turnNow && e.def.structure && e.objective) return; // while a keeper stands, the mortars and lookouts hold their fire
   if (e.def.boss && run.rules >= 4) { const m = MECHANICS[kind]; m?.step?.(run, e, dt); if (e.dead || m?.busy?.(run, e)) return; }
   switch (kind) {
     case "rat":

@@ -171,7 +171,7 @@ export class Crossings {
   private keeper() {
     if (!this.wound) return;
     const { run } = this, f = run.boss ?? (run.tower?.goal === "mirror" ? run.rivals.foe?.e ?? null : null);
-    if (f && f !== this.foe) { this.foe = f; f.max *= 1.35; f.hp *= 1.35; this.say("wound"); return; }
+    if (f && f !== this.foe) { this.foe = f; if (run.duo?.fell) return; const o = run.second; if (o) { o.max *= 1.35; o.hp *= 1.35; } f.max *= 1.35; f.hp *= 1.35; this.say("wound"); return; }
     if (!this.foe?.dead) return;
     const { x, y } = this.foe; this.foe = null;
     run.dropMat("pearl", x - 22, y + 6, 2); run.dropMat("cog", x + 22, y + 6, 2); run.dropMat("neon", x, y + 20, 1);
