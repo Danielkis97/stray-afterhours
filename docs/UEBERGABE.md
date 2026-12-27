@@ -1,4 +1,4 @@
-# Übergabe, 26. Dezember 2026
+# Übergabe, 27. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -13,6 +13,15 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 - Auf dem Rechner des Besitzers kann ein neuerer Stand liegen (`wip/...`). Vor dem Weiterarbeiten `git status` ansehen:
   nichts verwerfen, nichts überschreiben. **Nie zwei Sitzungen gleichzeitig im selben Ordner.**
 - Privates (Test-Link, Deploy-Schritte): nur lokal in `work/PRIVAT.md`. Werkzeuge: `work/tools/` (beide nicht auf GitHub).
+
+## Die Werkstatt neben dem Projektordner (seit dem 26.12.)
+
+Mehrere Arbeiten laufen gleichzeitig, jede in ihrem eigenen Git-Arbeitsordner unter `H:/tt-agents/` (`node_modules` ist dort nur ein Verweis: nie löschen).
+
+- `regeln` (Zweig `wip/regeln`): hier kommt alles zusammen, was als Nächstes veröffentlicht wird. `pruef`: eingefrorene Kopie davon, nur für die Tests.
+- `lk.sh <befehl>`: **eine Tür für alle Browser**. Nur wer durch ist, darf einen öffnen; `lkf.sh` stellt sich vorne an. So bleibt der Rechner frei.
+- `snap.sh` friert `regeln` in `pruef` ein, `serve.sh` liefert es aus, `lane.sh 1 <tests>` spielt eine Testdatei nach der anderen, Ergebnisse in `pruef/q/sum.log`.
+- Ein roter Test heißt erst einmal: das Bild ansehen, das er abgelegt hat. Auf einem vollen Rechner braucht das Neuladen der Stadt länger als fünf Sekunden.
 
 ## Fertig
 
@@ -85,6 +94,17 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 4. Tests mit zwei Spielern brauchen beim Stadt-Server die Adresse der eigenen Kopie: `ORIGINS=http://127.0.0.1:<port>`.
 5. Was für Steam noch fehlt, mit Stand: `docs/audit/steam.md`.
 6. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
+
+## Rückmeldung nach dem ersten langen Spielen (27.12.), in Arbeit auf `wip/c-...`
+
+Ein Mitspieler hat lange gespielt. Ihm gefällt das Spiel, auf Dauer ist es ihm zu eintönig. Der Besitzer möchte das alles haben. Neue Regeln laufen unter **Regelnummer 4**.
+
+- `wip/c-stadt`: jede Nacht ein anderer Stadtplan, Dach und Straße klar zu unterscheiden, nicht mehr an Bäumen hängen bleiben, große Karte auf M, wechselnde Ziele mit Lohn für die ganze Nacht.
+- `wip/c-bosse`: Keeper in gemischter Reihenfolge und zu wechselnder Zeit, verschiedene Grenzen statt immer Feuerring, der Ring lässt immer Platz, leere Straße im Kampf, zwei auf einmal.
+- `wip/c-koennen`: eine eigene Fähigkeit auf E für jeden Kämpfer, keine Grenze bei Level 60, kürzere Texte, Wyrm trifft rundum, Rattlejack zielt richtig, ein Rivale lässt irgendwann locker.
+- `wip/c-klein`: Schlussseite als Mautzettel, Edelsteine mit Ton und Funken, Rattlejack und Wyrm neu gezeichnet, Zifferblatt unter der Figur, das mit dem Level wächst,
+  Läden, die bei neuen Spielständen nach und nach öffnen, eigene Effekte, die im Gedränge zurücktreten.
+- Danach: eine eigene Mechanik für jeden Keeper, mehr Gegnerarten, ruhigere späte Wellen (das ändert Werte: Besitzer fragen), Freischaltungen zwischen den Nächten.
 
 ## Der Stadt-Server (`server/undercity.mjs`)
 
