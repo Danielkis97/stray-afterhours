@@ -94,6 +94,24 @@ test("it plays to its end in under forty seconds, every sentence is said, and a 
 /** How many different colours the picture shows. */
 const inked = (page: Page) => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#op-art")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, s = new Set<number>(); for (let i = 0; i < d.length; i += 4 * 37) s.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return s.size; });
 
+test("on a screen four times as fast every button of a pad still skips it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const p = { id: "Test pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; Object.assign(window, { __pad: p }); Object.defineProperty(navigator, "getGamepads", { value: () => [p], configurable: true });
+    window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 4); window.cancelAnimationFrame = (n) => clearTimeout(n);
+  });
+  const errors = await open(page); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`, undefined, { polling: 50 });
+  const hold = (i: number, on: boolean) => page.evaluate(([i, on]) => { (window as unknown as { __pad: { buttons: object[] } }).__pad.buttons[i as number] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on] as const);
+  for (const i of [2, 4, 5, 7, 12, 2, 5, 13]) { // X, the bumpers, a trigger, the cross: none of them is a key of any page
+    await page.evaluate(`${N}.playOpening(() => {})`); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await hold(i, true); await page.waitForTimeout(300); expect(await page.locator(".opening").count(), `button ${i}`).toBe(0); await hold(i, false); await page.waitForTimeout(80);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("whoever watched it from the settings of the title is not made to watch it a second time", async ({ page }) => {
+  const errors = await open(page, "?title&opening&undercity="); await page.click("#title-set"); await page.locator('[data-set="opening"]').click(); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await page.keyboard.press("k");
+  await expect(page.locator('[data-set="opening"]')).toBeVisible(); await page.click("#set-done"); await page.locator("#wake").click(); await expect(page.locator("#cr-save")).toBeVisible(); await expect(page.locator(".opening")).toHaveCount(0); expect(errors).toEqual([]);
+});
+
 test("the opening can be watched again from the codex and the settings, and gives back what was open", async ({ page }) => {
   const errors = await open(page); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`);
   await page.click("#hub-codex"); await page.click("#to-opening"); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await page.click("#op-skip"); await expect(page.locator("#to-opening")).toBeVisible();
@@ -115,13 +133,25 @@ test("the town says how many strokes are home and which is next, and makes room 
   const errors = await open(page); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`); const goal = page.locator("#hub-goal");
   await expect(goal).toBeVisible(); await expect(goal).toContainText("0 of 13 strokes home"); await expect(goal).toContainText("Next: Big Cheese, up top, wave 5");
   await expect(page.locator("#quest-note.word.in")).toContainText("You live down here", { timeout: 15_000 }); await expect(page.locator("#quest-note")).toContainText("Wakers goes out for you"); expect((await stored(page)).first.molt).toBe(true);
-  const at = (bosses: string[], hung: number[]) => page.evaluate(([b, h]) => { const q = (window as unknown as { __night: { hub: { quests: { link: { profile(): Record<string, unknown>; changed(): void } } } } }).__night.hub.quests.link, p = q.profile(); p.bosses = b; p.bell = { hung: h }; q.changed(); }, [bosses, hung] as const);
+  const at = (bosses: string[], hung: number[], told = 0) => page.evaluate(([b, h, n]) => { const q = (window as unknown as { __night: { hub: { quests: { link: { profile(): Record<string, unknown>; changed(): void } } } } }).__night.hub.quests.link, p = q.profile(); p.bosses = b; p.bell = { hung: h, told: n }; q.changed(); }, [bosses, hung, told] as const);
   await at(["ratking"], []); await expect(goal).toContainText("One lies at the foot of the bell. Hang it up.");
-  await at(["ratking"], [1]); await expect(goal).toContainText("1 of 13 strokes home"); await expect(goal).toContainText("Dogcatcher, up top, wave 10");
+  await at(["ratking"], [1]); await expect(goal).toContainText("1 of 13 strokes home"); await expect(goal).toContainText("Go and see him in the Hall"); // the story comes first
+  await at(["ratking"], [1], 1); await expect(goal).toContainText("Dogcatcher, up top, wave 10");
   await page.evaluate(`(() => { const h = ${N}.hub, p = h.quests.link.profile(); p.world.seen = ["met:poppet"]; h.quests.refresh(); const q = h.folk.people.find((f) => f.d.id === "poppet"); h.x = q.x + 18; h.y = q.y + 6; h.quests.talk(q); })()`);
   await page.keyboard.press("Escape"); await expect(page.locator(".tk-ways button")).toHaveCount(2); await page.waitForTimeout(500); await page.keyboard.press("1"); await expect(page.locator("#hub-quest")).toBeVisible(); await expect(goal).toBeHidden();
   await page.keyboard.press("j"); await page.click("[data-pin]"); await page.keyboard.press("Escape"); await expect(page.locator("#hub-quest")).toBeHidden(); await expect(goal).toBeVisible();
   await goal.click(); await expect(page.locator(".stn-bell")).toBeVisible(); expect(errors).toEqual([]);
+});
+
+test("the word from the hall waits for the welcome and never lies on the goal it speaks of", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stray-night-settings", JSON.stringify({ ui: 1.3 }))); await page.setViewportSize({ width: 1280, height: 720 }); const errors = await open(page); await page.click("#cr-save");
+  await page.waitForSelector("#quest-note.word.in", { timeout: 20_000 }); expect(await page.locator("#toasts .toast").count(), "a banner over the word").toBe(0);
+  for (const [w, h] of [[1280, 720], [1100, 700], [1440, 810], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(450); // it slides in
+    const [n, g] = await page.evaluate(() => ["quest-note", "hub-goal"].map((id) => { const b = document.getElementById(id)!.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; }));
+    expect(n.l < g.r && g.l < n.r && n.t < g.b && g.t < n.b, `${w}x${h}: ${JSON.stringify([n, g])}`).toBe(false); expect(n.l >= 0 && n.r <= w && n.b <= h, `${w}x${h}: out of the window`).toBe(true);
+  }
+  expect(errors).toEqual([]);
 });
 
 test("the goal is never empty, from the first stroke to a bell of gold, and names nobody who is still a rumour", async ({ page }) => {
@@ -129,8 +159,11 @@ test("the goal is never empty, from the first stroke to a bell of gold, and name
   const out = await page.evaluate(async () => {
     const at = (f: string) => import(/* @vite-ignore */ "/src/night/" + f), { goalOf } = await at("ui/goal.ts"), { TOLLS } = await at("data/lore.ts"), { migrateProfile } = await at("game/loot.ts"), all = Array.from({ length: 13 }, (_, i) => i + 1);
     const p = (n: number, more = {}) => migrateProfile({ version: 3, bosses: TOLLS.slice(0, Math.min(n, 11)).map((t: { keeper: string }) => t.keeper), bell: { hung: all.slice(0, n) }, ...more });
-    return { steps: all.slice(0, 11).map((n) => goalOf(p(n)).next as string), eleven: goalOf(p(11)) };
+    const whole = (gold: number[]) => goalOf(p(11, { feats: { got: {}, tower: 13, climbs: 1 }, bell: { hung: all, gold } })); // no landmark woken: keepsakes are missing everywhere
+    return { steps: all.slice(0, 11).map((n) => goalOf(p(n)).next as string), eleven: goalOf(p(11)), dull: whole([]), four: whole(all.filter((n) => n !== 4)), last: whole(all.slice(0, 12)).next, gold: whole(all) };
   });
+  expect(out.dull).toEqual({ count: "The bell is whole · 0 of 13 gold", next: "Gold: Big Cheese, on a wound night" }); expect(out.four).toEqual({ count: "The bell is whole · 12 of 13 gold", next: "Gold: Gnasher, on a wound night" });
+  expect(out.last).toBe("Gold: beat yourself on a wound night"); expect(out.gold).toEqual({ count: "The bell is whole · 13 of 13 gold", next: "Every stroke is gold. The hour is yours." });
   for (const s of out.steps) expect(s).toMatch(/^Next: .+, .+ \d+$/); expect(out.eleven).toEqual({ count: "11 of 13 strokes home", next: "Next: nobody knows who, the Tower, floor 12" });
 });
 
@@ -140,7 +173,7 @@ async function night(page: Page) { await page.waitForSelector("#cr-save", { stat
 
 test("a radio says that it is on the air, an arrow leads to it, and it stops in the middle of a word", async ({ page }) => {
   const errors = await open(page, "?undercity=", KNOWN("move", "shield", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page);
-  const list = page.locator("#objectives"), feed = page.locator("#intel .radio"); await expect(list.locator(".ob-air")).toHaveText("On the air. They hit harder, last longer and run faster."); await expect(list).not.toContainText("?");
+  const list = page.locator("#objectives"), feed = page.locator("#intel .radio"); await expect(list.locator(".ob-air")).toHaveText("On the air: enemies hit harder, last longer and run faster."); await expect(list).not.toContainText("?");
   await page.evaluate(`${R}.time = 12`); await expect(feed.first()).toContainText("ON THE AIR", { timeout: 20_000 }); await expect(page.locator("#coach")).toHaveAttribute("data-tip", "radio", { timeout: 20_000 }); await expect(page.locator("#coach")).toContainText("Follow the pink arrow");
   // the arrow: drawn while the nearest radio is out of sight, gone while a boss is about and once all are silent
   const arrow = (boss = false) => page.evaluate(async (boss) => {
@@ -173,14 +206,18 @@ test("the first hand of cards, the first evolution, fusion and arcana explain th
     const b = await page.evaluate(() => { const q = (s: string) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }); return { tip: q(".page-tip")[0], cards: q(".levelup .ecard"), go: q(".levelup .modal-actions")[0], w: innerWidth, h: innerHeight }; });
     for (const c of b.cards) expect(b.tip.b, what).toBeLessThanOrEqual(c.t + 1); expect(b.tip.l, what).toBeGreaterThanOrEqual(0); expect(b.tip.r, what).toBeLessThanOrEqual(b.w); expect(b.tip.t, what).toBeGreaterThanOrEqual(0); expect(b.go.b, what).toBeLessThanOrEqual(b.h);
   };
+  const large = async (ui: number) => { await page.evaluate(async (ui) => { const S = await import(/* @vite-ignore */ "/src/night/core/settings.ts" as string); S.settings.ui = ui; S.applyUi(); dispatchEvent(new Event("resize")); }, ui); await page.waitForTimeout(250); };
   const EVO = "const s = this.skills[0]; s.level = 5; c[0] = { type: 'skill', id: s.id, level: 6, evo: true }", sizes: [number, number][] = [[1422, 800], [1280, 720], [844, 390], [390, 844]];
   await hand(""); await expect(tip).toHaveAttribute("data-tip", "c-first"); await expect(tip).toContainText("The same card again");
   await page.waitForTimeout(500); await page.keyboard.press("r"); await expect(tip).toHaveAttribute("data-tip", "c-first"); await take(); // dealt again, still the same hand
-  await hand(EVO); await expect(tip).toHaveAttribute("data-tip", "c-evo"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`evolution ${w}x${h}`); } await page.setViewportSize({ width: 1422, height: 800 }); await take();
+  await hand(EVO); await expect(tip).toHaveAttribute("data-tip", "c-evo"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`evolution ${w}x${h}`); }
+  for (const ui of [1.15, 1.3]) for (const [w, h] of sizes.slice(0, 2)) { await page.setViewportSize({ width: w, height: h }); await large(ui); await clear(`evolution ${w}x${h}, interface ${ui}`); } // the largest interface: the button to deal again stays in reach
+  await large(1); await page.setViewportSize({ width: 1422, height: 800 }); await take();
   const fuse = await page.evaluate(async () => { const C = await import(/* @vite-ignore */ "/src/night/data/content.ts" as string); return { id: C.FUSIONS[0] as string, parts: C.SKILLS[C.FUSIONS[0]].fusion as string[] }; });
   await hand(`for (const id of ${JSON.stringify(fuse.parts)}) if (!this.skill(id)) this.skills.push({ id, level: 5, cd: 1, evo: false, t: 0, data: [] }); c[1] = { type: "skill", id: "${fuse.id}", level: 6, evo: true, fuse: true }`); await expect(tip).toHaveAttribute("data-tip", "c-fuse"); await expect(tip.locator("img")).toHaveCount(2); await take();
   await hand(""); await expect(tip).toHaveCount(0); await take();
-  await page.evaluate(`${R}.openArcana()`); await expect(tip).toHaveAttribute("data-tip", "c-arcana"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`arcana ${w}x${h}`); } await page.setViewportSize({ width: 1422, height: 800 }); await page.keyboard.press("1"); await expect(page.locator(".levelup")).toHaveCount(0);
+  await page.evaluate(`${R}.openArcana()`); await expect(tip).toHaveAttribute("data-tip", "c-arcana"); await page.waitForTimeout(900); for (const [w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await clear(`arcana ${w}x${h}`); }
+  await page.setViewportSize({ width: 844, height: 390 }); await large(1.3); expect(await page.evaluate(() => { const b = document.querySelector(".page-tip")!.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; }), "a phone with the largest interface").toBe(true); await large(1); await page.setViewportSize({ width: 1422, height: 800 }); await page.keyboard.press("1"); await expect(page.locator(".levelup")).toHaveCount(0);
   await page.evaluate(`${R}.openArcana()`); await expect(page.locator(".arcana-pick")).toBeVisible(); await expect(tip).toHaveCount(0); expect(errors).toEqual([]);
 });
 

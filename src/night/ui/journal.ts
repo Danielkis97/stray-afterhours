@@ -128,6 +128,7 @@ export const tellNote = (n: Note) => { if (n.kind === "step") slips.splice(0, sl
 export const slipsWaiting = () => slips.length;
 /** Every picture. `free`: nothing else wants to be read right now. */
 export function noteTick(now: number, free: boolean, h: JournalHost) {
+  if (!until && slips[0]?.kind === "word" && document.querySelector("#toasts .toast")) return; // the welcome first, then the word
   const el = $1("#quest-note"); if (!el) return; if (!free) { if (until && now < until) until = now + 400; el.classList.add("wait"); return; } el.classList.remove("wait"); if (now < until + 260) { if (now >= until) el.classList.remove("in"); return; } if (until) { until = 0; el.classList.remove("in"); return; }
   const n = slips.shift(); if (!n) return; const big = n.kind === "new" || n.kind === "done", over = n.over ?? { new: "A NEW STORY", step: "GOES ON", done: "TOLD TO THE END", errand: "SMALL THING, DONE", word: "A WORD FROM THE HALL" }[n.kind]; until = now + { new: 5200, step: 3600, done: 7600, errand: 5200, word: 9500 }[n.kind];
   el.className = `quest-note ${n.kind}${big ? " big" : ""}`; el.style.setProperty("--c", n.color); const q = QUESTS.find((x) => x.title === n.title);

@@ -97,8 +97,9 @@ export function runOpening(h: OpeningHost, done: () => void): Opening {
   addEventListener("keydown", key, true); page.addEventListener("click", click); h.hush(); page.querySelector<HTMLElement>("#op-skip")!.focus({ preventScroll: true });
   const talk = (now: number) => { const i = SAYS.findIndex((s) => now >= s.at && now < s.to); if (i === line) return; line = i; say.innerHTML = i < 0 ? "" : `<span>${SAYS[i].text}</span>`; };
   const step = (now: number) => {
-    if (over) return; if (!page.isConnected) { stop(); return; } requestAnimationFrame(step); if (h.pad() && now - begun > 450) { finish(); return; } if (now < due) return; due = now + 1000 / 62 - 4;
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
+    if (over) return; if (!page.isConnected) { stop(); return; } requestAnimationFrame(step);
+    if (h.pad() && now - begun > 450) { finish(); return; } // a button is new for one picture only, so it is asked for in every one, also in those a fast screen leaves out
+    if (now < due) return; due = now + 1000 / 62 - 4; const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     const s = `${innerWidth}x${innerHeight}`; if (s !== size) { size = s; v = build(innerWidth, innerHeight); fit(); }
     const job = queue.shift(); if (job) { job(); c.fillStyle = "#05060c"; c.fillRect(0, 0, v.w, canvasH(v)); if (held === null) return; }
     if (held === null) t += dt; else t = held;

@@ -1,6 +1,6 @@
 // The main goal in the town: how many of the thirteen strokes are home, whose is next and where. It stands under the name of
 // the town as long as no story is pinned there. And the one sentence that tells a new face how this works.
-import { goldStrokes, homeStrokes, loose, missing, nextStroke } from "../data/bell";
+import { goldStrokes, homeStrokes, keeperName, loose, nextStroke } from "../data/bell";
 import { dueChapter } from "../game/taletown";
 import type { Profile } from "../game/loot";
 import type { Note } from "../game/quests";
@@ -12,8 +12,8 @@ export function goalOf(p: Profile): { count: string; next: string } {
   const home = homeStrokes(p), lying = loose(p), n = nextStroke(p), count = `${home.length} of 13 strokes home`;
   if (lying.length) return { count, next: `${lying.length === 1 ? "One lies" : `${lying.length} lie`} at the foot of the bell. Hang ${lying.length === 1 ? "it" : "them"} up.` };
   if (n) return { count, next: `Next: ${n.who}, ${n.where}` };
-  const gold = (["city", "depths", "tower"] as const).flatMap((s) => missing(p, s)).find((m) => m.icon.startsWith("stroke:"));
-  return { count: `The bell is whole · ${goldStrokes(p).length} of 13 gold`, next: gold ? gold.text : "Every stroke is gold. The hour is yours." };
+  const gold = goldStrokes(p), dull = home.find((q) => !gold.includes(q)); // counted, not taken from missing(): that one speaks of keepsakes first
+  return { count: `The bell is whole · ${gold.length} of 13 gold`, next: !dull ? "Every stroke is gold. The hour is yours." : dull === 13 ? "Gold: beat yourself on a wound night" : `Gold: ${keeperName(dull)}, on a wound night` };
 }
 /** Somebody has the next chapter of the story to tell, and every stroke one has already hangs: then that comes first. */
 export const wantsAWord = (p: Profile) => (loose(p).length ? null : dueChapter(p));

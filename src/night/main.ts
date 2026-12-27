@@ -16,7 +16,7 @@ import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
 import { mountTitle, type Title } from "./ui/title";
 import { firstWord, wantsAWord } from "./ui/goal";
-import { arcanaTip, cityList, cityTips, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
+import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
@@ -1147,6 +1147,7 @@ function tip(id: string, html: string) {
 /** A tip above the cards stays for as long as this hand is open, also when it is dealt again. */
 let pageTipAt = "";
 const aboveCards = (t: PageTip | null, hand: string) => { if (!t) return ""; const at = `${hand}:${t.id}`; if (pageTipAt !== at) { if (!settings.tips || seenTips.has(t.id)) return ""; seenTips.add(t.id); saveTips(); pageTipAt = at; } return pageTip(t); };
+addEventListener("resize", () => requestAnimationFrame(fitTip));
 const airHost: AirHost = { say: (text, life, make) => say("intel", text, life, make, true), radio: (near, side, voice) => sound.radio(near, side, voice), cue: () => sound.play("warble") };
 const MARK_TIP: Record<MarkKind, string> = {
   gong: "The <b>Big Gong</b>. Dash into it: its sound knocks everyone around you off their feet.",
@@ -1571,11 +1572,12 @@ function wake() {
   });
 }
 /** What waits behind the title: a face for whoever is new, or the night that is still open. */
-function welcome() { if (firstTime()) { (profile.first ??= {}).opening = true; saveProfile(profile); playOpening(() => openCharacter(true)); } else if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
+function welcome() { if (firstTime()) { playOpening(() => openCharacter(true)); } else if (!activeCharacter(profile)) openCharacter(true); else { bellHint(2600); offerResume(); } }
 /** The opening plays by itself once, for a save in which nothing has happened yet. Tests walk past it like past the title; `?opening` shows it to them. */
 const firstTime = () => !profile.first?.opening && !activeCharacter(profile) && !profile.runs && (!(import.meta.env.DEV || import.meta.env.MODE === "bench") || new URLSearchParams(location.search).has("opening"));
 let opening: Opening | null = null;
 function playOpening(then: () => void) {
+  if (!profile.first?.opening) { (profile.first ??= {}).opening = true; saveProfile(profile); } // whoever has watched it from the settings has seen it
   overlay(openingPage(skipHint(placeHost.device())), "opening"); $("savenote").classList.add("hidden"); // it comes back with the first picture after the opening
   opening = runOpening({ sound: (c) => sound.play(c), hush: () => { sound.stopMusic(); sound.ambience(null, ""); }, pad: () => input.pad.pressed.size > 0, device: () => placeHost.device() }, () => { opening = null; closeOverlay(); then(); });
 }
@@ -1685,7 +1687,7 @@ function openLevelUp() {
   const r = run, cards = r.choices.map((c, i) => epicCardHtml(choiceCard(r, c, i))).join("");
   overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2>${aboveCards(handTip(r, !profile.runs), `${r.level}.${r.pendingLevels}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
-  tiltCards();
+  tiltCards(); fitTip();
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
 }
 const arcanaCard = (a: (typeof ARCANA)[ArcanaId], i: number): EpicCard => ({ attr: `data-arcana="${i}"`, accent: a.color, rarity: "epic", ic: a.icon, scene: "volt", title: a.name, tag: `ARCANA ${a.numeral}`, gem: a.numeral, delay: i * 130,
@@ -1697,7 +1699,7 @@ function openArcana() {
   overlay(`<div class="levelup arcana-pick"><div class="eyebrow">${run.indoors ? `FLOOR ${(run.dive ?? run.tower)!.floor + 1}` : `WAVE ${run.wave + 1}`} · A RULE FOR THE REST OF THE NIGHT · ${run.arcana.length} HELD</div><h2 class="lvtitle">ARCANA</h2>${aboveCards(arcanaTip(run), `a${run.arcana.length}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="arcreroll" ${run.arcanaReroll ? "" : "disabled"}>Reroll (${run.arcanaReroll} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "arcana");
   $("arcreroll").onclick = () => { if (run?.rerollArcana()) openArcana(); };
   document.querySelectorAll<HTMLButtonElement>("[data-arcana]").forEach((b) => (b.onclick = () => pickArcana(Number(b.dataset.arcana))));
-  tiltCards();
+  tiltCards(); fitTip();
 }
 function pickArcana(i: number) {
   if (!run || run.phase !== "arcana" || !run.arcanaChoices[i]) return;
@@ -2311,7 +2313,7 @@ function openHelp() {
       ${row("#ff8a3a", "Elements", (["fire", "frost", "volt", "toxic"] as const).map((e) => `<img src="${elementIcon(e)}" alt=""/>`).join(""), "Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.")}
       ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
       ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
-      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. A pirate radio makes them all tougher until you smash its mast: follow the pink arrow.")}
+      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. A pirate radio makes every enemy tougher until you smash its mast: follow the pink arrow.")}
       ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
       ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every fifth wave a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
       ${row("#ffc83a", "Golden Rat", foe("goldrat"), "Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.")}
