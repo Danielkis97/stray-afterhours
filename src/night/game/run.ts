@@ -17,7 +17,8 @@ import { Pals } from "./pals";
 import { Rivals } from "./rivals";
 import { Missions } from "./missions";
 import type { PalId } from "../data/pals";
-import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
+import { generateCity, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, idx, type CityMap, type Prop } from "../world/map";
+import { planCity } from "../world/plan";
 import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, BOSS_CYCLE, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
   type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
@@ -296,7 +297,8 @@ export class Run {
 
   // Own skills not unlocked yet (data/codex). Part of the run's setup, so a replay passes the same list.
   readonly locked: readonly SkillId[];
-  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", readonly talents: readonly TalentId[] = [], pal: PalId | null = null) {
+  constructor(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat = 1, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", readonly talents: readonly TalentId[] = [], pal: PalId | null = null, rules = RULES) {
+    this.log.rules = rules; // known before the city is laid out: a night from before rules 4 keeps the old one
     this.stage = stage;
     if (this.talent("newtricks")) this.rerolls += 2;
     if (this.talent("nightowl")) this.pendingLevels = 1;
@@ -305,7 +307,7 @@ export class Run {
     this.arcana.push(...orders);
     this.seed = seed;
     this.rng = new Rng(seed);
-    this.map = stage === "depths" ? generateDepths(seed) : stage === "tower" ? generateTower(seed, 0, "weights") : generateCity(seed);
+    this.map = stage === "depths" ? generateDepths(seed) : stage === "tower" ? generateTower(seed, 0, "weights") : rules >= 4 ? planCity(seed) : generateCity(seed);
     this.marks = new Landmarks(this.map, seed);
     this.street = new StreetLife(this);
     this.col = new Collision(this.map);
@@ -1436,7 +1438,7 @@ export class Run {
     }
     if (this.tower?.state === "rewind") { this.tower.rewind(dt); this.updateParticles(dt); this.shake = Math.max(0, this.shake - dt * 2.5); return; }
     this.waveT += dt;
-    if (this.dive) this.district = this.dive.floor % 5; else if (this.tower) this.district = this.tower.quarter; else { this.district = districtAt(Math.floor(this.px / TILE), Math.floor(this.py / TILE)); this.explore(); }
+    if (this.dive) this.district = this.dive.floor % 5; else if (this.tower) this.district = this.tower.quarter; else { this.district = this.map.district[idx(Math.floor(this.px / TILE), Math.floor(this.py / TILE))]; this.explore(); }
     if (this.dive) this.dive.step(dt); else if (this.tower) this.tower.step(dt); else if (this.waveT >= WAVE_SECONDS && !this.law?.holds()) this.startWave(this.wave + 1);
     if (this.bossIntro > 0) {
       this.tickBossIntro(dt);
@@ -2220,7 +2222,7 @@ export class Run {
   // The same replay in slices: yields the share done every `slice` ticks, so a long run can be restored (Save & quit)
   // without freezing the page. Returns the replayed Run.
   static *replaySteps(classId: ClassId, gear: Partial<Record<Slot, Item>>, seed: number, heat: number, log: RunLog, hooks: { openShrine: (r: Run) => void; pickShrine: (r: Run, i: number) => void }, locked: readonly SkillId[] = [], orders: readonly ArcanaId[] = [], stage: StageId = "city", talents: readonly TalentId[] = [], pal: PalId | null = null, slice = 2400): Generator<number, Run> {
-    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents, pal); r.log.rules = log.rules;
+    const r = new Run(classId, gear, seed, heat, locked, orders, stage, talents, pal, log.rules ?? 0); r.log.rules = log.rules;
     const ticks = log.inputs.length / 3;
     let ev = 0;
     const STEP = 1 / 60;

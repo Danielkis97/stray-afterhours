@@ -5,7 +5,7 @@ import { room, shut } from "./bare";
 // and a night that cannot be opened any more sends its bag home, once.
 const SETUP = `(async () => {
   const [{ Run, RULES }, { rollItem, itemPower, wornPower }, { Rng }, street] = await Promise.all(["game/run", "game/loot", "core/rng", "game/street"].map((p) => ((globalThis.load ?? ((q) => import("/src/night/" + q + ".ts")))(p))));
-  const make = (rules, seed = 5, gear = {}) => { const r = new Run("cat", gear, seed, 1); r.log.rules = rules; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.hurtPlayer = () => {}; return r; };
+  const make = (rules, seed = 5, gear = {}) => { const r = new Run("cat", gear, seed, 1, [], [], "city", [], null, rules ?? 0); r.log.rules = rules; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.hurtPlayer = () => {}; return r; };
   globalThis.G = { Run, RULES, rollItem, itemPower, wornPower, Rng, street, make };
 })()`;
 test.afterAll(shut);

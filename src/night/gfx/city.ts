@@ -386,12 +386,12 @@ function shadeGround(P: Pix, map: CityMap, tx0: number, ty0: number, B: Borders,
               break;
             }
             case T.Bridge: {
-              const across = map.baked ? bridgeAcross(tAt, tx, ty) : N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
+              const across = map.baked || map.plan ? bridgeAcross(tAt, tx, ty) : N === T.Water || S === T.Water, u = across ? wx : wy, v = across ? wy : wx, row = u >> 2, ay = u & 3;
               c = WOOD; k = (vn(v, row * 13, 7, seed + 149) - 0.5) * 0.3 + (hash2(Math.floor(v / 24), row, seed + 151) - 0.5) * 0.14;
               if (GROUND.plank) k = stoneAt(GROUND.plank, v, u) * 0.34 + (fbm(wx, wy, seed + 211) - 0.5) * 0.24;
               else if (ay === 0) k = -0.5; else if (ay === 1) k += 0.14; else if (ay === 3) k -= 0.1;
               if (!GROUND.plank && ay === 2 && v % 24 === 2) { c = STEEL; k = 0; }
-              if (across && map.baked) { if (N !== T.Bridge && ly < 3) { c = C("#3a2c24"); k = ly === 1 ? 0.35 : -0.2; } if (S !== T.Bridge && ly > 10) { c = C("#3a2c24"); k = ly === 11 ? 0.32 : ly < 14 ? 0.02 : -0.5; } }
+              if (across && (map.baked || map.plan)) { if (N !== T.Bridge && ly < 3) { c = C("#3a2c24"); k = ly === 1 ? 0.35 : -0.2; } if (S !== T.Bridge && ly > 10) { c = C("#3a2c24"); k = ly === 11 ? 0.32 : ly < 14 ? 0.02 : -0.5; } }
               else {
               if (Wt !== T.Bridge && lx < 3) { c = C("#3a2c24"); k = lx === 1 ? 0.35 : -0.2; }
               if (E !== T.Bridge && lx > 12) { c = C("#3a2c24"); k = lx === 14 ? 0.25 : -0.3; }
@@ -964,6 +964,12 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
       if (inV && !inH && (nearH(y - 1) || nearH(y + 1)) && !(nearH(y - 1) && nearH(y + 1))) for (let k = 2; k < 16; k += 8) paint(ox + k, oy + 2, 4, 12, WHITE);
       if (inH && !inV && (nearV(x - 1) || nearV(x + 1)) && !(nearV(x - 1) && nearV(x + 1))) for (let k = 2; k < 16; k += 8) paint(ox + 2, oy + k, 12, 4, WHITE);
     }
+  // The streets of a drawn city (world/plan) run at any angle: their dashes and crossings are laid along the line.
+  if (map.plan) for (let q = map.plan.paint, n = 0; n < q.length; n += 5) {
+    const cx1 = q[n] - tx0 * TILE, cy1 = q[n + 1] - ty0 * TILE, w = q[n + 4]; if (cx1 < -w || cy1 < -w || cx1 > CHUNK_PX + w || cy1 > CHUNK_PX + w) continue;
+    const a = q[n + 2] / 1000, ca = Math.cos(a), sa = Math.sin(a), stripes = q[n + 3] === 1, hl = stripes ? 6 : 5, hw = stripes ? w / 2 - 2 : 1, R = Math.ceil(Math.hypot(hl, hw)), col = stripes ? WHITE : PAINT;
+    for (let y = Math.floor(cy1 - R); y <= cy1 + R; y++) for (let x = Math.floor(cx1 - R); x <= cx1 + R; x++) { const dx = x + 0.5 - cx1, dy = y + 0.5 - cy1, u = dx * ca + dy * sa, v = -dx * sa + dy * ca; if (Math.abs(u) <= hl && Math.abs(v) <= hw && (!stripes || (((v + 400) % 8) + 8) % 8 < 4)) paint(x, y, 1, 1, col); }
+  }
   if (!map.dive) yield* dress(P, map, tx0, ty0, mat, B);
   if (map.baked) { yield; cliffs(P, map, tx0, ty0, mat); }
   if (map.decks) { yield; decks(P, map, tx0, ty0, mat); }
