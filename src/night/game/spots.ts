@@ -591,7 +591,7 @@ export class Spots implements HubSystem {
     const z = this.big(r), p = plateSprite(dev, key, u.name.toUpperCase(), u.use.toUpperCase()), w = p.w * z, h = p.h * z, mid = x - (w >> 1), px = Math.max(3, Math.min(r.w - w - 3, mid)), py = Math.max(18, this.clear(r, px + w / 2, y + 2, w, h) - h), cut = px === mid ? p.h : p.h - 4;
     c.drawImage(this.pressed > 0 ? p.down : p.img, 0, 0, p.w, cut, px, py, w, cut * z); this.sign = { x: px, y: py, w, h, t: this.t };
   }
-  private station(s: Hub["stations"][number]): Usable { const n = s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.label : s.label; return { id: `st:${s.id}${s.species ?? ""}`, x: s.x, y: s.y, up: STATION_UP[s.id] ?? 50, name: n, use: s.id === "statue" ? (this.hub.unlocked.has(s.species!) ? (this.hub.selected === s.species ? "That is you" : "Play as this Waker") : "Still locked") : s.soon ? "Sealed" : s.prompt, hint: s.hint ?? "", done: s.id === "statue" && this.hub.selected !== s.species, act() {} }; }
+  private station(s: Hub["stations"][number]): Usable { const n = s.id === "statue" ? CLASSES[s.species as ClassId]?.title ?? s.label : s.label; return { id: `st:${s.id}${s.species ?? ""}`, x: s.x, y: s.y, up: STATION_UP[s.id] ?? 50, name: n, use: s.id === "statue" ? (this.hub.unlocked.has(s.species!) ? (this.hub.selected === s.species ? "That is you" : "Play as this Waker") : "Still locked") : s.soon ? "Sealed" : s.shut ? "Closed" : s.prompt, hint: s.shut ?? s.hint ?? "", done: s.id === "statue" && this.hub.selected !== s.species, act() {} }; }
   private sign = { x: 0, y: 0, w: 0, h: 0, t: -1 };
   /** How tall the Stray is right now, with ears, hat and board. */
   private get crown() { return crownOf(this.hub.look) + (this.hub.skate.on ? 8 : 0); }

@@ -123,6 +123,7 @@ import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement }
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 import { missionTargets } from "./gfx/missionart";
+import { SHOPS, TILES, freshlyOpen, shutSign, tileOpen } from "./game/shutters";
 import { jobLine, noteTick, openJournal, questLine, TalkView, tellNote, turnJournal, type JournalHost } from "./ui/journal";
 import { mend, nightMask, questRun } from "./game/questbook";
 import { QUEST } from "./data/quests";
@@ -788,7 +789,8 @@ function enterHub(arrive = false) {
   renderLockerBadge();
   // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
   if (arrive) bellHint(1100, true); else if (!bellTold) bellHint(2600); bellTold = true;
-  if (!profile.runs && !profile.first?.molt) { (profile.first ??= {}).molt = true; saveProfile(profile); tellNote(firstWord); }
+  if (!profile.runs && !profile.first?.molt) { const f = (profile.first ??= {}); f.molt = f.steps = true; saveProfile(profile); syncHub(); tellNote(firstWord); }
+  const open = freshlyOpen(profile); if (open) { saveProfile(profile); tellNote({ kind: "word", over: "NEW IN LOWBELL", color: "#ffd25c", ...open }); }
 }
 const bellHint = (ms: number, arrive = false) => setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, ms);
 // Expedition prep: the class and loadout screen, opened from the portal.
@@ -803,6 +805,7 @@ function enterPrep() {
   renderPlace();
 }
 function useStation(s: Station) {
+  if (s.shut) { toast(`CLOSED · ${s.shut.replace(/\.$/, "").toUpperCase()}`); return; }
   hub?.skate.stow(s.id !== "statue"); // no boards indoors
   if (s.id === "portal") { place = "city"; enterPrep(); }
   else if (s.id === "depths" && depthsOpen()) { place = "depths"; enterPrep(); }
@@ -835,6 +838,9 @@ function syncHub() {
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
   hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
+  // A new save sees the shops and the books open one after the other (game/shutters).
+  for (const s of hub.stations) if (s.id in SHOPS) s.shut = skillsOpen(classId) ? undefined : shutSign(profile, s.id);
+  for (const id of Object.keys(TILES)) $(`hub-${id}`).classList.toggle("hidden", !skillsOpen(classId) && !tileOpen(profile, id));
   // The left gate leads down into The Depths once a Stray has lasted to wave 10.
   const g = hub.stations.find((s) => s.id === "depths");
   if (g) {

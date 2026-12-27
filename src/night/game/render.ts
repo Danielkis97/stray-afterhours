@@ -30,6 +30,7 @@ import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixSho
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
 import { Glints } from "../gfx/glints";
+import { HourDial } from "../gfx/hourdial";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
@@ -1728,6 +1729,7 @@ export class RunView {
   private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
   private longFall = new WeakMap<object, boolean>(); // which bodies on the ground fall the long way
   private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
+  private dial = new HourDial();
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
@@ -1775,6 +1777,7 @@ export class RunView {
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
     // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
     if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
+    if (run.phase !== "dead") this.dial.draw(c, x, y0, run.level, tint, this.t);
     const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     this.trailT -= dt;
     // What a dash leaves behind: the figure in the shades of its colour, every step of the way, falling to pieces (gfx/flare).

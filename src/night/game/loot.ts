@@ -104,7 +104,7 @@ export type Profile = {
   odd?: Partial<Record<import("../data/oddnights").LawId, import("../data/oddnights").OddRecord>>; // the eight odd nights
   history?: RunEntry[]; // the last 20 runs, newest first
   bell?: import("../data/bell").BellSave; // strokes hung, endings seen, what is packed (data/bell)
-  first?: { opening?: boolean; molt?: boolean }; // what a new save has been shown once (ui/opening, ui/goal)
+  first?: { opening?: boolean; molt?: boolean; /** this save sees the town open step by step (game/shutters) */ steps?: boolean; told?: number }; // what a new save has been shown once (ui/opening, ui/goal)
   quests?: import("./questbook").QuestSave; // the stories of the town, errands and keepsakes (data/quests); cosmetic only
 };
 // runs, kills and bestEvos feed the skill codex (data/codex); older saves simply lack them.
