@@ -29,6 +29,7 @@ import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
+import { Glints } from "../gfx/glints";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
@@ -836,6 +837,7 @@ export class RunView {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
         list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) }); const g = glowOf(s.img); if (g) shine(g, X(o.x - s.ax), Y(o.y - s.ay));
       }
+    this.glints.step(run.pickups, dt);
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
       // Blinks faster and faster in its last 3 seconds before it vanishes.
@@ -1343,7 +1345,7 @@ export class RunView {
         }
       }
     }
-    this.playerOnTop(dt);
+    this.playerOnTop(dt); this.pickedUp();
     if (this.showPlayer) rivalWords(c, X, Y, run.rivals, run, this.t);
     if (this.showPlayer) missionWords(c, X, Y, run.missions, run, this.t, r.w, run.px, run.py);
     if (this.showPlayer) palGlow(c, X, Y, pals, run, this.t, r.w, r.h);
@@ -1464,6 +1466,11 @@ export class RunView {
       c.globalAlpha = k * 0.35;
       c.fillStyle = "#3a0010";
       c.fillRect(0, 0, r.w, r.h);
+      c.globalAlpha = 1;
+      // The city loses its colours, whoever fell keeps theirs, and the light closes round them.
+      if (this.pImg) { c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1); c.drawImage(this.pImg, -this.pImg.width / 2, 0); c.restore(); }
+      const q = Math.min(1, this.deathT / 1.15), cx = Math.round(run.px - r.ox), cy = Math.round(run.py - r.oy) - 10, R = Math.round(46 + (1 - q) ** 2 * r.w * 0.62); c.fillStyle = "#08040c";
+      for (const [more, a] of [[0, 0.45], [12, 0.5], [26, 1]]) { c.globalAlpha = a; const rr = R + more; for (let y = 0; y < r.h; y += 2) { const d = (y + 1 - cy) / 0.8, w = Math.abs(d) < rr ? Math.round(Math.sqrt(rr * rr - d * d) / 2) * 2 : 0; if (!w) c.fillRect(0, y, r.w, 2); else { if (cx - w > 0) c.fillRect(0, y, cx - w, 2); if (cx + w < r.w) c.fillRect(cx + w, y, r.w - cx - w, 2); } } }
       c.globalAlpha = 1;
     }
   }
@@ -1805,6 +1812,12 @@ export class RunView {
   // of everything, cut free of the crowd by one broad dark edge. Eased in and out so it does not flicker (22.12.). The pale
   // line it had until 26.12. made a sticker of it: no figure of a finished game wears two outlines.
   private seen = 0;
+  private glints = new Glints();
+  private pickedUp() {
+    const { run, r, glints: g } = this, c = r.ctx, img = this.pImg; if (!this.showPlayer || run.phase === "dead") return;
+    if (img && g.rim.k > 0) { c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1); c.globalAlpha = g.rim.k * 0.85; c.drawImage(edged(img, g.rim.col), -img.width / 2 - 2, -2); c.restore(); }
+    g.draw(c, Math.round(run.px - r.ox), Math.round(run.py - r.oy));
+  }
   private playerOnTop(dt: number) {
     const { run, r } = this, img = this.pImg;
     if (!img || !this.showPlayer || run.phase === "dead") { this.seen = 0; return; }

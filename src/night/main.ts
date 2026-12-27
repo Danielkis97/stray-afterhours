@@ -14,6 +14,8 @@ import { trophyPic } from "./ui/trophyart";
 import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
+import { runSlip, slipHtml, type Slip } from "./ui/tollslip";
+import { endFoe } from "./ui/endfoe";
 import { mountTitle, type Title } from "./ui/title";
 import { firstWord, wantsAWord } from "./ui/goal";
 import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
@@ -1351,7 +1353,7 @@ function renderSkills() {
   }
 }
 let lastHud = 0;
-let hudHp = 0, hudLv = 0;
+let hudHp = 0, hudLv = 0, hudXp = 0;
 let lastBeat = 0;
 /** A bar somebody stands under fades back so that they can be seen, and comes again once they are well clear of it. Figures: feet x, y, half width, height. */
 function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
@@ -1391,7 +1393,7 @@ function updateHud(now: number) {
   if (run.hp < hudHp - 0.5) { const bar = $("hp-bar"); bar.classList.remove("hit"); void bar.offsetWidth; bar.classList.add("hit"); }
   hudHp = run.hp;
   if (run.level > hudLv && hudLv > 0) { const xp = $("hud-xp"); xp.classList.remove("lvlup"); void xp.offsetWidth; xp.classList.add("lvlup"); }
-  hudLv = run.level;
+  $("hud-xp").classList.toggle("fed", run.xp > hudXp); hudXp = run.xp; hudLv = run.level;
   $("xp-lv").textContent = String(run.level);
   $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
   $("lvl").textContent = String(run.level);
@@ -1990,11 +1992,14 @@ function openEnd() {
   // The end screen sits over a mood picture: the roof at dusk when the loot got out, the morning when the city is won, and
   // where it ended when not: a wet empty alley, the room of the keeper of that part of the Depths, the room behind the clock.
   const lair = r.tower ? "winder" : r.dive ? DEPTHS_BOSSES[Math.floor(r.wave / 5) % DEPTHS_BOSSES.length] : "lose", back = secured ? "win" : lair;
+  const slip: Slip = { how: won ? "dawn" : secured ? "home" : died ? "fell" : "left", no: profile.runs, who: CLASSES[r.classId].title,
+    over: won ? `${r.dive ? "THE BOTTOM · NOTHING LIES DEEPER" : "DAWN · THE CITY IS YOURS"}${r.heat > 1 ? ` · ${r.heat}x HEAT` : ""}` : secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST",
+    title: won ? r.dive ? "All the way down." : "Good morning." : secured ? "Back with the goods." : died ? "Not your last life." : "Walked away.",
+    rows: [["SCORE", Math.round(r.score).toLocaleString("en")], ["SURVIVED", clock(r.time)], [r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE", String(r.tower ? r.tower.floor + 1 : r.wave + 1)], ["KILLS", r.kills.toLocaleString("en")], ["LEVEL", String(r.level)], ["BOSSES", String(r.bossKills)], ["CAPS", String(secured ? pay + carried : pay)], [`ITEMS ${secured ? "SECURED" : "LOST"}`, String(r.found.length)]],
+    small: `${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.` };
   $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
-  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px"><div class="eyebrow">${won ? `${r.dive ? "THE BOTTOM · NOTHING LIES DEEPER" : "DAWN · THE CITY IS YOURS"}${r.heat > 1 ? ` · ${r.heat}x HEAT` : ""}` : secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${won ? r.dive ? "All the way down." : "Good morning." : secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE"}</small><b>${r.tower ? r.tower.floor + 1 : r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
-    <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
+  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
     ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
@@ -2002,9 +2007,11 @@ function openEnd() {
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+    ${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   endAir($("overlay"), won ? r.dive ? "deep" : "dawn" : back === "win" ? "leaves" : back === "lose" ? "rain" : "dust", matchMedia("(prefers-reduced-motion: reduce)").matches);
   endFigure(r, secured ? "won" : died ? "fell" : "left");
+  if (died && r.lastHit) { const k = r.lastHit, foe = k === "rival" ? r.rivals.foe : null, calm = matchMedia("(prefers-reduced-motion: reduce)").matches; if (foe) endFoe($("overlay"), { url: rivalPicture(foe.id, "strike", foe.angry) }, 0, calm); else if (k in ENEMIES && k !== "rival") endFoe($("overlay"), { kind: k as keyof typeof ENEMIES }, 0, calm); }
+  runSlip($("overlay"), slip, homeStrokes(profile), goldStrokes(profile), matchMedia("(prefers-reduced-motion: reduce)").matches, (c) => sound.play(c));
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
