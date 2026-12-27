@@ -40,6 +40,7 @@ import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { CityDress, breath } from "../gfx/citydress";
 import { mix } from "../gfx/pixel";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
+import { abilityGround, abilityLights, abilityObjects, abilityOver, abilityPose, wings } from "../gfx/abilityart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
 import { radioSigns } from "../gfx/objart";
@@ -568,6 +569,7 @@ export class RunView {
     palGround(c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossGround(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (this.showPlayer) abilityGround(c, X, Y, run, this.t);
     eliteMarks(c, X, Y, run.street.elites, this.t, false);
     this.dress?.ground(c, X, Y, this.t, r.w, r.h);
     if (!run.tower) this.amb.world(c, r, run.map, dt, this.t, this.lowFx);
@@ -850,7 +852,7 @@ export class RunView {
       list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
     }
     this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
-    if (this.showPlayer) list.push({ y: run.py, draw: () => this.drawPlayer(dt) });
+    if (this.showPlayer) { list.push({ y: run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
@@ -862,6 +864,7 @@ export class RunView {
     r.under();
     for (const d of list) d.draw();
     if (r.full) this.standing();
+    if (this.showPlayer) abilityOver(c, X, Y, run, this.t);
     this.dress?.over(c, shine, X, Y, this.t, run.px, run.py, r.w, r.h, power);
 
     // Projectiles and orbiters above the world.
@@ -1032,7 +1035,7 @@ export class RunView {
     if (run.dive) { diveLights(lights, run.dive, run, this.t); dressLights(lights, run.map, this.t, (x, y, m) => r.onScreen(x, y, m)); }
     if (run.tower) towerLights(lights, run.tower, run, this.t);
     streetLights(lights, run.street.list, this.t);
-    palLights(lights, pals, this.t); rivalLights(lights, run.rivals);
+    palLights(lights, pals, this.t); rivalLights(lights, run.rivals); if (this.showPlayer) abilityLights(lights, run, this.t);
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossLights(lights, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1760,8 +1763,10 @@ export class RunView {
     const frames = atlas.frames[anim], k = Math.max(0, Math.floor((this.t - this.pStart) * SP_FPS[anim]));
     const ache = this.t - this.hurtAt;
     let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
+    const pose = run.phase === "play" ? abilityPose(run, this.t) : null;
+    if (pose?.anim && img !== atlas.flash) { const f = atlas.frames[pose.anim], q = Math.floor((pose.at ?? 0) * SP_FPS[pose.anim]); img = f[pose.loop ? q % f.length : Math.min(f.length - 1, q)]; if (pose.anim !== "attack") this.pAnim = "idle"; }
     // On the run the legs keep their stride while arms and weapon play the attack.
-    if (anim === "run" && swinging && img !== atlas.flash) img = atlas.runAttack(k, Math.floor((this.t - this.atkStart) * SP_FPS.attack));
+    else if (anim === "run" && swinging && img !== atlas.flash) img = atlas.runAttack(k, Math.floor((this.t - this.atkStart) * SP_FPS.attack));
     const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
@@ -1796,10 +1801,12 @@ export class RunView {
     const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     if (dir < 0) { c.scale(-1, 1); }
     if (run.dashT > 0) c.globalAlpha = 0.75;
+    if (pose?.wings) { c.restore(); wings(c, x, y, dir < 0 ? -1 : 1, this.t, run.ability); c.save(); c.translate(x, y - SP_FOOT); if (dir < 0) c.scale(-1, 1); }
+    if (pose?.alpha) { c.globalAlpha = pose.alpha; c.drawImage(tinted(img, pose.tint ?? "#ffffff"), -img.width / 2, 0); }
     c.drawImage(img, -img.width / 2, 0); // the death frames are wider than the rest
     c.restore();
     c.globalAlpha = 1;
-    this.pImg = img; this.pX = x; this.pY = y - SP_FOOT; this.pDir = dir < 0 ? -1 : 1;
+    this.pImg = pose?.alpha ? null : img; this.pX = x; this.pY = y - SP_FOOT; this.pDir = dir < 0 ? -1 : 1;
   }
   // The own Stray is never lost: with enemies in front of it, or in the middle of blasts, it is drawn once more on top
   // of everything, cut free of the crowd by one broad dark edge. Eased in and out so it does not flicker (22.12.). The pale
@@ -2054,8 +2061,8 @@ export class RunView {
     if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }
     const s = foeSprite(e.kind, e.elite, e.boss?.phase ?? 0);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
-    const lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0);
-    if (e.spawn > 0) {
+    const up = Math.round(this.run.ability.high(e)), lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0) + up; // up: in somebody's hands, or thrown (game/abilities)
+    if (e.spawn > 0 && !up) {
       c.globalAlpha = 0.6;
       c.fillStyle = "#16121f";
       ellipse(c, x, y, e.r * (1 - e.spawn / 0.35) + 2, (e.r * (1 - e.spawn / 0.35) + 2) * 0.5);

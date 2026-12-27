@@ -1,6 +1,7 @@
 import { discoBall, scooter, pigeon, glitterBomb, slipper, hotSauce, pizzaSlice, flipflop, iceCube, fridge, peasBag, laserPen, hairball, tableJunk, salmon, honeyPot, carrot, bathtub, contract, hairspray, fly, clownCar, pin, daisy, cow, hydrant, rubberChicken, mic, bananaPeel, cardboardBox, goldCoin, dragonEgg, babyDragon, coffinCrew, zombieArm, zombieHead, china, cape, proteinShake } from "./fun";
 import { duck } from "./vfx";
 import { STRAY_ICONS } from "../strays";
+import { ABILITY_ICONS } from "./abilityart";
 import { Pix } from "./pixel";
 import type { Element, Slot } from "../data/content";
 
@@ -122,7 +123,7 @@ function polish(src: HTMLCanvasElement): HTMLCanvasElement {
   return res;
 }
 function rawIcon(index: number): HTMLCanvasElement {
-  const fun = FUN_ICONS[index] ?? STRAY_ICONS[index];
+  const fun = FUN_ICONS[index] ?? STRAY_ICONS[index] ?? ABILITY_ICONS[index];
   if (fun) {
     const [img, x, y] = fun(), cv = document.createElement("canvas");
     cv.width = cv.height = 24;
