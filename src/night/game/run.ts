@@ -30,6 +30,7 @@ import { BOSS_INTRO_SECONDS } from "./bosses";
 import { KETTLE_SECONDS, kettleShut, lateKit } from "./late";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
+import type { Deeds } from "./deeds";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
 import { Law } from "./law";
@@ -195,6 +196,7 @@ export class Run {
   rings: Ring[] = [];
   timers: { t: number; fn: () => void; src: string }[] = [];
   objectives: Objective[] = [];
+  deeds: Deeds | null = null; // the night's work and its boons (rules 4)
   breakables: Prop[] = [];
   // The city doing things on its own: supply drops, sparks, bursts, food trucks (game/street).
   street!: StreetLife;
@@ -1322,7 +1324,7 @@ export class Run {
           this.col.stamp(b, 0);
           this.burst(b.x, b.y - 6, b.kind === "barrel" ? "#c8603a" : "#a07a58", 10, 80, "shard");
           this.sound?.play("hit");
-          this.score += 15;
+          this.score += 15; this.deeds?.broke(this, b.x, b.y);
           const roll = this.rng.next();
           if (roll < 0.08 + this.stats.luck * 0.02) this.drop("heal", b.x, b.y, 30);
           else if (roll < 0.3) this.drop("caps", b.x, b.y, this.rng.between(1, 4));
@@ -1520,7 +1522,7 @@ export class Run {
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
       this.src = "";
     }
-    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1);
+    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1) * (this.deeds?.pace ?? 1);
     let vx = mx * speed, vy = my * speed;
     if (this.dashT > 0) {
       this.dashT -= dt;
