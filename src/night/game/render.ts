@@ -1066,10 +1066,11 @@ export class RunView {
     if (run.exfil && run.phase !== "extracted") lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    const dim = this.veil.now * this.veil.now; // dozens of own blasts at once would light the street up to white
     // A big flash lights the ground, but never so much that whoever stands in it is burnt away to white.
-    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) { const big = p.kind === "flash" && p.size > 64; lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * (big ? 2 : 2.5)), color: p.color, a: (p.life / p.max) * (big ? 0.45 : 1) }); }
-    for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
-    for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
+    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) { const big = p.kind === "flash" && p.size > 64; lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * (big ? 2 : 2.5)), color: p.color, a: dim * (p.life / p.max) * (big ? 0.45 : 1) }); }
+    for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) * (g.hostile ? 1 : dim) });
+    for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: (p.life / p.max) * dim });
     for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
     // The breath lights up the street around it.
     for (let i = 0; i < this.flames.length; i += 24) { const f = this.flames[i]; lights.push({ x: f.x, y: f.y, r: 40 + f.R * 0.3, color: f.pal[2], a: 0.7 }); }

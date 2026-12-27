@@ -10,8 +10,8 @@ export const TILES: Record<Tile, number> = { codex: 1, journal: 1, trophies: 1, 
 /** Nights until nothing is shut any more. */
 export const ALL_OPEN = 2;
 const nights = (p: Profile) => (p.first?.steps ? p.runs : ALL_OPEN);
-/** What the sign on a shut door says, or undefined when the door is open. */
-export const shutSign = (p: Profile, id: string): string | undefined => { const n = SHOPS[id as Shop]; return n === undefined || nights(p) >= n ? undefined : n === 1 ? "Opens after your first night up top." : "Opens after your second night up top."; };
+/** What the sign on a shut door says, or undefined when the door is open. Whoever has freed somebody already may visit them. */
+export const shutSign = (p: Profile, id: string): string | undefined => { const n = SHOPS[id as Shop]; return n === undefined || nights(p) >= n || (id === "shelter" && Object.keys(p.pals?.bond ?? {}).length > 0) ? undefined : n === 1 ? "Opens after your first night up top." : "Opens after your second night up top."; };
 /** Is this button on the bar yet? A book somebody already has something in is never hidden. */
 export const tileOpen = (p: Profile, id: string): boolean => {
   const n = TILES[id as Tile]; if (n === undefined || nights(p) >= n) return true;

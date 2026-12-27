@@ -1905,6 +1905,7 @@ function hubPrompt(now: number) {
   let what = "", id = "", hint = "";
   if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" && u.id !== "rod" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
   else if (s?.id === "statue") { id = "statue"; hint = "Twelve Wakers, twelve ways to fight. Pick yours here."; what = isUnlocked(profile, sp) ? `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Not awake yet")}`; }
+  else if (s?.shut) { id = `shut:${s.id}`; hint = ""; what = `<b>Closed.</b> ${s.shut}`; } // without a hint: what the shop is for is told when it opens
   else if (s) { id = s.id; hint = s.hint ?? ""; what = `${key} ${s.prompt}`; }
   else if (h.nearNpc) { id = "folk"; hint = "Everybody out here has something to say, and not the same thing twice."; what = `${key} Talk to <b>${esc(h.nearNpc.name)}</b> · ${esc(h.nearNpc.role.role)}`; }
   pr.classList.toggle("hidden", !what || scene !== "hub");
