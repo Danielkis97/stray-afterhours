@@ -78,6 +78,12 @@ import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, recallSettings, applyUi, uiNow, easeLight, pickLight } from "./core/settings";
 import { kept } from "./core/store";
+import { ahead as keeperAhead, entranceLine, pairBar, ringTips, ringWords, soon, twoOnStage } from "./ui/keepercard";
+import { airColor } from "./gfx/airart";
+import { GAGS } from "./gfx/gags";
+import { nextTurn } from "./game/keeperfight";
+import { comesText } from "./data/entrances";
+import { AIR_TALE } from "./data/tales";
 import { faultLines, safely } from "./core/faults";
 import { KEY_ACTIONS, bindKey, keyFor, keyLabel, recallKeys, resetKeys } from "./core/keys";
 import { packSave, playClock, unpackSave } from "./game/saves";
@@ -159,7 +165,7 @@ document.getElementById("app")!.innerHTML = `
     <section class="hero">
       <span class="eyebrow" id="prep-tag">GETTING READY · THE CITY ABOVE</span>
       <h1 id="prep-title">UP <br><em>TOP</em></h1>
-      <p id="prep-text">The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.</p>
+      <p id="prep-text">The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, every five waves or so a Tollkeeper comes, nobody knows which one, and the Golden Rat is out there somewhere.</p>
       <div id="heat-rules" class="hidden"></div>
       <div class="start-row"><button id="start" class="btn primary" disabled>Loading…</button></div>
       <button id="start-m" class="btn primary start-m" disabled>Start</button>
@@ -183,7 +189,7 @@ document.getElementById("app")!.innerHTML = `
     <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>${sign("key")} <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="hp-wrap"><span class="heart" id="hp-heart">♥</span><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i></div></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
   </div>
-  <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div><div class="law hidden" id="law"></div></div>
+  <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div><div class="law hidden" id="law"></div><div class="ahead hidden" id="ahead"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
   <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
   <div class="hud-job hidden" id="job"></div>
@@ -194,7 +200,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
   <div class="place" id="place" aria-hidden="true"><small></small><b></b><i></i><em></em></div>
-  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em><p id="boss-cut-new"></p></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
+  <div class="bcut hidden" id="boss-cut"><i class="bc-scene"></i><i class="bc-shade"></i><i class="bc-slash two"></i><i class="bc-slash"></i><div class="bc-fig"><i></i><canvas id="boss-art" width="1" height="1"></canvas></div><div class="bc-txt"><small id="boss-cut-wave"></small><b id="boss-cut-name"></b><u></u><em id="boss-cut-title"></em><q id="boss-cut-line"></q><p id="boss-cut-new"></p></div><i class="bc-flash"></i><i class="bc-bar top"></i><i class="bc-bar bot"></i></div>
   <div class="ult-cut hidden" id="ult-cut"><i class="bar top"></i><i class="bar bot"></i><i class="flash"></i><canvas id="ult-band" width="1" height="1"></canvas><img id="ult-art" alt=""/><div class="txt"><small id="ult-who"></small><b id="ult-name"></b></div></div>
   <div class="boss-card hidden" id="boss-card"><small id="boss-card-wave">BOSS</small><b id="boss-card-name"></b><em id="boss-card-title"></em><span id="boss-card-blurb"></span></div>
   <div class="hud-xp frame" id="hud-xp"><i class="fill" id="xp"></i><b class="lv-badge" id="xp-lv">1</b><span id="xp-text">LVL 1 · EXP 0 / 10</span></div>
@@ -389,7 +395,7 @@ function renderPlace() {
   $("prep-text").textContent = down
     ? `Room by room, floor by floor. Clear a room, take what its door promised, pick the next one. A boss guards every way down, and only the lift behind it brings your loot home.${best ? ` Deepest so far: room ${best}.` : ""}`
     : up ? `Every room lasts one stroke: thirteen seconds. Then time runs back, and whoever you just were fights beside you. Hold, wind, ring and strike together with yourself, floor by floor, up to the keeper nobody talks about.${top ? ` Highest so far: floor ${top}.` : ""}`
-    : "The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, a Tollkeeper comes every fifth wave, and the Golden Rat is out there somewhere.";
+    : "The clock strikes thirteen, the people sleep, and for one long hour the city belongs to whoever is awake. Waves never stop, every five waves or so a Tollkeeper comes, nobody knows which one, and the Golden Rat is out there somewhere.";
   $("lobby").classList.toggle("deep", down); $("lobby").classList.toggle("tower", up); prepBell(host, place);
 }
 
@@ -1042,11 +1048,11 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
 }
 function bossCard(name: string) {
   const el = $("boss-card");
-  const def = Object.values(ENEMIES).find((d) => name.startsWith(d.name));
+  const two = run?.duo?.pair, def = two ? ENEMIES[two.who[0]] : Object.values(ENEMIES).find((d) => name.startsWith(d.name)), ring = ringWords(run);
   $("boss-card-wave").textContent = run ? (run.tower ? `TOLLKEEPER · FLOOR ${run.tower.floor + 1}` : run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
   $("boss-card-name").textContent = "NO WAY OUT";
-  $("boss-card-title").textContent = "THE FIRE CLOSES IN";
-  $("boss-card-blurb").textContent = "";
+  $("boss-card-title").textContent = ring.card;
+  $("boss-card-blurb").textContent = ring.read;
   bossBannerStartsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS;
   bossBannerEndsAt = bossBannerStartsAt + BOSS_BANNER_SECONDS;
   bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
@@ -1057,10 +1063,11 @@ function bossCard(name: string) {
   const cut = $("boss-cut");
   $("boss-cut-wave").textContent = $("boss-card-wave").textContent;
   bossName(name, def?.kind);
-  $("boss-cut-title").textContent = def?.kind === "winder" ? `${def.title}. "You are late. You always are."` : def?.title ?? "";
+  $("boss-cut-title").textContent = two ? "Two at once" : def?.title ?? "";
+  $("boss-cut-line").textContent = two ? two.line : entranceLine(def?.kind);
   // From wave 20 on it says what is new and how to get out of it (game/late).
   const late = run?.boss?.boss?.late; $("boss-cut").classList.toggle("two", (late?.tricks.length ?? 0) > 1); $("boss-cut-new").innerHTML = (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
-  cut.classList.remove("p2"); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000);
+  cut.classList.remove("p2"); cut.classList.toggle("pair", !!two); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000, two ? undefined : GAGS[def.kind], two?.who);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
@@ -1073,10 +1080,10 @@ function bossCard(name: string) {
 let artRaf = 0;
 /** The boss at whole pixels, as large as its half of the screen takes, measured by how it stands. Swings reach out past
  *  that; the box is even around the standing figure and its feet, so it does not jump between poses. */
-function fitArt(stand: Box, reach: Box): Box {
+function fitArt(stand: Box, reach: Box, side = 0): Box {
   const img = $("boss-art"), p2 = $("boss-cut").classList.contains("p2"), tall = innerHeight > innerWidth;
   const k = Math.max(1, Math.min(Math.floor((innerHeight * (tall ? (p2 ? 0.2 : 0.4) : p2 ? 0.42 : 0.66)) / stand.h), Math.floor((innerWidth * (tall ? 0.86 : p2 ? 0.34 : 0.56)) / stand.w)));
-  const cx = stand.x + stand.w / 2, hw = Math.ceil(Math.max(cx - reach.x, reach.x + reach.w - cx)), feet = stand.y + stand.h, low = Math.max(0, reach.y + reach.h - feet);
+  const cx = stand.x + stand.w / 2, hw = Math.ceil(Math.max(cx - reach.x, reach.x + reach.w - cx, side)), feet = stand.y + stand.h, low = Math.max(0, reach.y + reach.h - feet, side ? 6 : 0);
   img.style.width = `${hw * 2 * k}px`; img.style.height = `${(feet - reach.y + low) * k}px`; img.style.margin = `0 ${Math.round((stand.w / 2 - hw) * k)}px ${-low * k}px`;
   return { x: Math.round(cx - hw), y: reach.y, w: hw * 2, h: feet - reach.y + low };
 }
@@ -1085,19 +1092,20 @@ function bossName(name: string, kind?: string) {
   $("boss-cut-name").innerHTML = name.toUpperCase().split(" ").map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" ");
   $("boss-cut").style.setProperty("--ult", (kind && BOSSES[kind as keyof typeof BOSSES]?.color) || "#ffd25c");
 }
-function playArt(kind: string, v: number, anims: string[], ms: number) {
+function playArt(kind: string, v: number, anims: string[], ms: number, gag?: (c: CanvasRenderingContext2D, t: number, x: number, y: number) => void, two?: [EnemyKind, EnemyKind]) {
   const rig = bossRig(kind, v), cv = $<HTMLCanvasElement>("boss-art");
-  cancelAnimationFrame(artRaf);
+  cancelAnimationFrame(artRaf); const pair = two && twoOnStage(cv, two, anims, ms);
+  if (pair) { const t0 = performance.now(), step = () => { const t = performance.now() - t0; if (t > ms) return; pair(t); artRaf = requestAnimationFrame(step); }; step(); return; }
   const list = rig ? anims.filter((a) => rig.has(a)) : [], reach = list.length ? rig!.reach(list, ms) : null, stand = rig?.reach(["idle"], 0) ?? reach;
   if (!rig || !reach || !stand) { cv.width = cv.height = 1; return; }
   // Every pose is cut to the same box, so the boss sits in the middle of its half and does not jump between them.
-  const box = fitArt(stand, reach), per = ms / list.length, t0 = performance.now(), c = cv.getContext("2d")!; let shown = "";
+  const box = fitArt(stand, reach, gag ? 96 : 0), per = ms / list.length, t0 = performance.now(), c = cv.getContext("2d")!; let shown = "";
   cv.width = box.w; cv.height = box.h;
   const step = () => {
     const t = performance.now() - t0;
     if (t > ms) return;
     const i = Math.min(list.length - 1, Math.floor(t / per)), a = list[i], { k } = rig.at(a, (t - i * per) / 1000);
-    if (shown !== `${a}:${k}`) { shown = `${a}:${k}`; c.clearRect(0, 0, box.w, box.h); c.drawImage(rig.frame(a, k), -box.x, -box.y); }
+    const beat = gag ? Math.floor(t / 40) : 0; if (shown !== `${a}:${k}:${beat}`) { shown = `${a}:${k}:${beat}`; c.clearRect(0, 0, box.w, box.h); c.drawImage(rig.frame(a, k), -box.x, -box.y); gag?.(c, t / 1000, box.w >> 1, stand.y + stand.h - box.y); }
     artRaf = requestAnimationFrame(step);
   };
   step();
@@ -1106,10 +1114,10 @@ function playArt(kind: string, v: number, anims: string[], ms: number) {
 // few milliseconds per frame, both phases (gfx/warm). Looks only, the run does not notice.
 let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadKind: EnemyKind | undefined;
 function bossAhead(r: Run, ms: number) {
-  const i = r.wave + 5 - ((r.wave + 1) % 5);
-  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? towerKeeper(r.tower.climb, r.tower.quarter) : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : waveDef(i, r.stage).boss); }
+  const soonest = r.boss ? null : nextTurn(r), i = soonest?.wave ?? r.wave + 5 - ((r.wave + 1) % 5), mate = r.second?.kind ?? soonest?.pair?.who[1];
+  if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? towerKeeper(r.tower.climb, r.tower.quarter) : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : soonest?.kind ?? waveDef(i, r.stage).boss); }
   if (!aheadKind) return;
-  if (ahead?.kind !== aheadKind) { const lair = new Image(); if (SCENES.has(aheadKind)) lair.src = asset(`brand/scene/${aheadKind}.webp`); ahead = { kind: aheadKind, it: bossSlices(aheadKind), lair }; }
+  if (ahead?.kind !== aheadKind) { const lair = new Image(); if (SCENES.has(aheadKind)) lair.src = asset(`brand/scene/${aheadKind}.webp`); ahead = { kind: aheadKind, it: mate ? (function* (a: EnemyKind, b: EnemyKind) { yield* bossSlices(a, b); yield* bossSlices(b, a); })(aheadKind, mate) : bossSlices(aheadKind), lair }; }
   for (const t0 = performance.now(); ahead.it && performance.now() - t0 < ms;) if (ahead.it.next().done) ahead.it = null;
 }
 // Phase two gets its own cut-in: the screen shakes, the band comes in black and burning in the boss's colour, and the
@@ -1119,7 +1127,7 @@ function phaseCut(line: string, kind: string) {
   bossCutEndsAt = (run?.time ?? 0) + BOSS_PHASE_CUT_SECONDS; bossCutHushed = true;
   $("boss-card").classList.add("hidden"); $("boss-card").classList.remove("play", "paused");
   const def = ENEMIES[kind as keyof typeof ENEMIES], cut = $("boss-cut");
-  $("boss-cut-wave").textContent = "PHASE 2"; $("boss-cut-new").textContent = "";
+  $("boss-cut-wave").textContent = run?.duo?.fell ? "ONE LEFT · PHASE 2" : "PHASE 2"; $("boss-cut-new").textContent = $("boss-cut-line").textContent = ""; cut.classList.remove("pair");
   bossName(def?.name ?? "", kind);
   $("boss-cut-title").textContent = line;
   cut.classList.remove("hidden", "play"); cut.classList.add("p2");
@@ -1190,6 +1198,7 @@ function coachStep(r: Run, dt: number) {
   if (!r.indoors) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
   if (r.rivals.foe) tip("rival", "A <b>rival</b> wants a duel. Red lines and circles show the next attack. Win, and you choose how it ends.");
   if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back angrier.");
+  ringTips(r, tip);
   if (bossSeen === 2) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("ult", "Y", "ULT")} unleashes it.`);
@@ -1397,9 +1406,10 @@ function updateHud(now: number) {
   $("lvl").textContent = String(run.level);
   $("wave").textContent = `WAVE ${run.wave + 1}`;
   $("time").textContent = clock(run.time);
-  $("wave-left").textContent = run.exfil ? `VAN LEAVES IN ${Math.max(0, Math.ceil(run.exfil.left))}s` : (run.wave + 2) % 5 === 0 ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
+  $("wave-left").textContent = run.exfil ? `VAN LEAVES IN ${Math.max(0, Math.ceil(run.exfil.left))}s` : soon(run) ? `boss in ${Math.max(0, Math.ceil(60 - run.waveT))}s` : `next in ${Math.max(0, Math.ceil(60 - run.waveT))}s`;
   const L = run.law, odd = L ? LAWS[L.main] : null; $("law").classList.toggle("hidden", !odd); // the house rule and its goal
   if (L && odd) { $("law").style.setProperty("--c", odd.color); $("law").classList.toggle("ok", L.met); $("law").textContent = `${odd.name.toUpperCase()} · ${ordersRun?.odd ? (L.met ? "DONE" : `${Math.min(L.n, L.of)} / ${L.of}`) : "TONIGHT"}`; if (L.holds() && run.waveT >= 60) $("wave-left").textContent = "beat the keeper"; else if (L.has("staff") && !run.exfil) $("wave-left").textContent = `next keeper in ${Math.max(0, Math.ceil(60 - run.waveT))}s`; }
+  keeperAhead(run, { met: (k) => profile.bosses.includes(k) || run!.bossKinds.has(k), say: (text, life, make) => say("intel", text, life, make, true), cue: () => sound.play("c:air:radio") });
   if (run.dive) {
     const d = run.dive;
     $("wave").textContent = `FLOOR ${d.floor + 1}`;
@@ -1470,7 +1480,7 @@ function drawMinimap() {
   const t = performance.now() / 1000;
   const dot = (x: number, y: number, color: string, r = 2.5) => { const X = mx(x), Y = my(y); if (X < -4 || Y < -4 || X > 164 || Y > 164) return; c.fillStyle = "#000"; c.beginPath(); c.arc(X, Y, r + 1, 0, Math.PI * 2); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill(); };
   const pulse = (x: number, y: number, color: string) => { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.arc(mx(x), my(y), 3 + k * 10, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; };
-  if (run.arena) { c.strokeStyle = "#ff7a1a"; c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  if (run.arena) { c.strokeStyle = airColor(run); c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   for (const q of missionTargets(run.missions)) { if (q.big) pulse(q.x, q.y, q.color); dot(q.x, q.y, q.color, q.big ? 3 : 2.5); } // somebody by the road
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;
@@ -2002,7 +2012,7 @@ function openEnd() {
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every fifth wave."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every Tollkeeper."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   endAir($("overlay"), won ? r.dive ? "deep" : "dawn" : back === "win" ? "leaves" : back === "lose" ? "rain" : "dust", matchMedia("(prefers-reduced-motion: reduce)").matches);
   endFigure(r, secured ? "won" : died ? "fell" : "left");
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
@@ -2010,7 +2020,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", fog: "The fog", cable: "The live cable", water: "The undertow", cordon: "The cordon", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -2020,7 +2030,7 @@ function caughtBy(r: Run) {
   const name = def ? def.name : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
   const late = def?.boss && r.wave >= LATE_WAVE && r.stage === "city" && r.rules >= 2 ? LATE_TRICKS[def.kind] : undefined; // it had something new tonight
-  const trick = late ? `${late.name}: ${late.read}` : def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k];
+  const trick = late ? `${late.name}: ${late.read}` : def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k] ?? AIR_TALE[k];
   return `<div class="caught${trick ? " wise" : ""}">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b>${def?.boss && def.title ? `<em>${esc(def.title)}</em>` : ""}${trick ? `<p>${esc(trick)}</p>` : ""}</div></div>`;
 }
 // Pause: the build so far, one card per skill (level pips, element, evolution state, its share of the damage) and
@@ -2187,11 +2197,11 @@ function openBestiary() {
   const met = all.filter((e) => (kills[e.kind] ?? 0) > 0 || (e.boss && profile.bosses.includes(e.kind))).length;
   const card = (e: (typeof all)[number]) => {
     const n = kills[e.kind] ?? 0, seen = n > 0 || (e.boss && profile.bosses.includes(e.kind));
-    const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.kind === "winder" ? "Waits on the twelfth floor of The Tower" : TOWER_ONLY.includes(e.kind) ? "Lives in The Tower" : e.boss ? `Wave ${(BOSS_CYCLE.indexOf(e.kind) + 1) * 5}` : DWELLERS.includes(e.kind) ? `Lives in ${NOTE_PLACES[DWELLERS.indexOf(e.kind)]}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
+    const when = e.boss && DEPTHS_ONLY.includes(e.kind) ? "Waits in The Depths" : e.kind === "winder" ? "Waits on the twelfth floor of The Tower" : TOWER_ONLY.includes(e.kind) ? "Lives in The Tower" : e.boss ? comesText(e.kind) : DWELLERS.includes(e.kind) ? `Lives in ${NOTE_PLACES[DWELLERS.indexOf(e.kind)]}` : e.kind === "goldrat" ? "A rare visitor. Catch it." : e.from ? `From wave ${e.from + 1}` : "From the first night";
     const img = foeImg(e.kind);
     return `<div class="foe${seen ? "" : " unmet"}${e.boss ? " boss" : e.structure || e.kind === "regulator" ? " big" : ""}" data-pad tabindex="0"><div class="foe-pic"><img src="${seen ? img.lit : img.dark}" alt=""/></div>
       <b>${seen ? esc(e.name) : "???"}</b>${e.boss && seen && e.title ? `<small class="foe-title">${esc(e.title)}</small>` : ""}
-      <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}${seen && LATE_TRICKS[e.kind] ? `<p class="foe-trick late"><b>From wave ${Math.max(20, (BOSS_CYCLE.indexOf(e.kind) + 1) * 5 + (BOSS_CYCLE.indexOf(e.kind) < 3 ? 50 : 0))}: ${esc(LATE_TRICKS[e.kind]!.name)}.</b> ${esc(LATE_TRICKS[e.kind]!.read)}</p>` : ""}</div>`;
+      <small>${!seen ? when : e.boss ? (n > 1 ? `Defeated ${n} times` : "Defeated") : `${n.toLocaleString("en")} taken down`}</small>${seen && e.blurb ? `<p>${esc(e.blurb)}</p>` : ""}${seen && TALES[e.kind] ? `<p>${esc(TALES[e.kind]!.tale)}</p>${tollOf(e.kind) ? `<p>Keeps the ${strokeName(tollOf(e.kind)!.n)}. ${esc(tollOf(e.kind)!.took)}</p>` : ""}<p class="foe-trick">${esc(TALES[e.kind]!.trick)}</p>` : ""}${seen && LATE_TRICKS[e.kind] ? `<p class="foe-trick late"><b>From the fourth keeper of a night on: ${esc(LATE_TRICKS[e.kind]!.name)}.</b> ${esc(LATE_TRICKS[e.kind]!.read)}</p>` : ""}</div>`;
   };
   overlay(`<div class="bestiary" style="max-width:900px"><div class="eyebrow">BESTIARY · ${met} / ${all.length} MET</div><h2>Know the night.</h2>
     ${groups.map(([g, list]) => `<h3>${g}</h3><div class="foe-grid${g === "Tollkeepers" ? " bosses" : g === "Clockwork" ? " works" : ""}">${list.map(card).join("")}</div>`).join("")}
@@ -2314,8 +2324,8 @@ function openHelp() {
       ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
       ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
       ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. A pirate radio makes every enemy tougher until you smash its mast: follow the pink arrow.")}
-      ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every fifth wave, ten of them up to wave 50. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
-      ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every fifth wave a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
+      ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every five waves or so, ten of them up to wave 50, in another order every night. The Landlord is always the last. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
+      ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every Tollkeeper a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
       ${row("#ffc83a", "Golden Rat", foe("goldrat"), "Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.")}
       ${row("#8af4ff", "The Depths", sign("swirl"), "The left gate, open once you lasted to wave 10 up top. Room by room, floor by floor. What lies in the side rooms changes the whole dive.")}
       ${row("#ffcf6a", "The Tower", sign("gong"), "The right gate, open once a Tollkeeper has fallen. Every room lasts thirteen seconds. Then time runs back, and who you just were fights beside you.")}

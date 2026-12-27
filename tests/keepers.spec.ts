@@ -110,3 +110,18 @@ test("a night of rules 3 replays exactly, with its keepers, its ring of fire and
   const out = await page.evaluate(() => { const K = (globalThis as any).K; return [[3, 4], [3, 29], [1, 9], [4, 29]].map(([rules, w]) => { const o = { seed: 60 + w, rules }, r = K.make(o); r.phase = "play"; r.devSkipWave(w); const kind = r.boss.kind, air = r.arena.air?.kind; K.go(r, 70, { mortal: true }); return { rules, w, kind, air: air ?? "", same: K.key(r) === K.again(r, o), kills: r.kills, row: K.BOSS_CYCLE[(w + 1) / 5 - 1] }; }); });
   for (const o of out) { expect(o.same, JSON.stringify(o)).toBe(true); if (o.rules < 4) { expect(o.kind).toBe(o.row); expect(o.air).toBe(""); } else expect(o.air).not.toBe(""); }
 });
+
+test("every keeper has three lines, a gag, a trace and a word on the radio, and every text about the order is true", async () => {
+  await room(SETUP);
+  const out = await (0, eval)(`(async () => {
+    const { BOSS_CYCLE, ENEMIES, make } = K, [E, G, C, B, L, F, A, T, bosses] = await Promise.all(["data/entrances", "gfx/gags", "core/aircues", "data/bell", "game/loot", "game/keeperfight", "game/airs", "data/tales", "game/bossdefs"].map((p) => load(p))), bad = [], all = [...BOSS_CYCLE, "broodmother", "winder"];
+    for (const k of all) { const e = E.ENTRANCES[k]; if (!e || e.say.length < 3 || new Set(e.say).size !== e.say.length) bad.push(k + " lines"); if (e.say.some((s) => s.length > 72)) bad.push(k + " too long"); if (!G.GAGS[k]) bad.push(k + " gag"); if (BOSS_CYCLE.includes(k) && (!G.OMENS[k] || e.radio.length < 2)) bad.push(k + " on the way"); }
+    for (const a of A.AIRS) { const q = A.AIR_TEXT[a]; if (!C.AIR_CUES[a] || !q.card || !q.hint || !q.read) bad.push(a); if (a !== "fire" && !T.AIR_TALE[q.src]) bad.push(a + " tale"); }
+    // Whoever is announced for the next wave is the one who comes, all night long.
+    let told = 0; for (let seed = 1; seed <= 12; seed++) { const r = make({ seed }); for (let i = 0; i < 52; i++) { const n = F.nextTurn(r), t = n && n.wave === i + 1 ? n : null, now = r.plan.at(i + 1); if ((t?.kind ?? "") !== (now?.kind ?? "")) bad.push(seed + ":" + i); if (t) told++; r.wave = i + 1; } }
+    // What opens a new Waker does not hang on who happens to come first tonight.
+    const p = L.emptyProfile(), done = () => ["frog", "bull", "zombie", "dragon"].map((s) => L.UNLOCKS[s].done(p)); const no = done(); L.recordRun(p, "bear", 6, 0, ["mothmother"]); L.recordRun(p, "frog", 12, 0, ["silverback", "scrapjaw"]); L.recordRun(p, "robot", 12, 0, ["silverback", "scrapjaw"]); const some = done(); const old = L.emptyProfile(); old.perClass = { robot: { bestWave: 16, best: 0, bosses: ["fatcat"] } };
+    return { bad, told, no, some, old: L.UNLOCKS.zombie.done(old), where: [1, 11].map((n) => B.whereOf(n)[0].text), goals: Object.values(L.UNLOCKS).map((u) => u.goal).filter((g) => /\\(wave/.test(g)) };
+  })()`) as any;
+  expect(out.bad).toEqual([]); expect(out.told).toBeGreaterThanOrEqual(110); expect(out.no).toEqual([false, false, false, false]); expect(out.some).toEqual([true, true, false, false]); expect(out.old).toBe(true); expect(out.where).toEqual(["up top, sooner or later", "up top, wave 50"]); expect(out.goals).toEqual([]);
+});

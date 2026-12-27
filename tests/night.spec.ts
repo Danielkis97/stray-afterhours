@@ -574,7 +574,7 @@ for (const [wave, kind] of [[9, "dogcatcher"], [14, "fatcat"], [19, "gatorking"]
   test(`boss of wave ${wave + 1} (${kind}) fights both phases and replays exactly`, async ({ page }) => {
     const errors = await startRun(page, "bull");
     await drive(page, 2);
-    const spawned = await page.evaluate((w) => { const r = window.__night.run as unknown as { phase: string; devSkipWave: (i: number) => void; boss: { kind: string } | null }; r.phase = "play"; r.devSkipWave(w); return r.boss?.kind; }, wave);
+    const spawned = await page.evaluate(([w, kind]) => { const r = window.__night.run as unknown as { phase: string; devTurn: (n: number, t: { kind: string }) => void; devSkipWave: (i: number) => void; boss: { kind: string } | null }; r.phase = "play"; r.devTurn((w + 1) / 5 - 1, { kind }); r.devSkipWave(w); return r.boss?.kind; }, [wave, kind] as const); // the row is another one every night (rules 4): this one is told who comes
     expect(spawned).toBe(kind);
     await drive(page, 6);
     await page.evaluate(() => { const r = window.__night.run as unknown as { phase: string; devBossPhase: () => void }; if (r.phase !== "play") r.phase = "play"; r.devBossPhase(); });

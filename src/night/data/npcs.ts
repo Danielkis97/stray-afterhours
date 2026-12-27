@@ -70,7 +70,7 @@ export const TOWN_ROLES: TownRole[] = [
     "Gnasher dives under the street. Watch for the bubbles.",
   ] },
   { role: "Veteran", lines: [
-    "The van comes after every fifth wave. Miss it and you keep fighting.",
+    "The van comes after every keeper. Miss it and you keep fighting.",
     "Shields only break fast to their own element. Check the colour.",
     "Elites drop wire, bosses drop cores. Kiln pays off both.",
     "An Arcana card always has a price. Read it before you pick.",

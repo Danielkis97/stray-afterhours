@@ -22,7 +22,7 @@ function standing(p: Profile, c: Job): [number, number, string] {
   if (c.done) return [c.n, c.n, "Job done"];
   if (c.kind === "kills") { const n = Math.min(c.n, most(today.map((h) => h.kills))); return [n, c.n, n ? `Best today: ${n} of ${c.n}` : "Not started today"]; }
   if (c.kind === "wave" || c.kind === "species") { const n = Math.min(c.n, most(up.filter((h) => c.kind === "wave" || h.cls === c.sp).map((h) => h.wave))); return [n, c.n, n ? `Best today: wave ${n} of ${c.n}` : "Not started today"]; }
-  return [0, 1, c.kind === "extract" ? "Every fifth wave the van comes" : "They come on every fifth wave"];
+  return [0, 1, c.kind === "extract" ? "The van comes after every keeper" : "One comes every five waves or so"];
 }
 
 // A snapshot of the job, painted on the paper.

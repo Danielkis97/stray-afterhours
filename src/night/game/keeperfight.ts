@@ -18,6 +18,13 @@ export function dueTurn(run: Run, i: number): Turn | null {
   return run.boss ? null : run.owed.shift() ?? null;
 }
 
+/** Who comes next, for whoever wants to warn somebody: the wave panel, the radio, the traces in the street, the music. */
+export function nextTurn(run: Run): Turn | null {
+  if (run.rules < 4 || run.stage !== "city") return null;
+  if (run.owed.length) return { ...run.owed[0], wave: run.wave + 1 };
+  return run.law?.has("staff") ? { ...run.plan.turn(run.wave), wave: run.wave + 1, pair: undefined } : run.plan.next(run.wave + 1);
+}
+
 /** The ring of tonight's fight: found, cleared, and the player set down in it. */
 export function openRing(run: Run) {
   const s = ringSpot(run.col, run.px, run.py); run.arena = { x: s.x, y: s.y, r: s.r, t: 0 }; run.px = s.px; run.py = s.py;

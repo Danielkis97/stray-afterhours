@@ -66,7 +66,7 @@ export function whereOf(n: number): { stage: StageId; text: string }[] {
   if (n === 12) return [{ stage: "tower", text: "the Tower, floor 12" }];
   if (n === 13) return [{ stage: "tower", text: "the Tower, floor 13" }];
   const k = TOLLS[n - 1].keeper!, out: { stage: StageId; text: string }[] = [], c = BOSS_CYCLE.indexOf(k), d = DEPTHS_BOSSES.indexOf(k), t = landing(k);
-  if (c >= 0) out.push({ stage: "city", text: `up top, wave ${(c + 1) * 5}` });
+  if (c >= 0) out.push({ stage: "city", text: k === "landlord" ? "up top, wave 50" : "up top, sooner or later" }); // nine of them in another order every night (game/keeperplan), the Landlord last
   if (d >= 0) out.push({ stage: "depths", text: `the Depths, floor ${d + 1}` });
   if (t) out.push({ stage: "tower", text: `the Tower, floor ${t}` });
   return out;

@@ -619,7 +619,7 @@ export const FOLK: FolkDef[] = [
       ["first", "I sat in that van for thirty nights. Now I sit here. The seat is better."],
       ["stage1", "He is not funny. I have been here every night to make sure."],
       ["wave20", "Twenty waves. Sit down. No, properly. You have earned the good half of the bench."],
-      "The van comes after every fifth wave. Miss it, and you keep fighting.",
+      "The van comes after every keeper. Miss it, and you keep fighting.",
       "Shields break fast only to their own element. Check the colour.",
       "Elites drop wire, bosses drop cores. Kiln pays off both.",
       "An Arcana card always has a price. Read it before you pick.",
