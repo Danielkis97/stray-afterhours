@@ -272,9 +272,9 @@ export class RunView {
     const n = Math.max(14, Math.min(90, Math.round(rad * 0.8))), spin = this.t * 2.2;
     // Burning band under the tongues: a baked pixel ring (gfx/fxbook), no anti-aliased strokes.
     const band = pixelRing("#ff7a1a", rad + (big ? 6 : 4), big ? 10 : 7);
-    c.globalAlpha = Math.min(1, a * 1.2);
+    c.globalAlpha = Math.min(1, a * 1.2) * this.veil.now;
     c.drawImage(band, Math.round(x - ox - band.width / 2), Math.round(y - oy - band.height / 2));
-    c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6);
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6) * this.veil.now;
     const stage = a > 0.35 ? 0 : 1;
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + spin, fx = x + Math.cos(th) * rad, fy = y + Math.sin(th) * rad * 0.72;
@@ -309,7 +309,7 @@ export class RunView {
   private bassRing(x: number, y: number, rad: number, a: number, w: number, color: string, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy;
     // Front and two echoes as baked pixel rings (gfx/fxbook).
-    const ring = (rr: number, lw: number, al: number) => { const img = pixelRing(color, rr, lw); c.globalAlpha = al; c.drawImage(img, Math.round(x - ox - img.width / 2), Math.round(y - oy - img.height / 2)); };
+    const ring = (rr: number, lw: number, al: number) => { const img = pixelRing(color, rr, lw); c.globalAlpha = al * this.veil.now; c.drawImage(img, Math.round(x - ox - img.width / 2), Math.round(y - oy - img.height / 2)); };
     ring(rad, w * (0.6 + a), Math.min(1, a * 1.5));
     ring(rad * 0.84, w * 0.5, a * 0.5);
     ring(rad * 0.68, w * 0.3, a * 0.3);
@@ -317,7 +317,7 @@ export class RunView {
     const n = big ? 10 : 6;
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + this.t * 0.8, nx = Math.round(x - ox + Math.cos(th) * rad), ny = Math.round(y - oy + Math.sin(th) * rad * 0.72 - 4 - Math.sin(this.t * 10 + i) * 2);
-      c.globalAlpha = Math.min(1, a * 2);
+      c.globalAlpha = Math.min(1, a * 2) * this.veil.now;
       c.fillStyle = "#1a2a12"; c.fillRect(nx - 3, ny - 1, 5, 4); c.fillRect(nx + 1, ny - 8, 2, 8);
       c.fillStyle = i % 2 ? "#e8ff9a" : color; c.fillRect(nx - 2, ny, 3, 2); c.fillRect(nx + 1, ny - 7, 1, 7); c.fillRect(nx + 2, ny - 7, 2, 2);
     }
@@ -1167,7 +1167,7 @@ export class RunView {
       if (p.kind === "fang") { const k = 1 - p.life / p.max, a = p.angle ?? 0, s = fang(Math.cos(a), Math.sin(a), p.arc ?? 30, p.size, p.color, 9), back = k < 0.45 ? 0 : (k - 0.45) * 40; c.globalAlpha = k > 0.8 ? 0.5 : 1; c.drawImage(s, X(p.x - Math.cos(a) * back) - (s.width >> 1), Y(p.y - Math.sin(a) * back) - (s.height >> 1)); c.globalAlpha = 1; continue; } // a tooth of the Big Bite
       if (p.kind !== "slash" && p.kind !== "cut") continue;
       if (!r.onScreen(p.x, p.y, p.size + 30)) continue;
-      c.globalAlpha = 1;
+      c.globalAlpha = this.veil.swing(1 - p.life / p.max);
       if (p.kind === "slash") { drawSweep(c, X(p.x), Y(p.y), p.color, p.size * 0.95, p.angle ?? 0, p.arc ?? 1.2, 1 - p.life / p.max); continue; }
       const fr = cutFx(p.color, p.size, p.angle ?? 0), img = fr[Math.min(fr.length - 1, Math.floor((1 - p.life / p.max) * fr.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
