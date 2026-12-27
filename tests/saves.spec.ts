@@ -39,7 +39,7 @@ test("the save everybody has is slot one, byte for byte, and a second bed starts
   // The next evening the game knows which bed it was, and the way back leads to the old save as it was left.
   await page.click("#hub-settings"); await page.click("[data-set='title']"); await expect(page.locator("#wake")).toBeVisible({ timeout: 90_000 }); await expect(page.locator("[data-slot='2']")).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("[data-slot='2']")).toContainText("Odd");
   await page.click("[data-slot='1']"); await expect(page.locator(".title-menu > small")).toContainText("Marla"); expect((await all(page))[P]).toBe(first); expect((await all(page))["stray-night-slot"]).toBeUndefined();
-  await page.click("#wake"); await town(page); await expect(page.locator("#hub-name")).toHaveText("Marla"); await expect(page.locator("#wake")).toHaveCount(0);
+  await page.click("#wake"); await town(page); await expect(page.locator("#hub-name")).toHaveText("Marla", { timeout: 60_000 }); /* another save: the page is loaded anew behind the closed eye */ await expect(page.locator("#wake")).toHaveCount(0);
   const p = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), P); expect(p).toMatchObject({ caps: 777, somethingOld: { keep: [1, 2, 3] }, kills: 321 }); expect(errors).toEqual([]);
 });
 
