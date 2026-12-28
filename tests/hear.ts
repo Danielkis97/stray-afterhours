@@ -36,7 +36,7 @@ export async function night(seconds: number, script: (play: (cue: string) => voi
   return { sound: (await c.startRendering()).getChannelData(0), made };
 }
 async function engine(seconds: number, thin = false) {
-  const c = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE); if (!shelf) { const was = Math.random; Math.random = dice(3); shelf = new Shelf(noiseOf(c)); await shelf.bake([...VOICES, ...STEPS, ...BODIES]); bare = new Shelf(noiseOf(c)); await bare.bake(VOICES); Math.random = was; }
+  const c = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE); if (!shelf) { const was = Math.random; Math.random = dice((globalThis as { bakeSeed?: number }).bakeSeed ?? 3); shelf = new Shelf(noiseOf(c)); await shelf.bake([...VOICES, ...STEPS, ...BODIES]); bare = new Shelf(noiseOf(c)); await bare.bake(VOICES); Math.random = was; }
   const s = new Sound() as unknown as { enabled: boolean; mus: GainNode | null; play(cue: Cue): void; shelf: Shelf; ctx: BaseAudioContext; noise: AudioBuffer; sfx: GainNode; sink: AudioNode | null; make(cue: Cue, r: number): void };
   s.ctx = c; s.shelf = thin ? bare! : shelf; s.noise = noiseOf(c); s.sfx = c.createGain(); s.sfx.connect(c.destination); s.sink = s.sfx;
   return { c, s };

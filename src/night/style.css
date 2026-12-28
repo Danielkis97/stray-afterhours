@@ -124,7 +124,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-2)
 .hud-buttons #btn-bell { position: relative; overflow: hidden; } .hud-buttons #btn-bell.ready { color: #ffcf6a; border-color: #ffcf6a; }
 .interact-hint { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 14px; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .interact-hint { bottom: 230px; max-width: 92vw; text-align: center; } }
-.toasts { position: fixed; z-index: 40; left: 50%; top: 132px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; text-align: center; pointer-events: none !important; }
+.toasts { position: fixed; z-index: 40; left: 50%; top: max(132px, 26px + var(--wave, 88px)); transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; text-align: center; pointer-events: none !important; }
 /* never on top of the boss's health */
 .toasts.boss { top: calc(98px + var(--wave, 88px)); }
 /* outside a fight there is a picture or a menu behind the words: they come on a plate, at the top */
@@ -578,7 +578,7 @@ body:has(#overlay .levelup) :is(.toasts, .intel-feed, .loot-feed, .boss-bar, .co
 @media (max-width: 640px) {
   .toast { font-size: 14px; }
   .toast.big { font-size: 20px; }
-  .toasts { top: 250px; width: 92vw; }
+  .toasts { top: max(250px, 172px + var(--wave, 76px)); width: 92vw; }
   .toasts.boss { top: calc(186px + var(--wave, 76px)); } .toasts.plate { top: 212px; } .toasts.menu { top: 10px; } .toasts.plate .toast.big { font-size: 18px; }
   .combo { top: 160px; left: auto; right: 14px; justify-items: end; }
   .combo b { font-size: 24px; }
@@ -682,7 +682,7 @@ img.px, #hud-portrait { image-rendering: pixelated; object-fit: contain; backgro
   .hud-wave .aff img { width: 14px; height: 14px; } .hud-wave .district { font-size: 8px; margin-top: 1px; }
   .hud-map { top: 6px; right: 8px; width: auto; padding: 5px; } .hud-map canvas { width: 92px; height: 92px; } .objectives { display: none; }
   .boss-bar { top: calc(10px + var(--wave, 64px)); width: min(420px, 44vw); padding: 3px 10px 6px; } .boss-bar b { font-size: 15px; } .boss-bar em { display: none; } .boss-bar .bar { height: 10px; margin-top: 3px; }
-  .toasts { top: 112px; } .toast { font-size: 13px; } .toast.big { font-size: 18px; }
+  .toasts { top: max(112px, 16px + var(--wave, 64px)); } .toast { font-size: 13px; } .toast.big { font-size: 18px; }
   .toasts.boss { top: calc(62px + var(--wave, 64px)); } .toasts.plate { top: 64px; } .toasts.menu { top: 8px; } .toasts.plate .toast.big { font-size: 16px; }
   .combo { top: 118px; left: 10px; } .combo b { font-size: 22px; }
   .hud-buttons { bottom: 30px; right: 8px; } .hud-buttons button { height: 42px; min-width: 60px; }
@@ -1549,7 +1549,7 @@ html[data-low="true"] .levelup:has(.page-tip) :is(.eyebrow, .lvtitle) { margin: 
 .boss-bar .duo-bars .bar i { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 35%, #fff) 0%, var(--c) 35%, color-mix(in srgb, var(--c) 55%, #14111f) 100%); }
 .duo-bars .turn .bar { box-shadow: 0 0 0 2px var(--c); } .duo-bars .fell { opacity: .55; } .duo-bars .fell b { text-decoration: line-through; text-decoration-thickness: 2px; }
 .ahead { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px -14px 0; padding: 5px 8px 0; border-top: 2px solid #0a0b14; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 60%, #0000); text-align: left; animation: ahead-in .5s steps(6) both; } .ahead.hidden { display: none; }
-.ahead img { height: 34px; width: auto; image-rendering: pixelated; filter: brightness(0) drop-shadow(1px 0 0 var(--c)) drop-shadow(-1px 0 0 var(--c)) drop-shadow(0 -1px 0 var(--c)); } .ahead img + img { margin-left: -14px; }
+.ahead img.px { background: none; } .ahead img { height: 34px; width: auto; image-rendering: pixelated; filter: brightness(0) drop-shadow(1px 0 0 var(--c)) drop-shadow(-1px 0 0 var(--c)) drop-shadow(0 -1px 0 var(--c)); } .ahead img + img { margin-left: -14px; }
 .ahead b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.1; letter-spacing: .05em; color: color-mix(in srgb, var(--c) 45%, #fff); } .ahead small { display: block; font-size: 12px; line-height: 1.25; color: #d8d0e4; }
 @keyframes ahead-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (max-height: 520px) { .boss-card.air { top: 34%; } .boss-card.air small { display: none; } .boss-card.air span { font-size: 14px; margin-top: 4px; } #boss-cut-line { font-size: 14px; margin-top: 5px; } .ahead { margin: 3px -8px 0; padding-top: 3px; gap: 5px; } .ahead img { height: 22px; } .ahead b { font-size: 13px; } .ahead small { font-size: 10px; } .duo-bars b { font-size: 12px; } .boss-bar.duo .duo-bars { gap: 6px; margin-top: 1px; } }
