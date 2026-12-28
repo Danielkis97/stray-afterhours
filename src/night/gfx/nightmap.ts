@@ -66,16 +66,16 @@ export class NightMap {
   private fray!: Float32Array; private sky!: Float32Array;
   /** The whole city at night, and the noise of the clouds: neither changes while the night lasts. */
   private *lay(): Generator<void, void, void> {
-    const k = this.k, S = SPAN * k, cv = document.createElement("canvas"); cv.width = cv.height = S; const c = cv.getContext("2d")!, { tiles, plan } = this.run.map; c.imageSmoothingEnabled = false; c.drawImage(this.paint.canvas!, -LO * k, -LO * k); yield;
-    const band = 24, known = new Map<number, number>(); for (let y0 = 0; y0 < S; y0 += band) {
+    const k = this.k, S = SPAN * k, cv = document.createElement("canvas"); cv.width = cv.height = S; const c = cv.getContext("2d", { willReadFrequently: true })!, { tiles, plan } = this.run.map; c.imageSmoothingEnabled = false; c.drawImage(this.paint.canvas!, -LO * k, -LO * k); yield;
+    // The lines on the roads: 1 a crossing, 2 a dash.
+    const p = plan?.paint, line = new Uint8Array(S * S), set = (x: number, y: number, v: number) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < S && y < S) line[y * S + x] = v; };
+    if (p) for (let i = 0; i < p.length; i += 5) { const x = (p[i] / TILE - LO) * k, y = (p[i + 1] / TILE - LO) * k, a = p[i + 2] / 1000, ux = Math.cos(a), uy = Math.sin(a); if (p[i + 3] === 1) { const h = (p[i + 4] / TILE) * k * 0.5; for (let q = -h + 1; q <= h - 1; q += 2) set(x - uy * q, y + ux * q, 1); } else for (let q = 0; q < k - 1; q++) set(x + ux * q, y + uy * q, 2); } yield;
+    // Ground in its own colour, the lines on it, and the night over all of it: a strip at a time.
+    const band = 12, known = new Map<number, number>(); for (let y0 = 0; y0 < S; y0 += band) {
       const img = c.getImageData(0, y0, S, band), px = new Uint32Array(img.data.buffer);
-      for (let y = 0; y < band; y++) for (let x = 0; x < S; x++) { const i = y * S + x, v = px[i], g = GROUND[tiles[(LO + Math.floor((y0 + y) / k)) * MAP_W + LO + Math.floor(x / k)]]; if (!g) continue; let s = known.get(v); if (s === undefined) known.set(v, (s = step(v))); if (s >= 0) px[i] = g[s]; }
+      for (let y = 0; y < band; y++) for (let x = 0; x < S; x++) { const i = y * S + x, t = tiles[(LO + Math.floor((y0 + y) / k)) * MAP_W + LO + Math.floor(x / k)], g = GROUND[t]; let v = px[i]; if (g) { let s = known.get(v); if (s === undefined) known.set(v, (s = step(v))); if (s >= 0) { const l = t === T.Road ? line[(y0 + y) * S + x] : 0; v = l === 1 ? 0xff74645e : l ? 0xff7a6e6a : g[s]; } } px[i] = (0xff000000 | (((v >>> 16) & 255) * 0.925 << 16) | (((v >>> 8) & 255) * 0.737 << 8) | ((v & 255) * 0.769)) >>> 0; }
       c.putImageData(img, 0, y0); yield;
     }
-    // The lines on the roads, as far as nothing stands on them.
-    const p = plan?.paint, all = c.getImageData(0, 0, S, S), px = new Uint32Array(all.data.buffer), road = new Set(GROUND[T.Road]), set = (x: number, y: number, v: number) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < S && y < S && road.has(px[y * S + x])) px[y * S + x] = v; }; yield;
-    if (p) for (let i = 0; i < p.length; i += 5) { const x = (p[i] / TILE - LO) * k, y = (p[i + 1] / TILE - LO) * k, a = p[i + 2] / 1000, ux = Math.cos(a), uy = Math.sin(a); if (p[i + 3] === 1) { const h = (p[i + 4] / TILE) * k * 0.5; for (let q = -h + 1; q <= h - 1; q += 2) set(x - uy * q, y + ux * q, 0xff74645e); } else for (let q = 0; q < k - 1; q++) set(x + ux * q, y + uy * q, 0xff7a6e6a); }
-    c.putImageData(all, 0, 0); c.globalCompositeOperation = "multiply"; c.fillStyle = "#c4bcec"; c.fillRect(0, 0, S, S); yield;
     this.fray = new Float32Array(S * S); this.sky = new Float32Array(S * S); for (let y = 0; y < S; y++) { for (let x = 0; x < S; x++) { const tx = LO + (x + 0.5) / k, ty = LO + (y + 0.5) / k; this.fray[y * S + x] = fbm(tx * 7, ty * 7, 641) * 7; this.sky[y * S + x] = fbm(tx * 9 + 300, ty * 13, 642) * 4.6 - 0.5; } if (!(y & 3)) yield; }
     this.town = cv;
   }
@@ -90,7 +90,7 @@ export class NightMap {
   /** City, night, fog and names. Made again only when more of the city has been seen. */
   private base(): HTMLCanvasElement {
     const run = this.run, key = run.revealed.join(""); if (this.sheet && key === this.seen) return this.sheet; this.seen = key; while (!this.warm(9000));
-    const k = this.k, S = SPAN * k, cv = this.sheet ?? document.createElement("canvas"); cv.width = cv.height = S; const c = cv.getContext("2d")!; c.imageSmoothingEnabled = false;
+    const k = this.k, S = SPAN * k, cv = this.sheet ?? document.createElement("canvas"); cv.width = cv.height = S; const c = cv.getContext("2d", { willReadFrequently: true })!; c.imageSmoothingEnabled = false;
     c.drawImage(this.town!, 0, 0);
     // What nobody has seen yet lies under cloud: the sections of the small map, their edges frayed by noise.
     const img = c.getImageData(0, 0, S, S), px = new Uint32Array(img.data.buffer), sec = MAP_W / SECTIONS, open = (x: number, y: number) => x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : run.revealed[Math.floor(y / sec) * SECTIONS + Math.floor(x / sec)];
