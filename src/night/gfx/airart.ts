@@ -72,7 +72,7 @@ const star = () => once("star", 9, 9, (p) => { p.vline(4, 1, 7, "#ffe25a"); p.hl
 const jag = (i: number, t: number) => { const v = Math.sin(i * 127.1 + Math.floor(t * 12) * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 export class AirArt {
-  private buf = surface(1, 1); private ctx = pen(this.buf); private img: ImageData | null = null; private px: Uint32Array | null = null;
+  private buf = surface(1, 1); private ctx = pen(this.buf); private img: ImageData | null = null; private px: Uint32Array | null = null; private far = new Float64Array(1024); private soup = new Uint8Array(16384); private stirred = "";
   private fresh(w: number, h: number) { if (this.buf.width !== w || this.buf.height !== h || !this.img) { this.buf.width = w; this.buf.height = h; this.img = this.ctx.createImageData(w, h); this.px = new Uint32Array(this.img.data.buffer); } return this.px!; }
   private lay(c: C) { this.ctx.putImageData(this.img!, 0, 0); c.drawImage(this.buf, 0, 0); }
 
@@ -146,22 +146,30 @@ export class AirArt {
     if (airOf(run) !== "fog") return; const a = run.arena!, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), px = this.fresh(w, h), n = noise(), R0 = 116 + fogClear(a.air!.t) * 210, x0 = X(run.px), y0 = Y(run.py) - 12;
     const who = [run.boss, run.second].filter((e): e is Enemy => !!e && !e.dead).map((e) => { const k = e.tell ? 0.35 + 0.65 * wind(e) : 0; return { x: X(e.x), y: Y(e.y) - 34, R: 58 + k * 74, k, tone: k ? lit(BOSSES[e.kind]?.color ?? "#8cf05a") : IN }; });
     const ax = Math.floor(t * 7), ay = Math.floor(t * 3), wx = -cx & 127, wy = -cy & 127, rim = Math.max(0, rr - 22), rim2 = rim * rim, near = Math.max(0, R0 - 76), near2 = near * near;
-    for (let y = 0, i = 0; y < h; y++) {
-      const dy = y - cy, yy = dy * dy, py = (y - y0) * 1.2, pp = py * py, r1 = ((y + wy + ay) & 127) << 7, r2 = ((y + wy - ay * 2) & 127) << 7, r3 = ((y + 41 + wy + ay * 2) & 127) << 7, here = who.filter((b) => Math.abs(y - b.y) < b.R);
-      for (let x = 0; x < w; x++, i++) {
+    // Two sheets of noise drift through each other: mixed once a drift, seven times a second, and only read below.
+    const M = this.soup; if (this.stirred !== `${ax}:${ay}`) { this.stirred = `${ax}:${ay}`; for (let q = 0; q < 128; q++) for (let p = 0; p < 128; p++) M[(q << 7) | p] = (n[(((q + ay) & 127) << 7) | ((p + ax) & 127)] + n[(((q - ay * 2) & 127) << 7) | ((p - ax * 2) & 127)]) >> 1; }
+    // How far off a step of the fog begins, squared, for every shade of the noise: the picture itself needs no root then.
+    const far = this.far; for (let m = 0; m < 256; m++) for (let k = 0; k < 4; k++) { const T = R0 + 27 * (k - (m - 128) / 46); far[m * 4 + k] = T < 0 ? -1 : T * T; }
+    const row = (y: number, from: number, to: number, b: (typeof who)[0] | null) => {
+      const dy = y - cy, yy = dy * dy, py = (y - y0) * 1.2, pp = py * py, r1 = ((y + wy) & 127) << 7, r3 = ((y + 41 + wy + ay * 2) & 127) << 7;
+      for (let x = from, i = y * w + from; x < to; x++, i++) {
         const dx = x - cx, dd = dx * dx + yy, qx = x - x0, dq = qx * qx + pp;
         if (dd <= rim2 && dq < near2) { px[i] = 0; continue; }
-        const m = (n[r1 | ((x + wx + ax) & 127)] + n[r2 | ((x + wx - ax * 2) & 127)]) >> 1;
+        const m = M[r1 | ((x + wx) & 127)];
         if (dd > rim2) {
           const d = Math.sqrt(dd) - rr + (m - 118) / 7;
           // The bank: heads of cloud with a light top, darker the deeper one looks in.
           if (d > 0) { const v = n[r3 | ((x + 57 + wx - ax) & 127)], q = d < 3 ? 0 : 1 + (((d > 90 ? 90 : d) / 34 + (290 - m - v) / (52 + (d > 120 ? 120 : d) * 0.6)) | 0); px[i] = WALL[q < 1 && d >= 3 ? 1 : q > 5 ? 5 : q]; continue; }
         }
+        if (!b) { const f = m << 2; px[i] = dq <= far[f] ? 0 : dq <= far[f | 1] ? IN[1] : dq <= far[f | 2] ? IN[2] : dq <= far[f | 3] ? IN[3] : IN[4]; continue; }
         let s = (Math.sqrt(dq) - R0) / 27 + (m - 128) / 46, tone: Uint32Array = IN;
-        for (const b of here) { const bx = x - b.x, by = y - b.y, q = bx * bx + by * by; if (q < b.R * b.R) { const u = 1 - Math.sqrt(q) / b.R; s -= u * (2.2 + b.k * 2.4); if (b.k > 0 && u + (m - 128) / 500 > 0.1) tone = b.tone; } }
+        for (const o of who) { const bx = x - o.x, by = y - o.y, q = bx * bx + by * by; if (q < o.R * o.R) { const u = 1 - Math.sqrt(q) / o.R; s -= u * (2.2 + o.k * 2.4); if (o.k > 0 && u + (m - 128) / 500 > 0.1) tone = o.tone; } }
         px[i] = tone[s <= 0 ? 0 : s >= 4 ? 4 : Math.ceil(s)];
       }
-    }
+    };
+    for (let y = 0; y < h; y++) row(y, 0, w, null);
+    // Round a keeper once more, with his light in it.
+    for (const b of who) for (let y = Math.max(0, Math.ceil(b.y - b.R)), to = Math.min(h, b.y + b.R); y < to; y++) { const half = Math.sqrt(Math.max(0, b.R * b.R - (y - b.y) ** 2)); row(y, Math.max(0, Math.floor(b.x - half)), Math.min(w, Math.ceil(b.x + half) + 1), b); }
     this.lay(c);
   }
   /** The line itself, above the light. False: it is the fire. */
