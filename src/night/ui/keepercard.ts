@@ -11,9 +11,9 @@ import { MECHANICS } from "../game/mechanics";
 import type { Run } from "../game/run";
 import { airOf } from "../gfx/airart";
 import { bossRig, type Box } from "../gfx/bossrig";
-import { foeFace } from "../gfx/enemies";
 import { obPic } from "../gfx/objart";
 import { onTheWay } from "../gfx/omens";
+import { aheadPic } from "./aheadart";
 import { esc } from "./host";
 
 const $1 = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -67,7 +67,7 @@ export const soon = (run: Run) => (run.rules >= 4 && run.stage === "city" ? !!on
 export function ahead(run: Run, h: AheadHost) {
   const el = $1("ahead"), t = run.phase === "play" || run.phase === "levelup" || run.phase === "paused" ? onTheWay(run) : null; el.classList.toggle("hidden", !t); if (!t) { shown = ""; return; }
   const who = t.pair ? [...t.pair.who] : [t.kind], known = who.every((k) => h.met(k)), key = `${run.seed}:${t.n}:${t.wave}:${known}`;
-  if (key !== shown) { shown = key; el.style.setProperty("--c", BOSSES[who[0]]?.color ?? "#8cf05a"); el.innerHTML = `${who.map((k) => `<img class="px" src="${foeFace(k).toDataURL()}" alt=""/>`).join("")}<span><b>${known ? esc(t.pair?.name ?? ENEMIES[t.kind].name) : t.pair ? "Two of them" : "Somebody"}</b><small>${esc(AIR_TEXT[t.air].hint)}</small></span>`; }
+  if (key !== shown) { shown = key; el.style.setProperty("--c", BOSSES[who[0]]?.color ?? "#8cf05a"); el.dataset.air = t.air; const pic = aheadPic(who, BOSSES[who[0]]?.color ?? "#8cf05a", t.air), say = document.createElement("span"); say.innerHTML = `<b>${known ? esc(t.pair?.name ?? ENEMIES[t.kind].name) : t.pair ? "Two of them" : "Somebody big"}</b><small>${esc(AIR_TEXT[t.air].hint)}</small>`; el.replaceChildren(pic, say); }
   if (run.waveT < 9 || told === key || run.phase !== "play" || run.law?.has("staff")) return; told = key;
   const line = t.pair ? fresh("two", RADIO_TWO) : fresh(`r:${t.kind}`, ENTRANCES[t.kind]?.radio ?? []); if (!line) return;
   h.cue(); h.say(`ahead${key}`, 6000, () => { const c = document.createElement("div"); c.className = "intel-card frame word radio"; c.style.setProperty("--c", BOSSES[who[0]]?.color ?? "#ffd25c"); c.innerHTML = `<img src="${obPic("radio", "near")}" alt=""/><div><small>LOWBELL RADIO</small><b>On the way</b><span>"${esc(line)}"</span></div>`; return c; });
