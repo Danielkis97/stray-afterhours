@@ -6,7 +6,7 @@ import { room, shut } from "./bare";
 // except where the page itself is asked.
 const SETUP = `(async () => {
   const load = globalThis.load ?? ((q) => import("/src/night/" + q + ".ts"));
-  const [{ Run, RULES }, { ABILITIES, GROW, LEARN }, { CLASS_IDS, CLASSES, ENEMIES }, small, content] = await Promise.all(["game/run", "data/abilities", "data/content", "data/smallhours", "data/content"].map((p) => load(p)));
+  const [{ Run, RULES }, { ABILITIES, GROW, LEARN }, { CLASS_IDS, CLASSES, ENEMIES }, small, content, gaze, aimpose, aim, shorts, grudge, arcana] = await Promise.all(["game/run", "data/abilities", "data/content", "data/smallhours", "data/content", "game/gaze", "gfx/aimpose", "game/aim", "data/shorts", "game/grudge", "data/arcana"].map((p) => load(p)));
   const hooks = { openShrine() {}, pickShrine() {} };
   // A quiet street: nobody comes by himself, nobody levels, and the skills keep still, so only the ability speaks.
   const quiet = (cls, o = {}) => {
@@ -20,7 +20,7 @@ const SETUP = `(async () => {
   const bolt = (r, dx, dy, vx, vy, kind = "bullet") => { const s = { kind, x: r.px + dx, y: r.py + dy, vx, vy, r: 4, damage: 6, el: null, life: 3, pierce: 0, hit: new Set(), hostile: true, t: 0 }; r.shots.push(s); return s; };
   const go = (r, secs, mx = 0, my = 0) => { for (let i = 0; i < Math.round(secs * 60); i++) { r.waveT = Math.min(r.waveT, 5); r.step(1 / 60, mx, my, false); if (r.phase !== "play" && r.phase !== "dead") r.phase = "play"; } };
   const key = (r) => JSON.stringify([r.px, r.py, r.hp, r.iframes, r.ult, r.castT, r.dashT, r.rng.s ?? r.rng.state ?? r.rng, r.enemies.map((e) => [e.x, e.y, e.hp, e.stun, e.slow, e.freeze, e.vx, e.spawn]), r.shots.map((s) => [s.x, s.y, s.vx, s.hostile, s.life]), r.zones.length, r.particles.length, r.log.events.length, r.ability.t, r.ability.cd, r.ability.things.length]);
-  globalThis.G = { Run, RULES, ABILITIES, GROW, LEARN, CLASS_IDS, CLASSES, ENEMIES, small, content, quiet, foe, bolt, go, key, hooks };
+  globalThis.G = { Run, RULES, ABILITIES, GROW, LEARN, CLASS_IDS, CLASSES, ENEMIES, small, content, gaze, aimpose, aim, shorts, grudge, arcana, quiet, foe, bolt, go, key, hooks };
 })()`;
 const SHOT_OF = {} as Record<string, never>; void SHOT_OF;
 test.afterAll(shut);
@@ -96,4 +96,99 @@ test("they work below the city and up the Tower, and a night from before knows n
       let wall = 0; for (let i = 0; i < 60 * 14; i++) { r.step(1 / 60, Math.cos(i / 25), Math.sin(i / 31), false); if (r.phase !== "play") r.phase = "play"; r.hp = r.stats.maxHp; if (!r.flow.open(r.px, r.py)) wall++; if (i === 60) r.useAbility(); } if (wall) bad.push(`${stage} ${c}: ${wall} steps in a wall`); if (r.ability.on && c !== "devil") bad.push(`${stage} ${c}: never over`); if (r.lift) bad.push(`${stage} ${c}: hangs in the air`); }
     const old = G.quiet("bear", { rules: 3, level: 30 }); G.go(old, 0.2); return { bad, old: [old.useAbility(), old.said.length, old.ability.due()] }; });
   expect(out).toEqual({ bad: [], old: [false, 0, null] });
+});
+
+// ---------------------------------------------------------------- where things go (game/aim, game/gaze, gfx/aimpose)
+test("the Wyrm's breath hits in eight directions while he walks away, and his head takes its time to turn", async () => {
+  const page = await room(SETUP);
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G;
+    // The foe is kept at the same place beside him, and he walks the other way all the time.
+    const blow = (rules: number, k: number, level: number, id = "breath", secs = 1.5) => { const r = G.quiet("dragon", { rules }), a = (k / 8) * Math.PI * 2, x = r.px, y = r.py; r.skills = [{ id, level, evo: level > 5, cd: 0, t: 0, data: [] }]; r.stats.crit = 0; const e = G.foe(r, 0, 0, "bruiser", 1e6); let most = 0, was: number | undefined;
+      for (let i = 0; i < secs * 60; i++) { r.px = x; r.py = y; e.x = x + Math.cos(a) * 44; e.y = y - 14 + Math.sin(a) * 44 + e.r; e.stun = 9; r.step(1 / 60, -Math.cos(a), -Math.sin(a), false); const now = r.skills[0].data[0]; if (now !== undefined && was !== undefined) { let d = Math.abs(now - was); if (d > Math.PI) d = Math.PI * 2 - d; most = Math.max(most, d); } was = now; }
+      return [e.max - e.hp > 0, most]; };
+    const eight = [0, 1, 2, 3, 4, 5, 6, 7], hit = (rules: number, level: number, id?: string, secs?: number) => eight.map((k) => blow(rules, k, level, id, secs)[0]);
+    // From one side to the other: how long until the first one behind him burns.
+    const r = G.quiet("dragon"); r.face = r.lookFace = 1; r.skills = [{ id: "breath", level: 1, evo: false, cd: 0, t: 0, data: [] }]; const e = G.foe(r, -40, 0, "bruiser", 1e6); r.freezeFoes = 9; let steps = 0; while (e.hp === e.max && steps < 120) { e.x = r.px - 40; e.y = r.py - 14 + e.r; e.stun = 9; r.step(1 / 60, 0, 0, false); steps++; }
+    // Straight ahead nothing is different from before: the same damage, just as far.
+    const sum = (rules: number, d: number) => { const q = G.quiet("dragon", { rules }); q.face = q.lookFace = 1; q.skills = [{ id: "breath", level: 3, evo: false, cd: 0, t: 0, data: [] }]; q.stats.crit = 0; const f = G.foe(q, d, 0, "bruiser", 1e6); for (let i = 0; i < 120; i++) { f.x = q.px + d; f.y = q.py - 16 + f.r; f.stun = 9; q.step(1 / 60, 0, 0, false); } return Math.round(f.max - f.hp); };
+    let far4 = 0, far3 = 0; for (let d = 60; d < 160; d += 2) { if (sum(4, d) > 0) far4 = d; if (sum(3, d) > 0) far3 = d; }
+    return { now: [1, 3, 6, 7].map((l) => hit(4, l)), mint: hit(4, 3, "breathmint", 6), then: hit(3, 3), quick: Math.max(...eight.map((k) => blow(4, k, 3)[1] as number)) * 60, turn: G.aim.TURN, wait: steps / 60, same: [sum(3, 50) === sum(4, 50), sum(4, 50) > 0, far3 === far4] }; });
+  for (const l of out.now) expect(l).toEqual(Array(8).fill(true)); expect(out.mint).toEqual(Array(8).fill(true)); expect(out.then).toEqual(Array(8).fill(false));
+  expect(out.quick).toBeLessThan(out.turn + 0.01); expect(out.wait).toBeGreaterThan(0.2); expect(out.wait).toBeLessThan(0.6); expect(out.same).toEqual([true, true, true]);
+});
+
+test("guns shoot from the drawn muzzle, at the target, and all twelve look where their first skill goes", async () => {
+  test.setTimeout(120_000); const page = await room(SETUP);
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G, far: string[] = [], wide: string[] = [], away: string[] = []; let shots = 0, looks = 0;
+    for (const c of G.CLASS_IDS) for (let k = 0; k < 16; k++) for (const level of [1, 3]) {
+      const r = G.quiet(c), a = (k / 16) * Math.PI * 2 + 0.03, x = r.px, y = r.py, id = G.CLASSES[c].start; r.skills = [{ id, level, evo: false, cd: 0, t: 0, data: [] }]; const e = G.foe(r, 0, 0, "bruiser", 1e6);
+      for (let i = 0; i < 240; i++) {
+        r.px = x; r.py = y; e.x = x + Math.cos(a) * 46; e.y = y - 14 + Math.sin(a) * 46 + e.r; e.stun = 9; const had = new Set(r.shots); r.step(1 / 60, -Math.cos(a), -Math.sin(a), false); if (r.phase !== "play") r.phase = "play";
+        const g = G.gaze.gazeOf(r); if (r.castT > 0 && ["snapshot", "seedgun", "hellfire", "fetch", "knives", "singularity", "katana", "fists", "lantern", "breath"].includes(id)) { looks++; if (Math.abs(Math.cos(a)) > 0.4 && r.castT > 0.1 && (!g || g.side !== Math.sign(Math.cos(a)))) { if (id !== "breath" || i > 40) away.push([c, k, i].join()); } }
+        if (id !== "seedgun" && id !== "snapshot") continue;
+        for (const s of r.shots) { if (had.has(s) || s.hostile || s.kind !== (id === "seedgun" ? "seed" : "bolt") || s.t > 0.02) continue; shots++;
+          const b = Math.atan2(s.vy, s.vx), ox = s.x - s.vx / 60 - r.px, oy = s.y - s.vy / 60 - r.py, side = Math.abs(Math.cos(b)) > 0.17 ? Math.sign(Math.cos(b)) : Math.sign(ox) || 1, t = G.aimpose.tipOf(c, G.aimpose.pitchOf(b));
+          if (Math.hypot(ox - t[0] * side, oy - t[1]) > 9) far.push([c, k, Math.round(ox - t[0] * side), Math.round(oy - t[1])].join());
+          const q = ((e.x - s.x) * -s.vy + (e.y - e.r - s.y) * s.vx) / Math.hypot(s.vx, s.vy); if (level === 1 && Math.abs(q) > e.r + 3) wide.push([c, k, Math.round(q)].join()); }
+      } }
+    return { shots: shots > 300, looks: looks > 2000, far: [...new Set(far)], wide: [...new Set(wide)], away: [...new Set(away)] }; });
+  expect(out).toEqual({ shots: true, looks: true, far: [], wide: [], away: [] });
+});
+
+// ---------------------------------------------------------------- levels, grudges, words
+test("levels go on to a hundred and twenty and beyond: every one with a real choice, each worth a little less", async () => {
+  test.setTimeout(120_000); const page = await room(SETUP);
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G;
+    const climb = (c: string, to: number, rules = G.RULES) => { const r = G.quiet(c, { level: 1, rules }); r.xp = 0; const need: number[] = [], thin: number[] = [], twice: number[] = []; let picks = 0, hours = 0;
+      for (let i = 0; i < 400 && r.level < to; i++) { const was = r.level; need.push(r.needed()); r.gainXp(r.needed() / r.stats.xp + 0.01); if (r.level === was) break;
+        while (r.phase === "levelup") { const ids = r.choices.map((q: any) => q.type + (q.id ?? q.stat)); if (r.choices[0].type === "grow" ? ids.length !== 2 : ids.length < 3) thin.push(r.level); if (new Set(ids).size !== ids.length) twice.push(r.level); if (r.choices.some((q: any) => q.type === "hour")) hours++; if (r.choices[0].type !== "grow") picks++; r.choose((picks * 7) % r.choices.length); } }
+      return { r, level: r.level, need: need.every((n, i) => !i || n > need[i - 1]), thin, twice, picks, hours }; };
+    const all = G.CLASS_IDS.map((c: string) => { const q = climb(c, 120), s = q.r.stats; return [c, q.level, q.need, q.thin.length, q.twice.length, q.hours > 30, [...q.r.hours].every(([id, n]: any) => G.small.hourAt(id, n) < G.small.HOURS[id].top), Number.isFinite(s.damage + s.maxHp + s.speed + s.area + s.haste) && s.haste >= 0.35 * 0.65, q.picks]; });
+    const b = G.quiet("cat", { level: 80 }), k0 = b.boost("damage"); b.boosted.damage = 8; const half = b.boost("damage") / k0; b.boosted.damage = 40; const less = b.boost("damage") / k0;
+    const steps = (G.small.HOUR_IDS as string[]).every((id) => { let was = 9e9; for (let n = 1; n < 30; n++) { const d = G.small.hourAt(id, n) - G.small.hourAt(id, n - 1); if (!(d > 0 && d < was)) return false; was = d; } return true; });
+    return { all, half, less, steps, before: [climb("cat", 120, 3).level, climb("robot", 120, 3).level] }; });
+  for (const [c, level, need, thin, twice, hours, under, sane, picks] of out.all) { expect([c, level, need, thin, twice, hours, under, sane]).toEqual([c, 120, true, 0, 0, true, true, true]); expect(picks, c).toBe(c === "robot" ? 119 + 15 : 119); }
+  expect(out.half).toBe(0.5); expect(out.less).toBeLessThan(0.2); expect(out.steps).toBe(true); expect(out.before).toEqual([60, 75]);
+});
+
+test("a night that climbs past a hundred replays exactly", async () => {
+  test.setTimeout(240_000); const page = await room(SETUP);
+  const out = await page.evaluate(() => { const G = (globalThis as any).G; return ["robot", "alien"].map((c, n) => {
+    const gear = { charm: { id: "t", slot: "charm", name: "t", rarity: 1, stats: [{ stat: "xp", value: 900 }] } }, seed = 700 + n, r = new G.Run(c, gear, seed, 0.1); let hours = 0;
+    for (let i = 0; i < 60 * 500 && r.phase !== "dead" && r.level < 118; i++) {
+      if (r.phase === "levelup") { const h = r.choices.findIndex((q: any) => q.type === "hour"); if (h >= 0) hours++; r.choose(h >= 0 ? h : i % r.choices.length); continue; } if (r.phase === "arcana") { r.chooseArcana(0); continue; }
+      const e = r.nearest(r.px, r.py, 90, undefined, false), a = e ? Math.atan2(r.py - e.y, r.px - e.x) : i / 90; if (i % 60 === 0) r.useAbility(); r.step(1 / 60, Math.round(Math.cos(a) * 127) / 127, Math.round(Math.sin(a) * 127) / 127, i % 300 === 0);
+    }
+    const log = JSON.parse(JSON.stringify(r.log)), b = G.Run.replay(c, gear, seed, 0.1, log, G.hooks), k = (q: any) => [q.score, q.kills, q.px, q.py, q.hp, q.wave, q.level, q.xp, [...q.hours].join("/")].join(); return [c, r.level > 100, hours > 30, k(r) === k(b)]; }); });
+  expect(out).toEqual([["robot", true, true, true], ["alien", true, true, true]]);
+});
+
+test("who beat you comes back for two nights, says so, and then lets it go", async () => {
+  const page = await room(SETUP);
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G, { settle, whoComes } = G.grudge;
+    const night = (o: any = {}) => ({ rules: 4, indoors: false, lastHit: "rat", ...o, rivals: { foe: null, remembered: null, fought: [], met: [], ...o.rivals } });
+    const p: any = {}, log: any[] = [], end = (n: any, died: boolean) => log.push([settle(p, n, died), p.nemesis ? p.nemesis.left : 0]);
+    end(night(), true); end(night({ lastHit: "rival", rivals: { foe: { id: "bull" } } }), true); log.push([whoComes(p, "cat"), whoComes(p, "bull")]);
+    end(night(), false); end(night({ rivals: { remembered: "bull", fought: ["bull"] } }), false); end(night({ rivals: { remembered: "bull", fought: ["bull"] } }), false); log.push([whoComes(p, "cat"), null]);
+    p.nemesis = { id: "dog", left: 2 }; end(night({ rivals: { remembered: "dog", fought: ["dog"], met: [{ id: "dog", hand: true }] } }), false); const old: any = {}; settle(old, night({ rules: 3, lastHit: "rival", rivals: { foe: { id: "bull" } } }), true);
+    // In the night itself: the first duel is his, he says so, and a replay knows it from the log.
+    const make = () => { const r = new G.Run("cat", {}, 41, 0.1); r.remember("frog"); return r; }, r = make(), said: any[] = []; r.onEvent = (k: string, t: string, d: any) => { if (k === "rival") said.push([t, d]); };
+    r.devSkipWave(6); for (let i = 0; i < 60 * 60 && !said.length; i++) { if (r.phase === "levelup") { r.choose(0); continue; } if (r.phase === "arcana") { r.chooseArcana(0); continue; } r.iframes = 1; r.hp = r.stats.maxHp; r.step(1 / 60, Math.cos(i / 80), Math.sin(i / 80), false); }
+    const s = new G.Run("cat", {}, 42, 0.1); s.remember("cow"); s.step(1 / 60, 0, 0, false); const late = s.log.events.length; s.remember("frog"); const old3 = new G.Run("cat", {}, 42, 0.1); old3.log.rules = 3; old3.remember("frog");
+    const back = G.Run.replay("cat", {}, 41, 0.1, { rules: 4, inputs: [], events: [[0, 31, G.CLASS_IDS.indexOf("frog")]] }, G.hooks);
+    return { log, old, said, first: r.log.events[0], late: late === s.log.events.length, three: old3.log.events.length, back: back.rivals.back }; });
+  expect(out.log).toEqual([[null, 0], ["new", 2], ["bull", null], [null, 2], ["again", 1], ["over", 0], [null, null], ["beaten", 0]]); expect(out.old).toEqual({});
+  expect(out.said).toEqual([["frog", "again"]]); expect(out.first).toEqual([0, 31, expect.any(Number)]); expect(out.late).toBe(true); expect(out.three).toBe(0);
+});
+
+test("every card has one short sentence and a number, and every sentence fits", async () => {
+  const page = await room(SETUP);
+  const out: any = await page.evaluate(() => { const G = (globalThis as any).G, { shorts, content, small, arcana, ABILITIES } = G, none: string[] = [], long: string[] = [], dumb: string[] = [], lazy: string[] = []; let n = 0;
+    const look = (id: string, t: string | undefined, max = shorts.SHORT_MAX) => { n++; if (!t) none.push(id); else { if (t.length > max) long.push(`${id} ${t.length}`); if (!/[.!?]$/.test(t)) lazy.push(id); } };
+    for (const [id, d] of Object.entries<any>(content.SKILLS)) { if (!d.fusion) look(id, shorts.skillShort(id)); if (d.evo) look(id + "+", shorts.skillShort(id, true)); if (!d.fusion) for (let l = 1; l <= 5; l++) if (!shorts.gains(id, d.describe, l).length && !shorts.news(d.describe, l)) dumb.push(`${id} ${l}`); }
+    for (const [id, d] of Object.entries<any>(content.PASSIVES)) { look(id, shorts.passiveShort(id)); for (let l = 1; l <= d.max; l++) if (!shorts.gains(id, d.describe, l, d.max).length && !shorts.news(d.describe, l)) dumb.push(`${id} ${l}`); }
+    for (const id of Object.keys(arcana.ARCANA)) look(id, shorts.arcanaShort(id)); for (const id of small.HOUR_IDS) look(id, small.HOURS[id].short);
+    for (const [id, a] of Object.entries<any>(ABILITIES)) { look(id, a.short); for (const p of a.grows) for (const g of p) look(`${id}:${g.id}`, g.short ?? g.text); }
+    return { n, none, long, lazy, dumb }; });
+  expect(out.n).toBeGreaterThan(400); expect({ none: out.none, long: out.long, lazy: out.lazy, dumb: out.dumb }).toEqual({ none: [], long: [], lazy: [], dumb: [] });
 });

@@ -19,14 +19,14 @@ export function turnHead(run: Run, s: OwnedSkill, reach: number, dt: number): nu
 /** Is the head on somebody, for a breath that is spent in one go? */
 export const headOn = (run: Run, e: Enemy, ang: number) => Math.abs(wrap(Math.atan2(e.y - e.r - (run.py - 16), e.x - run.px) - ang)) < 0.3;
 
-// Where a gun is held: height of the hand, how much higher when it points up, and how far the muzzle is from the hand.
-const GUNS = { seedgun: { h: 15.5, up: 7, len: 13 }, snapshot: { h: 25.5, up: 9, len: 10 } } as const;
+// Where a gun is held: height of the hand, how much higher when it points up and lower when down, and from there to the muzzle.
+const GUNS = { seedgun: { h: 15.5, up: 7, down: 0, len: 13 }, snapshot: { h: 25.5, up: 9, down: 6, len: 10 } } as const;
 /** The muzzle of a gun aimed at `e`, and the line from there to it. */
 export function muzzle(run: Run, id: keyof typeof GUNS, e: Enemy): { x: number; y: number; a: number } {
   const g = GUNS[id], dx = e.x - run.px, tx = e.x, ty = e.y - e.r, side = Math.abs(dx) < 3 ? run.lookFace : dx > 0 ? 1 : -1;
-  const a0 = Math.atan2(ty - (run.py - g.h), dx), up = Math.max(0, -Math.sin(a0));
+  const a0 = Math.atan2(ty - (run.py - g.h), dx), s0 = Math.sin(a0);
   // The hand is a little out to the side, and higher when it points up. The line runs through it and the target.
-  const hx = run.px + side * 5, hy = run.py - g.h - up * g.up;
+  const hx = run.px + side * Math.min(5, Math.abs(dx)), hy = run.py - g.h + s0 * (s0 < 0 ? g.up : g.down);
   // Somebody closer than the hand is long is shot at from the chest, or the shot would start behind him.
   const near = Math.hypot(tx - hx, ty - hy) < g.len + 4, ox = near ? run.px : hx, oy = near ? run.py - 14 : hy, a = Math.atan2(ty - oy, tx - ox), l = near ? 4 : g.len;
   return { x: ox + Math.cos(a) * l, y: oy + Math.sin(a) * l, a };
