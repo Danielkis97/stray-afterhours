@@ -1,7 +1,7 @@
 import { HW, HH, HCX, HGY, paintHero, solve, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
 import { pen } from "./surface";
-import { aimPose } from "./aimpose";
+import { aimPose, HELD } from "./aimpose";
 
 // The twelve playable species, each drawn as its own game character (not the NFT portraits and not the avatar
 // presets). Since 12.11. they are posed, lit figures on one shared skeleton (gfx/hero, one file per Stray); this
@@ -30,6 +30,8 @@ export type SpeciesAtlas = {
   runAttack: (run: number, atk: number) => HTMLCanvasElement;
   /** The attack pointed up or down (gfx/aimpose): run -1 while standing. */
   aimed: (run: number, atk: number, step: number) => HTMLCanvasElement;
+  /** Paints one aimed picture that is still missing, so that none of them has to be made in the middle of a fight. */
+  aimAhead: () => void;
   /** The first idle frame cropped to the figure, for portraits. */
   portrait: HTMLCanvasElement;
 };
@@ -56,7 +58,7 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       return (built[anim] = list);
     },
   });
-  const combo = new Map<number, HTMLCanvasElement>();
+  const combo = new Map<number, HTMLCanvasElement>(); let next = 0;
   let flash: HTMLCanvasElement | null = null, portrait: HTMLCanvasElement | null = null;
   a = {
     frames,
@@ -75,6 +77,13 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       let c = combo.get(id);
       if (!c) combo.set(id, (c = paint(hero, aimPose(sp, k, step, r === SP_FRAMES.run ? -1 : r)).canvas()));
       return c;
+    },
+    aimAhead() {
+      const atks = HELD[sp] ?? [0, 1, 2, 3, 4, 5, 6, 7];
+      for (; next < 7 * 9 * atks.length; next++) {
+        const n = (next / (9 * atks.length)) | 0, m = next % (9 * atks.length), step = n & 1 ? (n + 1) >> 1 : -(n >> 1), was = combo.size;
+        a!.aimed((m % 9) - 1, atks[(m / 9) | 0], step); if (combo.size > was) { next++; return; }
+      }
     },
     get portrait() {
       if (!portrait) {

@@ -51,4 +51,4 @@ function settle(run: Run, id: string) {
 }
 /** A quick weapon keeps the figure turned from shot to shot; after a slow one it looks ahead again once the swing is over. */
 const hold = (n: Aim) => (n.own && n.every < 0.65 ? Math.max(0.3, n.every * 1.3) : 0.36);
-export function gazeOf(run: Run): Aim | null { const n = notes.get(run.skills); return n && Math.abs(run.time - n.t) < hold(n) ? n : null; } // a picture is drawn a little before the last step, so the clock may stand before the note
+export function gazeOf(run: Run, skills: object = run.skills): Aim | null { const n = notes.get(skills); return n && Math.abs(run.time - n.t) < hold(n) ? n : null; } // a picture is drawn a little before the last step, so the clock may stand before the note

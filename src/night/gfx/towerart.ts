@@ -10,6 +10,8 @@ import { fixedGoal, quarterOf, roomSize, type Goal, type TowerMap } from "../wor
 import { TILE } from "../world/map";
 import type { Run } from "../game/run";
 import type { SpeciesAtlas } from "./species";
+import { HELD, POINTS, pitchOf } from "./aimpose";
+import { gazeOf } from "../game/gaze";
 import { EXTRA_ICONS, extraGlow, extraGround, extraLights, extraObjects } from "./towerextra";
 
 type Num = (v: number) => number;
@@ -210,10 +212,11 @@ export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: numb
 // ---------------------------------------------------------------- who you were
 export type Cast = { atlas: SpeciesAtlas; foot: number; fps: { idle: number; run: number; dash: number; attack: number }; tint: (img: HTMLCanvasElement, col: string) => HTMLCanvasElement };
 /** A former self: the figure itself, thin as breath, in the colour of its stroke, with a few of its rows out of place. */
-function former(c: Ctx, x: number, y: number, s: Self, t: number, A: Cast, col: string, thin: number) {
-  const F = A.atlas.frames, set = s.dash ? F.dash : s.moving ? F.run : s.castT > 0 ? F.attack : F.idle, fps = s.dash ? A.fps.dash : s.moving ? A.fps.run : s.castT > 0 ? A.fps.attack : A.fps.idle, img = set[Math.floor((s.t + s.n * 0.13) * fps) % set.length], glow = A.tint(img, col), w = -img.width / 2;
+function former(c: Ctx, x: number, y: number, s: Self, t: number, A: Cast, col: string, thin: number, run: Run) {
+  const F = A.atlas.frames, set = s.dash ? F.dash : s.moving ? F.run : s.castT > 0 ? F.attack : F.idle, fps = s.dash ? A.fps.dash : s.moving ? A.fps.run : s.castT > 0 ? A.fps.attack : A.fps.idle, g = s.dash ? null : gazeOf(run, s.skills), side = g?.side ?? s.face, n = Math.floor((s.t + s.n * 0.13) * fps) % set.length, k = g && s.moving && side * s.face < 0 ? set.length - 1 - n : n, atks = HELD[run.classId] ?? [1, 2, 3]; // it looks at what it shoots at, as you do (game/gaze)
+  const img = g?.own && POINTS[run.classId] ? A.atlas.aimed(s.moving ? k : -1, atks[Math.floor(t * 20) % atks.length], pitchOf(g.a)) : set[k], glow = A.tint(img, col), w = -img.width / 2;
   c.globalAlpha = 0.5 * thin; c.fillStyle = "#08060e"; c.fillRect(x - 7, y - 1, 14, 3); c.fillRect(x - 5, y - 2, 10, 5);
-  c.save(); c.translate(x, y - A.foot); if (s.face < 0) c.scale(-1, 1);
+  c.save(); c.translate(x, y - A.foot); if (side < 0) c.scale(-1, 1);
   c.globalAlpha = 0.8 * thin; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(glow, w + i, j);
   c.globalAlpha = Math.min(1, thin * 1.15); c.drawImage(img, w, 0); c.globalAlpha = 0.34; c.drawImage(glow, w, 0);
   const band = Math.floor((t * 46 + s.n * 29) % (img.height + 30)); if (band < img.height - 3) { c.globalAlpha = 0.9; c.drawImage(glow, 0, band, img.width, 3, w + (s.n & 1 ? 3 : -3), band, img.width, 3); }
@@ -226,9 +229,9 @@ const steps = (c: Ctx, X: Num, Y: Num, s: Self, col: string, k = 1) => { // the 
 export function towerObjects(list: List, c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number, on: On, A: Cast) {
   const q = tw.quarter, d = tw.dial, back = tw.state === "rewind";
   for (const p of d.posts) if (on(p.x, p.y, 90)) list(p.y - 2, () => { const s = column(q), hides = Math.abs(run.px - p.x) < 26 && run.py < p.y - 8 && run.py > p.y - 84; if (hides) c.globalAlpha = 0.5; c.drawImage(s.img, X(p.x) - s.ax, Y(p.y) - 2 - s.ay); c.globalAlpha = 1; });
-  for (const s of tw.selves) { const col = s.turned > 0 ? "#ff3a5e" : s.held > 0 ? "#7a88a0" : selfColor(s.n), thin = tw.goal === "minute" ? 1 : s.held > 0 ? 0.45 : s.over ? 0.62 : 0.86; if (s.moving || s.dash) steps(c, X, Y, s, col); list(s.y, () => { if (s.turned > 0) hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, col, thin); }); }
+  for (const s of tw.selves) { const col = s.turned > 0 ? "#ff3a5e" : s.held > 0 ? "#7a88a0" : selfColor(s.n), thin = tw.goal === "minute" ? 1 : s.held > 0 ? 0.45 : s.over ? 0.62 : 0.86; if (s.moving || s.dash) steps(c, X, Y, s, col); list(s.y, () => { if (s.turned > 0) hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, col, thin, run); }); }
   extraObjects(list, c, X, Y, tw, run, t, on);
-  for (const s of tw.shades) { steps(c, X, Y, s, "#ff4a6a", 1.4); list(s.y, () => { hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, "#ff3a5e", 0.4); }); }
+  for (const s of tw.shades) { steps(c, X, Y, s, "#ff4a6a", 1.4); list(s.y, () => { hoop(c, X(s.x), Y(s.y), 13, "#ff4a6a", 1, 2, 3, -t * 3); former(c, X(s.x), Y(s.y), s, t, A, "#ff3a5e", 0.4, run); }); }
   for (const w of tw.wheels) if (on(w.x, w.y, 60)) list(w.y - 6, () => { const s = winder(((Math.floor(w.p * 96) % 6) + 6) % 6, q); c.drawImage(s.img, X(w.x) - s.ax, Y(w.y) - 4 - s.ay); });
   for (const b of tw.bells) if (on(b.x, b.y, 60)) list(b.y - 4, () => { const k = b.rung ? tw.t - b.t : 9, sw = k < 1.2 ? Math.round(Math.sin(k * 19) * (1 - k / 1.2) * 3) : 0, s = bellArt(sw, b.rung, q); c.drawImage(s.img, X(b.x) - s.ax, Y(b.y) - 4 - s.ay); });
   for (const s of tw.stairs) if (on(s.x, s.y, 90)) list(s.y - 6, () => { const n = Math.max(1, Math.min(9, Math.ceil(age(s, t) * 13))), m = stairArt(n, q); c.drawImage(m.img, X(s.x) - m.ax, Y(s.y) - m.ay); });
