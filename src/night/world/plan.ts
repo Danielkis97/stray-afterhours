@@ -280,6 +280,20 @@ export function planCity(seed: number, want?: PlanId): CityMap {
     for (const i of got) for (const d of [1, -1, MAP_W, -MAP_W]) { if (tiles[i + d] !== T.Water) continue; let k = 1; while (k < best && tiles[i + d * k] === T.Water) k++; const e = i + d * k, o = d === 1 || d === -1 ? MAP_W : 1; if (k < best && seen[e] === 1 && seen[e + o] === 1 && seen[e - o] === 1 && seen[i + o] === 2 && seen[i - o] === 2) { best = k; at0 = i; dir = d; } }
     if (at0 < 0) return false; const o = Math.abs(dir) === 1 ? MAP_W : 1; for (let k = 1; k < best; k++) for (const q of [-1, 0, 1]) if (tiles[at0 + dir * k + o * q] === T.Water) tiles[at0 + dir * k + o * q] = T.Bridge; return true;
   }
+  // And no quarter hangs on a gap of one tile: the shortest way through what stands in between is opened two tiles wide.
+  { const free = (i: number) => walk(tiles[i]) && walk(tiles[i + 1]) && walk(tiles[i + 256]) && walk(tiles[i + 257]), part = new Int32Array(N), group: number[][] = []; let id = 0;
+    for (let s = LO * 257; s < N; s++) { if (part[s] || !free(s)) continue; id++; const g = [s]; part[s] = id; for (let h = 0; h < g.length; h++) for (const j of [g[h] - 1, g[h] + 1, g[h] - 256, g[h] + 256]) if (!part[j] && free(j)) { part[j] = id; g.push(j); } group.push(g); }
+    let main = 0; group.forEach((g, n) => { if (g.length > group[main].length) main = n; }); const cost = new Int32Array(N), from = new Int32Array(N);
+    group.forEach((g, n) => {
+      if (n === main || g.length < 14) return; cost.fill(1e9); let now = g.slice(), next: number[] = [], end = -1; for (const i of g) { cost[i] = 0; from[i] = -1; }
+      for (let c = 0; c < 60 && end < 0 && now.length; c++) { // rings of the same price: what is open costs nothing
+        for (let h = 0; h < now.length && end < 0; h++) { const i = now[h]; if (cost[i] !== c) continue; if (part[i] === main + 1) { end = i; break; }
+          for (const j of [i - 1, i + 1, i - 256, i + 256]) { const x = j & 255, y = j >> 8; if (x < LO || y < LO || x > HI - 2 || y > HI - 2) continue; const q = c + (free(j) ? 0 : 1); if (q >= cost[j]) continue; cost[j] = q; from[j] = i; (q === c ? now : next).push(j); } }
+        now = next; next = [];
+      }
+      for (let i = end; i >= 0; i = from[i]) for (const j of [i, i + 1, i + 256, i + 257]) if (tiles[j] === T.Water) tiles[j] = T.Bridge; else if (bat[j] >= 0) drop(bat[j]);
+    });
+  }
   const kept = buildings.filter((_, n) => !gone.has(n));
   const ring = (x: number, y: number, w: number, h: number) => kept.push({ x, y, w, h, wall: Math.min(3, h - 1), style: rng.int(6), district: own[idx(Math.min(HI - 6, Math.max(LO + 6, x)), Math.min(HI - 6, Math.max(LO + 6, y)))] as District, seed: rng.int(1e9) });
   for (let x = 0; x < MAP_W; x += 12) { ring(x, 0, Math.min(12, MAP_W - x), LO); ring(x, HI, Math.min(12, MAP_W - x), MAP_H - HI); }
@@ -329,6 +343,12 @@ function furnish(q: Raw): CityMap {
   }
   take(crane);
   // The sluice stands at the end of a bridge, and its water runs down the longer of the two ways from there.
+  // Its wheel is as wide as an alley: never where the ground round it falls into two halves.
+  const mouth = (tx: number, ty: number) => {
+    const left = new Uint8Array(169); let n = 0, from = -1; for (let j = 0; j < 13; j++) for (let i = 0; i < 13; i++) if (ok(tx + i - 6, ty + j - 6) && !(j >= 5 && j <= 6 && i >= 4 && i <= 8)) { left[j * 13 + i] = 1; if (j === 7 && i === 6) from = j * 13 + i; }
+    if (from < 0) return true; const g = [from]; left[from] = 2; for (let h = 0; h < g.length; h++) { const q = g[h], x = q % 13; for (const [d, can] of [[-1, x > 0], [1, x < 12], [-13, q > 12], [13, q < 156]] as const) if (can && left[q + d] === 1) { left[q + d] = 2; g.push(q + d); } }
+    for (const v of left) if (v === 1) n++; return n > 5;
+  };
   type Way = { x: number; y: number; along: "x" | "y"; back: number; fore: number; at: MarkSpot; k: number }; let way: Way | null = null;
   const reach = (x: number, y: number, dx: number, dy: number) => { let r = 0, bad = 0; for (let k = 1; k <= 25; k++) { let n = 0; for (let q = -2; q <= 2; q++) if (ok(Math.floor(x / TILE) + dx * k + dy * q, Math.floor(y / TILE) + dy * k + dx * q)) n++; if (n < 2 && ++bad > 1) break; r = k; } return r * TILE; };
   for (const s of S.streets) {
@@ -337,13 +357,16 @@ function furnish(q: Raw): CityMap {
       const on = at(Math.floor(x), Math.floor(y)) === T.Bridge; if (on && !from) from = [x, y]; if (!on && from) {
         const mx = ((from[0] + last[0]) / 2) * TILE, my = ((from[1] + last[1]) / 2) * TILE, along = Math.abs(ux) > Math.abs(uy) ? "x" as const : "y" as const, back = along === "x" ? reach(mx, my, -1, 0) : reach(mx, my, 0, -1), fore = along === "x" ? reach(mx, my, 1, 0) : reach(mx, my, 0, 1);
         const k = back + fore - Math.abs(Math.min(Math.abs(ux), Math.abs(uy))) * 300 + rng.next() * 260 + (Math.hypot(mx - spawn.x, my - spawn.y) < 500 ? -500 : 0);
-        if (!way || k > way.k) { let best: MarkSpot | null = null, bd = 1e9; const bx = Math.floor(mx / TILE), by = Math.floor(my / TILE); for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) { const tx = bx + i, ty = by + j, t = at(tx, ty); if ((t !== T.Sidewalk && t !== T.Quay && t !== T.Path && t !== T.Grass && t !== T.Plaza && t !== T.Yard) || !clear(tx - 1, ty, tx + 1, ty + 2) || at(tx - 1, ty) === T.Road || at(tx + 1, ty) === T.Road) continue; const d = Math.hypot(i, j) + (at(tx, ty + 1) === T.Road ? 0 : 1.5), px = tx * TILE + 8, py = ty * TILE + 4; if (d < bd && far(px, py, 220)) { bd = d; best = { x: px, y: py }; } } if (best) way = { x: mx, y: my, along, back: Math.min(400, back), fore: Math.min(400, fore), at: best, k }; }
+        if (!way || k > way.k) { let best: MarkSpot | null = null, bd = 1e9; const bx = Math.floor(mx / TILE), by = Math.floor(my / TILE); for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) { const tx = bx + i, ty = by + j, t = at(tx, ty); if ((t !== T.Sidewalk && t !== T.Quay && t !== T.Path && t !== T.Grass && t !== T.Plaza && t !== T.Yard) || !clear(tx - 1, ty, tx + 1, ty + 2) || at(tx - 1, ty) === T.Road || at(tx + 1, ty) === T.Road) continue; const d = Math.hypot(i, j) + (at(tx, ty + 1) === T.Road ? 0 : 1.5) + (mouth(tx, ty) ? 14 : 0), px = tx * TILE + 8, py = ty * TILE + 4; if (d < bd && far(px, py, 220)) { bd = d; best = { x: px, y: py }; } } if (best) way = { x: mx, y: my, along, back: Math.min(400, back), fore: Math.min(400, fore), at: best, k }; }
         from = null;
       }
       last = [x, y];
     }
   }
-  if (!way) { const p = search((tx, ty) => clear(tx - 1, ty, tx + 1, ty + 2) && (at(tx, ty) === T.Quay || at(tx, ty) === T.Sidewalk), (tx, ty) => ({ x: tx * TILE + 8, y: ty * TILE + 4 }), District.Spillway, 300) ?? { x: spawn.x + 200, y: spawn.y }, h = reach(p.x, p.y + 40, 1, 0) + reach(p.x, p.y + 40, -1, 0) >= reach(p.x, p.y + 40, 0, 1) + reach(p.x, p.y + 40, 0, -1); way = { x: p.x, y: p.y + 40, along: h ? "x" : "y", back: Math.min(400, h ? reach(p.x, p.y + 40, -1, 0) : reach(p.x, p.y + 40, 0, -1)), fore: Math.min(400, h ? reach(p.x, p.y + 40, 1, 0) : reach(p.x, p.y + 40, 0, 1)), at: p, k: 0 }; }
+  if (way && (way as Way).back + (way as Way).fore < 260) { // a bridge between two walls: the water goes where there is a street for it
+    let best: Way | null = null; for (let n = 0; n < 24; n++) { const p = search((tx, ty) => clear(tx - 1, ty, tx + 1, ty + 2) && [T.Quay, T.Sidewalk].includes(at(tx, ty) as never) && !mouth(tx, ty), (tx, ty) => ({ x: tx * TILE + 8, y: ty * TILE + 4 }), District.Spillway, 220); if (!p) break; for (const along of ["x", "y"] as const) { const [i, j] = along === "x" ? [1, 0] : [0, 1], back = Math.min(400, reach(p.x, p.y + 40, -i, -j)), fore = Math.min(400, reach(p.x, p.y + 40, i, j)); if (!best || back + fore > best.back + best.fore) best = { x: p.x, y: p.y + 40, along, back, fore, at: p, k: 0 }; } } if (best) way = best;
+  }
+  if (!way) { const p = search((tx, ty) => clear(tx - 1, ty, tx + 1, ty + 2) && (at(tx, ty) === T.Quay || at(tx, ty) === T.Sidewalk) && !mouth(tx, ty), (tx, ty) => ({ x: tx * TILE + 8, y: ty * TILE + 4 }), District.Spillway, 300) ?? { x: spawn.x + 200, y: spawn.y }, h = reach(p.x, p.y + 40, 1, 0) + reach(p.x, p.y + 40, -1, 0) >= reach(p.x, p.y + 40, 0, 1) + reach(p.x, p.y + 40, 0, -1); way = { x: p.x, y: p.y + 40, along: h ? "x" : "y", back: Math.min(400, h ? reach(p.x, p.y + 40, -1, 0) : reach(p.x, p.y + 40, 0, -1)), fore: Math.min(400, h ? reach(p.x, p.y + 40, 1, 0) : reach(p.x, p.y + 40, 0, 1)), at: p, k: 0 }; }
   take(way.at);
 
   // Lamps along the kerbs, the quays and the park paths.

@@ -2,6 +2,7 @@
 // thing when a Stray wakes it, and rests for a while afterwards. Whoever wakes all five in one night hears the
 // Thirteenth Bell. They have a random stream of their own, so the night's other draws stay what they were.
 // Drawing: gfx/markart.
+import { unplug } from "../world/unplug";
 import { Rng } from "../core/rng";
 import { MAP_W, T, TILE, idx, type CityMap, type Prop, type PropKind } from "../world/map";
 import type { CityPlan } from "../world/plan";
@@ -65,6 +66,7 @@ export class Landmarks {
     this.place(map, "oak", m.oak.x, m.oak.y, [["m_oak", 0, 0, 34, 14, 0]], 88);
     this.place(map, "sluice", m.sluice.x, m.sluice.y, [["m_sluice", 0, 0, 40, 10, 0]], 40);
     this.place(map, "crane", m.crane.x, m.crane.y, [["m_crane", 0, 0, 52, 16, 0]], 66);
+    unplug(map);
   }
   private flood: CityPlan["flood"] | null = null;
   private place(map: CityMap, kind: MarkKind, x: number, y: number, solid: [PropKind, number, number, number, number, number][], clear: number) {
