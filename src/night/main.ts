@@ -18,6 +18,7 @@ import { runSlip, slipHtml, type Slip } from "./ui/tollslip";
 import { endFoe } from "./ui/endfoe";
 import { mountTitle, type Title } from "./ui/title";
 import { firstWord, wantsAWord } from "./ui/goal";
+import { NightMapPage } from "./ui/nightmap";
 import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
@@ -204,7 +205,7 @@ document.getElementById("app")!.innerHTML = `
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div><div class="law hidden" id="law"></div><div class="ahead hidden" id="ahead"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
-  <div class="hud-map frame"><canvas id="minimap" width="160" height="160"></canvas><div class="objectives" id="objectives"></div></div>
+  <div class="hud-map frame"><canvas id="minimap" width="160" height="160" aria-label="Open the map"></canvas><kbd class="map-key" data-btn="V">${keyOf("map")}</kbd><div class="objectives" id="objectives"></div></div>
   <div class="hud-job hidden" id="job"></div>
   <div class="hud-crew" id="crew"></div>
   <div class="hud-skills" id="skills"></div>
@@ -251,7 +252,7 @@ let run: Run | null = null;
 let view: RunView | null = null;
 let showcase: { run: Run; view: RunView; t: number } | null = null;
 let minimapBase: HTMLCanvasElement | null = null;
-let overlayMode: "" | "dawn" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" | "opening" = "";
+let overlayMode: "" | "dawn" | "levelup" | "arcana" | "pause" | "shrine" | "end" | "stash" | "help" | "creator" | "settings" | "map" | "restore" | "trip" | "away" | "talk" | "journal" | "title" | "opening" | "nightmap" = "";
 let stopCreator: (() => void) | null = null;
 let blessings: Blessing[] = [];
 const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22, armor: 27, luck: 26, multi: 29, haste: 21, reroll: 31 };
@@ -917,6 +918,10 @@ function openMap() {
   overlay("", "map"); $("overlay").classList.add("map"); worldMap.show($("overlay"));
 }
 $("hub-map").onclick = openMap;
+// The map of a night (ui/nightmap): the night stands still while one looks at it.
+const nightMap = new NightMapPage({ close: () => resume(), sound: (c) => sound.play(c), keys: { get map() { return keyOf("map"); }, close: "Esc" } });
+function openNightMap() { if (!run || run.phase !== "play" || overlayMode || scene !== "run" || run.bossIntro > 0) return; run.phase = "paused"; overlay(nightMap.html(run), "nightmap"); $("overlay").classList.add("map"); nightMap.show($("overlay"), run); }
+$("minimap").onclick = openNightMap;
 let hubMapT = 0;
 function drawHubMap(now: number) {
   if (!hub || !worldMap || now - hubMapT < 66) return;
@@ -1570,7 +1575,7 @@ function tellMissing(row: HTMLElement) {
   toast(short.length ? `NOT ENOUGH ${short.join(", ")}` : (b.title || b.textContent || "Not yet").trim().toUpperCase()); sound.play("thunk");
 }
 function closeOverlay() {
-  const was = overlayMode; $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide(); talkView.stop();
+  const was = overlayMode; $("overlay").classList.remove("scene", "map", "guard"); worldMap?.hide(); nightMap.hide(); talkView.stop();
   stopCreator?.();
   stopCreator = null;
   overlayMode = "";
@@ -2263,6 +2268,7 @@ function openBestiary() {
 // ---------------------------------------------------------------- settings (how it looks and feels, never the simulation)
 let settingsBack = () => closeOverlay();
 function refreshHudKeys() {
+  const m = document.querySelector(".map-key"); if (m) m.textContent = keyOf("map");
   const d = document.querySelector("#btn-dash kbd"), u = document.querySelector("#btn-ult kbd"), h = document.querySelector(".hub-help kbd[data-act='use']");
   if (d) d.textContent = keyOf("dash"); if (u) u.textContent = keyOf("ult"); if (h) h.textContent = keyOf("use");
 }
@@ -2375,7 +2381,7 @@ function openHelp() {
       ${row("#ff8a3a", "Elements", (["fire", "frost", "volt", "toxic"] as const).map((e) => `<img src="${elementIcon(e)}" alt=""/>`).join(""), "Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.")}
       ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
       ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
-      ${row("#c8c0ff", "The map", sign("key"), "Lookout towers drop keys for Lucky Cat shrines. Hideout stashes hold chests. A pirate radio makes every enemy tougher until you smash its mast: follow the pink arrow.")}
+      ${row("#c8c0ff", "The map", sign("key"), `Another city every night. ${TOUCH ? "Touch the small map" : `<kbd data-btn='V'>${keyOf("map")}</kbd>`} to see all of it. Tonight's work pays until morning. Lookout towers drop keys for Lucky Cat shrines, hideout stashes hold chests, and a pirate radio makes every enemy tougher until you smash its mast.`)}
       ${row("#ff5a4a", "Tollkeepers", foe("ratking"), "A boss every five waves or so, ten of them up to wave 50, in another order every night. The Landlord is always the last. At half health they get angry and change their moves. Red circles and lines are attacks. Move.")}
       ${row("#7fd98a", "Extraction van", `<img src="${vanSprite(0).img.toDataURL()}" alt=""/>`, "After every Tollkeeper a van pulls up for 45 seconds. Stand in its green zone for 3 seconds to bank your loot. Die before that and the run bag is gone.")}
       ${row("#ffc83a", "Golden Rat", foe("goldrat"), "Sometimes a Golden Rat runs through the city. Catch it before it escapes for a jackpot chest.")}
@@ -2446,7 +2452,7 @@ $("world").addEventListener("click", (e) => {
 
 /** Escape and B: one step back, from everywhere. Only cards that must be chosen stay. */
 function goBack() {
-  if (overlayMode === "pause") resume();
+  if (overlayMode === "pause" || overlayMode === "nightmap") resume();
   else if (overlayMode === "settings") { importArmed = false; settingsBack(); }
   else if (overlayMode === "shrine") leaveShrine();
   else if (overlayMode === "restore") stopRestore();
@@ -2474,7 +2480,7 @@ addEventListener("keydown", (e) => {
   if (overlayMode === "talk") { e.preventDefault(); if (!e.repeat) talkView.key(k); return; }
   if (overlayMode === "journal") { if (k === "j" && !e.repeat) closeOverlay(); if (["arrowleft", "arrowright", "a", "d"].includes(k)) turnJournal(bookHost, k === "a" || k === "arrowleft" ? -1 : 1); }
   else if (k === "j" && !e.repeat) openBook();
-  if (k === "m" && !e.repeat) openMap();
+  if (k === "m" && !e.repeat) { if (overlayMode === "nightmap") resume(); else if (run) openNightMap(); else openMap(); }
   if (k === "escape" && !e.repeat) goBack();
   if (k === "e" && !e.repeat && run?.phase === "play" && !openShrine()) useAbility();
   if (k === "f" && !e.repeat && run?.phase === "play") useAbility();
@@ -2594,6 +2600,7 @@ function padStep(dt: number) {
     if (hit(p, "back")) { if (walking) cur?.blur(); else key("escape"); }
     if (p.take(START)) key("escape");
     if (hit(p, "reroll")) key("r");
+    if (overlayMode === "nightmap" && hit(p, "map")) { resume(); return; }
     if (overlayMode === "journal") { if (hit(p, "next")) turnJournal(bookHost, 1); if (hit(p, "prev")) turnJournal(bookHost, -1); }
     return;
   }
@@ -2602,6 +2609,7 @@ function padStep(dt: number) {
     if (hit(p, "use")) key("e");
     if (hit(p, "ult")) key("q");
     if (hit(p, "ability")) key("f");
+    if (hit(p, "map")) { key("m"); return; }
     if (p.take(START) || hit(p, "pause")) key("escape");
     return;
   }
@@ -2677,6 +2685,7 @@ function picture(now: number) {
     renderer.setNight(true); renderer.setWide(!!run.arena);
     between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);
+    if (overlayMode === "nightmap") nightMap.draw(run, dt); else if (run.phase === "play" && run.time > 3) nightMap.warm(run, 1);
     if (run.phase !== "dead" && faceAhead(run, 2.5)) { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;

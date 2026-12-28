@@ -17,7 +17,7 @@ export const PAD_ACTIONS: { id: PadAct; at: Where[]; on: number[]; key?: string;
   { id: "ability", at: ["fight"], on: [4], key: "ability" },
   { id: "pause", at: ["fight"], on: [1] },
   { id: "board", at: ["town"], on: [3], key: "skate" },
-  { id: "map", at: ["town"], on: [8], key: "map" },
+  { id: "map", at: ["fight", "town"], on: [8], key: "map" },
   { id: "journal", at: ["town"], on: [5, 4], key: "journal" },
   { id: "pick", at: ["menu", "town"], on: [0], label: "Pick (in menus)" },
   { id: "back", at: ["menu"], on: [1], label: "Back (in menus)" },
