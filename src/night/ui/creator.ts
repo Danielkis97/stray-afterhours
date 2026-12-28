@@ -24,8 +24,8 @@ const LENS: Record<AnySlot, [number, number, number, number, View, number]> = {
   top: [22, 45, 40, 36, "front", 2], pants: [22, 50, 40, 36, "front", 2], shoes: [22, 52, 40, 36, "front", 2], hands: [22, 42, 40, 36, "front", 2], back: [22, 36, 40, 36, "back", 2], held: [22, 38, 40, 36, "front", 2], build: [2, 14, 80, 72, "front", 1], stance: [2, 14, 80, 72, "front", 1],
 };
 const KIND: [number, number, number, number] = [23, 16, 38, 33], FULL: [number, number, number, number] = [15, 11, 52, 74];
-/** Beside fur and skin only the colour of what one is choosing right now. */
-const tints = (r: string, s: AnySlot, all: Paint[]) => (r !== "stray" ? all : all.filter((c) => c === "fur" || c === "skin" || c === (s === "eyes" ? "eyes" : "hair"))); // (a natural crop has the colour of the fur)
+/** Beside fur and skin only the colour of what one is choosing right now. People and robots have no fur. */
+const tints = (r: string, s: AnySlot, all: Paint[], kind: Appearance["archetype"]) => (r !== "stray" ? all : all.filter((c) => (c === "fur" && kind !== "smooth" && kind !== "robot") || c === "skin" || c === (s === "eyes" ? "eyes" : "hair")));
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const VIEWS: View[] = ["front", "side", "back"];
 
@@ -113,7 +113,8 @@ function drawStage(g: CanvasRenderingContext2D, img: HTMLCanvasElement, t: numbe
 // Character creator inside the shared overlay element. Calls onSave with the final look.
 export function openCreator(root: HTMLElement, opts: { name: string; appearance?: Appearance; first: boolean; onSave: (name: string, a: Appearance) => void; onClose: () => void }) {
   let a: Appearance = structuredClone(opts.appearance ?? DEFAULT_APPEARANCE);
-  let view: View = "front", anim: WAnim = "idle", since = 0, t = 0, raf = 0, last = performance.now(), rail = RAILS[0], slot: AnySlot = "hair";
+  let view: View = "front", anim: WAnim = "idle", since = 0, t = 0, raf = 0, last = performance.now(), rail = RAILS[0], slot: AnySlot = "hair", bare = false; // bare: the hat is off while the hair is being done
+  const before = structuredClone(a), hatless = (): Appearance => (bare && a.layers.headwear !== "none" ? { ...a, layers: { ...a.layers, headwear: "none" } } : a); let seen = a;
   const drops: Drop[] = [];
   const thumb = (i: number, cls = "") => `<canvas width="1" height="1" data-pic="${i}"${cls ? ` class="${cls}"` : ""}></canvas>`;
   root.innerHTML = `<div class="creator">
@@ -128,7 +129,8 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
           <button class="cr-rot" data-rot="-1" aria-label="Turn left">◀</button><button class="cr-rot" data-rot="1" aria-label="Turn right">▶</button></div>
         <div class="cr-seg" role="group" aria-label="View"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button></div>
         <div class="cr-seg" role="group" aria-label="Animation"><button data-anim="idle">Idle</button><button data-anim="walk">Walk</button><button data-anim="run">Run</button><button data-anim="cast">Act</button><button data-anim="wave">Wave</button><button data-anim="dance">Dance</button></div>
-        <button class="btn teal cr-random" id="cr-random">🎲 Randomize</button>
+        <div class="cr-both"><button class="btn teal cr-random" id="cr-random">🎲 Randomize</button><button class="btn" id="cr-undo">Start over</button></div>
+        <p class="cr-hat" id="cr-hat" hidden>Hat off while you do your hair.</p>
       </section>
       <section class="creator-controls frame">
         <div class="cr-tabs" role="tablist">${RAILS.map((r) => `<button role="tab" data-rail="${r.id}">${r.name}</button>`).join("")}</div>
@@ -153,18 +155,19 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
   const worn = (s: AnySlot) => { const l = layerOptions(s), i = Math.max(0, l.findIndex((o) => o.id === a.layers[s])); return { l, i, cur: l[i] }; };
   const wear = (s: AnySlot, id: string): Appearance => ({ ...a, layers: { ...a.layers, [s]: id, ...(["eyes", "brows", "mouth", "hair"].includes(s) ? { face: "none", headwear: "none" } : s === "neck" ? { held: "none" } : s === "top" ? { held: "none", neck: "none", back: "none", stance: "easy" } : s === "back" ? { neck: "none", hair: "none" } : s === "hands" ? { held: "none", stance: "easy" } : {}) } });
   const render = () => {
-    a = structuredClone(a); // a new object for each look: the finished pictures are kept per object
+    a = structuredClone(a); seen = hatless(); // a new object for each look: the finished pictures are kept per object
+    $("cr-hat").hidden = seen === a; ($("cr-undo") as HTMLButtonElement).disabled = JSON.stringify([a.archetype, a.colors, a.layers]) === JSON.stringify([before.archetype, before.colors, before.layers]);
     const shown = rail.id === "stray"; $("cr-arch").hidden = !shown; $("cr-presets").hidden = rail.id !== "ready";
     root.querySelectorAll<HTMLButtonElement>("[data-arch]").forEach((b) => b.setAttribute("aria-pressed", String(a.archetype === b.dataset.arch)));
     root.querySelectorAll<HTMLButtonElement>("[data-rail]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rail === rail.id)));
     $("cr-slots").innerHTML = rail.slots.map((s) => {
       const { l, i, cur } = worn(s);
-      return `<div class="cr-slot${s === slot ? " on" : ""}"><button data-step="${s}:-1" aria-label="Previous ${SLOT_LABEL[s]}">◀</button><button class="cr-pick" data-pick="${s}"><span>${SLOT_LABEL[s]}<small>${i + 1}/${l.length}</small></span><em>${cur.name}</em></button><button data-step="${s}:1" aria-label="Next ${SLOT_LABEL[s]}">▶</button></div>`;
+      return `<div class="cr-slot${s === slot ? " on" : ""}"><button data-step="${s}:-1" aria-label="Previous ${SLOT_LABEL[s]}">◀</button><button class="cr-pick" data-pick="${s}"><span>${SLOT_LABEL[s]}<small>${i + 1}/${l.length}</small></span><em>${cur.name}</em></button><button data-step="${s}:1" aria-label="Next ${SLOT_LABEL[s]}">▶</button>${cur.id !== "none" && s !== "hair" && s !== "brows" && l.some((o) => o.id === "none") ? `<button class="cr-off" data-off="${s}" aria-label="Take off: ${SLOT_LABEL[s]}" title="Take it off">✕</button>` : ""}</div>`;
     }).join("");
     const { l } = worn(slot), box = $("cr-opts"); box.hidden = !rail.slots.length;
     if (listed !== slot) { listed = slot; box.innerHTML = l.map((o, i) => `<button data-opt="${slot}:${o.id}" title="${esc(o.name)}" aria-label="${SLOT_LABEL[slot]}: ${esc(o.name)}">${thumb(i, "cr-opt")}</button>`).join(""); box.scrollTop = 0; }
     root.querySelectorAll<HTMLButtonElement>("[data-opt]").forEach((b) => { const on = b.dataset.opt === `${slot}:${worn(slot).cur.id}`; b.setAttribute("aria-pressed", String(on)); if (on && (b.offsetTop < box.scrollTop || b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = b.offsetTop - 8; });
-    $("cr-colors").innerHTML = tints(rail.id, slot, rail.colors).map((k) => { const now = k === "skin" ? skinOf(a) : a.colors[k], list = swatches(k); return `<div class="cr-color"><span>${COLOR_LABEL[k]}</span><div>${(list.includes(now) ? list : [now, ...list]).map((c) => `<button class="sw" data-color="${k}:${c}" style="--c:${c}" aria-label="${COLOR_LABEL[k]} ${c}" aria-pressed="${now === c}"></button>`).join("")}</div></div>`; }).join("");
+    $("cr-colors").innerHTML = tints(rail.id, slot, rail.colors, a.archetype).map((k) => { const now = k === "skin" ? skinOf(a) : k === "hair" && a.layers.hair === "none" ? a.colors.fur : a.colors[k], list = swatches(k); return `<div class="cr-color"><span>${COLOR_LABEL[k]}</span><div>${(list.includes(now) ? list : [now, ...list]).map((c) => `<button class="sw" data-color="${k}:${c}" style="--c:${c}" aria-label="${COLOR_LABEL[k]} ${c}" aria-pressed="${now === c}"></button>`).join("")}</div></div>`; }).join("");
     root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
     root.querySelectorAll<HTMLButtonElement>("[data-anim]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.anim === anim)));
     const [x, y, w, h, v, k] = LENS[slot];
@@ -175,6 +178,7 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
   root.onclick = (e) => {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
+    const about = b.dataset.pick ?? (b.dataset.opt ?? b.dataset.step ?? "").split(":")[0]; if (about || b.dataset.rail || b.dataset.off) bare = about === "hair"; else if (b.dataset.color) bare = b.dataset.color.startsWith("hair:");
     if (b.dataset.view) view = b.dataset.view as View;
     else if (b.dataset.rot) view = VIEWS[(VIEWS.indexOf(view) + Number(b.dataset.rot) + VIEWS.length) % VIEWS.length];
     else if (b.dataset.anim) play(b.dataset.anim as WAnim);
@@ -185,9 +189,11 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
     else if (b.dataset.step) {
       const [s, dir] = b.dataset.step.split(":") as [AnySlot, string], { l, i } = worn(s);
       a.layers[s] = l[(i + Number(dir) + l.length) % l.length].id; slot = s;
-    } else if (b.dataset.color) { const [k, c] = b.dataset.color.split(":"); a.colors[k as Paint] = c; }
+    } else if (b.dataset.off) { slot = b.dataset.off as AnySlot; a.layers[slot] = "none"; }
+    else if (b.dataset.color) { const [k, c] = b.dataset.color.split(":"); a.colors[k as Paint] = c; if (k === "hair" && a.layers.hair === "none") a.layers.hair = "crop"; } // the natural crop is as brown as the fur: whoever picks a colour wants to see it
     else if (b.dataset.preset) a = structuredClone(PRESETS[Number(b.dataset.preset)].a);
-    else if (b.id === "cr-random") a = randomAppearance();
+    else if (b.id === "cr-random") { a = randomAppearance(); bare = false; }
+    else if (b.id === "cr-undo") { a = structuredClone(before); bare = false; }
     else if (b.id === "cr-save") { stop(); opts.onSave($<HTMLInputElement>("cr-name").value, a); return; }
     else if (b.id === "cr-cancel") { stop(); opts.onClose(); return; }
     else return;
@@ -202,7 +208,7 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
     t += dt;
     last = now;
     const u = t - since, w = WANIMS[anim], rests = anim === "idle" && u % 9 > 7.7, play = rests ? "gesture" : anim; // now and then a hand through the hair
-    drawStage(g, figureNow(a, view, play, Math.floor((rests ? (u % 9) - 7.7 : u) * (rests ? WANIMS.gesture.fps : w.fps))), t, drops, dt);
+    drawStage(g, figureNow(seen, view, play, Math.floor((rests ? (u % 9) - 7.7 : u) * (rests ? WANIMS.gesture.fps : w.fps))), t, drops, dt);
     out.imageSmoothingEnabled = false;
     out.drawImage(stage, CX, CY, CW, CH, 0, 0, CW, CH);
     for (const t0 = performance.now(); queue.length && performance.now() - t0 < 5; ) queue.shift()!();

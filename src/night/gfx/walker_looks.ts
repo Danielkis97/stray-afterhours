@@ -8,7 +8,7 @@ type Opt = { id: string; name: string };
 const of = (r: Record<string, { name: string; folk?: boolean }>): Opt[] => Object.entries(r).filter(([, v]) => !v.folk).map(([id, v]) => ({ id, name: v.name }));
 const list = (s: string): Opt[] => s.split(",").map((x) => { const [id, name] = x.trim().split(":"); return { id, name }; });
 export const OPTIONS: Record<AnySlot, Opt[]> = {
-  hair: ["none", "wolfcut", ...HAIR_OPTIONS.map((h) => h.id).filter((h) => h !== "none" && h !== "wolfcut")].map((id) => HAIR_OPTIONS.find((h) => h.id === id)!),
+  hair: ["none", "crop", "wolfcut", ...HAIR_OPTIONS.map((h) => h.id).filter((h) => !["none", "crop", "wolfcut"].includes(h))].map((id) => HAIR_OPTIONS.find((h) => h.id === id)!),
   eyes: list("big:Bright, sharp:Sharp, dot:Small, sleepy:Sleepy, happy:Happy, slit:Slit pupils, star:Starry, tired:Tired, wink:Winking, dark:All black, odd:One of each, glow:Glowing"),
   brows: list("flat:Level, none:None, angry:Fierce, thick:Thick, worried:Worried, raised:Raised, cut:Scarred"),
   mouth: list("smile:Smile, grin:Grin, smirk:Smirk, flat:Straight, open:Open, wide:Wide, fang:Fang, pout:Pout, tongue:Tongue out, lips:Lipstick, lolly:Lollipop, straw:Blade of grass, gum:Bubble gum"),

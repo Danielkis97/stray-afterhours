@@ -1,3 +1,4 @@
+import { bump } from "./gfx/bump";
 import "./style.css";
 import { pen } from "./gfx/surface";
 import { wordmark } from "./ui/wordmark";
@@ -189,10 +190,11 @@ document.getElementById("app")!.innerHTML = `
     <section class="panel frame">
       <div class="eyebrow"><span>CHOOSE YOUR WAKER</span></div>
       <div class="picks" id="picks"></div>
-      <h3 id="class-title"></h3>
-      <div class="class-info" id="class-info"></div>
-      <div class="eyebrow" style="margin-top:14px"><span>EQUIPPED GEAR</span><span id="gear-power"></span></div>
-      <div class="gear" id="gear"></div>
+      <div class="prep-name"><h3 id="class-title"></h3><div class="prep-style" id="class-style"></div></div>
+      <div class="prep-tabs" id="prep-tabs" role="tablist"></div>
+      <div class="prep-page"><div class="class-info" id="class-info"></div>
+      <div class="gear-box"><div class="eyebrow"><span>EQUIPPED GEAR</span><span id="gear-power"></span></div>
+      <div class="gear" id="gear"></div></div></div>
     </section>
   </div>
 </section>
@@ -284,11 +286,23 @@ function renderPicks() {
   fitFaces($("picks"));
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; renderPicks(); renderClass(); }));
 }
+/** What the panel tells about somebody, a page each, so that the whole choice stands on one screen. */
+type PrepTab = "who" | "skills" | "cred";
+let prepTab: PrepTab = "who";
+function renderTabs() {
+  const n = document.querySelectorAll("#class-info .chip").length, lv = credLevel(credOf(classRecord(profile, classId as SpeciesId)));
+  $("prep-tabs").innerHTML = ([["who", "About", ""], ["skills", "Skills", n], ["cred", "Street Cred", lv]] as const).map(([id, name, i]) => `<button role="tab" data-prep="${id}" aria-selected="${id === prepTab}">${name}${i ? ` <i>${i}</i>` : ""}</button>`).join("");
+  document.querySelector<HTMLElement>(".panel")!.dataset.tab = prepTab;
+  document.querySelectorAll<HTMLButtonElement>("[data-prep]").forEach((b) => (b.onclick = () => { prepTab = b.dataset.prep as PrepTab; renderTabs(); document.querySelector(".prep-page")!.scrollTop = 0; document.querySelector<HTMLElement>(`[data-prep="${prepTab}"]`)?.focus({ preventScroll: true }); }));
+}
 function renderClass() {
-  const c = CLASSES[classId], sk = SKILLS[c.start];
+  const c = CLASSES[classId], sk = SKILLS[c.start], ult = ULTIMATES[classId];
   const locked = !isUnlocked(profile, classId), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : ""}`;
+  $("class-style").innerHTML = `<span>${esc(c.style.toUpperCase())}</span><span class="nums">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</span>`;
+  const shut = locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : "";
+  $("class-info").innerHTML = `<div class="on-who">${shut}<div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}<div class="start"><i class="ult-dot" style="--c:${ult.color}"></i><span>Ultimate: <b>${esc(ult.name)}</b> · ascends into ${esc(ASCENSIONS[classId].name)}<br><small>${esc(ult.blurb)}</small></span></div><div class="traits"><div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div></div></div><div class="on-skills">${arsenal(classId)}</div><div class="on-cred">${credPanel(classId)}</div>`;
+  renderTabs();
   wireArsenal();
   wireCred();
   renderGear();
@@ -343,11 +357,9 @@ function arsenal(cls: ClassId) {
   const row = (label: string, n: number, html: string) => `<div class="ars-row"><span class="ars-label">${label}<i>${n}</i></span><div class="ars-icons">${html}</div></div>`;
   return `<div class="arsenal">
     ${row("Own skills", own.length, own.map((s) => chip("skill", s.id, " own", skillsOpen(cls) || goalDone(s.goal, rec) ? "" : goalText(s.goal!, rec, cls))).join(""))}
-    <div class="ars-deck">${open} of ${own.length} own skills unlocked. The rest open up by playing this Waker: see the Codex.</div>
     ${row("Street skills", street.length + 1, street.map((id) => chip("skill", id)).join("") + chip("skill", KITS[cls].fusion, " fusion"))}
-    <div class="ars-deck">Every run deals a hand of ${DECK_OWN} own and ${DECK_STREET} street skills, always with your fusion pair.</div>
     ${row("Passives", mine.length + KITS[cls].passives.length, mine.map((id) => chip("passive", id, " own")).join("") + KITS[cls].passives.map((id) => chip("passive", id)).join(""))}
-    <div class="ars-tip" id="ars-tip"><b>${esc(ULTIMATES[cls].name)}</b><small>ULTIMATE · ascends into ${esc(ASCENSIONS[cls].name)}</small><span>${pickWord()} an icon to read it.</span></div>
+    <div class="ars-tip" id="ars-tip"><b>${open} of ${own.length} own skills open</b><small>EVERY RUN DEALS ${DECK_OWN} OWN AND ${DECK_STREET} STREET SKILLS</small><span>Your fusion pair is always among them. The Codex tells how the rest open. ${pickWord()} an icon to read it.</span></div>
   </div>`;
 }
 // The prep panel and the codex each have their own tip box (both can be in the page at once).
@@ -1581,18 +1593,18 @@ function closeOverlay() {
   overlayMode = "";
   $("overlay").classList.add("hidden");
   $("overlay").innerHTML = "";
-  if (titled && was && was !== "title") openTitle(); // settings and help were only a step aside
+  if (titled && was && was !== "title") openTitle(was); // settings and help were only a step aside
 }
 // The title: the first thing one sees. "Wake up" strikes the bell, the eye closes, and the town is there.
 let titled = false, title: Title | null = null;
-function openTitle() {
+function openTitle(from = "") {
   titled = true;
-  overlay(`<div class="title-page"><canvas id="title-art" aria-hidden="true"></canvas><div class="title-menu"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><p>The clock strikes thirteen. The city sleeps. <b>You do not.</b></p>
+  overlay(`<div class="title-page${from ? " still" : ""}"><canvas id="title-art" aria-hidden="true"></canvas><div class="title-menu"><img class="px" src="${wordmark()}" alt="Thirteen Tolls"/><p>The clock strikes thirteen. The city sleeps. <b>You do not.</b></p>
     ${slotRow()}<button class="btn primary" id="wake">Wake up ▶</button><button class="btn" id="title-how">How the night works</button><button class="btn" id="title-set">Settings</button>
     <small>${esc(whoWakes())}</small></div><i class="title-ver">${CONTENT_VERSION.replace("ns-", "v")}</i></div>`, "title");
-  title = mountTitle($<HTMLCanvasElement>("title-art"), () => ({ hung: homeStrokes(profile), gold: goldStrokes(profile) }));
+  title = mountTitle($<HTMLCanvasElement>("title-art"), () => ({ hung: homeStrokes(profile), gold: goldStrokes(profile) }), !!from);
   bindSlots($("overlay"), changeSave, noSaves);
-  $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $("wake").focus({ preventScroll: true });
+  $("wake").onclick = wake; $("title-how").onclick = () => openHelp(); $("title-set").onclick = () => openSettings(); $(from === "settings" ? "title-set" : from === "help" ? "title-how" : "wake").focus({ preventScroll: true });
 }
 // Another of the three saves was taken up, or the chosen one emptied. Its settings, keys and loudness count at once; the town
 // behind the title still belongs to the one before, so the page is loaded anew behind the closed eye.
@@ -1808,7 +1820,7 @@ function openPause() {
     <div class="pz-main"><div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
     ${lawPanel(run)}${boonPage(run)}${buildPanel(run)}${divePanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
-    <div class="pz-sound"><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
+    <div class="pz-sound"><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><div class="vols">${slide("vol-sfx", "EFFECTS", sound.sfxVol, 0.05)}${slide("vol-music", "MUSIC", sound.musicVol, 0.05)}</div></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div></div>`, "pause");
   breathe(document.querySelector<HTMLCanvasElement>(".pz-stand canvas")!, speciesAtlas(run.classId as SpeciesId, lookOf(run, credRank(credLevel(credOf(classRecord(profile, run.classId as SpeciesId)))))).frames.idle);
   $("resume").onclick = resume;
@@ -1816,8 +1828,8 @@ function openPause() {
   $("music").onclick = () => { sound.music = !sound.music; run!.phase = "play"; openPause(); };
   $("settings").onclick = () => openSettings(() => { run!.phase = "play"; openPause(); });
   $("save-quit").onclick = saveAndQuit;
-  $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
-  $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
+  $<HTMLInputElement>("vol-sfx").oninput = (ev) => { sound.sfxVol = moved(ev); sound.play("hit"); };
+  $<HTMLInputElement>("vol-music").oninput = (ev) => { sound.musicVol = moved(ev); };
   askTwice($("quit"), `${pickWord()} again: lose its loot`, () => { if (!run) return; run.abandoned = true; run.phase = "dead"; openEnd(); });
 }
 function resume() {
@@ -2274,18 +2286,20 @@ function refreshHudKeys() {
 }
 let keyCapture = ""; // the action waiting for its new key in the settings
 let importArmed = false; // importing replaces all progress, so it takes a second click
+/** A slider: its name, the bar, its number, always in the same three columns. */
+const slide = (id: string, name: string, v: number, step: number) => `<label><span>${name}</span><input type="range" id="${id}" min="0" max="1" step="${step}" value="${v}" style="--v:${v * 100}%"/><output>${Math.round(v * 100)}%</output></label>`;
+const moved = (ev: Event) => { const i = ev.target as HTMLInputElement; i.style.setProperty("--v", `${+i.value * 100}%`); i.nextElementSibling!.textContent = `${Math.round(+i.value * 100)}%`; return +i.value; };
 function openSettings(back?: () => void) {
   settingsBack = back ?? (() => closeOverlay());
   const opt = (id: string, label: string, on: boolean) => `<button class="btn${on ? " primary" : ""}" data-set="${id}" aria-pressed="${on}">${label}</button>`;
   const row = (name: string, says: string, inner: string) => `<div class="set-row"><div><b>${name}</b><small>${says}</small></div>${inner}</div>`, opts = (...o: string[]) => `<div class="set-opts">${o.join("")}</div>`;
-  const slide = (id: string, name: string, v: number, step: number) => `<label>${name} <input type="range" id="${id}" min="0" max="1" step="${step}" value="${v}"/></label>`;
   const group = (pic: Parameters<typeof sign>[0], name: string, inner: string) => `<section><h3>${sign(pic)} ${name}</h3>${inner}</section>`;
   overlay(`<div class="settings"><aside><div class="eyebrow">SETTINGS</div><h2>Make it yours.</h2><div class="set-stage" id="set-stage"></div><p class="fine">This is how your night will look. Everything counts at once.</p>
     <div class="modal-actions"><button class="btn primary" id="set-done">Done</button></div></aside><div class="set-groups">
     ${group("speaker", "Sound", row("Loudness", "Steps, hits and bells. Music on its own.", `<div class="vols">${slide("set-sfx", "EFFECTS", sound.sfxVol, 0.05)}${slide("set-music", "MUSIC", sound.musicVol, 0.05)}</div>`)
       + row("In the background", "When you look at another window.", opts(opt("far-off", "Quiet", !settings.farSound), opt("far-on", "Keep playing", settings.farSound))))}
     ${group("eye", "Picture", row("Light", "Simple is easier on an older computer.", opts(opt("light-full", "Full: shadows, glow", settings.light === "full"), opt("light-simple", "Simple", settings.light === "simple")))
-      + row("Screen shake", "How hard the city takes a blow.", `<div class="vols">${slide("set-shake", `${Math.round(settings.shake * 100)}%`, settings.shake, 0.1)}</div>`)
+      + row("Screen shake", "How hard the city takes a blow.", `<div class="vols">${slide("set-shake", "SHAKE", settings.shake, 0.1)}</div>`)
       + row("Screen flashes", "Soft is kinder to eyes that mind bright light.", opts(opt("flash-full", "Full", !settings.calmFlash), opt("flash-calm", "Soft", settings.calmFlash)))
       + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
       + row("Own effects", "In a crowd your blasts step back, so that you see what comes.", opts(opt("fx-auto", "Step back", settings.fx === "auto"), opt("fx-full", "Always full", settings.fx === "full"), opt("fx-less", "Always light", settings.fx === "less")))
@@ -2304,9 +2318,9 @@ function openSettings(back?: () => void) {
   mountStage($("set-stage"));
   const again = () => { saveSettings(); openSettings(settingsBack); const b = document.querySelector<HTMLElement>(`[data-set="${last}"]`) ?? $("set-done"); b.focus(); };
   let last = "";
-  $<HTMLInputElement>("set-sfx").oninput = (ev) => { sound.sfxVol = +(ev.target as HTMLInputElement).value; sound.play("hit"); };
-  $<HTMLInputElement>("set-music").oninput = (ev) => { sound.musicVol = +(ev.target as HTMLInputElement).value; };
-  $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = +(ev.target as HTMLInputElement).value; saveSettings(); joltStage(); const l = (ev.target as HTMLElement).parentElement; if (l?.firstChild) l.firstChild.textContent = `${Math.round(settings.shake * 100)}% `; };
+  $<HTMLInputElement>("set-sfx").oninput = (ev) => { sound.sfxVol = moved(ev); sound.play("hit"); };
+  $<HTMLInputElement>("set-music").oninput = (ev) => { sound.musicVol = moved(ev); };
+  $<HTMLInputElement>("set-shake").oninput = (ev) => { settings.shake = moved(ev); saveSettings(); joltStage(); };
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.set!; last = k; padCapture = "";
     if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
@@ -2676,8 +2690,9 @@ function picture(now: number) {
     if (input.take(" ") || input.take("shift")) dashQueued = true;
     while (acc >= STEP) {
       const m = input.move();
-      acc -= STEP; stepping = true; between.mark(run);
+      acc -= STEP; stepping = true; between.mark(run); const wx = run.px, wy = run.py;
       run.step(STEP, m.x, m.y, dashQueued);
+      bump.feel(run.col, run.px, run.py, m.x, m.y, Math.hypot(run.px - wx, run.py - wy), run.stats.speed * STEP, STEP);
       stepping = dashQueued = false;
     }
     if (isOver(run) && booked?.run !== run) bookRun(run);

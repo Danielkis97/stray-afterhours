@@ -117,9 +117,11 @@ function build(pw: number, ph: number): View {
   return v;
 }
 export type Title = { strike: (done: () => void) => void; warm: () => number };
-/** Puts the picture behind the page. `look` tells how much of the bell is home. */
-export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook): Title {
-  let v = build(innerWidth, innerHeight), c = canvas.getContext("2d")!, born = performance.now(), hit = -1, then: (() => void) | null = null, size = `${innerWidth}x${innerHeight}`, due = 0, shown = 0; const awake = new Set<SpeciesId>();
+/** The picture as it was left for the settings or the help: coming back, the same evening simply goes on. */
+let left: { v: View; size: string; born: number; awake: Set<SpeciesId> } | null = null;
+/** Puts the picture behind the page. `look` tells how much of the bell is home; `back`: one was only a step aside. */
+export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook, back = false): Title {
+  const was = back && left?.size === `${innerWidth}x${innerHeight}` ? left : null; let v = was?.v ?? build(innerWidth, innerHeight), c = canvas.getContext("2d")!, born = was?.born ?? performance.now(), hit = -1, then: (() => void) | null = null, size = `${innerWidth}x${innerHeight}`, due = 0, shown = 0; const awake = was?.awake ?? new Set<SpeciesId>();
   const fit = () => { canvas.width = v.w; canvas.height = v.h; canvas.style.width = `${v.w * v.k}px`; canvas.style.height = `${v.h * v.k}px`; }; fit();
   const draw = (now: number) => {
     const t = (now - born) / 1000, q = hit < 0 ? -1 : (now - hit) / 1000, still = settings.shake === 0;
@@ -154,8 +156,8 @@ export function mountTitle(canvas: HTMLCanvasElement, look: () => BellLook): Tit
     const s = `${innerWidth}x${innerHeight}`; if (s !== size) { size = s; v = build(innerWidth, innerHeight); fit(); }
     // Twelve figures painted at once held the first picture up for a quarter of a second: one a frame, behind the dark it opens from.
     const next = v.crew.find((m) => !awake.has(m.id)); if (next) { awake.add(next.id); moonlit(next.id, Math.floor(next.ph * 6) % SP_FRAMES.idle, next.flip); born = now; c.fillStyle = "#05060c"; c.fillRect(0, 0, v.w, v.h); return; }
-    draw(Math.max(now, born));
+    left = { v, size, born, awake }; draw(Math.max(now, born));
   };
-  requestAnimationFrame(step);
+  if (was) draw(performance.now()); requestAnimationFrame(step); // coming back there is no dark frame either
   return { strike: (done) => { if (hit >= 0) return; hit = performance.now(); then = done; }, warm: () => shown };
 }

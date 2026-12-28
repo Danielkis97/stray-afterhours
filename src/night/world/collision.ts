@@ -13,6 +13,12 @@ export class Collision {
   private posts = new Map<number, { x: number; y: number }>();
   post(px: number, py: number) { return this.posts.get(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
   thin(px: number, py: number) { return this.posts.has(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
+  /** A row of posts is a fence and nobody walks round one post of it: for the open world, where they stand in rows. */
+  rows(apart = 24) {
+    const all = [...this.posts.entries()]; const near = new Map<string, { x: number; y: number }[]>(), at = (x: number, y: number) => `${Math.floor(x / apart)}:${Math.floor(y / apart)}`;
+    for (const [, p] of all) { const k = at(p.x, p.y); (near.get(k) ?? near.set(k, []).get(k)!).push(p); }
+    for (const [i, p] of all) { let row = false; for (let v = -1; v <= 1 && !row; v++) for (let u = -1; u <= 1 && !row; u++) row = !!near.get(at(p.x + u * apart, p.y + v * apart))?.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < apart); if (row) this.posts.delete(i); }
+  }
   constructor(map: CityMap) {
     // Every tile is two cells wide and two high: one row is written, the next one is a copy of it.
     const g = this.grid, hard = HARD, t = map.tiles, w = GW; for (let i = 0, k = 0; k < g.length; k += w) { for (const e = k + w; k < e; k += 2, i++) if (hard[t[i]]) g[k] = g[k + 1] = 1; g.copyWithin(k, k - w, k); }

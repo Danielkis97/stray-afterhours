@@ -1,5 +1,7 @@
 import { pixPath, pixOval, pixPoly } from "../gfx/pixline";
 import { Collision } from "../world/collision";
+import { glide } from "../world/glide";
+import { Bump } from "../gfx/bump";
 import { pen } from "../gfx/surface";
 import { generateHub, type Station } from "../world/hub";
 import type { GpuLight } from "../gfx/gpu";
@@ -74,6 +76,7 @@ export class Hub {
   readonly map: CityMap;
   readonly stations: Station[];
   readonly col: Collision;
+  private readonly bump = new Bump();
   private walk: { x: number; y: number }[];
   named: Named[] = [];
   private flow: FlowField | null = null;
@@ -144,7 +147,7 @@ export class Hub {
     this.stations = h.stations;
     this.walk = h.walk;
     this.spots = h.spots;
-    this.col = new Collision(this.map);
+    this.col = new Collision(this.map); this.col.rows();
     this.x = this.map.spawn.x;
     this.y = this.map.spawn.y;
     for (const n of Object.values(NAMED_NPCS)) {
@@ -199,10 +202,12 @@ export class Hub {
       else this.view = my < 0 ? "back" : "front";
       const sp = 105 * dt;
       const pos = { x: this.x, y: this.y };
-      this.col.move(pos, (mx / Math.max(1, l)) * sp, (my / Math.max(1, l)) * sp, 6);
+      glide(this.col, pos, (mx / Math.max(1, l)) * sp, (my / Math.max(1, l)) * sp, 6); // round trunks and lamps, past the corner of a bench
+      this.bump.feel(this.col, pos.x, pos.y, mx, my, Math.hypot(pos.x - this.x, pos.y - this.y), sp, dt);
       if (this.travel && this.sidestep <= 0 && Math.hypot(pos.x - this.x, pos.y - this.y) < sp * 0.2) { this.sidestep = 0.35; this.sideSign = -this.sideSign; }
       this.x = pos.x; this.y = pos.y;
     }
+    else this.bump.feel(this.col, this.x, this.y, 0, 0, 0, 0, dt);
     this.near = null;
     let best = 1; // 0 right at it, 1 just within reach; the gate is wide and reaches further than a locker
     for (const s of this.stations) { const gate = s.id === "portal", d = Math.hypot((s.x - this.x) / (gate ? 72 : 40), (s.y + 6 - this.y) / (gate ? 54 : 40)); if (d < best) { best = d; this.near = s; } }
@@ -420,6 +425,7 @@ export class Hub {
       ctxText(c, text, X(s.x) - w / 2, y, s.soon || s.shut ? "#8a8aa0" : "#c8c0d8");
     }
     const lights: GpuLight[] = this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)).map((l) => ({ ...l, a: 0.95 }));
+    const edge = this.bump.lamp(this.col); if (edge) lights.push(edge);
     // One's own light: out in the wild it is all there is, under the lamps of the town it would only wash out the face.
     const lit = lights.reduce((m, l) => Math.max(m, 1 - Math.hypot(l.x - this.x, l.y - this.y) / (l.r + 40)), 0); this.own += (0.5 - Math.min(1, lit * 1.6) * 0.3 - this.own) * 0.06;
     lights.push({ x: this.x, y: this.y - 12, r: 80, color: "#b8c4ff", a: this.own, own: true });
@@ -434,6 +440,7 @@ export class Hub {
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
     this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
+    this.bump.draw(c, X, Y, this.col, this);
     this.amb.glow(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
     if (this.arrival > 0) { c.globalAlpha = this.arrival; c.drawImage(r.glow("#c39bff", 60), X(this.x) - 60, Y(this.y) - 72); }
     c.globalAlpha = 1;

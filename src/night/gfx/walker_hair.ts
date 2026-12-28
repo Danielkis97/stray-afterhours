@@ -136,6 +136,7 @@ const HAIR: Record<string, Hair> = {
     pair("back", [[3, -1, -5], [4.4, 4, -5.4], [4, 7.4, -5]], 2.8, 1.4); for (const [x, tx, r] of [[-3, -5, 1.7], [-1, -1.8, 1.6], [1, 1.4, 1.6], [3, 5, 1.7]]) lock("fringe", [[x, -6.2, 4], [tx, -4, 6.8], [tx * 1.05, -1.5, 6.6]], r, 0.7); pair("side", [[6, -3.6, 2], [7.2, -0.4, 2]], 1.6, 1.2);
   } },
 };
+HAIR.crop = { ...HAIR.none, name: "Dyed crop" }; // the same cut, but in the colour of the hair instead of the fur
 export const HAIR_OPTIONS = Object.entries(HAIR).map(([id, h]) => ({ id, name: h.name }));
 
 export const veiled = (id: string) => !!HAIR[id]?.veil;

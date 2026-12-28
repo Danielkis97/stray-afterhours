@@ -1,3 +1,4 @@
+import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
 import { MAP_W, TILE } from "../world/map";
@@ -1067,6 +1068,7 @@ export class RunView {
     if (run.deeds) deedLights(lights, run.deeds, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    const edge = bump.lamp(run.col); if (edge) lights.push(edge);
     barLights(run.newfoes.bars, (l) => lights.push(l));
     // An awakened Stray lights the street in the colour of its build.
     const wk = this.waking;
@@ -1119,6 +1121,7 @@ export class RunView {
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       if (!run.tower) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
+    if (this.showPlayer) bump.draw(c, X, Y, run.col, { x: run.px, y: run.py }); // what he runs into
     streetGlow(c, X, Y, run.street.list, this.t);
     markGlow(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossGlow(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
