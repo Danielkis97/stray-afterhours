@@ -65,7 +65,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   const slow = e.slowT > 0 ? 1 - e.slow : 1;
   const hype = e.buff > 0 ? 1.25 : 1;
   const speed = e.def.speed * slow * hype * (1 + run.radioBuff.speed) * (1 + Math.min(0.5, run.wave * 0.02));
-  const px = run.px, py = run.py;
+  const bait = run.ability.lure(e), px = bait ? bait.x : run.px, py = bait ? bait.y : run.py; // somebody or something else to go for (game/abilities)
   const dist = Math.hypot(px - e.x, py - e.y);
   // Far stragglers teleport closer so the pressure stays on.
   if (!run.indoors && !e.def.boss && !e.def.structure && dist > 520 && e.kind !== "goldrat" && e.kind !== "bandit") {

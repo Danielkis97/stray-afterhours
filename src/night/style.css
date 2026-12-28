@@ -1573,3 +1573,32 @@ body:has(#overlay .end-screen) .toasts.menu:has(.tro-new) { top: 14px; bottom: a
 @media (max-width: 1240px), (max-height: 520px) { body:has(#overlay .end-screen .feat-row) .toasts.menu .tro-new { display: none; } .end-screen .feat-chip { animation: trolit .7s steps(4) .9s both; } }
 /* The bar takes a stone in: it brightens for a blink. */
 .hud-xp .fill { transition: filter .16s; } .hud-xp.fed .fill { filter: brightness(1.4); transition: none; }
+
+/* ---------------------------------------------------------------- abilities on a key, and cards with one number and one sentence (ui/ability, ui/cardtext) */
+.hud-buttons #btn-abil { position: relative; overflow: hidden; min-width: 58px; padding: 1px 6px 4px; gap: 0; }
+#btn-abil img { width: 32px; height: 32px; image-rendering: pixelated; filter: saturate(.45) brightness(.72); }
+#btn-abil span { position: absolute; left: 0; right: 0; top: 7px; z-index: 1; font-family: var(--display); font-size: 21px; line-height: 1; letter-spacing: 0; color: #fff; text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
+.hud-buttons #btn-abil .cd { background: #0009; z-index: 0; } #btn-abil kbd { z-index: 1; }
+#btn-abil.asleep img { filter: grayscale(1) brightness(.45); } #btn-abil.asleep span { font-size: 14px; top: 11px; color: #a7a9c4; }
+#btn-abil.ready { border-color: var(--c); animation: gadget-ready 1.1s steps(2) infinite alternate; } #btn-abil.ready img, #btn-abil.on img { filter: none; } #btn-abil.on { border-color: #fff; } #btn-abil.on .cd { background: color-mix(in srgb, var(--c) 45%, #0000); }
+#btn-abil.no { animation: abil-no .24s steps(4); } @keyframes abil-no { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-3px); } 100% { transform: none; } }
+@media (pointer: coarse) { .hud-buttons #btn-abil { min-width: 74px; } #btn-abil img { width: 40px; height: 40px; } #btn-abil span { top: 15px; } #btn-abil.asleep span { top: 18px; } }
+@media (max-width: 640px) { .hud-buttons { gap: 4px; } .hud-buttons #btn-abil { min-width: 62px; } .hud-buttons:has(#btn-bell:not(.hidden), #btn-gadget:not(.hidden)) button { min-width: 58px; } }
+.class-info .start.abil img { border-color: #b47cf0; } .chip.abil { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); } .ars-tip .way { color: #fff; font-weight: 700; } .ars-tip em { color: #a7a9c4; font-style: normal; }
+.versus u { position: absolute; left: 50%; top: calc(50% + 74px); translate: -50% 0; white-space: nowrap; text-decoration: none; font-family: var(--display); font-size: 26px; color: #ffcf6a; text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c; }
+/* The number: as large as the name of the card, what it counts right under it. */
+.ec-gain { display: flex; justify-content: center; gap: calc(7px * var(--s)); } .ec-gain span { display: grid; justify-items: center; }
+.ec-gain b { font-family: var(--display); font-weight: 400; font-size: calc(10px * var(--s)); line-height: .98; color: #fff; white-space: nowrap; text-shadow: 0 2px 0 #05060c, 1px 0 0 #05060c, -1px 0 0 #05060c, 0 -1px 0 #05060c; }
+.ec-gain s { text-decoration: none; font-size: .56em; color: #a7a9c4; margin-right: .3em; } .ec-gain s::after { content: ""; display: inline-block; width: 0; height: 0; margin-left: .45em; border: .26em solid transparent; border-left-color: var(--accent); border-right-width: 0; vertical-align: .04em; }
+.ec-gain i { font-style: normal; font-family: var(--mono); font-size: calc(3.8px * var(--s)); line-height: 1.1; letter-spacing: .06em; white-space: nowrap; color: color-mix(in srgb, var(--accent) 65%, #fff); }
+.arcana-pick .ec-gain b, .ord-cards .ec-gain b { color: #9ff0a8; } .arcana-pick .ec-gain .bad b, .ord-cards .ec-gain .bad b { color: #ff8a8a; } .ec-gain .bad i { color: #ffb8b0; }
+.ec-text p.say { font-size: calc(6px * var(--s)); line-height: 1.2; text-wrap: balance; } .ec-text p.fresh { color: #ffe08a; } .ec-text p.fresh::before { content: "NEW "; font-family: var(--mono); font-size: .8em; color: #9ff0a8; }
+.levelup .ec-text { left: calc(15px * var(--s)); width: calc(98px * var(--s)); top: calc(125px * var(--s)); height: calc(58px * var(--s)); gap: calc(1.3px * var(--s)); }
+/* The whole text, over the picture: for whoever rests on the card, comes to it with the keys or a pad, or keeps a finger on it. */
+.ec-full { position: absolute; z-index: 4; left: calc(18px * var(--s)); width: calc(92px * var(--s)); bottom: calc(98px * var(--s)); max-height: calc(72px * var(--s)); box-sizing: border-box; padding: calc(3px * var(--s)) calc(4px * var(--s)); overflow: hidden; background: #0a0b14f2; border-top: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); font-size: calc(5px * var(--s)); line-height: 1.26; text-align: left; color: #e4def2; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .1s, transform .1s steps(3), visibility .1s; pointer-events: none; }
+.ec-full p { margin: 0; } .ec-full .more { margin-top: calc(2px * var(--s)); color: #a7a9c4; } .ec-full .more b { color: var(--gold); font-weight: 600; }
+.ecard.tell .ec-full, .ecard:focus-visible .ec-full { opacity: 1; visibility: visible; transform: none; transition-delay: .45s; } .ecard.tell .ec-full { transition-delay: 0s; }
+@media (hover: hover) { .ecard:hover .ec-full { opacity: 1; visibility: visible; transform: none; transition-delay: .45s; } }
+@media (min-width: 641px) and (min-height: 501px) { .ec-gain i, .ec-text p.say, .ec-full { font-size: max(12px, calc(var(--k, 5px) * var(--s))); } .ec-gain i { --k: 3.8px; } .ec-text p.say { --k: 5.6px; } }
+@media (max-width: 640px), (max-height: 500px) { .ec-full { left: calc(9px * var(--s)); width: calc(110px * var(--s)); bottom: calc(10px * var(--s)); max-height: calc(170px * var(--s)); min-height: calc(110px * var(--s)); padding: calc(6px * var(--s)); font-size: max(11.5px, calc(5.4px * var(--s))); border: 1px solid color-mix(in srgb, var(--accent) 70%, #fff); } }
+@media (max-height: 500px) { .ec-text p.say { font-size: calc(6.8px * var(--s)); } .levelup .ec-text .evo-note { font-size: calc(4.3px * var(--s)); } .levelup .ec-text .el { font-size: calc(4.2px * var(--s)); } }

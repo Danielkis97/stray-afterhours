@@ -8,12 +8,13 @@ import type { Pad } from "./pad";
 export type PadSet = "xbox" | "playstation" | "nintendo";
 export const PAD_SETS: PadSet[] = ["xbox", "playstation", "nintendo"];
 type Where = "fight" | "town" | "menu";
-export type PadAct = "dash" | "use" | "ult" | "pause" | "board" | "map" | "journal" | "pick" | "back" | "reroll" | "prev" | "next";
+export type PadAct = "dash" | "use" | "ult" | "ability" | "pause" | "board" | "map" | "journal" | "pick" | "back" | "reroll" | "prev" | "next";
 /** `key` is the row of the keys (core/keys) the action stands in; those without one stand on their own. */
 export const PAD_ACTIONS: { id: PadAct; at: Where[]; on: number[]; key?: string; label?: string }[] = [
-  { id: "dash", at: ["fight"], on: [0, 5, 4, 7], key: "dash" },
+  { id: "dash", at: ["fight"], on: [0, 5, 7], key: "dash" },
   { id: "use", at: ["fight", "town"], on: [2], key: "use" },
   { id: "ult", at: ["fight"], on: [3, 6], key: "ult" },
+  { id: "ability", at: ["fight"], on: [4], key: "ability" },
   { id: "pause", at: ["fight"], on: [1] },
   { id: "board", at: ["town"], on: [3], key: "skate" },
   { id: "map", at: ["town"], on: [8], key: "map" },

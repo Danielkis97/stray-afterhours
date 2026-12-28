@@ -31,6 +31,7 @@ export class Between {
     this.add(run.enemies); this.add(run.shots); this.add(run.pickups); this.add(run.particles); this.add(run.allies); this.add(run.zones); this.add(run.telegraphs); this.add(run.rings);
     this.add(run.pals.crew); this.one(run.rivals.friend); this.one(run.missions.cur?.walk); this.add(run.marks.crows); this.add(run.street.list);
     if (run.tower) this.add(run.tower.selves);
+    this.add(run.ability.things); this.add(run.ability.frames);
     if (run.dive) { const f = run.dive.finds; this.add(f.motes); this.one(f.crab); this.one(f.diver); this.one(f.fish); }
     this.value(run, "lift"); this.value(run, "time"); // the van and the lifts read their way off the clock
     for (const r of run.rings) this.value(r, "r");

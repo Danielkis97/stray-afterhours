@@ -10,6 +10,7 @@ import type { ClassId, EnemyKind } from "../data/content";
 import { tollOf } from "../data/lore";
 import type { Order } from "./bake";
 import { AIR_CUES, OWN_CUES } from "./aircues";
+import { SPARE } from "./abilitycues";
 import { Pen, type Vowel } from "./pen";
 
 /** k: pitch, 1 as written; v: which variant. */
@@ -331,6 +332,7 @@ function find(name: string): Told | null {
       group: what === "fall" ? "fall" : `wind:${V[0]}`, gap: what === "fall" ? 0.045 : 0.22, small: !up, duck: 0, with: what === "wind" ? "wind" : undefined, vol: up ? 1.3 : 1 };
   }
   if (what === "step" && who in SOLES) return { make: (p) => SOLES[who](p.quiet(0.3), p.r(0.94, 1.06)), shelf: () => ({ name: `${name}:${next(name, 4)}`, rate: 0.95 + Math.random() * 0.1 }), group: "step", gap: 0.12, small: true, duck: 0, vol: 1 };
+  if (what in SPARE) return big(name, SPARE[what], 0);
   if (what in RIDE) return big(name, RIDE[what], what.endsWith("go") ? 0.9 : 0);
   return what in MOMENT ? big(name, MOMENT[what], what === "duck" || what === "quarter" ? 0 : what === "ascend" ? 1.6 : 0.6) : null;
 }
@@ -338,6 +340,6 @@ function find(name: string): Told | null {
 export function told(name: string): Told | null { let t = known.get(name); if (t === undefined) known.set(name, (t = find(name))); return t; }
 /** Every name there is, by group, for the tests and for tools/hear. */
 export function names(of = ""): string[] {
-  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), ride: Object.keys(RIDE), step: Object.keys(SOLES).map((c) => `step:${c}`), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`), air: Object.keys(AIR_CUES).map((c) => `air:${c}`), own: Object.keys(OWN_CUES).map((c) => `own:${c}`) };
+  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), ride: Object.keys(RIDE), ability: Object.keys(SPARE), step: Object.keys(SOLES).map((c) => `step:${c}`), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`), air: Object.keys(AIR_CUES).map((c) => `air:${c}`), own: Object.keys(OWN_CUES).map((c) => `own:${c}`) };
   return (of ? all[of] ?? [] : Object.values(all).flat()).map((n) => `c:${n}`);
 }

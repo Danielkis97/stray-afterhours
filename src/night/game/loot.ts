@@ -78,6 +78,7 @@ export function formatStat(stat: Stat, value: number) {
 export type Profile = {
   version: 3;
   rivals?: RivalSave; // duels with the other Strays (data/rivals)
+  nemesis?: import("./grudge").Grudge; // who beat you and comes back for more (game/grudge)
   world?: import("../world/places").WorldSave; // stamps, toys and boards of the open world; cosmetic only
   pals?: PalSave; // the Lost Ones: nights together and who comes along (data/pals)
   accountId: string; // local profile id; not an authenticated account

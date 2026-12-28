@@ -90,6 +90,9 @@ export class Rivals {
   owes: ClassId | null = null;
   friend: Friend | null = null;
   private grudge: ClassId | null = null;
+  /** Robbed for how long already: since rules 4 the same one comes back twice at most, and then lets it go. */ private sore = 0;
+  /** Beat the player some night ago (game/grudge): the first duel is his. */
+  back: ClassId | null = null; remembered: ClassId | null = null;
   private next = RIVAL_FIRST; private wait = 0; private bossT = 0;
   readonly met: { id: ClassId; hand: boolean }[] = [];
   readonly fought: ClassId[] = [];
@@ -122,9 +125,9 @@ export class Rivals {
     this.wait = 1;
   }
   private start(run: Run, x: number, y: number) {
-    const angry = !!this.grudge, rest = CLASS_IDS.filter((c) => c !== run.classId && c !== this.owes && !this.fought.includes(c));
-    const id = this.grudge ?? this.rng.pick(rest.length ? rest : CLASS_IDS.filter((c) => c !== run.classId));
-    this.grudge = null; this.next = run.wave + this.every; this.fought.push(id);
+    const angry = !!this.grudge, again = !angry && !!this.back, rest = CLASS_IDS.filter((c) => c !== run.classId && c !== this.owes && !this.fought.includes(c));
+    const id = this.grudge ?? this.back ?? this.rng.pick(rest.length ? rest : CLASS_IDS.filter((c) => c !== run.classId));
+    if (id === this.back) { this.remembered = id; this.back = null; } this.grudge = null; this.next = run.wave + this.every; this.fought.push(id);
     // The street makes room.
     for (const o of run.enemies) if (!o.dead && !o.def.structure && !o.elite && Math.hypot(o.x - run.px, o.y - run.py) < 170) { o.dead = true; run.burst(o.x, o.y - 6, "#8a7a68", 5, 60, "smoke"); }
     const e = run.addEnemy("rival", x, y);
@@ -133,7 +136,7 @@ export class Rivals {
     this.foe = { id, e, t: 0, angry };
     run.bossIntro = VERSUS_SECONDS;
     run.sound?.play("c:rival");
-    run.onEvent("rival", id, angry);
+    run.onEvent("rival", id, again ? "again" : angry);
   }
   /** The top of the Tower: somebody with your face and your moves, as strong as a boss, who does not leave. */
   mirror(run: Run, x: number, y: number, hp: number) {
@@ -186,12 +189,12 @@ export class Rivals {
       run.heal(run.stats.maxHp * 0.3); run.burst(d.x, d.y - 16, "#fff2c8", 20, 110, "spark"); run.sound?.play("key");
       run.onEvent("rivalhand", d.id);
     } else if (d.take >= RIVAL_HOLD) {
-      this.met.push({ id: d.id, hand: false }); this.grudge = d.id; this.down = null;
+      this.met.push({ id: d.id, hand: false }); this.sore = d.angry ? this.sore + 1 : 0; const over = run.rules >= 4 && this.sore >= 2; if (!over) this.grudge = d.id; this.down = null;
       run.drop("chest", d.bx, d.by, 0); run.pickups[run.pickups.length - 1].rarity = d.angry ? "epic" : "rare";
       run.drop("key", d.bx + 12, d.by + 4, 0);
       for (let i = 0; i < 6; i++) run.drop("caps", d.bx + this.rng.range(-22, 22), d.by + this.rng.range(-14, 14), 2);
       run.burst(d.x, d.y - 14, "#3a3450", 18, 90, "smoke"); run.sound?.play("coin");
-      run.onEvent("rivalbag", d.id);
+      run.onEvent("rivalbag", d.id, over ? "over" : undefined);
     } else if (d.t > SITS && d.hand <= 0 && d.take <= 0) { this.met.push({ id: d.id, hand: false }); this.down = null; run.burst(d.x, d.y - 14, "#3a3450", 18, 90, "smoke"); }
   }
 

@@ -20,7 +20,7 @@ import type { PalId } from "../data/pals";
 import { generateCity, districtAt, DISTRICT_NAMES, DEPTHS_NAMES, type StageId, TILE, MAP_W, MAP_H, type CityMap, type Prop } from "../world/map";
 import {
   ASCENSIONS, CLASSES, ELEMENTS, ELEMENT_COLOR, BOSS_CYCLE, RARITIES, RARITY_COLOR, ENEMIES, FUSIONS, PASSIVES, SKILLS, WAVE_SECONDS, SLOTS, waveDef, type WaveDef,
-  type ClassDef, type ClassId, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
+  type ClassDef, type ClassId, CLASS_IDS, type Element, type EnemyKind, type PassiveId, type SkillId, type Slot, type Stat,
 } from "../data/content";
 import type { Ally, Beam, BoostStat, Choice, El, Enemy, Item, Objective, OwnedSkill, Particle, Pickup, Ring, Shot, Telegraph, Zone } from "./types";
 import { rollItem, rollRarity, itemPower, wornPower } from "./loot";
@@ -38,6 +38,9 @@ import type { Duo } from "./pair";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
+import { Ability } from "./abilities";
+import * as small from "./smallhours";
+import { HOUR_IDS, type HourId } from "../data/smallhours";
 import { Law } from "./law";
 import { MECHANICS } from "./mechanics";
 import { drawDeck, kitHasPassive } from "../data/kits";
@@ -176,6 +179,12 @@ export class Run {
   caps = 0; keys = 0;
   score = 0; kills = 0; bossKills = 0;
   overflow = 0;
+  /** What this Waker can do on a key of its own, and the cards of the small hours (rules 4). */
+  readonly ability = new Ability(this);
+  hours = new Map<HourId, number>(); hourBusy = false; private boosted: Partial<Record<BoostStat, number>> = {}; private sugarT = 0;
+  hourK(id: HourId) { return this.hours.size ? small.hourAt(id, this.hours.get(id) ?? 0) : 0; }
+  /** The last level there is: none any more since rules 4. */
+  get cap() { return this.rules >= 4 ? Infinity : this.stats.levelCap; }
   skills: OwnedSkill[] = [];
   passives = new Map<PassiveId, number>();
   evos = 0;
@@ -365,7 +374,7 @@ export class Run {
     this.bucketBreakables();
     this.enemies = []; this.shots = []; this.zones = []; this.telegraphs = []; this.rings = []; this.beams = []; this.pickups = [];
     this.revealed.fill(0);
-    const at = this.safePlayerSpawn(); this.px = at.x; this.py = at.y;
+    const at = this.safePlayerSpawn(); this.px = at.x; this.py = at.y; this.ability.cancel();
     for (const a of this.allies) { a.x = at.x + this.rng.range(-20, 20); a.y = at.y + this.rng.range(-8, 20); }
     this.pals.regroup(this);
     this.dashT = 0; this.iframes = Math.max(this.iframes, 1); this.flowT = 0;
@@ -445,7 +454,7 @@ export class Run {
       noRegen: !!m.noRegen,
       levelCap: this.classId === "robot" ? 75 : 60, // owner 26.10.: room to grow over 50 waves
     };
-    this.dive?.finds.stats(this.stats); this.law?.stats(this.stats);
+    this.dive?.finds.stats(this.stats); this.law?.stats(this.stats); this.stats.pickup *= 1 + this.hourK("arm");
     if (old && this.stats.maxHp > old) this.hp += this.stats.maxHp - old;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
@@ -582,6 +591,7 @@ export class Run {
       state: 0, t: 0, cd: this.rng.range(0.5, 2), dx: 0, dy: 0, face: x < this.px ? 1 : -1, anim: this.rng.range(0, 4), tell: false, dead: false,
       buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0, numAcc: 0, numT: -1, numCrit: false,
     };
+    if (this.hours.has("cold") && !def.boss && !def.structure) { e.slow = this.hourK("cold"); e.slowT = 3.3; }
     this.enemies.push(e);
     this.tower?.born(e);
     return e;
@@ -934,7 +944,7 @@ export class Run {
       const x = e.x, y = e.y, dmg = 14 * this.waveScale();
       this.telegraphs.push({ x, y, r: 28 * this.stats.area, t: 0, max: 0.7, color: "#ffb04a", onDone: () => this.explode(x, y, 28 * this.stats.area, dmg, "fire", false) });
     }
-    fallen(this, e);
+    fallen(this, e); if (this.hours.size) small.fell(this, e);
     this.burst(e.x, e.y - e.r, e.kind === "goldrat" ? "#ffd25c" : "#e8d8c8", e.def.boss ? 40 : 8, e.def.boss ? 160 : 70, "spark");
     this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: e.r * 1.6, kind: "ring" });
     // The body pops, flashes white and squashes flat before it fades (drawn by the renderer).
@@ -1045,7 +1055,7 @@ export class Run {
   }
   chargeUlt(v: number) {
     if (this.ult >= 1) return;
-    this.ult = Math.min(1, this.ult + v);
+    this.ult = Math.min(1, this.ult + v * (1 + this.hourK("loud")));
     if (this.ult >= 1) { this.sound?.play("c:ready"); this.onEvent("ultready", ""); }
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
@@ -1093,6 +1103,10 @@ export class Run {
     const at = this.tick; if (!this.dive?.finds.use()) return false;
     this.log.events.push([at, 15, 0]); return true;
   }
+  /** The ability of this Waker (game/abilities): event 30. A press that is refused is not written down. */
+  useAbility() { const at = this.tick; if (!this.ability.press()) return false; this.log.events.push([at, 30, 0]); return true; }
+  /** Who beat the player some night ago and is not done with it (game/rivals): event 31, before the first step. */
+  remember(who: ClassId) { const i = CLASS_IDS.indexOf(who); if (this.tick || i < 0 || this.rules < 4) return; this.log.events.push([0, 31, i]); this.rivals.back = who; }
   triggerUltimate() {
     if (this.phase !== "play" || this.bossIntro > 0 || this.ult < 1 || this.ultT > 0) return false;
     this.log.events.push([this.tick, 5, 0]);
@@ -1150,6 +1164,7 @@ export class Run {
   // `pure` damage (the arena fire) ignores dash, armor and wave scaling.
   hurtPlayer(dmg: number, src?: { x: number; y: number }, pure = false) {
     if (this.iframes > 0 || (this.dashT > 0 && !pure) || this.phase !== "play" || this.dawn === "soon" || this.dawn === "open") return;
+    if (!pure && this.ability.saves(src)) return;
     if (!pure && this.passive("loyal") && this.rng.chance(this.passive("loyal") * 0.04)) {
       this.iframes = 0.3;
       this.particles.push({ x: this.px, y: this.py - 34, vx: 0, vy: -30, life: 0.7, max: 0.7, color: "#d8f040", size: 1, kind: "text", text: "GOOD BOY!", big: true });
@@ -1169,7 +1184,7 @@ export class Run {
       this.hp = Math.max(1, this.stats.maxHp * this.passive("undying") * 0.06);
       this.particles.push({ x: this.px, y: this.py - 40, vx: 0, vy: -24, life: 1, max: 1, color: "#8cf05a", size: 1, kind: "text", text: "UNDYING", big: true });
     }
-    this.iframes = this.law?.has("lives") ? 1.5 : 0.55;
+    this.iframes = (this.law?.has("lives") ? 1.5 : 0.55) + this.hourK("skin");
     if (this.hp <= 0 && this.talent("nottonight") && !this.lastStandUsed) {
       this.lastStandUsed = true; this.hp = 1; this.iframes = 2; this.ult = 1; this.hitStop = 0.3;
       this.particles.push({ x: this.px, y: this.py - 6, vx: 0, vy: 0, life: 0.6, max: 0.6, color: "#ffd25c", size: 200, kind: "ring" });
@@ -1229,19 +1244,23 @@ export class Run {
   // ------------------------------------------------------------ levelling
   gainXp(v: number) {
     if (this.law?.has("hand")) { this.score += v * 5; return; }
-    if (this.level >= this.stats.levelCap) { this.overflow += v; this.score += v * 5; return; }
+    if (this.level >= this.cap) { this.overflow += v; this.score += v * 5; return; }
+    if (this.hours.has("sugar")) this.sugarT = small.SUGAR;
     this.xp += v * this.stats.xp;
-    while (this.xp >= this.needed() && this.level < this.stats.levelCap) {
+    while (this.xp >= this.needed() && this.level < this.cap) {
       this.xp -= this.needed();
       this.level++;
       this.pendingLevels++;
+      if (this.rules >= 4 && this.classId === "robot" && this.level > small.FROM && this.level % small.EVERY === 0) this.pendingLevels++; // his perk, since levels have no end
       if (this.passive("spareparts")) this.heal(this.stats.maxHp * this.passive("spareparts") * 0.03);
     }
     if (this.pendingLevels && this.phase === "play") this.openLevelUp();
   }
   openLevelUp() {
-    this.pendingLevels--;
-    this.choices = this.rollChoices();
+    // The ability grows in a moment of its own: two ways, no dice, and it costs no level.
+    const grow = this.ability.due();
+    if (!grow) this.pendingLevels--;
+    this.choices = grow ? grow.map((g) => ({ type: "grow", id: g.id })) : this.rollChoices();
     this.phase = "levelup";
     this.sound?.play("level");
     this.onEvent("levelup", "");
@@ -1280,12 +1299,18 @@ export class Run {
       pool.splice(c, 1);
     }
     // Fill the rest with basic boosts so late levels still matter.
+    if (this.rules >= 4 && out.length < count) for (const id of this.rng.shuffle([...HOUR_IDS])) { // the small hours: all but one of the empty places
+      if (out.length >= Math.max(count - 1, 1) && !(out.length === count - 1 && pool.length === 0 && out[0]?.type !== "hour")) break;
+      if ((id === "snack" && this.law?.has("lives")) || (id === "twice" && this.law?.mute)) continue; out.push({ type: "hour", id, level: (this.hours.get(id) ?? 0) + 1 });
+    }
     const boosts = this.rng.shuffle(["damage", "hp", "speed", "area", "haste"] as BoostStat[]); if (this.law?.has("lives")) boosts.splice(boosts.indexOf("hp"), 1);
     while (out.length < count && boosts.length) out.push({ type: "boost", stat: boosts.pop()! });
     return out;
   }
+  /** What the next boost of a kind is worth. Levels have no end since rules 4, so each one adds a little less. */
+  boost(stat: BoostStat) { return BOOSTS[stat] * (this.rules >= 4 ? small.boostK(this.boosted[stat] ?? 0) : 1); }
   reroll() {
-    if (this.rerolls <= 0 || this.phase !== "levelup") return false;
+    if (this.rerolls <= 0 || this.phase !== "levelup" || this.choices[0]?.type === "grow") return false;
     this.log.events.push([this.tick, 2, 0]);
     this.rerolls--;
     this.choices = this.rollChoices();
@@ -1321,9 +1346,11 @@ export class Run {
       this.passives.set(c.id, c.level);
       if (c.id === "nine") this.heal(20);
     } else if (c.type === "boost") {
-      const k = BOOSTS[c.stat];
+      const k = this.boost(c.stat); this.boosted[c.stat] = (this.boosted[c.stat] ?? 0) + 1;
       if (c.stat === "hp") { this.bless.hp += k; this.heal(k); } else this.bless[c.stat] += k;
-    } else if (c.type === "heal") this.heal(50);
+    } else if (c.type === "hour") this.hours.set(c.id, c.level);
+    else if (c.type === "grow") { this.ability.grown.push(c.id); this.sound?.play("c:learn"); this.onEvent("grown", c.id, this.classId); }
+    else if (c.type === "heal") this.heal(50);
     else this.caps += 25;
     this.recompute();
     this.phase = "play";
@@ -1535,7 +1562,7 @@ export class Run {
     }
 
     // Player movement.
-    this.iframes -= dt; this.hurtT -= dt; this.dashCd -= dt; this.castT -= dt; this.root -= dt;
+    this.iframes -= dt; this.hurtT -= dt; this.dashCd -= dt; this.castT -= dt; this.root -= dt; this.sugarT -= dt;
     // Bass Boost and Event Horizon tick with the player.
     const bass = this.passive("bassboost");
     if (bass && (this.bassT -= dt) <= 0) { this.bassT = 4; this.ring(this.px, this.py - 4, 60 + bass * 8, 260, bass * 8 * (1 + this.wave * 0.1), "toxic", "#8cf05a", { width: 6, knock: 80, smash: true }); this.sound?.play("bass"); }
@@ -1570,31 +1597,33 @@ export class Run {
       if (ht?.evo) this.explode(this.px, this.py - 6, 46 * this.stats.area, SKILLS.hottrail.damage * (2 + ht.level), "fire", false);
       this.src = "";
     }
-    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1);
+    let speed = this.stats.speed * (this.root > 0 ? 0.3 : 1) * (this.classId === "bull" && this.ultT > 0 ? 1.4 : 1) * (this.sugarT > 0 ? 1 + this.hourK("sugar") : 1);
     let vx = mx * speed, vy = my * speed;
     if (this.dashT > 0) {
       this.dashT -= dt;
       vx = this.dashX * speed * (this.dash.speed ?? 3.4);
       vy = this.dashY * speed * (this.dash.speed ?? 3.4);
       this.srcMark(); this.src = "dash";
-      this.dash.tick?.(this, dt);
+      this.dash.tick?.(this, dt); if (this.hours.size) small.skid(this);
       if (this.dashT <= 0) this.dash.end?.(this);
       this.srcTag("dash"); this.src = "";
       if (Math.random() < 0.6) this.particles.push({ x: this.px, y: this.py - 14, vx: 0, vy: 0, life: 0.25, max: 0.25, color: "#ffffff", size: 1, kind: "glow" });
       this.smash(this.px, this.py - 4, 10);
     }
     const pos = { x: this.px, y: this.py };
-    this.col.move(pos, vx * dt, vy * dt, 6);
+    if (!this.ability.walk(pos, vx, vy, dt)) this.col.move(pos, vx * dt, vy * dt, 6);
     this.px = pos.x; this.py = pos.y;
     if (this.arena) this.holdInArena(dt);
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
 
     this.flowT -= dt;
-    if (this.flowT <= 0) { this.flowT = 0.25; this.flow.update(this.px, this.py); }
+    if (this.flowT <= 0) { this.flowT = 0.25; const foot = this.ability.foot; this.flow.update(foot.x, foot.y); }
 
     this.rebuildHash();
     if (this.talents.length) this.talentStep(dt);
+    const cds = this.hours.has("twice") ? this.skills.map((s) => s.cd - dt) : null;
     if (!this.law?.mute) updateSkills(this, dt);
+    if (cds) small.again(this, cds);
     if (this.tower) { this.src = ""; this.tower.cast(dt, updateSkills); }
     if (this.ultT > 0) {
       this.ultT -= dt; this.srcMark(); this.src = "ult"; updateUltimate(this, dt); this.srcTag("ult"); this.src = "";
@@ -1606,6 +1635,7 @@ export class Run {
     for (const e of this.enemies) if (!e.dead) { this.srcMark(); this.src = e.kind; updateEnemy(this, e, dt); this.srcTag(e.kind); }
     this.src = "";
     this.separate(dt);
+    this.ability.step(dt);
     updateObjectives(this, dt);
     this.updateShots(dt);
     this.updateZones(dt);
@@ -1684,6 +1714,7 @@ export class Run {
     for (const s of this.shots) {
       this.srcTag(cur); this.srcMark();
       cur = this.src = s.src ?? "";
+      if (s.hostile && this.ability.shot(s, dt)) continue;
       s.t += dt;
       s.life -= dt;
       if (s.boom) {
@@ -2295,6 +2326,8 @@ export class Run {
         else if (type === 13) r.devBossPhase();
         else if (type === 14) r.strikeBell();
         else if (type === 15) r.useGadget();
+        else if (type === 30) r.useAbility();
+        else if (type === 31) r.remember(CLASS_IDS[value]);
         else if (type === 16) r.chooseDawn(value === 1);
         else if (type === 20) r.pack(value);
         else if (type === 27) r.decree(value);
