@@ -99,6 +99,12 @@ import { BOND_STEPS, PALS, PAL_IDS, bondLevel, palPick, palsOf, payBond, pickPal
 import { CREW_MAX, LOCK_HITS } from "./game/pals";
 import { palPicture, palReady } from "./gfx/palart";
 import { RIVALS, payRivals } from "./data/rivals";
+import { abilityButton, abilityChip, abilityHud, abilityPrep, abilityRefused, abilityTip } from "./ui/ability";
+import { arcanaFull, arcanaSay, boostSay, fullHtml, gainHtml, hourGain, sayHtml, tellCards } from "./ui/cardtext";
+import { gains, news as freshLine, passiveShort, skillShort } from "./data/shorts";
+import { ABILITIES, GROW, LEARN } from "./data/abilities";
+import { HOURS, hourAt } from "./data/smallhours";
+import { settle, whoComes } from "./game/grudge";
 import { RIVAL_COLOR, VERSUS_SECONDS } from "./game/rivals";
 import { rivalPicture, rivalStand } from "./gfx/rivalart";
 import { cutAhead, cutFigure, cutIn } from "./gfx/cutin";
@@ -189,7 +195,7 @@ document.getElementById("app")!.innerHTML = `
   <div class="hud-job hidden" id="job"></div>
   <div class="hud-crew" id="crew"></div>
   <div class="hud-skills" id="skills"></div>
-  <div class="hud-buttons"><button class="frame hidden" id="btn-bell" title="Strike the bell now: this self stays where it stands"><span>BELL</span><kbd data-btn='X'>${keyOf("use")}</kbd><i class="cd" id="bell-cd"></i></button><button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
+  <div class="hud-buttons"><button class="frame hidden" id="btn-bell" title="Strike the bell now: this self stays where it stands"><span>BELL</span><kbd data-btn='X'>${keyOf("use")}</kbd><i class="cd" id="bell-cd"></i></button>${abilityButton}<button class="frame" id="btn-dash"><span>DASH</span><kbd data-btn='A'>${keyOf("dash")}</kbd><i class="cd" id="dash-cd"></i></button><button class="frame ult-btn" id="btn-ult"><span>ULT</span><kbd data-btn='Y'>${keyOf("ult")}</kbd><i class="cd" id="ult-cd"></i></button><button class="frame" id="btn-pause"><span>PAUSE</span><kbd data-btn='☰'>ESC</kbd></button></div>
   <div class="combo hidden" id="combo"><b id="combo-n">0</b><span>CHAIN</span><i id="combo-t"></i></div>
   <div class="note-card" id="note" aria-live="polite"><small></small><p></p><em></em></div>
   <div class="versus hidden" id="versus" aria-hidden="true"></div>
@@ -268,7 +274,7 @@ function renderClass() {
   const c = CLASSES[classId], sk = SKILLS[c.start];
   const locked = !isUnlocked(profile, classId), u = UNLOCKS[classId];
   $("class-title").textContent = `${c.title.toUpperCase()}`;
-  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : ""}`;
+  $("class-info").innerHTML = `<div class="style">${esc(c.style.toUpperCase())}</div><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}${credPanel(classId)}${arsenal(classId)}<div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div><div style="color:var(--muted)">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</div>${locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : ""}`;
   wireArsenal();
   wireCred();
   renderGear();
@@ -431,6 +437,7 @@ function startRun(orders: Orders | null = null) {
   const where: StageId = orders || !placeOpen(place) ? "city" : place;
   const night = orders ? new Run(classId, {}, seed, 1, lockedFor(classId), orders.arcana) : new Run(classId, equippedItems(profile), seed, heat, lockedFor(classId), [], where, activeTalents(classRecord(profile, classId as SpeciesId)), palPick(profile));
   if (orders?.law) night.decree(lawBits([orders.law])); else if (!orders) night.pack(packBits(profile, where)); // a house rule, or keepsakes and a wound night (game/crossings), before the first step
+  if (!orders && where === "city") { const back = whoComes(profile, classId as ClassId); if (back) night.remember(back); } // whoever beat them last time is not done yet (game/grudge)
   attachRun(night, orders);
   if (!orders && where === "city") run!.missions.begin(run!, nightMask(profile)); // people by the road, and what the town needs from up there
   if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders?.law ? LAWS[orders.law].start : orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
@@ -740,6 +747,7 @@ function bookRun(run: Run): Booked {
   safely(() => { freshUnlocks = checkUnlocks(profile); if (ALL_AWAKE) freshUnlocks = []; }); // nobody was asleep
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
+  if (!ordersRun && run.stage === "city") safely(() => { const n = settle(profile, run, !won && !secured && !run.abandoned), who = profile.nemesis && CLASSES[profile.nemesis.id as ClassId]?.title; if (n === "new" && who) news.push(() => setTimeout(() => toast(`${who.toUpperCase()} WILL REMEMBER YOU · EXPECT COMPANY`, true), 900)); });
   safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
   safely(() => { if (run.cross?.wound) gild(profile, run.bossKinds, run.tower?.best ?? 0, run.tower?.climbs ?? 0); });
@@ -920,11 +928,13 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "job") { const D = MISSION[text as MissionKind]; if (data === "offer") toast(`${D.who.toUpperCase()} NEEDS A HAND`); else if (data === "won") toast(`${D.name.toUpperCase()} · DONE`, true); }
   if (kind === "questitem") { toast(`${text.toUpperCase()} · IT GOES DOWN TO LOWBELL WITH YOU`, true); }
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
-  if (kind === "rival") versus(text as ClassId, !!data);
+  if (kind === "rival") versus(text as ClassId, !!data && data !== "again", data === "again");
+  if (kind === "learned" && run) { introduce(ABILITIES[data as ClassId].color, `LEVEL ${LEARN} · YOUR ABILITY · ${pressHint(keyOf("use") === abilityKey(run) ? "use" : "ability", "LB", "ITS BUTTON")}`, text, ABILITIES[data as ClassId].short); warmCards(); }
+  if (kind === "grown") { const d = ABILITIES[data as ClassId], g = d.grows.flat().find((q) => q.id === text)!; introduce(d.color, `${d.name.toUpperCase()} GROWS`, g.name, g.short); }
   if (kind === "rivalup") ultCard("Awakened", text as ClassId, "RIVAL", RIVAL_COLOR[text as ClassId], cutFigure(...rivalFace(text as ClassId)));
   if (kind === "rivaldown") introduce(RIVAL_COLOR[text as ClassId], "DUEL WON · WALK TO YOUR CHOICE", CLASSES[text as ClassId].title, `"${RIVALS[text as ClassId].beaten}"`);
   if (kind === "rivalhand") { introduce(RIVAL_COLOR[text as ClassId], "THEY WILL TURN UP AT THE NEXT BOSS", "Handshake", `"${RIVALS[text as ClassId].hand}"`); crewKey = "-"; }
-  if (kind === "rivalbag") introduce("#ffcf4a", "THEY WILL BE BACK FOR IT", "The bag is yours", `"${RIVALS[text as ClassId].bag}"`);
+  if (kind === "rivalbag") introduce("#ffcf4a", data === "over" ? "THEY HAVE HAD ENOUGH OF YOU" : "THEY WILL BE BACK FOR IT", "The bag is yours", `"${RIVALS[text as ClassId].bag}"`);
   if (kind === "rivalhelp") { toast(`${CLASSES[text as ClassId].title.toUpperCase()} IS HERE TO HELP`, true); crewKey = "-"; }
   if (kind === "pound") { toast("LOCKED UP NEARBY · FOLLOW THE PAW", true); sound.play("bark"); }
   if (kind === "pal") { const d = PALS[text as PalId]; introduce(d.color, `${d.kind.toUpperCase()} · FREE`, `${d.name} tags along`, d.hello); sound.play(PAL_VOICE[text as PalId]); if ($("coach").dataset.tip === "pound") coachT = Math.min(coachT, 0.01); }
@@ -991,11 +1001,11 @@ function placeCard(floor: number, name: string) {
 }
 // A duel starts with the two of them face to face: halves slam in from both sides, the word in the middle, then the street.
 let versusTimer = 0;
-function versus(id: ClassId, angry: boolean) {
+function versus(id: ClassId, angry: boolean, again = false) {
   if (!run) return;
   const el = $("versus"), me = run.classId, up = (view?.waking?.rank ?? 0) >= 3;
   el.style.setProperty("--a", RIVAL_COLOR[me]); el.style.setProperty("--b", RIVAL_COLOR[id]);
-  el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong><p>"${esc(run.tower ? "You went on. I stayed at the top and counted your steps." : angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
+  el.innerHTML = `<div class="half a"><img src="${rivalPicture(me, "strike", up)}" alt=""/><b>${esc(CLASSES[me].title)}</b></div><div class="half b"><img src="${rivalPicture(id, "strike", angry)}" alt=""/><b>${esc(CLASSES[id].title)}</b></div><strong>VS</strong>${again ? `<u>${esc(CLASSES[id].title)} remembers you</u>` : ""}<p>"${esc(again ? RIVALS[id].again : run.tower ? "You went on. I stayed at the top and counted your steps." : angry ? RIVALS[id].grudge : RIVALS[id].hello)}"</p>`;
   $("place").classList.remove("play");
   el.classList.remove("hidden", "play"); void el.offsetWidth; el.classList.add("play");
   clearTimeout(versusTimer); const fast = run.law?.pace(1) ?? 1; el.style.setProperty("--len", `${(2.45 / fast).toFixed(3)}s`); versusTimer = window.setTimeout(() => el.classList.add("hidden"), (VERSUS_SECONDS * 1000 + 150) / fast);
@@ -1189,9 +1199,10 @@ function coachStep(r: Run, dt: number) {
   if (r.pals.wagon && !r.pals.wagon.open && r.pals.wagon.seen) tip("pound", `Somebody is locked up in there. <b>Dash into the lock</b> ${LOCK_HITS} times. Whoever comes out tags along for the night, up to ${CREW_MAX} at once.`);
   if (!r.indoors) for (const m of r.marks.list) if (m.rest <= 0 && r.time > 8 && Math.hypot(m.x - r.px, m.y - r.py) < 130) tip(`mark-${m.kind}`, MARK_TIP[m.kind]);
   if (r.rivals.foe) tip("rival", "A <b>rival</b> wants a duel. Red lines and circles show the next attack. Win, and you choose how it ends.");
-  if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back angrier.");
+  if (r.rivals.down) tip("rivaldown", "Your choice, just walk there: <b>shake hands</b> and they help at the next boss, or <b>take the bag</b> and they come back for it, twice at most.");
   if (bossSeen === 2) tip("boss", "A <b>boss</b>. Red circles and lines show where its next attack lands. Keep moving. At half health it changes its moves.");
   if (r.enemies.some((e) => e.kind === "goldrat")) tip("goldrat", "A <b>Golden Rat</b>! Catch it before it escapes for a jackpot chest.");
+  if (r.ability.ready && r.enemies.length > 2) tip("ability", `<b>${esc(r.ability.def.name)}</b>: ${esc(r.ability.def.short)} ${btn(keyOf("use") === abilityKey(r) ? "use" : "ability", "LB", "ITS BUTTON")} does it, as often as it is ready.`);
   if (r.ult >= 1 && r.ultT <= 0) tip("ult", `Your <b>ultimate</b> is charged. ${btn("ult", "Y", "ULT")} unleashes it.`);
 }
 
@@ -1413,7 +1424,8 @@ function updateHud(now: number) {
   $("district").textContent = run.dive ? `${run.districtName()} · ${run.dive.cur.kind === "camp" ? "CAMP" : `ROOM ${run.dive.cur.row} / ${ROOMS_PER_FLOOR}`}` : run.districtName();
   const need = run.needed();
   $("xp").style.transform = `scaleX(${Math.min(1, run.xp / need)})`;
-  $("xp-text").textContent = run.level >= run.stats.levelCap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
+  $("xp-text").textContent = run.level >= run.cap ? `LVL ${run.level} · MAX · BONUS ${Math.round(run.overflow)}` : `LVL ${run.level} · EXP ${Math.floor(run.xp)} / ${need}`;
+  abilityHud(run, abilityKey(run));
   $("dash-cd").style.transform = `scaleY(${Math.max(0, run.dashCd / run.stats.dashCd)})`;
   $("ult-cd").style.transform = `scaleY(${run.ultT > 0 ? Math.min(1, run.ultT / ULTIMATES[run.classId].duration) : 1 - run.ult})`;
   const ultTag = run.ultLevel > 1 ? `ULT ${["", "II", "III", "IV", "MAX"][run.ultLevel - 1]}` : "ULT";
@@ -1583,7 +1595,7 @@ function playOpening(then: () => void) {
 }
 // Hearthstone-style pick card (gfx/cards): painted frame on top of an animated art window, name on the ribbon,
 // the level in the corner crystal, rules on the text plate. It deals in face down and flips; legendaries burn.
-type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; title: string; tag: string; gem: string; body: string; delay: number };
+type EpicCard = { attr: string; accent: string; rarity: CardRarity; ic: number; scene: Scene; title: string; tag: string; gem: string; body: string; delay: number; full?: string };
 // The painted pieces of a card, one by one. Each is kept once painted; painting all of them in the frame a level-up
 // opens cost up to 85 ms, so warmCards goes through them beforehand in small bites.
 const subjectOf = (o: EpicCard) => cardSubject(plainIcon(o.ic), `i${o.ic}`, o.accent, o.scene, o.rarity);
@@ -1630,7 +1642,7 @@ function epicCardHtml(o: EpicCard) {
         <span class="ec-gem">${o.gem}</span>
         <span class="ec-tag">${o.tag}</span>
         <b class="ec-name">${o.title}</b>
-        <div class="ec-text">${o.body}</div>
+        <div class="ec-text">${o.body}</div>${o.full ?? ""}
         <i class="ec-shine"></i>${foil}${sparks}
       </div>
       <div class="ec-face ec-back"><img src="${cardBack()}" alt=""/></div>
@@ -1647,6 +1659,7 @@ function tiltCards() {
     };
     el.onpointerleave = () => { for (const k of ["--rx", "--ry", "--tx", "--ty"]) el.style.removeProperty(k); };
   });
+  tellCards();
 }
 // What a level-up offer looks like as a card. Kept apart from drawing it, so the cards can be painted ahead.
 /** The other half of a fusion, if this skill has one and the night can still give it. */
@@ -1657,41 +1670,44 @@ function fusionOf(r: Run, id: SkillId) {
 function choiceCard(r: Run, c: Choice, i: number): EpicCard {
   const pips = (lv: number, max = 5, evo = false) => `<div class="pips">${Array.from({ length: max }, (_, k) => `<i class="${k < lv - 1 ? "on" : k === lv - 1 ? "new" : ""}"></i>`).join("")}${evo ? `<i class="evo new"></i>` : ""}</div>`;
   const tierRarity = { steel: "common", element: "rare", gold: "legendary" } as const;
-  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; title: string; ribbon: string; ribbonClass: string; el?: string; text: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }): EpicCard =>
+  const card = (i: number, o: { accent: string; tier: "steel" | "element" | "gold"; ic: number; scene?: Scene; title: string; ribbon: string; ribbonClass: string; el?: string; say: string; full?: string; note?: string; pipsHtml?: string; gem?: string; rarity?: CardRarity }): EpicCard =>
     ({ attr: `data-choice="${i}"`, accent: o.accent, rarity: o.rarity ?? tierRarity[o.tier], ic: o.ic, scene: o.scene ?? "none", title: o.title, tag: o.ribbon, gem: o.gem ?? "+", delay: i * 110,
-      body: `${o.el ?? ""}<p class="${o.text.length > 170 ? "long" : o.text.length > 120 ? "mid" : o.text.length < 46 ? "short" : ""}">${esc(o.text)}</p>${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
+      full: o.full, body: `${o.el ?? ""}${o.say}${o.note ? `<span class="evo-note">${o.note}</span>` : ""}${o.pipsHtml ?? ""}` });
   if (c.type === "skill") {
     const d = SKILLS[c.id], el = d.element, accent = el ? ELEMENT_COLOR[el] : "#f2e6c8";
     const fuse = c.fuse ? null : fusionOf(r, c.id);
     const elHtml = `<div class="el">${el ? `<img src="${elementIcon(el)}" alt=""/>${ELEMENT_NAME[el]}${r.affinity.includes(el) ? `<b> · BREAKS SHIELDS NOW</b>` : ""}` : "NEUTRAL"}</div>`;
-    if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, text: d.evo.text, note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
-    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, text: d.evo.text, note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2${fuse?.level ? `</span><span class="evo-note fuse">Keep the slot: it can fuse with ${esc(fuse.mate)} instead` : ""}`, pipsHtml: pips(5, 5, true), gem: "★" });
-    const note = c.level === 5 ? `<i class="long">Max level · next: evolve</i><i class="brief">Evolves</i> into ${d.evo.name}${r.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`, mate = fuse ? `</span><span class="evo-note fuse${fuse.level ? " have" : ""}"><img src="${icon(fuse.icon)}" alt=""/>Fuses with ${esc(fuse.mate)} (${fuse.level ? `you have it, level ${Math.min(5, fuse.level)}` : "in tonight's hand"})` : "";
+    if (c.fuse) { const [a, b] = d.fusion!; return card(i, { accent: "#ff4fd8", tier: "gold", ic: d.icon, scene: "gold", title: d.name, ribbon: "FUSION", ribbonClass: "gold fusion", el: elHtml, say: sayHtml(skillShort(c.id, true)), full: fullHtml(d.evo.text), note: `${SKILLS[a].name} + ${SKILLS[b].name} become one · frees a skill slot`, gem: "∞" }); }
+    if (c.evo) return card(i, { accent: "#ffd25c", tier: "gold", ic: d.icon, scene: "gold", title: d.evo.name, ribbon: "EVOLUTION", ribbonClass: "gold", el: elHtml, say: sayHtml(skillShort(c.id, true)), full: fullHtml(d.evo.text), note: `Evolves ${d.name} · uses evolution ${r.evos + 1} of 2${fuse?.level ? `</span><span class="evo-note fuse">Keep the slot: it can fuse with ${esc(fuse.mate)} instead` : ""}`, pipsHtml: pips(5, 5, true), gem: "★" });
+    const note = c.level === 5 ? `<i class="long">Max level · next: evolve</i><i class="brief">Evolves</i> into ${d.evo.name}${r.evos >= 2 ? " (no evolutions left)" : ""}` : `Evolves at level 5 into ${d.evo.name}`, mate = fuse ? `</span><span class="evo-note fuse${fuse.level ? " have" : ""}"><img src="${icon(fuse.icon)}" alt=""/>Fuses with ${esc(fuse.mate)}${fuse.level ? `, you have it` : ""}` : "";
     // The character's own finds say so: nobody else can roll them.
     const own = !!d.only?.includes(r.classId), mine = `${CLASSES[r.classId].title.toUpperCase()} ONLY`;
-    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, text: d.describe(c.level), note: note + mate, pipsHtml: pips(c.level), gem: String(c.level) });
+    return card(i, { accent, tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, scene: el === "cash" ? "gold" : el ?? "none", title: d.name, ribbon: c.level === 1 ? (own ? mine : "NEW SKILL") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", el: elHtml, say: sayHtml(skillShort(c.id), gains(c.id, d.describe, c.level), freshLine(d.describe, c.level)), full: fullHtml(d.describe(c.level), `<b>${esc(d.evo.name)}</b> ${esc(d.evo.text)}${fuse ? ` <b>${esc(fuse.into)}</b> with ${esc(fuse.mate)}, ${fuse.level ? `yours is level ${Math.min(5, fuse.level)}` : "which is in tonight's hand"}.` : ""}`), note: note + mate, pipsHtml: pips(c.level), gem: String(c.level) });
   }
   if (c.type === "passive") {
     const d = PASSIVES[c.id];
     const own = d.only === r.classId;
-    return card(i, { accent: own ? "#ffd25c" : "#c8c0ff", tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, title: d.name, ribbon: c.level === 1 ? (own ? `${CLASSES[r.classId].title.toUpperCase()} ONLY` : "NEW PASSIVE") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", text: d.describe(c.level), pipsHtml: pips(c.level, d.max), gem: String(c.level) });
+    return card(i, { accent: own ? "#ffd25c" : "#c8c0ff", tier: c.level === 1 ? (own ? "gold" : "steel") : "element", rarity: own && c.level === 1 ? "epic" : undefined, ic: d.icon, title: d.name, ribbon: c.level === 1 ? (own ? `${CLASSES[r.classId].title.toUpperCase()} ONLY` : "NEW PASSIVE") : `LEVEL ${c.level}`, ribbonClass: c.level === 1 ? (own ? "gold" : "new") : "", say: sayHtml(passiveShort(c.id), gains(c.id, d.describe, c.level, d.max)), full: fullHtml(d.describe(c.level)), pipsHtml: pips(c.level, d.max), gem: String(c.level) });
   }
   if (c.type === "boost") {
     const B = { damage: ["Sharper", 20, "+4% damage."], hp: ["Thicker Fur", 23, "+6 max health."], speed: ["Quick Paws", 21, "+2.5% movement speed."], area: ["Wider Reach", 7, "+4% area."], haste: ["Second Breath", 25, "Skills recharge 2.5% faster."] }[c.stat] as [string, number, string];
-    return card(i, { accent: "#ffd25c", tier: "steel", ic: B[1], title: B[0], ribbon: "BOOST", ribbonClass: "", text: B[2] });
+    return card(i, { accent: "#ffd25c", tier: "steel", ic: B[1], title: B[0], ribbon: "BOOST", ribbonClass: "", say: boostSay(c.stat, r.boost(c.stat)) });
   }
-  return card(i, { accent: "#7ee08a", tier: "steel", ic: c.type === "heal" ? 23 : 31, title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", text: c.type === "heal" ? "Recover 50 health." : "+25 caps." });
+  if (c.type === "hour") { const d = HOURS[c.id], had = r.hours.get(c.id) ?? 0; return card(i, { accent: d.color, tier: "element", ic: d.icon, scene: "none", title: d.name, ribbon: "SMALL HOURS", ribbonClass: "", say: sayHtml(d.short, hourGain(c.id, had)), full: fullHtml(d.text(hourAt(c.id, had + 1)), "It can be taken as often as you like. Each time adds a little less."), note: had ? `You have ${had}` : "Can be taken again and again", gem: String(had + 1) }); }
+  if (c.type === "grow") { const d = r.ability.def, g = d.grows.flat().find((q) => q.id === c.id)!; return card(i, { accent: d.color, tier: "gold", rarity: "epic", ic: g.icon, scene: "volt", title: g.name, ribbon: d.name.toUpperCase(), ribbonClass: "gold", say: sayHtml(g.short), full: fullHtml(g.text), note: "For the rest of the night", gem: ["II", "III"][r.ability.grown.length] ?? "III" }); }
+  return card(i, { accent: "#7ee08a", tier: "steel", ic: c.type === "heal" ? 23 : 31, title: c.type === "heal" ? "Snack Break" : "Pocket Change", ribbon: "BONUS", ribbonClass: "", say: c.type === "heal" ? sayHtml("Something warm, right now.", [{ from: "", to: "+50", what: "HEALTH" }]) : sayHtml("Found it in your own coat.", [{ from: "", to: "+25", what: "CAPS" }]) });
 }
 function openLevelUp() {
   if (!run) return;
   const r = run, cards = r.choices.map((c, i) => epicCardHtml(choiceCard(r, c, i))).join("");
-  overlay(`<div class="levelup"><div class="eyebrow">LEVEL ${run.level} · CHOOSE ONE · EVOLUTIONS ${run.evos}/2</div><h2 class="lvtitle">LEVEL UP</h2>${aboveCards(handTip(r, !profile.runs), `${r.level}.${r.pendingLevels}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal" id="reroll" ${run.rerolls ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
+  const grow = r.choices[0]?.type === "grow", hours = r.choices.some((c) => c.type === "hour"); // the ability grows: two ways, nothing to deal again
+  overlay(`<div class="levelup${grow ? " grow" : ""}"><div class="eyebrow">LEVEL ${run.level} · ${grow ? `${esc(r.ability.def.name.toUpperCase())} GROWS · ONE OF TWO WAYS` : hours ? "THE SMALL HOURS · CHOOSE ONE" : `CHOOSE ONE · EVOLUTIONS ${run.evos}/2`}</div><h2 class="lvtitle">${grow ? "WHICH WAY" : "LEVEL UP"}</h2>${grow ? "" : aboveCards(handTip(r, !profile.runs), `${r.level}.${r.pendingLevels}`)}<div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn teal${grow ? " hidden" : ""}" id="reroll" ${run.rerolls && !grow ? "" : "disabled"}>Reroll (${run.rerolls} left)${TOUCH ? "" : ` <kbd data-btn='Y'>${keyOf("reroll")}</kbd>`}</button></div></div>`, "levelup");
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) => (b.onclick = () => pick(Number(b.dataset.choice))));
   tiltCards(); fitTip();
   $("reroll").onclick = () => { if (run?.reroll()) openLevelUp(); };
 }
 const arcanaCard = (a: (typeof ARCANA)[ArcanaId], i: number): EpicCard => ({ attr: `data-arcana="${i}"`, accent: a.color, rarity: "epic", ic: a.icon, scene: "volt", title: a.name, tag: `ARCANA ${a.numeral}`, gem: a.numeral, delay: i * 130,
-      body: `<p class="gain">${esc(a.gain)}</p><p class="cost">${esc(a.cost)}</p>` });
+      body: arcanaSay(a.id), full: arcanaFull(a.id) });
 // Arcana: tarot-like rule cards with a gain and a price.
 function openArcana() {
   if (!run) return;
@@ -1778,21 +1794,25 @@ function resume() {
   run.phase = "play";
   closeOverlay();
 }
-function openShrine() {
-  if (!run || run.phase !== "play" || run.bossIntro > 0) return;
-  if (run.tower) { run.strikeBell(); return; }
-  if (run.dive) { run.useGadget(); return; }
-  if (run.missions.press(run)) return;
+/** What E is there for right now: false if there is nothing to use, then the key belongs to the ability. */
+function openShrine(): boolean {
+  if (!run || run.phase !== "play" || run.bossIntro > 0) return true;
+  if (run.tower) { run.strikeBell(); return true; }
+  if (run.dive) { if (!run.dive.finds.gadget) return false; run.useGadget(); return true; }
+  if (run.missions.press(run)) return true;
   const o = nearShrine(run);
-  if (!o || run.keys <= 0) return;
+  if (!o || run.keys <= 0) return false;
   run.phase = "paused";
   blessings = rollBlessings(run);
   const cards = blessings.map((b, i) => epicCardHtml({ attr: `data-bless="${i}"`, accent: "#ffd25c", rarity: "legendary", ic: BLESS_ICON[b.id] ?? 26, scene: "gold", title: b.name, tag: "BLESSING", gem: String(i + 1), delay: i * 110, body: `<p class="short">${esc(b.text)}</p>` })).join("");
   overlay(`<div class="levelup"><div class="eyebrow">LUCKY CAT SHRINE · ${run.keys} KEY${run.keys === 1 ? "" : "S"}</div><h2 class="lvtitle">THE CAT WAVES BACK</h2><div class="cards">${cards}</div>${TOUCH ? `<div class="swipe-hint">◂ SWIPE · TAP TO PICK ▸</div>` : ""}<div class="modal-actions"><button class="btn" id="leave-shrine">Not now</button></div></div>`, "shrine");
   tiltCards();
   document.querySelectorAll<HTMLButtonElement>("[data-bless]").forEach((b) => (b.onclick = () => chooseBlessing(Number(b.dataset.bless))));
-  $("leave-shrine").onclick = leaveShrine;
+  $("leave-shrine").onclick = leaveShrine; return true;
 }
+function useAbility() { if (run?.ability.known && !run.useAbility()) abilityRefused(); }
+/** E, or its own key where E strikes the bell or holds a gadget. */
+const abilityKey = (r: Run) => { const e = keyOf("use"), own = keyOf("ability"); return (r.tower || r.dive?.finds.gadget || e === "unbound") && own !== "unbound" ? own : e; };
 function leaveShrine() { if (run) run.phase = "play"; closeOverlay(); }
 function chooseBlessing(i: number) {
   if (!run || !blessings[i]) return;
@@ -2010,7 +2030,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train" };
+const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train", small: "The small hours", ability: "Their ability" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -2033,9 +2053,11 @@ function buildPanel(r: Run) {
     return `<div class="bp-skill${s.evo ? " evo" : ""}" style="--el:${EL_COL(d.element)}"><img src="${icon(d.icon)}" alt=""/><div><b>${esc(s.evo ? d.evo.name : d.name)}</b><small>${d.element ? ELEMENT_NAME[d.element] : "NEUTRAL"} · ${state}</small><span class="pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= s.level ? "on" : ""}"></i>`).join("")}</span></div><em>${share}%</em></div>`;
   }).join("");
   const pv = [...r.passives].map(([id, n]) => { const d = PASSIVES[id]; return `<div class="bp-passive${d.only ? " own" : ""}"><img src="${icon(d.icon)}" alt=""/><b>${esc(d.name)}</b><small>${n}/${d.max}</small><span>${esc(d.describe(n))}</span></div>`; }).join("");
-  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}${r.law?.has("hand") ? "" : "/2"}</span></div><div class="bp-skills">${sk}</div>${pv ? `<div class="bp-passives">${pv}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
+  const ab = r.ability.known ? [`<div class="bp-passive own"><img src="${icon(r.ability.def.icon)}" alt=""/><b>${esc(r.ability.def.name)}</b><small>${r.ability.grown.length}/${GROW.length}</small><span>${esc(r.ability.def.short)}</span></div>`, ...r.ability.def.grows.flat().filter((g) => r.ability.has(g.id)).map((g) => `<div class="bp-passive own"><img src="${icon(g.icon)}" alt=""/><b>${esc(g.name)}</b><small>+</small><span>${esc(g.short)}</span></div>`)].join("") : "";
+  const late = [...r.hours].map(([id, n]) => `<div class="bp-passive"><img src="${icon(HOURS[id].icon)}" alt=""/><b>${esc(HOURS[id].name)}</b><small>x${n}</small><span>${esc(HOURS[id].text(hourAt(id, n)))}</span></div>`).join("");
+  return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}${r.law?.has("hand") ? "" : "/2"}</span></div><div class="bp-skills">${sk}</div>${ab ? `<div class="bp-passives">${ab}</div>` : ""}${pv ? `<div class="bp-passives">${pv}</div>` : ""}${late ? `<div class="bp-passives">${late}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star" };
+const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star", small: "star" };
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
   if (!rows.length) return "";
@@ -2045,6 +2067,7 @@ function damageMeter(r: Run) {
     if (sk) return { name: sk.name, img: icon(sk.icon) };
     if (k === "ult") return { name: ULTIMATES[r.classId].name, img: pixelSign("star") };
     if (k === "dash") return { name: dashFor(r.classId).name, img: pixelSign("dash") };
+    if (k === "ability") return { name: ABILITIES[r.classId].name, img: icon(ABILITIES[r.classId].icon) };
     return { name: SRC_NAME[k] ?? "Arcana & extras", img: k === "burn" ? elementIcon("fire") : k === "poison" ? elementIcon("toxic") : pixelSign(SRC_SIGN[k] ?? "card") };
   };
   const big = (v: number) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}K` : String(Math.round(v));
@@ -2073,7 +2096,7 @@ function openCodex(focus: ClassId = classId) {
     const isOpen = (s: (typeof own)[number]) => skillsOpen(cls) || goalDone(s.goal, rec);
     const next = own.find((s) => !isOpen(s));
     return `<div class="codex-row${cls === focus ? " focus" : ""}${isUnlocked(profile, cls) ? "" : " asleep"}" data-cls="${cls}"><div class="codex-who"><i class="face" style="--c:${ULTIMATES[cls].color}"><img data-face="${cls}" alt=""/></i><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
-      <div class="ars-icons">${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
+      <div class="ars-icons">${abilityChip(cls)}${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
       <div class="codex-next">${next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
   }).join("");
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
@@ -2106,6 +2129,10 @@ function wireCodex(focus: ClassId) {
     clearTimeout(timer); timer = window.setTimeout(() => lay(cls, id, lock), 70);
   };
   for (const b of document.querySelectorAll<HTMLElement>(".codex .chip[data-skill]")) for (const ev of ["mouseenter", "focus", "click"]) b.addEventListener(ev, () => read(b));
+  for (const b of document.querySelectorAll<HTMLElement>(".codex .chip[data-abil]")) for (const ev of ["mouseenter", "focus", "click"]) b.addEventListener(ev, () => {
+    const id = b.dataset.abil as ClassId, d = ABILITIES[id]; tip.innerHTML = abilityTip(id); clearTimeout(timer);
+    timer = window.setTimeout(() => { if (now === `a:${id}` || !box.isConnected || box.offsetParent === null) return; now = `a:${id}`; box.innerHTML = epicCardHtml({ attr: `tabindex="-1"`, accent: d.color, rarity: "epic", ic: d.icon, scene: "volt", title: d.name, tag: "ABILITY", gem: keyOf("use").slice(0, 1), delay: 0, body: `<p>${esc(d.short)}</p>` }); tiltCards(); }, 70);
+  });
   lay(focus, CLASSES[focus].start, "");
 }
 // ---------------------------------------------------------------- notes from below
@@ -2354,6 +2381,7 @@ $("open-help").onclick = openHelp;
 $("btn-pause").onclick = () => (run?.phase === "paused" ? resume() : openPause());
 $("btn-dash").onclick = () => input.pressed.add(" ");
 $("btn-ult").onclick = () => { run?.triggerUltimate(); };
+$("btn-abil").onclick = () => { if (run?.phase === "play") useAbility(); };
 
 // Touch sticks: one in the run HUD, one in the Undercity (phones had no way to walk there).
 function bindStick(stick: HTMLElement, knob: HTMLElement) {
@@ -2413,7 +2441,8 @@ addEventListener("keydown", (e) => {
   else if (k === "j" && !e.repeat) openBook();
   if (k === "m" && !e.repeat) openMap();
   if (k === "escape" && !e.repeat) goBack();
-  if (k === "e" && !e.repeat && run?.phase === "play") openShrine();
+  if (k === "e" && !e.repeat && run?.phase === "play" && !openShrine()) useAbility();
+  if (k === "f" && !e.repeat && run?.phase === "play") useAbility();
   if (k === "q" && run?.phase === "play") run.triggerUltimate();
   if (k === "b" && !e.repeat) toggleBoard();
   if (k === "e" && !e.repeat) useNear();
@@ -2537,6 +2566,7 @@ function padStep(dt: number) {
     if (hit(p, "dash")) input.pressed.add(" ");
     if (hit(p, "use")) key("e");
     if (hit(p, "ult")) key("q");
+    if (hit(p, "ability")) key("f");
     if (p.take(START) || hit(p, "pause")) key("escape");
     return;
   }

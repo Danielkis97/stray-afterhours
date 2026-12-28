@@ -10,6 +10,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "dash", label: "Dash", canon: " " },
   { id: "use", label: "Use shrine / station", canon: "e" },
   { id: "ult", label: "Ultimate", canon: "q" },
+  { id: "ability", label: "Ability (the key above does it too)", canon: "f" },
   { id: "reroll", label: "Reroll cards", canon: "r" },
   { id: "skate", label: "Skateboard (in town)", canon: "b" },
   { id: "map", label: "World map (in town)", canon: "m" },

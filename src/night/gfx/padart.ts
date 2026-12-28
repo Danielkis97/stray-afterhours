@@ -53,7 +53,7 @@ const url = (set: PadSet, n: number | "stick") => { const k = `${set}|${n}`; let
 export const padImg = (set: PadSet, n: number | "stick", k = 1) => { const p = padPix(set, n); return `<img class="px pad-btn" src="${url(set, n)}" width="${p.w * k}" height="${p.h * k}" alt=""/>`; };
 
 /** Which marks on the page stand for which action. In the town the same mark may mean something else than in a fight. */
-const MARKS: [string, PadAct | "stick"][] = [["A", "dash"], ["B", "back"], ["X", "use"], ["Y", "ult"], ["V", "map"], ["RB", "journal"], ["L", "stick"], ["R", "reroll"], ["P", "pick"]];
+const MARKS: [string, PadAct | "stick"][] = [["A", "dash"], ["B", "back"], ["X", "use"], ["Y", "ult"], ["V", "map"], ["RB", "journal"], ["LB", "ability"], ["L", "stick"], ["R", "reroll"], ["P", "pick"]];
 /** Writes the pictures into the page: every `<kbd data-btn>` then shows the button that does it on this very pad. */
 export function dressPad(set: PadSet) {
   let el = document.getElementById("pad-dress"); if (!el) { el = document.createElement("style"); el.id = "pad-dress"; document.head.append(el); }

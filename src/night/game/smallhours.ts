@@ -16,7 +16,7 @@ export function again(r: Run, before: number[]) {
 }
 /** Somebody fell. */
 export function fell(r: Run, e: Enemy) {
-  if (e.def.structure || r.hourBusy) return; r.hourBusy = true; const was = r.src; r.src = "hours";
+  if (e.def.structure || r.hourBusy) return; r.hourBusy = true; const was = r.src; r.src = "small";
   const fuse = r.hourK("fuse"), chain = r.hourK("chain"), snack = r.hourK("snack"), bell = r.hourK("thirteen");
   if (fuse && !e.def.boss && r.rng.chance(fuse)) r.explode(e.x, e.y - 4, 34, 10 + r.level * 1.2, "fire", false);
   if (chain && (e.burnT > 0 || e.poisonT > 0) && r.rng.chance(chain)) {
