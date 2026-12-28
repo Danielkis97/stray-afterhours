@@ -50,7 +50,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
     way("work", `Finish ${NEED.work} pieces of the night's work up top`, NEED.work, (p) => p.feats?.work ?? 0),
     "Brother Bass hums one low note, and all twelve plinths hum along."),
   robot: unlock(wave("dog", "Underdog", NEED.jack),
-    way("tower", "Beat the first keeper of the Tower", NEED.landing, (p) => p.feats?.tower ?? 0),
+    way("tower", `Beat the keeper on floor ${NEED.landing} of the Tower`, NEED.landing, (p) => p.feats?.tower ?? 0),
     "Rattlejack was never asleep. Somebody had only wound him down."),
   dragon: unlock(keepers("devil", "Backdraft", NEED.wyrm),
     way("depths", `Carry ${NEED.hoard} different things the water kept, down in the Depths`, NEED.hoard, (p) => p.feats?.kept?.length ?? 0),
@@ -65,7 +65,7 @@ export const UNLOCKS: Partial<Record<Species, Unlock>> = {
     { where: "story", goal: "See one story of Lowbell through to its end", at: story },
     "Grave Shift gets up. The alarm went off some years ago."),
   alien: unlock({ where: "city", goal: `Reach wave ${NEED.gravWave} as five different Wakers`, at: (p) => [Object.values(p.perClass ?? {}).filter((r) => (r?.bestWave ?? 0) >= NEED.gravWave).length, NEED.grav] },
-    way("tower", "Beat the second keeper of the Tower", NEED.faces, (p) => p.feats?.tower ?? 0),
+    way("tower", `Beat the keeper on floor ${NEED.faces} of the Tower`, NEED.faces, (p) => p.feats?.tower ?? 0),
     "Graviton wakes. Every cap in the Hall rolls one step closer."),
 };
 /** The eight, in the order of the tree. */

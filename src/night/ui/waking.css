@@ -21,5 +21,5 @@
 @media (prefers-reduced-motion: reduce) { .wk-new, .wk-new img { animation: none; } }
 @media (max-width: 480px) { .wk-next { grid-template-columns: 40px minmax(0, 1fr); } .wk-how { grid-column: 1 / -1; } }
 @media (max-height: 480px) and (min-width: 641px) {
-  .hub-prompt:has(.wk-ways) { width: calc(100vw / var(--ui, 1) - 146px - 232px); padding: 6px 10px; } .hub-prompt .wk-ways { grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px; } .hub-prompt .wk-way { padding: 4px 8px 6px; align-content: space-between; } .hub-prompt .wk-way p { font-size: 12.5px; line-height: 1.2; }
+  .hub-prompt:has(.wk-ways) { width: calc(100vw / var(--ui, 1) - 146px - 232px); padding: 6px 10px; } .hub-prompt .wk-ways { grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px; } .hub-prompt .wk-way { padding: 4px 8px 6px; grid-template-rows: auto 1fr auto; } .hub-prompt .wk-way p { align-self: start; font-size: 12.5px; line-height: 1.2; }
 }

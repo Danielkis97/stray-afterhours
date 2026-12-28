@@ -386,7 +386,7 @@ function renderDaily() {
 // Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
 function syncStartM() {
   const b = $<HTMLButtonElement>("start"), m = $<HTMLButtonElement>("start-m");
-  m.disabled = b.disabled;
+  m.disabled = b.disabled; m.classList.toggle("wk-shut", b.classList.contains("wk-shut"));
   m.textContent = b.disabled ? b.textContent ?? "" : `Start as ${CLASSES[classId].title} →`;
 }
 /** What this step of heat adds beside the numbers, in words. */
