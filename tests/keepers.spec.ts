@@ -143,9 +143,10 @@ test("in the game: a shape before he comes, two bars while two of them stand, on
   await page.waitForFunction(() => { const w = window as any; if (!w.__night?.hub) { const b = document.querySelector<HTMLElement>("#cr-save"); if (b?.offsetParent) b.click(); return false; } return true; }, null, { timeout: 45_000, polling: 200 });
   await page.evaluate(() => (window as any).__night.startRun()); await page.waitForFunction(() => (window as any).__night.run?.phase === "play");
   await page.evaluate(() => { const r = (window as any).__night.run; r.hurtPlayer = () => {}; r.enemies = []; r.xp = -1e9; r.plan.fix(6, { wave: 34, air: "flood" }); r.devTurn(6, { pair: "crowns", air: "flood" }); r.devSkipWave(33); });
-  await expect(page.locator("#ahead img")).toHaveCount(2);
-  // A shape, not a box: the picture itself has no ground, and it has empty corners.
-  expect(await page.locator("#ahead img").evaluateAll((l) => l.map((i) => { const m = i as HTMLImageElement, c = document.createElement("canvas"); c.width = m.naturalWidth; c.height = m.naturalHeight; const x = c.getContext("2d")!; x.drawImage(m, 0, 0); return [getComputedStyle(m).backgroundColor, x.getImageData(0, 0, 1, 1).data[3]].join(); }))).toEqual(["rgba(0, 0, 0, 0),0", "rgba(0, 0, 0, 0),0"]);
+  await expect(page.locator("#ahead canvas")).toHaveCount(1); await expect(page.locator("#ahead b")).toHaveText("Two of them"); await expect(page.locator("#ahead img")).toHaveCount(0);
+  // One picture: two dark shapes in the light on its left, the street without any of them on its right.
+  const ink = await page.locator("#ahead canvas").evaluate((c) => { const m = c as HTMLCanvasElement, d = m.getContext("2d")!.getImageData(0, 0, m.width, m.height).data, n = [0, 0]; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 40) n[(i / 4) % m.width < 76 ? 0 : 1]++; return { n, of: m.width * m.height }; });
+  expect(ink.n[0]).toBeGreaterThan(ink.of * 0.1); expect(ink.n[1]).toBeLessThan(ink.of * 0.02);
   await page.evaluate(() => (window as any).__night.run.devSkipWave(34));
   await page.waitForFunction(() => !!(window as any).__night.run.second); await page.evaluate(() => { const r = (window as any).__night.run; r.bossIntro = 0; });
   await expect(page.locator("#boss .duo-bars > div")).toHaveCount(2); await expect(page.locator("#boss-name")).toHaveText("TWO CROWNS"); await expect(page.locator("#boss .duo-bars .fell")).toHaveCount(0);
