@@ -654,8 +654,9 @@ export class Run {
   // Boss wheels: curve steadily, come back like a boomerang, or bounce once off the fire ring.
   private wheelPath(s: Shot, dt: number) {
     if (s.wmode === "curve") { const a = (s.turn ?? 1.5) * dt, c = Math.cos(a), n = Math.sin(a); [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c]; }
-    if (s.wmode === "boomerang" && s.t > 0.7 && this.boss) {
-      const dx = this.boss.x - s.x, dy = this.boss.y - 8 - s.y, d = Math.hypot(dx, dy) || 1;
+    const home = this.second && s.src === this.second.kind ? this.second : this.boss; // back to whoever threw it
+    if (s.wmode === "boomerang" && s.t > 0.7 && home) {
+      const dx = home.x - s.x, dy = home.y - 8 - s.y, d = Math.hypot(dx, dy) || 1;
       s.vx += ((dx / d) * 330 - s.vx) * Math.min(1, dt * 3); s.vy += ((dy / d) * 330 - s.vy) * Math.min(1, dt * 3);
       if (d < 18) s.life = 0;
     }

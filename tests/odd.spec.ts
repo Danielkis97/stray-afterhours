@@ -41,7 +41,7 @@ test("each rule does what its sign says", () => {
 test("the Staff Meeting: a keeper every wave, never two at once, and a rest after each", () => {
   test.setTimeout(90_000); const r = night("staff"), came: string[] = []; let most = 0, fell = -1, rest = 99, was: unknown = null, stood = 0; r.hurtPlayer = () => {};
   walk(r, 330, () => { const b = r.enemies.filter((e) => e.def.boss && !e.dead && e.kind !== "rival"); most = Math.max(most, b.length); if (r.boss !== was) { if (r.boss) { came.push(r.boss.kind); if (fell >= 0) rest = Math.min(rest, r.time - fell); stood = r.time; } else fell = r.time; was = r.boss; } if (r.boss && r.time - stood > 70 && r.bossIntro <= 0) r.dealDamage(r.boss, r.boss.max, null, {} as never); });
-  expect(most).toBe(1); expect(new Set(came.slice(0, 3)).size).toBe(3); expect(came).toEqual(came.map((_, i) => r.plan.turn(i).kind)); // the shuffled row of the night (rules 4) expect(rest).toBeGreaterThan(9); expect(r.law!.n).toBeGreaterThanOrEqual(3); expect(r.dawn).toBeFalsy();
+  expect(most).toBe(1); expect(new Set(came.slice(0, 3)).size).toBe(3); expect(came).toEqual(came.map((_, i) => r.plan.turn(i).kind)); /* the shuffled row of the night (rules 4) */ expect(rest).toBeGreaterThan(9); expect(r.law!.n).toBeGreaterThanOrEqual(3); expect(r.dawn).toBeFalsy();
 });
 
 test("nobody is offered what his rule takes away again", async () => {

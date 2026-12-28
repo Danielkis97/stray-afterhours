@@ -18,7 +18,7 @@ test("every keeper is named with every place it is met, and those places are tru
     for (let n = 1; n <= 11; n++) {
       const k = L.TOLLS[n - 1].keeper, places: { stage: string; text: string }[] = B.whereOf(n), of = (s: string) => Number(places.find((p) => p.stage === s)?.text.match(/\d+$/)?.[0] ?? 0); all.push(`${k}: ${places.map((p) => p.text).join(", ")}`);
       const city = places.find((p) => p.stage === "city")?.text; // nine of them in another order every night (rules 4), the Landlord last
-      if (city !== (k === "landlord" ? "up top, wave 50" : C.BOSS_CYCLE.includes(k) ? "up top, sooner or later" : undefined)) bad.push(`${k} city ${city}`);
+      if (city !== (k === "landlord" ? "up top, wave 50" : C.BOSS_CYCLE.includes(k) ? "up top, by wave 46" : undefined)) bad.push(`${k} city ${city}`);
       if (of("depths") !== D.DEPTHS_BOSSES.indexOf(k) + 1) bad.push(`${k} depths ${of("depths")}`);
       const f = of("tower"); // the floor it says has a keeper, it is this one, and no floor before it has the same
       const on = (q: number) => W.fixedGoal(q - 1) === "boss" && T.towerKeeper(Math.floor((q - 1) / W.CLIMB), W.quarterOf(q - 1)) === k;
@@ -27,7 +27,7 @@ test("every keeper is named with every place it is met, and those places are tru
     return { bad, all, two: [B.whereOf(12), B.whereOf(13)].map((w) => w[0].text) };
   });
   expect(out.bad, out.all.join("\n")).toEqual([]); expect(out.two).toEqual(["the Tower, floor 12", "the Tower, floor 13"]);
-  expect(out.all.join("\n")).toContain("dogcatcher: up top, sooner or later, the Depths, floor 6, the Tower, floor 43");
+  expect(out.all.join("\n")).toContain("dogcatcher: up top, by wave 46, the Depths, floor 6, the Tower, floor 43");
 });
 
 test("no two trophies share an id, and an old save keeps both that once did", async ({ page }) => {
@@ -132,12 +132,12 @@ test("whoever wants no movement gets still pictures", async ({ page }) => {
 // ---------------------------------------------------------------- the goal
 test("the town says how many strokes are home and which is next, and makes room for a pinned story", async ({ page }) => {
   const errors = await open(page); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`); const goal = page.locator("#hub-goal");
-  await expect(goal).toBeVisible(); await expect(goal).toContainText("0 of 13 strokes home"); await expect(goal).toContainText("Next: Big Cheese, up top, sooner or later");
+  await expect(goal).toBeVisible(); await expect(goal).toContainText("0 of 13 strokes home"); await expect(goal).toContainText("Next: a new keeper, up top, from wave 5");
   await expect(page.locator("#quest-note.word.in")).toContainText("You live down here", { timeout: 15_000 }); await expect(page.locator("#quest-note")).toContainText("Wakers goes out for you"); expect((await stored(page)).first.molt).toBe(true);
   const at = (bosses: string[], hung: number[], told = 0) => page.evaluate(([b, h, n]) => { const q = (window as unknown as { __night: { hub: { quests: { link: { profile(): Record<string, unknown>; changed(): void } } } } }).__night.hub.quests.link, p = q.profile(); p.bosses = b; p.bell = { hung: h, told: n }; q.changed(); }, [bosses, hung, told] as const);
   await at(["ratking"], []); await expect(goal).toContainText("One lies at the foot of the bell. Hang it up.");
   await at(["ratking"], [1]); await expect(goal).toContainText("1 of 13 strokes home"); await expect(goal).toContainText("Go and see him in the Hall"); // the story comes first
-  await at(["ratking"], [1], 1); await expect(goal).toContainText("Dogcatcher, up top, sooner or later");
+  await at(["ratking"], [1], 1); await expect(goal).toContainText("Next: a new keeper, up top, from wave 5");
   await page.evaluate(`(() => { const h = ${N}.hub, p = h.quests.link.profile(); p.world.seen = ["met:poppet"]; h.quests.refresh(); const q = h.folk.people.find((f) => f.d.id === "poppet"); h.x = q.x + 18; h.y = q.y + 6; h.quests.talk(q); })()`);
   await page.keyboard.press("Escape"); await expect(page.locator(".tk-ways button")).toHaveCount(2); await page.waitForTimeout(500); await page.keyboard.press("1"); await expect(page.locator("#hub-quest")).toBeVisible(); await expect(goal).toBeHidden();
   await page.keyboard.press("j"); await page.click("[data-pin]"); await page.keyboard.press("Escape"); await expect(page.locator("#hub-quest")).toBeHidden(); await expect(goal).toBeVisible();
@@ -165,7 +165,7 @@ test("the goal is never empty, from the first stroke to a bell of gold, and name
   });
   expect(out.dull).toEqual({ count: "The bell is whole · 0 of 13 gold", next: "Gold: Big Cheese, on a wound night" }); expect(out.four).toEqual({ count: "The bell is whole · 12 of 13 gold", next: "Gold: Gnasher, on a wound night" });
   expect(out.last).toBe("Gold: beat yourself on a wound night"); expect(out.gold).toEqual({ count: "The bell is whole · 13 of 13 gold", next: "Every stroke is gold. The hour is yours." });
-  for (const s of out.steps) expect(s).toMatch(/^Next: .+, .+ \d+$/); expect(out.eleven).toEqual({ count: "11 of 13 strokes home", next: "Next: nobody knows who, the Tower, floor 12" });
+  for (const s of out.steps) expect(s).toMatch(/^Next: .+, .+ \d+$/); expect(out.steps[7]).toBe("Next: Madame Nine, up top, by wave 46"); expect(out.steps[8]).toBe("Next: The Landlord, up top, wave 50"); expect(out.eleven).toEqual({ count: "11 of 13 strokes home", next: "Next: nobody knows who, the Tower, floor 12" });
 });
 
 // ---------------------------------------------------------------- the first nights: radios, tips, plain words

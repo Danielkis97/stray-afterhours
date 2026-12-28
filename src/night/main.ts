@@ -452,7 +452,7 @@ sound.where = (cue) => {
   if (cue.startsWith("c:") && sound.at === null) return 0; // the large moments fill the room
   let x: number | null = sound.at ?? (cue === "boom" ? boomX : cue === "honk" ? r.exfil?.x ?? null : null);
   if (x === null && cue !== "boom") {
-    if (r.boss && r.src === r.boss.kind) x = r.boss.x;
+    if (r.boss && r.src === r.boss.kind) x = r.boss.x; else if (r.second && r.src === r.second.kind) x = r.second.x;
     else if (r.src in ENEMIES) {
       const t = r.telegraphs[r.telegraphs.length - 1], own = t && !t.t ? t.own : undefined; // its mark was put down a moment ago
       x = (own !== undefined ? r.enemies.find((e) => e.id === own) : r.enemies.find((e) => e.kind === r.src && e.state !== 0 && (e.t <= 0 || e.t === 1.5)))?.x ?? null;
@@ -1436,7 +1436,7 @@ function updateHud(now: number) {
   $("combo-t").style.transform = `scaleX(${Math.max(0, run.comboT / 2.5)})`;
   const foe = run.rivals.foe, boss = run.boss && !run.boss.dead ? run.boss : foe ? foe.e : null;
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
-  if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16]]);
+  if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16], ...(run.second ? [[run.second.x, run.second.y, run.second.r * 1.4 + 8, run.second.r * 4 + 16] as [number, number, number, number]] : [])]);
   if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : `${boss.def.name}${boss.tier && boss.boss?.late ? ` ${"I".repeat(boss.tier + 1)}` : ""}`).toUpperCase(); $("boss").classList.toggle("late", !!boss.boss?.late); $("boss").classList.toggle("stand", !!boss.boss?.late?.stand); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
   $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
   const notes = run.tower ? towerNotes(run.tower) : "";

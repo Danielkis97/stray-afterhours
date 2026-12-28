@@ -123,5 +123,5 @@ test("every keeper has three lines, a gag, a trace and a word on the radio, and 
     const p = L.emptyProfile(), done = () => ["frog", "bull", "zombie", "dragon"].map((s) => L.UNLOCKS[s].done(p)); const no = done(); L.recordRun(p, "bear", 6, 0, ["mothmother"]); L.recordRun(p, "frog", 12, 0, ["silverback", "scrapjaw"]); L.recordRun(p, "robot", 12, 0, ["silverback", "scrapjaw"]); const some = done(); const old = L.emptyProfile(); old.perClass = { robot: { bestWave: 16, best: 0, bosses: ["fatcat"] } };
     return { bad, told, no, some, old: L.UNLOCKS.zombie.done(old), where: [1, 11].map((n) => B.whereOf(n)[0].text), goals: Object.values(L.UNLOCKS).map((u) => u.goal).filter((g) => /\\(wave/.test(g)) };
   })()`) as any;
-  expect(out.bad).toEqual([]); expect(out.told).toBeGreaterThanOrEqual(110); expect(out.no).toEqual([false, false, false, false]); expect(out.some).toEqual([true, true, false, false]); expect(out.old).toBe(true); expect(out.where).toEqual(["up top, sooner or later", "up top, wave 50"]); expect(out.goals).toEqual([]);
+  expect(out.bad).toEqual([]); expect(out.told).toBeGreaterThanOrEqual(110); expect(out.no).toEqual([false, false, false, false]); expect(out.some).toEqual([true, true, false, false]); expect(out.old).toBe(true); expect(out.where).toEqual(["up top, by wave 46", "up top, wave 50"]); expect(out.goals).toEqual([]);
 });

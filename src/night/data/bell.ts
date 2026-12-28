@@ -61,12 +61,14 @@ export const WORLD_NAME: Record<StageId, string> = { city: "Up top", depths: "Th
 export const WORLD_COLOR: Record<StageId, string> = { city: "#ff9a5a", depths: "#6fe6cc", tower: "#ffcf6a" };
 /** The first floor of the Tower a keeper stands on, counted on through one climb after the other; 0 for whoever never does. */
 const landing = (k: EnemyKind) => { for (let f = 0; f < CLIMB * TOWER_BOSSES.length; f++) if (fixedGoal(f) === "boss" && towerKeeper(Math.floor(f / CLIMB), quarterOf(f)) === k) return f + 1; return 0; };
+/** The wave by which everybody but the Landlord has come, whatever order the night has shuffled (the ninth place, one wave late). */
+const ALL_MET = (BOSS_CYCLE.length - 1) * 5 + 1;
 /** Where the keeper of a stroke can be met, the nearest place of each world, read from the lists the worlds themselves go by. */
 export function whereOf(n: number): { stage: StageId; text: string }[] {
   if (n === 12) return [{ stage: "tower", text: "the Tower, floor 12" }];
   if (n === 13) return [{ stage: "tower", text: "the Tower, floor 13" }];
   const k = TOLLS[n - 1].keeper!, out: { stage: StageId; text: string }[] = [], c = BOSS_CYCLE.indexOf(k), d = DEPTHS_BOSSES.indexOf(k), t = landing(k);
-  if (c >= 0) out.push({ stage: "city", text: k === "landlord" ? "up top, wave 50" : "up top, sooner or later" }); // nine of them in another order every night (game/keeperplan), the Landlord last
+  if (c >= 0) out.push({ stage: "city", text: k === "landlord" ? "up top, wave 50" : `up top, by wave ${ALL_MET}` }); // nine of them in another order every night (game/keeperplan), the Landlord last
   if (d >= 0) out.push({ stage: "depths", text: `the Depths, floor ${d + 1}` });
   if (t) out.push({ stage: "tower", text: `the Tower, floor ${t}` });
   return out;
@@ -151,6 +153,8 @@ export function missing(p: Profile, stage: StageId): { icon: string; text: strin
 }
 /** The stroke that comes next for the whole bell: what the city still has, then the Depths, then the Tower. */
 export function nextStroke(p: Profile): { n: number; who: string; where: string } | null {
+  // Nobody knows which of the nine comes first tonight. As long as more than one of them still has a stroke, whoever comes may be the one.
+  const home = homeStrokes(p), open = TOLLS.filter((t) => t.keeper && t.keeper !== "landlord" && BOSS_CYCLE.includes(t.keeper) && !home.includes(t.n)); if (open.length > 1) return { n: open[0].n, who: "a new keeper", where: "up top, from wave 5" };
   for (const stage of ["city", "depths", "tower"] as StageId[]) { const m = missing(p, stage)[0], n = m?.icon.startsWith("stroke:") && !m.text.startsWith("Gold") ? Number(m.icon.slice(7)) : 0; if (n) return { n, who: known(n) ? keeperName(n) : "nobody knows who", where: whereOf(n).find((w) => w.stage === stage)!.text }; }
   return null;
 }

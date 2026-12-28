@@ -542,7 +542,7 @@ export class RunView {
       this.eye.x += (v.x - this.eye.x) * k; this.eye.y += (v.y - this.eye.y) * k; r.follow(this.eye.x, this.eye.y);
     } else {
       // In a boss fight the view leans a quarter of the way towards him, slowly, so his head comes out from under the bar.
-      const b = run.boss && !run.boss.dead ? run.boss : null, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      const one = run.boss && !run.boss.dead ? run.boss : null, two = run.second, b = one && two ? { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 } : one, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
       this.lean.x += ((b ? on((b.x - run.px) * 0.25, -60, 60) : 0) - this.lean.x) * k; this.lean.y += ((b ? on((b.y - 60 - run.py) * 0.3, -52, 26) : 0) - this.lean.y) * k;
       r.follow(run.px + Math.round(this.lean.x) + (r.w & 1) / 2, run.py - 12 + Math.round(this.lean.y) + (r.h & 1) / 2); // the half: in a picture an odd number of pixels wide the player would tremble by one
     }
