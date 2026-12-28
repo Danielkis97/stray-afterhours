@@ -176,7 +176,8 @@ test("the settings show on a small stage what they do, and none of them is missi
   const all = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-set]")].map((b) => b.dataset.set).sort());
   expect(all).toEqual(["export", "far-off", "far-on", "flash-calm", "flash-full", "fps-0", "fps-120", "fps-30", "fps-40", "fps-60", "fps-90", "fullscreen", "fx-auto", "fx-full", "fx-less", "import", "keys-reset", "light-full", "light-simple", "marks-off", "marks-on", "num-all", "num-crits", "num-off", "opening", "pad-reset", "pads-auto", "pads-nintendo", "pads-playstation", "pads-xbox", "rumble-off", "rumble-on", "tips-off", "tips-on", "tips-reset", "title", "ui-0.9", "ui-1", "ui-1.15", "ui-1.3"]);
   for (const id of ["#set-sfx", "#set-music", "#set-shake", "#set-done"]) await expect(page.locator(id)).toBeVisible();
-  await expect(page.locator("[data-bind]")).toHaveCount(11);
+  const acts = await page.evaluate(async () => ((await import(/* @vite-ignore */ "/src/night/core/keys.ts" as string)).KEY_ACTIONS as { id: string }[]).map((k) => k.id)); // one row for every key there is, the ability among them
+  expect(acts).toContain("ability"); expect(await page.locator("[data-bind]").evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.bind))).toEqual(acts);
   // The door is in reach however far one has read, and the stage moves on after every press.
   await page.evaluate(() => document.querySelector("#overlay")!.scrollTo(0, 9999)); await expect(page.locator("#set-done")).toBeInViewport();
   const look = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#set-stage canvas")!, d = c.getContext("2d")!.getImageData(c.width - 24, 0, 24, 30).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / 720; }); // the wall far from the lamp: dark in the full light, a plain dusk in the simple one

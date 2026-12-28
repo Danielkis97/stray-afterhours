@@ -1,0 +1,41 @@
+# Regeln 4: was neu ist, und alle neuen Zahlen
+
+Aus der ersten langen Rückmeldung (27. Dezember 2026). Alte Zahlen sind unverändert; hier steht nur, was dazugekommen ist.
+Nächte und Speicherstände von früher laufen weiter nach den Regeln, unter denen sie begonnen haben (`run.rules`).
+
+## Jede Nacht eine andere Stadt (`world/plan.ts`, `game/deeds.ts`)
+- Acht Grundrisse, gedreht, gespiegelt und aus dem Startwert der Nacht neu gefüllt. Der erste Platz ist immer frei.
+- Die Arbeit der Nacht wechselt: 2-3 Verstecke, 4-5 Schreine, 1-3 Radios, 0-3 Mörser, dazu 3-4 von sechs neuen Aufgaben. Jede bringt 3000 Punkte und eine Gabe für den Rest der Nacht.
+- Gaben (`BOON` in `game/deeds.ts`): jeder 13. Sieg läutet eine Glocke um einen herum (30 Schaden); der Dash schlägt auf den Boden (13);
+  neben einer brennenden Laterne kommen Fähigkeiten ein Viertel schneller wieder; wer eine Sekunde stillsteht, bremst alle um sich herum (40 %);
+  wer drei Sekunden durchläuft, ist 14 % schneller; ein zweiter Dash alle 13 s; zerschlagene Kisten (24) und eingesammelte Münzen (12) fliegen auf Gegner.
+
+## Bosse (`game/keeperplan.ts`, `game/airs.ts`, `game/mechanics.ts`)
+- Neun in gemischter Reihenfolge, der Landlord zuletzt. Jeder kommt auf Welle 5, 10, 15 ... oder eine Welle davor oder danach. Wie stark er ist, hängt am Platz, nicht am Gesicht.
+- Fünf Grenzen: Feuer, Nebel, Stromausfall, Hochwasser, Absperrband. Während des Kampfes kommt fast niemand sonst.
+- In 60 von 100 Nächten ist einer der Plätze 6 bis 8 ein Paar.
+- Jeder hat ein eigenes kleines Spiel: das erste Mal nach 7 s, dann alle 17 s (in der zweiten Phase alle 14,5 s). Wer es löst, betäubt ihn zwei bis zweieinhalb Sekunden.
+
+| Boss | Spiel | Wer es falsch macht |
+|---|---|---|
+| Rat King | vor ihm beim Käse sein (gibt 5 % Leben) | er heilt sich um 3 % |
+| Dogcatcher | ziehen, bis die Leine reißt | 14 % Leben |
+| Fatcat | den Schatten des Tresors auf ihn locken | 20 % Leben |
+| Gnasher | auf dem Deckel stehen, der klappert | 18 % Leben |
+| Pigeon Queen | stillstehen, solange das Auge offen ist | 12 % Leben |
+| Silverback | von hinten: 135 % Schaden, von vorn nur 15 % | - |
+| Madame Nine | die Karte mit dem Stern verfolgen | 14 % Leben |
+| Scrapjaw | ihn vom Band in die Presse fahren lassen | 18 % Leben |
+| Mothmother | die Laterne anmachen (4,5 s lang 130 % Schaden) | - |
+| Landlord | den Schlüssel im gesperrten Viertel holen | 5 % Leben je Sekunde darin |
+
+## Fähigkeiten auf E (`data/abilities.ts`)
+- Ab Level 3, stärker auf 12 und 24. Pause zwischen 11 und 16 Sekunden, je Kämpfer. Keine Grenze bei Level 60 mehr; danach gibt es die Small Hours.
+- Der Rivale, der einen besiegt hat, kommt höchstens zwei Nächte lang zuerst wieder.
+
+## Neue Gegner (`game/newfoes.ts`)
+- Counted Sheep ab Welle 3 (16 Leben, 6 Schaden), Runaway Cart ab Welle 8 (80 Leben, 15 Schaden, rollt mit 16 % des Lebens), Toll Collector ab Welle 10 (75 Leben, Schranke für 7 s, höchstens vier).
+
+## Was der Besitzer entscheiden sollte
+- Graviton (der Alien) sei "etwas zu stark": das ist eine alte Zahl und nicht angefasst.
+- Späte Wellen: bis zu 440 Gegner auf einmal (`40 + Welle * 24`). Weniger davon wäre ruhiger, ändert aber die Schwierigkeit.
