@@ -14,6 +14,7 @@ import { Borders, groundOf, isNatural, isSoft } from "./borders";
 import { cliffs, concrete, decks, frosted, grassOf, motifAt, soilNear, soilOf, waterOf, wildGround } from "./terrain";
 import { propSprite } from "./props";
 import { dress } from "./dressing";
+import { calmFar, foothold, liftFar, readable } from "./foothold";
 import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
@@ -988,6 +989,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
     const X = t.x - x0, Y = t.y - y0; if (X < -70 || Y < -4 || X > CHUNK_PX + 70 || Y > CHUNK_PX + 110) continue;
     const s = propSprite({ kind: t.kind, variant: t.variant, x: t.x, y: t.y, r: 0 }); lay(P.data, CHUNK_PX, CHUNK_PX, pixelsOf(s.img), s.img.width, s.img.height, X - s.ax, Y - s.ay); if (++n % 24 === 0) yield;
   } }
+  if (readable(map)) { yield; yield* foothold(P, map, x0, y0, mat, CHUNK_PX); }
   yield; const rough = shrink(P); yield;
   return { base: P.canvas(), emit: E?.canvas() ?? null, rough };
 }
@@ -1005,7 +1007,7 @@ function shrink(P: Pix) {
 }
 /** A guess at the same for a piece nobody has painted yet, from the map alone: done in no time. */
 export function roughChunk(map: CityMap, cx: number, cy: number): Uint32Array {
-  const out = new Uint32Array(CHUNK * CHUNK), seed = map.seed | 0, D = map.dive ? DEEP[map.dive.floor % 5] : null;
+  const out = new Uint32Array(CHUNK * CHUNK), clear = readable(map), seed = map.seed | 0, D = map.dive ? DEEP[map.dive.floor % 5] : null;
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const x = cx * CHUNK + i, y = cy * CHUNK + j; if (x >= MAP_W || y >= MAP_H) continue;
     const d = map.district[idx(x, y)], t = groundOf(map, idx(x, y)), own = map.tiles[idx(x, y)], wx = x * TILE + 8, wy = y * TILE + 8, big = vn(wx, wy, 90, seed + 31); let c: RGB = [12, 12, 20], k = (vn(wx, wy, 37, seed) - 0.5) * 0.12;
@@ -1016,10 +1018,10 @@ export function roughChunk(map: CityMap, cx: number, cy: number): Uint32Array {
       case T.Path: c = soilOf(d, DIRT); break; case T.Water: c = map.baked ? waterOf(map, wx, wy, seed) : WATER; break; case T.Snow: case T.Ice: case T.Sand: case T.Mud: case T.Litter: case T.Soil: { const [w, q] = wildGround(t, d, wx, wy, seed, 0.5, 0); c = w; k += q * 0.5; break; }
       case T.Tunnel: c = (D ?? DEEP[0]).slab; k -= 0.1; break; case T.Chamber: c = (D ?? DEEP[0]).slab; break; case T.Grate: c = IRON; k -= 0.3; break; case T.Sewage: c = (D ?? DEEP[0]).water; break; case T.Rock: c = WALLTOP; k = 0; break;
     }
-    out[j * CHUNK + i] = pack(tone(c, k));
+    out[j * CHUNK + i] = clear ? liftFar(pack(tone(c, k)), t) : pack(tone(c, k));
   }
   for (const b of map.buildings) {
-    const x0 = b.x - cx * CHUNK, y0 = b.y - cy * CHUNK; if (x0 >= CHUNK || y0 >= CHUNK || x0 + b.w <= 0 || y0 + b.h <= 0) continue; const L = lookOf(b, new Rng(b.seed)), roof = pack(tone(L.roof, -0.05)), wall = pack(tone(L.wall, -0.2));
+    const x0 = b.x - cx * CHUNK, y0 = b.y - cy * CHUNK; if (x0 >= CHUNK || y0 >= CHUNK || x0 + b.w <= 0 || y0 + b.h <= 0) continue; const L = lookOf(b, new Rng(b.seed)), roof = clear ? calmFar(pack(tone(L.roof, -0.05))) : pack(tone(L.roof, -0.05)), wall = pack(tone(L.wall, -0.2));
     for (let j = Math.max(0, y0); j < Math.min(CHUNK, y0 + b.h); j++) for (let i = Math.max(0, x0); i < Math.min(CHUNK, x0 + b.w); i++) out[j * CHUNK + i] = j - y0 < b.h - b.wall ? roof : wall;
   }
   return out;
@@ -1040,9 +1042,10 @@ export function paintMinimap(map: CityMap) {
   const c = pen(canvas);
   const img = c.createImageData(MAP_W, MAP_H);
   const colors: Record<number, number[]> = {
-    [T.Road]: [40, 43, 56], [T.Sidewalk]: [74, 78, 92], [T.Plaza]: [110, 92, 84], [T.Grass]: [44, 76, 56], [T.Path]: [90, 76, 68],
-    [T.Water]: [32, 70, 96], [T.Bridge]: [100, 84, 72], [T.Gravel]: [70, 66, 62], [T.Rail]: [90, 80, 74], [T.Building]: [24, 26, 38],
-    [T.Alley]: [52, 54, 66], [T.Parking]: [46, 48, 60], [T.Quay]: [80, 86, 100], [T.Yard]: [72, 76, 86], [T.Void]: [10, 11, 18],
+    // Houses are the darkest thing on it, whatever one can walk on is at least three times as bright.
+    [T.Road]: [68, 72, 92], [T.Sidewalk]: [106, 110, 130], [T.Plaza]: [142, 118, 106], [T.Grass]: [60, 104, 74], [T.Path]: [122, 104, 90],
+    [T.Water]: [26, 60, 98], [T.Bridge]: [156, 126, 96], [T.Gravel]: [96, 90, 84], [T.Rail]: [112, 98, 90], [T.Building]: [17, 16, 28],
+    [T.Alley]: [88, 90, 108], [T.Parking]: [78, 82, 100], [T.Quay]: [118, 126, 144], [T.Yard]: [102, 108, 122], [T.Void]: [8, 8, 14],
     [T.Tunnel]: [70, 72, 74], [T.Sewage]: [40, 56, 36], [T.Rock]: [20, 18, 24], [T.Grate]: [96, 90, 86], [T.Chamber]: [116, 112, 96],
   };
   for (let i = 0; i < map.tiles.length; i++) {

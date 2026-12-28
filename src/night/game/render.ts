@@ -7,6 +7,7 @@ import type { Renderer } from "../gfx/renderer";
 import { pen, pixelsOf } from "../gfx/surface";
 import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
+import { Veil } from "../gfx/veil";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
 import { lookOf } from "../gfx/look";
@@ -221,6 +222,7 @@ export class RunView {
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
+  private veil = new Veil();
   private shine: [HTMLCanvasElement, number, number, number?][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
   private lean = { x: 0, y: 0 }; // how far the view leans towards a boss
@@ -805,7 +807,7 @@ export class RunView {
     // Y-sorted world.
     const list: Drawable[] = [], power = run.street.blackout > 0 ? 0 : 1;
     const lightsLate: LightSrc[] = [];
-    const propGlow = this.shine; propGlow.length = 0;
+    const propGlow = this.shine; propGlow.length = 0; this.veil.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
@@ -815,7 +817,8 @@ export class RunView {
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
           const s = propSprite(p);
           if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
-          list.push({ y: p.y, draw: () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) });
+          const v = this.veil.of(p, s.img.width, s.ay, run.px, run.py);
+          list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
       }
     this.dress?.objects((y, draw) => list.push({ y, draw }), shine, c, X, Y, this.t, run.px, run.py, r.w, r.h, power);
