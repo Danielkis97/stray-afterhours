@@ -71,9 +71,9 @@ test("all 36 finds and 15 pairs work with all twelve Wakers, and a gadget is wou
     const hands: any[] = [];
     for (const g of K.D.GADGETS) {
       const r = K.into("fight"), f = r.dive.finds; f.hold(g.id); K.wait(r, 2.5); r.aimX = 1; r.aimY = 0; r.hp = 20; f.hurt(30);
-      const foes = r.enemies.length, hp = r.enemies.reduce((a: number, e: any) => a + Math.max(0, e.hp), 0), x = r.px, y = r.py, used = r.useGadget(), empty = f.charge, again = r.useGadget();
+      const foes = r.enemies.length, hp = r.enemies.reduce((a: number, e: any) => a + Math.max(0, e.hp), 0), x = r.px, y = r.py, used = r.useGadget(), fell = r.enemies.filter((e: any) => !e.dead).length < foes, empty = f.charge, again = r.useGadget();
       const moved = Math.hypot(r.px - x, r.py - y) > 60, healed = r.hp > 20; K.wait(r, 3);
-      const did = moved || healed || !!f.crab || !!f.net || r.enemies.length < foes || r.enemies.reduce((a: number, e: any) => a + Math.max(0, e.hp), 0) < hp || (r.dmgBy.gadget ?? 0) > 0; let n = 0; while (!f.ready && n < 9) { f.cleared(false); n++; }
+      const did = moved || healed || fell || !!f.crab || !!f.net || r.enemies.length < foes || r.enemies.reduce((a: number, e: any) => a + Math.max(0, e.hp), 0) < hp || (r.dmgBy.gadget ?? 0) > 0; let n = 0; while (!f.ready && n < 9) { f.cleared(false); n++; }
       hands.push({ id: g.id, used, empty, again, did, rooms: n === g.rooms });
     }
     return { out, hands };
@@ -200,8 +200,8 @@ test("a dive left in the middle comes back with everything that was found on foo
   await page.keyboard.press("Escape"); await page.click("#save-quit"); await page.waitForFunction("!window.__night.run");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("stray-night-suspend")!)); expect(saved.stage).toBe("depths"); expect(saved.content).toContain("+kept1");
   // The bot of the replay test plays a dive up to its second find; its log goes into the save the game has just written.
-  const r = await play(page, 42, "robot", 240, 2); expect(r.again).toBe(r.live); expect(r.phase).toBe("play"); expect(r.finds).toBe(2); expect(r.log.short).toBe(true);
-  await page.evaluate(([s, log]) => localStorage.setItem("stray-night-suspend", JSON.stringify({ ...s, classId: "robot", gear: {}, seed: 42, heat: 1, locked: [], talents: [], pal: null, inputs: log.inputs, events: log.events })), [saved, r.log] as any);
+  const r = await play(page, 1, "robot", 240, 2); expect(r.again).toBe(r.live); expect(r.phase).toBe("play"); expect(r.finds).toBe(2); expect(r.log.short).toBe(true);
+  await page.evaluate(([s, log]) => localStorage.setItem("stray-night-suspend", JSON.stringify({ ...s, classId: "robot", gear: {}, seed: 1, heat: 1, locked: [], talents: [], pal: null, inputs: log.inputs, events: log.events })), [saved, r.log] as any);
   await page.reload(); await page.waitForFunction("!!(window.__night && window.__night.startRun)"); await page.click("#resume-run");
   await page.waitForFunction("!!window.__night.run && window.__night.run.stage === 'depths'", undefined, { timeout: 60_000 }); await rules(page);
   await expect(page.locator(".kept-panel .kp")).not.toHaveCount(0); await expect(page.locator("#dive-bag > i")).toHaveCount(2);

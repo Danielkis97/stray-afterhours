@@ -366,7 +366,7 @@ export class Ability {
   /** Can one stand here, and is it a place one can walk away from? */
   free(r: Run, x: number, y: number) { return !r.col.circleBlocked(x, y, 6) && r.flow.at(x, y) < 65535; }
   /** Who is up in somebody's hands or in the air, and how high (the picture only). */
-  high(e: Enemy): number { if (this.held.includes(e)) return this.r.classId === "bull" ? 30 : 14; const f = this.fly.find((q) => q.e === e); return f ? (f.t < f.max ? Math.sin((f.t / f.max) * Math.PI * 0.86 + 0.44) * 30 : 0) : 0; }
+  high(e: Enemy): number { const bull = this.r.classId === "bull"; if (this.held.includes(e)) return bull ? (e.def.flying ? 45 : 56) : 14; const f = this.fly.find((q) => q.e === e); if (!f || f.t >= f.max) return 0; const k = f.t / f.max; return bull ? Math.cos(k * Math.PI / 2) * 56 + Math.sin(k * Math.PI) * 8 : Math.sin(k * Math.PI * 0.86 + 0.44) * 30; } // the bull's hands are over his horns
 
   /** The key. True: something happened, and the run writes it down. */
   press(): boolean {
