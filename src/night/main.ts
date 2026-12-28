@@ -80,7 +80,7 @@ import { deedSign } from "./gfx/deedart";
 import { recordBottom, recordDawn, payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, type Profile, forgetRescue, ALL_AWAKE } from "./game/loot";
 import { markWays, SLEEPERS, stirring, type Gates, type WayMark } from "./game/wake";
 import { sleeperLine, sleeperPanel, statueHtml, STATUE_HINT, wakeReport, wokeNote } from "./ui/waking";
-import { drawStir } from "./gfx/wakeart";
+import { drawStir, stoneOf } from "./gfx/wakeart";
 import { outwitted } from "./game/mechanics";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
@@ -380,7 +380,7 @@ function renderDaily() {
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId);
   b.disabled = left <= 0 || locked;
-  b.textContent = locked ? "Still asleep" : left ? (place === "depths" ? "Go down →" : place === "tower" ? "Climb →" : "Start the night →") : "Back after midnight";
+  b.classList.toggle("wk-shut", locked); b.textContent = locked ? "Still asleep" : left ? (place === "depths" ? "Go down →" : place === "tower" ? "Climb →" : "Start the night →") : "Back after midnight";
   syncStartM();
 }
 // Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
@@ -426,9 +426,9 @@ function drawStage(dt: number) {
   c.clearRect(0, 0, SP_W, SP_W);
   // Prep shows the species character you will play, not the avatar.
   const f = speciesAtlas(classId as SpeciesId, lookFor(classId, credRank(credLevel(credOf(classRecord(profile, classId as SpeciesId)))))).frames.idle;
-  const up = isUnlocked(profile, classId); c.filter = up ? "none" : "brightness(0.25) saturate(0)";
-  c.drawImage(f[up ? Math.floor(stageT * 7) % f.length : 0], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
-  if (!up) { c.filter = "none"; drawStir(c, classId as SpeciesId, 0, SP_W - 4 - SP_FOOT, stirring(profile, classId)); }
+  const up = isUnlocked(profile, classId); c.filter = "none";
+  c.drawImage(up ? f[Math.floor(stageT * 7) % f.length] : stoneOf(classId as SpeciesId), 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
+  if (!up) drawStir(c, classId as SpeciesId, 0, SP_W - 4 - SP_FOOT, stirring(profile, classId));
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
   const k = prepGrain(innerWidth, innerHeight), ui = uiNow(), wide = innerWidth / ui, mid = wide > 700 && wide <= 1100 && innerHeight / ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
   if (mid !== $("lobby").classList.contains("mid")) $("lobby").classList.toggle("mid", mid);
@@ -2064,8 +2064,8 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
-    ${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
-    ${ALL_AWAKE ? "" : wakeReport(profile, freshUnlocks, gates(), waysWas)}
+    ${freshUnlocks.length ? wakeReport(profile, freshUnlocks, gates(), waysWas) : ""}${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
+    ${ALL_AWAKE || freshUnlocks.length ? "" : wakeReport(profile, [], gates(), waysWas)}
     ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${boonPage(r)}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}

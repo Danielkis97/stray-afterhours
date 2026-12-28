@@ -1,7 +1,7 @@
-// A statue that is still asleep: it breathes a Z now and then, and it gets its colours back from the feet up, as far as whoever
-// it is has been earned (game/wake). So one sees from across the Hall who is close.
+// A Waker who is still asleep is a figure of stone. It breathes a Z now and then, and it gets its colours back from the feet up,
+// as far as whoever it is has been earned (game/wake). So one sees from across the Hall who is close.
 import { speciesAtlas, type SpeciesId } from "./species";
-import { pixelsOf } from "./surface";
+import { pen, pixelsOf } from "./surface";
 
 const spans = new Map<string, [top: number, low: number]>();
 /** The first and the last row of the figure that has anything in it. */
@@ -11,10 +11,19 @@ function span(sp: SpeciesId): [number, number] {
   let top = 0, low = img.height - 1; while (top < low && !full(top)) top++; while (low > top && !full(low)) low--;
   spans.set(sp, (s = [top, low])); return s;
 }
-/** The part of the figure that is awake already, over its dark shape: `x`, `y` are the corner of the frame. */
+const cut = new Map<string, HTMLCanvasElement>(), STONE = [[14, 15, 28], [44, 47, 70], [70, 75, 103], [98, 104, 136], [132, 139, 172]];
+/** The figure with every pixel answered by `f` (its light from 0 to 1). */
+function carved(key: string, sp: SpeciesId, f: (light: number) => number[]): HTMLCanvasElement {
+  let s = cut.get(key + sp); if (s) return s;
+  const src = speciesAtlas(sp).frames.idle[0], px = pixelsOf(src), c = pen((s = Object.assign(document.createElement("canvas"), { width: src.width, height: src.height }))), d = c.createImageData(src.width, src.height);
+  px.forEach((v, i) => { if (v >>> 24 < 128) return; const q = f(((v & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + ((v >> 16) & 255) * 0.11) / 255); d.data.set([q[0], q[1], q[2], 255], i * 4); });
+  c.putImageData(d, 0, 0); cut.set(key + sp, s); return s;
+}
+export const stoneOf = (sp: SpeciesId) => carved("stone", sp, (l) => STONE[l < 0.09 ? 0 : l < 0.26 ? 1 : l < 0.48 ? 2 : l < 0.74 ? 3 : 4]);
+/** The part of the figure that is awake already, over the stone, with one bright row where it ends: `x`, `y` are the corner of the frame. */
 export function drawStir(c: CanvasRenderingContext2D, sp: SpeciesId, x: number, y: number, share: number) {
   const [top, low] = span(sp), n = Math.min(low - top, Math.round((low - top) * share)); if (n < 1) return;
-  const img = speciesAtlas(sp).frames.idle[0], from = low - n + 1; c.globalAlpha = 0.82; c.drawImage(img, 0, from, img.width, n, x, y + from, img.width, n); c.globalAlpha = 1;
+  const img = speciesAtlas(sp).frames.idle[0], from = low - n + 1; c.drawImage(img, 0, from, img.width, n, x, y + from, img.width, n); c.drawImage(carved("rim", sp, () => [255, 226, 150]), 0, from, img.width, 1, x, y + from, img.width, 1);
 }
 const Z = ["###", "..#", ".#.", "#..", "###"], BIG = ["####", "...#", "..#.", ".#..", "#...", "####"];
 /** Two Zs on their way up, one after the other. `x` is the middle of the figure, `y` the top of the frame. */

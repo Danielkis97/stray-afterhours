@@ -31,10 +31,13 @@ const wave = (as: Species, name: string, n: number): Way => ({ where: "city", as
 const WORD = ["", "a Tollkeeper", "two Tollkeepers in one night", "three Tollkeepers in one night"];
 const keepers = (as: Species, name: string, n: number): Way => ({ where: "city", as, goal: `As ${name}, beat ${WORD[n]}`, at: (p) => [row(p, as), n] });
 const way = (where: Where, goal: string, need: number, have: (p: Profile) => number): Way => ({ where, goal, at: (p) => [have(p), need] });
-/** The story somebody is furthest in, step by step. */
+/** The story somebody is furthest in, step by step. Of two branches only the one that was chosen counts, and the first until then. */
 const story = (p: Profile): [number, number] => {
-  let best: [number, number] = [0, Math.min(...QUESTS.map((q) => q.steps.length))];
-  for (const q of QUESTS) { const at = p.quests?.at?.[q.id], n = q.steps.length; if (typeof at === "number" && at / n > best[0] / best[1]) best = [Math.min(at, n), n]; }
+  let best: [number, number] = [0, 99];
+  for (const q of QUESTS) {
+    const w = p.quests?.pick?.[q.id] ?? q.steps.find((s) => s.only)?.only, at = p.quests?.at?.[q.id] ?? 0; let have = 0, need = 0; q.steps.forEach((s, i) => { if (s.only && s.only !== w) return; need++; if (i < at) have++; });
+    if (have / need > best[0] / best[1] || (!have && !best[0] && need < best[1])) best = [have, need];
+  }
   return best;
 };
 const unlock = (city: Way, other: Way, woke: string): Unlock => ({ ways: [city, other], goal: `${city.goal}. Or: ${other.goal}`, woke, done: (p) => [city, other].some((w) => { const [have, need] = w.at(p); return have >= need; }) });

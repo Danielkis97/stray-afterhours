@@ -22,7 +22,7 @@ const bar = (q: Step) => `<span class="wk-bar"><i style="width:${Math.round(q.sh
 /** Why nobody can go this way yet. */
 const note = (q: Step) => (q.shut === "asleep" ? `${name(q.way.as!)} is still asleep as well.` : q.shut === "gate" ? "That gate is still shut." : "");
 /** Both ways, each with its place, what to do and how far it is. */
-export const waysHtml = (p: Profile, s: Species, open: Gates) => `<div class="wk-ways">${stepsOf(p, s, open).map((q) => `<div class="wk-way${q.shut ? " shut" : ""}" style="--c:${PLACE[q.way.where][1]}"><small>${PLACE[q.way.where][0]}</small><p>${esc(q.way.goal)}${q.shut ? ` <i>${esc(note(q))}</i>` : ""}</p>${bar(q)}</div>`).join("")}</div>`;
+export const waysHtml = (p: Profile, s: Species, open: Gates) => `<div class="wk-ways">${stepsOf(p, s, open).map((q) => `<div class="wk-way${q.shut ? " shut" : ""}" style="--c:${PLACE[q.way.where][1]}"><small>${PLACE[q.way.where][0]}</small><p>${esc(q.way.goal)}${q.shut ? `<i>${esc(note(q))}</i>` : ""}</p>${bar(q)}</div>`).join("")}</div>`;
 /** The line at the foot of a statue. */
 export const statueHtml = (p: Profile, s: Species, open: Gates) => `${LOCK} <b>${esc(name(s))}</b> · still asleep${waysHtml(p, s, open)}`;
 export const STATUE_HINT = "Either of the two opens these eyes.";
@@ -35,7 +35,7 @@ export function sleeperLine(p: Profile, s: Species, open: Gates) { const q = ste
 export function wakeReport(p: Profile, fresh: Species[], open: Gates, was: WayMark): string {
   const left = SLEEPERS.filter((s) => !isUnlocked(p, s)).length, q = nearest(p, open, was);
   const up = fresh.map((s, i) => `<div class="wk-new" style="--c:${ULTIMATES[s as ClassId].color};--i:${i}"><img src="${face(s, 32)}" alt=""/><div><small>SOMEBODY WOKE UP IN THE HALL</small><b>${esc(name(s))}</b><p>${esc(UNLOCKS[s]!.woke)}</p></div></div>`).join("");
-  const next = q ? `<div class="wk-next" style="--c:${PLACE[q.way.where][1]}"><img src="${face(q.who, 32)}" alt=""/><div><small>STILL ASLEEP${left > 1 ? ` · ${left} IN THE HALL` : " · THE LAST ONE"}</small><b>${esc(name(q.who))}</b></div><div class="wk-how"><p>${esc(q.way.goal)}</p>${bar(q)}${q.more ? `<u>+${num(q.more)} tonight</u>` : ""}</div></div>` : "";
+  const next = q ? `<div class="wk-next" style="--c:${PLACE[q.way.where][1]}"><img src="${face(q.who, 32)}" alt=""/><div><small>${left > 1 ? `${left} STILL ASLEEP` : "THE LAST ONE ASLEEP"}</small><b>${esc(name(q.who))}</b></div><div class="wk-how"><p>${esc(q.way.goal)}</p>${bar(q)}${q.more ? `<u>+${num(q.more)} tonight</u>` : ""}</div></div>` : "";
   return up || next ? `<div class="wk">${up}${next}</div>` : "";
 }
 /** The same down in the town, after a fish or the end of a story; an old save may bring several at once. */

@@ -71,6 +71,15 @@ test("whoever is close is told, what moved tonight first, and nobody is sent thr
   expect(W.stepsOf(t, "bull", OPEN)[0].shut).toBe("asleep"); for (const s of EIGHT) t.unlocked.push(s as never); expect(W.nearest(t, OPEN)).toBeNull();
 });
 
+test("a story is counted along the way that was taken: every step moves the bar, and only the end wakes somebody", async () => {
+  const L = await store<Loot>("game/loot"), W = await store<Wake>("game/wake"), B = await store<Book>("game/questbook"), Q = await store<Quests>("data/quests"); let told = 0;
+  for (const q of Q.QUESTS) for (const way of [...new Set(q.steps.map((s) => s.only)), undefined].filter((w, i, l) => l.indexOf(w) === i && (w || !q.steps.some((s) => s.only)))) {
+    const p = L.emptyProfile(); B.begin(p, q.id); let last = -1;
+    for (let i = 0; i < 40; i++) { const step = B.stepOf(p, q.id), s = W.stepsOf(p, "zombie", OPEN)[1]; if (!step) { expect([s.have, L.checkUnlocks(p).includes("zombie")], `${q.id} ${way}`).toEqual([s.need, true]); told++; break; } expect(s.have, `${q.id} ${way} step ${i}`).toBeLessThan(s.need); if (i > 0) expect(s.share).toBeGreaterThanOrEqual(last); last = s.share; if (way && !B.pickOf(p, q.id) && i > 0) B.choose(p, q.id, way); B.advance(p, q.id); }
+  }
+  expect(told).toBeGreaterThanOrEqual(Q.QUESTS.length);
+});
+
 test("an old save keeps everybody it has opened or played a night with", async () => {
   const L = await store<Loot>("game/loot"), rec = (s: string, more = {}) => ({ [s]: { bestWave: 3, best: 10, bosses: [], runs: 1, kills: 50, ...more } }), save = (more: object) => L.migrateProfile({ version: 3, stash: [], caps: 0, unlocked: ["cat", "bear"], ...more });
   expect(everybody(L, save({}))).toEqual([...FOUR].sort());
@@ -102,7 +111,7 @@ test("the trophies for many Wakers are for nights as them, in both versions, and
     p.unlocked = [...FOUR, ...EIGHT] as never; expect(got(), "being awake is no feat").toEqual([]); for (const s of FOUR) L.recordRun(p, s as never, 1, 1, []); expect(got()).toEqual(["strays-4"]); for (const s of EIGHT) L.recordRun(p, s as never, 1, 1, []); expect(got()).toEqual(["strays-8", "strays-12"]);
   }
   const L = await store<Loot>("game/loot"), { heard } = await store<Keep>("game/keepers"), p = L.emptyProfile(); p.history = [{ at: 1, cls: "cat", wave: 3, score: 1, kills: 1, time: 1, how: "died" }];
-  expect(heard(p, "curator", { depths: false, tower: false, need: 10 })).toContain("4 of twelve awake");
+  expect(heard(p, "curator", { depths: false, tower: false, need: 10 })).toContain("4 of twelve awake"); L.recordRun(p, "cat", 7, 1, []); expect(heard(p, "curator", { depths: false, tower: false, need: 10 })).toBe("4 of twelve awake. The Don twitched while I was dusting. I pretended not to see it.");
 });
 
 test("with the switch off everybody is there, nobody wakes, and the contracts are the ones they were", async () => {

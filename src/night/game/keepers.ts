@@ -3,6 +3,7 @@
 import { CLASSES, CLASS_IDS, ENEMIES, type ClassId } from "../data/content";
 import type { NpcId } from "../data/npcs";
 import { isUnlocked, type Profile } from "./loot";
+import { nearest } from "./wake";
 
 export type Gates = { depths: boolean; tower: boolean; need: number };
 const foe = (k?: string) => (k === "rival" ? "One of your own kind" : ENEMIES[k as keyof typeof ENEMIES]?.name);
@@ -27,7 +28,8 @@ export function heard(p: Profile, id: NpcId, g: Gates): string | null {
       if (h.depths && home) return "Back out of the left gate, and on your own feet. That is two more than most.";
       if (!g.depths) return `${g.need} waves, I said. You have ${p.bestWave}. The bar is heavy and I am patient.`;
       return g.tower ? "Both gates are open. In all my years I never had to choose which one to look at." : "Left gate is up. The right one still wants a stroke of the bell.";
-    case "curator": { const n = CLASS_IDS.filter((c) => isUnlocked(p, c)).length; if (n < CLASS_IDS.length) return `${n} of twelve awake. The others twitch when you walk past. I pretend not to see it.`;
+    case "curator": { const n = CLASS_IDS.filter((c) => isUnlocked(p, c)).length; const q = n < CLASS_IDS.length ? nearest(p, g) : null; if (q && q.share >= 0.6) return `${n} of twelve awake. ${CLASSES[q.who].title} twitched while I was dusting. I pretended not to see it.`;
+      if (n < CLASS_IDS.length) return `${n} of twelve awake. The others twitch when you walk past. I pretend not to see it.`;
       if (who && by) return `The statue of ${who} has a new scratch. ${by}, by the look of it. I am leaving it in. It is history now.`;
       return who && home ? `${who} came home on their own two feet. I turned that plinth half a step into the light.` : "All twelve awake. I have nothing left to dust but myself."; }
     case "tinker": return mats >= 20 ? "I can smell the scrap on you from here. Put it on the table before it starts to sing by itself." : by ? `${by} left teeth marks in your gear. I can take them out. Or make them part of the pattern.` : null;
