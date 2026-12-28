@@ -854,7 +854,7 @@ export class RunView {
     }
     for (const e of run.enemies) {
       if (!r.onScreen(e.x, e.y, 90)) continue;
-      list.push({ y: e.def.flying ? e.y + 40 : e.y, draw: () => this.drawEnemy(e) });
+      list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : e.y, draw: () => this.drawEnemy(e) }); // whoever is held up is in front
     }
     this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
     if (this.showPlayer) { list.push({ y: run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }

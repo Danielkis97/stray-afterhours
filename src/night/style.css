@@ -1567,3 +1567,4 @@ html[data-low="true"] .levelup:has(.page-tip) :is(.eyebrow, .lvtitle) { margin: 
 @media (max-height: 480px) and (min-width: 641px) { body:has(#btn-abil:not(.hidden)) .coach { max-width: calc(100vw / var(--ui, 1) - 146px - 374px); } body:has(#btn-abil:not(.hidden)):has(.hud-buttons :is(#btn-bell, #btn-gadget):not(.hidden)) .coach { bottom: 80px; max-width: calc(100vw / var(--ui, 1) - 146px - 146px); } }
 @media (max-height: 480px) and (min-width: 641px) and (max-width: 780px) { body:has(#btn-abil:not(.hidden)) .coach { bottom: 80px; max-width: calc(100vw / var(--ui, 1) - 146px - 146px); } }
 @media (max-height: 500px) { .versus u { top: calc(50% + 48px); font-size: 20px; } }
+.coach kbd { white-space: nowrap; }
