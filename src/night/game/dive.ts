@@ -414,7 +414,7 @@ export class Dive {
       run.src = "";
       // Pull and swirl together stay below the slowest Stray's walk (83), so any straight line leads out.
       const f = run.dashT > 0 ? null : pull(run.px, run.py, 34);
-      if (f) { const p = { x: run.px, y: run.py }; run.col.move(p, f.x * dt, f.y * dt, 6); run.px = p.x; run.py = p.y; if (bite && f.d < 20) hurt("plug", q); }
+      if (f) { const p = { x: run.px, y: run.py }; run.walk(p, f.x * dt, f.y * dt); run.px = p.x; run.py = p.y; if (bite && f.d < 20) hurt("plug", q); }
       if ((q.hot -= dt) <= 0) { q.hot = 0; q.t = PLUG_EVERY - PLUG_OPEN; }
     }
   }
@@ -440,7 +440,7 @@ export class Dive {
     const len = s.dx ? s.w : s.h, front = Math.min(1, s.t / 0.55) * len;
     const wet = (x: number, y: number) => { if (x < s.x || x > s.x + s.w || y < s.y || y > s.y + s.h) return false; const a = s.dx ? (s.dx > 0 ? x - s.x : s.x + s.w - x) : s.dy > 0 ? y - s.y : s.y + s.h - y; return a <= front; };
     if (!s.mine && wet(run.px, run.py) && run.dashT <= 0) {
-      const p = { x: run.px, y: run.py }; run.col.move(p, s.dx * 95 * dt, s.dy * 95 * dt, 6); run.px = p.x; run.py = p.y;
+      const p = { x: run.px, y: run.py }; run.walk(p, s.dx * 95 * dt, s.dy * 95 * dt); run.px = p.x; run.py = p.y;
       if (!s.hitPlayer) { s.hitPlayer = true; run.src = this.rails ? "train" : "flood"; run.hurtPlayer((run.stats.maxHp * 0.1) / (1 + run.wave * 0.035), { x: run.px - s.dx * 20, y: run.py - s.dy * 20 }); run.src = ""; }
     }
     s.tick -= dt; const hit = s.tick <= 0; if (hit) s.tick = 0.3;

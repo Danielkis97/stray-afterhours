@@ -233,7 +233,7 @@ function motion(run: Run, c: Ctx, dt: number) {
     const mx = e.x + e.face * 50, my = e.y + 2, dx = mx - run.px, dy = my - run.py, d = Math.hypot(dx, dy) || 1;
     if ((run.px - e.x) * e.face > -8 && d < DRAIN_REACH && run.dashT <= 0) {
       const v = Math.min(d / dt, (62 + 44 * (1 - d / DRAIN_REACH)) * Math.min(1, e.t * 3)), p = { x: run.px, y: run.py };
-      run.col.move(p, (dx / d) * v * dt, (dy / d) * v * dt, 6); run.px = p.x; run.py = p.y;
+      run.walk(p, (dx / d) * v * dt, (dy / d) * v * dt); run.px = p.x; run.py = p.y;
     }
     for (let i = 0; i < 3 && run.particles.length < 850; i++) {
       const a = (Math.random() - 0.5) * 2.4, l = 90 + Math.random() * 190, x = mx + Math.cos(a) * l * e.face, y = my + Math.sin(a) * l * 0.7;

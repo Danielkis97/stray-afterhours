@@ -8,6 +8,10 @@ const GH = (MAP_H * TILE) / CELL;
 
 export class Collision {
   readonly grid = new Uint8Array(GW * GH);
+  /** Cells that are shut only because a post or a trunk stands there, and where exactly (world/glide.ts). */
+  private posts = new Map<number, { x: number; y: number }>();
+  post(px: number, py: number) { return this.posts.get(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
+  thin(px: number, py: number) { return this.posts.has(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
   constructor(map: CityMap) {
     for (let ty = 0; ty < MAP_H; ty++)
       for (let tx = 0; tx < MAP_W; tx++)
@@ -27,10 +31,10 @@ export class Collision {
     if (p.kind === "lamp" || p.kind === "tree" || p.kind === "hydrant" || (p.r > 0 && p.r <= 5 && p.kind.startsWith("w_"))) {
       // Thin poles and trunks only block a small footprint.
       const x = Math.floor(p.x / CELL), y = Math.floor((p.y - 2) / CELL);
-      if (x >= 0 && y >= 0 && x < GW && y < GH) this.grid[y * GW + x] = v;
+      if (x >= 0 && y >= 0 && x < GW && y < GH) { const i = y * GW + x; if (v && !this.grid[i]) this.posts.set(i, { x: p.x, y: p.y - 2 }); else if (!v) this.posts.delete(i); this.grid[i] = v; }
       return;
     }
-    this.cells(p, (i) => (this.grid[i] = v));
+    this.cells(p, (i) => { this.grid[i] = v; if (this.posts.size) this.posts.delete(i); });
   }
   // Gates in The Depths: a block of tiles that shuts and opens during a run.
   setTiles(tx: number, ty: number, w: number, h: number, v: 0 | 1) {

@@ -295,7 +295,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       } else if (e.state === 2) {
         e.t -= dt;
         if (run.dashT > 0 || dist < e.r + 16 || e.t <= 0) { e.state = 3; e.t = 0.7; e.tell = false; break; }
-        const p = { x: px, y: py }; run.col.move(p, ((e.x - px) / dist) * 215 * dt, ((e.y - py) / dist) * 215 * dt, 6); run.px = p.x; run.py = p.y;
+        const p = { x: px, y: py }; run.walk(p, ((e.x - px) / dist) * 215 * dt, ((e.y - py) / dist) * 215 * dt); run.px = p.x; run.py = p.y;
         if (Math.random() < 0.6) run.particles.push({ x: px, y: py - 6, vx: (Math.random() - 0.5) * 40, vy: -30, life: 0.3, max: 0.3, color: "#8affdc", size: 1, kind: "shard" });
       } else { e.t -= dt; if (e.t <= 0) { e.state = 0; e.cd = 3.4; } }
       break;
