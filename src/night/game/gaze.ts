@@ -47,8 +47,8 @@ function settle(run: Run, id: string) {
   const own = SKILLS[id as keyof typeof SKILLS]?.signature === run.classId || CLASSES[run.classId]?.start === id, was = notes.get(run.skills);
   if (was && was.own && !own && run.time - was.t < hold(was)) return; // the own weapon comes first
   const a = Math.atan2(vy, vx), side = Math.abs(Math.cos(a)) > 0.17 ? (vx > 0 ? 1 : -1) : was && run.time - was.t < 1 ? was.side : run.lookFace > 0 ? 1 : -1;
-  notes.set(run.skills, { a, side, t: run.time, every: was && was.own === own ? run.time - was.t : 9, own });
+  notes.set(run.skills, { a, side, t: run.time, every: was && was.own === own && run.time - was.t < 2 ? run.time - was.t : own ? SKILLS[id as keyof typeof SKILLS]?.cooldown ?? 9 : 9, own });
 }
 /** A quick weapon keeps the figure turned from shot to shot; after a slow one it looks ahead again once the swing is over. */
 const hold = (n: Aim) => (n.own && n.every < 0.65 ? Math.max(0.3, n.every * 1.3) : 0.36);
-export function gazeOf(run: Run): Aim | null { const n = notes.get(run.skills); return n && run.time >= n.t && run.time - n.t < hold(n) ? n : null; }
+export function gazeOf(run: Run): Aim | null { const n = notes.get(run.skills); return n && Math.abs(run.time - n.t) < hold(n) ? n : null; } // a picture is drawn a little before the last step, so the clock may stand before the note
