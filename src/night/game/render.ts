@@ -1837,6 +1837,7 @@ export class RunView {
     const c = r.ctx;
     c.save(); c.globalCompositeOperation = "source-over"; c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1);
     c.globalAlpha = this.seen; c.drawImage(rimmed(img), -img.width / 2 - 2, -2); c.restore(); c.globalAlpha = 1;
+    if (run.classId === "bull") for (const e of run.ability.held) this.drawEnemy(e); // and whoever he holds over his horns stays in his hands
   }
 
   // ---- Boss presentation (review 11.11., owner: the bosses should look alive and their attacks should read).
