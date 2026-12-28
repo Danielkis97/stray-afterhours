@@ -1076,7 +1076,7 @@ function bossCard(name: string) {
   $("boss-card-wave").textContent = run ? (run.tower ? `TOLLKEEPER · FLOOR ${run.tower.floor + 1}` : run.dive ? `BOSS · FLOOR ${run.dive.floor + 1}` : `BOSS · WAVE ${run.wave + 1}`) : "BOSS";
   $("boss-card-name").textContent = "NO WAY OUT";
   $("boss-card-title").textContent = ring.card;
-  $("boss-card-blurb").textContent = ring.read;
+  $("boss-card-blurb").textContent = ring.read; $("boss-card").classList.toggle("air", !!ring.read); $("boss-card").style.setProperty("--c", run ? airColor(run) : "#ff7a1a");
   bossBannerStartsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS + BOSS_BANNER_DELAY_SECONDS;
   bossBannerEndsAt = bossBannerStartsAt + BOSS_BANNER_SECONDS;
   bossCutEndsAt = (run?.time ?? 0) + BOSS_CUT_SECONDS; bossCutHushed = true;
@@ -1464,6 +1464,7 @@ function updateHud(now: number) {
   $("boss").classList.toggle("hidden", !boss || run.bossIntro > 0);
   if (boss) stepBack($("boss"), [[run.px, run.py, 12, 40], [boss.x, boss.y, boss.r * 1.4 + 8, boss.r * 4 + 16], ...(run.second ? [[run.second.x, run.second.y, run.second.r * 1.4 + 8, run.second.r * 4 + 16] as [number, number, number, number]] : [])]);
   if (boss) { $("boss-name").textContent = (foe && boss === foe.e ? CLASSES[foe.id].title : `${boss.def.name}${boss.tier && boss.boss?.late ? ` ${"I".repeat(boss.tier + 1)}` : ""}`).toUpperCase(); $("boss").classList.toggle("late", !!boss.boss?.late); $("boss").classList.toggle("stand", !!boss.boss?.late?.stand); $("boss-title").textContent = foe && boss === foe.e ? (run.tower ? "The one who never left the top floor" : foe.angry ? "Rival, with a grudge" : "Rival") : boss.def.title ?? ""; $("boss-hp").style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  pairBar(run); // two at the door: a bar for each
   $("objectives").classList.toggle("hidden", !!run.dive); $("objectives").classList.toggle("tw", !!run.tower);
   const notes = run.tower ? towerNotes(run.tower) : "";
   // One picture per objective (owner 23.11.: "0/3 · 3?" read as noise): ticked when dealt with, in colour once it has been
