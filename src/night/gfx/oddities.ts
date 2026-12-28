@@ -152,6 +152,22 @@ const ODD: Record<string, Odd> = {
       g.lights.push({ x: -11, y: -13, z: 10, c: "#8ac8ff", p: 0.6, r: 20 });
     },
   },
+  // Three of rules 4 (game/newfoes), painted plainly until the picture book is open: the Blender figures take over (art/figures/newcomers.py).
+  tollman: { w: 60, h: 62, ay: 57, walk: 4, paint: (g, f, atk) => {
+    const M = { coat: g.mat(ramp("#2f6a8c", "#0a1424", "#b8e0ff")), leg: g.mat(ramp("#f0a040")), neck: g.mat(ramp("#c4d0e6", "#2a2c48")), red: g.mat(ramp("#e8303a")), white: g.mat(ramp("#fff6ea")) }, s = atk ? 0 : Math.sin(f * 1.57) * 3;
+    shadow(g, 7); g.begin(1); g.limb(-2, -16, -2 + s, -1, 1, 0.8, M.leg); g.limb(2, -16, 2 - s, -1, 1, 0.8, M.leg); g.begin(2); g.slab([[-5, -30], [5, -30], [6, -14], [-6, -14]], M.coat, 1);
+    g.begin(3); g.limb(2, -30, 3, -42, 2, 2, M.neck); g.blob(3, -43, 3.8, 3.4, M.neck); g.limb(6, -43, 16, -41, 1.4, 0.4, M.leg); g.begin(4); g.blob(2, -47, 5.4, 2.4, M.coat); g.limb(-3, -45, 7, -45, 0.8, 0.8, M.red); g.px(5, -43, { em: atk ? "#ff5a4a" : "#3a6aff" });
+    const up = atk < 2; for (let k = 0; k < 5; k++) { const a = k * 4, b = a + 4; g.begin(5); if (up) g.limb(6 - a * 0.8, -20 - a * 0.7, 6 - b * 0.8, -20 - b * 0.7, 1.2, 1.2, k % 2 ? M.red : M.white); else g.limb(7 + a, -20 + a * 0.2, 7 + b, -20 + b * 0.2, 1.2, 1.2, k % 2 ? M.red : M.white); }
+  } },
+  cart: { w: 48, h: 40, ay: 36, walk: 4, paint: (g, f, atk) => {
+    const M = { wire: g.mat(ramp("#c8d4ec", "#20243a"), 4), bag: g.mat(ramp("#3a4468", "#0a0c1a", "#a8b8e8")), wheel: g.mat(ramp("#20222e")), duck: g.mat(ramp("#ffd42e")) }, y = atk ? [0, -1, -2, 1][atk - 1] ?? 0 : (f % 2) * -0.6;
+    shadow(g, 10); g.begin(1); for (const x of [-7, 8]) g.blob(x, -2, 2, 2, M.wheel); g.begin(2); g.blob(-3, -19 + y, 6, 6, M.bag); g.blob(5, -18 + y, 5, 5, M.bag); g.blob(1, -26 + y, 3, 2, M.duck);
+    g.begin(3); for (let x = -9; x <= 11; x += 4) g.limb(x, -20 + y, x * 0.8, -8 + y, 0.5, 0.5, M.wire); for (const j of [-20, -14, -8]) g.limb(-10, j + y, 12, j + y, 0.6, 0.6, M.wire); g.limb(-10, -20 + y, -14, -24 + y, 0.8, 0.8, M.wire); g.stamp(0, -18 + y, ["o.o"], { o: { em: atk ? "#ff5a3a" : "#ffe03a" } });
+  } },
+  sheep: { w: 40, h: 32, ay: 28, walk: 4, paint: (g, f, atk) => {
+    const M = { wool: g.mat(ramp("#f4ecdc", "#5a4a70"), 3), dark: g.mat(ramp("#3e3650")), cap: g.mat(ramp("#5a7cf0")) }, s = atk ? 0 : Math.sin(f * 1.57) * 2, look = atk === 1 || atk === 2 ? -3 : 0;
+    shadow(g, 8); g.begin(1); for (const [x, d] of [[-4, 1], [4, -1]]) g.limb(x, -6, x + s * d, -1, 1.2, 1, M.dark); g.begin(2); g.blob(0, -10, 8, 5.6, M.wool); g.blob(-6, -11, 3, 3, M.wool); g.begin(3); g.blob(9, -13 + look, 3, 3.4, M.dark); g.begin(4); g.blob(8, -17 + look, 3.6, 2, M.cap); g.limb(6, -18 + look, 1, -19 + look, 1.4, 0.8, M.cap); g.px(10, -13 + look, { em: "#ffffff" });
+  } },
   // Brood Nest: an egg sac of slime and rubbish glued to the floor; it swells, glows and hatches.
   nest: {
     w: 52, h: 50, ay: 44, walk: 4,

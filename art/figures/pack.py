@@ -43,7 +43,8 @@ if __name__ == '__main__':
             m, s, g, b = sprite(f); S.png(done, s)
             if '--hd' in sys.argv: S.png(f[:-5] + '-hd.png', S.hd(b, np.zeros(b.shape[:2])))
         kinds.setdefault(m['name'], []).append((int(m['k']) if m['k'].isdigit() else -1, m, s))
-    if ONLY: sys.exit(0)
+    ADD = '--add' in sys.argv    # the named figures are put into the atlas that is there, every other strip stays as it is
+    if ONLY and not ADD: sys.exit(0)
     # The atlas: every frame of a kind is cut to the same box, so one foot point serves them all.
     OUT = os.environ.get('FIG_OUT') or os.path.join(HERE, '..', '..', 'src', 'night', 'gfx', 'figures'); os.makedirs(OUT, exist_ok=True); items = []
     for n, fr in kinds.items():
@@ -51,6 +52,9 @@ if __name__ == '__main__':
         fr.sort(key=lambda t: t[0]); al = np.max([s[..., 3] for _, _, s in fr], 0); ys, xs = np.where(al.any(1))[0], np.where(al.any(0))[0]; y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
         if x0 == 0 or y0 == 0 or x1 == al.shape[1] or y1 == al.shape[0]: print('CUT OFF', n, x0, y0, x1, y1, al.shape)
         items.append((n, clarify(np.concatenate([s[y0:y1, x0:x1] for _, _, s in fr], 1), NEED.get(n, .7)), int(x1 - x0), int(y1 - y0), int(fr[0][1]['ax'] - x0), int(fr[0][1]['ay'] - y0), len(fr)))
+    if ADD:
+        old = np.asarray(Image.open(os.path.join(OUT, 'figures.png')).convert('RGBA')); new = {i[0] for i in items}
+        items = [(n, old[y:y + h, :w * c].copy(), w, h, ax, ay, c) for n, (y, w, h, ax, ay, c) in json.load(open(os.path.join(OUT, 'figures.json'))).items() if n not in new] + items
     W = max(i[1].shape[1] for i in items); H = sum(i[1].shape[0] for i in items); A = np.zeros((H, W, 4), np.uint8); y = 0; box = {}
     for n, s, w, h, ax, ay, c in items: A[y:y + h, :s.shape[1]] = s; box[n] = [y, w, h, ax, ay, c]; y += h
     S.png(os.path.join(OUT, 'figures.png'), A); json.dump(box, open(os.path.join(OUT, 'figures.json'), 'w'), separators=(',', ':')); print('FIGURES', W, H, len(items))

@@ -506,7 +506,8 @@ export type EnemyKind = "rat" | "roach" | "pigeon" | "chihuahua" | "hound" | "sk
   | "hypeman" | "bruiser" | "crow" | "possum" | "drone" | "catcher" | "bulldog" | "shaman" | "sniper" | "officer" | "moth"
   | "gator" | "spotlight" | "k9" | "wisp" | "ghostcat" | "mimic" | "goldrat" | "skater" | "bomber" | "tagger" | "sludge" | "lamprey" | "kettle" | "guest" | "conductor" | "nest" | "rival"
   | "ratking" | "dogcatcher" | "fatcat" | "gatorking" | "pigeonqueen" | "silverback" | "madamenine" | "scrapjaw" | "mothmother" | "landlord" | "broodmother" | "lookout" | "mortar" | "radio" | "stash"
-  | "windup" | "ticker" | "yesterhound" | "dancer" | "turnback" | "gnomon" | "secondhand" | "regulator" | "winder"; // the Tower's own (game/clockwork, game/winder)
+  | "windup" | "ticker" | "yesterhound" | "dancer" | "turnback" | "gnomon" | "secondhand" | "regulator" | "winder" // the Tower's own (game/clockwork, game/winder)
+  | "tollman" | "cart" | "sheep"; // rules 4 (game/newfoes)
 export type EnemyDef = {
   kind: EnemyKind; name: string; hp: number; speed: number; damage: number; radius: number; xp: number; mass: number;
   flying?: boolean; boss?: boolean; structure?: boolean; phasing?: boolean;
@@ -552,6 +553,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   conductor: { kind: "conductor", name: "The Conductor", hp: 105, speed: 42, damage: 15, radius: 9, xp: 9, mass: 3, blurb: "Keeps his distance and calls a car that is no longer there. It runs over everyone on the line." },
   lamprey: { kind: "lamprey", name: "Drain Lamprey", hp: 70, speed: 46, damage: 15, radius: 8, xp: 6, mass: 3, from: 6, weight: 1, blurb: "Marks a line, shoots down it all teeth, then lies there gasping. That is your moment." },
   nest: { kind: "nest", name: "Brood Nest", hp: 240, speed: 0, damage: 0, radius: 12, xp: 14, structure: true, mass: 999, blurb: "Keeps hatching vermin until you break it." },
+  // Rules 4 (game/newfoes): each a thing to do something with, not only something to shoot.
+  sheep: { kind: "sheep", name: "Counted Sheep", hp: 16, speed: 46, damage: 6, radius: 7, xp: 1, mass: 1.2, from: 2, weight: 1.3, pack: [4, 6], blurb: "They come in single file. Take the one in front, and the whole line stops to see who is next." },
+  cart: { kind: "cart", name: "Runaway Cart", hp: 80, speed: 38, damage: 15, radius: 9, xp: 5, mass: 4, from: 7, weight: 0.8, blurb: "Marks its lane and rolls. Hit it hard while it does, and it goes back through its friends." },
+  tollman: { kind: "tollman", name: "Toll Collector", hp: 75, speed: 34, damage: 8, radius: 8, xp: 6, mass: 2.5, from: 9, weight: 0.6, blurb: "Puts a barrier across your way. Dash over it for nothing, or walk through it and pay." },
   goldrat: { kind: "goldrat", name: "Golden Rat", hp: 220, speed: 74, damage: 0, radius: 7, xp: 30, mass: 2 },
   ratking: { kind: "ratking", name: "Big Cheese", title: "The Rat King", hp: 1000, speed: 34, damage: 22, radius: 30, xp: 120, boss: true, mass: 40 },
   dogcatcher: { kind: "dogcatcher", name: "The Dogcatcher", title: "Animal Control, still on the clock", hp: 2200, speed: 38, damage: 28, radius: 20, xp: 220, boss: true, mass: 40 },
@@ -605,19 +610,21 @@ const HAUNTED: EnemyKind[] = ["wisp", "ghostcat", "moth", "possum", "crow"];
 export const WAVE_SECONDS = 60;
 // The Depths (owner 21.12.): birds and drones stay up in the open air; the sewer crowd turns up more often.
 // The wave curve (rate, cap, elites, bosses) is the city's own.
-const SKY_ONLY = new Set<string>(["pigeon", "seagull", "bomber", "crow", "drone", "spotlight", "skater"]);
+const SKY_ONLY = new Set<string>(["pigeon", "seagull", "bomber", "crow", "drone", "spotlight", "skater", "cart"]);
 const DEEP_ONLY = new Set<string>(["sludge", "lamprey"]);
 /** Who lives on which floor of The Depths (floor % 5), on top of the usual crowd. */
 export const DWELLERS: (EnemyKind | null)[] = [null, null, "kettle", "guest", "conductor"];
 const SEWER_KIN = new Set<string>(["rat", "roach", "plaguerat", "gator", "moth", "wisp", "ghostcat", "possum", "mimic"]);
 /** The Tower: no water, no bins and no road up there; whatever flies or haunts turns up more often. */
-const NOT_UP = new Set<string>(["gator", "mimic", "bandit", "skater", "sludge", "lamprey"]), TOWER_KIN = new Set<string>(["pigeon", "crow", "moth", "drone", "spotlight", "wisp", "ghostcat", "bomber"]);
+const NOT_UP = new Set<string>(["gator", "mimic", "bandit", "skater", "sludge", "lamprey", "cart"]), TOWER_KIN = new Set<string>(["pigeon", "crow", "moth", "drone", "spotlight", "wisp", "ghostcat", "bomber"]);
+/** Who came later: nights under older rules never meet them, so their dice fall as they did. */
+export const LATER: Partial<Record<EnemyKind, number>> = { tollman: 4, cart: 4, sheep: 4 };
 /** `free`: whether no keeper comes on this wave; without it, as the row of five says (rules 4 has a row of its own, game/keeperplan). */
-export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city", free?: boolean): WaveDef {
+export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city", free?: boolean, rules = 3): WaveDef {
   const pool: [EnemyKind, number][] = [];
   const fresh: EnemyKind[] = [];
   for (const def of Object.values(ENEMIES)) {
-    if (def.from === undefined || def.from > w) continue;
+    if (def.from === undefined || def.from > w || (LATER[def.kind] ?? 0) > rules) continue;
     if (stage === "tower" ? NOT_UP.has(def.kind) : stage === "depths" ? SKY_ONLY.has(def.kind) : DEEP_ONLY.has(def.kind)) continue;
     const age = w - def.from;
     if (age === 0) fresh.push(def.kind);

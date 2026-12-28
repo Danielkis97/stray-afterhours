@@ -54,6 +54,7 @@ export type Enemy = {
   mark?: number; // time an Alley Shade knife marked it; marked enemies take more damage
   // The Tower (game/tower): its line in the room's roster, one of those who must fall together, and beaten before (pays nothing more).
   entry?: number; twin?: boolean; paid?: boolean;
+  lead?: number; // a sheep: who stands in front (game/newfoes), -1 at the front
 };
 
 export type Shot = {

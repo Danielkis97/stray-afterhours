@@ -29,7 +29,7 @@ export class KeeperPlan {
   next(wave: number): Turn { for (let n = Math.max(0, Math.floor((wave - 5) / 5)); ; n++) { const t = this.turn(n); if (t.wave >= wave) return t; } }
   /** The street of a wave: its keeper, and no night event on the wave he comes on. */
   wave(w: number): WaveDef {
-    const t = this.at(w), d = waveDef(w, "city", !t); d.boss = t?.kind; d.bossTier = t?.tier ?? 0; return d;
+    const t = this.at(w), d = waveDef(w, "city", !t, 4); d.boss = t?.kind; d.bossTier = t?.tier ?? 0; return d;
   }
   /** Ten at a time. */
   private round() {

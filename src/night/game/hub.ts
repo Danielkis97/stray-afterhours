@@ -417,7 +417,7 @@ export class Hub {
       const w = text.length * 4;
       const y = Y(s.y) - (s.id === "portal" ? 150 : s.id === "depths" || s.id === "arena" ? 136 : s.id === "shelter" ? 78 : 46);
       ctxText(c, text, X(s.x) - w / 2 + 1, y + 1, "#16121f");
-      ctxText(c, text, X(s.x) - w / 2, y, s.soon ? "#8a8aa0" : "#c8c0d8");
+      ctxText(c, text, X(s.x) - w / 2, y, s.soon || s.shut ? "#8a8aa0" : "#c8c0d8");
     }
     const lights: GpuLight[] = this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)).map((l) => ({ ...l, a: 0.95 }));
     // One's own light: out in the wild it is all there is, under the lamps of the town it would only wash out the face.

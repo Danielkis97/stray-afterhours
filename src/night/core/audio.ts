@@ -20,11 +20,12 @@ export type Cue = "bark" | "meow" | "croak" | "tick" | "click" | "shot" | "hit" 
   | `s:${string}`
   // The big moments, the keepers and the voices of the street (core/cues), named c:<what>:<who>.
   | `c:${string}`;
-const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, hitfire: 0.045, hitfrost: 0.045, hitvolt: 0.045, hittoxic: 0.045, crit: 0.12, heavy: 0.1, kill: 0.04, gem: 0.03, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
+const GAP: Partial<Record<Cue, number>> = { tick: 0.04, click: 0.05, coo: 0.25, slap: 0.08, shot: 0.05, hit: 0.035, hitfire: 0.045, hitfrost: 0.045, hitvolt: 0.045, hittoxic: 0.045, crit: 0.12, heavy: 0.1, kill: 0.04, gem: 0.055, zap: 0.06, boom: 0.06, throw: 0.08, shield: 0.08, coin: 0.05,
   gun: 0.04, fire: 0.08, ice: 0.08, beam: 0.1, bubble: 0.1, slam: 0.1, blade: 0.05, pop: 0.06, crack: 0.05, laser: 0.1, honk: 0.3, roar: 0.5, whoosh: 0.1, bass: 0.1, howl: 0.5,
   pew: 0.12, hack: 0.12, clink: 0.12, splat: 0.12, glug: 0.12, snore: 0.12, thunk: 0.12, quack: 0.12, puff: 0.12, scribble: 0.12, spray: 0.12, boing: 0.12, buzz: 0.12, scratch: 0.12, tock: 0.12, squirt: 0.12, moo: 0.12, warble: 0.12, hum: 0.12, rattle: 0.12, squeak: 0.12, slip: 0.12, thud: 0.12, jingle: 0.12, achoo: 0.12, hatch: 0.12, dun: 0.12, rumble: 0.12, smash: 0.12, ole: 0.12, gong: 0.3 };
 
 // Small cues that fire by the dozen in a big fight; past the budget they are dropped so the mix stays clean.
+const STAIRS = [-5, -3, 0, 2, 4, 7, 9, 12]; // semitones
 const CHATTER = new Set<Cue>(["hit", "hitfire", "hitfrost", "hitvolt", "hittoxic", "crit", "heavy", "kill", "gem", "shot", "shield", "crack", "pop", "blade", "gun", "zap", "coin"]);
 // Big moments duck the music for a beat so they read.
 const DUCK = new Set<Cue>(["hurt", "boss", "level", "roar", "end", "chest", "break"]);
@@ -177,11 +178,14 @@ export class Sound {
       g.cancelScheduledValues(now); g.setTargetAtTime(this.vol.music * 0.45, now, 0.02); g.setTargetAtTime(this.vol.music, now + duck, 0.25);
     }
     this.sink = this.place(this.where?.(cue) ?? 0);
-    this.make(cue, 0.92 + Math.random() * 0.16);
+    this.make(cue, cue === "gem" ? this.climb(now) : 0.92 + Math.random() * 0.16);
   }
+  private rung = 0; private rungT = -9;
+  /** Stones taken quickly one after the other climb a scale of five notes, up and down again; after a pause it starts at the bottom. */
+  private climb(now: number) { this.rung = now - this.rungT > 0.8 ? 0 : this.rung + 1; this.rungT = now; const n = STAIRS.length - 1, i = this.rung % (n * 2); return 2 ** (STAIRS[i <= n ? i : n * 2 - i] / 12); }
   /** The recipe of a cue, played right now; `r` shifts its pitch a little. */
   private make(cue: Cue, r: number) {
-    const n = takes(cue), full = n ? this.shelf?.get(`${cue}#${next(cue, n)}`) : null; if (full) { this.spin(full, this.sink ?? this.sfx!, r); return; }
+    const n = takes(cue), full = n ? this.shelf?.get(`${cue}#${cue === "gem" ? 0 : next(cue, n)}`) : null; if (full) { this.spin(full, this.sink ?? this.sfx!, r); return; }
     switch (cue) {
       case "shot": this.tone(820 * r, 260, 0.05, 0.018, "square"); this.hiss(0.035, 0.02, 2400); break;
       case "throw": this.hiss(0.12, 0.04, 900); this.tone(300, 520, 0.08, 0.012); break;

@@ -7,6 +7,7 @@ export type Settings = {
   calmFlash: boolean; // soften full-screen flashes (ultimates, getting hurt) for light-sensitive players
   rumble: boolean; // pad rumble on hits and big moments
   tips: boolean; // first-time hints during runs
+  fx: "auto" | "full" | "less"; // own blasts: they step back when they fill the picture (gfx/veil), never, or always
   marks: boolean; // a shape per element over shielded enemies, so shields read without colour
   light: "full" | "simple"; // real shadows, relief and bloom on the graphics card, or the plain night
   ui: number; // interface size: menus and HUD scale (0.9..1.3)
@@ -15,7 +16,7 @@ export type Settings = {
   fps: number; // so many pictures a second at most (core/pace LIMITS); 0: as many as the screen shows
 };
 const KEY = "stray-night-settings";
-const DEFAULTS: Settings = { shake: 1, numbers: "all", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1, farSound: false, pads: "auto", fps: 0 };
+const DEFAULTS: Settings = { shake: 1, numbers: "all", fx: "auto", calmFlash: false, rumble: true, tips: true, marks: true, light: "full", ui: 1, farSound: false, pads: "auto", fps: 0 };
 
 function load(): Settings {
   try {

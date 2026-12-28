@@ -32,6 +32,9 @@ import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
 import { ctxText } from "../gfx/font";
+import { Glints } from "../gfx/glints";
+import { HourDial } from "../gfx/hourdial";
+import { Veil } from "../gfx/veil";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
@@ -47,6 +50,8 @@ import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
 import { radioSigns } from "../gfx/objart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { barLights, drawBars } from "../gfx/barrierart";
+import { newPose } from "./newfoes";
 import { crossGlow, crossGround, crossLights, crossObjects, crossTargets } from "../gfx/bellart";
 import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
@@ -194,6 +199,7 @@ function dwellerPose(e: Enemy) {
   if (e.kind === "kettle") return e.state === 1 ? (e.t > 0.7 ? 0 : 1 + (Math.floor(e.t * 16) & 1)) : e.state === 3 ? 3 : -1;
   if (e.kind === "guest") return e.state === 1 ? (e.t > 0.45 ? 0 : 1) : e.state === 2 ? 2 : e.state === 3 ? (e.t > 0.45 ? 2 : 3) : -1;
   if (e.kind === "conductor") return e.state === 1 ? (e.t > 0.9 ? 0 : 1 + (Math.floor(e.t * 8) & 1)) : e.state === 2 ? 3 : -1;
+  const n = newPose(e); if (n >= 0) return n;
   return Math.max(-1, clockworkPose(e)); // the Tower's own
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
@@ -272,9 +278,9 @@ export class RunView {
     const n = Math.max(14, Math.min(90, Math.round(rad * 0.8))), spin = this.t * 2.2;
     // Burning band under the tongues: a baked pixel ring (gfx/fxbook), no anti-aliased strokes.
     const band = pixelRing("#ff7a1a", rad + (big ? 6 : 4), big ? 10 : 7);
-    c.globalAlpha = Math.min(1, a * 1.2);
+    c.globalAlpha = Math.min(1, a * 1.2) * this.veil.now;
     c.drawImage(band, Math.round(x - ox - band.width / 2), Math.round(y - oy - band.height / 2));
-    c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6);
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = Math.min(1, a * 1.6) * this.veil.now;
     const stage = a > 0.35 ? 0 : 1;
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + spin, fx = x + Math.cos(th) * rad, fy = y + Math.sin(th) * rad * 0.72;
@@ -309,7 +315,7 @@ export class RunView {
   private bassRing(x: number, y: number, rad: number, a: number, w: number, color: string, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy;
     // Front and two echoes as baked pixel rings (gfx/fxbook).
-    const ring = (rr: number, lw: number, al: number) => { const img = pixelRing(color, rr, lw); c.globalAlpha = al; c.drawImage(img, Math.round(x - ox - img.width / 2), Math.round(y - oy - img.height / 2)); };
+    const ring = (rr: number, lw: number, al: number) => { const img = pixelRing(color, rr, lw); c.globalAlpha = al * this.veil.now; c.drawImage(img, Math.round(x - ox - img.width / 2), Math.round(y - oy - img.height / 2)); };
     ring(rad, w * (0.6 + a), Math.min(1, a * 1.5));
     ring(rad * 0.84, w * 0.5, a * 0.5);
     ring(rad * 0.68, w * 0.3, a * 0.3);
@@ -317,7 +323,7 @@ export class RunView {
     const n = big ? 10 : 6;
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + this.t * 0.8, nx = Math.round(x - ox + Math.cos(th) * rad), ny = Math.round(y - oy + Math.sin(th) * rad * 0.72 - 4 - Math.sin(this.t * 10 + i) * 2);
-      c.globalAlpha = Math.min(1, a * 2);
+      c.globalAlpha = Math.min(1, a * 2) * this.veil.now;
       c.fillStyle = "#1a2a12"; c.fillRect(nx - 3, ny - 1, 5, 4); c.fillRect(nx + 1, ny - 8, 2, 8);
       c.fillStyle = i % 2 ? "#e8ff9a" : color; c.fillRect(nx - 2, ny, 3, 2); c.fillRect(nx + 1, ny - 7, 1, 7); c.fillRect(nx + 2, ny - 7, 2, 2);
     }
@@ -828,6 +834,7 @@ export class RunView {
     missionObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.newfoes.bars.length) drawBars((y, draw) => list.push({ y, draw }), c, X, Y, run.newfoes.bars, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
       diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -842,6 +849,7 @@ export class RunView {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
         list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) }); const g = glowOf(s.img); if (g) shine(g, X(o.x - s.ax), Y(o.y - s.ay));
       }
+    this.glints.step(run.pickups, dt);
     for (const p of run.pickups) {
       if (!r.onScreen(p.x, p.y, 20)) continue;
       // Blinks faster and faster in its last 3 seconds before it vanishes.
@@ -1044,6 +1052,7 @@ export class RunView {
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    barLights(run.newfoes.bars, (l) => lights.push(l));
     // An awakened Stray lights the street in the colour of its build.
     const wk = this.waking;
     if (this.showPlayer && wk?.rank) lights.push({ x: run.px, y: run.py - 20, r: 44 + wk.rank * 26 + Math.sin(this.t * 3) * 4, color: wk.cols[1], a: 0.16 + wk.rank * 0.16, own: true });
@@ -1069,10 +1078,11 @@ export class RunView {
     if (run.exfil && run.phase !== "extracted") lights.push({ x: run.exfil.x, y: run.exfil.y - 20, r: 90, color: "#5af0a0", a: 0.9 });
     for (const z of run.zones) if ((z.kind === "fire" || z.kind === "lava") && lights.length < 220) lights.push({ x: z.x, y: z.y, r: z.r * 2.4, color: "#ff8a3a", a: 0.6 });
     for (const s of run.shots) if (lights.length < 260 && (s.kind !== "junk" || s.el) && s.kind !== "pigeon" && s.kind !== "poop" && s.kind !== "frisbee" && r.onScreen(s.x, s.y, 30)) lights.push({ x: s.x, y: s.y, r: s.kind === "rocket" ? 40 : 22, color: s.hostile ? "#ff6a6a" : s.el ? ELEMENT_COLOR[s.el] : "#fff6c0", a: 0.7 });
+    const dim = this.veil.now * this.veil.now; // dozens of own blasts at once would light the street up to white
     // A big flash lights the ground, but never so much that whoever stands in it is burnt away to white.
-    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) { const big = p.kind === "flash" && p.size > 64; lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * (big ? 2 : 2.5)), color: p.color, a: (p.life / p.max) * (big ? 0.45 : 1) }); }
-    for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) });
-    for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: p.life / p.max });
+    for (const p of run.particles) if ((p.kind === "flash" || p.kind === "ring") && lights.length < 300) { const big = p.kind === "flash" && p.size > 64; lights.push({ x: p.x, y: p.y, r: Math.max(30, p.size * (big ? 2 : 2.5)), color: p.color, a: dim * (p.life / p.max) * (big ? 0.45 : 1) }); }
+    for (const g of run.rings) lights.push({ x: g.x, y: g.y, r: g.r + 30, color: g.color, a: 0.5 * (1 - g.r / g.max) * (g.hostile ? 1 : dim) });
+    for (const p of run.particles) if (p.kind === "boom" && lights.length < 340) lights.push({ x: p.x, y: p.y, r: p.size * 2.6, color: p.color, a: (p.life / p.max) * dim });
     for (const s of run.shots) if (s.kind === "orb") lights.push({ x: s.x, y: s.y, r: 44, color: "#ff7a3a", a: 0.9 });
     // The breath lights up the street around it.
     for (let i = 0; i < this.flames.length; i += 24) { const f = this.flames[i]; lights.push({ x: f.x, y: f.y, r: 40 + f.R * 0.3, color: f.pal[2], a: 0.7 }); }
@@ -1122,17 +1132,19 @@ export class RunView {
     // Explosions are drawn after lighting so they always read at full brightness.
     // Hand-painted flipbooks (gfx/fxbook): baked at the exact size and drawn 1:1, never scaled, so they stay as crisp
     // as the sprites. Explosions come out 1.5x the hit radius (owner 27.10.: Tollan's still look a notch more unfair).
+    this.veil.measure(run.particles, run.rings, r.w, r.h, (x, y, pad) => r.onScreen(x, y, pad), dt);
     for (const p of run.particles) {
       if ((p.kind !== "boom" && p.kind !== "fx") || p.text === "scorch" || p.text === "splat" || !r.onScreen(p.x, p.y, p.size * 1.6 + 20)) continue;
       const frames = p.kind === "boom" ? blastFx(p.el === "none" || !p.el ? "none" : p.el, p.size * 1.5) : fxFrames(p.text ?? "spark", p.el ?? "none", p.size, p.angle ?? 0);
       // A big blast drives a ring of dust along the ground, under the fireball.
       if (p.kind === "boom" && p.size >= 24) {
         const dust = fxFrames("dust", "none", p.size * 1.7), d = dust[Math.min(dust.length - 1, Math.floor((1 - p.life / p.max) * dust.length))];
-        c.globalAlpha = 0.8; c.drawImage(d, X(p.x - d.width / 2), Y(p.y - d.height / 2 + p.size * 0.25)); c.globalAlpha = 1;
+        c.globalAlpha = 0.8 * this.veil.now * this.veil.now; c.drawImage(d, X(p.x - d.width / 2), Y(p.y - d.height / 2 + p.size * 0.25)); c.globalAlpha = 1;
       }
       const img = frames[Math.min(frames.length - 1, Math.floor((1 - p.life / p.max) * frames.length))];
-      c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
+      c.globalAlpha = this.veil.of(1 - p.life / p.max); c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
+    c.globalAlpha = 1;
     // Emissive layer after lighting: beams, particles, glows. "screen", not "screen": light over light grows brighter and keeps
     // its colour, twenty shots in a row are a red stream and not a white cloud. Fronts are drawn, not shone: they stay lines.
     c.globalCompositeOperation = "screen";
@@ -1141,7 +1153,7 @@ export class RunView {
       if (g.el === "toxic" && g.smash && !g.hostile) { this.bassRing(g.x, g.y, g.r, a, g.width, g.color, g.big ?? false); continue; }
       if (g.el === "fire" && !g.hostile) { c.globalCompositeOperation = "source-over"; this.fireRing(g.x, g.y, g.r, a, g.big ?? false); c.globalCompositeOperation = "screen"; continue; }
       if (g.big) { c.globalAlpha = a * 0.22; pixBand(c, X(g.x), Y(g.y), g.r, g.r * 0.72, g.width * 3.5, g.color); }
-      c.globalCompositeOperation = "source-over"; pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4), g.color, g.max); c.globalCompositeOperation = "screen";
+      c.globalCompositeOperation = "source-over"; pixShock(c, X(g.x), Y(g.y), g.r, g.r * 0.72, Math.max(2, g.width * (0.5 + a) * 0.8), Math.min(1, a * 1.4) * (g.hostile ? 1 : this.veil.now), g.color, g.max); c.globalCompositeOperation = "screen";
     }
     // Ultimate drops: meteors streak in from the upper right, the giant duck falls straight down.
     for (const t of run.telegraphs) {
@@ -1170,7 +1182,7 @@ export class RunView {
       if (p.kind === "fang") { const k = 1 - p.life / p.max, a = p.angle ?? 0, s = fang(Math.cos(a), Math.sin(a), p.arc ?? 30, p.size, p.color, 9), back = k < 0.45 ? 0 : (k - 0.45) * 40; c.globalAlpha = k > 0.8 ? 0.5 : 1; c.drawImage(s, X(p.x - Math.cos(a) * back) - (s.width >> 1), Y(p.y - Math.sin(a) * back) - (s.height >> 1)); c.globalAlpha = 1; continue; } // a tooth of the Big Bite
       if (p.kind !== "slash" && p.kind !== "cut") continue;
       if (!r.onScreen(p.x, p.y, p.size + 30)) continue;
-      c.globalAlpha = 1;
+      c.globalAlpha = this.veil.swing(1 - p.life / p.max);
       if (p.kind === "slash") { drawSweep(c, X(p.x), Y(p.y), p.color, p.size * 0.95, p.angle ?? 0, p.arc ?? 1.2, 1 - p.life / p.max); continue; }
       const fr = cutFx(p.color, p.size, p.angle ?? 0), img = fr[Math.min(fr.length - 1, Math.floor((1 - p.life / p.max) * fr.length))];
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
@@ -1270,17 +1282,18 @@ export class RunView {
     for (const p of run.particles) {
       if (p.kind === "text" || p.kind === "smoke" || p.kind === "shard" || p.kind === "coin" || p.kind === "slash" || p.kind === "boom" || p.kind === "fx" || p.kind === "cut" || p.kind === "fang" || p.kind === "star" || p.kind === "corpse") continue;
       if (this.lowFx && (p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && (skip++ & 1)) continue;
+      if ((p.kind === "spark" || p.kind === "ember" || p.kind === "glow") && this.veil.skip(p)) continue;
       if (!r.onScreen(p.x, p.y, 40)) continue;
       const a = Math.max(0, p.life / p.max);
       if (p.kind === "ring" && p.size * 1.2 <= 140 && p.color[0] === "#" && p.color.length === 7) {
         // Pixel shockwave with a bright leading edge (gfx/fxbook) instead of an anti-aliased stroke.
         const fr = ringFx(p.color, p.size * 1.2), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
-        c.globalAlpha = Math.min(1, a * 1.8);
+        c.globalAlpha = Math.min(1, a * 1.8) * this.veil.now;
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "flash" && p.color[0] === "#" && p.color.length === 7) {
         // Anything larger than a spark is light through a lens (gfx/flare); the small ones are a stepped star of a few pixels.
         const fr = p.size >= 18 ? flareFx(p.color, p.size) : flashFx(p.color, p.size), img = fr[Math.min(fr.length - 1, Math.floor((1 - a) * fr.length))];
-        c.globalAlpha = 1;
+        c.globalAlpha = this.veil.now;
         c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
       } else if (p.kind === "ring") {
         const rad = p.size * (1.2 - a * 0.6);
@@ -1352,7 +1365,7 @@ export class RunView {
         }
       }
     }
-    this.playerOnTop(dt);
+    this.playerOnTop(dt); this.pickedUp();
     if (this.showPlayer) rivalWords(c, X, Y, run.rivals, run, this.t);
     if (this.showPlayer) missionWords(c, X, Y, run.missions, run, this.t, r.w, run.px, run.py);
     if (this.showPlayer) palGlow(c, X, Y, pals, run, this.t, r.w, r.h);
@@ -1473,6 +1486,11 @@ export class RunView {
       c.globalAlpha = k * 0.35;
       c.fillStyle = "#3a0010";
       c.fillRect(0, 0, r.w, r.h);
+      c.globalAlpha = 1;
+      // The city loses its colours, whoever fell keeps theirs, and the light closes round them.
+      if (this.pImg) { c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1); c.drawImage(this.pImg, -this.pImg.width / 2, 0); c.restore(); }
+      const q = Math.min(1, this.deathT / 1.15), cx = Math.round(run.px - r.ox), cy = Math.round(run.py - r.oy) - 10, R = Math.round(46 + (1 - q) ** 2 * r.w * 0.62); c.fillStyle = "#08040c";
+      for (const [more, a] of [[0, 0.45], [12, 0.5], [26, 1]]) { c.globalAlpha = a; const rr = R + more; for (let y = 0; y < r.h; y += 2) { const d = (y + 1 - cy) / 0.8, w = Math.abs(d) < rr ? Math.round(Math.sqrt(rr * rr - d * d) / 2) * 2 : 0; if (!w) c.fillRect(0, y, r.w, 2); else { if (cx - w > 0) c.fillRect(0, y, cx - w, 2); if (cx + w < r.w) c.fillRect(cx + w, y, r.w - cx - w, 2); } } }
       c.globalAlpha = 1;
     }
   }
@@ -1730,6 +1748,7 @@ export class RunView {
   private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
   private longFall = new WeakMap<object, boolean>(); // which bodies on the ground fall the long way
   private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
+  private dial = new HourDial(); private veil = new Veil();
   private drawPlayer(dt: number) {
     const { run, r } = this;
     const c = r.ctx;
@@ -1777,6 +1796,7 @@ export class RunView {
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
     // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
     if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
+    if (run.phase !== "dead") this.dial.draw(c, x, y0, run.level, tint, this.t);
     const dir0 = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     this.trailT -= dt;
     // What a dash leaves behind: the figure in the shades of its colour, every step of the way, falling to pieces (gfx/flare).
@@ -1814,6 +1834,12 @@ export class RunView {
   // of everything, cut free of the crowd by one broad dark edge. Eased in and out so it does not flicker (22.12.). The pale
   // line it had until 26.12. made a sticker of it: no figure of a finished game wears two outlines.
   private seen = 0;
+  private glints = new Glints();
+  private pickedUp() {
+    const { run, r, glints: g } = this, c = r.ctx, img = this.pImg; if (!this.showPlayer || run.phase === "dead") return;
+    if (img && g.rim.k > 0) { c.save(); c.translate(this.pX, this.pY); if (this.pDir < 0) c.scale(-1, 1); c.globalAlpha = g.rim.k * 0.85; c.drawImage(edged(img, g.rim.col), -img.width / 2 - 2, -2); c.restore(); }
+    g.draw(c, Math.round(run.px - r.ox), Math.round(run.py - r.oy));
+  }
   private playerOnTop(dt: number) {
     const { run, r } = this, img = this.pImg;
     if (!img || !this.showPlayer || run.phase === "dead") { this.seen = 0; return; }

@@ -13,7 +13,7 @@ import { settle } from "./settle";
 //   Workshop Row (east)      workshop, barber (avatar mirror), contract board
 //   The Canal (south)        promenade, boats and the two sealed gates
 export type StationId = "portal" | "locker" | "mirror" | "board" | "workshop" | "merchant" | "depths" | "arena" | "statue" | "shelter";
-export type Station = { id: StationId; x: number; y: number; label: string; prompt: string; hint?: string; species?: SpeciesId; soon?: boolean };
+export type Station = { id: StationId; x: number; y: number; label: string; prompt: string; hint?: string; species?: SpeciesId; soon?: boolean; /** what the sign on a shut shop says (game/shutters) */ shut?: string };
 export type Quarter = { name: string; x: number; y: number; w: number; h: number; color: string };
 
 export const HUB_X0 = 68, HUB_Y0 = 84, HUB_W = 120, HUB_H = 88;

@@ -14,6 +14,8 @@ import { trophyPic } from "./ui/trophyart";
 import { joltStage, mountStage } from "./ui/setstage";
 import { tileArt } from "./ui/hubart";
 import { drawPrep, prepGrain } from "./ui/prepart";
+import { runSlip, slipHtml, type Slip } from "./ui/tollslip";
+import { endFoe } from "./ui/endfoe";
 import { mountTitle, type Title } from "./ui/title";
 import { firstWord, wantsAWord } from "./ui/goal";
 import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, type AirHost, type PageTip } from "./ui/firsts";
@@ -127,6 +129,8 @@ import { ACHIEVEMENTS, checkAchievements, feats, recordFeats, type Achievement }
 import { GOALS, goalDone, lockedSkills, ownSkills } from "./data/codex";
 import { MAP_H, MAP_W, TILE } from "./world/map";
 import { missionTargets } from "./gfx/missionart";
+import { nextSkillHtml } from "./ui/nextskill";
+import { SHOPS, TILES, freshlyOpen, shutSign, tileOpen } from "./game/shutters";
 import { jobLine, noteTick, openJournal, questLine, TalkView, tellNote, turnJournal, type JournalHost } from "./ui/journal";
 import { mend, nightMask, questRun } from "./game/questbook";
 import { QUEST } from "./data/quests";
@@ -792,7 +796,8 @@ function enterHub(arrive = false) {
   renderLockerBadge();
   // A stroke that came home: the last two and the whole bell have their own moment, the others lie at its foot.
   if (arrive) bellHint(1100, true); else if (!bellTold) bellHint(2600); bellTold = true;
-  if (!profile.runs && !profile.first?.molt) { (profile.first ??= {}).molt = true; saveProfile(profile); tellNote(firstWord); }
+  if (!profile.runs && !profile.first?.molt) { const f = (profile.first ??= {}); f.molt = f.steps = true; saveProfile(profile); syncHub(); tellNote(firstWord); }
+  const open = freshlyOpen(profile); if (open) { saveProfile(profile); tellNote({ kind: "word", over: "NEW IN LOWBELL", color: "#ffd25c", ...open }); }
 }
 const bellHint = (ms: number, arrive = false) => setTimeout(() => { if (scene === "hub" && !overlayMode && !(arrive && bellTime()) && loose(profile).length) toast("SOMETHING LIES AT THE FOOT OF THE BELL · HEAD OF THE HALL", true); }, ms);
 // Expedition prep: the class and loadout screen, opened from the portal.
@@ -807,6 +812,7 @@ function enterPrep() {
   renderPlace();
 }
 function useStation(s: Station) {
+  if (s.shut) { toast(`CLOSED · ${s.shut.replace(/\.$/, "").toUpperCase()}`); return; }
   hub?.skate.stow(s.id !== "statue"); // no boards indoors
   if (s.id === "portal") { place = "city"; enterPrep(); }
   else if (s.id === "depths" && depthsOpen()) { place = "depths"; enterPrep(); }
@@ -839,6 +845,9 @@ function syncHub() {
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
   hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
+  // A new save sees the shops and the books open one after the other (game/shutters).
+  for (const s of hub.stations) if (s.id in SHOPS) s.shut = skillsOpen(classId) ? undefined : shutSign(profile, s.id);
+  for (const id of Object.keys(TILES)) $(`hub-${id}`).classList.toggle("hidden", !skillsOpen(classId) && !tileOpen(profile, id));
   // The left gate leads down into The Depths once a Stray has lasted to wave 10.
   const g = hub.stations.find((s) => s.id === "depths");
   if (g) {
@@ -1360,7 +1369,7 @@ function renderSkills() {
   }
 }
 let lastHud = 0;
-let hudHp = 0, hudLv = 0;
+let hudHp = 0, hudLv = 0, hudXp = 0;
 let lastBeat = 0;
 /** A bar somebody stands under fades back so that they can be seen, and comes again once they are well clear of it. Figures: feet x, y, half width, height. */
 function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
@@ -1400,7 +1409,7 @@ function updateHud(now: number) {
   if (run.hp < hudHp - 0.5) { const bar = $("hp-bar"); bar.classList.remove("hit"); void bar.offsetWidth; bar.classList.add("hit"); }
   hudHp = run.hp;
   if (run.level > hudLv && hudLv > 0) { const xp = $("hud-xp"); xp.classList.remove("lvlup"); void xp.offsetWidth; xp.classList.add("lvlup"); }
-  hudLv = run.level;
+  $("hud-xp").classList.toggle("fed", run.xp > hudXp); hudXp = run.xp; hudLv = run.level;
   $("xp-lv").textContent = String(run.level);
   $("hp-bar").classList.toggle("low", run.hp / run.stats.maxHp < 0.3);
   $("lvl").textContent = String(run.level);
@@ -1906,6 +1915,7 @@ function hubPrompt(now: number) {
   let what = "", id = "", hint = "";
   if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" && u.id !== "rod" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
   else if (s?.id === "statue") { id = "statue"; hint = "Twelve Wakers, twelve ways to fight. Pick yours here."; what = isUnlocked(profile, sp) ? `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Not awake yet")}`; }
+  else if (s?.shut) { id = `shut:${s.id}`; hint = ""; what = `<b>Closed.</b> ${s.shut}`; } // without a hint: what the shop is for is told when it opens
   else if (s) { id = s.id; hint = s.hint ?? ""; what = `${key} ${s.prompt}`; }
   else if (h.nearNpc) { id = "folk"; hint = "Everybody out here has something to say, and not the same thing twice."; what = `${key} Talk to <b>${esc(h.nearNpc.name)}</b> · ${esc(h.nearNpc.role.role)}`; }
   pr.classList.toggle("hidden", !what || scene !== "hub");
@@ -2000,21 +2010,26 @@ function openEnd() {
   // The end screen sits over a mood picture: the roof at dusk when the loot got out, the morning when the city is won, and
   // where it ended when not: a wet empty alley, the room of the keeper of that part of the Depths, the room behind the clock.
   const lair = r.tower ? "winder" : r.dive ? DEPTHS_BOSSES[Math.floor(r.wave / 5) % DEPTHS_BOSSES.length] : "lose", back = secured ? "win" : lair;
+  const slip: Slip = { how: won ? "dawn" : secured ? "home" : died ? "fell" : "left", no: profile.runs, who: CLASSES[r.classId].title,
+    over: won ? `${r.dive ? "THE BOTTOM · NOTHING LIES DEEPER" : "DAWN · THE CITY IS YOURS"}${r.heat > 1 ? ` · ${r.heat}x HEAT` : ""}` : secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST",
+    title: won ? r.dive ? "All the way down." : "Good morning." : secured ? "Back with the goods." : died ? "Not your last life." : "Walked away.",
+    rows: [["SCORE", Math.round(r.score).toLocaleString("en")], ["SURVIVED", clock(r.time)], [r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE", String(r.tower ? r.tower.floor + 1 : r.wave + 1)], ["KILLS", r.kills.toLocaleString("en")], ["LEVEL", String(r.level)], ["BOSSES", String(r.bossKills)], ["CAPS", String(secured ? pay + carried : pay)], [`ITEMS ${secured ? "SECURED" : "LOST"}`, String(r.found.length)]],
+    small: `${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every Tollkeeper."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.` };
   $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
-  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px"><div class="eyebrow">${won ? `${r.dive ? "THE BOTTOM · NOTHING LIES DEEPER" : "DAWN · THE CITY IS YOURS"}${r.heat > 1 ? ` · ${r.heat}x HEAT` : ""}` : secured ? "EXTRACTED · LOOT SECURED" : died ? "THE NIGHT CAUGHT UP · UNSECURED LOOT LOST" : "RUN ABANDONED · UNSECURED LOOT LOST"}</div><h2>${won ? r.dive ? "All the way down." : "Good morning." : secured ? "Back with the goods." : died ? "Not your last life." : "Walked away."}</h2>
-    <div class="report"><div><small>SCORE</small><b>${Math.round(r.score).toLocaleString("en")}</b></div><div><small>SURVIVED</small><b>${clock(r.time)}</b></div><div><small>${r.tower ? "FLOOR" : r.dive ? "ROOM" : "WAVE"}</small><b>${r.tower ? r.tower.floor + 1 : r.wave + 1}</b></div><div><small>KILLS</small><b>${r.kills}</b></div></div>
-    <div class="report"><div><small>LEVEL</small><b>${r.level}</b></div><div><small>BOSSES</small><b>${r.bossKills}</b></div><div><small>CAPS</small><b>${secured ? pay + carried : pay}</b></div><div><small>ITEMS ${secured ? "SECURED" : "LOST"}</small><b>${r.found.length}</b></div></div>
-    ${freshSkills.length ? `<div class="unlocked-banner skill">NEW SKILL${freshSkills.length > 1 ? "S" : ""} UNLOCKED: ${freshSkills.map((id) => `<img src="${icon(SKILLS[id].icon)}" alt=""/>${esc(SKILLS[id].name.toUpperCase())}`).join(", ")}</div>` : ""}
+  overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
+    ${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
     ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
     <div class="modal-actions"><button class="btn primary" id="home">Return to Lowbell</button><button class="btn" id="again">${runsLeft(profile) ? "Go again" : "Daily runs used"}</button></div>
-    <p class="fine">${secured ? `Secured items are in your locker. ${carried} carried caps banked.` : `${r.found.length} item${r.found.length === 1 ? "" : "s"} and ${carried} carried caps were lost. ${r.indoors ? "The lift behind every boss brings them home." : "Extraction vans arrive after every Tollkeeper."}`} Score pay (${pay} caps), best wave, bosses and unlocks always count.</p>${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
+    ${nearlyFull() ? `<p class="fine warn">Your locker holds ${profile.stash.length} of ${STASH_MAX} things. Salvage what you never wear at the workshop, or the weakest are given away.</p>` : ""}</div>`, "end");
   endAir($("overlay"), won ? r.dive ? "deep" : "dawn" : back === "win" ? "leaves" : back === "lose" ? "rain" : "dust", matchMedia("(prefers-reduced-motion: reduce)").matches);
   endFigure(r, secured ? "won" : died ? "fell" : "left");
+  if (died && r.lastHit) { const k = r.lastHit, foe = k === "rival" ? r.rivals.foe : null, calm = matchMedia("(prefers-reduced-motion: reduce)").matches; if (foe) endFoe($("overlay"), { url: rivalPicture(foe.id, "strike", foe.angry) }, 0, calm); else if (k in ENEMIES && k !== "rival") endFoe($("overlay"), { kind: k as keyof typeof ENEMIES }, 0, calm); }
+  runSlip($("overlay"), slip, homeStrokes(profile), goldStrokes(profile), matchMedia("(prefers-reduced-motion: reduce)").matches, (c) => sound.play(c));
   $("again").onclick = () => { const o = ordersRun; leaveRun(); startRun(o); };
   ($("again") as HTMLButtonElement).disabled = !runsLeft(profile);
   $("home").onclick = leaveRun;
@@ -2232,6 +2247,7 @@ function openSettings(back?: () => void) {
       + row("Screen shake", "How hard the city takes a blow.", `<div class="vols">${slide("set-shake", `${Math.round(settings.shake * 100)}%`, settings.shake, 0.1)}</div>`)
       + row("Screen flashes", "Soft is kinder to eyes that mind bright light.", opts(opt("flash-full", "Full", !settings.calmFlash), opt("flash-calm", "Soft", settings.calmFlash)))
       + row("Damage numbers", "What a hit writes into the air.", opts(opt("num-all", "All hits", settings.numbers === "all"), opt("num-crits", "Crits only", settings.numbers === "crits"), opt("num-off", "Off", settings.numbers === "off")))
+      + row("Own effects", "In a crowd your blasts step back, so that you see what comes.", opts(opt("fx-auto", "Step back", settings.fx === "auto"), opt("fx-full", "Always full", settings.fx === "full"), opt("fx-less", "Always light", settings.fx === "less")))
       + row("Shield marks", "A shape for every element, not only its colour.", opts(opt("marks-on", "Shapes + colour", settings.marks), opt("marks-off", "Colour only", !settings.marks)))
       + row("Interface size", "Menus, bars and words. A large screen draws them larger by itself.", opts(...[0.9, 1, 1.15, 1.3].map((v) => opt(`ui-${v}`, `${Math.round(v * 100)}%`, settings.ui === v))))
       + row("Frame limit", "Fewer pictures keep a computer cool. The night runs just as fast.", opts(...LIMITS.map((v) => opt(`fps-${v}`, v ? `${v}` : "None", settings.fps === v))))
@@ -2253,6 +2269,7 @@ function openSettings(back?: () => void) {
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.set!; last = k; padCapture = "";
     if (k.startsWith("num-")) settings.numbers = k.slice(4) as typeof settings.numbers;
+    else if (k.startsWith("fx-")) settings.fx = k.slice(3) as typeof settings.fx;
     else if (k === "flash-full" || k === "flash-calm") settings.calmFlash = k === "flash-calm";
     else if (k === "rumble-on" || k === "rumble-off") settings.rumble = k === "rumble-on";
     else if (k === "tips-on" || k === "tips-off") settings.tips = k === "tips-on";

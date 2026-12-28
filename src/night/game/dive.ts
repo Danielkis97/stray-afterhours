@@ -258,7 +258,7 @@ export class Dive {
   }
   // The crowd down here is a few waves ahead of the city's in kinds (not in strength): variety from the first room.
   private pickKind(big = false): EnemyKind {
-    const pool = waveDef(this.run.wave + 4, "depths").pool, own = DWELLERS[this.floor % 5];
+    const pool = waveDef(this.run.wave + 4, "depths", undefined, this.run.rules).pool, own = DWELLERS[this.floor % 5];
     // Every sixth or so is at home here; never more than four of them at once, so their moves stay readable.
     if (own && this.run.enemies.reduce((n, e) => n + (e.kind === own && !e.dead ? 1 : 0), 0) < 4) pool.push([own, pool.reduce((a, [, w]) => a + w, 0) * 0.2]);
     if (!big) return this.run.rng.weighted(pool);
