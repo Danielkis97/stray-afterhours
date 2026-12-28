@@ -1,4 +1,4 @@
-# Übergabe, 27. Dezember 2026
+# Übergabe, 28. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -18,9 +18,9 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 
 Mehrere Arbeiten laufen gleichzeitig, jede in ihrem eigenen Git-Arbeitsordner unter `H:/tt-agents/` (`node_modules` ist dort nur ein Verweis: nie löschen).
 
-- `regeln` (Zweig `wip/regeln`): hier kommt alles zusammen, was als Nächstes veröffentlicht wird. `pruef`: eingefrorene Kopie davon, nur für die Tests.
+- `vier` (Zweig `wip/vier`): hier kommt alles zusammen, was als Nächstes veröffentlicht wird. `pruef`: eingefrorene Kopie davon, nur für die Tests.
 - `lk.sh <befehl>`: **eine Tür für alle Browser**. Nur wer durch ist, darf einen öffnen; `lkf.sh` stellt sich vorne an. So bleibt der Rechner frei.
-- `snap.sh` friert `regeln` in `pruef` ein, `serve.sh` liefert es aus, `lane.sh 1 <tests>` spielt eine Testdatei nach der anderen, Ergebnisse in `pruef/q/sum.log`.
+- `SRC=vier bash snap.sh` friert `vier` in `pruef` ein, `serve.sh` liefert es aus, `lane.sh 1 <tests>` spielt eine Testdatei nach der anderen, Ergebnisse in `pruef/q/sum.log`.
 - Ein roter Test heißt erst einmal: das Bild ansehen, das er abgelegt hat. Auf einem vollen Rechner braucht das Neuladen der Stadt länger als fünf Sekunden.
 
 ## Fertig
@@ -95,16 +95,22 @@ Mehrere Arbeiten laufen gleichzeitig, jede in ihrem eigenen Git-Arbeitsordner un
 5. Was für Steam noch fehlt, mit Stand: `docs/audit/steam.md`.
 6. Offene Läufe in der Tiefe aus dem alten Stand lassen sich im neuen nicht fortsetzen. Vor dem Veröffentlichen den Testern sagen: laufende Tiefe erst zu Ende spielen.
 
-## Rückmeldung nach dem ersten langen Spielen (27.12.), in Arbeit auf `wip/c-...`
+## Rückmeldung nach dem ersten langen Spielen (27.12.): eingebaut
 
-Ein Mitspieler hat lange gespielt. Ihm gefällt das Spiel, auf Dauer ist es ihm zu eintönig. Der Besitzer möchte das alles haben. Neue Regeln laufen unter **Regelnummer 4**.
+Regeln und Zahlen stehen in `docs/REGELN4.md`. Alles läuft unter **Regelnummer 4**, das vom 28.12. unter **Regelnummer 5**.
 
-- `wip/c-stadt`: jede Nacht ein anderer Stadtplan, Dach und Straße klar zu unterscheiden, nicht mehr an Bäumen hängen bleiben, große Karte auf M, wechselnde Ziele mit Lohn für die ganze Nacht.
-- `wip/c-bosse`: Keeper in gemischter Reihenfolge und zu wechselnder Zeit, verschiedene Grenzen statt immer Feuerring, der Ring lässt immer Platz, leere Straße im Kampf, zwei auf einmal.
-- `wip/c-koennen`: eine eigene Fähigkeit auf E für jeden Kämpfer, keine Grenze bei Level 60, kürzere Texte, Wyrm trifft rundum, Rattlejack zielt richtig, ein Rivale lässt irgendwann locker.
-- `wip/c-klein`: Schlussseite als Mautzettel, Edelsteine mit Ton und Funken, Rattlejack und Wyrm neu gezeichnet, Zifferblatt unter der Figur, das mit dem Level wächst,
-  Läden, die bei neuen Spielständen nach und nach öffnen, eigene Effekte, die im Gedränge zurücktreten.
-- Danach: eine eigene Mechanik für jeden Keeper, mehr Gegnerarten, ruhigere späte Wellen (das ändert Werte: Besitzer fragen), Freischaltungen zwischen den Nächten.
+- Jede Nacht ein anderer Stadtplan (`world/plans.ts`), wechselnde Aufgaben mit Lohn bis zum Morgen, große Karte auf M, Dächer und Straßen klar getrennt.
+- Keeper in gemischter Reihenfolge, jeder mit eigenem Spiel (`game/mechanics.ts`), fünf Grenzen statt immer Feuerring (`game/airs.ts`), zwei auf einmal, leere Straße im Kampf.
+- Eine Fähigkeit auf E für jeden Kämpfer (`game/abilities.ts`), Level ohne Ende, kurze Kartentexte, sichtbare Veränderung mit dem Level.
+- Schlussseite als Mautzettel, Edelsteine mit Ton und Funken, Rattlejack und Wyrm neu gezeichnet, Läden öffnen bei neuen Spielständen nach und nach, drei neue Gegner.
+- **Regelnummer 5** (Entscheidung des Besitzers, 28.12.): späte Wellen mit weniger, aber stärkeren Gegnern (`game/crowd.ts`), Graviton ein Zehntel schwächer, dazu Fehler aus der Prüfung.
+- Freischalten der Kämpfer (`wip/d-wecken`): bleibt beim Testen offen, der Schalter gilt nur für die Fassung im Laden.
+- Noch von niemandem mit der Hand gespielt: die Paare, die neuen Grenzen, sehr lange Nächte mit den Fähigkeiten.
+
+## Grafik: erst der Bericht (28.12.)
+
+Der Besitzer will vor jedem Grafik-Umbau einen Bericht und entscheidet dann selbst. **Bis zu seinem Ja am Aussehen nichts umbauen**; Fehler beheben ist erlaubt. Bericht und Messung liegen nur lokal (`work/grafik-bericht.html`).
+Gemessen: Licht und Abschluss brauchen auf seiner Karte rund 0,1 ms, die Zeit geht beim Malen mit dem Prozessor drauf (Kreislinien der Grenzen, Eiskugel: tausende einzelne Rechtecke je Bild).
 
 ## Der Stadt-Server (`server/undercity.mjs`)
 
