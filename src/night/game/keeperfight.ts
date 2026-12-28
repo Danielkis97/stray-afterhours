@@ -51,7 +51,8 @@ export function footing(run: Run, side = 0): { x: number; y: number } {
 /** Ends the way in: weather, and what a keeper has of his own. */
 export function ready(run: Run, t: Turn) {
   openAir(run, t.air); run.turnNow = t;
-  for (const e of [run.boss, run.second]) if (e?.boss) e.boss.place = t.n;
+  // He stands in his ring from the first moment, so that one sees where he is before it begins.
+  for (const e of [run.boss, run.second]) if (e?.boss) { e.boss.place = t.n; e.spawn = 0; }
 }
 /** The first tick after the name card. */
 export function begin(run: Run) { run.sound?.play(`c:air:${run.arena?.air?.kind ?? "fire"}`); for (const e of [run.boss, run.second]) if (e && !e.dead) MECHANICS[e.kind]?.begin?.(run, e); }
