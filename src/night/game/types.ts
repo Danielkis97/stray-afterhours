@@ -163,7 +163,7 @@ export type Item = {
 export type OwnedSkill = { id: SkillId; level: number; cd: number; evo: boolean; t: number; data: number[]; fused?: boolean };
 
 export type Objective = {
-  kind: "hideout" | "shrine" | "radio" | "mortar";
+  kind: "hideout" | "shrine" | "radio" | "mortar" | "deed";
   x: number; y: number;
   done: boolean;
   label: string;
@@ -171,6 +171,7 @@ export type Objective = {
   enemies?: Enemy[];
   guardT?: number;
   used?: boolean;
+  deed?: import("./deeds").Deed; // work that is not a fight (rules 4)
 };
 
 export type Choice =

@@ -11,7 +11,7 @@ export class Collision {
   constructor(map: CityMap) {
     for (let ty = 0; ty < MAP_H; ty++)
       for (let tx = 0; tx < MAP_W; tx++)
-        if (isSolidTile(map.tiles[ty * MAP_W + tx])) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) this.grid[(ty * 2 + j) * GW + tx * 2 + i] = 1;
+        if (isSolidTile(map.tiles[ty * MAP_W + tx])) { const i = ty * 2 * GW + tx * 2; this.grid[i] = this.grid[i + 1] = this.grid[i + GW] = this.grid[i + GW + 1] = 1; }
     for (const p of map.props) this.stamp(p, 1);
   }
   private cells(p: Prop, fn: (i: number) => void) {

@@ -2,8 +2,10 @@
 // thing when a Stray wakes it, and rests for a while afterwards. Whoever wakes all five in one night hears the
 // Thirteenth Bell. They have a random stream of their own, so the night's other draws stay what they were.
 // Drawing: gfx/markart.
+import { unplug } from "../world/unplug";
 import { Rng } from "../core/rng";
 import { MAP_W, T, TILE, idx, type CityMap, type Prop, type PropKind } from "../world/map";
+import type { CityPlan } from "../world/plan";
 import { SURGE_FLOW, type Surge } from "./dive";
 import type { Enemy } from "./types";
 import type { Run } from "./run";
@@ -42,6 +44,7 @@ export class Landmarks {
   constructor(map: CityMap, seed: number) {
     this.rng = new Rng(((seed | 0) ^ 0x13be11) >>> 0);
     if (map.stage === "depths" || map.stage === "tower") return;
+    if (map.plan) { this.planned(map, map.plan); return; }
     const r = this.rng, spawn = map.spawn;
     this.place(map, "gong", spawn.x + (r.chance(0.5) ? 122 : -122), spawn.y - 66, [["m_gong", 0, 0, 62, 14, 0]], 58);
     const ave = map.roadsV[r.chance(0.5) ? 2 : 3] * TILE + TILE / 2;
@@ -52,6 +55,20 @@ export class Landmarks {
     this.place(map, "sluice", 197 * TILE + 8, (road - 3) * TILE + 4, [["m_sluice", 0, 0, 40, 10, 0]], 40);
     this.place(map, "crane", (100 + r.int(60)) * TILE, 211 * TILE - 2, [["m_crane", 0, 0, 52, 16, 0]], 66);
   }
+  /** Rules 4: every city has its own places for them (world/plan). */
+  private planned(map: CityMap, p: CityPlan) {
+    const m = p.marks; this.flood = p.flood;
+    // A lamp in the middle of a landmark makes room, and so does its light.
+    const inWay = (q: { x: number; y: number }) => Object.values(m).some((s) => Math.abs(q.x - s.x) < 58 && q.y > s.y - 44 && q.y < s.y + 46), gone = new Set(map.props.filter((q) => q.kind === "lamp" && inWay(q)));
+    if (gone.size) { map.props = map.props.filter((q) => !gone.has(q)); map.lights = map.lights.filter((l) => ![...gone].some((q) => q.light && l.x === q.x && l.y === q.y + q.light.y)); }
+    this.place(map, "gong", m.gong.x, m.gong.y, [["m_gong", 0, 0, 62, 14, 0]], 58);
+    this.place(map, "deck", m.deck.x, m.deck.y, [["m_speaker", -47, -50, 22, 8, 0], ["m_speaker", 47, -50, 22, 8, 1]], 64);
+    this.place(map, "oak", m.oak.x, m.oak.y, [["m_oak", 0, 0, 34, 14, 0]], 88);
+    this.place(map, "sluice", m.sluice.x, m.sluice.y, [["m_sluice", 0, 0, 40, 10, 0]], 40);
+    this.place(map, "crane", m.crane.x, m.crane.y, [["m_crane", 0, 0, 52, 16, 0]], 66);
+    unplug(map);
+  }
+  private flood: CityPlan["flood"] | null = null;
   private place(map: CityMap, kind: MarkKind, x: number, y: number, solid: [PropKind, number, number, number, number, number][], clear: number) {
     // Lamps and trains are part of the street's own order and stay; everything loose makes room.
     // Only the crane needs the track in front of its lever free.
@@ -185,6 +202,10 @@ export class Landmarks {
 
   private open(run: Run, m: Mark) {
     this.wake(run, m);
+    if (this.flood) { // from the bridge along its street, as far as that is open
+      const f = this.flood, w = (len: number, d: 1 | -1): Surge => f.along === "x" ? { x: d > 0 ? f.x : f.x - len, y: f.y - 44, w: len, h: 88, dx: d, dy: 0, t: -0.45, tick: 0, hitPlayer: true } : { x: f.x - 44, y: d > 0 ? f.y : f.y - len, w: 88, h: len, dx: 0, dy: d, t: -0.45, tick: 0, hitPlayer: true };
+      this.walls = ([[f.fore, 1], [f.back, -1]] as [number, 1 | -1][]).filter(([l]) => l >= 48).map(([l, d]) => w(l, d)); run.sound?.play("chest"); return;
+    }
     // Two walls of water, from the canal down the road to either side.
     const road = m.y - 4 + 3 * TILE + 8, mid = 191.5 * TILE, y = road - 44, h = 88;
     const right = Math.min(WALL_REACH, (MAP_W - 11) * TILE - mid);
@@ -197,12 +218,12 @@ export class Landmarks {
       const was = s.t; s.t += dt;
       if (s.t < 0) continue;
       if (was < 0) { run.shake = Math.max(run.shake, 0.6); run.sound?.play("rumble"); }
-      const front = Math.min(1, s.t / 0.55) * s.w;
+      const front = Math.min(1, s.t / 0.55) * (s.dy ? s.h : s.w);
       s.tick -= dt; const hit = s.tick <= 0; if (hit) s.tick = 0.3;
       for (const e of run.enemies) {
         if (e.dead || e.def.flying || e.def.structure || e.def.phasing || e.x < s.x || e.x > s.x + s.w || e.y < s.y || e.y > s.y + s.h) continue;
-        if ((s.dx > 0 ? e.x - s.x : s.x + s.w - e.x) > front) continue;
-        if (!e.def.boss) e.vx += (s.dx * 1500 * dt) / Math.sqrt(e.def.mass);
+        if ((s.dy > 0 ? e.y - s.y : s.dy < 0 ? s.y + s.h - e.y : s.dx > 0 ? e.x - s.x : s.x + s.w - e.x) > front) continue;
+        if (!e.def.boss) { if (s.dy) e.vy += (s.dy * 1500 * dt) / Math.sqrt(e.def.mass); else e.vx += (s.dx * 1500 * dt) / Math.sqrt(e.def.mass); }
         if (hit) { run.src = "sluice"; run.dealDamage(e, 14 * k, "frost", { noCrit: true, quiet: true, slow: 0.35, slowT: 1.5 }); run.src = ""; }
       }
     }

@@ -82,7 +82,7 @@ export function* litter(map: CityMap, x0: number, y0: number, W: number, H: numb
   // Roads: where somebody braked late, patches of newer tar, drops of oil.
   for (let gy = Math.floor((y0 - 200) / 160); gy <= Math.floor((y0 + H + 60) / 160); gy++) for (let gx = Math.floor((x0 - 200) / 160); gx <= Math.floor((x0 + W + 60) / 160); gx++) {
     const r = hash2(gx, gy, seed + 731), sx = gx * 160 + hash2(gx, gy, seed + 733) * 160, sy = gy * 160 + hash2(gx, gy, seed + 735) * 160, t = tAt(sx >> 4, sy >> 4); if (t !== T.Road && t !== T.Parking && t !== T.Yard) continue;
-    const vert = map.roadsV.some((v) => Math.abs(v - (sx >> 4)) <= 2); let x = sx, y = sy, a = (vert ? 1.571 : 0) + (r - 0.5) * 0.5; const turn = (hash2(gx, gy, seed + 737) - 0.5) * 0.028, n = 60 + Math.floor(r * 120);
+    const vert = map.plan ? upright(tAt, sx >> 4, sy >> 4) : map.roadsV.some((v) => Math.abs(v - (sx >> 4)) <= 2); let x = sx, y = sy, a = (vert ? 1.571 : 0) + (r - 0.5) * 0.5; const turn = (hash2(gx, gy, seed + 737) - 0.5) * 0.028, n = 60 + Math.floor(r * 120);
     if (r < 0.7) for (let q = 0; q < n; q++) { const nx = -Math.sin(a) * 6, ny = Math.cos(a) * 6, f = 0.5 * Math.min(1, q / 14, (n - q) / 30); for (const s of [-1, 1]) for (let w = 0; w < 3; w++) { const X = Math.round(x + nx * s + (vert ? w : 0)), Y = Math.round(y + ny * s + (vert ? 0 : w)); if (HARD.has(ground(X, Y)) && ground(X, Y) !== T.Sidewalk && hash2(X, Y, 7) > (w === 1 ? 0.45 : 0.2)) put(X, Y, RUBBER, f); } x += Math.cos(a); y += Math.sin(a); a += turn; }
     const px = Math.round(sx) + 40 - Math.floor(r * 70), py = Math.round(sy) - 30 + Math.floor(r * 50), pw = 16 + Math.floor(hash2(gx, gy, seed + 739) * 22), ph = 10 + Math.floor(hash2(gx, gy, seed + 741) * 12);
     if (hash2(gx, gy, seed + 743) < 0.7) for (let v = 0; v < ph; v++) for (let u = 0; u < pw; u++) { const X = px + u, Y = py + v, g = ground(X, Y); if (g !== T.Road && g !== T.Parking) continue; const rim = u < 2 || v < 2 || u > pw - 3 || v > ph - 3; if (rim) put(X, Y, RUBBER, 0.5 + hash2(X, Y, 9) * 0.2); else put(X, Y, r > 0.5 ? C("#3e3c48") : C("#22212c"), 0.45 + hash2(X, Y, 11) * 0.2); }
@@ -101,11 +101,15 @@ export function* litter(map: CityMap, x0: number, y0: number, W: number, H: numb
       if (tAt(x >> 4, y >> 4) === T.Building) { x = X + 2; y = Y + 6; } stamp(name, x, y, hash2(x, y, seed + 763));
     }
     // Leaves blow out of the park, petals and straw over the market, scraps of paper over Neon Row.
-    const blow = vn(X, Y, 46, seed + 765), far = Math.max(0, 1 - Math.max(0, tx - 63) / 14), petal = d === District.Market && t === T.Plaza, n = Math.floor((d === District.Park || far > 0 ? (blow - 0.4) * 16 * (d === District.Park ? 1 : far) : petal ? (blow - 0.52) * 13 : d === District.Neon ? (blow - 0.6) * 10 : 0) * (wall ? 1.5 : 1));
+    const blow = vn(X, Y, 46, seed + 765), far = map.plan ? green(tAt, tx, ty) : Math.max(0, 1 - Math.max(0, tx - 63) / 14), petal = d === District.Market && t === T.Plaza, n = Math.floor((d === District.Park || far > 0 ? (blow - 0.4) * 16 * (d === District.Park ? 1 : far) : petal ? (blow - 0.52) * 13 : d === District.Neon ? (blow - 0.6) * 10 : 0) * (wall ? 1.5 : 1));
     for (let q = 0; q < n; q++) { const x = X + Math.floor(hash2(tx * 11 + q, ty, seed + 767) * 16), y = Y + Math.floor(hash2(tx, ty * 11 + q, seed + 769) * 16), z = hash2(x, y, seed + 771), c = d === District.Park || !petal && far > 0 ? LEAFY[Math.floor(z * 4)] : petal ? (z < 0.6 ? PAL.P : z < 0.8 ? PAL.Y : PAL.W) : z < 0.4 ? PAL.P : z < 0.75 ? PAL.T : PAL.Y; put(x, y, c, 0.72); if (z > 0.35) put(x + 1, y + (z > 0.7 ? 1 : 0), c, 0.55); dim(x, y + 1, 0.24); }
     // A drain set into the stones now and then.
     if (paved && !wall && t !== T.Sidewalk && hash2(tx, ty, seed + 773) > 0.9965) for (let v = 0; v < 9; v++) for (let u = 0; u < 13; u++) { const rim = !u || !v || u === 12 || v === 8; put(X + 1 + u, Y + 3 + v, rim ? (v && u ? PAL.k : PAL.s) : u % 3 === 0 ? PAL.d : PAL.k, rim ? 0.8 : 0.95); }
   }
 }
+/** Which way a street of a drawn city runs here: further up and down than to the sides? */
+function upright(tAt: (x: number, y: number) => number, tx: number, ty: number) { let n = 0; for (let k = 1; k < 9; k++) n += (tAt(tx, ty - k) === T.Road ? 1 : 0) + (tAt(tx, ty + k) === T.Road ? 1 : 0) - (tAt(tx - k, ty) === T.Road ? 1 : 0) - (tAt(tx + k, ty) === T.Road ? 1 : 0); return n > 0; }
+/** How near the next lawn is: 1 beside it, 0 from ten tiles on. */
+function green(tAt: (x: number, y: number) => number, tx: number, ty: number) { for (let k = 1; k < 11; k += 3) for (const [i, j] of [[k, 0], [-k, 0], [0, k], [0, -k], [k, k], [-k, k], [k, -k], [-k, -k]]) if (tAt(tx + i, ty + j) === T.Grass) return 1 - (k - 1) / 10; return 0; }
 /** The gutter: road with something raised beside it. */
 function raisedNext(tAt: (x: number, y: number) => number, x: number, y: number) { const r = (t: number) => t === T.Sidewalk || t === T.Plaza || t === T.Quay; return r(tAt(x, y - 1)) || r(tAt(x - 1, y)) || r(tAt(x + 1, y)) || r(tAt(x, y + 1)); }

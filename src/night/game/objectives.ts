@@ -2,13 +2,14 @@ import { TILE } from "../world/map";
 import type { Run } from "./run";
 import type { Objective } from "./types";
 import { IDLE_GIFTS } from "../data/oddnights";
+import { Deeds, tonightsWork } from "./deeds";
 
 const BUFF_LABEL = { damage: "+25% enemy damage", hp: "+30% enemy health", speed: "+15% enemy speed" } as const;
 
 // Place hideouts, shrines, pirate radios and mortar rigs across the city.
 export function setupObjectives(run: Run): Objective[] {
   const out: Objective[] = [];
-  const { map, rng } = run;
+  const { map, rng } = run, tonight = tonightsWork(run); // up to rules 3 always the same numbers
   const sx = map.spawn.x, sy = map.spawn.y;
   const farEnough = (x: number, y: number, min: number) => Math.hypot(x - sx, y - sy) > min && !run.marks.near(x, y, 120) && out.every((o) => Math.hypot(o.x - x, o.y - y) > 260);
   const centre = (b: { x: number; y: number; w: number; h: number }) => ({ x: (b.x + b.w / 2) * TILE, y: (b.y + b.h / 2) * TILE });
@@ -16,7 +17,7 @@ export function setupObjectives(run: Run): Objective[] {
   // Gang hideouts on parking lots and yards.
   const lots = rng.shuffle([...map.lots]);
   for (const lot of lots) {
-    if (out.filter((o) => o.kind === "hideout").length >= 3) break;
+    if (out.filter((o) => o.kind === "hideout").length >= tonight.hideout) break;
     const c = centre(lot);
     if (!farEnough(c.x, c.y, 700)) continue;
     const o: Objective = { kind: "hideout", x: c.x, y: c.y, done: false, label: "Gang Hideout", enemies: [], guardT: 0 };
@@ -28,7 +29,7 @@ export function setupObjectives(run: Run): Objective[] {
   }
   // Fallback: plazas if the city rolled few lots.
   for (const pl of rng.shuffle([...map.plazas])) {
-    if (out.filter((o) => o.kind === "hideout").length >= 3) break;
+    if (out.filter((o) => o.kind === "hideout").length >= tonight.hideout) break;
     const c = centre(pl);
     if (!farEnough(c.x, c.y, 600)) continue;
     const o: Objective = { kind: "hideout", x: c.x, y: c.y, done: false, label: "Gang Hideout", enemies: [], guardT: 0 };
@@ -52,13 +53,13 @@ export function setupObjectives(run: Run): Objective[] {
     }
     return null;
   };
-  while (out.filter((o) => o.kind === "shrine").length < 5) {
+  while (out.filter((o) => o.kind === "shrine").length < tonight.shrine) {
     const p = freeSpot(300);
     if (!p) break;
     out.push({ kind: "shrine", x: p.x, y: p.y, done: false, label: "Lucky Cat Shrine" });
   }
   // Pirate radios buff every enemy until destroyed.
-  for (const buff of ["damage", "hp", "speed"] as const) {
+  for (const buff of tonight.radio < 3 ? rng.shuffle(["damage", "hp", "speed"] as const).slice(0, tonight.radio) : (["damage", "hp", "speed"] as const)) {
     const p = freeSpot(800);
     if (!p) continue;
     const o: Objective = { kind: "radio", x: p.x, y: p.y, done: false, label: `Pirate Radio (${BUFF_LABEL[buff]})`, buff, enemies: [] };
@@ -66,7 +67,7 @@ export function setupObjectives(run: Run): Objective[] {
     out.push(o);
   }
   // Mortar rigs.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < tonight.mortar; i++) {
     const p = freeSpot(600);
     if (!p) continue;
     const o: Objective = { kind: "mortar", x: p.x, y: p.y, done: false, label: "Mortar Rig", enemies: [] };
@@ -74,6 +75,7 @@ export function setupObjectives(run: Run): Objective[] {
     out.push(o);
   }
   applyRadio(run, out);
+  if (tonight.deeds) out.push(...(run.deeds = new Deeds(run, out, tonight.deeds)).list);
   return out;
 }
 
@@ -88,9 +90,9 @@ function applyRadio(run: Run, list: Objective[]) {
 }
 
 export function updateObjectives(run: Run, dt: number) {
-  let changed = false;
+  let changed = false; const still = !!run.deeds?.held(run); // rules 4: with a keeper about nobody else gets up
   for (const o of run.objectives) {
-    if (o.done) continue;
+    if (o.done || o.deed) continue;
     if (o.kind === "hideout") {
       // Lookouts drop keys; the stash drops a chest. Guards pour out when you get close.
       for (const e of o.enemies!) {
@@ -111,6 +113,7 @@ export function updateObjectives(run: Run, dt: number) {
         continue;
       }
       const d = Math.hypot(run.px - o.x, run.py - o.y);
+      if (still) continue;
       o.guardT! -= dt;
       if (d < 280 && o.guardT! <= 0 && !run.turnNow) { // rules 4: nobody gets between you and a keeper
         o.guardT = 7;
@@ -132,6 +135,7 @@ export function updateObjectives(run: Run, dt: number) {
     }
   }
   if (changed) applyRadio(run, run.objectives);
+  run.deeds?.step(run, dt);
 }
 
 export type Blessing = { id: string; name: string; text: string; apply: (run: Run) => void };

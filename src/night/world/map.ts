@@ -108,6 +108,7 @@ export type CityMap = {
   tower?: import("./tower").TowerMap; // the one round room of a Tower floor
   skate?: SkateFeatures; // what a skateboard can do here (game/skate)
   motifs?: Motif[]; // pictures laid into the paving (gfx/terrain)
+  plan?: import("./plan").CityPlan; // rules 4: which city this is tonight, its streets, squares and places (world/plan)
   baked?: { kind: PropKind; variant: number; x: number; y: number }[]; // trees deep in a wood: painted into the ground (world/land)
 };
 /** World pixels. A rail is a line at knee height; a ramp throws you up when you ride over its lip in its direction. */
@@ -378,11 +379,11 @@ export function generateCity(seed: number): CityMap {
   return { seed, tiles, district, buildings, props: kept, lights, spawn, plazas, lots, roadsV: vx, roadsH: hy };
 }
 
-const SIGNS: Record<number, string[]> = {
+export const SIGNS: Record<number, string[]> = {
   [District.Market]: ["NOODLES", "BAO", "RAMEN", "TEA", "FISH", "BAR", "KARAOKE", "SUSHI", "PAWN", "24H", "DUMPLING", "LOTTO"],
   [District.Neon]: ["ARCADE", "CLUB", "MOTEL", "XXL", "VIDEO", "TATTOO", "DISCO", "PIZZA", "AWAKE", "LIVE", "HOTEL", "BAR"],
 };
-const LAMP = ["#ffc278", "#9fd8ff", "#c7f0a0", "#8fe6d0", "#ffb066"];
+export const LAMP = ["#ffc278", "#9fd8ff", "#c7f0a0", "#8fe6d0", "#ffb066"];
 
 export function solidAt(map: CityMap, px: number, py: number) {
   const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);

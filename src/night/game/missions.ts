@@ -6,7 +6,7 @@
 // at the start of the night: a night without it is the same as it always was, to the last tick. What the player does here
 // is written into the log of the run: 25 begin (which things the town needs), 26 the key (what it did).
 import { Rng } from "../core/rng";
-import { MAP_H, MAP_W, T, TILE, districtAt, idx } from "../world/map";
+import { MAP_H, MAP_W, T, TILE, idx } from "../world/map";
 import { FlowField } from "../world/flow";
 import { ENEMIES, type EnemyKind } from "../data/content";
 import { NIGHT_ITEMS } from "../data/quests";
@@ -52,7 +52,8 @@ export class Missions {
   private free(run: Run, x: number, y: number, r = 8) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); if (tx < 12 || ty < 12 || tx >= MAP_W - 12 || ty >= MAP_H - 12) return false; const t = run.map.tiles[idx(tx, ty)]; return t !== T.Building && t !== T.Water && t !== T.Void && !run.col.circleBlocked(x, y, r); }
   private quiet(run: Run, x: number, y: number) { return !run.marks.near(x, y, 110) && !run.street.list.some((h) => near(h.x, h.y, x, y) < 90) && !run.street.claws.some((c) => near(c.x, c.y, x, y) < 60) && !run.objectives.some((o) => near(o.x, o.y, x, y) < 110) && !(this.cur && near(this.cur.x, this.cur.y, x, y) < 60); }
   private lay(run: Run, f: FlowField, district: number) {
-    for (let k = 0; k < 900; k++) { const tx = 14 + this.rng.int(MAP_W - 28), ty = 14 + this.rng.int(MAP_H - 28), x = tx * TILE + 8, y = ty * TILE + 8; if (districtAt(tx, ty) !== district || near(x, y, run.px, run.py) < 320 || f.at(x, y) === 65535 || !this.free(run, x, y, 12) || !this.quiet(run, x, y)) continue; return { x, y }; }
+    const any = !!run.map.plan && !run.map.district.includes(district); // tonight that district is missing: then anywhere
+    for (let k = 0; k < 900; k++) { const tx = 14 + this.rng.int(MAP_W - 28), ty = 14 + this.rng.int(MAP_H - 28), x = tx * TILE + 8, y = ty * TILE + 8; if ((!any && run.map.district[idx(tx, ty)] !== district) || near(x, y, run.px, run.py) < 320 || f.at(x, y) === 65535 || !this.free(run, x, y, 12) || !this.quiet(run, x, y)) continue; return { x, y }; }
     return null;
   }
   /** Open ground of this size all around. */

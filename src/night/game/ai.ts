@@ -572,6 +572,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
       break;
     }
     case "mortar": {
+      if (run.deeds?.held(run)) { e.tell = false; break; } // rules 4: quiet while a keeper is about
       e.tell = e.cd < 0.5 && dist < 300;
       if (e.cd <= 0 && dist < 300) {
         e.cd = 3.4;

@@ -74,6 +74,8 @@ import { pickupSprite, vanSprite } from "./gfx/fx";
 import { type Station } from "./world/hub";
 import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
+import { boonBar, boonPage, workEvent, workPage } from "./ui/deeds";
+import { deedSign } from "./gfx/deedart";
 import { recordBottom, recordDawn, payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile, forgetRescue, ALL_AWAKE } from "./game/loot";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
@@ -198,6 +200,7 @@ document.getElementById("app")!.innerHTML = `
     <div class="digits" id="score"></div>
     <div class="hud-row"><span class="cap">● <b id="caps">0</b><i class="w"> caps</i></span><span>${sign("key")} <b id="keys">0</b></span><span><b id="kills">0</b><i class="w"> kills</i></span><span title="Materials found this run">⚙ <b id="mats">0</b></span><span class="bag" id="bag-wrap" title="Items in your run bag: lost on death, banked at the extraction van">▣ <b id="bag">0</b></span></div>
     <div class="hud-player"><img id="hud-portrait" alt=""/><div><div class="hp-wrap"><span class="heart" id="hp-heart">♥</span><div class="bar hp" id="hp-bar"><i class="chip" id="hp-chip"></i><i id="hp"></i></div></div><div class="hud-row" style="margin-top:3px"><span><b id="hp-text">100</b> HP</span><span>LV <b id="lvl">1</b></span></div></div></div>
+    <div class="hud-boons" id="boons"></div>
   </div>
   <div class="hud-wave frame"><div class="title" id="wave">WAVE 1 / 15</div><div class="sub"><span id="time">00:00</span><span id="wave-left"></span></div><div class="aff" id="aff"></div><div class="district" id="district"></div><div class="law hidden" id="law"></div><div class="ahead hidden" id="ahead"></div></div>
   <div class="boss-bar frame hidden" id="boss"><b id="boss-name"></b><em id="boss-title"></em><div class="bar"><i id="boss-hp"></i></div></div>
@@ -451,6 +454,7 @@ function startRun(orders: Orders | null = null) {
   attachRun(night, orders);
   if (!orders && where === "city") run!.missions.begin(run!, nightMask(profile)); // people by the road, and what the town needs from up there
   if (where === "depths") placeCard(night.dive!.floor, DEPTHS_NAMES[night.dive!.floor]); else if (where === "tower") quarterCard(night.tower!.floor); else toast(orders?.law ? LAWS[orders.law].start : orders ? "NIGHT ORDERS · SAME CITY FOR EVERYONE" : "SURVIVE THE NIGHT", true);
+  if (night.map.plan) introduce("#ffcf8a", orders ? "THE CITY OF THIS NIGHT" : "THE CITY TONIGHT", night.map.plan.name, night.map.plan.line); // another one every night
   if (orders?.odd) toast(`YOUR GOAL · ${LAWS[orders.law!].goal.toUpperCase()}`);
   if (night.hot(1.5)) for (const r of heatRules(night.heat)) toast(`${night.heat}x · ${r.toUpperCase()}`);
 }
@@ -942,6 +946,7 @@ function onEvent(kind: string, text: string, data?: unknown) {
   if (kind === "crossing") crossCard(text);
   if (kind === "job") { const D = MISSION[text as MissionKind]; if (data === "offer") toast(`${D.who.toUpperCase()} NEEDS A HAND`); else if (data === "won") toast(`${D.name.toUpperCase()} · DONE`, true); }
   if (kind === "questitem") { toast(`${text.toUpperCase()} · IT GOES DOWN TO LOWBELL WITH YOU`, true); }
+  if (kind === "deed") workEvent(text, data as Parameters<typeof workEvent>[1], diveHost);
   if (kind === "mark") { toast(`${text} WAKES · ${data} OF 5`.toUpperCase(), true); }
   if (kind === "rival") versus(text as ClassId, !!data && data !== "again", data === "again");
   if (kind === "learned" && run) { introduce(ABILITIES[data as ClassId].color, `LEVEL ${LEARN} · YOUR ABILITY · ${pressHint(keyOf("use") === abilityKey(run) ? "use" : "ability", "LB", "ITS BUTTON")}`, text, ABILITIES[data as ClassId].short); warmCards(); }
@@ -1465,7 +1470,7 @@ function updateHud(now: number) {
   // seen, only a shape while it is still hidden somewhere in the city (ui/firsts).
   if (run.tower) { if (notes !== notesShown) $("objectives").innerHTML = notesShown = notes; } else { const list = cityList(run); if (list !== notesShown) $("objectives").innerHTML = notesShown = list; }
   $("objectives").title = run.tower ? "" : "Dark: not found yet. In colour: found. Ticked: dealt with.";
-  renderSkills(); renderCrew();
+  renderSkills(); renderCrew(); boonBar(run);
   const shrine = nearShrine(run);
   const hint = $("interact");
   const job = run.missions.can(run); jobLine(run);
@@ -1505,6 +1510,7 @@ function drawMinimap() {
   for (const q of missionTargets(run.missions)) { if (q.big) pulse(q.x, q.y, q.color); dot(q.x, q.y, q.color, q.big ? 3 : 2.5); } // somebody by the road
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;
+    if (o.deed) { const X = Math.round(mx(o.x)), Y = Math.round(my(o.y)); if (X > -6 && Y > -6 && X < 166 && Y < 166) c.drawImage(deedSign(o.deed.id, run.isRevealed(o.x, o.y) || o.deed.met ? "near" : "far"), X - 5, Y - 5); continue; } // the night's work is known from the start, like its picture in the list
     if (!run.isRevealed(o.x, o.y)) continue;
     dot(o.x, o.y, o.kind === "hideout" ? "#ff7a3a" : o.kind === "shrine" ? (o.used ? "#5a5a6a" : "#ffd25c") : o.kind === "radio" ? "#ff4fd8" : "#c8b070", o.kind === "hideout" ? 3.5 : 2.5);
   }
@@ -1794,7 +1800,7 @@ function openPause() {
     <div class="pz-stand" style="--ac:${ELEMENT_COLOR[SKILLS[CLASSES[run.classId].start].element ?? "none"]}"><canvas width="${SP_W}" height="80" aria-hidden="true"></canvas><b>${esc(CLASSES[run.classId].title)}</b><i class="pz-life${life < 0.3 ? " low" : ""}"><i style="width:${Math.round(life * 100)}%"></i></i><small>${Math.ceil(run.hp)} / ${Math.round(run.stats.maxHp)} HEALTH</small></div>
     <div class="modal-actions pz-menu"><button class="btn primary" id="resume">Resume</button><button class="btn" id="settings">Settings</button><button class="btn" id="save-quit">Save &amp; quit</button><button class="btn" id="quit">Abandon run (unsecured loot is lost)</button></div></aside>
     <div class="pz-main"><div class="report"><div><small>SCORE</small><b>${Math.round(run.score).toLocaleString("en")}</b></div><div><small>LEVEL</small><b>${run.level}</b></div><div><small>KILLS</small><b>${run.kills}</b></div><div><small>${run.tower ? "FLOOR" : run.dive ? "ROOM" : "WAVE"}</small><b>${run.tower ? run.tower.floor + 1 : run.wave + 1}</b></div></div>
-    ${lawPanel(run)}${buildPanel(run)}${divePanel(run)}
+    ${lawPanel(run)}${boonPage(run)}${buildPanel(run)}${divePanel(run)}
     <div class="found">${gear.map(itemHtml).join("") || `<p class="fine">No gear equipped. Chests, elites and hideouts drop it.</p>`}</div>
     <div class="pz-sound"><button class="btn" id="sound">Sound ${sound.enabled ? "on" : "off"}</button><button class="btn" id="music">Music ${sound.music ? "on" : "off"}</button><div class="vols"><label>EFFECTS <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="${sound.sfxVol}"/></label><label>MUSIC <input type="range" id="vol-music" min="0" max="1" step="0.05" value="${sound.musicVol}"/></label></div></div>
     <p class="fine">Elements: shields only fall fast to their own element. Fire burns, frost slows and freezes, volt chains, toxic poisons.</p></div></div>`, "pause");
@@ -2040,7 +2046,7 @@ function openEnd() {
   overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
     ${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
     ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
-    ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${damageMeter(r)}${diveCarried(r)}
+    ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${boonPage(r)}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
     <div class="found ${secured ? "" : "lost"}">${r.found.map(itemHtml).join("")}</div>
@@ -2055,7 +2061,7 @@ function openEnd() {
   $("home").onclick = leaveRun;
 }
 // End screen: who caught you, and a Vampire-Survivors-style damage table of what carried the run.
-const SRC_NAME: Record<string, string> = { burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", fog: "The fog", cable: "The live cable", water: "The undertow", cordon: "The cordon", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train", small: "The small hours", ability: "Their ability" };
+const SRC_NAME: Record<string, string> = { boon: "Tonight's boons", burn: "Burning", poison: "Poison", pet: "Good Boys", thorns: "Spiked Collar", bomb: "Bomb pickup", other: "Arcana & extras", flames: "The fire ring", flood: "Flood water", train: "The last train", burrow: "Rat burrow", vent: "Steam vent", plug: "The plughole", kettle: "Burst kettles", car: "The ghost car", brazier: "Braziers", gong: "The Big Gong", deck: "The Last Dance", crows: "The Crow Oak", sluice: "The Old Sluice", crane: "The Night Crane", pals: "The Lost Ones", friend: "A rival who owed you", finds: "What the water kept", gadget: "The thing in your hand", tide: "High water", longhand: "The long hand", bells: "The three bells", ...WORKS_SRC, hand: "The Big Hand", pendulum: "The Pendulum", gears: "The Gears", fog: "The fog", cable: "The live cable", water: "The undertow", cordon: "The cordon", footprints: "Your own footprints", hours: "The Striking Hours", watch: "The Night Watch", bellblast: "The Striking Train", small: "The small hours", ability: "Their ability" };
 function caughtBy(r: Run) {
   const k = r.lastHit;
   if (!k) return "";
@@ -2082,7 +2088,7 @@ function buildPanel(r: Run) {
   const late = [...r.hours].map(([id, n]) => `<div class="bp-passive"><img src="${icon(HOURS[id].icon)}" alt=""/><b>${esc(HOURS[id].name)}</b><small>x${n}</small><span>${esc(HOURS[id].text(hourAt(id, n)))}</span></div>`).join("");
   return `<div class="build"><div class="bp-head"><span>YOUR BUILD</span><span>EVOLUTIONS ${r.evos}${r.law?.has("hand") ? "" : "/2"}</span></div><div class="bp-skills">${sk}</div>${ab ? `<div class="bp-passives">${ab}</div>` : ""}${pv ? `<div class="bp-passives">${pv}</div>` : ""}${late ? `<div class="bp-passives">${late}</div>` : ""}${r.hot(1.5) ? `<div class="bp-talents"><small>HEAT ${r.heat}x</small>${heatRules(r.heat).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${r.talents.length ? `<div class="bp-talents"><small>TALENTS</small>${TIERS.flatMap((t) => t.picks).filter((p) => r.talents.includes(p.id)).map((p) => `<span title="${esc(p.text)}"><img src="${icon(p.icon)}" alt=""/>${esc(p.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-const SRC_SIGN: Record<string, Sign> = { pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star", small: "star" };
+const SRC_SIGN: Record<string, Sign> = { boon: "gong", pet: "paw", thorns: "spike", bomb: "bomb", flood: "swirl", plug: "swirl", train: "wagon", car: "wagon", vent: "steam", kettle: "steam", gong: "gong", deck: "note", crows: "crow", sluice: "swirl", crane: "crane", pals: "paw", friend: "paw", tide: "swirl", bells: "gong", hand: "gong", finds: "star", gadget: "star", small: "star" };
 function damageMeter(r: Run) {
   const rows = Object.entries(r.dmgBy).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 7);
   if (!rows.length) return "";
@@ -2127,13 +2133,14 @@ function openCodex(focus: ClassId = classId) {
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>
     <div class="codex-side"><div class="codex-card" aria-hidden="true"></div><div class="ars-tip" id="codex-tip"><b>${pickWord()} a skill to read it.</b><small>Locked skills show the goal that opens them.</small><span>Goals count only runs with that Waker.</span></div></div>
-    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn" id="to-opening">The Opening ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
+    <div class="modal-actions"><button class="btn" id="to-bestiary">Bestiary ▶</button><button class="btn" id="to-notes">Notes ▶</button><button class="btn" id="to-sights">Landmarks ▶</button><button class="btn" id="to-work">Tonight's work ▶</button><button class="btn" id="to-rivals">Rivals ▶</button><button class="btn" id="to-kept">Lost property ▶</button><button class="btn" id="to-bell">The Bell ▶</button><button class="btn" id="to-opening">The Opening ▶</button><button class="btn primary" id="close">Close</button></div></div>`, "help");
   $("close").onclick = closeOverlay;
   $("to-kept").onclick = () => { overlay(keptPage(feats(profile)), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
   $("to-bestiary").onclick = () => openBestiary();
   $("to-notes").onclick = () => openNotes(); $("to-opening").onclick = () => playOpening(() => openCodex());
   $("to-sights").onclick = () => openSights();
   $("to-rivals").onclick = () => openRivals();
+  $("to-work").onclick = () => { overlay(workPage(), "help"); $("close").onclick = closeOverlay; $("to-codex").onclick = () => openCodex(); };
   $("to-bell").onclick = () => bellStation(host, "how");
   wireArsenal("codex-tip", ".codex"); wireCodex(focus);
 }

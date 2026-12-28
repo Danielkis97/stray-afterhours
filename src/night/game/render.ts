@@ -52,6 +52,7 @@ import { abilityGround, abilityLights, abilityObjects, abilityOver, abilityPose,
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
 import { radioSigns } from "../gfx/objart";
+import { deedGround, deedLights, deedObjects, deedPointer, deedWords } from "../gfx/deedart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
 import { barLights, drawBars } from "../gfx/barrierart";
 import { newPose } from "./newfoes";
@@ -579,6 +580,7 @@ export class RunView {
     streetGround(c, X, Y, run.street.list, this.t);
     rivalGround(c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionGround(c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.deeds) deedGround(c, X, Y, run.deeds, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     palGround(c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m));
     markGround(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossGround(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -838,6 +840,7 @@ export class RunView {
     if (run.arena) this.air.objects((y, draw) => list.push({ y, draw }), c, run, X, Y, this.t, (x, y, m) => r.onScreen(x, y, m));
     rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.deeds) deedObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.deeds, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.newfoes.bars.length) drawBars((y, draw) => list.push({ y, draw }), c, X, Y, run.newfoes.bars, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1057,6 +1060,7 @@ export class RunView {
     markLights(lights, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossLights(lights, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.deeds) deedLights(lights, run.deeds, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
     barLights(run.newfoes.bars, (l) => lights.push(l));
@@ -1375,6 +1379,7 @@ export class RunView {
     this.playerOnTop(dt); this.pickedUp();
     if (this.showPlayer) rivalWords(c, X, Y, run.rivals, run, this.t);
     if (this.showPlayer) missionWords(c, X, Y, run.missions, run, this.t, r.w, run.px, run.py);
+    if (this.showPlayer && run.deeds) deedWords(c, X, Y, run.deeds, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (this.showPlayer) palGlow(c, X, Y, pals, run, this.t, r.w, r.h);
     // Review 11.11.: in a crowd the numbers piled into one unreadable block over the fight. Each number now claims
     // its box: crits and callouts first, then the freshest plain hits; a plain number that would cover another is
@@ -1596,7 +1601,7 @@ export class RunView {
     for (const h of run.street.list) if (h.kind === "bounty" && h.target && !h.target.dead) targets.push({ x: h.target.x, y: h.target.y, color: "#ff6a3a" }); else if (h.kind === "fight" || h.kind === "drop" || h.kind === "dealer") targets.push({ x: h.x, y: h.y, color: h.kind === "fight" ? "#e8e4dc" : h.kind === "dealer" ? "#c84aff" : "#ff8a5a" });
     for (const e of run.enemies) if (e.def.boss || e.kind === "goldrat") targets.push({ x: e.x, y: e.y, color: e.kind === "goldrat" ? "#ffd25c" : "#ff4a5a" });
     if (run.keys > 0) for (const o of run.objectives) if (o.kind === "shrine" && !o.used) targets.push({ x: o.x, y: o.y, color: "#ffd25c" });
-    radioSigns(c, r, run, this.t);
+    radioSigns(c, r, run, this.t); deedPointer(c, r, run, this.t);
     for (const t of targets) {
       if (r.onScreen(t.x, t.y, -10)) continue;
       const cx = r.w / 2, cy = r.h / 2, dx = t.x - (r.ox + cx), dy = t.y - (r.oy + cy);

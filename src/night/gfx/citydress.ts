@@ -185,13 +185,20 @@ export class CityDress {
     for (const p of this.map.props) if ((p.kind === "wagon" || p.kind === "container") && rng.chance(p.kind === "wagon" ? 0.35 : 0.8)) {
       const q = this.pick(District.TrainYard, rng), x = p.x + (rng.chance(0.5) ? -1 : 1) * ((p.w ?? 40) / 2 - 12), y = p.y + 4, t = this.tile(Math.floor(x) >> 4, (y + 6) >> 4); if (t === T.Building || this.keep.some((k) => Math.hypot(k.x - x, k.y - y) < 60)) continue; this.put(this.things, rng, q[0], rng.int(q[1]), x, y);
     }
+    if (this.map.plan) { // the tracks lie elsewhere every night: a mast every fifteen tiles along each of them
+      for (let ty = 12; ty < MAP_H - 12; ty++) for (let tx = 12, l: number[] = []; tx < MAP_W - 10; tx++) {
+        const on = this.tile(tx, ty) === T.Rail && this.tile(tx, ty - 1) !== T.Rail; if (on && (!l.length || tx * TILE - l[l.length - 1] >= (15 + rng.int(5)) * TILE) && this.tile(tx + 3, ty) === T.Rail && this.room(tx * TILE, ty * TILE, 12, 10)) l.push(tx * TILE);
+        if (!on && l.length) { l.forEach((x, i) => this.masts.push({ x, y: ty * TILE - 1, seed: rng.int(99), next: l[i + 1] ?? 0 })); l = []; }
+      }
+      return;
+    }
     for (let ty = 201; ty < MAP_H - 12; ty++) if (this.tile(80, ty) === T.Rail && this.tile(80, ty - 1) !== T.Rail) { const l: number[] = []; for (let x = 72 + rng.int(8); x < 244; x += 15 + rng.int(5)) if (this.room(x * TILE, ty * TILE, 12, 10)) l.push(x * TILE); l.forEach((x, i) => this.masts.push({ x, y: ty * TILE - 1, seed: rng.int(99), next: l[i + 1] ?? 0 })); }
   }
   /** The park and the water: more of what grows, some of it glowing. */
   private green(rng: Rng) {
     for (let ty = 10; ty < MAP_H - 10; ty++) for (let tx = 10; tx < MAP_W - 10; tx++) {
       const t = this.tile(tx, ty); if (t === T.Water) {
-        const rim = [[-1, 0], [1, 0], [0, 1]].some(([i, j]) => { const q = this.tile(tx + i, ty + j); return q === T.Path || q === T.Grass; }), h = hash2(tx, ty, (this.map.seed | 0) + 41); if (tx > 66) continue;
+        const rim = [[-1, 0], [1, 0], [0, 1]].some(([i, j]) => { const q = this.tile(tx + i, ty + j); return q === T.Path || q === T.Grass; }), h = hash2(tx, ty, (this.map.seed | 0) + 41); if (this.map.plan ? this.map.district[idx(tx, ty)] !== District.Park : tx > 66) continue;
         if (rim ? h < 0.5 : h < 0.05 && this.tile(tx, ty - 1) === T.Water) this.put(rim && this.tile(tx, ty - 1) === T.Water ? this.things : this.flat, rng, rim ? "w_reed" : "w_lily", rng.int(rim ? 4 : 5), tx * TILE + 8 + rng.int(7) - 3, ty * TILE + 10); continue;
       }
       if (t !== T.Grass) continue; const h = hash2(tx, ty, (this.map.seed | 0) + 43), patch = hash2(tx >> 3, ty >> 3, (this.map.seed | 0) + 45); if (h > 0.03 + (patch > 0.55 ? 0.17 : 0)) continue; const x = tx * TILE + 8 + rng.int(9) - 4, y = ty * TILE + 12; if (!this.room(x, y, 14, 12)) continue;
