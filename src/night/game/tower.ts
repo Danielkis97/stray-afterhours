@@ -221,7 +221,7 @@ export class Tower {
   }
   /** Up here lives what flies, haunts and is wound up. Nothing that hides in water or behind a bin. */
   private pool(): [EnemyKind, number][] {
-    const p = waveDef(this.run.wave + 2, "tower").pool;
+    const p = waveDef(this.run.wave + 2, "tower", this.run.rules).pool;
     return p.length ? p : [["rat", 1]];
   }
   spot(min = 110): { x: number; y: number } {

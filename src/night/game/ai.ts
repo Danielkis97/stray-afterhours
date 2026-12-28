@@ -74,6 +74,7 @@ export function updateEnemy(run: Run, e: Enemy, dt: number) {
   const contact = () => {
     if (dist < e.r + 7 && e.def.damage > 0) run.hurtPlayer(e.def.damage * (e.elite ? 1.6 : 1) * (e.buff > 0 ? 1.2 : 1), e);
   };
+  if (run.newfoes.update(e, dt, speed, dist, (a, tx, ty, v, d) => moveToward(run, a, tx, ty, v, d), contact)) return;
   const kind: EnemyKind = e.kind;
   switch (kind) {
     case "rat":

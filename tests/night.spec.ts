@@ -633,7 +633,8 @@ for (const [cls, pid] of [["cat", "highnoon"], ["bear", "bushido"], ["bunny", "m
 }
 
 // Shared Undercity (server/undercity.mjs): two players in their own browsers see each other walk, chat and emote.
-test("two players meet in the shared Undercity, see each other move, chat and emote", async ({ browser }) => {
+test("two players meet in the shared Undercity, see each other move, chat and emote", async ({ browser, baseURL }) => {
+  process.env.ORIGINS ??= new URL(baseURL!).origin; // the server lets in the page under test, wherever it is served
   const path = "../server/undercity.mjs";
   const { start } = (await import(/* @vite-ignore */ path)) as { start: (port: number) => { close: () => void } };
   const wss = start(3149);

@@ -47,6 +47,8 @@ import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
 import { missionGround, missionLights, missionObjects, missionTargets, missionWords } from "../gfx/missionart";
 import { radioSigns } from "../gfx/objart";
 import { diveGlow, diveGround, diveLights, diveObjects, lift } from "../gfx/diveart";
+import { barLights, drawBars } from "../gfx/barrierart";
+import { newPose } from "./newfoes";
 import { crossGlow, crossGround, crossLights, crossObjects, crossTargets } from "../gfx/bellart";
 import { TOWER_NIGHT, towerFront, towerGlow, towerGround, towerLights, towerObjects, towerShine, towerView } from "../gfx/towerart";
 import { markGlow, markGround, markLights, markObjects } from "../gfx/markart";
@@ -194,6 +196,7 @@ function dwellerPose(e: Enemy) {
   if (e.kind === "kettle") return e.state === 1 ? (e.t > 0.7 ? 0 : 1 + (Math.floor(e.t * 16) & 1)) : e.state === 3 ? 3 : -1;
   if (e.kind === "guest") return e.state === 1 ? (e.t > 0.45 ? 0 : 1) : e.state === 2 ? 2 : e.state === 3 ? (e.t > 0.45 ? 2 : 3) : -1;
   if (e.kind === "conductor") return e.state === 1 ? (e.t > 0.9 ? 0 : 1 + (Math.floor(e.t * 8) & 1)) : e.state === 2 ? 3 : -1;
+  const n = newPose(e); if (n >= 0) return n;
   return Math.max(-1, clockworkPose(e)); // the Tower's own
 }
 const POPS = 60; // above so many enemies on screen the short pop is enough
@@ -825,6 +828,7 @@ export class RunView {
     missionObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
     markObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.marks, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.newfoes.bars.length) drawBars((y, draw) => list.push({ y, draw }), c, X, Y, run.newfoes.bars, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.cross, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.dive) {
       diveObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -1042,6 +1046,7 @@ export class RunView {
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
     lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    barLights(run.newfoes.bars, (l) => lights.push(l));
     // An awakened Stray lights the street in the colour of its build.
     const wk = this.waking;
     if (this.showPlayer && wk?.rank) lights.push({ x: run.px, y: run.py - 20, r: 44 + wk.rank * 26 + Math.sin(this.t * 3) * 4, color: wk.cols[1], a: 0.16 + wk.rank * 0.16, own: true });

@@ -27,6 +27,7 @@ import { rollItem, rollRarity, itemPower, wornPower } from "./loot";
 import { impact, updateSkills } from "./skills";
 import { BOSS_INTRO_SECONDS } from "./bosses";
 import { KETTLE_SECONDS, kettleShut, lateKit } from "./late";
+import { NewFoes } from "./newfoes";
 import { updateEnemy } from "./ai";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
@@ -218,6 +219,8 @@ export class Run {
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
   arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number } } | null = null; // kettle: Silverback closes it in for a while (game/late)
   waveDef: WaveDef = waveDef(0);
+  /** Barriers, carts and queues (rules 4). */
+  newfoes = new NewFoes(this);
   eventT = -1;
   exfil: Exfil | null = null;
   abandoned = false;
@@ -442,7 +445,7 @@ export class Run {
     this.wave = i;
     this.waveT = 0;
     this.chestsWave = 0;
-    this.waveDef = waveDef(i, this.stage); const due = this.law?.keeper(i); if (due) { this.waveDef.boss = due.kind; this.waveDef.bossTier = due.tier; } this.law?.wave(i);
+    this.waveDef = waveDef(i, this.stage, this.rules); const due = this.law?.keeper(i); if (due) { this.waveDef.boss = due.kind; this.waveDef.bossTier = due.tier; } this.law?.wave(i);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
     if (this.dive) {
@@ -450,14 +453,14 @@ export class Run {
       const slot = (i + 1) / 5 - 1;
       if (this.waveDef.boss) this.spawnBoss(DEPTHS_BOSSES[slot % DEPTHS_BOSSES.length], this.waveDef.bossTier);
       this.waveDef.event = undefined; this.goldT = this.eventT = -1;
-      for (const k of waveDef(i + 4, "depths").fresh) this.onEvent("newfoe", ENEMIES[k].name, k);
+      for (const k of waveDef(i + 4, "depths", this.rules).fresh) this.onEvent("newfoe", ENEMIES[k].name, k);
       return;
     }
     if (this.tower) {
       // Up in the clock a "wave" is a floor, and the floor says whether a keeper stands on it.
       const keeper = this.tower.keeper(); if (keeper) this.spawnBoss(keeper, this.waveDef.bossTier);
       this.waveDef.event = undefined; this.goldT = this.eventT = -1;
-      for (const k of waveDef(i + 2, "tower").fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
+      for (const k of waveDef(i + 2, "tower", this.rules).fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
       return;
     }
     if (this.waveDef.boss) this.spawnBoss(this.waveDef.boss, this.waveDef.bossTier);
@@ -756,7 +759,7 @@ export class Run {
       return amt;
     }
     this.meter(Math.min(dmg, Math.max(0, e.hp)));
-    e.hp -= dmg;
+    e.hp -= dmg; if (e.kind === "cart") this.newfoes.struck(e, dmg);
     if (e.hp > 0 && !e.def.boss && !e.def.structure && this.talent("closer") && e.hp < e.max * (e.elite ? 0.06 : 0.12)) e.hp = 0;
     if (this.rage > 0.05) this.burnHeal(Math.min(0.6, dmg * 0.006 * this.rage)); // lifesteal shares the 2 HP/s cap
     if (e.def.boss && this.ultT <= 0) this.chargeUlt((Math.min(dmg, e.max) / e.max) * 0.5);
@@ -866,10 +869,10 @@ export class Run {
     }
     if (clockworkFalls(this, e)) return;
     e.dead = true;
-    this.tower?.fell(e); this.dive?.finds.fell(e); this.law?.fell(e);
+    this.tower?.fell(e); this.dive?.finds.fell(e); this.law?.fell(e); this.newfoes.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
     // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
-    if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
+    if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor" || e.kind === "cart") {
       this.telegraphs = this.telegraphs.filter((t) => t.own !== e.id);
       if (e.kind === "kettle" && e.state === 1) { const was = this.src; this.src = "kettle"; this.explode(e.x, e.y - 6, 62, 32 * this.waveScale(), null, false); this.src = was; }
     }
@@ -1550,6 +1553,7 @@ export class Run {
     }
     if (this.classId === "dog") this.keepPets();
     if (this.allies.length) this.updateAllies(dt);
+    if (this.rules >= 4) this.newfoes.step(dt);
     for (const e of this.enemies) if (!e.dead) { this.srcMark(); this.src = e.kind; updateEnemy(this, e, dt); this.srcTag(e.kind); }
     this.src = "";
     this.separate(dt);

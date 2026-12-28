@@ -246,6 +246,14 @@ export const FAMILY: Record<string, Family> = {
     fall: [
       (p, k) => { p.tone({ dur: 0.5, vol: 0.05, a: 0.03, hold: 0.2, hz: [760 * k, 610 * k, 300 * k], vib: [20, 7] }); p.tone({ at: 0.02, dur: 0.46, vol: 0.025, a: 0.04, hz: [1140 * k, 915 * k, 440 * k], vib: [30, 6.3] }); p.air({ dur: 0.45, vol: 0.05, a: 0.06, f: [2600, 900], q: 5 }); },
       (p, k) => { p.tone({ dur: 0.46, vol: 0.05, a: 0.03, hold: 0.2, hz: [560 * k, 880 * k, 420 * k], vib: [16, 6] }); p.air({ dur: 0.5, vol: 0.055, a: 0.1, f: [1500, 3600, 800], q: 5 }); }] },
+  // One of a hundred: a sleepy bleat, and a short one when it is counted out.
+  flock: { wind: [
+      (p, k) => { p.throat({ dur: 0.42, vol: 0.1, a: 0.04, hold: 0.6, hz: [250 * k, 300 * k, 270 * k], say: ["e", "a", "e"], size: 1.1, rough: 0.8, rate: 11, breath: 0.12 }); },
+      (p, k) => { p.throat({ dur: 0.4, vol: 0.1, a: 0.03, hold: 0.6, hz: [310 * k, 280 * k, 240 * k], say: ["a", "e", "e"], size: 1.05, rough: 0.8, rate: 13, breath: 0.12 }); }],
+    fall: [
+      (p, k) => { thud(p, 1.1); p.throat({ at: 0.01, dur: 0.24, vol: 0.12, a: 0.015, hz: [340 * k, 380 * k, 210 * k], say: ["e", "a", "e"], size: 1.1, rough: 0.7, rate: 17, breath: 0.15 }); },
+      (p, k) => { thud(p, 1.1); p.throat({ at: 0.01, dur: 0.28, vol: 0.12, a: 0.015, hz: [280 * k, 330 * k, 180 * k], say: ["a", "e", "o"], size: 1, rough: 0.8, rate: 14, breath: 0.15 }); },
+      (p, k) => { thud(p, 1); p.throat({ at: 0.01, dur: 0.17, vol: 0.12, a: 0.012, hz: [420 * k, 300 * k], say: ["e", "e"], size: 1.15, rough: 0.6, rate: 20, breath: 0.12 }); }] },
   // From the drains: it bursts, and it goes on dripping for a moment.
   wet: { wind: [
       (p, k) => { p.throat({ dur: 0.42, vol: 0.09, a: 0.08, hold: 0.7, hz: [70 * k, 92 * k, 84 * k], say: ["u", "o", "u"], size: 0.8, rough: 1, rate: 17, breath: 0.3 }); p.bubbles(0.02, 0.36, 6, 0.045, 200 * k, 480 * k); },
@@ -268,6 +276,7 @@ function flutter(p: Pen, at: number, n: number, vol: number) { for (let i = 0; i
 export const VOICE: Partial<Record<EnemyKind, [family: string, k: number]>> = {
   rat: ["rat", 1.05], plaguerat: ["rat", 0.86], goldrat: ["rat", 1.3], shaman: ["rat", 0.72], possum: ["rat", 0.68], bandit: ["rat", 0.76], skunk: ["rat", 0.8],
   roach: ["bug", 1.1], moth: ["bug", 1.3], nest: ["wet", 0.7],
+  sheep: ["flock", 1.05], cart: ["wire", 0.66], tollman: ["bird", 0.56],
   pigeon: ["bird", 0.86], seagull: ["bird", 1.15], bomber: ["bird", 0.74], crow: ["bird", 0.66],
   chihuahua: ["dog", 1.5], hound: ["dog", 1], bulldog: ["dog", 0.68], mimic: ["dog", 0.6],
   slinger: ["folk", 1.12], skater: ["folk", 1.2], tagger: ["folk", 1.28], hypeman: ["folk", 0.96], catcher: ["folk", 0.86], officer: ["folk", 0.9], sniper: ["folk", 1.05], bruiser: ["folk", 0.64], conductor: ["folk", 0.8],
