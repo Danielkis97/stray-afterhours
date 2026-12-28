@@ -291,11 +291,12 @@ function renderPicks() {
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; renderPicks(); renderClass(); }));
 }
 /** What the panel tells about somebody, a page each, so that the whole choice stands on one screen. */
-type PrepTab = "who" | "skills" | "cred";
-let prepTab: PrepTab = "who";
+type PrepTab = "wake" | "who" | "skills" | "cred";
+let prepTab: PrepTab = "who", prepFor = "";
 function renderTabs() {
   const n = document.querySelectorAll("#class-info .chip").length, lv = credLevel(credOf(classRecord(profile, classId as SpeciesId)));
-  $("prep-tabs").innerHTML = ([["who", "About", ""], ["skills", "Skills", n], ["cred", "Street Cred", lv]] as const).map(([id, name, i]) => `<button role="tab" data-prep="${id}" aria-selected="${id === prepTab}">${name}${i ? ` <i>${i}</i>` : ""}</button>`).join("");
+  const tabs: [PrepTab, string, string | number][] = isUnlocked(profile, classId) ? [["who", "About", ""], ["skills", "Skills", n], ["cred", "Street Cred", lv]] : [["wake", "Asleep", ""], ["who", "About", ""], ["skills", "Skills", n]];
+  $("prep-tabs").innerHTML = tabs.map(([id, name, i]) => `<button role="tab" data-prep="${id}" aria-selected="${id === prepTab}">${name}${i ? ` <i>${i}</i>` : ""}</button>`).join("");
   document.querySelector<HTMLElement>(".panel")!.dataset.tab = prepTab;
   document.querySelectorAll<HTMLButtonElement>("[data-prep]").forEach((b) => (b.onclick = () => { prepTab = b.dataset.prep as PrepTab; renderTabs(); document.querySelector(".prep-page")!.scrollTop = 0; document.querySelector<HTMLElement>(`[data-prep="${prepTab}"]`)?.focus({ preventScroll: true }); }));
 }
@@ -304,8 +305,9 @@ function renderClass() {
   const locked = !isUnlocked(profile, classId);
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("class-style").innerHTML = `<span>${esc(c.style.toUpperCase())}</span><span class="nums">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</span>`;
-  const shut = locked ? sleeperPanel(profile, classId, gates()) : "";
-  $("class-info").innerHTML = `<div class="on-who">${shut}<div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}<div class="start"><i class="ult-dot" style="--c:${ult.color}"></i><span>Ultimate: <b>${esc(ult.name)}</b> · ascends into ${esc(ASCENSIONS[classId].name)}<br><small>${esc(ult.blurb)}</small></span></div><div class="traits"><div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div></div></div><div class="on-skills">${arsenal(classId)}</div><div class="on-cred">${credPanel(classId)}</div>`;
+  // Whoever sleeps shows first how to wake him; that page goes when he is up.
+  if (locked ? prepFor !== classId && prepTab !== "skills" : prepTab === "wake") prepTab = locked ? "wake" : "who"; prepFor = classId;
+  $("class-info").innerHTML = `<div class="on-wake">${locked ? sleeperPanel(profile, classId, gates()) : ""}</div><div class="on-who"><div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}<div class="start"><i class="ult-dot" style="--c:${ult.color}"></i><span>Ultimate: <b>${esc(ult.name)}</b> · ascends into ${esc(ASCENSIONS[classId].name)}<br><small>${esc(ult.blurb)}</small></span></div><div class="traits"><div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div></div></div><div class="on-skills">${arsenal(classId)}</div><div class="on-cred">${credPanel(classId)}</div>`;
   renderTabs();
   wireArsenal();
   wireCred();
