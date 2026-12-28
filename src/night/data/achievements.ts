@@ -89,7 +89,7 @@ add("Bosses", "boss-all", "The City Is Ours", "Defeat every boss at least once."
 add("Builds", "evo-1", "Evolution", "Evolve a skill.", 1, (_, f) => f.topEvos ?? 0);
 add("Builds", "evo-2", "Fully Evolved", "Evolve two skills in one run.", 2, (_, f) => f.topEvos ?? 0);
 add("Builds", "level-20", "Seasoned", "Reach level 20 in a run.", 20, (_, f) => f.topLevel ?? 0);
-add("Builds", "level-40", "Maxed Out", "Reach level 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
+add("Builds", "level-40", "No Ceiling", "Reach level 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
 // strays
 add("Wakers", "strays-4", "Gang of Four", ALL_AWAKE ? "Finish a night as 4 different Wakers." : "Unlock 4 Wakers.", 4, (p) => strays(p));
 add("Wakers", "strays-8", "Full Crew", ALL_AWAKE ? "Finish a night as 8 different Wakers." : "Unlock 8 Wakers.", 8, (p) => strays(p));
