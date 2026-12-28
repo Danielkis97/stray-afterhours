@@ -79,7 +79,7 @@ test("heat: a friend from 1.5x, a second trait from 2x, short pauses at 3x, and 
 test("at normal heat the first waves are the same as before, and a hot late night replays exactly", async () => {
   test.setTimeout(150_000); const page = await room(SETUP);
   const out = await page.evaluate(() => { const L = (globalThis as any).L, key = (q: any) => [q.score, q.kills, Math.round(q.px * 100), Math.round(q.hp * 100), q.wave, q.enemies.length, q.enemies.reduce((n: number, e: any) => n + Math.round(e.x + e.y + e.hp), 0)].join();
-    const play = (rules: number, heat: number, wave: number, s: number, seed = 91) => { const r = new L.Run("bull", {}, seed, heat); r.log.rules = rules; r.onEvent = () => {}; if (wave) { r.phase = "play"; r.devSkipWave(wave - 1); }
+    const play = (rules: number, heat: number, wave: number, s: number, seed = 91) => { const r = new L.Run("bull", {}, seed, heat, [], [], "city", [], null, rules); r.onEvent = () => {}; if (wave) { r.phase = "play"; r.devSkipWave(wave - 1); }
       for (let i = 0; i < 60 * s && r.phase !== "dead"; i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.pickArcana?.(0); r.step(1 / 60, Math.round(Math.cos(i / 90) * 127) / 127, Math.round(Math.sin(i / 90) * 127) / 127, i % 200 === 0); } return r; };
     const again = (r: any, heat: number, seed = 91) => key(L.Run.replay("bull", {}, seed, heat, JSON.parse(JSON.stringify(r.log)), L.hooks));
     const a = play(1, 1, 0, 100), b = play(2, 1, 0, 100), hot = [20, 55].map((w) => { const r = play(2, 3, w, 25); return [key(r) === again(r, 3), r.enemies.length > 0 || r.phase === "dead"]; });

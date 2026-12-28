@@ -56,8 +56,8 @@ test("two nights of the same plan are still two cities", async () => {
 });
 
 test("laying a city out takes no longer than before and thirty milliseconds", async () => {
-  test.setTimeout(120_000); const page = await room(SETUP); // the eighth fastest of forty: a computer at work is slow now and then
-  const out = await page.evaluate(() => { const G = (globalThis as any).G, time = (f: (s: number) => void) => { for (let i = 0; i < 12; i++) f(900 + i); const t: number[] = []; for (let i = 0; i < 40; i++) { const a = performance.now(); f(i * 311 + 5); t.push(performance.now() - a); } return t.sort((a, b) => a - b)[8]; }; return { old: time((s) => G.M.generateCity(s)), now: time((s) => G.planCity(s)), oldNight: time((s) => G.make(s, 3)), night: time((s) => G.make(s)) }; });
+  test.setTimeout(120_000); const page = await room(SETUP); // the best of five for each city: what the work costs, not what else the computer is doing
+  const out = await page.evaluate(() => { const G = (globalThis as any).G, time = (f: (s: number) => void) => { for (let i = 0; i < 40; i++) f(900 + i); const t: number[] = []; for (let i = 0; i < 24; i++) { let m = 1e9; for (let k = 0; k < 5; k++) { const a = performance.now(); f(i * 311 + 5); m = Math.min(m, performance.now() - a); } t.push(m); } return t.reduce((a, b) => a + b, 0) / t.length; }; return { old: time((s) => G.M.generateCity(s)), now: time((s) => G.planCity(s)), oldNight: time((s) => G.make(s, 3)), night: time((s) => G.make(s)) }; });
   console.log(JSON.stringify(out)); expect(out.now).toBeLessThan(out.old + 30); expect(out.night).toBeLessThan(out.oldNight + 30);
 });
 
