@@ -3,6 +3,7 @@ import { Rng } from "../core/rng";
 import { BOSSES } from "./bossdefs";
 import { circle, shoot, type Ctx, type Late, type Move } from "./bosses";
 import type { Run } from "./run";
+import { kettleBy } from "./ringspot";
 
 // ---------------------------------------------------------------- the Tollkeepers after wave 20 (owner 26.12.)
 // Until then every keeper fights as before. From wave 20 on each brings one trick of its own that nobody has seen
@@ -96,9 +97,9 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
   } },
 
   // Wave 30. What the police do to a crowd: the ring itself closes to half, stays, and opens again.
-  silverback: { name: "The Kettle", at: "any", windup: 0.8, pose: 2, read: "The fire closes in to the dashed line. Get inside it before it moves.", free: (c) => !!c.run.arena && !c.run.arena.kettle, go: (c) => {
+  silverback: { name: "The Kettle", at: "any", windup: 0.8, pose: 2, read: "The ring closes in to the dashed line. Get inside it before it moves.", free: (c) => !!c.run.arena && !c.run.arena.kettle, go: (c) => {
     const a = c.run.arena; if (!a) return 0.5;
-    a.kettle = { t: 0, by: Math.min(a.r - 118, a.r * 0.45) };
+    a.kettle = { t: 0, by: a.floor ? kettleBy(c.run.col, a) : Math.min(a.r - 118, a.r * 0.45) };
     return 1.3;
   } },
 
@@ -179,9 +180,9 @@ export const LATE_TRICKS: Partial<Record<EnemyKind, Trick>> = {
 
 const KEEPERS = Object.keys(LATE_TRICKS) as EnemyKind[];
 /** Whether this keeper has learned something new. Only in the city, only from wave 20, only in nights under rules 2. */
-export function lateKit(run: Run, kind: EnemyKind, tier: number): Late | undefined {
-  const own = LATE_TRICKS[kind];
-  if (run.rules < 2 || run.stage !== "city" || run.wave < LATE_WAVE || !own) return undefined;
+export function lateKit(run: Run, kind: EnemyKind, tier: number, place?: number): Late | undefined {
+  const own = LATE_TRICKS[kind]; // place: the place in the row (rules 4); the fourth one is the first with a trick, whether he comes a wave early or not
+  if (run.rules < 2 || run.stage !== "city" || (place === undefined ? run.wave < LATE_WAVE : place < 3) || !own) return undefined;
   // Whose trick it borrowed is drawn from a stream of its own, so nothing else in the night moves.
   const lent = tier > 0 ? new Rng((run.seed ^ (run.wave * 0x9e3779b1)) >>> 0).pick(KEEPERS.filter((k) => k !== kind)) : undefined;
   const mine = BOSSES[kind]?.moves ?? [], tricks = lent ? [own, LATE_TRICKS[lent]!] : [own];

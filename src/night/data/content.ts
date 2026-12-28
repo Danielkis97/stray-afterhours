@@ -612,7 +612,8 @@ export const DWELLERS: (EnemyKind | null)[] = [null, null, "kettle", "guest", "c
 const SEWER_KIN = new Set<string>(["rat", "roach", "plaguerat", "gator", "moth", "wisp", "ghostcat", "possum", "mimic"]);
 /** The Tower: no water, no bins and no road up there; whatever flies or haunts turns up more often. */
 const NOT_UP = new Set<string>(["gator", "mimic", "bandit", "skater", "sludge", "lamprey"]), TOWER_KIN = new Set<string>(["pigeon", "crow", "moth", "drone", "spotlight", "wisp", "ghostcat", "bomber"]);
-export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city"): WaveDef {
+/** `free`: whether no keeper comes on this wave; without it, as the row of five says (rules 4 has a row of its own, game/keeperplan). */
+export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city", free?: boolean): WaveDef {
   const pool: [EnemyKind, number][] = [];
   const fresh: EnemyKind[] = [];
   for (const def of Object.values(ENEMIES)) {
@@ -630,7 +631,7 @@ export function waveDef(w: number, stage: "city" | "depths" | "tower" = "city"):
   const bossIndex = (w + 1) % 5 === 0 ? (w + 1) / 5 - 1 : -1;
   let rate = (1.2 + w * 0.5 + Math.max(0, w - 15) * 0.2) * (1 + Math.max(0, w - 10) * 0.08);
   let elite = Math.min(0.15, w * 0.006);
-  const event = w >= 20 && bossIndex < 0 && w % 2 === 0 ? NIGHT_EVENTS[(w / 2 - 10) % NIGHT_EVENTS.length] : undefined;
+  const event = w >= 20 && (free ?? bossIndex < 0) && w % 2 === 0 ? NIGHT_EVENTS[(w / 2 - 10) % NIGHT_EVENTS.length] : undefined;
   if (event) {
     const boost = (pick: (d: EnemyDef) => boolean, k: number) => { for (const e of pool) if (pick(ENEMIES[e[0]])) e[1] *= k; };
     if (event.id === "swarm") { boost((d) => d.hp <= 26, 4); rate *= 1.5; elite *= 0.5; }

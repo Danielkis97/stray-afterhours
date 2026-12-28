@@ -2,6 +2,8 @@ import type { EnemyKind } from "../data/content";
 import type { Cue } from "../core/audio";
 import type { Run } from "./run";
 import type { Enemy, Shot } from "./types";
+import { keeperMove, mayStrike, turnLine, turnsNow, walkTo } from "./pair";
+import { MECHANICS } from "./mechanics";
 
 // ---------------------------------------------------------------- the boss engine (owner 26.10.)
 // Every boss from wave 10 on runs here, built to the Rat King's standard: two phases with three attacks each,
@@ -119,7 +121,7 @@ export function drain(c: Ctx, k: number, secs: number, r = 46) {
 // ---- the runner
 /** The breath between two moves. Heat 3x takes most of it away, and in a last stand every other one. */
 export function breath(run: Run, e: Enemy) {
-  const L = e.boss!.late, k = run.hot(3) && run.boss === e ? 0.4 : 1;
+  const L = e.boss!.late, k = run.hot(3) && (run.boss === e || run.second === e) ? 0.4 : 1;
   if (!L?.stand) return k;
   L.pair = !L.pair; return L.pair ? 0.12 : k;
 }
@@ -148,11 +150,11 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   // charge on a boss stood there until half health, and in phase two for good.
   if (e.state !== 3) e.t -= dt;
   if (b.inv) b.inv = Math.max(0, b.inv - dt);
-  if (b.phase === 0 && e.hp < e.max * 0.5) {
+  if (b.phase === 0 && turnsNow(run, e)) {
     b.phase = 1; b.inv = BOSS_CUT_SECONDS; b.z = 0; b.mk = 0; b.held = false;
     e.state = 9; e.t = BOSS_CUT_SECONDS; e.tell = true;
-    run.onEvent("phase2", def.phase2, e.kind);
-    run.shake = 1; run.sound?.play(`c:turn:${e.kind}`);
+    run.onEvent("phase2", turnLine(run, e, def.phase2), e.kind);
+    run.shake = 1; run.sound?.play(`c:turn:${e.kind}`); if (run.turnNow) MECHANICS[e.kind]?.turn?.(run, e);
     wave({ ...c, p2: true }, 0.12, def.color);
     def.shift?.({ ...c, p2: true });
     return;
@@ -162,9 +164,9 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   if ((e.state === 0 || e.state === 2) && lastStand(run, e, def.color)) return;
   if (e.state === 2) { if (e.t <= 0) { e.state = 0; e.cd = (p2 ? 1.1 : 1.8) * run.rng.range(0.8, 1.25) * breath(run, e); e.tell = false; } return; }
   if (e.state === 0) {
-    moveToward(run, e, run.px, run.py, speed * (p2 ? 1.5 : 1), dt);
+    const to = walkTo(run, e); moveToward(run, e, to.x, to.y, speed * (p2 ? 1.5 : 1), dt);
     if (dist < e.r + 8) run.hurtPlayer(hit(0.12), e);
-    if (e.cd > 0) return;
+    if (e.cd > 0 || !mayStrike(run, e)) return;
     const L = b.late, moves = L?.moves ?? def.moves;
     const pool = moves.map((m, i) => [i, m] as const).filter(([, m]) => (p2 ? !m.p1 : !m.p2 || L?.mixed) && (m.free?.(c) ?? true));
     const want = dist > 170 ? "far" : dist < 100 ? "near" : "mid";
@@ -190,8 +192,10 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   if (e.state === 1) { e.state = 2; e.t = rec; }
 }
 
+/** How far above his feet there is room for a word: over the hat, not across the face. */
+export const overHead = (e: Enemy) => (e.def.flying ? 176 : Math.max(e.r * 3 + 34, 138));
 /** A new trick is called by its name while it winds up. */
-export const callOut = (run: Run, e: Enemy, name: string, color: string) => { run.particles.push({ x: e.x, y: e.y - e.r * 3 - 34, vx: 0, vy: -7, life: 1.5, max: 1.5, color, size: 1, kind: "text", text: name.toUpperCase(), big: true }); };
+export const callOut = (run: Run, e: Enemy, name: string, color: string) => { run.particles.push({ x: e.x, y: e.y - overHead(e), vx: 0, vy: -7, life: 1.5, max: 1.5, color, size: 1, kind: "text", text: name.toUpperCase(), big: true }); };
 
 function motion(run: Run, c: Ctx, dt: number) {
   const e = c.e, b = e.boss!;
@@ -218,7 +222,7 @@ function motion(run: Run, c: Ctx, dt: number) {
     // Charge down the lane that was marked during the windup.
     e.t += dt;
     const ux = Math.cos(b.ma ?? 0), uy = Math.sin(b.ma ?? 0), step = (b.mspd ?? 400) * dt;
-    run.col.move(e, ux * step, uy * step, e.r * 0.6);
+    keeperMove(run, e, ux * step, uy * step);
     e.face = ux >= 0 ? 1 : -1;
     if (run.particles.length < 850) run.particles.push({ x: e.x - ux * e.r, y: e.y, vx: -ux * 40, vy: -20, life: 0.4, max: 0.4, color: "#8a7a68", size: 4, kind: "smoke" });
     if (!b.mhit && Math.hypot(run.px - e.x, run.py - e.y) < e.r + 10) { b.mhit = true; run.hurtPlayer(c.hit(b.mdmg ?? 0.25), e); }
@@ -250,7 +254,7 @@ function moveToward(run: Run, e: Enemy, tx: number, ty: number, speed: number, d
     if (f && !run.col.clearLine(e.x, e.y - 4, tx, ty - 4)) { dx = f.x; dy = f.y; }
   }
   if (e.def.flying) { e.x += dx * speed * dt; e.y += dy * speed * dt; }
-  else run.col.move(e, dx * speed * dt, dy * speed * dt, e.r * 0.6);
+  else keeperMove(run, e, dx * speed * dt, dy * speed * dt);
   if (Math.abs(dx) > 0.2) e.face = dx > 0 ? 1 : -1;
 }
 // The charge lane, marked for the whole windup.

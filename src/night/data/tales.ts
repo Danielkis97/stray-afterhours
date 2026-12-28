@@ -17,6 +17,13 @@ export const TALES: Partial<Record<EnemyKind, { tale: string; trick: string }>> 
   broodmother: { tale: "She was here before the pipes. They were laid around her.", trick: "Break her nests quickly: those still standing burst when she calls again. Her breath only pulls from the front." },
   winder: { tale: "Winds the clock every night, a quarter turn more than it needs. She has been meaning to stop.", trick: "When the key turns backwards she goes back to where she was, and to how she was. Stand on that spot first and the spring jams." },
 };
+/** The same for the borders of a keeper's ring (game/airs). */
+export const AIR_TALE: Record<string, string> = {
+  fog: "Nobody leaves the fog. Walk into it, and you come out on the other side.",
+  cable: "The cable round the ring is live, dash or no dash. Stay near the lamps: when one flares, the keeper stops too.",
+  water: "The dashed line shows how far the tide comes. It always goes out again, so give it that much of the street.",
+  cordon: "The tape throws you back and takes caps for it. With empty pockets it takes something else.",
+};
 /** The same for whatever the floor itself does to a Stray. */
 export const FLOOR_TRICKS: Record<string, string> = {
   flames: "The fire burns through armor and dash alike. Fight in the middle and let the boss have the edge.",

@@ -28,10 +28,17 @@ import { impact, updateSkills } from "./skills";
 import { BOSS_INTRO_SECONDS } from "./bosses";
 import { KETTLE_SECONDS, kettleShut, lateKit } from "./late";
 import { updateEnemy } from "./ai";
+import { KeeperPlan, placeHp, turnWave, type Turn } from "./keeperplan";
+import * as fight from "./keeperfight";
+import { airIn, airHolds, AIRS, type Air } from "./airs";
+import { nearFloor } from "./ringspot";
+import { PAIRS } from "../data/pairs";
+import type { Duo } from "./pair";
 import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
 import { Law } from "./law";
+import { MECHANICS } from "./mechanics";
 import { drawDeck, kitHasPassive } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
@@ -53,8 +60,9 @@ export const CONTENT_VERSION = "ns-0.45.0";
  *  one goes on as it began and a recorded one replays the same. 1: upgrades count when gear is compared, a duel with a boss stays a duel,
  *  the alley dealer waits until somebody has stood there for a moment. 2: from wave 20 on the keepers of the city bring tricks of their own and
  *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). 3: nobody falls
- *  down the last shaft of the Depths before the page "The bottom." has asked (game/dive). */
-export const RULES = 3;
+ *  down the last shaft of the Depths before the page "The bottom." has asked (game/dive). 4: what the first long playtest asked for: cities of many
+ *  plans, keepers in another order every night, abilities on a key, levels without an end. */
+export const RULES = 4;
 /** What a step of heat adds beside the numbers. Each one keeps those before it. */
 export const HEAT_RULES: [number, string][] = [[1.5, "Every elite brings a friend"], [2, "Elites carry two traits"], [3, "Bosses hardly pause between moves"]];
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
@@ -215,7 +223,12 @@ export class Run {
   boss: Enemy | null = null;
   bossIntro = 0;
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
-  arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number } } | null = null; // kettle: Silverback closes it in for a while (game/late)
+  arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number }; air?: Air; floor?: Set<number> } | null = null; // air: what the border is made of (game/airs), floor: what can be walked in it; both rules 4. kettle: Silverback closes it in for a while (game/late)
+  // Rules 4: the row of the night (game/keeperplan), read for the first time after the night knows its rules; who is due and has to wait;
+  // who stands in the ring now; the other one of a pair, and what the two share (game/pair).
+  private planned: KeeperPlan | null = null; get plan() { return (this.planned ??= new KeeperPlan(this.seed)); }
+  owed: Turn[] = []; turnNow: Turn | null = null; second: Enemy | null = null; duo: Duo | null = null; twos = 0; vanDue = -1;
+  private walled: Collision | null = null; /** walls and water only: what stops a keeper in his ring */ get walls() { return (this.walled ??= new Collision({ ...this.map, props: [] })); }
   waveDef: WaveDef = waveDef(0);
   eventT = -1;
   exfil: Exfil | null = null;
@@ -441,7 +454,8 @@ export class Run {
     this.wave = i;
     this.waveT = 0;
     this.chestsWave = 0;
-    this.waveDef = waveDef(i, this.stage); const due = this.law?.keeper(i); if (due) { this.waveDef.boss = due.kind; this.waveDef.bossTier = due.tier; } this.law?.wave(i);
+    const four = this.rules >= 4 && this.stage === "city", turn = four ? fight.dueTurn(this, i) : null;
+    this.waveDef = four ? this.plan.wave(i) : waveDef(i, this.stage); const due = four ? null : this.law?.keeper(i); if (due) { this.waveDef.boss = due.kind; this.waveDef.bossTier = due.tier; } this.law?.wave(i);
     const n = i < 4 ? 1 : i < 10 ? 2 : 3;
     this.affinity = this.rng.shuffle([...ELEMENTS]).slice(0, n);
     if (this.dive) {
@@ -459,17 +473,18 @@ export class Run {
       for (const k of waveDef(i + 2, "tower").fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
       return;
     }
-    if (this.waveDef.boss) this.spawnBoss(this.waveDef.boss, this.waveDef.bossTier);
+    if (four ? turn : this.waveDef.boss) this.spawnBoss(turn?.kind ?? this.waveDef.boss!, turn?.tier ?? this.waveDef.bossTier, turn);
     if (i > 0) this.onEvent("wave", `WAVE ${i + 1}`, this.affinity);
     for (const k of this.waveDef.fresh) if (i > 0) this.onEvent("newfoe", ENEMIES[k].name, k);
-    if (this.waveDef.event) this.onEvent("nightevent", this.waveDef.event.name, this.waveDef.event.blurb);
+    if (this.waveDef.event && !(four && this.boss)) this.onEvent("nightevent", this.waveDef.event.name, this.waveDef.event.blurb);
     this.goldT = this.rng.chance(0.4 + this.stats.luck * 0.3) ? this.rng.range(12, 50) : -1;
     // Swarm events from wave 4 on, roughly every other wave.
     this.eventT = i >= 3 && this.rng.chance(0.55) ? this.rng.range(15, 45) : -1;
     // Start of waves 6, 11, 16, ...: offer extraction.
     // While the boss still holds you in the fire ring the van waits and pulls up after the K.O. instead
     // (it used to arrive on the timer and leave while you were trapped).
-    if (i > 0 && i % 5 === 0) { if (this.boss) this.exfilPending = true; else this.spawnExfil(); }
+    // Rules 4: the wave after a keeper, whenever he came.
+    if (four && !this.law?.has("staff") ? i > 0 && (i === this.vanDue || this.plan.at(i - 1)) : i > 0 && i % 5 === 0) { if (this.boss) this.exfilPending = true; else this.spawnExfil(); }
   }
   exfilPending = false;
   private slapT = -9; // SLAP! text at most every half second
@@ -478,35 +493,45 @@ export class Run {
     this.exfil = { x: p.x, y: p.y, left: EXFIL_WINDOW, channel: 0 };
     this.onEvent("exfil", "");
   }
-  spawnBoss(kind: EnemyKind, tier = 0) {
+  spawnBoss(kind: EnemyKind, tier = 0, turn: Turn | null = null) {
     // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
     // where walls are close, so it never cuts through buildings. Anyone outside the new ring is pulled in.
-    const hall = this.dive?.cur ?? this.tower?.hall, slot = (this.wave + 1) / 5 - 1, hpOf = (k: EnemyKind) => ENEMIES[k].hp, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : this.arenaSpot();
-    this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
+    const hall = this.dive?.cur ?? this.tower?.hall, slot = (this.wave + 1) / 5 - 1, hpOf = (k: EnemyKind) => ENEMIES[k].hp, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : turn ? fight.openRing(this) : this.arenaSpot();
+    if (!turn) this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
     const pd = Math.hypot(this.px - spot.x, this.py - spot.y);
-    if (pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
-    let p = this.spawnPoint(30);
-    for (let i = 0; i < 16; i++) {
+    if (!turn && pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
+    let p = turn ? fight.footing(this) : this.spawnPoint(30);
+    if (turn) fight.scatter(this);
+    else for (let i = 0; i < 16; i++) {
       const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
       if (!this.col.circleBlocked(x, y, 12)) { p = { x, y }; break; }
     }
-    if (!BOSS_MINIONS[kind]) {
+    if (!turn && !BOSS_MINIONS[kind]) {
       // A duel: everything else in and around the ring scatters.
       for (const o of this.enemies) if (!o.dead && !o.def.structure && Math.hypot(o.x - spot.x, o.y - spot.y) < spot.r + 80) { o.dead = true; this.burst(o.x, o.y - 6, "#8a7a68", 6, 60, "smoke"); }
     }
     const e = this.addEnemy(kind, p.x, p.y);
-    e.boss = { phase: 0, pattern: 0, late: lateKit(this, kind, tier) };
+    e.boss = { phase: 0, pattern: 0, late: lateKit(this, kind, tier, turn?.n) };
     // Freeze the whole fight through the intro, the pause, and the boss name banner.
     this.bossIntro = BOSS_INTRO_SECONDS;
     e.state = 9; e.t = this.bossIntro; e.tell = true; e.boss.inv = this.bossIntro;
     e.tier = tier;
     // Boss health grows faster than the old linear wave curve, so late-run builds don't erase the fight.
-    const bossStamina = 1.35 + this.wave * 0.02;
-    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1) * (this.law?.tough ?? 1);
+    // Rules 4: strength belongs to the place in the row, not to the face and not to the wave he happens to come on.
+    const at = turn && !this.law?.has("staff") ? turnWave(turn.n) : this.wave, bossStamina = 1.35 + at * 0.02;
+    e.max = e.hp = e.hp * 3 * bossStamina * (1 + tier * 1.6) * (turn ? (placeHp(turn.n, kind) * (1 + at * 0.1)) / (1 + this.wave * 0.1) : this.dive ? slotHp(slot, hpOf) : this.tower ? (hpOf(BOSS_CYCLE[slot % BOSS_CYCLE.length]) / hpOf(kind)) * 1.1 : 1) * (this.law?.tough ?? 1);
     this.boss = e;
+    if (turn) { this.vanDue = this.wave + 1; if (turn.pair) this.spawnSecond(turn, e); fight.ready(this, turn); }
     this.clampBossInArena();
     this.sound?.play(`c:boss:${kind}`);
-    this.onEvent("boss", `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
+    this.onEvent("boss", turn?.pair && this.second ? turn.pair.name : `${ENEMIES[kind].name}${tier ? ` ${"I".repeat(tier + 1)}` : ""}`);
+  }
+  /** The other one of a pair (game/pair). Together they have the health of one. */
+  private spawnSecond(turn: Turn, e: Enemy) {
+    const kind = turn.pair!.who.find((k) => k !== e.kind); if (!kind) return; const p = fight.footing(this, 1.9), o = this.addEnemy(kind, p.x, p.y);
+    e.max = e.hp = e.max / 2; o.max = o.hp = e.hp; o.boss = { phase: 0, pattern: 0, late: lateKit(this, kind, turn.tier, turn.n) };
+    o.state = 9; o.t = this.bossIntro; o.tell = true; o.boss.inv = this.bossIntro; o.tier = turn.tier;
+    this.second = o; this.duo = { pair: turn.pair!, ids: [e.id, o.id], kinds: [e.kind, o.kind], turn: e.id, busy: false, t: 0 };
   }
   // A point just outside the visible screen, reachable on foot.
   spawnPoint(margin = 0): { x: number; y: number } {
@@ -562,16 +587,17 @@ export class Run {
   // about x2.3 at wave 5, x4.7 at 10, x12 at 20, x23 at 30 and x58 at 50.
   // At 75, 50 and 25 % boss health a wave of its retinue bursts out of the flames all around the ring.
   private retinueWaves(lost: number) {
-    const b = this.boss, a = this.arena, crew = b ? BOSS_MINIONS[b.kind] : undefined;
+    const b = this.boss, a = this.arena, crew = b && !this.duo ? BOSS_MINIONS[b.kind] : undefined;
     if (!b || !a || !crew || !b.boss) return;
-    const list = crew.kinds;
+    const list = this.turnNow ? fight.crewOf(this, crew.kinds) : crew.kinds;
     const step = Math.floor(lost * 4); // 1 at 75 %, 2 at 50 %, 3 at 25 %
     if (step <= (b.boss.waves ?? 0) || step > 3) return;
     b.boss.waves = step;
     const n = crew.burst + step;
     for (let i = 0; i < n; i++) {
       const ang = (i / n) * Math.PI * 2 + this.rng.range(-0.1, 0.1);
-      this.addEnemy(this.rng.pick(list), a.x + Math.cos(ang) * a.r * 0.9, a.y + Math.sin(ang) * a.r * 0.9);
+      const x = a.x + Math.cos(ang) * a.r * 0.9, y = a.y + Math.sin(ang) * a.r * 0.9, on = this.turnNow ? nearFloor(this.col, x, y, a, 22) : null;
+      this.addEnemy(this.rng.pick(list), on?.x ?? x, on?.y ?? y);
     }
     // Duchess Coo, Madame Nine and Mother Moth call their crew as "her".
     const her = b.kind === "pigeonqueen" || b.kind === "madamenine" || b.kind === "mothmother" || b.kind === "broodmother";
@@ -580,25 +606,31 @@ export class Run {
   // Keeps the player (and the boss) inside the fire ring. Touching the flames costs 20 % of max health.
   holdInArena(dt: number) {
     const a = this.arena!;
-    a.t += dt;
+    a.t += dt; if (a.air) fight.fightStep(this, dt);
     if (a.kettle && (a.kettle.t += dt) > KETTLE_SECONDS) a.kettle = undefined;
     const rr = this.arenaRadius();
     const dx = this.px - a.x, dy = this.py - a.y, d = Math.hypot(dx, dy) || 1;
     if (d > rr - 10) {
       this.px = a.x + (dx / d) * (rr - 10); this.py = a.y + (dy / d) * (rr - 10);
       // Owner 26.10.: the flames take 20 % of max health, through dash and armor.
-      if (this.iframes <= 0) { this.src = "flames"; this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); this.src = ""; }
+      if (a.air && a.air.kind !== "fire") fight.edge(this, dx / d, dy / d);
+      else if (this.iframes <= 0) { this.src = "flames"; this.hurtPlayer(this.stats.maxHp * 0.2, { x: this.px + dx / d * 20, y: this.py + dy / d * 20 }, true); this.iframes = 1; this.onEvent("toast", "THE FLAMES BURN!"); this.src = ""; }
+      // A border that moves never pushes anybody into a wall.
+      if (a.floor && this.arena === a && this.col.circleBlocked(this.px, this.py, 6)) { const p = nearFloor(this.col, this.px, this.py, { ...a, r: Math.max(60, rr) }, 12, 6); if (p) { this.px = p.x; this.py = p.y; } }
     }
     this.clampBossInArena();
   }
   private clampBossInArena() {
-    const a = this.arena, b = this.boss;
+    this.clampOne(this.boss); if (this.second) this.clampOne(this.second);
+  }
+  private clampOne(b: Enemy | null) {
+    const a = this.arena;
     if (!a || !b || b.dead) return;
     // Dogcatcher's animated rig is much wider than its hit radius. Keep the full figure behind the fire wall.
     const pad = Math.max(b.r, b.kind === "dogcatcher" ? 128 : b.r);
     const limit = Math.max(12, this.arenaRadius() - pad);
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-    if (d > limit) { b.x = a.x + (dx / d) * limit; b.y = a.y + (dy / d) * limit; }
+    if (d > limit) { b.x = a.x + (dx / d) * limit; b.y = a.y + (dy / d) * limit; if (a.air) airHolds(this, b); }
   }
   // Centre and radius for the fire ring: candidates on a grid around the player; for each the largest radius
   // (300 down to 180, owner 26.10.: "bigger") whose rim stays clear of walls and whose inside is mostly open. Bigger wins, then nearer.
@@ -623,8 +655,9 @@ export class Run {
   // Boss wheels: curve steadily, come back like a boomerang, or bounce once off the fire ring.
   private wheelPath(s: Shot, dt: number) {
     if (s.wmode === "curve") { const a = (s.turn ?? 1.5) * dt, c = Math.cos(a), n = Math.sin(a); [s.vx, s.vy] = [s.vx * c - s.vy * n, s.vx * n + s.vy * c]; }
-    if (s.wmode === "boomerang" && s.t > 0.7 && this.boss) {
-      const dx = this.boss.x - s.x, dy = this.boss.y - 8 - s.y, d = Math.hypot(dx, dy) || 1;
+    const home = this.second && s.src === this.second.kind ? this.second : this.boss; // back to whoever threw it
+    if (s.wmode === "boomerang" && s.t > 0.7 && home) {
+      const dx = home.x - s.x, dy = home.y - 8 - s.y, d = Math.hypot(dx, dy) || 1;
       s.vx += ((dx / d) * 330 - s.vx) * Math.min(1, dt * 3); s.vy += ((dy / d) * 330 - s.vy) * Math.min(1, dt * 3);
       if (d < 18) s.life = 0;
     }
@@ -633,7 +666,7 @@ export class Run {
       if (d > this.arenaRadius() - 16) { const ux = nx / d, uy = ny / d, dot = s.vx * ux + s.vy * uy; s.vx -= 2 * dot * ux; s.vy -= 2 * dot * uy; s.ricochet = 1; s.life = Math.max(s.life, 1.4); }
     }
   }
-  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 - (a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
+  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 - Math.max(airIn(a.air), a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   private spawnTick(dt: number) {
@@ -647,7 +680,7 @@ export class Run {
     const crew = this.boss ? BOSS_MINIONS[this.boss.kind] : undefined;
     const cap = this.boss ? Math.min(def.cap, 6 + Math.round(lost * 8)) : Math.floor(def.cap * crowdScale);
     this.retinueWaves(lost);
-    if (this.boss && !crew) return; // a duel: nothing else comes
+    if (this.boss && (!crew || this.turnNow)) return; // a duel: nothing else comes. Rules 4: with every keeper
     this.spawnAcc += dt * def.rate * 0.8 * (this.boss ? (crew?.flow ?? 0.25) * (1 + lost) : crowdScale) * (0.85 + this.heat * 0.15) * (this.has("rushhour") ? 1.5 : 1);
     while (this.spawnAcc >= 1 && alive < cap) {
       this.spawnAcc -= 1;
@@ -708,6 +741,7 @@ export class Run {
     if (!clockworkOpen(e)) return 0;
     const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : clockworkOpen(e); // gasping, cooling down: the moment to strike
     let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
+    if (e.boss?.own?.on) dmg *= MECHANICS[e.kind]?.guard?.(this, e) ?? 1;
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
     const far = this.passive("highnoon") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > 120 * 120 ? this.passive("highnoon") * 0.04 : 0;
@@ -865,7 +899,9 @@ export class Run {
     }
     if (clockworkFalls(this, e)) return;
     e.dead = true;
-    this.tower?.fell(e); this.dive?.finds.fell(e); this.law?.fell(e);
+    // The first of two: the other one takes over, and what a keeper pays is paid once, by the last.
+    const more = e.def.boss && !!this.turnNow && fight.handOver(this, e); if (more) e.paid = true;
+    this.tower?.fell(e); this.dive?.finds.fell(e); if (!more) this.law?.fell(e);
     if (this.passive("bushido") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 < 60 * 60) this.burnHeal(this.passive("bushido") * 0.25); // shares the 2 HP/s cap with burn healing
     // A marked move ends with whoever was making it; a kettle broken while it whistles goes off among its own.
     if (e.kind === "kettle" || e.kind === "guest" || e.kind === "conductor") {
@@ -915,9 +951,10 @@ export class Run {
       this.particles.push({ x: e.x, y: e.y - e.r, vx: 0, vy: 0, life: 0.3, max: 0.3, color: "#bff0ff", size: 18, kind: "boom", el: "frost" });
       if (cement.evo) this.eachEnemyNear(e.x, e.y, 50, (o) => { if (!o.def.boss && !o.def.structure && Math.hypot(o.x - e.x, o.y - e.y) < 46) o.freeze = Math.max(o.freeze, 1.2); });
     }
-    if (e.def.boss) {
+    if (more) fight.firstFalls(this, e);
+    else if (e.def.boss) {
       this.bossKills++;
-      if (this.bossKills % 2 === 0 && this.ultLevel < ULT_MAX) {
+      if ((this.bossKills - this.twos) % 2 === 0 && this.ultLevel < ULT_MAX) {
         this.ultLevel++;
         this.sound?.play("level");
         this.onEvent("ultup", this.ultLevel >= ULT_MAX ? `${ULTIMATES[this.classId].name.toUpperCase()} EVOLVED: IT GOES OFF TWICE` : `${ULTIMATES[this.classId].name.toUpperCase()} LEVEL ${this.ultLevel}`, this.ultLevel);
@@ -946,7 +983,7 @@ export class Run {
         this.particles.push({ x: bx, y: by - br * 2 - 20, vx: 0, vy: -16, life: 1.6, max: 1.6, color: "#ffd25c", size: 1, kind: "text", text: "K.O.!", big: true });
         this.shake = 1;
       });
-      if (e === this.boss) { this.boss = null; this.arena = null; }
+      if (e === this.boss) { if (this.turnNow) fight.over(this, e); this.boss = null; this.arena = null; }
       if (this.exfilPending && !this.indoors) { this.exfilPending = false; this.later(2.6, () => this.spawnExfil()); }
       // Owner 26.10.: Arcana are earned, not handed out at a wave start: beat the boss, pick a card.
       if (this.arcana.length < ARCANA_IDS.length && this.phase === "play") this.later(2.1, () => { if (this.phase === "play") this.openArcana(); }); // after the K.O. lands
@@ -1009,7 +1046,20 @@ export class Run {
     if (this.ult >= 1) { this.sound?.play("c:ready"); this.onEvent("ultready", ""); }
   }
   devGrantUlt() { this.log.events.push([this.tick, 6, 0]); this.ult = 1; }
-  devSkipWave(i: number) { this.log.events.push([this.tick, 8, i]); this.startWave(i); }
+  devSkipWave(i: number) {
+    this.log.events.push([this.tick, 8, i]);
+    if (this.rules >= 4 && this.stage === "city" && i > 3 && (i % 5 === 4 || i % 5 === 0)) this.plan.fix(Math.floor((i + 1) / 5) - 1, { wave: i - (i % 5 === 0 ? 1 : 0) }); // whoever skips to wave 5 wants to see somebody there
+    this.startWave(i);
+  }
+  /** Tests, pictures and the console: who comes at a place in the row (0 the first), in which air, or which pair. Before the wave starts. */
+  devTurn(n: number, t: { kind?: EnemyKind; air?: Turn["air"]; pair?: string }) {
+    const v = n * 1e6 + (t.kind ? BOSS_CYCLE.indexOf(t.kind) + 1 : 0) * 1e4 + (t.air ? AIRS.indexOf(t.air) + 1 : 0) * 100 + PAIRS.findIndex((p) => p.id === t.pair) + 1;
+    this.log.events.push([this.tick, 40, v]); this.fixTurn(v);
+  }
+  private fixTurn(v: number) {
+    const n = Math.floor(v / 1e6), k = Math.floor(v / 1e4) % 100, a = Math.floor(v / 100) % 100, p = PAIRS[(v % 100) - 1];
+    this.plan.fix(n, { ...(k ? { kind: BOSS_CYCLE[k - 1] } : {}), ...(a ? { air: AIRS[a - 1] } : {}), ...(p ? { kind: p.who[0], pair: p } : {}) });
+  }
   // The intro freezes the fight (timers included); a boss killed by this dev hook mid-intro ends it, as no player
   // hit can land before the intro is over.
   devKillBoss() { this.log.events.push([this.tick, 11, 0]); if (this.boss) { this.boss.hp = 0; this.kill(this.boss); } this.bossIntro = 0; }
@@ -1397,7 +1447,7 @@ export class Run {
   }
   nearest(x: number, y: number, range: number, skip?: Set<number>, includeStructures = true): Enemy | null {
     // Boss fights: aimed skills fired from the player go for the boss unless something is right in their face.
-    const b = this.boss;
+    const two = this.second, b = two && !two.dead && this.boss && (two.x - x) ** 2 + (two.y - y) ** 2 < (this.boss.x - x) ** 2 + (this.boss.y - y) ** 2 ? two : this.boss;
     if (b && !b.dead && !skip && Math.abs(x - this.px) < 30 && Math.abs(y - this.py) < 30 && (b.x - x) ** 2 + (b.y - y) ** 2 < range * range) {
       let close = false;
       for (const e of this.enemies) if (e !== b && !e.dead && e.spawn <= 0 && !e.def.structure && (e.x - x) ** 2 + (e.y - y) ** 2 < 36 * 36) { close = true; break; }
@@ -1573,8 +1623,8 @@ export class Run {
   private tickBossIntro(dt: number) {
     this.bossIntro = Math.max(0, this.bossIntro - dt);
     if (this.arena) this.arena.t = Math.min(1, this.arena.t + dt);
-    if (this.boss && this.boss.boss) { this.boss.boss.inv = this.bossIntro; this.boss.t = this.bossIntro; }
-    this.clampBossInArena();
+    for (const b of [this.boss, this.second]) if (b?.boss) { b.boss.inv = this.bossIntro; b.t = this.bossIntro; }
+    this.clampBossInArena(); if (this.bossIntro <= 0 && this.turnNow) fight.begin(this);
   }
 
   // Crowd separation. Hot path at 400+ enemies (half of a late-wave step on phones): late crowds stack 15-30 deep
@@ -2235,6 +2285,7 @@ export class Run {
         else if (type === 6) r.devGrantUlt();
         else if (type === 7) r.chooseArcana(value);
         else if (type === 8) r.devSkipWave(value);
+        else if (type === 40) { r.log.events.push([r.tick, 40, value]); r.fixTurn(value); }
         else if (type === 11) r.devKillBoss();
         else if (type === 12) r.rerollArcana();
         else if (type === 13) r.devBossPhase();

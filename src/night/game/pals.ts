@@ -89,7 +89,7 @@ export class Pals {
     if (w.open) { if (w.hot > 25 && d > 330) this.wagon = null; return; }
     if (w.t > WAGON_STAY && d > 420) { this.wagon = null; return; }
     if (d < 230) w.seen = true;
-    if (!w.guarded && d < 210) {
+    if (!w.guarded && d < 210 && !run.turnNow) { // rules 4: the guards wait until the keeper has fallen
       w.guarded = true;
       for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.7, x = w.x + Math.cos(a) * 46, y = w.y + 8 + Math.sin(a) * 30; if (!run.col.circleBlocked(x, y, 8)) run.addEnemy("k9", x, y, { elite: i === 0 }); }
     }

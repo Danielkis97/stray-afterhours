@@ -18,6 +18,9 @@ import { KETTLE_MARK } from "./late";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
+import { AirArt, edgeTint, powerCut } from "../gfx/airart";
+import { mechanicArt, mechanicLights } from "../gfx/mechanicart";
+import { Omens } from "../gfx/omens";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { glowOf } from "../gfx/streetatlas";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
@@ -216,7 +219,7 @@ export class RunView {
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
-  private fire = new FireRing();
+  private fire = new FireRing(); private air = new AirArt(); private omens = new Omens();
   private pAnim: SpAnim = "idle"; private pStart = 0; private stillT = 0; private lastCast = 0; private atkStart = -9;
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
@@ -539,7 +542,7 @@ export class RunView {
       this.eye.x += (v.x - this.eye.x) * k; this.eye.y += (v.y - this.eye.y) * k; r.follow(this.eye.x, this.eye.y);
     } else {
       // In a boss fight the view leans a quarter of the way towards him, slowly, so his head comes out from under the bar.
-      const b = run.boss && !run.boss.dead ? run.boss : null, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      const one = run.boss && !run.boss.dead ? run.boss : null, two = run.second, b = one && two ? { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 } : one, k = Math.min(1, dt * 1.8), on = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
       this.lean.x += ((b ? on((b.x - run.px) * 0.25, -60, 60) : 0) - this.lean.x) * k; this.lean.y += ((b ? on((b.y - 60 - run.py) * 0.3, -52, 26) : 0) - this.lean.y) * k;
       r.follow(run.px + Math.round(this.lean.x) + (r.w & 1) / 2, run.py - 12 + Math.round(this.lean.y) + (r.h & 1) / 2); // the half: in a picture an odd number of pixels wide the player would tremble by one
     }
@@ -786,10 +789,12 @@ export class RunView {
       c.globalAlpha = 1;
     }
 
+    this.omens.draw(c, run, X, Y, dt);
     // Boss arena: scorched ground under a simulated pixel fire wall (gfx/firering.ts).
     if (run.arena) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
-      c.globalAlpha = 0.6; pixBand(c, cx, cy, rr + 8, rr + 8, 16, "#1a0806");
+      if (!this.air.ground(c, run, X, Y, r.w, r.h, this.t)) { c.globalAlpha = 0.6; pixBand(c, cx, cy, rr + 8, rr + 8, 16, "#1a0806"); }
+      mechanicArt("ground", c, run, X, Y, this.t);
       c.globalAlpha = 1;
       // The Kettle (game/late): the line the fire will stop at, there from the first moment and until it opens again.
       if (a.kettle) {
@@ -801,7 +806,7 @@ export class RunView {
     }
 
     // Y-sorted world.
-    const list: Drawable[] = [], power = run.street.blackout > 0 ? 0 : 1;
+    const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
     const propGlow = this.shine; propGlow.length = 0;
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
@@ -818,6 +823,7 @@ export class RunView {
       }
     this.dress?.objects((y, draw) => list.push({ y, draw }), shine, c, X, Y, this.t, run.px, run.py, r.w, r.h, power);
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
+    if (run.arena) this.air.objects((y, draw) => list.push({ y, draw }), c, run, X, Y, this.t, (x, y, m) => r.onScreen(x, y, m));
     rivalObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.rivals, this.t, (x, y, m) => r.onScreen(x, y, m));
     missionObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     palObjects((y, draw) => list.push({ y, draw }), c, X, Y, pals, this.t, (x, y, m) => r.onScreen(x, y, m), shine);
@@ -1019,7 +1025,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
     // Blackout (game/street): the city's lights die down to a stutter.
-    const dark = run.street.blackout > 0;
+    const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
     // A dark room of the dive: its lamps are out, the player carries a lantern.
     const gloom = run.dive?.gloom ?? 0;
@@ -1049,7 +1055,8 @@ export class RunView {
       if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
       else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
     }
-    if (run.arena) {
+    if (run.arena) mechanicLights(run, (l) => lights.push(l));
+    if (run.arena && !this.air.lights(lights, run, this.t)) {
       const a = run.arena, rr = run.arenaRadius();
       for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
     }
@@ -1095,9 +1102,11 @@ export class RunView {
     eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
     if (!dark && !run.tower) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
+    this.air.veil(c, run, X, Y, r.w, r.h, this.t, (e) => this.bossBeat(e).wind);
     this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
-    if (run.arena) {
+    if (run.arena) mechanicArt("front", c, run, X, Y, this.t);
+    if (run.arena && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
       this.fire.update(dt);
       this.fire.draw(c, cx, cy, rr, r.w, r.h);
@@ -1416,8 +1425,8 @@ export class RunView {
         const ex = cx + ux * t, ey = cy + uy * t, depth = 70;
         const g = c.createLinearGradient(ex, ey, ex - ux * depth, ey - uy * depth);
         const al = Math.min(0.75, (1 - Math.max(0, gap) / 150) * 0.75) * (0.8 + 0.2 * Math.sin(this.t * 10));
-        g.addColorStop(0, `rgba(255,110,30,${al.toFixed(3)})`);
-        g.addColorStop(1, "rgba(255,110,30,0)");
+        const [tint, k] = edgeTint(run); g.addColorStop(0, `rgba(${tint},${(al * k).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${tint},0)`);
         c.fillStyle = g; c.fillRect(0, 0, r.w, r.h);
       }
     }
@@ -1917,7 +1926,7 @@ export class RunView {
     const c = this.r.ctx, T = this.t, { wind, shift } = this.bossBeat(e);
     const p2 = e.boss!.phase > 0, posed = s.w > 160, power = Math.min(1, (p2 ? (posed ? 0.3 : 0.55) : 0) + (posed ? 0 : wind * 0.6) + (shift ? 0.6 : 0));
     if (power < 0.03) return;
-    const tint = shift ? "#ffffff" : wind > 0 && !posed ? this.bossCol(e) : "#ff3a2a", sil = s.w > 160 ? this.tintOnce(s.flash, tint) : tinted(s.flash, tint);
+    const tint = shift ? "#ffffff" : wind > 0 && !posed ? this.bossCol(e) : BOSSES[e.boss!.wears ?? "rat"]?.color ?? "#ff3a2a", sil = s.w > 160 ? this.tintOnce(s.flash, tint) : tinted(s.flash, tint);
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < 4; i++) {
       const k = (T * 1.5 + i / 4) % 1, sc = 1.03 + k * 0.2;
@@ -2049,6 +2058,7 @@ export class RunView {
     }
   }
   private drawEnemy(e: Enemy) {
+    if (e.boss?.own?.hid) return; // under the street (game/mechanics)
     const { r } = this;
     const c = r.ctx;
     if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }
@@ -2098,6 +2108,7 @@ export class RunView {
     // eighth taller, drags afterimages even at a walk, and carries a mark of its own (phaseTwoFx).
     const p2 = !!e.boss && e.boss.phase > 0;
     if (p2 && !this.lowFx) this.phaseTwoFx(e, x, y);
+    if (e.boss?.wears && !this.lowFx) this.phaseTwoFx({ ...e, kind: e.boss.wears }, x, y); // he wears what is left of the other one
     if (e.boss?.late) this.lateDial(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
     // Struck: two pixels back and one down for a moment, away from the player. A strong one gives only one.

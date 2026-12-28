@@ -112,7 +112,7 @@ export function updateObjectives(run: Run, dt: number) {
       }
       const d = Math.hypot(run.px - o.x, run.py - o.y);
       o.guardT! -= dt;
-      if (d < 280 && o.guardT! <= 0) {
+      if (d < 280 && o.guardT! <= 0 && !run.turnNow) { // rules 4: nobody gets between you and a keeper
         o.guardT = 7;
         const n = 3 + Math.floor(run.wave / 3);
         for (let i = 0; i < n; i++) run.addEnemy(run.rng.pick(["rat", "slinger", "hound"] as const), o.x + run.rng.range(-40, 40), o.y + run.rng.range(-30, 30), { shield: run.wave > 1 && run.rng.chance(0.3) ? run.rng.pick(run.affinity) : null });
