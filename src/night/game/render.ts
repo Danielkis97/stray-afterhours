@@ -483,12 +483,13 @@ export class RunView {
       const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
       // It leaves by the mouth, wherever the head is, and reaches exactly what the cone reaches.
       const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
-      const ox = wide ? run.px + tip[0] * (Math.cos(ang) < 0 ? -1 : 1) : cx, oy = wide ? run.py + tip[1] - run.lift * 80 : cy;
+      const ox = wide ? run.px + tip[0] * (gazeOf(run)?.side ?? (Math.cos(ang) < 0 ? -1 : 1)) : cx, oy = wide ? run.py + tip[1] - run.lift * 80 : cy;
       // Every level breathes denser and fatter fire.
       const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
       for (const off of cones) for (let i = 0; i < n; i++) {
         const b = ang + off + (Math.random() - 0.5) * arc * 0.9, tx = cx + Math.cos(b) * R - ox, ty = cy + Math.sin(b) * R - oy, sp = 5 + Math.random() * 1.4; // the air brakes it: this much to get as far as it hurts
-        this.flames.push({ x: ox, y: oy, vx: tx * sp, vy: ty * sp, t: Math.random() * 0.03, max: 0.36 + Math.random() * 0.18, R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.85 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
+        const old = Math.random() * Math.min(dt, 0.05); // spread over the time since the last picture, or a slow one shows clumps
+        this.flames.push({ x: ox + tx * sp * old, y: oy + ty * sp * old, vx: tx * sp, vy: ty * sp, t: old, max: 0.36 + Math.random() * 0.18, R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.85 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
       }
       // White-hot mouth flash.
       c.globalCompositeOperation = "lighter";
@@ -511,7 +512,7 @@ export class RunView {
           c.drawImage(img, Math.round(X(f.x) - img.width / 2), Math.round(Y(f.y) - img.height / 2));
         } else if (pass === 1) {
           if (stage > 4) continue;
-          c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+          c.globalAlpha = k < 0.35 ? 1 : Math.max(0, 1 - (k - 0.35) * 1.5); // thin at the far end: whoever burns there has to stay visible
           const rad = Math.max(1, Math.round(size)), img = tongue(f.pal[Math.min(4, stage + 2)], f.pal[stage + 1], f.pal[Math.min(5, stage + 3)], rad, f.pal[6]);
           // Point along the flight, with a little lick: the tail sways as the flame rises.
           c.save(); c.translate(Math.round(X(f.x)), Math.round(Y(f.y))); c.rotate(Math.atan2(f.vy, f.vx) + Math.sin(f.t * 30 + f.x) * 0.25);
