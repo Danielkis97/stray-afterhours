@@ -44,6 +44,8 @@ test("a picture between two steps shows everything on its way, and puts every nu
   const out = await page.evaluate(() => {
     const N = (window as any).__night, r = N.run, B = N.between, near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
     const state = () => JSON.stringify([r.px, r.py, r.lift, [r.enemies, r.shots, r.pickups, r.particles, r.allies, r.zones, r.telegraphs, r.rings, r.pals.crew].map((l: any[]) => l.map((q) => [q.x, q.y, q.r, q.boss?.z]))]);
+    // Another city every night: walk across one of its open places, with nothing in the way.
+    const o = r.map.plan?.opens[0]; if (o) { r.px = o.x - 200; r.py = o.y; r.col.grid.fill(0); }
     for (let i = 0; i < 90; i++) r.step(1 / 60, 1, 0, i === 0);
     r.addEnemy("bruiser", r.px + 90, r.py); const foe = r.enemies.at(-1); foe.spawn = 0;
     r.shots.push({ kind: "bolt", x: r.px, y: r.py - 40, vx: 300, vy: 0, r: 4, damage: 0, el: null, life: 9, pierce: 9, hit: new Set(), hostile: true, t: 0 }); const shot = r.shots.at(-1);
