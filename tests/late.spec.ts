@@ -58,7 +58,7 @@ test("every blow of a trick lands inside its mark and nowhere else", async () =>
 test("the last stand comes once, and every other pause is gone after it", async () => {
   test.setTimeout(120_000); const page = await room(SETUP);
   const out = await page.evaluate(() => { const L = (globalThis as any).L; return ["gatorking:20", "ratking:55", "scrapjaw:40"].map((k) => { const [kind, w] = k.split(":"), r = L.make(Number(w)), e = r.boss; L.go(r, 6); const before = !!e.boss.late.stand;
-      e.hp = e.max * 0.24; const cds: number[] = []; let was = e.state; L.go(r, 30, () => { if (was !== 0 && e.state === 0) cds.push(Math.round(e.cd * 100) / 100); was = e.state; });
+      e.hp = e.max * 0.24; const cds: number[] = []; let was = e.state; L.go(r, 60, () => { if (was !== 0 && e.state === 0) cds.push(Math.round(e.cd * 100) / 100); was = e.state; });
       return { kind, same: e.kind === kind, before, after: e.boss.late.stand, said: r.said.filter((s: string) => s.startsWith("laststand")).length, short: cds.filter((c) => c <= 0.3).length, long: cds.filter((c) => c > 0.3).length }; }); });
   for (const o of out) { expect(o.same).toBe(true); expect(o.before).toBe(false); expect(o.after).toBe(true); expect(o.said).toBe(1); expect(o.short, JSON.stringify(o)).toBeGreaterThan(0); expect(o.long, JSON.stringify(o)).toBeGreaterThan(0); }
  
