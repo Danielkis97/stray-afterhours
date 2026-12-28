@@ -57,6 +57,9 @@ export class Landmarks {
   /** Rules 4: every city has its own places for them (world/plan). */
   private planned(map: CityMap, p: CityPlan) {
     const m = p.marks; this.flood = p.flood;
+    // A lamp in the middle of a landmark makes room, and so does its light.
+    const inWay = (q: { x: number; y: number }) => Object.values(m).some((s) => Math.abs(q.x - s.x) < 58 && q.y > s.y - 44 && q.y < s.y + 46), gone = new Set(map.props.filter((q) => q.kind === "lamp" && inWay(q)));
+    if (gone.size) { map.props = map.props.filter((q) => !gone.has(q)); map.lights = map.lights.filter((l) => ![...gone].some((q) => q.light && l.x === q.x && l.y === q.y + q.light.y)); }
     this.place(map, "gong", m.gong.x, m.gong.y, [["m_gong", 0, 0, 62, 14, 0]], 58);
     this.place(map, "deck", m.deck.x, m.deck.y, [["m_speaker", -47, -50, 22, 8, 0], ["m_speaker", 47, -50, 22, 8, 1]], 64);
     this.place(map, "oak", m.oak.x, m.oak.y, [["m_oak", 0, 0, 34, 14, 0]], 88);

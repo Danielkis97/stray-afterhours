@@ -9,6 +9,7 @@ import { MARK_COLOR } from "../game/landmarks";
 import type { Run } from "../game/run";
 import type { Objective } from "../game/types";
 import { esc } from "./host";
+import { workLine, workTips } from "./deeds";
 
 type Buff = NonNullable<Objective["buff"]>;
 // ---------------------------------------------------------------- the list beside the map
@@ -18,7 +19,7 @@ export function cityList(run: Run): string {
   const pics = (k: ObKind) => run.objectives.filter((o) => o.kind === k).map((o) => `<img src="${obPic(k, o.done ? "done" : run.isRevealed(o.x, o.y) ? "near" : "far")}" alt="${o.done ? "done" : run.isRevealed(o.x, o.y) ? "found" : "not found yet"}"/>`).join("") || "–";
   const all = (k: ObKind) => run.objectives.some((o) => o.kind === k) && run.objectives.filter((o) => o.kind === k).every((o) => o.done), line = (label: string, v: string, done = false) => `<div class="${done ? "done" : ""}"><span>${label}</span><b>${v}</b></div>`;
   const air = (["damage", "hp", "speed"] as Buff[]).filter((b) => run.objectives.some((o) => o.kind === "radio" && !o.done && o.buff === b)).map((b) => DOES[b]);
-  return line("Radios", pics("radio"), all("radio")) + (air.length ? `<p class="ob-air">On the air: enemies ${air.length > 1 ? `${air.slice(0, -1).join(", ")} and ${air[air.length - 1]}` : air[0]}.</p>` : "")
+  return workLine(run) + line("Radios", pics("radio"), all("radio")) + (air.length ? `<p class="ob-air">On the air: enemies ${air.length > 1 ? `${air.slice(0, -1).join(", ")} and ${air[air.length - 1]}` : air[0]}.</p>` : "")
     + line("Mortars", pics("mortar"), all("mortar")) + line("Hideouts", pics("hideout"), all("hideout"))
     + line("Landmarks", run.marks.list.map((m) => `<img src="${obPic("mark", m.woken || run.isRevealed(m.x, m.y) ? "near" : "far", m.woken || run.isRevealed(m.x, m.y) ? MARK_COLOR[m.kind] : "")}" class="${m.woken ? "" : "rest"}" alt=""/>`).join(""), run.marks.woken === 5)
     + line("Shrines used", String(run.objectives.filter((o) => o.kind === "shrine" && o.used).length)) + line("Rerolls", String(run.rerolls));
@@ -55,6 +56,7 @@ export function radioStep(run: Run, h: AirHost) {
 export function cityTips(r: Run, tip: (id: string, html: string) => void) {
   if (r.indoors || r.boss) return; const near = (o: Objective, d: number) => !o.done && Math.hypot(o.x - r.px, o.y - r.py) < d, pic = (k: ObKind) => `<img class="px" src="${obPic(k, "near")}" alt=""/>`;
   if (r.time > FIRST_WORD && nearestRadio(r)) tip("radio", `${pic("radio")}A <b>pirate radio</b> makes every enemy tougher. Follow the <b class="air">pink arrow</b> and smash the mast.`);
+  workTips(r, tip);
   if (r.objectives.some((o) => o.kind === "mortar" && near(o, 290))) tip("mortar", `${pic("mortar")}A <b>mortar</b> has you in range. The shell comes down in the circle, so step out of it. Then go and break the tube.`);
   if (r.objectives.some((o) => o.kind === "hideout" && near(o, 270))) tip("hideout", `${pic("hideout")}A <b>gang hideout</b>. The two towers drop shrine keys, the stash drops a chest. It wakes up when you come close.`);
 }
