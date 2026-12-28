@@ -12,7 +12,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "ult", label: "Ultimate", canon: "q" },
   { id: "reroll", label: "Reroll cards", canon: "r" },
   { id: "skate", label: "Skateboard (in town)", canon: "b" },
-  { id: "map", label: "World map (in town)", canon: "m" },
+  { id: "map", label: "Map", canon: "m" },
   { id: "journal", label: "Journal (in town)", canon: "j" },
 ];
 import { kept } from "./store";
