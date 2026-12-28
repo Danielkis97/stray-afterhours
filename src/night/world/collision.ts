@@ -5,6 +5,7 @@ import { MAP_H, MAP_W, TILE, isSolidTile, type CityMap, type Prop } from "./map"
 export const CELL = 8;
 const GW = (MAP_W * TILE) / CELL;
 const GH = (MAP_H * TILE) / CELL;
+const HARD = Uint8Array.from({ length: 256 }, (_, t) => (isSolidTile(t) ? 1 : 0));
 
 export class Collision {
   readonly grid = new Uint8Array(GW * GH);
@@ -13,9 +14,8 @@ export class Collision {
   post(px: number, py: number) { return this.posts.get(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
   thin(px: number, py: number) { return this.posts.has(Math.floor(py / CELL) * GW + Math.floor(px / CELL)); }
   constructor(map: CityMap) {
-    for (let ty = 0; ty < MAP_H; ty++)
-      for (let tx = 0; tx < MAP_W; tx++)
-        if (isSolidTile(map.tiles[ty * MAP_W + tx])) { const i = ty * 2 * GW + tx * 2; this.grid[i] = this.grid[i + 1] = this.grid[i + GW] = this.grid[i + GW + 1] = 1; }
+    // Every tile is two cells wide and two high: one row is written, the next one is a copy of it.
+    const g = this.grid, hard = HARD, t = map.tiles, w = GW; for (let i = 0, k = 0; k < g.length; k += w) { for (const e = k + w; k < e; k += 2, i++) if (hard[t[i]]) g[k] = g[k + 1] = 1; g.copyWithin(k, k - w, k); }
     for (const p of map.props) this.stamp(p, 1);
   }
   private cells(p: Prop, fn: (i: number) => void) {

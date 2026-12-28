@@ -53,7 +53,8 @@ export class Sketch {
     for (let s = 0; s + 1 < pts.length || s === 0; s++) {
       const [ax, ay] = pts[s], [bx, by] = pts[Math.min(s + 1, pts.length - 1)], ux = bx - ax, uy = by - ay, l2 = ux * ux + uy * uy || 1;
       const x0 = Math.max(LO, Math.floor(Math.min(ax, bx) - half)), x1 = Math.min(HI - 1, Math.ceil(Math.max(ax, bx) + half)), y0 = Math.max(LO, Math.floor(Math.min(ay, by) - half)), y1 = Math.min(HI - 1, Math.ceil(Math.max(ay, by) + half));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const lean = Math.abs(uy) > 1 ? ux / uy : 0, wide = Math.abs(uy) > 1 ? (half * Math.sqrt(l2)) / Math.abs(uy) + 2 : 1e9; // of every row only the piece the line can touch
+      for (let y = y0; y <= y1; y++) for (let mid = ax + (y + 0.5 - ay) * lean, x = Math.max(x0, Math.floor(mid - wide)), e = Math.min(x1, Math.ceil(mid + wide)); x <= e; x++) {
         const px = x + 0.5 - ax, py = y + 0.5 - ay, k = Math.max(0, Math.min(1, (px * ux + py * uy) / l2)), dx = px - ux * k, dy = py - uy * k;
         if (dx * dx + dy * dy <= h2) fn(y * MAP_W + x, x, y);
       }
@@ -91,16 +92,16 @@ export class Sketch {
 type Block = { id: number; x0: number; y0: number; x1: number; y1: number; n: number; cx: number; cy: number; tiles: Int32Array };
 
 /** Everything of one kind that hangs together. `is` says for every kind of ground whether it counts. */
-const stack = new Int32Array(N);
+const stack = new Int32Array(N), heap = stack, todo = new Uint8Array(N);
 function pieces(tiles: Uint8Array, is: Uint8Array, mark: Int32Array): Block[] {
-  const out: Block[] = [], list = new Int32Array(N); let id = 0, end = 0; mark.fill(0);
-  for (let s = 0; s < N; s++) {
-    if (mark[s] || !is[tiles[s]]) continue; id++; let top = 0, x0 = MAP_W, y0 = MAP_H, x1 = 0, y1 = 0, cx = 0, cy = 0; const from = end;
-    stack[top++] = s; mark[s] = id;
+  const out: Block[] = [], list = new Int32Array(N), b = todo, stack = heap; let id = 0, end = 0; mark.fill(0); for (let i = 0; i < N; i++) b[i] = is[tiles[i]];
+  for (let s = b.indexOf(1); s >= 0; s = b.indexOf(1, s + 1)) {
+    id++; let top = 0, x0 = MAP_W, y0 = MAP_H, x1 = 0, y1 = 0, cx = 0, cy = 0; const from = end;
+    stack[top++] = s; b[s] = 0;
     while (top) {
-      const i = stack[--top], x = i & 255, y = i >> 8; list[end++] = i; cx += x; cy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (x > 0 && !mark[i - 1] && is[tiles[i - 1]]) { mark[i - 1] = id; stack[top++] = i - 1; } if (x < 255 && !mark[i + 1] && is[tiles[i + 1]]) { mark[i + 1] = id; stack[top++] = i + 1; }
-      if (y > 0 && !mark[i - 256] && is[tiles[i - 256]]) { mark[i - 256] = id; stack[top++] = i - 256; } if (y < 255 && !mark[i + 256] && is[tiles[i + 256]]) { mark[i + 256] = id; stack[top++] = i + 256; }
+      const i = stack[--top], x = i & 255, y = i >> 8; list[end++] = i; mark[i] = id; cx += x; cy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && b[i - 1]) { b[i - 1] = 0; stack[top++] = i - 1; } if (x < 255 && b[i + 1]) { b[i + 1] = 0; stack[top++] = i + 1; }
+      if (y > 0 && b[i - 256]) { b[i - 256] = 0; stack[top++] = i - 256; } if (y < 255 && b[i + 256]) { b[i + 256] = 0; stack[top++] = i + 256; }
     }
     const n = end - from; out.push({ id, x0, y0, x1, y1, n, cx: cx / n, cy: cy / n, tiles: list.subarray(from, end) });
   }
@@ -139,7 +140,7 @@ export function planCity(seed: number, want?: PlanId): CityMap {
     let cut = false;
     for (const b of blocks) {
       if (b.n < 620) continue; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-      for (const i of b.tiles) { const x = (i % MAP_W) + 0.5, y = ((i / MAP_W) | 0) + 0.5, u = x * ca + y * sa, v = -x * sa + y * ca; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+      const all = b.tiles; for (let q = 0; q < all.length; q++) { const i = all[q], x = (i & 255) + 0.5, y = (i >> 8) + 0.5, u = x * ca + y * sa, v = -x * sa + y * ca; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
       const w = u1 - u0, h = v1 - v0; if (Math.max(w, h) < 42) continue; cut = true;
       const k = rng.range(0.42, 0.58), wide = b.n > 1500, half = wide ? 2.5 : 1.6, tall = w > h, m = tall ? u0 + w * k : v0 + h * k, p = (u: number, v: number): P => [u * ca - v * sa, u * sa + v * ca];
       const pts: P[] = tall ? [p(m, v0 - 3), p(m, v1 + 3)] : [p(u0 - 3, m), p(u1 + 3, m)], sid = Math.min(254, S.streets.length + 1); if (!S.grain) for (const q of pts) { if (tall) q[0] = Math.floor(q[0]) + 0.5; else q[1] = Math.floor(q[1]) + 0.5; }
@@ -266,7 +267,7 @@ export function planCity(seed: number, want?: PlanId): CityMap {
   // Nobody is locked in: what cannot be reached gets a bridge, and small yards lose the house in front of them.
   const seen = new Uint8Array(N); // 1: reached from the big part, 2: the piece in hand
   const grow = (from: number, to: number) => { let top = 0; const got: number[] = []; stack[top++] = from; seen[from] = to; while (top) { const i = stack[--top]; got.push(i); for (const j of [i - 1, i + 1, i - 256, i + 256]) if ((to === 2 ? !seen[j] : seen[j] !== 1) && walk(tiles[j])) { seen[j] = to; stack[top++] = j; } } return got; };
-  { let most = 0, at0 = 0; for (const p of pieces(tiles, WALK, mark)) if (p.n > most) { most = p.n; at0 = p.tiles[0]; } grow(at0, 1); }
+  { let most = 0, at0 = 0; for (const p of pieces(tiles, WALK, mark)) if (p.n > most) { most = p.n; at0 = mark[p.tiles[0]]; } for (let i = 0; i < N; i++) if (mark[i] === at0) seen[i] = 1; }
   for (let i = 0; i < N; i++) {
     if (seen[i] || !walk(tiles[i])) continue;
     for (let turn = 0; turn < 30 && seen[i] !== 1; turn++) {
@@ -281,11 +282,12 @@ export function planCity(seed: number, want?: PlanId): CityMap {
     if (at0 < 0) return false; const o = Math.abs(dir) === 1 ? MAP_W : 1; for (let k = 1; k < best; k++) for (const q of [-1, 0, 1]) if (tiles[at0 + dir * k + o * q] === T.Water) tiles[at0 + dir * k + o * q] = T.Bridge; return true;
   }
   // And no quarter hangs on a gap of one tile: the shortest way through what stands in between is opened two tiles wide.
-  { const free = (i: number) => walk(tiles[i]) && walk(tiles[i + 1]) && walk(tiles[i + 256]) && walk(tiles[i + 257]), part = new Int32Array(N), group: number[][] = []; let id = 0;
-    for (let s = LO * 257; s < N; s++) { if (part[s] || !free(s)) continue; id++; const g = [s]; part[s] = id; for (let h = 0; h < g.length; h++) for (const j of [g[h] - 1, g[h] + 1, g[h] - 256, g[h] + 256]) if (!part[j] && free(j)) { part[j] = id; g.push(j); } group.push(g); }
+  { const free = (i: number) => walk(tiles[i]) && walk(tiles[i + 1]) && walk(tiles[i + 256]) && walk(tiles[i + 257]), part = new Int32Array(N), group: Int32Array[] = [], b = todo, q = new Int32Array(N); let id = 0, end = 0; b.fill(0);
+    for (let i = 0; i < N - 257; i++) if (free(i)) b[i] = 1;
+    for (let s = b.indexOf(1, LO * 257); s >= 0; s = b.indexOf(1, s + 1)) { id++; let h = end; const from = end; q[end++] = s; b[s] = 0; while (h < end) { const i = q[h++]; part[i] = id; if (b[i - 1]) { b[i - 1] = 0; q[end++] = i - 1; } if (b[i + 1]) { b[i + 1] = 0; q[end++] = i + 1; } if (b[i - 256]) { b[i - 256] = 0; q[end++] = i - 256; } if (b[i + 256]) { b[i + 256] = 0; q[end++] = i + 256; } } group.push(q.subarray(from, end)); }
     let main = 0; group.forEach((g, n) => { if (g.length > group[main].length) main = n; }); const cost = new Int32Array(N), from = new Int32Array(N);
     group.forEach((g, n) => {
-      if (n === main || g.length < 14) return; cost.fill(1e9); let now = g.slice(), next: number[] = [], end = -1; for (const i of g) { cost[i] = 0; from[i] = -1; }
+      if (n === main || g.length < 14) return; cost.fill(1e9); let now = Array.from(g), next: number[] = [], end = -1; for (const i of g) { cost[i] = 0; from[i] = -1; }
       for (let c = 0; c < 60 && end < 0 && now.length; c++) { // rings of the same price: what is open costs nothing
         for (let h = 0; h < now.length && end < 0; h++) { const i = now[h]; if (cost[i] !== c) continue; if (part[i] === main + 1) { end = i; break; }
           for (const j of [i - 1, i + 1, i - 256, i + 256]) { const x = j & 255, y = j >> 8; if (x < LO || y < LO || x > HI - 2 || y > HI - 2) continue; const q = c + (free(j) ? 0 : 1); if (q >= cost[j]) continue; cost[j] = q; from[j] = i; (q === c ? now : next).push(j); } }
@@ -346,7 +348,7 @@ function furnish(q: Raw): CityMap {
   // Its wheel is as wide as an alley: never where the ground round it falls into two halves.
   const mouth = (tx: number, ty: number) => {
     const left = new Uint8Array(169); let n = 0, from = -1; for (let j = 0; j < 13; j++) for (let i = 0; i < 13; i++) if (ok(tx + i - 6, ty + j - 6) && !(j >= 5 && j <= 6 && i >= 4 && i <= 8)) { left[j * 13 + i] = 1; if (j === 7 && i === 6) from = j * 13 + i; }
-    if (from < 0) return true; const g = [from]; left[from] = 2; for (let h = 0; h < g.length; h++) { const q = g[h], x = q % 13; for (const [d, can] of [[-1, x > 0], [1, x < 12], [-13, q > 12], [13, q < 156]] as const) if (can && left[q + d] === 1) { left[q + d] = 2; g.push(q + d); } }
+    if (from < 0) return true; const g = [from], go = (q: number) => { if (left[q] === 1) { left[q] = 2; g.push(q); } }; left[from] = 2; for (let h = 0; h < g.length; h++) { const q = g[h], x = q % 13; if (x > 0) go(q - 1); if (x < 12) go(q + 1); if (q > 12) go(q - 13); if (q < 156) go(q + 13); }
     for (const v of left) if (v === 1) n++; return n > 5;
   };
   type Way = { x: number; y: number; along: "x" | "y"; back: number; fore: number; at: MarkSpot; k: number }; let way: Way | null = null;
@@ -357,7 +359,7 @@ function furnish(q: Raw): CityMap {
       const on = at(Math.floor(x), Math.floor(y)) === T.Bridge; if (on && !from) from = [x, y]; if (!on && from) {
         const mx = ((from[0] + last[0]) / 2) * TILE, my = ((from[1] + last[1]) / 2) * TILE, along = Math.abs(ux) > Math.abs(uy) ? "x" as const : "y" as const, back = along === "x" ? reach(mx, my, -1, 0) : reach(mx, my, 0, -1), fore = along === "x" ? reach(mx, my, 1, 0) : reach(mx, my, 0, 1);
         const k = back + fore - Math.abs(Math.min(Math.abs(ux), Math.abs(uy))) * 300 + rng.next() * 260 + (Math.hypot(mx - spawn.x, my - spawn.y) < 500 ? -500 : 0);
-        if (!way || k > way.k) { let best: MarkSpot | null = null, bd = 1e9; const bx = Math.floor(mx / TILE), by = Math.floor(my / TILE); for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) { const tx = bx + i, ty = by + j, t = at(tx, ty); if ((t !== T.Sidewalk && t !== T.Quay && t !== T.Path && t !== T.Grass && t !== T.Plaza && t !== T.Yard) || !clear(tx - 1, ty, tx + 1, ty + 2) || at(tx - 1, ty) === T.Road || at(tx + 1, ty) === T.Road) continue; const d = Math.hypot(i, j) + (at(tx, ty + 1) === T.Road ? 0 : 1.5) + (mouth(tx, ty) ? 14 : 0), px = tx * TILE + 8, py = ty * TILE + 4; if (d < bd && far(px, py, 220)) { bd = d; best = { x: px, y: py }; } } if (best) way = { x: mx, y: my, along, back: Math.min(400, back), fore: Math.min(400, fore), at: best, k }; }
+        if (!way || k > way.k) { let best: MarkSpot | null = null, bd = 1e9; const bx = Math.floor(mx / TILE), by = Math.floor(my / TILE); for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) { if (Math.hypot(i, j) >= bd) continue; const tx = bx + i, ty = by + j, t = at(tx, ty); if ((t !== T.Sidewalk && t !== T.Quay && t !== T.Path && t !== T.Grass && t !== T.Plaza && t !== T.Yard) || !clear(tx - 1, ty, tx + 1, ty + 2) || at(tx - 1, ty) === T.Road || at(tx + 1, ty) === T.Road) continue; const d = Math.hypot(i, j) + (at(tx, ty + 1) === T.Road ? 0 : 1.5) + (mouth(tx, ty) ? 14 : 0), px = tx * TILE + 8, py = ty * TILE + 4; if (d < bd && far(px, py, 220)) { bd = d; best = { x: px, y: py }; } } if (best) way = { x: mx, y: my, along, back: Math.min(400, back), fore: Math.min(400, fore), at: best, k }; }
         from = null;
       }
       last = [x, y];
@@ -430,7 +432,11 @@ function furnish(q: Raw): CityMap {
   };
 }
 /** Along a line in even steps: x, y, the way it runs, and how far one has come. */
-export function* stroll(pts: P[], step: number): Generator<[number, number, number, number, number]> {
+type Step = [x: number, y: number, ux: number, uy: number, d: number];
+const strolls = new WeakMap<P[], Step[]>();
+export function stroll(pts: P[], step: number): Step[] {
+  const had = step === 1 ? strolls.get(pts) : undefined; if (had) return had; const out: Step[] = []; if (step === 1) strolls.set(pts, out);
   let d = 0, next = 0;
-  for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay); if (l < 0.001) continue; const ux = (bx - ax) / l, uy = (by - ay) / l; while (next <= d + l) { const k = next - d; yield [ax + ux * k, ay + uy * k, ux, uy, next]; next += step; } d += l; }
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay); if (l < 0.001) continue; const ux = (bx - ax) / l, uy = (by - ay) / l; while (next <= d + l) { const k = next - d; out.push([ax + ux * k, ay + uy * k, ux, uy, next]); next += step; } d += l; }
+  return out;
 }
