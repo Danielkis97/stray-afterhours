@@ -2036,7 +2036,7 @@ function caughtBy(r: Run) {
   if (!k) return "";
   const def = ENEMIES[k as keyof typeof ENEMIES], foe = k === "rival" ? r.rivals.foe : null;
   // One of your own kind has a face and a name, and says what it does before it does it.
-  if (foe) return `<div class="caught wise"><img class="px" src="${rivalPicture(foe.id, "strike", foe.angry)}" alt=""/><div><small>CAUGHT BY</small><b>${r.tower ? "Yourself" : esc(CLASSES[foe.id].title)}</b><em>${r.tower ? "the one who never left the top floor" : foe.angry ? "a rival, and still angry" : "a rival"}</em><p>Every move of theirs is marked on the ground first. Step out of the mark, then hit back while they catch their breath.</p></div></div>`;
+  if (foe) return `<div class="caught wise"><img class="px" src="${rivalPicture(foe.id, "strike", foe.angry)}" alt=""/><div><small>CAUGHT BY</small><b>${r.tower ? "Yourself" : esc(CLASSES[foe.id].title)}</b><em>${r.tower ? "the one who never left the top floor" : foe.angry ? "a rival, and still angry" : "a rival"}</em><p>Every move of theirs is marked on the ground first. Step out of the mark, then hit back while they catch their breath.${!r.tower && profile.nemesis?.id === foe.id ? ` <i>Will be back, ${profile.nemesis.left > 1 ? "two nights at most" : "one more night"}.</i>` : ""}</p></div></div>`;
   const name = def ? def.name : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
   const late = def?.boss && r.wave >= LATE_WAVE && r.stage === "city" && r.rules >= 2 ? LATE_TRICKS[def.kind] : undefined; // it had something new tonight
@@ -2336,7 +2336,7 @@ function openHelp() {
   const use = TOUCH ? "the use button" : `<kbd data-btn='X'>${keyOf("use")}</kbd>`;
   const row = (c: string, title: string, pics: string, text: string) => `<article class="frame" style="--c:${c}"><div class="pic">${pics}</div><div><h3>${title}</h3><p>${text}</p></div></article>`;
   overlay(`<div class="howto"><div class="eyebrow">HOW THE NIGHT WORKS</div><h2>Stay sharp.</h2><div class="howto-list">
-      ${row("#8af4ff", "Move &amp; dash", sign("dash"), `${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>${moveKeys()}</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own.`)}
+      ${row("#8af4ff", "Move &amp; dash", sign("dash"), `${TOUCH ? "The stick moves you, the dash button takes you through danger." : `<kbd>${moveKeys()}</kbd> or arrows to move, <kbd data-btn='A'>${keyOf("dash")}</kbd> to dash through danger.`} Skills fire on their own. ${TOUCH ? "The button with the picture" : `<kbd data-btn='LB'>${keyOf("use") === "unbound" ? keyOf("ability") : keyOf("use")}</kbd>`} is your ability, from level 3.`)}
       ${row("#ff8a3a", "Elements", (["fire", "frost", "volt", "toxic"] as const).map((e) => `<img src="${elementIcon(e)}" alt=""/>`).join(""), "Every wave rolls shield elements. Shielded enemies barely notice other elements; the matching one shatters them.")}
       ${row("#ffd25c", "Build", ic(SKILLS.snapshot.icon), "Up to 6 skills and 6 passives. Skills max at level 5; level 6 is an evolution. Only two evolutions per run.")}
       ${row("#ff4fd8", "Fusion", ic(SKILLS[fa].icon, SKILLS[fb].icon), "A pink thread ties two skills that belong together. Both at level 5, they can become one, and a slot is free again.")}
