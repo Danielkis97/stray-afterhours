@@ -9,6 +9,7 @@ import type { Run } from "../game/run";
 import { drawPlan } from "./dive";
 import { drawWatch } from "./tower";
 import { esc } from "./host";
+import { uiNow } from "../core/settings";
 
 type Hooks = { close(): void; sound(c: "page" | "tick"): void; keys: { map: string; close: string } };
 const title = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, (q) => q.toUpperCase());
@@ -18,7 +19,10 @@ export class NightMapPage {
   open = false;
   /** The city is drawn a little ahead, a slice in every picture, so that the first look at the map does not wait. */
   warm(run: Run, ms: number) { if (run.dive || run.tower || this.open) return; const m = this.mine(run); if (!m.warm(ms)) return; }
-  private room(): [number, number, number] { const d = Math.min(3, devicePixelRatio || 1), low = innerHeight < 520, slim = innerWidth < 760; return [Math.floor((slim ? innerWidth - 24 : low ? innerWidth * 0.56 : innerWidth - 470) * d), Math.floor((slim ? innerHeight * 0.5 : innerHeight - (low ? 16 : 40)) * d), d]; }
+  /** How the page lies: beside each other, one above the other (a narrow window), or squeezed (a phone on its side). */
+  private lies(): "" | "slim" | "low" { const u = uiNow(), w = innerWidth / u, h = innerHeight / u; return w < 760 || w < h ? "slim" : h < 520 ? "low" : ""; }
+  /** Room for the drawing in real pixels of the screen, and how many of them make one of the page. */
+  private room(): [number, number, number] { const d = Math.min(3, devicePixelRatio || 1), u = uiNow(), l = this.lies(); return [Math.floor((l === "slim" ? innerWidth - 30 * u : l === "low" ? innerWidth * 0.56 : innerWidth - 470 * u) * d), Math.floor((l === "slim" ? innerHeight * 0.5 : innerHeight - (l === "low" ? 24 : 40) * u) * d), d]; }
   private mine(run: Run) { const [w, h, d] = this.room(); if (!this.map || this.map.run !== run || !this.map.fits(w, h, d)) this.map = new NightMap(run, w, h, d); return this.map; }
 
   html(run: Run) {
@@ -51,7 +55,7 @@ export class NightMapPage {
   }
   hide() { this.open = false; this.cv = null; this.host = null; }
   private size(run: Run) {
-    const cv = this.cv; if (!cv) return; this.seenW = innerWidth; this.seenH = innerHeight; const [w, h, d] = this.room();
+    const cv = this.cv; if (!cv) return; const page = this.host?.querySelector(".nmap"), l = this.lies(); page?.classList.toggle("slim", l === "slim"); page?.classList.toggle("low", l === "low"); this.seenW = innerWidth; this.seenH = innerHeight; const [w, h, d] = this.room();
     if (run.dive || run.tower) { const n = Math.max(1, Math.floor(Math.min(w, h, 160 * 5 * d) / 160)); cv.width = cv.height = 160 * n; cv.style.width = cv.style.height = `${(160 * n) / d}px`; return; }
     const m = this.mine(run); cv.width = m.W; cv.height = m.H; cv.style.width = `${(m.W * m.z) / d}px`; cv.style.height = `${(m.H * m.z) / d}px`;
   }
