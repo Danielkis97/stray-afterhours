@@ -125,3 +125,31 @@ test("every keeper has three lines, a gag, a trace and a word on the radio, and 
   })()`) as any;
   expect(out.bad).toEqual([]); expect(out.told).toBeGreaterThanOrEqual(110); expect(out.no).toEqual([false, false, false, false]); expect(out.some).toEqual([true, true, false, false]); expect(out.old).toBe(true); expect(out.where).toEqual(["up top, by wave 46", "up top, wave 50"]); expect(out.goals).toEqual([]);
 });
+
+test("a wheel comes back to whoever of the two threw it", async () => {
+  await room(SETUP);
+  const out = await (0, eval)(`(() => {
+    const { meet } = K, r = meet(6, { pair: "crowns" }); r.bossIntro = 0; const [a, b] = [r.boss, r.second], res = [];
+    for (const thrower of [a, b]) { a.x = r.arena.x - 90; b.x = r.arena.x + 90; a.y = b.y = r.arena.y; const s = { x: r.arena.x, y: r.arena.y, vx: 0, vy: -40, t: 1, life: 5, wmode: "boomerang", src: thrower.kind }; for (let i = 0; i < 40; i++) r.wheelPath(s, 1 / 60); res.push(Math.sign(s.vx)); }
+    return res;
+  })()`) as any;
+  expect(out).toEqual([-1, 1]);
+});
+
+test("in the game: a shape before he comes, two bars while two of them stand, one of them struck out at the end", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 })));
+  await page.goto("/night.html?all&undercity=");
+  await page.waitForFunction(() => { const w = window as any; if (!w.__night?.hub) { const b = document.querySelector<HTMLElement>("#cr-save"); if (b?.offsetParent) b.click(); return false; } return true; }, null, { timeout: 45_000, polling: 200 });
+  await page.evaluate(() => (window as any).__night.startRun()); await page.waitForFunction(() => (window as any).__night.run?.phase === "play");
+  await page.evaluate(() => { const r = (window as any).__night.run; r.hurtPlayer = () => {}; r.enemies = []; r.xp = -1e9; r.plan.fix(6, { wave: 34, air: "flood" }); r.devTurn(6, { pair: "crowns", air: "flood" }); r.devSkipWave(33); });
+  await expect(page.locator("#ahead img")).toHaveCount(2);
+  // A shape, not a box: the picture itself has no ground, and it has empty corners.
+  expect(await page.locator("#ahead img").evaluateAll((l) => l.map((i) => { const m = i as HTMLImageElement, c = document.createElement("canvas"); c.width = m.naturalWidth; c.height = m.naturalHeight; const x = c.getContext("2d")!; x.drawImage(m, 0, 0); return [getComputedStyle(m).backgroundColor, x.getImageData(0, 0, 1, 1).data[3]].join(); }))).toEqual(["rgba(0, 0, 0, 0),0", "rgba(0, 0, 0, 0),0"]);
+  await page.evaluate(() => (window as any).__night.run.devSkipWave(34));
+  await page.waitForFunction(() => !!(window as any).__night.run.second); await page.evaluate(() => { const r = (window as any).__night.run; r.bossIntro = 0; });
+  await expect(page.locator("#boss .duo-bars > div")).toHaveCount(2); await expect(page.locator("#boss-name")).toHaveText("TWO CROWNS"); await expect(page.locator("#boss .duo-bars .fell")).toHaveCount(0);
+  await expect(page.locator("#boss .duo-bars .bar").nth(1)).toBeVisible();
+  await page.evaluate(() => (window as any).__night.run.devKillBoss());
+  await expect(page.locator("#boss .duo-bars .fell")).toHaveCount(1); await expect(page.locator("#boss-title")).toHaveText("One left");
+});
