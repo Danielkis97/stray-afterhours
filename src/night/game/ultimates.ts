@@ -198,7 +198,7 @@ export function updateUltimate(run: Run, dt: number) {
       const x0 = run.px, y0 = run.py;
       const dx = target.x - x0, dy = target.y - y0, d = Math.hypot(dx, dy) || 1;
       const pos = { x: x0, y: y0 };
-      run.col.move(pos, dx + (dx / d) * 14, dy + (dy / d) * 14, 6);
+      run.walk(pos, dx + (dx / d) * 14, dy + (dy / d) * 14);
       run.px = pos.x; run.py = pos.y;
       run.face = dx >= 0 ? 1 : -1;
       // Cut everything along the dash line.

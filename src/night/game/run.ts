@@ -4,6 +4,7 @@ import { StreetLife } from "./street";
 import { skyOf } from "../gfx/weather";
 import type { Sound } from "../core/audio";
 import { Collision } from "../world/collision";
+import { glide } from "../world/glide";
 import { FlowField } from "../world/flow";
 import { generateDepths } from "../world/depths";
 import { Dive, DEPTHS_BOSSES, slotHp } from "./dive";
@@ -1093,6 +1094,8 @@ export class Run {
     const g = Math.min(n, 2 - this.burnGot);
     if (g > 0) { this.burnGot += g; this.heal(g); }
   }
+  /** Every step the player makes or is pulled along: from rules 4 on he slips past posts and corners (world/glide). */
+  walk(p: { x: number; y: number }, dx: number, dy: number) { return this.rules >= 4 ? glide(this.col, p, dx, dy, 6) : this.col.move(p, dx, dy, 6); }
   heal(n: number) {
     if (this.hp <= 0 || this.law?.has("lives")) return;
     this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
@@ -1536,7 +1539,7 @@ export class Run {
       this.smash(this.px, this.py - 4, 10);
     }
     const pos = { x: this.px, y: this.py };
-    this.col.move(pos, vx * dt, vy * dt, 6);
+    this.walk(pos, vx * dt, vy * dt);
     this.px = pos.x; this.py = pos.y;
     if (this.arena) this.holdInArena(dt);
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
