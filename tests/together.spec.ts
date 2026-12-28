@@ -30,6 +30,6 @@ for (const part of [0, 1, 2]) test(`a night with all of it at once replays to th
   test.setTimeout(170_000); const page = await room(SETUP);
   const out: any[] = await page.evaluate((part) => { const T = (globalThis as any).T; return T.CLASS_IDS.filter((_: string, i: number) => i % 3 === part).map((c: string, i: number) => T.play(c, 300 + part * 50 + i * 17, [[3, 26], [9 + (i % 3) * 5, 24]])); }, part);
   console.log(out.map((o) => `${o.cls} ${o.end} wave ${o.wave} own ${o.own} ability ${o.abil}`).join("\n"));
-  for (const o of out) { expect(o.rules).toBe(4); expect(o.bad, o.cls).toBe(""); expect(o.same, `${o.cls}: ${o.at.join("  ")}`).toBe(true); }
+  for (const o of out) { expect(o.rules).toBe(5); expect(o.bad, o.cls).toBe(""); expect(o.same, `${o.cls}: ${o.at.join("  ")}`).toBe(true); }
   expect(out.filter((o) => o.abil > 0).length).toBeGreaterThan(1); expect(out.filter((o) => o.own > 0).length).toBeGreaterThan(1);
 });

@@ -38,6 +38,7 @@ import { nearFloor } from "./ringspot";
 import { PAIRS } from "../data/pairs";
 import type { Duo } from "./pair";
 import { setupObjectives, updateObjectives } from "./objectives";
+import { crowdOf, stoutOf } from "./crowd";
 import type { Deeds } from "./deeds";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
@@ -68,8 +69,9 @@ export const CONTENT_VERSION = "ns-0.45.0";
  *  the alley dealer waits until somebody has stood there for a moment. 2: from wave 20 on the keepers of the city bring tricks of their own and
  *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). 3: nobody falls
  *  down the last shaft of the Depths before the page "The bottom." has asked (game/dive). 4: what the first long playtest asked for: cities of many
- *  plans, keepers in another order every night, abilities on a key, levels without an end. */
-export const RULES = 4;
+ *  plans, keepers in another order every night, abilities on a key, levels without an end. 5: late waves of the city are thinner and
+ *  each of them holds out longer and pays more (game/crowd); Graviton hits a tenth less hard. */
+export const RULES = 5;
 /** What a step of heat adds beside the numbers. Each one keeps those before it. */
 export const HEAT_RULES: [number, string][] = [[1.5, "Every elite brings a friend"], [2, "Elites carry two traits"], [3, "Bosses hardly pause between moves"]];
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
@@ -181,7 +183,7 @@ export class Run {
   level = 1; xp = 0;
   caps = 0; keys = 0;
   score = 0; kills = 0; bossKills = 0;
-  overflow = 0;
+  overflow = 0; private spare = 0;
   /** What this Waker can do on a key of its own, and the cards of the small hours (rules 4). */
   readonly ability = new Ability(this);
   hours = new Map<HourId, number>(); hourBusy = false; private boosted: Partial<Record<BoostStat, number>> = {}; private sugarT = 0;
@@ -576,7 +578,7 @@ export class Run {
     }
     return { x: this.px, y: this.py };
   }
-  addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective; tier?: number } = {}): Enemy {
+  addEnemy(kind: EnemyKind, x: number, y: number, opts: { elite?: boolean; shield?: Element | null; objective?: Objective; tier?: number; stout?: boolean } = {}): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
     const waveScale = this.waveScale();
@@ -588,7 +590,8 @@ export class Run {
     // Regular enemies are never a one-shot, but the first two waves ramp up (balance runs 27.10.: single-target
     // starters were overrun at x3 from the first second).
     const tough = def.boss || def.structure ? 1 : [1.5, 1.8, 2.2, 2.6][this.wave] ?? 3;
-    const max = def.hp * tough * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
+    const stout = opts.stout && !elite && this.thinned < 1 ? stoutOf(w) : null; // one of the few who stand for many
+    const max = def.hp * tough * (stout?.hp ?? 1) * hpScale * (elite ? 8 : 1) * (tier ? 0.5 : 1);
     const e: Enemy = {
       id: this.nextId++, def, kind, x, y, vx: 0, vy: 0, hp: max, max, r: def.radius * (elite ? 1.3 : 1) * (tier ? 0.75 : 1), elite,
       shield: opts.shield ? { el: opts.shield, hp: max * 0.6, max: max * 0.6 } : null,
@@ -596,6 +599,7 @@ export class Run {
       state: 0, t: 0, cd: this.rng.range(0.5, 2), dx: 0, dy: 0, face: x < this.px ? 1 : -1, anim: this.rng.range(0, 4), tell: false, dead: false,
       buff: 0, spawn: def.structure ? 0 : 0.35, life: 0, objective: opts.objective, tick: 0, tier, loot: 0, numAcc: 0, numT: -1, numCrit: false,
     };
+    if (stout) e.pay = stout.pay;
     if (this.hours.has("cold") && !def.boss && !def.structure) { e.slow = this.hourK("cold"); e.slowT = 3.3; }
     this.enemies.push(e);
     this.tower?.born(e);
@@ -687,11 +691,13 @@ export class Run {
   arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 - Math.max(airIn(a.air), a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
+  /** The share of the crowd that comes on this wave (rules 5, game/crowd); all of it under older rules, in the Depths and in the Tower. */
+  get thinned() { return this.rules >= 5 && this.stage === "city" ? crowdOf(this.wave) : 1; }
   private spawnTick(dt: number) {
     const def = this.waveDef;
     let alive = this.enemies.length;
     // Keep the visible midgame readable: wave is zero-based (wave 9 is shown as wave 10).
-    const crowdScale = (this.wave >= 9 && this.wave < 30 ? 0.85 : 1) * (this.rivals.foe ? 0.3 : 1); // a duel: the street mostly watches
+    const crowdScale = (this.wave >= 9 && this.wave < 30 ? 0.85 : 1) * (this.rivals.foe ? 0.3 : 1) * (this.boss ? 1 : this.thinned); // a duel: the street mostly watches
     // During a boss fight only a trickle of its retinue, growing a little with the damage it has taken
     // (owner 26.10.: the focus is the boss; skill shots aim themselves, so crowds would soak them all).
     const lost = this.boss ? 1 - this.boss.hp / this.boss.max : 0;
@@ -711,9 +717,9 @@ export class Run {
       if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * this.arena!.r * 0.85, y: this.arena!.y + Math.sin(a) * this.arena!.r * 0.85 }; }
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
       for (let i = 0; i < pack && alive < cap; i++) {
-        const elite = this.rng.chance(def.elite);
+        const elite = this.rng.chance(this.boss ? def.elite : Math.min(1, def.elite / this.thinned)); // fewer, but as many elites as ever
         const shield = this.rng.chance(shieldChance) ? this.rng.pick(this.affinity) : null;
-        this.addEnemy(kind, at.x + this.rng.range(-14, 14), at.y + this.rng.range(-14, 14), { elite, shield });
+        this.addEnemy(kind, at.x + this.rng.range(-14, 14), at.y + this.rng.range(-14, 14), { elite, shield, stout: !this.boss });
         alive++;
       }
     }
@@ -722,30 +728,30 @@ export class Run {
   // Scripted swarms that make endless runs feel alive.
   private swarmEvent() {
     const w = this.wave;
-    const crowdScale = !this.boss && w >= 9 && w < 30 ? 0.85 : 1;
+    const crowdScale = (!this.boss && w >= 9 && w < 30 ? 0.85 : 1) * (this.boss ? 1 : this.thinned), some = { stout: !this.boss };
     const count = (n: number) => Math.max(1, Math.floor(n * crowdScale));
     const kind = this.rng.weighted<string>([["ring", 3], ["stampede", w >= 8 ? 2 : 0], ["flock", 2], ["ambush", w >= 18 ? 1.2 : 0]]);
     if (kind === "ring") {
       const n = count(24 + w * 2), foe: EnemyKind = w > 12 && this.rng.chance(0.5) ? "roach" : w > 6 && this.rng.chance(0.5) ? "plaguerat" : "rat";
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x = this.px + Math.cos(a) * 300, y = this.py + Math.sin(a) * 210;
-        if (!this.col.circleBlocked(x, y, 6)) this.addEnemy(foe, x, y);
+        if (!this.col.circleBlocked(x, y, 6)) this.addEnemy(foe, x, y, some);
       }
       this.onEvent("toast", "SURROUNDED!");
     } else if (kind === "stampede") {
       const dir = this.rng.chance(0.5) ? 1 : -1, n = count(8 + Math.floor(w / 2));
       for (let i = 0; i < n; i++) {
-        const e = this.addEnemy(this.rng.chance(0.3) ? "bulldog" : "hound", this.px - dir * 380, this.py + (i - n / 2) * 18);
+        const e = this.addEnemy(this.rng.chance(0.3) ? "bulldog" : "hound", this.px - dir * 380, this.py + (i - n / 2) * 18, some);
         e.state = 2; e.t = 3.2; e.dx = dir; e.dy = 0;
       }
       this.onEvent("toast", "STAMPEDE!");
     } else if (kind === "flock") {
       const foe: EnemyKind = w >= 12 || this.stage === "depths" ? "moth" : w >= 4 ? "seagull" : "pigeon", n = count(20 + w * 2); // no gulls in the sewers: moths swarm to your light
       const a = this.rng.range(0, Math.PI * 2);
-      for (let i = 0; i < n; i++) this.addEnemy(foe, this.px + Math.cos(a) * 340 + this.rng.range(-40, 40), this.py + Math.sin(a) * 240 + this.rng.range(-40, 40));
+      for (let i = 0; i < n; i++) this.addEnemy(foe, this.px + Math.cos(a) * 340 + this.rng.range(-40, 40), this.py + Math.sin(a) * 240 + this.rng.range(-40, 40), some);
       this.onEvent("toast", "INCOMING FLOCK!");
     } else {
-      for (let i = 0; i < count(4 + Math.floor(w / 6)); i++) { const p = this.spawnPoint(-120); this.addEnemy("mimic", p.x, p.y); }
+      for (let i = 0; i < count(4 + Math.floor(w / 6)); i++) { const p = this.spawnPoint(-120); this.addEnemy("mimic", p.x, p.y, some); }
       this.onEvent("toast", "SOMETHING IN THE TRASH...");
     }
   }
@@ -759,6 +765,7 @@ export class Run {
     if (!clockworkOpen(e)) return 0;
     const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : clockworkOpen(e); // gasping, cooling down: the moment to strike
     let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
+    if (this.classId === "alien" && this.rules >= 5) dmg *= 0.9; // owner 28.12.: a little too strong next to the others
     if (e.boss?.own?.on) dmg *= MECHANICS[e.kind]?.guard?.(this, e) ?? 1;
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
@@ -941,9 +948,9 @@ export class Run {
     this.comboT = 2.5;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     for (const [n, label] of COMBO_TIERS) if (this.combo === n) this.onEvent("combo", label, n);
-    if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite && !e.friend ? 0.06 : 1 / (90 + this.wave * 10));
+    if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite && !e.friend ? 0.06 : (e.pay ?? 1) / (90 + this.wave * 10));
     if (e.elite) this.hitStop = Math.max(this.hitStop, 0.06);
-    this.score += Math.round((e.def.xp * 10 + (e.elite && !e.friend ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.4 : 1));
+    this.score += Math.round((e.def.xp * 10 * (e.pay ?? 1) + (e.elite && !e.friend ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.4 : 1));
     if (this.has("vampire") && ++this.feedKills % 6 === 0) this.heal(3);
     if (this.has("minibombs") && !e.def.structure && this.rng.chance(0.18)) {
       const x = e.x, y = e.y, dmg = 14 * this.waveScale();
@@ -1019,19 +1026,20 @@ export class Run {
   private spoils(e: Enemy) {
     const rich = e.elite && !e.friend; // the friend of an elite pays like anybody else
     const gems = e.def.boss ? 30 : rich ? 6 : 1;
-    const bossXp = e.def.boss ? this.needed() : 0;
+    const bossXp = e.def.boss ? this.needed() : 0, pay = e.pay ?? 1; if (e.pay) this.spare += e.def.xp * (pay - 1);
+    const more = e.pay ? Math.floor(this.spare) : 0; this.spare -= more; // stones are whole; what is left over waits for the next one
     for (let i = 0; i < gems; i++) {
       const xp = e.def.boss
         ? Math.floor(bossXp / gems) + (i < bossXp % gems ? 1 : 0)
-        : Math.max(1, Math.round(e.def.xp * (rich ? 2 : 1)));
+        : Math.max(1, Math.round(e.def.xp * (rich ? 2 : 1))) + more;
       if (xp > 0) this.drop("xp", e.x + this.rng.range(-8, 8), e.y + this.rng.range(-6, 6), xp);
     }
     const luck = this.stats.luck;
     // Owner 26.10.: dying came too easy; more heals again (enemy strength unchanged). Elites often drop one.
-    if (this.rng.chance((rich ? 0.5 : 0.014) + luck * 0.006)) this.drop("heal", e.x, e.y, rich ? 40 : 25);
-    if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3))) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
-    if (this.rng.chance(0.0025 + luck * 0.002)) this.drop("magnet", e.x, e.y, 0);
-    if (this.rng.chance(0.002)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
+    if (this.rng.chance(((rich ? 0.5 : 0.014) + luck * 0.006) * pay)) this.drop("heal", e.x, e.y, rich ? 40 : 25);
+    if (this.rng.chance((0.03 + luck * 0.02) * (1 + this.passive("bounty") * 0.3) * pay)) this.drop("caps", e.x, e.y, this.rng.between(1, 3));
+    if (this.rng.chance((0.0025 + luck * 0.002) * pay)) this.drop("magnet", e.x, e.y, 0);
+    if (this.rng.chance(0.002 * pay)) this.drop("bomb", e.x, e.y, 0); // owner 27.10.: screen clears stay a rare treat
     if (rich) this.randomChest(e.x, e.y, 0.15 + luck * 0.08 + this.passive("bounty") * 0.04);
     // Crafting materials.
     if (!e.def.boss && !e.def.structure) {
@@ -1040,7 +1048,7 @@ export class Run {
         if (this.rng.chance(0.4)) this.dropMat("scrap", e.x - 6, e.y, 2);
         if (this.wave >= 5 && this.rng.chance(0.15)) this.dropMat("neon", e.x, e.y + 6, 1);
         if (this.stage === "depths" && this.wave >= 2 && this.rng.chance(0.2)) this.dropMat("pearl", e.x, e.y - 6, 1); // only down here
-      } else if (this.rng.chance(0.015)) this.dropMat("scrap", e.x, e.y, 1);
+      } else if (this.rng.chance(0.015 * pay)) this.dropMat("scrap", e.x, e.y, 1);
     }
     if (e.kind === "goldrat") { this.goldRats++; if (this.law && !this.law.chest) { for (let i = 0; i < 4; i++) this.drop("caps", e.x + i * 6 - 9, e.y, 2); this.onEvent("toast", `GOLDEN RAT NUMBER ${this.goldRats}`); return; } this.drop("jackpot", e.x, e.y, 0); this.onEvent("toast", "THE GOLDEN RAT DROPPED A JACKPOT CHEST!"); }
   }

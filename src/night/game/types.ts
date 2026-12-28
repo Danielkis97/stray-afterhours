@@ -51,6 +51,7 @@ export type Enemy = {
   loot: number; // XP stolen by bandits
   ax?: number; ay?: number; // where a dweller's move starts: the head of the ghost car's line
   numAcc: number; numT: number; numCrit: boolean; // aggregated damage numbers
+  pay?: number; // rules 5: leaves as much as this many of its kind (game/crowd)
   soul?: number; // time a Grave Shift soul last touched it; dying soon after raises a ghost
   mark?: number; // time an Alley Shade knife marked it; marked enemies take more damage
   // The Tower (game/tower): its line in the room's roster, one of those who must fall together, and beaten before (pays nothing more).

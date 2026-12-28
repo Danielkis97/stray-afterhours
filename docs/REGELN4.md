@@ -36,6 +36,9 @@ Nächte und Speicherstände von früher laufen weiter nach den Regeln, unter den
 ## Neue Gegner (`game/newfoes.ts`)
 - Counted Sheep ab Welle 3 (16 Leben, 6 Schaden), Runaway Cart ab Welle 8 (80 Leben, 15 Schaden, rollt mit 16 % des Lebens), Toll Collector ab Welle 10 (75 Leben, Schranke für 7 s, höchstens vier).
 
-## Was der Besitzer entscheiden sollte
-- Graviton (der Alien) sei "etwas zu stark": das ist eine alte Zahl und nicht angefasst.
-- Späte Wellen: bis zu 440 Gegner auf einmal (`40 + Welle * 24`). Weniger davon wäre ruhiger, ändert aber die Schwierigkeit.
+## Regeln 5: vom Besitzer am 28. Dezember entschieden (`game/crowd.ts`)
+- Späte Wellen, "weniger, aber stärker": bis Welle 9 bleibt alles, von Welle 10 bis 14 werden es schrittweise weniger, ab Welle 14 kommen zwei Drittel der einfachen Gegner. Jeder hält dann 1,5-mal so viel aus und lässt anderthalbmal so viel da (Erfahrung, Punkte, Chance auf Heilung und Münzen). Elite-Gegner, Bosse, Wachen und Aufgaben sind so viele und so stark wie vorher.
+- Gemessen mit einem Test-Spieler, der nicht stirbt (Cat, Bunny, Bull, Frog, je zwei Nächte bis Welle 33, ab Welle 12): Schaden je Minute 11,9 statt 11,4 Leben, im Schnitt 169 statt 225 Gegner, am vollsten 291 statt 460. Mit 1,25-mal Leben wäre es leichter geworden (9,7). Acht Nächte je Fall streuen stark; es ist ein Anhalt, kein Beweis.
+- Wer Siege zählt (Aufträge, Trophäen), braucht in späten Wellen bis zu einem Drittel länger.
+- Graviton (der Alien) macht 10 % weniger Schaden; seine Tricks sind unverändert.
+- Nächte und Speicherstände von früher laufen nach ihren alten Regeln weiter.
