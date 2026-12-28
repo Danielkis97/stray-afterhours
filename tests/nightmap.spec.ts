@@ -7,7 +7,7 @@ async function start(page: Page, how = "city", seed = 23758) {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.routeWebSocket(/:3140/, () => {});
   await page.addInitScript(() => { localStorage.setItem("stray-night-sound", JSON.stringify({ enabled: false, music: false, sfxVol: 0, musicVol: 0 }));
     const p = { id: "Xbox 360 Controller (XInput STANDARD GAMEPAD)", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; (window as any).__pad = p; Object.defineProperty(navigator, "getGamepads", { value: () => [(window as any).__pad], configurable: true }); });
-  await page.goto("/night.html?all&undercity=", { timeout: 90_000, waitUntil: "domcontentloaded" });
+  await page.goto("/night.html?all&depths&tower&undercity=", { timeout: 90_000, waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => { if ((window as any).__night?.hub) return true; const b = document.querySelector<HTMLElement>("#cr-save"); if (b?.offsetParent) b.click(); return false; }, null, { timeout: 90_000 });
   await page.evaluate(([how, seed]) => { const n = (window as any).__night; if (how === "deep") n.dive(); else if (how === "tower") n.climb(); else n.startRun({ seed, arcana: [] }); }, [how, seed] as const);
   await page.waitForFunction(`${N}.run?.phase === "play" && ${N}.run.time > 0.3`, null, { timeout: 60_000 }); await page.evaluate(`{ const r = ${N}.run; r.hurtPlayer = () => {}; r.spawnTick = () => {}; r.xp = -1e9; }`); return errors;
@@ -46,6 +46,7 @@ for (const [w, h, touch] of [[1422, 800, false], [1280, 720, false], [2560, 1440
 
 for (const how of ["deep", "tower"]) test(`below and in the Tower it is their own plan, large: ${how}`, async ({ page }) => {
   test.setTimeout(180_000); const errors = await start(page, how); await page.keyboard.press("m"); await expect(map(page)).toBeVisible(); await frames(page, 5);
+  expect(await page.evaluate(`${N}.run.stage`)).toBe(how === "deep" ? "depths" : "tower");
   const q = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#night-map")!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, s = new Set<number>(); for (let i = 0; i < d.length; i += 4) s.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return { w: c.width, n: s.size }; });
   expect(q.w).toBeGreaterThanOrEqual(480); expect(q.n).toBeGreaterThan(3); await page.keyboard.press("Escape"); expect((await state(page))[0]).toBe("play"); expect(errors).toEqual([]);
 });
