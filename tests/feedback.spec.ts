@@ -33,13 +33,18 @@ test("mirror: a colour for the hair is seen at once, a hat comes off, and one ca
   await page.click('[data-rail="stray"]'); await page.click('[data-step="hair:1"]'); await expect(page.locator("#cr-hat")).toBeVisible();
   await page.click('[data-rail="extras"]'); await page.click('[data-off="headwear"]'); await expect(page.locator(".cr-slot.on em")).toHaveText("None"); await expect(page.locator('[data-off="headwear"]')).toHaveCount(0);
   await page.click("#cr-undo"); await expect(page.locator("#cr-undo")).toBeDisabled();
-  await page.click('[data-rail="stray"]'); await page.click('[data-arch="smooth"]'); await expect(page.locator('[data-color^="fur:"]')).toHaveCount(0); await page.click('[data-arch="cat"]'); await expect(page.locator('[data-color^="fur:"]').first()).toBeVisible();
+  await page.click('[data-rail="stray"]'); await page.click('[data-arch="smooth"]'); await expect(page.locator('[data-color^="fur:"]')).toHaveCount(0); await page.click('[data-arch="whiskered"]'); await expect(page.locator('[data-color^="fur:"]').first()).toBeVisible();
 });
 
 for (const [w, h] of [[1422, 800], [1280, 720], [1920, 1080]] as const) test(`choosing somebody fits one screen at ${w}x${h}, on every page and for everybody`, async ({ page }) => {
   await page.setViewportSize({ width: w, height: h }); await town(page); await page.click('[data-heat="3"]');
   const over = await page.evaluate(() => { const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, out: string[] = []; for (const sp of [...document.querySelectorAll<HTMLElement>("#picks [data-sp]")].map((b) => b.dataset.sp)) { q(`[data-sp="${sp}"]`).click(); for (const t of ["who", "skills", "cred"]) { q(`[data-prep="${t}"]`).click(); for (const s of ["#lobby", ".prep-page", ".hero"]) { const e = q(s); if (e.scrollHeight > e.clientHeight + 1) out.push(`${sp} ${t} ${s} ${e.scrollHeight}/${e.clientHeight}`); } } } return out; });
   expect(over).toEqual([]); await expect(page.locator("#start")).toBeInViewport({ ratio: 1 }); await expect(page.locator("#picks [data-sp]").last()).toBeInViewport({ ratio: 1 });
+});
+
+test("a turned phone or another window: the faces still fill their frames", async ({ page }) => {
+  await town(page); const fills = () => page.locator("#picks img[data-face]").evaluateAll((l) => Math.min(...l.map((i) => i.getBoundingClientRect().width / i.parentElement!.clientWidth)));
+  for (const [w, h] of [[1024, 600], [390, 844], [844, 390], [1024, 768], [1422, 800]]) { await page.setViewportSize({ width: w, height: h }); await expect.poll(fills, { message: `${w}x${h}` }).toBeGreaterThan(0.94); }
 });
 
 test("who runs into a house sees the edge that holds him, and only then", async ({ page }) => {

@@ -437,7 +437,7 @@ function drawStage(dt: number) {
   c.drawImage(f[Math.floor(stageT * 7) % f.length], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
   const k = prepGrain(innerWidth, innerHeight), ui = uiNow(), wide = innerWidth / ui, mid = wide > 700 && wide <= 1100 && innerHeight / ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
-  if (mid !== $("lobby").classList.contains("mid")) $("lobby").classList.toggle("mid", mid);
+  if (mid !== $("lobby").classList.contains("mid")) { $("lobby").classList.toggle("mid", mid); fitFaces($("picks")); } // other rows, other frames
   const r = c.canvas.getBoundingClientRect(); drawPrep($<HTMLCanvasElement>("prep-art"), place, k, innerWidth, innerHeight, r.left + r.width / 2, r.bottom - 4 * k, dt);
 }
 
