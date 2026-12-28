@@ -78,7 +78,11 @@ import { RegionBanner, WorldMap } from "./gfx/worldmap";
 import { nearShrine, rollBlessings, useShrine, type Blessing } from "./game/objectives";
 import { boonBar, boonPage, workEvent, workPage } from "./ui/deeds";
 import { deedSign } from "./gfx/deedart";
-import { recordBottom, recordDawn, payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, UNLOCKS, type Profile, forgetRescue, ALL_AWAKE } from "./game/loot";
+import { recordBottom, recordDawn, payCred, classRecord, activeCharacter, saveCharacter, loadProfile, saveProfile, onStashTrim, rescue, STASH_MAX, STASH_WARN, type RunEntry, runsLeft, spendRun, equippedItems, formatStat, wornPower, isUnlocked, checkUnlocks, recordRun, type Profile, forgetRescue, ALL_AWAKE } from "./game/loot";
+import { markWays, SLEEPERS, stirring, type Gates, type WayMark } from "./game/wake";
+import { sleeperLine, sleeperPanel, statueHtml, STATUE_HINT, wakeReport, wokeNote } from "./ui/waking";
+import { drawStir, stoneOf } from "./gfx/wakeart";
+import { outwitted } from "./game/mechanics";
 import { DWELLERS, ASCENSIONS, CLASSES, CLASS_IDS, SKILLS, PASSIVES, ELEMENT_COLOR, ELEMENT_NAME, RARITY_COLOR, SLOTS, STAT_LABEL, ENEMIES, FUSIONS, BOSS_CYCLE, DEPTHS_ONLY, TOWER_ONLY, waveDef, type EnemyKind, type Slot, type ClassId, type SkillId } from "./data/content";
 import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
@@ -261,7 +265,7 @@ const BLESS_ICON: Record<string, number> = { dmg: 20, hp: 23, spd: 24, area: 22,
 // Scenes: the Undercity hub, expedition prep (the class/loadout screen) and the run itself.
 let scene: "intro" | "hub" | "prep" | "run" = "intro";
 let hub: Hub | null = null;
-let freshUnlocks: ClassId[] = [];
+let freshUnlocks: ClassId[] = [], waysWas: WayMark = {}; // who woke up in this night, and how far everybody was before it
 let freshSkills: SkillId[] = [];
 // Skill codex (data/codex). Dev builds with ?all open everything, like the Strays themselves.
 const skillsOpen = (_cls: ClassId) => (import.meta.env.DEV || import.meta.env.MODE === "bench") && new URLSearchParams(location.search).has("all");
@@ -281,7 +285,7 @@ fitScene(); addEventListener("resize", () => fitScene());
 function renderPicks() {
   $("picks").innerHTML = SPECIES.map((s) => {
     const locked = !isUnlocked(profile, s);
-    return `<button data-sp="${s}" style="--c:${ULTIMATES[s].color}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (locked)" : ""}"><img class="px" data-face="${s}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}${classRecord(profile, s as SpeciesId).dawns ? `<i class="sunup${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? " hot" : ""}" title="Saw the sun come up${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? ` on ${classRecord(profile, s as SpeciesId).dawnHeat}x heat` : ""}"></i>` : ""}</button>`;
+    return `<button data-sp="${s}" style="--c:${ULTIMATES[s].color}" class="${locked ? "locked" : ""}" aria-pressed="${s === classId}" aria-label="${CLASSES[s].title}${locked ? " (still asleep)" : ""}"><img class="px" data-face="${s}" alt=""/>${locked ? `<span class="lock">${sign("lock")}</span>` : ""}${classRecord(profile, s as SpeciesId).dawns ? `<i class="sunup${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? " hot" : ""}" title="Saw the sun come up${(classRecord(profile, s as SpeciesId).dawnHeat ?? 1) > 1 ? ` on ${classRecord(profile, s as SpeciesId).dawnHeat}x heat` : ""}"></i>` : ""}</button>`;
   }).join("");
   fitFaces($("picks"));
   document.querySelectorAll<HTMLButtonElement>("[data-sp]").forEach((b) => (b.onclick = () => { classId = b.dataset.sp as ClassId; renderPicks(); renderClass(); }));
@@ -297,10 +301,10 @@ function renderTabs() {
 }
 function renderClass() {
   const c = CLASSES[classId], sk = SKILLS[c.start], ult = ULTIMATES[classId];
-  const locked = !isUnlocked(profile, classId), u = UNLOCKS[classId];
+  const locked = !isUnlocked(profile, classId);
   $("class-title").textContent = `${c.title.toUpperCase()}`;
   $("class-style").innerHTML = `<span>${esc(c.style.toUpperCase())}</span><span class="nums">${c.hp} HP · speed ${Math.round(c.speed * 100)}%</span>`;
-  const shut = locked && u ? `<div class="unlock"><b>${sign("lock")} LOCKED</b><span>${esc(u.goal)} (${esc(u.progress(profile))})</span></div>` : "";
+  const shut = locked ? sleeperPanel(profile, classId, gates()) : "";
   $("class-info").innerHTML = `<div class="on-who">${shut}<div class="start"><img src="${icon(sk.icon)}" alt=""/><span>Signature: <b>${sk.name}</b> · ${sk.element ? ELEMENT_NAME[sk.element] : "NEUTRAL"}<br><small>${esc(sk.describe(1))}</small></span></div>${abilityPrep(classId, keyOf("use"))}<div class="start"><i class="ult-dot" style="--c:${ult.color}"></i><span>Ultimate: <b>${esc(ult.name)}</b> · ascends into ${esc(ASCENSIONS[classId].name)}<br><small>${esc(ult.blurb)}</small></span></div><div class="traits"><div class="perk">+ ${esc(c.perk.replace(/^\+/, ""))}</div><div class="drawback">− ${esc(c.drawback.replace(/^-/, ""))}</div></div></div><div class="on-skills">${arsenal(classId)}</div><div class="on-cred">${credPanel(classId)}</div>`;
   renderTabs();
   wireArsenal();
@@ -388,13 +392,13 @@ function renderDaily() {
   const b = $<HTMLButtonElement>("start");
   const locked = !isUnlocked(profile, classId);
   b.disabled = left <= 0 || locked;
-  b.textContent = locked ? "Locked Waker" : left ? (place === "depths" ? "Go down →" : place === "tower" ? "Climb →" : "Start the night →") : "Back after midnight";
+  b.classList.toggle("wk-shut", locked); b.textContent = locked ? "Still asleep" : left ? (place === "depths" ? "Go down →" : place === "tower" ? "Climb →" : "Start the night →") : "Back after midnight";
   syncStartM();
 }
 // Phones: the class grid sits below the start button, so a fixed bar starts the night with the Stray just picked.
 function syncStartM() {
   const b = $<HTMLButtonElement>("start"), m = $<HTMLButtonElement>("start-m");
-  m.disabled = b.disabled;
+  m.disabled = b.disabled; m.classList.toggle("wk-shut", b.classList.contains("wk-shut"));
   m.textContent = b.disabled ? b.textContent ?? "" : `Start as ${CLASSES[classId].title} →`;
 }
 /** What this step of heat adds beside the numbers, in words. */
@@ -412,6 +416,7 @@ const DEPTHS_AT = 10;
 const depthsOpen = () => profile.bestWave >= DEPTHS_AT || !!import.meta.env.DEV && new URLSearchParams(location.search).has("depths");
 /** The Tower behind the right gate: open for whoever brought one stroke of the bell back, from wherever. */
 const towerOpen = () => profile.bosses.length > 0 || !!import.meta.env.DEV && new URLSearchParams(location.search).has("tower");
+const gates = (): Gates => ({ depths: depthsOpen(), tower: towerOpen() });
 const placeOpen = (p: StageId) => (p === "depths" ? depthsOpen() : p === "tower" ? towerOpen() : true);
 // The prep screen belongs to whichever door the player came through.
 function renderPlace() {
@@ -433,8 +438,9 @@ function drawStage(dt: number) {
   c.clearRect(0, 0, SP_W, SP_W);
   // Prep shows the species character you will play, not the avatar.
   const f = speciesAtlas(classId as SpeciesId, lookFor(classId, credRank(credLevel(credOf(classRecord(profile, classId as SpeciesId)))))).frames.idle;
-  c.filter = isUnlocked(profile, classId) ? "none" : "brightness(0.25) saturate(0)";
-  c.drawImage(f[Math.floor(stageT * 7) % f.length], 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
+  const up = isUnlocked(profile, classId); c.filter = "none";
+  c.drawImage(up ? f[Math.floor(stageT * 7) % f.length] : stoneOf(classId as SpeciesId), 0, SP_W - 4 - SP_FOOT); // the whole frame: ears, hats and wings; the feet stand four pixels above its lower edge
+  if (!up) drawStir(c, classId as SpeciesId, 0, SP_W - 4 - SP_FOOT, stirring(profile, classId));
   // The picture behind it stands on the same pixels: the figure's feet are the line its ground is drawn on.
   const k = prepGrain(innerWidth, innerHeight), ui = uiNow(), wide = innerWidth / ui, mid = wide > 700 && wide <= 1100 && innerHeight / ui > 480; if (k !== grain) $("lobby").style.setProperty("--grain", `${(grain = k)}px`);
   if (mid !== $("lobby").classList.contains("mid")) { $("lobby").classList.toggle("mid", mid); fitFaces($("picks")); } // other rows, other frames
@@ -737,7 +743,7 @@ let bellTold = false; // whoever loads a save with strokes lying about is told o
 function bookRun(run: Run): Booked {
   const news: Booked["news"] = [];
   if (booked?.run === run) return booked;
-  profile = loadProfile(); bellWas = markBell(profile);
+  profile = loadProfile(); bellWas = markBell(profile); waysWas = markWays(profile);
   const won = run.phase === "victory", secured = won || run.phase === "extracted"; // home with the sun is home with everything
   const pay = Math.round(run.score / 500), carried = Math.round(run.caps);
   // Records, contracts and unlocks that count waves belong to the city; The Depths keep their own best.
@@ -771,14 +777,14 @@ function bookRun(run: Run): Booked {
   safely(() => { freshCred = run.wave > head || run.kills ? payCred(profile, run.classId as SpeciesId, run.wave + 1, run.kills, run.bossKills) : null; });
   safely(() => { recordRun(profile, run.classId as SpeciesId, cityWave, deep ? 0 : Math.round(run.score), keepers, run.kills, run.evos, !run.abandoned); freshSkills = before.filter((id) => !lockedFor(run.classId).includes(id)); });
   if (won) safely(() => run.stage === "depths" ? recordBottom(profile, run.classId as SpeciesId) : recordDawn(profile, run.classId as SpeciesId, run.heat));
-  safely(() => { freshUnlocks = checkUnlocks(profile); if (ALL_AWAKE) freshUnlocks = []; }); // nobody was asleep
   safely(() => { freshBond = !run.pals.crew.length || (run.wave < head + 2 && !run.pals.freed.length) ? [] : payBond(profile, run.pals.crew.map((p) => p.id)); });
   safely(() => payRivals(profile, run.rivals.met));
   if (!ordersRun && run.stage === "city") safely(() => { const n = settle(profile, run, !won && !secured && !run.abandoned), who = profile.nemesis && CLASSES[profile.nemesis.id as ClassId]?.title; if (n === "new" && who) news.push(() => setTimeout(() => toast(`${who.toUpperCase()} WILL REMEMBER YOU · EXPECT COMPANY`, true), 900)); });
-  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, extracted: secured,
+  safely(() => recordFeats(profile, { stage: run.stage, killsBy: run.killsBy, level: run.level, evos: run.evos, kills: run.kills, heat: run.heat, wave: run.wave + 1, goldRats: run.goldRats, cells: run.dive?.found, marks: run.marks.list.filter((m) => m.woken).map((m) => m.kind), bell: run.marks.rang, dances: run.marks.dances, pacts: run.dive?.pacts, floor: run.tower?.best, climbs: run.tower?.climbs, struck: run.tower?.struck, early: run.tower?.early, minutes: run.tower?.found, jammed: run.tower?.jammed, work: run.deeds?.list.filter((o) => o.done).length, outwit: outwitted(run), extracted: secured,
     legendaries: secured ? run.found.filter((it) => it.rarity === "legendary").length : 0, fullGear: SLOTS.every((s) => !!run.gear[s]) }));
   safely(() => { if (run.cross?.wound) gild(profile, run.bossKinds, run.tower?.best ?? 0, run.tower?.climbs ?? 0); });
   safely(() => { for (const t of questRun(profile, run)) tellNote({ kind: "step", title: QUEST[t.quest].title, text: t.next?.line ?? t.done.done, color: QUEST[t.quest].color, who: QUEST[t.quest].who }); });
+  safely(() => { freshUnlocks = checkUnlocks(profile); }); // after everything that may wake somebody
   if (ordersRun) {
     const o = ordersRun, r = bookOrders(profile, o, { score: run.score, wave: run.wave + 1, reached: run.law?.n ?? run.wave + 1, met: !!run.law?.met });
     if (r.first || (o.odd && newSign === o.law)) { newSign = null; news.push(() => setTimeout(() => toast(`A NEW SIGN BURNS IN LOWBELL · ${LAWS[o.law!].name.toUpperCase()}`, true), 600)); } else if (r.best) news.push(() => setTimeout(() => toast(o.odd ? "YOUR BEST ODD NIGHT" : o.day ? "YOUR BEST TONIGHT" : "NEW NIGHT ORDERS BEST", true), 600));
@@ -808,7 +814,7 @@ function enterHub(arrive = false) {
   if (!ch) { scene = "intro"; startShowcase(); $("lobby").classList.remove("hidden"); fitFaces($("picks")); return; }
   if (!hub) { hub = new Hub(ch.appearance); const told = new Map<string, number>(); hub.news = (id) => { const at = profile.history?.[0]?.at ?? 0; if (told.get(id) === at) return null; told.set(id, at); return heard(profile, id, { depths: depthsOpen(), tower: towerOpen(), need: DEPTHS_AT }); }; }
   hub.look = ch.appearance;
-  syncHub(); newDecks();
+  syncHub(); rouse(); newDecks();
   mapUp();
   renderer.setMap(hub.map);
   if (arrive) { hub.arriveAtPortal(); toast("BACK IN LOWBELL"); }
@@ -853,11 +859,18 @@ function useStation(s: Station) {
 }
 // Statues in the Hall of Strays pick the character you play.
 function pickStatue(sp: ClassId) {
-  if (!isUnlocked(profile, sp)) { const u = UNLOCKS[sp]; toast(`LOCKED · ${u ? u.goal.toUpperCase() : "NOT AWAKE YET"}`); return; }
+  if (!isUnlocked(profile, sp)) { toast(`${CLASSES[sp].title.toUpperCase()} IS STILL ASLEEP`); sound.play("thunk"); return; }
   classId = sp;
   syncHub();
   renderPicks(); renderClass();
   toast(`YOU ARE NOW ${CLASSES[sp].title.toUpperCase()}`, true);
+}
+/** Who stands in the Hall with open eyes, and how far the others are. */
+function syncStatues() { if (!hub) return; hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c))); hub.stir = ALL_AWAKE ? {} : Object.fromEntries(SLEEPERS.map((s) => [s, stirring(profile, s)])); }
+/** Somebody was earned down here, by a fish or a story, or long ago in an old save: the Hall says so. */
+function rouse() {
+  if (ALL_AWAKE) return;
+  const up = checkUnlocks(profile); if (up.length) { saveProfile(profile); tellNote(wokeNote(up)); sound.play("found"); } syncStatues();
 }
 function syncHub() {
   if (!hub) return;
@@ -865,8 +878,8 @@ function syncHub() {
   hub.spotter.host = placeHost;
   hub.bell.link = { profile: () => profile, open: () => bellStation(host), play: (c) => sound.play(c) }; hub.bell.refresh(); hub.odd.link = { done: () => oddDone(profile), open: () => { sound.play("page"); openOrders("odd"); } }; hub.tale.link = { profile: () => profile, call: (c) => tellNote({ kind: "new", over: c === CHAPTERS[0] ? undefined : "A NEW CHAPTER", title: "Thirteen Tolls", text: c.call, color: TALE_COLOR, who: c.who }) };
   hub.folk.link = { profile: () => profile, save: () => saveProfile(profile), tale: (title, text) => readCard({ kind: "story", title, lines: [{ text }], foot: "Noted on your world map" }), quest: (p) => hub!.quests.talk(p) };
-  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); }, open: placeOpen, talk: (s) => { hub!.travel = null; hub!.skate.stow(true); talkView.show(s); }, tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
-  hub.unlocked = new Set(CLASS_IDS.filter((c) => isUnlocked(profile, c)));
+  hub.quests.link = { profile: () => profile, save: () => { announceFeats(checkAchievements(profile), 2400); saveProfile(profile); rouse(); }, open: placeOpen, talk: (s) => { hub!.travel = null; hub!.skate.stow(true); talkView.show(s); }, tell: tellNote, changed: () => questLine(profile, bookHost) }; mend(profile); hub.quests.refresh(); questLine(profile, bookHost);
+  syncStatues();
   hub.selected = classId;
   hub.setYard(PAL_IDS.filter((id) => palsOf(profile).bond[id]));
   hub.records = { wave: profile.bestWave, score: profile.best, kills: profile.kills, runs: profile.runs };
@@ -1250,12 +1263,12 @@ function coachStep(r: Run, dt: number) {
 function openOrders(at?: OrdersTab) {
   board({
     profile: () => profile, who: () => classId, title: (id) => CLASSES[id].title, free: () => isUnlocked(profile, classId), overlay: (html) => overlay(html, "help"), close: closeOverlay, start: (o) => { if (loadSuspend()) { offerResume(); return; } startRun(o); }, sound: (c) => sound.play(c),
-    faces: () => `<div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (locked)"}" title="${CLASSES[q].title}${free ? "" : " · locked"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>`,
+    faces: () => `<div class="ord-who">${SPECIES.map((q) => { const free = isUnlocked(profile, q); return `<button data-who="${q}" style="--c:${ULTIMATES[q].color}" class="${free ? "" : "locked"}" aria-pressed="${q === classId}" aria-label="${CLASSES[q].title}${free ? "" : " (still asleep)"}" title="${CLASSES[q].title}${free ? "" : " · still asleep"}"><img class="px" data-face="${q}" alt=""/>${free ? "" : sign("lock")}</button>`; }).join("")}</div>`,
     cards: (ids) => ids.map((id, i) => epicCardHtml({ ...arcanaCard(ARCANA[id], i), attr: `data-order="${i}" tabindex="-1" aria-label="${esc(ARCANA[id].name)}: ${esc(ARCANA[id].gain)} ${esc(ARCANA[id].cost)}"` })).join(""),
     ready: (again) => {
       tiltCards(); fitFaces();
       document.querySelectorAll<HTMLButtonElement>("[data-who]").forEach((b) => (b.onclick = () => {
-        const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`LOCKED · ${UNLOCKS[q]?.goal.toUpperCase() ?? "NOT AWAKE YET"}`); sound.play("thunk"); return; }
+        const q = b.dataset.who as ClassId; if (!isUnlocked(profile, q)) { toast(`${CLASSES[q].title.toUpperCase()} IS STILL ASLEEP`); sound.play("thunk"); return; }
         if (q !== classId) { classId = q; syncHub(); renderPicks(); renderClass(); } sound.play("click"); again(); document.querySelector<HTMLElement>(`[data-who="${q}"]`)?.focus();
       }));
     },
@@ -1944,7 +1957,7 @@ for (const ev of ["pointerup", "keydown"]) addEventListener(ev, (e) => { if (e.i
 const placeHost = {
   world: () => worldOf(profile), play: (c: Parameters<typeof sound.play>[0]) => sound.play(c), boards: openBoards, passport: openPassport, read: readCard, fish: () => openFish(),
   device: (): Device => (input.pad.active ? "pad" : device), key: () => keyOf("use"), who: () => activeCharacter(profile)?.name ?? "",
-  changed: () => { const fresh = checkAchievements(profile); saveProfile(profile); announceFeats(fresh, 1600); },
+  changed: () => { const fresh = checkAchievements(profile); saveProfile(profile); announceFeats(fresh, 1600); rouse(); },
 };
 /** E, X, or a tap: use whatever is in reach. */
 function useNear() {
@@ -1958,7 +1971,8 @@ function hubPrompt(now: number) {
   document.body.classList.toggle("calm", scene === "hub" && h.spotter.calm);
   let what = "", id = "", hint = "";
   if (u) { id = u.kind ?? u.id; hint = u.hint; what = u.quiet && !u.id.startsWith("rest") && u.id !== "lens" && u.id !== "rod" ? `<b>${esc(u.name)}</b> · ${esc(u.use)}` : `${key} <b>${esc(u.name)}</b> · ${esc(u.use)}`; }
-  else if (s?.id === "statue") { id = "statue"; hint = "Twelve Wakers, twelve ways to fight. Pick yours here."; what = isUnlocked(profile, sp) ? `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}` : `${sign("lock")} <b>${esc(CLASSES[sp].title)}</b> · ${esc(UNLOCKS[sp]?.goal ?? "Not awake yet")}`; }
+  else if (s?.id === "statue" && !isUnlocked(profile, sp)) { id = "sleeper"; hint = STATUE_HINT; what = statueHtml(profile, sp, gates()); }
+  else if (s?.id === "statue") { id = "statue"; hint = "Twelve Wakers, twelve ways to fight. Pick yours here."; what = `${key} Play as <b>${esc(CLASSES[sp].title)}</b> · ${esc(CLASSES[sp].style)}${classId === sp ? " · selected" : ""}`; }
   else if (s?.shut) { id = `shut:${s.id}`; hint = ""; what = `<b>Closed.</b> ${s.shut}`; } // without a hint: what the shop is for is told when it opens
   else if (s) { id = s.id; hint = s.hint ?? ""; what = `${key} ${s.prompt}`; }
   else if (h.nearNpc) { id = "folk"; hint = "Everybody out here has something to say, and not the same thing twice."; what = `${key} Talk to <b>${esc(h.nearNpc.name)}</b> · ${esc(h.nearNpc.role.role)}`; }
@@ -2062,8 +2076,8 @@ function openEnd() {
   $("overlay").style.setProperty("--scene", won ? "none" : `url("${asset(`brand/scene/${back}.webp`)}")`);
   $("overlay").classList.add("scene");
   overlay(`<canvas class="end-hero" width="${SP_W}" height="${SP_FOOT + 16}" aria-hidden="true" hidden></canvas><div class="end-screen" style="max-width:760px">${slipHtml(slip)}
-    ${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
-    ${freshUnlocks.length ? `<div class="unlocked-banner">NEW WAKER UNLOCKED: ${freshUnlocks.map((s) => CLASSES[s].title.toUpperCase()).join(", ")}</div>` : ""}
+    ${freshUnlocks.length ? wakeReport(profile, freshUnlocks, gates(), waysWas) : ""}${skillsOpen(r.classId) && !freshSkills.length ? "" : nextSkillHtml(r.classId, classRecord(profile, r.classId as SpeciesId), freshSkills, icon)}
+    ${ALL_AWAKE || freshUnlocks.length ? "" : wakeReport(profile, [], gates(), waysWas)}
     ${lawPanel(r, true)}${endBell(bellWas, profile)}${credReport()}${bondReport()}${died ? caughtBy(r) : ""}${boonPage(r)}${damageMeter(r)}${diveCarried(r)}
     ${freshFeats.length ? `<div class="feat-row">${freshFeats.map((f) => `<span class="feat-chip" title="${esc(f.text)}"><img src="${trophyPic(f)}" alt=""/>${esc(f.name)}</span>`).join("")}</div>` : ""}
     ${MAT_IDS.some((m) => r.mats[m]) ? `<div class="mat-row ${secured ? "" : "lost"}">${matChips(r.mats)}<span>${secured ? "materials secured" : "materials lost"}</span></div>` : ""}
@@ -2147,7 +2161,7 @@ function openCodex(focus: ClassId = classId) {
     const next = own.find((s) => !isOpen(s));
     return `<div class="codex-row${cls === focus ? " focus" : ""}${isUnlocked(profile, cls) ? "" : " asleep"}" data-cls="${cls}"><div class="codex-who"><i class="face" style="--c:${ULTIMATES[cls].color}"><img data-face="${cls}" alt=""/></i><b>${esc(CLASSES[cls].title)}</b><small>${own.filter(isOpen).length}/${own.length}</small></div>
       <div class="ars-icons">${abilityChip(cls)}${own.map((s) => chip("skill", s.id, " own", isOpen(s) ? "" : `${s.goal!.text} (${Math.min(s.goal!.have(rec), s.goal!.need)}/${s.goal!.need})`)).join("")}</div>
-      <div class="codex-next">${next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
+      <div class="codex-next">${!isUnlocked(profile, cls) ? sleeperLine(profile, cls, gates()) : next ? `NEXT · ${esc(next.goal!.text.toUpperCase())} · ${Math.min(next.goal!.have(rec), next.goal!.need)}/${next.goal!.need}` : "ALL UNLOCKED"}</div></div>`;
   }).join("");
   overlay(`<div class="codex"><div class="eyebrow">SKILL CODEX · ${GOALS.length} SKILLS TO EARN PER WAKER</div><h2>Every Waker, every skill.</h2>
     <div class="codex-list">${rows}</div>

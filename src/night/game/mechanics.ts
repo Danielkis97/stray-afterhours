@@ -54,8 +54,12 @@ function walk(run: Run, e: Enemy, x: number, y: number, speed: number, dt: numbe
   const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d <= close) return true;
   const k = Math.min(d, speed * dt) / d; if (e.def.flying) { e.x += dx * k; e.y += dy * k; } else run.walls.move(e, dx * k, dy * k, e.r * 0.5); if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1; return false;
 }
+/** Every game of a keeper that somebody won tonight, once each. For the book after the night only: nothing in here reads it. */
+const won = new WeakMap<Run, Set<Own>>();
+export const outwitted = (run: Run) => won.get(run)?.size ?? 0;
+const win = (run: Run, o: Own) => { const l = won.get(run); if (l) l.add(o); else won.set(run, new Set([o])); };
 /** He was fooled. */
-const fooled = (run: Run, e: Enemy, secs: number, line: string, color: string) => { e.boss!.dazed = 0; daze(run, e, secs); say(run, e.x, e.y - overHead(e), line, color); run.shake = Math.max(run.shake, 0.5); run.sound?.play("c:own:win"); };
+const fooled = (run: Run, e: Enemy, secs: number, line: string, color: string) => { win(run, own(e)); e.boss!.dazed = 0; daze(run, e, secs); say(run, e.x, e.y - overHead(e), line, color); run.shake = Math.max(run.shake, 0.5); run.sound?.play("c:own:win"); };
 
 /** The frame all of them share: when one starts, that it stops when he changes, and that only one runs at a time. */
 function game(name: string, read: string, g: { every?: number; start(run: Run, e: Enemy, o: Own): boolean | void; run(run: Run, e: Enemy, o: Own, dt: number): void; busy?(o: Own): boolean; guard?(run: Run, e: Enemy, o: Own): number }): Mechanic {
@@ -157,7 +161,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
       const to = Math.atan2(run.py - e.y, run.px - e.x), off = Math.atan2(Math.sin(to - o.ang), Math.cos(to - o.ang)); o.ang += Math.max(-SHIELD.turn * dt, Math.min(SHIELD.turn * dt, off)); o.hit = Math.max(0, (o.hit ?? 0) - dt);
       if (o.t > SHIELD.time) o.on = 0;
     },
-    guard(run, e, o) { const to = Math.atan2(run.py - e.y, run.px - e.x), off = Math.abs(Math.atan2(Math.sin(to - o.ang), Math.cos(to - o.ang))); if (off < SHIELD.half) { o.hit = 0.15; return SHIELD.front; } return off > Math.PI / 2 ? SHIELD.back : 1; },
+    guard(run, e, o) { const to = Math.atan2(run.py - e.y, run.px - e.x), off = Math.abs(Math.atan2(Math.sin(to - o.ang), Math.cos(to - o.ang))); if (off < SHIELD.half) { o.hit = 0.15; return SHIELD.front; } if (off > Math.PI / 2) { win(run, o); return SHIELD.back; } return 1; },
   }),
   // Three cards, one star. She has done this since before there were cards.
   madamenine: game("Find the Star", "Watch the star, then stand on its card.", {
@@ -203,7 +207,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
   mothmother: game("The Lantern", "Touch the lantern. She cannot leave a light alone.", {
     start(run, _e, o) { const a = run.rng.range(0, Math.PI * 2), p = floor(run, run.px + Math.cos(a) * LANTERN.far, run.py + Math.sin(a) * LANTERN.far); o.x = p.x; o.y = p.y; },
     run(run, e, o, dt) {
-      if (!o.lit) { if (o.t > 0.5 && near(run, o.x, o.y, LANTERN.reach)) { o.lit = 1; o.t = 0; run.telegraphs = run.telegraphs.filter((t) => t.own !== e.id); e.state = 0; e.tell = false; e.boss!.mk = 0; e.boss!.z = 0; run.sound?.play("c:own:win"); say(run, o.x, o.y - 34, "OOH, A LIGHT", "#ffe08a"); } else if (o.t > LANTERN.waits) o.on = 0; return; }
+      if (!o.lit) { if (o.t > 0.5 && near(run, o.x, o.y, LANTERN.reach)) { o.lit = 1; o.t = 0; win(run, o); run.telegraphs = run.telegraphs.filter((t) => t.own !== e.id); e.state = 0; e.tell = false; e.boss!.mk = 0; e.boss!.z = 0; run.sound?.play("c:own:win"); say(run, o.x, o.y - 34, "OOH, A LIGHT", "#ffe08a"); } else if (o.t > LANTERN.waits) o.on = 0; return; }
       if (o.t > LANTERN.lit) { o.on = 0; return; }
       const a = o.t * 2.6; walk(run, e, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 16, e.def.speed * 3, dt, 2);
     },

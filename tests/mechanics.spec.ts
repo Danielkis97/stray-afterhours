@@ -35,7 +35,7 @@ const SETUP = `(async () => {
       if (kind === "silverback" && secs > 1 && secs < 1.02) { const g = mech.MECHANICS[kind].guard; r.px = e.x + Math.cos(o.ang) * 60; r.py = e.y + Math.sin(o.ang) * 60; front = g(r, e); r.px = e.x - Math.cos(o.ang) * 60; r.py = e.y - Math.sin(o.ang) * 60; back = g(r, e); }
       if (o.hid) { hid++; const was = e.hp; r.dealDamage(e, 50, null, { noCrit: true }); if (e.hp < was) free++; }
       if (kind === "mothmother" && o.lit) more = mech.MECHANICS[kind].guard(r, e); r.hp = r.stats.maxHp; const h = r.hp; tick(r); hurt = Math.max(hurt, (h - r.hp) / r.stats.maxHp); if ((e.boss.stars ?? 0) > r.time) dazed = true; }
-    return { kind, after, secs: Math.round(secs * 10) / 10, dazed, hurt, front, back, more, hid, free, healed: e.hp > hp, off: !e.boss.own?.on, inv: e.boss.inv ?? 0 }; };
+    return { kind, after, secs: Math.round(secs * 10) / 10, dazed, hurt, front, back, more, hid, free, healed: e.hp > hp, off: !e.boss.own?.on, inv: e.boss.inv ?? 0, won: mech.outwitted(r) }; };
   const key = (q) => [q.score, q.kills, Math.round(q.px * 100), Math.round(q.py * 100), Math.round(q.hp * 100), q.wave, q.bossKills, q.enemies.length, q.enemies.reduce((n, e) => n + Math.round(e.x + e.y + e.hp), 0)].join();
   const same = (kind) => { const r = meet(kind, { seed: 11, n: 0 }); r.devSetSkill(r.skills[0].id, 5); r.devSetPassive("vitality", 5); let games = 0, was = 0; for (let i = 0; i < 34 * 60; i++) { if (i === 20 * 60) r.devBossPhase(); const w = (i / 60) * 0.8; tick(r, Math.round(Math.cos(w) * 127) / 127, Math.round(Math.sin(w) * 127) / 127, i % 150 === 0, true); const on = r.boss?.boss.own?.on ? 1 : 0; if (on && !was) games++; was = on; } return { kind, games, same: key(r) === key(Run.replay("bull", {}, 11, 1, JSON.parse(JSON.stringify(r.log)), hooks)) }; };
   W.M = { Run, RULES, mech, BOSS_CYCLE, meet, until, tick, play, answer, wrong, same };
@@ -51,7 +51,7 @@ test("every keeper has a game of his own, with a name and one line", async () =>
 test("the right answer stops him and costs nothing", async () => {
   test.setTimeout(120_000); const page = await room(SETUP);
   const out = await page.evaluate(() => { const M = (globalThis as any).M; return M.BOSS_CYCLE.map((k: string) => M.play(k, M.answer)); });
-  for (const q of out) { expect(q.after, q.kind).toBeGreaterThan(6); expect(q.off, q.kind).toBe(true); expect(q.hurt, q.kind).toBe(0); expect(q.healed, q.kind).toBe(false); expect(q.dazed, q.kind).toBe(!["silverback", "mothmother"].includes(q.kind)); }
+  for (const q of out) { expect(q.after, q.kind).toBeGreaterThan(6); expect(q.off, q.kind).toBe(true); expect(q.hurt, q.kind).toBe(0); expect(q.healed, q.kind).toBe(false); expect(q.dazed, q.kind).toBe(!["silverback", "mothmother"].includes(q.kind)); expect(q.won, `${q.kind} counts once`).toBe(1); }
   const by = Object.fromEntries(out.map((q: any) => [q.kind, q])); expect(by.silverback.front).toBeLessThan(0.3); expect(by.silverback.back).toBeGreaterThan(1.2); expect(by.mothmother.more).toBeGreaterThan(1.2);
   expect(by.gatorking.hid).toBeGreaterThan(60); expect(by.gatorking.free).toBe(0); expect(by.gatorking.inv).toBeLessThan(0.1); // nobody hits him under the street, and he comes out again
 });
@@ -59,7 +59,7 @@ test("the right answer stops him and costs nothing", async () => {
 test("the wrong answer costs less than one of his big blows, and it is over in time", async () => {
   test.setTimeout(120_000); const page = await room(SETUP);
   const out = await page.evaluate(() => { const M = (globalThis as any).M; return M.BOSS_CYCLE.map((k: string) => M.play(k, M.wrong)); });
-  for (const q of out) { expect(q.off, q.kind).toBe(true); expect(q.secs, q.kind).toBeLessThan(13); expect(q.dazed, q.kind).toBe(false); expect(q.hurt, q.kind).toBeLessThan(0.3); if (!["silverback", "mothmother", "ratking"].includes(q.kind)) expect(q.hurt, q.kind).toBeGreaterThan(0.02); }
+  for (const q of out) { expect(q.off, q.kind).toBe(true); expect(q.secs, q.kind).toBeLessThan(13); expect(q.dazed, q.kind).toBe(false); expect(q.hurt, q.kind).toBeLessThan(0.3); if (q.kind !== "silverback") expect(q.won, q.kind).toBe(0); if (!["silverback", "mothmother", "ratking"].includes(q.kind)) expect(q.hurt, q.kind).toBeGreaterThan(0.02); }
   expect(out.find((q: any) => q.kind === "ratking").healed).toBe(true);
 });
 

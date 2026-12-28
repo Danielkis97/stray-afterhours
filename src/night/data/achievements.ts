@@ -7,7 +7,7 @@ import { LAW_IDS, LAWS } from "./oddnights";
 import { NOTES } from "./notes";
 import { ENEMIES, TOWER_ONLY } from "./content";
 import { SPECIES_IDS } from "../gfx/species";
-import { ALL_AWAKE, type Profile } from "../game/loot";
+import type { Profile } from "../game/loot";
 import { EPITAPHS, LETTERS, PICTURES, STORIES } from "./placetexts";
 import { ERRANDS, QUESTS } from "./quests";
 import { MISSION_KINDS } from "./missions";
@@ -38,6 +38,7 @@ export type Feats = {
   tower?: number; // highest floor of the Tower
   climbs?: number; struck?: number; early?: number; // how often to the very top; bells heard; bells struck before their time
   minutes?: number; jammed?: number; // the missing minute found; Perpetua's key jammed
+  work?: number; outwit?: number; // pieces of the night's work finished; keepers beaten at their own games (both for game/wake)
 };
 export const feats = (p: Profile): Feats => (p.feats ??= { got: {} });
 
@@ -46,8 +47,8 @@ export type Achievement = { id: string; name: string; text: string; need: number
 const BOSS_KINDS = Object.values(ENEMIES).filter((e) => e.boss && e.kind !== "rival" && !TOWER_ONLY.includes(e.kind)).map((e) => e.kind as string);
 const bossName = (k: string) => ENEMIES[k as keyof typeof ENEMIES]?.name ?? k;
 const heatWave = (f: Feats, h: number) => f.heat?.[String(h)] ?? 0;
-// While all twelve are open from the start, being open is no feat: then a night played as somebody counts.
-const strays = (p: Profile) => SPECIES_IDS.filter((s) => (ALL_AWAKE ? (p.perClass?.[s]?.runs ?? 0) > 0 : p.unlocked?.includes(s))).length;
+// Being awake is no feat, whether all twelve are from the start or some have been woken: a night played as somebody counts.
+const strays = (p: Profile) => SPECIES_IDS.filter((s) => (p.perClass?.[s]?.runs ?? 0) > 0).length;
 const straysAt = (p: Profile, w: number) => SPECIES_IDS.filter((s) => (p.perClass?.[s]?.bestWave ?? 0) >= w).length;
 
 const A: Achievement[] = [];
@@ -91,9 +92,9 @@ add("Builds", "evo-2", "Fully Evolved", "Evolve two skills in one run.", 2, (_, 
 add("Builds", "level-20", "Seasoned", "Reach level 20 in a run.", 20, (_, f) => f.topLevel ?? 0);
 add("Builds", "level-40", "No Ceiling", "Reach level 40 in a run.", 40, (_, f) => f.topLevel ?? 0);
 // strays
-add("Wakers", "strays-4", "Gang of Four", ALL_AWAKE ? "Finish a night as 4 different Wakers." : "Unlock 4 Wakers.", 4, (p) => strays(p));
-add("Wakers", "strays-8", "Full Crew", ALL_AWAKE ? "Finish a night as 8 different Wakers." : "Unlock 8 Wakers.", 8, (p) => strays(p));
-add("Wakers", "strays-12", "Nobody Sleeps", ALL_AWAKE ? "Finish a night as every one of the 12 Wakers." : "Unlock all 12 Wakers.", 12, (p) => strays(p));
+add("Wakers", "strays-4", "Gang of Four", "Finish a night as 4 different Wakers.", 4, (p) => strays(p));
+add("Wakers", "strays-8", "Full Crew", "Finish a night as 8 different Wakers.", 8, (p) => strays(p));
+add("Wakers", "strays-12", "Nobody Sleeps", "Finish a night as every one of the 12 Wakers.", 12, (p) => strays(p));
 add("Wakers", "versatile", "Versatile", "Reach wave 10 with 6 different Wakers.", 6, (p) => straysAt(p, 10));
 add("Wakers", "master-of-all", "Master of All", "Reach wave 20 with all 12 Wakers.", 12, (p) => straysAt(p, 20));
 // the depths
@@ -193,7 +194,7 @@ export function checkAchievements(p: Profile, now = Date.now()): Achievement[] {
 }
 
 /** What a finished run adds to the lifetime counters. */
-export type RunFeats = { stage?: string; floor?: number; climbs?: number; struck?: number; early?: number; minutes?: number; jammed?: number; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
+export type RunFeats = { stage?: string; floor?: number; climbs?: number; struck?: number; early?: number; minutes?: number; jammed?: number; work?: number; outwit?: number; killsBy?: Record<string, number>; level: number; evos: number; kills: number; heat: number; wave: number; goldRats: number; cells?: number; marks?: string[]; bell?: boolean; dances?: number; pacts?: number; extracted: boolean; legendaries: number; fullGear: boolean };
 export function recordFeats(p: Profile, r: RunFeats) {
   const f = feats(p);
   f.topLevel = Math.max(f.topLevel ?? 0, r.level);
@@ -202,6 +203,8 @@ export function recordFeats(p: Profile, r: RunFeats) {
   f.goldRats = (f.goldRats ?? 0) + r.goldRats;
   f.cells = (f.cells ?? 0) + (r.cells ?? 0);
   f.pacts = (f.pacts ?? 0) + (r.pacts ?? 0);
+  if (r.work) f.work = (f.work ?? 0) + r.work;
+  if (r.outwit) f.outwit = (f.outwit ?? 0) + r.outwit;
   if (r.marks?.length) f.marks = [...new Set([...(f.marks ?? []), ...r.marks])];
   if (r.bell) f.bells = (f.bells ?? 0) + 1;
   if (r.dances) f.dances = (f.dances ?? 0) + r.dances;

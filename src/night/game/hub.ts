@@ -13,6 +13,7 @@ import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
 import { figureAt, warmFigure, windOn, type WAnim } from "../gfx/walker";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
+import { drawSleep, drawStir, stoneOf } from "../gfx/wakeart";
 import { CLASSES, type ClassId } from "../data/content";
 import { ctxText } from "../gfx/font";
 import { FlowField } from "../world/flow";
@@ -98,7 +99,7 @@ export class Hub {
   /** During a talk at the foot of the picture: no keys over anything. */
   quiet = false;
   // Set by the app: which species can be played, and which one is selected.
-  unlocked = new Set<string>();
+  unlocked = new Set<string>(); /** 0..1 how far those still asleep have been earned (game/wake). */ stir: Partial<Record<string, number>> = {};
   // Shown on the plaza records screen; set by the app.
   records = { wave: 0, score: 0, kills: 0, runs: 0 };
   /** The freed ones that live around the Shelter; set by the app. */
@@ -350,13 +351,14 @@ export class Hub {
         if (!open) c.drawImage(chains.img, X(st.x - chains.ax), Y(st.y - 82)); // an opened gate has dropped its chains
       } });
     }
-    // Statues: the species figure on its plinth; locked ones are dark silhouettes.
+    // Statues: the species figure on its plinth; those still asleep are stone.
     for (const st of this.stations) {
       if (st.id !== "statue" || !r.onScreen(st.x, st.y, 60)) continue;
       const sp = st.species!, open = this.unlocked.has(sp), frames = speciesAtlas(sp).frames.idle;
-      const img = open ? frames[Math.floor(this.t * 6 + SPECIES_IDS.indexOf(sp)) % frames.length] : silhouette(sp);
+      const img = open ? frames[Math.floor(this.t * 6 + SPECIES_IDS.indexOf(sp)) % frames.length] : stoneOf(sp);
       list.push({ y: st.y + 1, draw: () => {
         c.drawImage(img, X(st.x - SP_W / 2), Y(st.y - 12 - SP_FOOT));
+        if (!open) { drawStir(c, sp, X(st.x - SP_W / 2), Y(st.y - 12 - SP_FOOT), this.stir[sp] ?? 0); drawSleep(c, sp, X(st.x), Y(st.y - 12 - SP_FOOT), this.t + SPECIES_IDS.indexOf(sp) * 0.7); }
         if (this.selected === sp) { c.strokeStyle = "#ffd25c"; c.lineWidth = 1; c.strokeRect(X(st.x - 15) + 0.5, Y(st.y - 3) + 0.5, 30, 4); }
       } });
     }
@@ -508,22 +510,6 @@ const SHOWN: Record<string, WAnim> = { wave: "wave", dance: "dance", gg: "cheer"
 function doing(t: number, moving: boolean, e: { e: string; life: number } | null): [WAnim, number] {
   if (moving) return ["run", t]; if (e && SHOWN[e.e]) return [SHOWN[e.e], 2.5 - e.life];
   const u = t % 13; return u > 11.75 ? ["gesture", u - 11.75] : ["idle", t];
-}
-// Dark silhouettes for statues of species not unlocked yet.
-const sil = new Map<string, HTMLCanvasElement>();
-function silhouette(sp: SpeciesId) {
-  let s = sil.get(sp);
-  if (s) return s;
-  const src = speciesAtlas(sp).frames.idle[0];
-  s = document.createElement("canvas");
-  s.width = src.width; s.height = src.height;
-  const x = pen(s);
-  x.drawImage(src, 0, 0);
-  x.globalCompositeOperation = "source-atop";
-  x.fillStyle = "#2a2838";
-  x.fillRect(0, 0, s.width, s.height);
-  sil.set(sp, s);
-  return s;
 }
 // The Undercity's light follows the real clock: deep blue at night, purple at dusk and dawn.
 function clockAmbient() {
