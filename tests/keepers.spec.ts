@@ -6,7 +6,7 @@ import { room, shut } from "./bare";
 const SETUP = `(async () => {
   const [{ Run, RULES }, ring, airs, { PAIRS }, { BOSS_CYCLE, ENEMIES }, plan, { Rng }, mech] = await Promise.all(["game/run", "game/ringspot", "game/airs", "data/pairs", "data/content", "game/keeperplan", "core/rng", "game/mechanics"].map((p) => load(p)));
   const hooks = { openShrine() {}, pickShrine() {} };
-  const make = (o = {}) => { const r = new Run(o.who ?? "bull", {}, o.seed ?? 7, 1); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); return r; };
+  const make = (o = {}) => { const r = new Run(o.who ?? "bull", {}, o.seed ?? 7, 1, [], [], "city", [], null, o.rules ?? RULES); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); return r; };
   // Brings a keeper: place in the row, and what is wanted of him.
   const meet = (n, t = {}, o = {}) => { const r = make(o); r.phase = "play"; r.devTurn(n, t); r.devSkipWave(n * 5 + 4); return r; };
   // Plays on with somebody who walks in circles and does not die; "hit" is what a keeper loses a second.

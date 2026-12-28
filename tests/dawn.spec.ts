@@ -22,7 +22,7 @@ test("the Landlord's fall opens the morning, only in the city and only under the
   const out = await page.evaluate(async () => {
     const { Run, RULES } = await (globalThis as any).load("game/run"), hooks = { openShrine() {}, pickShrine() {} };
     const key = (q: any) => [Math.round(q.score), q.kills, Math.round(q.px * 100), Math.round(q.hp * 100), q.wave, q.phase, q.dawn, q.enemies.length].join();
-    const play = (o: any, answer?: boolean) => { const r = new Run("bull", {}, 77, o.heat ?? 1, [], [], o.stage ?? "city"); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k: string) => r.said.push(k); r.phase = "play"; r.devSkipWave(o.wave ?? 49); r.devKillBoss();
+    const play = (o: any, answer?: boolean) => { const r = new Run("bull", {}, 77, o.heat ?? 1, [], [], o.stage ?? "city", [], null, o.rules ?? RULES); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k: string) => r.said.push(k); r.phase = "play"; r.devSkipWave(o.wave ?? 49); r.devKillBoss();
       let open = -1, hurt = 0; for (let i = 0; i < 60 * (o.s ?? 30) && !["dead", "victory"].includes(r.phase); i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.chooseArcana(0);
         if (r.dawn === "soon") { const h = r.hp; r.hurtPlayer(9999, undefined, true); hurt += h - r.hp; }
         if (r.dawn === "open" && open < 0) { open = r.time; if (answer !== undefined) r.chooseDawn(answer); }

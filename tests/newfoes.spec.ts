@@ -6,7 +6,7 @@ import { room, shut } from "./bare";
 const SETUP = `(async () => {
   const L = globalThis.load, [{ Run }, { waveDef, ENEMIES, LATER }, { BAR, CART, QUEUE }] = await Promise.all(["game/run", "data/content", "game/newfoes"].map((p) => L(p)));
   const S = 1 / 60, quiet = (r) => { r.spawnTick = () => {}; r.swarmEvent = () => {}; r.eventT = -1; r.goldT = 0; r.skills = []; r.enemies = []; r.street.step = () => {}; return r; };
-  const make = (rules = 4, seed = 5) => { const r = new Run("cat", {}, seed, 1); r.log.rules = rules; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); return r; };
+  const make = (rules = 4, seed = 5) => { const r = new Run("cat", {}, seed, 1, [], [], "city", [], null, rules); r.log.rules = rules; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); return r; };
   const key = (r) => JSON.stringify([r.tick, r.hp, r.px, r.py, r.score, r.kills, r.caps, r.enemies.map((e) => [e.kind, e.x, e.y, e.hp, e.state, e.lead]), r.newfoes.bars]);
   const add = (r, kind, x, y) => { const e = r.addEnemy(kind, x, y); e.spawn = 0; e.cd = 0; return e; };
   // an open place: so many pixels free all round

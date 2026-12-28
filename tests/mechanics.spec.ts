@@ -6,7 +6,7 @@ import { room, shut } from "./bare";
 const SETUP = `(async () => {
   const [{ Run, RULES }, mech, { BOSS_CYCLE }] = await Promise.all(["game/run", "game/mechanics", "data/content"].map((p) => load(p)));
   const hooks = { openShrine() {}, pickShrine() {} }, W = globalThis;
-  const meet = (kind, o = {}) => { const r = new Run("bull", {}, o.seed ?? 7, 1); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.phase = "play"; r.devTurn(o.n ?? 2, { kind, air: "fire" }); r.devSkipWave((o.n ?? 2) * 5 + 4); return r; };
+  const meet = (kind, o = {}) => { const r = new Run("bull", {}, o.seed ?? 7, 1, [], [], "city", [], null, o.rules ?? RULES); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t) => r.said.push(k + ":" + t); r.phase = "play"; r.devTurn(o.n ?? 2, { kind, air: "fire" }); r.devSkipWave((o.n ?? 2) * 5 + 4); return r; };
   const tick = (r, x = 0, y = 0, dash = false, mortal = false) => { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.chooseArcana(0); if (!mortal) r.hp = r.stats.maxHp; r.step(1 / 60, x, y, dash); };
   // Until his game begins. His ordinary moves are kept quiet, so that what is measured belongs to the game.
   const until = (r, s = 40) => { for (let i = 0; i < s * 60; i++) { if (r.boss?.boss.own?.on) return i / 60; if (r.boss) { r.boss.cd = 9; r.skills = []; } tick(r); } return -1; };
@@ -31,7 +31,7 @@ const SETUP = `(async () => {
   };
   const play = (kind, how) => { const r = meet(kind), after = until(r); if (after < 0) return { kind, after }; const e = r.boss, hp = e.hp = e.max * 0.8; const was = r.hurtPlayer.bind(r); r.hurtPlayer = (d, src, pure) => { if (src === e && Math.hypot(e.x - r.px, e.y - r.py) < e.r + 8 && !mech.MECHANICS[kind].busy(r, e)) return; was(d, src, pure); }; // walking into him is not part of it
     let hurt = 0, secs = 0, dazed = false, front = 1, back = 1, more = 1, hid = 0, free = 0;
-    for (; secs < 20 && e.boss.own?.on; secs += 1 / 60) { const o = e.boss.own, p = how[kind](r, e, o); e.cd = 9; if (p) { r.px = p.x; r.py = p.y; } r.iframes = 0;
+    for (; secs < 20 && e.boss.own?.on; secs += 1 / 60) { if (kind === "fatcat" && !e.boss.own.down) { e.x = r.arena.x; e.y = r.arena.y; } const o = e.boss.own, p = how[kind](r, e, o); e.cd = 9; if (p) { r.px = p.x; r.py = p.y; } r.iframes = 0;
       if (kind === "silverback" && secs > 1 && secs < 1.02) { const g = mech.MECHANICS[kind].guard; r.px = e.x + Math.cos(o.ang) * 60; r.py = e.y + Math.sin(o.ang) * 60; front = g(r, e); r.px = e.x - Math.cos(o.ang) * 60; r.py = e.y - Math.sin(o.ang) * 60; back = g(r, e); }
       if (o.hid) { hid++; const was = e.hp; r.dealDamage(e, 50, null, { noCrit: true }); if (e.hp < was) free++; }
       if (kind === "mothmother" && o.lit) more = mech.MECHANICS[kind].guard(r, e); r.hp = r.stats.maxHp; const h = r.hp; tick(r); hurt = Math.max(hurt, (h - r.hp) / r.stats.maxHp); if ((e.boss.stars ?? 0) > r.time) dazed = true; }

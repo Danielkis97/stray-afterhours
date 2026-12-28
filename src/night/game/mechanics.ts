@@ -46,8 +46,8 @@ const share = (run: Run, e: Enemy, k: number) => (run.stats.maxHp * k * (e.boss!
 const near = (run: Run, x: number, y: number, r: number) => Math.hypot(run.px - x, run.py - y) < r;
 const say = (run: Run, x: number, y: number, text: string, color: string, big = true) => { run.particles.push({ x, y, vx: 0, vy: -9, life: 1.5, max: 1.5, color, size: 1, kind: "text", text, big }); };
 const floor = (run: Run, x: number, y: number, edge = 36) => nearFloor(run.col, x, y, run.arena!, edge) ?? { x: run.arena!.x, y: run.arena!.y };
-/** Moves somebody along, walls and all. */
-const carry = (run: Run, who: Enemy | null, dx: number, dy: number) => { if (who) { run.col.move(who, dx, dy, who.r * 0.6); return; } const p = { x: run.px, y: run.py }; run.col.move(p, dx, dy, 6); run.px = p.x; run.py = p.y; };
+/** Moves somebody along, walls and all. The player is never carried into the border: it costs life there. */
+const carry = (run: Run, who: Enemy | null, dx: number, dy: number) => { if (who) { run.col.move(who, dx, dy, who.r * 0.6); return; } const p = { x: run.px, y: run.py }; run.col.move(p, dx, dy, 6); const a = run.arena; if (a) { const was = Math.hypot(run.px - a.x, run.py - a.y), d = Math.hypot(p.x - a.x, p.y - a.y); if (d > was && d > run.arenaRadius() - 14) return; } run.px = p.x; run.py = p.y; };
 /** On his way to a place, nothing else in mind. True when he is there. */
 function walk(run: Run, e: Enemy, x: number, y: number, speed: number, dt: number, close = 6) {
   const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d <= close) return true;
@@ -187,6 +187,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
       o.half = Math.sqrt(far * far - cut * cut); o.beat = BELT.warn + BELT.every;
     },
     run(run, e, o, dt) {
+      const a = run.arena!, cut = o.dx ? o.y - a.y : o.x - a.x, room = run.arenaRadius() - 44; o.half = Math.max(40, Math.min(o.half, Math.sqrt(Math.max(0, room * room - cut * cut)))); // water that rises pushes the press inwards
       if (o.t < BELT.warn) return; if (o.t > BELT.time) { o.on = 0; return; }
       const on = (x: number, y: number) => { const rx = x - o.x, ry = y - o.y, along = rx * o.dx + ry * o.dy, side = Math.abs(rx * o.dy - ry * o.dx); return side < BELT.wide / 2 && Math.abs(along) < o.half; };
       if (on(run.px, run.py) && run.dashT <= 0) carry(run, null, o.dx * BELT.speed * dt, o.dy * BELT.speed * dt);

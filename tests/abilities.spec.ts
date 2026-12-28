@@ -10,7 +10,7 @@ const SETUP = `(async () => {
   const hooks = { openShrine() {}, pickShrine() {} };
   // A quiet street: nobody comes by himself, nobody levels, and the skills keep still, so only the ability speaks.
   const quiet = (cls, o = {}) => {
-    const r = new Run(cls, {}, o.seed ?? 7, 1, [], [], o.stage ?? "city"); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t, d) => r.said.push([k, t, d]); r.calls = []; r.sound = { play: (c) => r.calls.push(c), loop() {} };
+    const r = new Run(cls, {}, o.seed ?? 7, 1, [], [], o.stage ?? "city", [], null, o.rules ?? RULES); r.log.rules = o.rules ?? RULES; r.said = []; r.onEvent = (k, t, d) => r.said.push([k, t, d]); r.calls = []; r.sound = { play: (c) => r.calls.push(c), loop() {} };
     r.spawnTick = () => {}; r.street.step = () => {}; r.rivals.step = () => {}; r.missions.step = () => {}; r.swarmEvent = () => {}; r.eventT = 1e9; r.goldT = 1e9; r.level = o.level ?? 3; r.xp = -1e9; for (const s of r.skills) s.cd = 1e9; r.enemies.length = 0; r.shots.length = 0;
     // An open place to stand on.
     if (!r.indoors) { let best = null; for (let y = 300; y < 1500 && !best; y += 32) for (let x = 300; x < 2500 && !best; x += 32) { let ok = true; for (let dy = -120; dy <= 120 && ok; dy += 8) for (let dx = -200; dx <= 200 && ok; dx += 8) if (r.col.blocked(x + dx, y + dy)) ok = false; if (ok) best = { x, y }; } if (best) { r.px = best.x; r.py = best.y; } }
@@ -174,7 +174,7 @@ test("who beat you comes back for two nights, says so, and then lets it go", asy
     // In the night itself: the first duel is his, he says so, and a replay knows it from the log.
     const make = () => { const r = new G.Run("cat", {}, 41, 0.1); r.remember("frog"); return r; }, r = make(), said: any[] = []; r.onEvent = (k: string, t: string, d: any) => { if (k === "rival") said.push([t, d]); };
     r.devSkipWave(6); for (let i = 0; i < 60 * 60 && !said.length; i++) { if (r.phase === "levelup") { r.choose(0); continue; } if (r.phase === "arcana") { r.chooseArcana(0); continue; } r.iframes = 1; r.hp = r.stats.maxHp; r.step(1 / 60, Math.cos(i / 80), Math.sin(i / 80), false); }
-    const s = new G.Run("cat", {}, 42, 0.1); s.remember("cow"); s.step(1 / 60, 0, 0, false); const late = s.log.events.length; s.remember("frog"); const old3 = new G.Run("cat", {}, 42, 0.1); old3.log.rules = 3; old3.remember("frog");
+    const s = new G.Run("cat", {}, 42, 0.1); s.remember("cow"); s.step(1 / 60, 0, 0, false); const late = s.log.events.length; s.remember("frog"); const old3 = new G.Run("cat", {}, 42, 0.1, [], [], "city", [], null, 3); old3.remember("frog");
     const back = G.Run.replay("cat", {}, 41, 0.1, { rules: 4, inputs: [], events: [[0, 31, G.CLASS_IDS.indexOf("frog")]] }, G.hooks);
     return { log, old, said, first: r.log.events[0], late: late === s.log.events.length, three: old3.log.events.length, back: back.rivals.back }; });
   expect(out.log).toEqual([[null, 0], ["new", 2], ["bull", null], [null, 2], ["again", 1], ["over", 0], [null, null], ["beaten", 0]]); expect(out.old).toEqual({});
