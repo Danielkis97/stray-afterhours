@@ -1,3 +1,5 @@
+import { STORE } from "../core/edition";
+import { STARTERS } from "./wake";
 import type { PalSave } from "../data/pals";
 import type { RivalSave } from "../data/rivals";
 import { CRED_CAPS, TIERS, credFor, credLevel, credOf, type TalentId } from "../data/mastery";
@@ -143,38 +145,8 @@ export function payCred(p: Profile, s: Species, wave: number, kills: number, bos
 }
 
 // ---------------------------------------------------------------- unlocks
-export const STARTERS: Species[] = ["cat", "bear"];
-// A chain (owner 26.10.): each Stray is earned by playing an earlier one. Cat and Bear start, Graviton is last.
-// The keepers used to stand in a fixed row. Now they come in another order every night, so a certain one or as many in one
-// night as it took to get to him count the same. Who has beaten him in an old save keeps what that opened.
-export type Unlock = { goal: string; done: (p: Profile) => boolean; progress: (p: Profile) => string };
-const reach = (s: Species, wave: number) => (p: Profile) => classRecord(p, s).bestWave >= wave;
-const beat = (s: Species, boss: string, row: number) => (p: Profile) => classRecord(p, s).bosses.includes(boss) || (classRecord(p, s).row ?? 0) >= row;
-const best = (s: Species) => (p: Profile) => `best with it: wave ${classRecord(p, s).bestWave}`;
-export const UNLOCKS: Partial<Record<Species, Unlock>> = {
-  devil: { goal: "As Hotshot, reach wave 8", done: reach("cat", 8), progress: best("cat") },
-  frog: { goal: "As Ronin, defeat a Tollkeeper", done: beat("bear", "ratking", 1), progress: best("bear") },
-  bunny: { goal: "As Backdraft, reach wave 12", done: reach("devil", 12), progress: best("devil") },
-  bull: { goal: "As Brother Bass, defeat The Dogcatcher, or two Tollkeepers in one night", done: beat("frog", "dogcatcher", 2), progress: best("frog") },
-  dog: { goal: "As The Don, reach wave 15", done: reach("bunny", 15), progress: best("bunny") },
-  robot: { goal: "As Bareknuckle and as Underdog, reach wave 18", done: (p) => reach("bull", 18)(p) && reach("dog", 18)(p), progress: (p) => `best: Bareknuckle wave ${classRecord(p, "bull").bestWave}, Underdog wave ${classRecord(p, "dog").bestWave}` },
-  zombie: { goal: "As Rattlejack, defeat Chairman Fatcat, or three Tollkeepers in one night", done: beat("robot", "fatcat", 3), progress: best("robot") },
-  human: { goal: "As Grave Shift, reach wave 22", done: reach("zombie", 22), progress: best("zombie") },
-  dragon: { goal: "As Nightshade, defeat Gnasher, the Sewer King, or four Tollkeepers in one night", done: beat("human", "gatorking", 4), progress: best("human") },
-  alien: { goal: "As Wyrm, reach wave 40, or score 1,000,000 in one run", done: (p) => reach("dragon", 40)(p) || p.best >= 1_000_000, progress: (p) => `best: Wyrm wave ${classRecord(p, "dragon").bestWave}, top score ${p.best.toLocaleString()}` },
-};
-const DEV_ALL = (import.meta.env?.DEV || import.meta.env?.MODE === "bench") && typeof location !== "undefined" && new URLSearchParams(location.search).has("all");
-// Owner 26.10.: every Stray playable while testing. Set to false to bring the unlock chain back.
-const TEST_ALL_STRAYS = true;
-/** As long as everybody is playable from the start, nothing may talk of waking or unlocking them. */
-export const ALL_AWAKE = TEST_ALL_STRAYS || DEV_ALL;
-export const isUnlocked = (p: Profile, s: Species) => TEST_ALL_STRAYS || DEV_ALL || p.unlocked.includes(s);
-// Grants every milestone the profile has reached; returns the newly unlocked species.
-export function checkUnlocks(p: Profile): Species[] {
-  const fresh: Species[] = [];
-  for (const [s, u] of Object.entries(UNLOCKS) as [Species, Unlock][]) if (!p.unlocked.includes(s) && u.done(p)) { p.unlocked.push(s); fresh.push(s); }
-  return fresh;
-}
+export { ALL_AWAKE } from "../core/edition";
+export { STARTERS, UNLOCKS, checkUnlocks, isUnlocked, type Unlock } from "./wake"; // four are awake, eight are earned; only the store version asks
 const KEY = "stray-night-profile-v3";
 const LEGACY_KEYS = ["stray-night-profile-v2"];
 export const DAILY_RUNS = 3;
@@ -267,9 +239,9 @@ export function trimStash(p: Profile): Item[] {
   return [...gone];
 }
 const today = () => new Date().toISOString().slice(0, 10);
-// Owner 26.10.: no daily limit while the game is in testing. Set to false to bring the 3 runs per day back.
+// Owner 26.10.: no daily limit while the game is in testing; 28.12.: and none in the version that is sold.
 const TEST_PHASE = true;
-const UNLIMITED = TEST_PHASE || !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest" || import.meta.env?.MODE === "bench";
+const UNLIMITED = STORE || TEST_PHASE || !!import.meta.env?.DEV || import.meta.env?.MODE === "playtest" || import.meta.env?.MODE === "bench";
 export function runsLeft(p: Profile) {
   if (UNLIMITED) return 99;
   return Math.max(0, DAILY_RUNS - (p.days[today()] ?? 0));

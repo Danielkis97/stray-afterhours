@@ -1,5 +1,5 @@
 import type { SpeciesId } from "../gfx/species";
-import { ALL_AWAKE } from "../game/loot";
+import { ALL_AWAKE } from "../core/edition";
 
 // Named Undercity characters who run the town's services, and the barks townsfolk say in passing.
 export type NpcId = "merchant" | "fixer" | "barber" | "gatekeeper" | "curator" | "banker" | "tinker";
@@ -30,7 +30,7 @@ export const NAMED_NPCS: Record<NpcId, NamedNpc> = {
   ] },
   curator: { id: "curator", name: "Professor Molt", title: "Hall Curator", species: "frog", station: "statue", lines: [
     "Twelve Wakers, twelve ways to survive the night. Touch a plinth to walk in their shoes.",
-    ALL_AWAKE ? "The plinth at the end? Nobody ever told me what to carve on it. I only dust it." : "The dark statues? Still asleep. Earn them, and they open their eyes.",
+    ALL_AWAKE ? "The plinth at the end? Nobody ever told me what to carve on it. I only dust it." : "A dark statue is only asleep. It wants a reason. Two are carved on every plinth, and one is enough.",
     "Every legend in this hall started with one bad night.",
   ] },
   tinker: { id: "tinker", name: "Kiln", title: "Tinker", species: "dragon", station: "workshop", lines: [

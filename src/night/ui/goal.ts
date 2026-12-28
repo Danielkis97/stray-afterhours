@@ -1,6 +1,7 @@
 // The main goal in the town: how many of the thirteen strokes are home, whose is next and where. It stands under the name of
 // the town as long as no story is pinned there. And the one sentence that tells a new face how this works.
 import { goldStrokes, homeStrokes, keeperName, loose, nextStroke } from "../data/bell";
+import { ALL_AWAKE } from "../core/edition";
 import { dueChapter } from "../game/taletown";
 import type { Profile } from "../game/loot";
 import type { Note } from "../game/quests";
@@ -26,4 +27,4 @@ export function goalLine(p: Profile, pinned: boolean) {
   if (moved) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); }
 }
 /** Said once in every new save, on the first steps through the town. */
-export const firstWord: Note = { kind: "word", title: "Professor Molt", who: "curator", color: "#ffd25c", text: "You live down here. Up top, one of my twelve Wakers goes out for you. Take the violet arch and bring the strokes home." };
+export const firstWord: Note = { kind: "word", title: "Professor Molt", who: "curator", color: "#ffd25c", text: ALL_AWAKE ? "You live down here. Up top, one of my twelve Wakers goes out for you. Take the violet arch and bring the strokes home." : "You live down here. Up top, one of my Wakers goes out for you. Four are up, eight are still asleep. Take the violet arch and bring the strokes home." };

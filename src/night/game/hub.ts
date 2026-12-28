@@ -11,6 +11,7 @@ import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
 import { figureAt, warmFigure, windOn, type WAnim } from "../gfx/walker";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
+import { drawSleep, drawStir } from "../gfx/wakeart";
 import { CLASSES, type ClassId } from "../data/content";
 import { ctxText } from "../gfx/font";
 import { FlowField } from "../world/flow";
@@ -95,7 +96,7 @@ export class Hub {
   /** During a talk at the foot of the picture: no keys over anything. */
   quiet = false;
   // Set by the app: which species can be played, and which one is selected.
-  unlocked = new Set<string>();
+  unlocked = new Set<string>(); /** 0..1 how far those still asleep have been earned (game/wake). */ stir: Partial<Record<string, number>> = {};
   // Shown on the plaza records screen; set by the app.
   records = { wave: 0, score: 0, kills: 0, runs: 0 };
   /** The freed ones that live around the Shelter; set by the app. */
@@ -352,6 +353,7 @@ export class Hub {
       const img = open ? frames[Math.floor(this.t * 6 + SPECIES_IDS.indexOf(sp)) % frames.length] : silhouette(sp);
       list.push({ y: st.y + 1, draw: () => {
         c.drawImage(img, X(st.x - SP_W / 2), Y(st.y - 12 - SP_FOOT));
+        if (!open) { drawStir(c, sp, X(st.x - SP_W / 2), Y(st.y - 12 - SP_FOOT), this.stir[sp] ?? 0); drawSleep(c, sp, X(st.x), Y(st.y - 12 - SP_FOOT), this.t + SPECIES_IDS.indexOf(sp) * 0.7); }
         if (this.selected === sp) { c.strokeStyle = "#ffd25c"; c.lineWidth = 1; c.strokeRect(X(st.x - 15) + 0.5, Y(st.y - 3) + 0.5, 30, 4); }
       } });
     }
