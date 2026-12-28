@@ -1,5 +1,6 @@
 import { lv, sprite, type Pack } from "./api";
 import type { Enemy, OwnedSkill } from "../game/types";
+import { ahead } from "../game/aim";
 
 // Smoker, part 2 (owner 29.10.: 16 own skills per Stray): a small-time devil with bad habits and a side hustle.
 // Matches, a lava lamp, rotten eggs and second-hand smoke; a halo he stole, a soul tax, a neon sign for the
@@ -399,7 +400,8 @@ export const devil = {
         if (!run.nearest(c.px, c.py, 160)) { s.cd = 0.3; return; }
         s.cd = c.def.cooldown * st.haste;
         const R = (30 + s.level * 2) * st.area;
-        run.zones.push({ kind: "cloud", x: run.px + run.face * 16, y: run.py, r: R, dps: c.dmg, el: "toxic", t: 0, life: 3 * st.duration, tick: 0, hostile: false, src: "secondhand" });
+        const at = ahead(run, run.rules >= 4 ? 28 : 16, 160);
+        run.zones.push({ kind: "cloud", x: run.px + at.x, y: run.py + at.y, r: R, dps: c.dmg, el: "toxic", t: 0, life: 3 * st.duration, tick: 0, hostile: false, src: "secondhand" });
         for (let j = 0; j < 8 && run.particles.length < 840; j++) run.particles.push({ x: run.px + run.face * 8, y: run.py - 16, vx: run.face * (40 + Math.random() * 60), vy: (Math.random() - 0.5) * 30, life: 0.9, max: 0.9, color: j % 2 ? "#c8c8d4" : "#8a8a96", size: 3, kind: "puff" });
         k.quip(run, run.px, run.py - 38, "ahhhh", "#c8c8d4", 0.5);
         if (!c.evo) return;

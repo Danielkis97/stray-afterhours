@@ -327,7 +327,7 @@ export class Tower {
     const r = this.run, power = FORMER * (this.has("loud") ? 1.4 : 1), st = r.stats, dmg = st.damage;
     const k = { px: r.px, py: r.py, face: r.face, lookFace: r.lookFace, castT: r.castT, aimX: r.aimX, aimY: r.aimY, moving: r.moving, dashT: r.dashT, dashX: r.dashX, dashY: r.dashY, iframes: r.iframes, root: r.root, lift: r.lift, critT: r.critT, skills: r.skills, guise: r.guise };
     const a = r.shots.length, b = r.zones.length, c = r.rings.length;
-    r.px = s.x; r.py = s.y; r.face = s.face; r.castT = s.castT; r.moving = s.moving; r.dashT = 0; r.skills = s.skills; r.guise = (f) => this.as(s, f); st.damage = dmg * power;
+    r.px = s.x; r.py = s.y; r.face = s.face; if (r.rules >= 4) r.lookFace = s.face; r.castT = s.castT; r.moving = s.moving; r.dashT = 0; r.skills = s.skills; r.guise = (f) => this.as(s, f); st.damage = dmg * power;
     fn();
     s.castT = r.castT; if (!s.moving) s.face = r.face;
     st.damage = dmg; Object.assign(r, k);

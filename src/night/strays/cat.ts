@@ -1,5 +1,6 @@
 import { lv, sprite, type Pack } from "./api";
 import type { Enemy } from "../game/types";
+import { ahead } from "../game/aim";
 
 // Alley Cat, part 2 (owner 29.10.: 16 own skills per Stray): half cat business, half Wild West.
 // Yarn, catnip, a hiss, kneading, gift mice and spilled milk; dynamite and a lasso for the gunslinger.
@@ -248,7 +249,7 @@ export const cat = {
         if (s.cd > 0) return;
         if (!run.nearest(c.px, c.py, 150)) { s.cd = 0.4; return; }
         s.cd = c.def.cooldown * st.haste;
-        const x = run.px + run.face * 14, y = run.py + 2, R = (30 + s.level * 3) * st.area * (c.evo ? 1.8 : 1), life = (3.5 + s.level * 0.3) * st.duration;
+        const at = ahead(run, run.rules >= 4 ? 24 : 14, 150), x = run.px + at.x, y = run.py + 2 + at.y, R = (30 + s.level * 3) * st.area * (c.evo ? 1.8 : 1), life = (3.5 + s.level * 0.3) * st.duration;
         k.toss(run, "milk", x, y, c.dmg, "frost", 0.3, () => {
           run.zones.push({ kind: "cream", x, y, r: R, dps: c.dmg, el: "frost", t: 0, life, tick: 0, hostile: false });
           run.burst(x, y - 3, "#f6f6fa", 14, 90, "shard");

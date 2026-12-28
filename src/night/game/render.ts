@@ -9,6 +9,8 @@ import { settings, rumble } from "../core/settings";
 import { propSprite } from "../gfx/props";
 import type { Appearance } from "../gfx/avatar";
 import { speciesAtlas, SP_FPS, SP_ONCE, SP_FRAMES, SP_FOOT, type SpAnim, type SpeciesId } from "../gfx/species";
+import { HELD, POINTS, pitchOf, tipOf } from "../gfx/aimpose";
+import { gazeOf } from "./gaze";
 import { lookOf } from "../gfx/look";
 import type { Look } from "../gfx/hero";
 import { foeSprite, type FoeSprite } from "../gfx/enemies";
@@ -479,12 +481,14 @@ export class RunView {
       const cones = sk.level >= 7 ? [-0.75, 0, 0.75] : [0];
       const prism = sk.evo || sk.level >= 7, el = Math.floor(run.time / 2.5) % 4;
       const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
-      const ox = run.px + Math.cos(ang) * 8, oy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80;
+      // It leaves by the mouth, wherever the head is, and reaches exactly what the cone reaches.
+      const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
+      const ox = wide ? run.px + tip[0] * (Math.cos(ang) < 0 ? -1 : 1) : cx, oy = wide ? run.py + tip[1] - run.lift * 80 : cy;
       // Every level breathes denser and fatter fire.
       const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
       for (const off of cones) for (let i = 0; i < n; i++) {
-        const a = ang + off + (Math.random() - 0.5) * arc * 0.9, sp = R * (2.4 + Math.random() * 0.8);
-        this.flames.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, t: Math.random() * 0.03, max: (R / sp) * (1.15 + Math.random() * 0.3), R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.85 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
+        const b = ang + off + (Math.random() - 0.5) * arc * 0.9, tx = cx + Math.cos(b) * R - ox, ty = cy + Math.sin(b) * R - oy, sp = 5 + Math.random() * 1.4; // the air brakes it: this much to get as far as it hurts
+        this.flames.push({ x: ox, y: oy, vx: tx * sp, vy: ty * sp, t: Math.random() * 0.03, max: 0.36 + Math.random() * 0.18, R, big, pal: BREATH_PAL[prism ? (Math.random() < 0.85 ? 0 : 1 + Math.floor(Math.random() * 3)) : el] });
       }
       // White-hot mouth flash.
       c.globalCompositeOperation = "lighter";
@@ -1765,8 +1769,16 @@ export class RunView {
     let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];
     const pose = run.phase === "play" ? abilityPose(run, this.t) : null;
     if (pose?.anim && img !== atlas.flash) { const f = atlas.frames[pose.anim], q = Math.floor((pose.at ?? 0) * SP_FPS[pose.anim]); img = f[pose.loop ? q % f.length : Math.min(f.length - 1, q)]; if (pose.anim !== "attack") this.pAnim = "idle"; }
-    // On the run the legs keep their stride while arms and weapon play the attack.
-    else if (anim === "run" && swinging && img !== atlas.flash) img = atlas.runAttack(k, Math.floor((this.t - this.atkStart) * SP_FPS.attack));
+    // On the run the legs keep their stride while arms and weapon play the attack. Whoever shoots at something behind him
+    // looks at it and walks backwards; a gun points up and down as well, and so does the Wyrm's neck (gfx/aimpose).
+    const gaze = run.phase === "play" && run.dashT <= 0 ? gazeOf(run) : null, walks = run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : 0;
+    const back = !!gaze && walks * gaze.side < 0, step = anim === "run" && back ? SP_FRAMES.run - 1 - (k % SP_FRAMES.run) : k, still = img === atlas.flash || !!pose?.anim;
+    if (!still && (anim === "run" || anim === "attack")) {
+      const atk = Math.floor((this.t - this.atkStart) * SP_FPS.attack), held = HELD[run.classId], busy = gaze?.own && POINTS[run.classId] && run.time - gaze.t < 0.24;
+      if (busy && held) img = atlas.aimed(anim === "run" ? step : -1, held[Math.floor(this.t * SP_FPS.attack) % held.length], pitchOf(gaze.a));
+      else if (gaze?.own && swinging && POINTS[run.classId]) img = atlas.aimed(anim === "run" ? step : -1, atk, pitchOf(gaze.a));
+      else if (anim === "run") img = swinging ? atlas.runAttack(step, atk) : frames[step % frames.length];
+    }
     const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
     const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
@@ -1798,7 +1810,8 @@ export class RunView {
     c.translate(x, y - SP_FOOT);
     // Skills turn run.face toward their target; while running or dashing the body faces the way it moves,
     // otherwise a shot behind the player flips the run cycle into a moonwalk.
-    const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
+    // So since 28.12. it turns to what it shoots at and the run is played backwards (gaze, above).
+    const dir = run.dashT > 0 && Math.abs(run.dashX) > 0.15 ? run.dashX : gaze ? gaze.side : run.moving && Math.abs(run.aimX) > 0.15 ? run.aimX : run.face;
     if (dir < 0) { c.scale(-1, 1); }
     if (run.dashT > 0) c.globalAlpha = 0.75;
     if (pose?.wings) { c.restore(); wings(c, x, y, dir < 0 ? -1 : 1, this.t, run.ability); c.save(); c.translate(x, y - SP_FOOT); if (dir < 0) c.scale(-1, 1); }

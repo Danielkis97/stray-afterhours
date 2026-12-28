@@ -1,5 +1,6 @@
 import { lv, sprite, type Pack } from "./api";
 import type { Enemy, Shot } from "../game/types";
+import { headOn, turnHead } from "../game/aim";
 
 // Wyrm, part 2 (owner 29.10.: 16 own skills per Stray): an old dragon living on the street with its hoard.
 // Toasted marshmallows, a kebab skewer, a breath mint against morning breath, a gold card that pays contactless,
@@ -244,13 +245,14 @@ export const dragon = {
       describe: (n: number) => `Crunch an extra-strong mint and exhale: an icy cone for ${lv(n, 20, 6.4)} damage that chills, and freezes enemies close to you for ${(0.4 + n * 0.08).toFixed(1)}s. Minty fresh.`,
       evo: { name: "Mint Condition", text: "Every enemy the breath freezes spits out a spinning mint that bounces from enemy to enemy." },
       act: (k, c) => {
-        const { run, s, st } = c;
+        const { run, s, st } = c, head = run.rules >= 4 ? turnHead(run, s, 110 * st.area, c.dt) : null;
         if (s.cd > 0) return;
         const t0 = run.nearest(c.px, c.py, 110 * st.area);
-        if (!t0) { s.cd = 0.2; return; }
+        if (!t0) { s.cd = head === null ? 0.2 : 0.05; return; }
+        if (head !== null && !headOn(run, t0, head)) return; // one breath, so it waits the blink until the head has come round
         s.cd = c.def.cooldown * st.haste;
-        const ang = run.lookFace < 0 ? Math.PI : 0, range = (90 + s.level * 6) * st.area, fz = 0.4 + s.level * 0.08;
-        run.face = run.lookFace;
+        const ang = head ?? (run.lookFace < 0 ? Math.PI : 0), range = (90 + s.level * 6) * st.area, fz = 0.4 + s.level * 0.08;
+        run.face = head !== null ? (Math.cos(head) < 0 ? -1 : 1) : run.lookFace;
         run.castT = 0.25;
         k.junk(run, "dragon-mint", run.px + run.face * 10, run.py - 22, 0, 0, 0, null, { inert: true, ghost: true, life: 0.25, spin: 0 });
         k.quip(run, run.px, run.py - 38, "*crunch*", "#bff8e8", 0.6);

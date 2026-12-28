@@ -1,6 +1,7 @@
 import { HW, HH, HCX, HGY, paintHero, solve, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
 import { pen } from "./surface";
+import { aimPose } from "./aimpose";
 
 // The twelve playable species, each drawn as its own game character (not the NFT portraits and not the avatar
 // presets). Since 12.11. they are posed, lit figures on one shared skeleton (gfx/hero, one file per Stray); this
@@ -27,6 +28,8 @@ export type SpeciesAtlas = {
   flash: HTMLCanvasElement;
   /** The attack played over the run: stride frame and attack frame. */
   runAttack: (run: number, atk: number) => HTMLCanvasElement;
+  /** The attack pointed up or down (gfx/aimpose): run -1 while standing. */
+  aimed: (run: number, atk: number, step: number) => HTMLCanvasElement;
   /** The first idle frame cropped to the figure, for portraits. */
   portrait: HTMLCanvasElement;
 };
@@ -65,6 +68,12 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       const r = run % SP_FRAMES.run, k = Math.min(SP_FRAMES.attack - 1, atk);
       let c = combo.get(r * 16 + k);
       if (!c) combo.set(r * 16 + k, (c = paint(hero, heroRunAttack(hero, r, k)).canvas()));
+      return c;
+    },
+    aimed(run, atk, step) {
+      const r = run < 0 ? SP_FRAMES.run : run % SP_FRAMES.run, k = Math.min(SP_FRAMES.attack - 1, atk), id = 1000 + (step + 3) * 256 + r * 16 + k;
+      let c = combo.get(id);
+      if (!c) combo.set(id, (c = paint(hero, aimPose(sp, k, step, r === SP_FRAMES.run ? -1 : r)).canvas()));
       return c;
     },
     get portrait() {

@@ -4,6 +4,8 @@ import type { Enemy, OwnedSkill, Particle, Shot } from "./types";
 import type { Cue } from "../core/audio";
 import { STRAY_ACT, STRAY_CUE } from "../strays";
 import type { Kit } from "../strays/api";
+import { muzzle, turnHead } from "./aim";
+import { lateAims, markAim, noteAim } from "./gaze";
 
 const hitMemo = new WeakMap<OwnedSkill, Map<number, number>>();
 const memo = (s: OwnedSkill) => hitMemo.get(s) ?? hitMemo.set(s, new Map()).get(s)!;
@@ -287,9 +289,9 @@ const KIT: Kit = { shot, junk, toss, dropOn, blast, impact, cone, lineHit, drag,
 export function updateSkills(run: Run, dt: number) {
   const st = run.stats;
   const px = run.px, py = run.py - 14;
-  let cur = "";
+  let cur = ""; lateAims(run);
   for (const s of run.skills) {
-    run.srcTag(cur);
+    run.srcTag(cur); noteAim(run, cur); markAim(run);
     run.srcMark();
     cur = run.src = s.id;
     s.cd -= dt;
@@ -310,19 +312,21 @@ export function updateSkills(run: Run, dt: number) {
         run.sound?.play("shot");
         if (evo) {
           const t = toward(run, target);
-          const base = Math.atan2(t.y, t.x);
-          for (let i = -2; i <= 2; i++) { const a = base + i * 0.2; shot(run, "bolt", px + run.face * 8, py, Math.cos(a), Math.sin(a), 330, dmg, "volt", { pierce: 99, r: 6, evo: true, bounce: 6 }); }
+          const m = run.rules >= 4 ? muzzle(run, "snapshot", target) : null, base = m?.a ?? Math.atan2(t.y, t.x);
+          for (let i = -2; i <= 2; i++) { const a = base + i * 0.2; shot(run, "bolt", m?.x ?? px + run.face * 8, m?.y ?? py, Math.cos(a), Math.sin(a), 330, dmg, "volt", { pierce: 99, r: 6, evo: true, bounce: 6 }); }
           break;
         }
         const count = 1 + Math.floor(s.level / 2) + st.multi;
         const skip = new Set<number>();
+        let flash = { x: px + run.face * 9, y: py };
         for (let i = 0; i < count; i++) {
           const e = run.nearest(px, py, 240, skip) ?? target;
           skip.add(e.id);
-          const t = toward(run, e);
-          shot(run, "bolt", px + run.face * 8, py, t.x, t.y, 300 + s.level * 15, dmg, "volt", { pierce: s.level >= 4 ? 2 : s.level >= 2 ? 1 : 0, r: 4 + Math.floor(s.level / 2), bounce: s.level });
+          const t = toward(run, e), own = run.rules >= 4;
+          if (own) { if (!i) flash = muzzle(run, "snapshot", e); const a = Math.atan2(e.y - e.r - flash.y, e.x - flash.x); t.x = Math.cos(a); t.y = Math.sin(a); } // one gun: all of them leave by its muzzle
+          shot(run, "bolt", own ? flash.x : px + run.face * 8, own ? flash.y : py, t.x, t.y, 300 + s.level * 15, dmg, "volt", { pierce: s.level >= 4 ? 2 : s.level >= 2 ? 1 : 0, r: 4 + Math.floor(s.level / 2), bounce: s.level });
         }
-        run.particles.push({ x: px + run.face * 9, y: py, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#fffbe0", size: 7, kind: "flash" });
+        run.particles.push({ x: flash.x, y: flash.y, vx: 0, vy: 0, life: 0.08, max: 0.08, color: "#fffbe0", size: 7, kind: "flash" });
         break;
       }
       case "katana": {
@@ -427,11 +431,11 @@ export function updateSkills(run: Run, dt: number) {
         s.cd = def.cooldown * st.haste * (s.level >= 2 ? 0.85 : 1);
         run.face = target.x >= run.px ? 1 : -1;
         run.castT = 0.15;
-        const t = toward(run, target);
+        const t = toward(run, target), m = run.rules >= 4 ? muzzle(run, "seedgun", target) : null;
         const spread = s.level >= 3 ? 1 + Math.floor((s.level - 1) / 2) + st.multi : 1 + st.multi;
         for (let i = 0; i < spread; i++) {
-          const a = Math.atan2(t.y, t.x) + (i - (spread - 1) / 2) * 0.12 + (run.rng.next() - 0.5) * 0.08;
-          shot(run, "seed", px + run.face * 10, py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0, lv: s.level });
+          const a = (m?.a ?? Math.atan2(t.y, t.x)) + (i - (spread - 1) / 2) * 0.12 + (run.rng.next() - 0.5) * 0.08;
+          shot(run, "seed", m?.x ?? px + run.face * 10, m?.y ?? py + 2, Math.cos(a), Math.sin(a), 360, dmg, null, { r: 3, life: 0.8, pierce: s.level >= 4 ? 1 : 0, lv: s.level });
         }
         run.sound?.play("shot");
         break;
@@ -1169,11 +1173,11 @@ export function updateSkills(run: Run, dt: number) {
       // ---- dragon
       case "breath": {
         const range = (64 + s.level * 8) * st.area * (evo ? 1.15 : 1);
-        const target = run.nearest(px, py, range + 16);
+        const target = run.nearest(px, py, range + 16), head = run.rules >= 4 ? turnHead(run, s, range, dt) : null;
         if (!target || s.cd > 0) break;
         s.cd = def.cooldown * st.haste;
-        const ang = run.lookFace < 0 ? Math.PI : 0;
-        run.face = run.lookFace;
+        const ang = head ?? (run.lookFace < 0 ? Math.PI : 0);
+        run.face = head !== null ? (Math.cos(head) < 0 ? -1 : 1) : run.lookFace;
         run.castT = 0.15;
         const arc = (evo ? 1.1 : 0.75) + s.level * 0.04;
         breathCone(run, ang, range, arc, dmg, evo);
@@ -2409,7 +2413,7 @@ export function updateSkills(run: Run, dt: number) {
     // The cooldown was just reset, so the skill went off (a "no target, look again soon" retry stays below 0.25 s).
     if (s.cd > cd0 + 0.25 && s.cd >= 0.25) { const cue = SKILL_CUE[s.id] ?? (STRAY_CUE[s.id] as Cue | undefined); if (cue) run.sound?.play(cue); }
   }
-  run.srcTag(cur);
+  run.srcTag(cur); noteAim(run, cur);
   run.src = "";
 }
 
@@ -2510,11 +2514,11 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
     case "breath": {
       // Elder Wyrm: three prismatic cones.
       const range = 140 * st.area;
-      const target = run.nearest(px, py, range + 16);
+      const target = run.nearest(px, py, range + 16), head = run.rules >= 4 ? turnHead(run, s, range, dt) : null;
       if (!target || s.cd > 0) return true;
       s.cd = 0.12 * st.haste;
-      const ang = run.lookFace < 0 ? Math.PI : 0;
-      run.face = run.lookFace;
+      const ang = head ?? (run.lookFace < 0 ? Math.PI : 0);
+      run.face = head !== null ? (Math.cos(head) < 0 ? -1 : 1) : run.lookFace;
       run.castT = 0.15;
       for (const off of [-0.75, 0, 0.75]) breathCone(run, ang + off, range, 1.0, dmg, true);
       s.data[0] = ang; s.data[1] = run.time; s.data[2] = range; s.data[3] = 1.0;
@@ -2570,8 +2574,8 @@ function ascended(run: Run, s: OwnedSkill, dmg: number, dt: number): boolean {
       const target = run.nearest(px, py, 240);
       if (!target) { s.cd = 0.1; return true; }
       s.cd = 0.06 * st.haste;
-      const t = toward(run, target), base = Math.atan2(t.y, t.x);
-      for (let i = -1; i <= 1; i++) shot(run, "seed", px, py, Math.cos(base + i * 0.16), Math.sin(base + i * 0.16), 380, dmg, null, { r: 3, life: 0.8, pierce: 2 });
+      const t = toward(run, target), m = run.rules >= 4 ? muzzle(run, "seedgun", target) : null, base = m?.a ?? Math.atan2(t.y, t.x);
+      for (let i = -1; i <= 1; i++) shot(run, "seed", m?.x ?? px, m?.y ?? py, Math.cos(base + i * 0.16), Math.sin(base + i * 0.16), 380, dmg, null, { r: 3, life: 0.8, pierce: 2 });
       run.face = t.x >= 0 ? 1 : -1;
       run.castT = 0.1;
       return true;

@@ -1,5 +1,6 @@
 import { lv, sprite, type Pack } from "./api";
 import type { Enemy } from "../game/types";
+import { ahead } from "../game/aim";
 
 // Mic Drop, part 2 (owner 29.10.: 16 own skills per Stray): half pond frog, half rapper-monk with an aura.
 // Frogspawn, a poison skin you shouldn't lick, a throat sac and a rain dance for the frog; backup singers,
@@ -399,7 +400,7 @@ export const frog = {
         if (!run.nearest(c.px, c.py, 220)) { s.cd = 0.4; return; }
         s.cd = c.def.cooldown * st.haste;
         const life = (5 + s.level * 0.4) * st.duration, R = (70 + s.level * 4) * st.area;
-        let zx = run.px + run.face * 34, zy = run.py, zap = 0, arc = 0.6;
+        const at = ahead(run, 34, 220); let zx = run.px + at.x, zy = run.py + at.y, zap = 0, arc = 0.6;
         k.quip(run, zx, zy - 40, "BZZZZ", "#5ad8ff", 0.5);
         k.junk(run, "frog-zapper", zx, zy - 20, 0.01, 0, 0, null, { inert: true, ghost: true, spin: 0, life, tick: (q, dt) => {
           if (c.evo) { zx = run.px; zy = run.py; q.x = run.px; q.y = run.py - 46; }
