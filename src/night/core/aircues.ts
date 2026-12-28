@@ -30,3 +30,18 @@ export const AIR_CUES: Record<string, Def> = {
   // Who is on the way: a needle that searches, a bit of a voice, gone.
   radio: [0.55, (p) => { p.air({ dur: 0.55, vol: 0.05, a: 0.03, hold: 0.7, f: [1400, 3000, 900, 2100], q: 1.4, trem: [0.5, 13, 31] }); p.throat({ at: 0.18, dur: 0.3, vol: 0.05, hz: [190, 230, 180], say: ["o", "a", "u"], size: 1.1, rough: 0.3, breath: 0.5 }); p.tone({ at: 0.55, dur: 0.12, vol: 0.02, hz: [880, 660], type: "square", cut: [1800, 900] }); }],
 };
+/** The games of the keepers (game/mechanics): `c:own:<what>`. */
+export const OWN_CUES: Record<string, Def> = {
+  // Something of his own begins: two notes that ask a question.
+  start: [0.6, (p) => { p.bell(0, 330, 0.04, 0.5, 0.5); p.bell(0.14, 494, 0.045, 0.7, 0.5); p.air({ dur: 0.25, vol: 0.05, a: 0.1, f: [900, 2400], q: 0.9 }); }],
+  // He was fooled: a bonk, and the answer to the question.
+  win: [0.85, (p) => { p.drum(0, 0.12, 240, 70, 0.3, 0.3); p.metal({ dur: 0.35, vol: 0.05, hz: 520, parts: [1, 1.5, 2.7] }); [494, 659, 988].forEach((hz, i) => p.bell(0.08 + i * 0.09, hz, 0.045, 0.7, 0.5)); }],
+  // It went his way.
+  lose: [0.7, (p) => { p.tone({ dur: 0.5, vol: 0.06, hz: [220, 165, 104], type: "triangle", vib: [8, 7] }); p.drum(0, 0.1, 120, 45, 0.25, 0.2); }],
+  // Something heavy comes down.
+  drop: [0.85, (p) => { p.drum(0, 0.2, 130, 34, 0.45, 0.4); p.metal({ at: 0.01, dur: 0.5, vol: 0.06, hz: 180, parts: [1, 1.9, 3.3, 4.7] }); p.air({ dur: 0.3, vol: 0.12, type: "lowpass", f: [1400, 200], q: 0.7 }); }],
+  // A rope that has found somebody.
+  tie: [0.7, (p) => { p.air({ dur: 0.22, vol: 0.09, f: [700, 3200, 1200], q: 1.2 }); p.tone({ at: 0.14, dur: 0.22, vol: 0.05, hz: [180, 260], type: "triangle" }); }],
+  // A card on a table.
+  card: [0.55, (p) => { p.air({ dur: 0.09, vol: 0.1, f: [3200, 1400], q: 1 }); p.drum(0.06, 0.05, 300, 140, 0.12, 0.5); }],
+};

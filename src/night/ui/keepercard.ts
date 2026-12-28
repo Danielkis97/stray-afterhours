@@ -7,6 +7,7 @@ import { ENEMIES, type EnemyKind } from "../data/content";
 import { ENTRANCES, RADIO_TWO } from "../data/entrances";
 import { AIR_TEXT } from "../game/airs";
 import { BOSSES } from "../game/bossdefs";
+import { MECHANICS } from "../game/mechanics";
 import type { Run } from "../game/run";
 import { airOf } from "../gfx/airart";
 import { bossRig, type Box } from "../gfx/bossrig";
@@ -29,6 +30,8 @@ export const entranceLine = (kind?: EnemyKind) => (kind ? fresh(kind, ENTRANCES[
 // ---------------------------------------------------------------- the card
 /** What the banner after the card says: how the ring is closed, and what one has to know about it. */
 export const ringWords = (run: Run | null) => { const k = run && airOf(run), T = AIR_TEXT[k || "fire"]; return { card: T.card, read: run?.arena?.air ? T.read : "" }; };
+/** The game only he plays (game/mechanics), for the card. Two at once have none until one of them has fallen. */
+export const ownGame = (run: Run | null) => (run?.boss && run.turnNow && !run.duo ? MECHANICS[run.boss.kind] : undefined);
 /** Two of them on one card, at whole pixels: the first in front on the right, the second a step behind on the left, face to
  *  face. Returns a painter, or null as long as somebody has no pictures. */
 export function twoOnStage(cv: HTMLCanvasElement, who: [EnemyKind, EnemyKind], anims: string[], ms: number): ((t: number) => void) | null {
@@ -75,5 +78,6 @@ export function ahead(run: Run, h: AheadHost) {
 export function ringTips(run: Run, tip: (id: string, html: string) => void) {
   const k = airOf(run), air = run.arena?.air; if (!run.boss || run.bossIntro > 0 || !air) return;
   if (k !== "fire" && air.t > 1.2) tip(`air-${k}`, { fog: "The <b>fog</b> lets nobody out. Walk into it and you come out on the other side of the ring. When the horn blows it lifts for a moment.", dark: "A <b>power cut</b>. Four lamps have some light left: stand by one until the ring round your feet is full, and it flares. That stops a keeper for a moment. The cable is live.", flood: "<b>High water</b>. The dashed line shows how far the tide comes in. It goes out again. The water pulls and hurts.", cordon: "The <b>cordon</b>. The tape throws you back into the ring and the city takes caps for it. A keeper who runs into it gets tangled up." }[k!]);
+  for (const e of [run.boss, run.second]) { const m = e?.boss?.own?.on ? MECHANICS[e.kind] : undefined; if (m) tip(`own-${e!.kind}`, `<b>${m.name}</b>. ${m.read}`); }
   if (run.duo && !run.duo.fell && air.t > 3) tip("pair", "<b>Two at once</b>. They take turns, so watch whoever has just moved. When one falls, the other gets angry and takes over a trick of the first.");
 }

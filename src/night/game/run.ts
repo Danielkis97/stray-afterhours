@@ -38,6 +38,7 @@ import { setupObjectives, updateObjectives } from "./objectives";
 import { startUltimate, updateUltimate, ULTIMATES, ULT_MAX } from "./ultimates";
 import { dashFor } from "./dashes";
 import { Law } from "./law";
+import { MECHANICS } from "./mechanics";
 import { drawDeck, kitHasPassive } from "../data/kits";
 import { ARCANA, ARCANA_EVERY, ARCANA_IDS, type ArcanaId } from "../data/arcana";
 import { MATERIALS, noMats, type MatId, type Mats } from "../data/materials";
@@ -740,6 +741,7 @@ export class Run {
     if (!clockworkOpen(e)) return 0;
     const open = e.state === 3 && (e.kind === "lamprey" || e.kind === "kettle") ? 2 : clockworkOpen(e); // gasping, cooling down: the moment to strike
     let dmg = open * base * this.stats.damage * (el ? 1 + this.stats.elemental[el] : 1) * (0.92 + this.rng.next() * 0.16);
+    if (e.boss?.own?.on) dmg *= MECHANICS[e.kind]?.guard?.(this, e) ?? 1;
     if (this.wave >= 9 && this.wave < 30) dmg *= 0.92;
     let crit = false;
     const far = this.passive("highnoon") && (e.x - this.px) ** 2 + (e.y - this.py) ** 2 > 120 * 120 ? this.passive("highnoon") * 0.04 : 0;

@@ -192,8 +192,10 @@ export function runBoss(run: Run, e: Enemy, dt: number, dist: number, speed: num
   if (e.state === 1) { e.state = 2; e.t = rec; }
 }
 
+/** How far above his feet there is room for a word: over the hat, not across the face. */
+export const overHead = (e: Enemy) => (e.def.flying ? 176 : Math.max(e.r * 3 + 34, 138));
 /** A new trick is called by its name while it winds up. */
-export const callOut = (run: Run, e: Enemy, name: string, color: string) => { run.particles.push({ x: e.x, y: e.y - e.r * 3 - 34, vx: 0, vy: -7, life: 1.5, max: 1.5, color, size: 1, kind: "text", text: name.toUpperCase(), big: true }); };
+export const callOut = (run: Run, e: Enemy, name: string, color: string) => { run.particles.push({ x: e.x, y: e.y - overHead(e), vx: 0, vy: -7, life: 1.5, max: 1.5, color, size: 1, kind: "text", text: name.toUpperCase(), big: true }); };
 
 function motion(run: Run, c: Ctx, dt: number) {
   const e = c.e, b = e.boss!;

@@ -78,7 +78,7 @@ import type { Item } from "./game/types";
 import { Presence } from "./net/presence";
 import { settings, saveSettings, recallSettings, applyUi, uiNow, easeLight, pickLight } from "./core/settings";
 import { kept } from "./core/store";
-import { ahead as keeperAhead, entranceLine, pairBar, ringTips, ringWords, soon, twoOnStage } from "./ui/keepercard";
+import { ahead as keeperAhead, entranceLine, pairBar, ringTips, ownGame, ringWords, soon, twoOnStage } from "./ui/keepercard";
 import { airColor } from "./gfx/airart";
 import { GAGS } from "./gfx/gags";
 import { nextTurn } from "./game/keeperfight";
@@ -1066,7 +1066,7 @@ function bossCard(name: string) {
   $("boss-cut-title").textContent = two ? "Two at once" : def?.title ?? "";
   $("boss-cut-line").textContent = two ? two.line : entranceLine(def?.kind);
   // From wave 20 on it says what is new and how to get out of it (game/late).
-  const late = run?.boss?.boss?.late; $("boss-cut").classList.toggle("two", (late?.tricks.length ?? 0) > 1); $("boss-cut-new").innerHTML = (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
+  const late = run?.boss?.boss?.late; $("boss-cut").classList.toggle("two", (late?.tricks.length ?? 0) > 1); const game = ownGame(run); $("boss-cut-new").innerHTML = (game ? `<span class="own"><b>${esc(game.name.toUpperCase())}</b>${esc(game.read)}</span>` : "") + (late?.tricks ?? []).map((t, i) => `<span><b>${i && late!.lent ? `BORROWED FROM ${esc(late!.lent.toUpperCase())}` : "NEW"} · ${esc(t.name.toUpperCase())}</b>${esc(t.read)}</span>`).join("");
   cut.classList.remove("p2"); cut.classList.toggle("pair", !!two); if (def) playArt(def.kind, 0, ENTRANCE, BOSS_CUT_SECONDS * 1000, two ? undefined : GAGS[def.kind], two?.who);
   // Its own lair fills the screen (the fight stands still until the entrance is over).
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");

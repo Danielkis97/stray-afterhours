@@ -19,7 +19,7 @@ import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
 import { AirArt, edgeTint, powerCut } from "../gfx/airart";
-import { mechanicArt } from "../gfx/mechanicart";
+import { mechanicArt, mechanicLights } from "../gfx/mechanicart";
 import { Omens } from "../gfx/omens";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
 import { glowOf } from "../gfx/streetatlas";
@@ -1055,6 +1055,7 @@ export class RunView {
       if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
       else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
     }
+    if (run.arena) mechanicLights(run, (l) => lights.push(l));
     if (run.arena && !this.air.lights(lights, run, this.t)) {
       const a = run.arena, rr = run.arenaRadius();
       for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
@@ -2057,6 +2058,7 @@ export class RunView {
     }
   }
   private drawEnemy(e: Enemy) {
+    if (e.boss?.own?.hid) return; // under the street (game/mechanics)
     const { r } = this;
     const c = r.ctx;
     if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }

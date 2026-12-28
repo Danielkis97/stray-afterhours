@@ -9,7 +9,7 @@
 import type { ClassId, EnemyKind } from "../data/content";
 import { tollOf } from "../data/lore";
 import type { Order } from "./bake";
-import { AIR_CUES } from "./aircues";
+import { AIR_CUES, OWN_CUES } from "./aircues";
 import { Pen, type Vowel } from "./pen";
 
 /** k: pitch, 1 as written; v: which variant. */
@@ -311,6 +311,7 @@ function find(name: string): Told | null {
   if (K && what === "turn") return big(name, [0.76, turn(K)], 1.4);
   if (K && what === "stand") return big(name, [0.78, stand(K)], 1);
   if (K && what === "fell") return big(name, [0.78, fell(K, tollOf(who as EnemyKind)?.n ?? 13)], 1.7);
+  if (what === "own" && who in OWN_CUES) return big(name, OWN_CUES[who], 0);
   if (what === "air" && who in AIR_CUES) return big(name, AIR_CUES[who], who.length > 5 || who in { horn: 1, swap: 1, tide: 1, hum: 1 } ? 0 : 0.8);
   if (K && what === "say") return big(name, [1, (p) => K.voice(p.quiet(K.loud[0]), 0, plain)]);
   if (K && what === "mark") return big(name, [1, (p) => K.mark(p.quiet(K.loud[1]), 0, 1)]);
@@ -328,6 +329,6 @@ function find(name: string): Told | null {
 export function told(name: string): Told | null { let t = known.get(name); if (t === undefined) known.set(name, (t = find(name))); return t; }
 /** Every name there is, by group, for the tests and for tools/hear. */
 export function names(of = ""): string[] {
-  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), ride: Object.keys(RIDE), step: Object.keys(SOLES).map((c) => `step:${c}`), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`), air: Object.keys(AIR_CUES).map((c) => `air:${c}`) };
+  const k = Object.keys(KEEPERS), e = Object.keys(VOICE), all: Record<string, string[]> = { ult: Object.keys(ULT).map((c) => `ult:${c}`), boss: k.map((c) => `boss:${c}`), turn: k.map((c) => `turn:${c}`), stand: k.map((c) => `stand:${c}`), fell: k.map((c) => `fell:${c}`), wind: e.map((c) => `wind:${c}`), fall: e.map((c) => `fall:${c}`), moment: Object.keys(MOMENT), ride: Object.keys(RIDE), step: Object.keys(SOLES).map((c) => `step:${c}`), say: k.map((c) => `say:${c}`), mark: k.map((c) => `mark:${c}`), air: Object.keys(AIR_CUES).map((c) => `air:${c}`), own: Object.keys(OWN_CUES).map((c) => `own:${c}`) };
   return (of ? all[of] ?? [] : Object.values(all).flat()).map((n) => `c:${n}`);
 }
