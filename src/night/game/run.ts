@@ -1169,7 +1169,7 @@ export class Run {
     if (g > 0) { this.burnGot += g; this.heal(g); }
   }
   /** Every step the player makes or is pulled along: from rules 4 on he slips past posts and corners (world/glide). */
-  walk(p: { x: number; y: number }, dx: number, dy: number) { return this.rules >= 4 ? glide(this.col, p, dx, dy, 6) : this.col.move(p, dx, dy, 6); }
+  walk(p: { x: number; y: number }, dx: number, dy: number, since = 4) { return this.rules >= since ? glide(this.col, p, dx, dy, 6) : this.col.move(p, dx, dy, 6); }
   heal(n: number) {
     if (this.hp <= 0 || this.law?.has("lives")) return;
     this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
@@ -1561,7 +1561,7 @@ export class Run {
     }
     if (this.has("magnetar") && (this.magnetT -= dt) <= 0) { this.magnetT = 10; for (const q of this.pickups) if (q.kind === "xp") q.pulled = true; }
     if (this.exfil) {
-      const x = this.exfil, gone = this.law?.holds() ? 0 : dt; // it waits as long as a keeper holds the ring
+      const x = this.exfil, gone = this.law?.holds() || (this.rules >= 5 && this.boss) ? 0 : dt; // it waits as long as a keeper holds the ring
       if (x.left > 10 && x.left - gone <= 10) { this.onEvent("toast", "VAN LEAVES IN 10s · GET IN"); this.sound?.play("honk"); }
       x.left -= gone;
       const inside = Math.hypot(this.px - x.x, (this.py - x.y) * 1.3) < EXFIL_RADIUS;

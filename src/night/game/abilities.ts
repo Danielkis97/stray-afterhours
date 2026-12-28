@@ -31,6 +31,8 @@ const base = (r: Run) => 10 + r.level * 1.6;
 const strike = (r: Run, e: Enemy, k: number, el: Parameters<Run["dealDamage"]>[2] = null, opts: Parameters<Run["dealDamage"]>[3] = {}) => r.dealDamage(e, base(r) * k, el, opts);
 const heading = (r: Run): P => (r.moving ? { x: r.aimX, y: r.aimY } : { x: r.face, y: 0 });
 const me = (r: Run): P => ({ x: r.px, y: r.py });
+/** A step of the player while an ability runs. From rules 5 on like his own feet, round posts and trunks: beside a lamp he used to stand as if nailed down. */
+const stride = (r: Run, at: P, dx: number, dy: number) => r.walk(at, dx, dy, 5);
 const from = (e: P, x: number, y: number) => { const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1; return { kx: dx / d, ky: dy / d, d }; };
 /** Everybody in a circle, without asking the hash: right between two steps as well. */
 const around = (r: Run, x: number, y: number, R: number, fn: (e: Enemy) => void) => { for (const e of [...r.enemies]) if (!e.dead && e.spawn <= 0 && Math.hypot(e.x - x, e.y - y) < R + e.r) fn(e); };
@@ -83,13 +85,13 @@ const RULES: Record<ClassId, Rule> = {
       use: (r) => { r.dashT = 0; circle(r, r.px, r.py - 4, 34, "#fff2c8"); r.sound?.play("c:stance"); },
       step: (r, a) => { r.castT = Math.max(r.castT, 0.1); if (r.dashT > 0) a.t = 0; },
       end: (r, a) => { if (a.has("waste")) a.cd = Math.max(1, a.cd - Math.min(6, a.n)); if (a.n) circle(r, r.px, r.py - 4, 46, "#fff2c8"); },
-      walk: (r, a, at, vx, vy, dt) => { if (r.dashT > 0) return false; if (a.has("slowfeet")) r.col.move(at, vx * 0.5 * dt, vy * 0.5 * dt, 6); return true; },
+      walk: (r, a, at, vx, vy, dt) => { if (r.dashT > 0) return false; if (a.has("slowfeet")) stride(r, at, vx * 0.5 * dt, vy * 0.5 * dt); return true; },
       shot: (r, a, s) => { if (s.flight !== undefined || Math.hypot(s.x - r.px, s.y - (r.py - 10)) > 26 + s.r) return false; took(r, a, s.x, s.y); turn(r, s); return true; },
       saves: (r, a, src) => {
         if (isShot(src)) return true;
         if (!isFoe(src) || src.dead) { a.gap <= 0 && took(r, a, r.px, r.py - 18); a.gap = 0.25; return true; }
         if (a.hit.has(src.id)) return true; a.hit.add(src.id); took(r, a, src.x, src.y - src.r);
-        if (a.has("answer") && !a.answered && !src.def.boss) { a.answered = true; const d = from(me(r), src.x, src.y), p = { x: r.px, y: r.py }; r.col.move(p, src.x + d.kx * 12 - r.px, src.y + d.ky * 12 - r.py, 6); r.px = p.x; r.py = p.y; r.face = src.x >= r.px ? 1 : -1; r.particles.push({ x: src.x, y: src.y - src.r, vx: 0, vy: 0, life: 0.24, max: 0.24, color: "#fff6e0", size: 40, kind: "slash", angle: Math.atan2(-d.ky, -d.kx), arc: 2.4 }); strike(r, src, 1.6, null, { shieldPierce: 0.6, stun: 0.8 }); }
+        if (a.has("answer") && !a.answered && !src.def.boss) { a.answered = true; const d = from(me(r), src.x, src.y), p = { x: r.px, y: r.py }; stride(r, p, src.x + d.kx * 12 - r.px, src.y + d.ky * 12 - r.py); r.px = p.x; r.py = p.y; r.face = src.x >= r.px ? 1 : -1; r.particles.push({ x: src.x, y: src.y - src.r, vx: 0, vy: 0, life: 0.24, max: 0.24, color: "#fff6e0", size: 40, kind: "slash", angle: Math.atan2(-d.ky, -d.kx), arc: 2.4 }); strike(r, src, 1.6, null, { shieldPierce: 0.6, stun: 0.8 }); }
         else strike(r, src, 1.1, null, { knock: 300, stun: 0.8, shieldPierce: 0.6, ...from(src, r.px, r.py) });
         return true;
       },
@@ -157,7 +159,7 @@ const RULES: Record<ClassId, Rule> = {
   frog: (() => {
     const down = (r: Run, a: Ability) => {
       const d = heading(r), far = a.has("stagedive") ? 96 : r.moving ? 34 : 0, R = a.has("stagedive") ? 96 : 60, at = { x: r.px, y: r.py }; r.lift = 0;
-      r.col.move(at, d.x * far, d.y * far, 6); a.jump(r, at.x, at.y);
+      stride(r, at, d.x * far, d.y * far); a.jump(r, at.x, at.y);
       r.ring(r.px, r.py - 4, R, 360, base(r) * 1.1, null, "#a8ff6a", { knock: 260, width: 9, stun: a.has("stagedive") ? 1 : 0.2 }); r.shake = Math.min(1, r.shake + 0.35); r.sound?.play("bass");
       if (a.has("encore")) a.left = { x: a.x, y: a.y, t: 5, n: 0 };
     };
@@ -171,7 +173,7 @@ const RULES: Record<ClassId, Rule> = {
         if (a.has("wheels") && r.moving) around(r, a.x, a.y, 14, (e) => { if (a.hit.has(e.id)) return; a.hit.add(e.id); strike(r, e, 0.9, null, { knock: 260, stun: 0.5, ...from(e, a.x, a.y) }); });
       },
       end: down,
-      walk: (r, a, at, vx, vy, dt) => { if (a.has("wheels")) r.col.move(at, vx * 0.66 * dt, vy * 0.66 * dt, 6); return true; },
+      walk: (r, a, at, vx, vy, dt) => { if (a.has("wheels")) stride(r, at, vx * 0.66 * dt, vy * 0.66 * dt); return true; },
       shot: (r, a, s) => { if (s.flight !== undefined || Math.hypot(s.x - a.x, s.y - (a.y - 14)) > 15 + s.r) return false; s.life = 0; r.burst(s.x, s.y, "#a8ff6a", 4, 60, "spark"); return true; },
       saves: (_r, _a, src) => (isFoe(src) ? !src.def.boss && !src.def.flying : isShot(src)),
     };
@@ -179,7 +181,7 @@ const RULES: Record<ClassId, Rule> = {
   robot: {
     use: (r, a) => {
       r.sound?.play("c:windup"); a.gap = 0.3;
-      if (a.has("trio")) { const d = heading(r); for (const k of [-1, 1]) { const p = { x: r.px, y: r.py }; r.col.move(p, -d.y * 60 * k, d.x * 46 * k, 6); a.put(p.x, p.y, r.face); } } else a.put(r.px, r.py, r.face);
+      if (a.has("trio")) { const d = heading(r); for (const k of [-1, 1]) { const p = { x: r.px, y: r.py }; stride(r, p, -d.y * 60 * k, d.x * 46 * k); a.put(p.x, p.y, r.face); } } else a.put(r.px, r.py, r.face);
       for (const d of a.things) flash(r, d.x, d.y - 14, 26, "#ffd25c");
     },
     again: (r, a) => {
@@ -275,7 +277,7 @@ const RULES: Record<ClassId, Rule> = {
       if (r.particles.length < 800 && r.tick % 5 === 0) r.particles.push({ x: r.px - r.face * 4, y: r.py - 10, vx: 0, vy: -8, life: 0.5, max: 0.5, color: "#8cf05a", size: 1, kind: "glow" });
       void dt;
     },
-    walk: (r, _a, at, vx, vy, dt) => { r.col.move(at, vx * 1.35 * dt, vy * 1.35 * dt, 6); return true; },
+    walk: (r, _a, at, vx, vy, dt) => { stride(r, at, vx * 1.35 * dt, vy * 1.35 * dt); return true; },
     end: (r, a) => {
       const x = a.back ? r.px : a.x, y = a.back ? r.py : a.y; r.sound?.play("c:clockout"); r.iframes = Math.max(r.iframes, 0.4);
       if (a.has("deadweight")) { r.explode(x, y - 6, 68, base(r) * 1.8, "toxic", false); r.shake = Math.min(1, r.shake + 0.4); }
@@ -298,7 +300,7 @@ const RULES: Record<ClassId, Rule> = {
       a.held.forEach((e, i) => { e.spawn = HELD; e.x = r.px + (a.held.length > 1 ? (i ? 9 : -9) : 0); e.y = r.py + 0.5; e.tell = false; e.state = 0; e.vx = e.vy = 0; });
       if (a.t <= dt) RULES.bull.again!(r, a); // too heavy to hold on any longer: off he goes
     },
-    walk: (r, a, at, vx, vy, dt) => { if (a.n) { const d = a.fly[0]; if (d) r.col.move(at, (d.e.x - at.x) * Math.min(1, dt * 14), (d.e.y - at.y) * Math.min(1, dt * 14), 6); return true; } r.col.move(at, vx * 0.88 * dt, vy * 0.88 * dt, 6); return true; },
+    walk: (r, a, at, vx, vy, dt) => { if (a.n) { const d = a.fly[0]; if (d) stride(r, at, (d.e.x - at.x) * Math.min(1, dt * 14), (d.e.y - at.y) * Math.min(1, dt * 14)); return true; } stride(r, at, vx * 0.88 * dt, vy * 0.88 * dt); return true; },
     shot: (r, a, s) => { if (!a.has("shield") || a.n || s.flight !== undefined || Math.hypot(s.x - r.px, s.y - (r.py - 14)) > 22 + s.r) return false; s.life = 0; r.burst(s.x, s.y, "#ff9a7a", 5, 80, "spark"); r.sound?.play("hit"); return true; },
     saves: (r, a, src) => { void r; return a.n > 0 && !isShot(src); },
     end: (r) => { r.lift = 0; },

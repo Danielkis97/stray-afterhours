@@ -41,4 +41,5 @@ Nächte und Speicherstände von früher laufen weiter nach den Regeln, unter den
 - Gemessen mit einem Test-Spieler, der nicht stirbt (Cat, Bunny, Bull, Frog, je zwei Nächte bis Welle 33, ab Welle 12): Schaden je Minute 11,9 statt 11,4 Leben, im Schnitt 169 statt 225 Gegner, am vollsten 291 statt 460. Mit 1,25-mal Leben wäre es leichter geworden (9,7). Acht Nächte je Fall streuen stark; es ist ein Anhalt, kein Beweis.
 - Wer Siege zählt (Aufträge, Trophäen), braucht in späten Wellen bis zu einem Drittel länger.
 - Graviton (der Alien) macht 10 % weniger Schaden; seine Tricks sind unverändert.
+- Aus der Prüfung der zusammengefügten Version: Wer an einer Laterne oder einem Baum eine Fähigkeit benutzt, läuft um sie herum, statt festzustehen. In der Nacht "Three Lives" heilt auch der Käse nicht. Bei Hochwasser liegen Karte und Deckel immer im Trockenen, und das Auge geht nicht auf, während das Wasser steigt. Der Lieferwagen wartet, solange ein Boss den Ring hält.
 - Nächte und Speicherstände von früher laufen nach ihren alten Regeln weiter.

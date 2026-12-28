@@ -13,7 +13,7 @@
 // stops him for a moment (airs.daze). Whoever does not pays, but never more than one of his ordinary blows. Two keepers
 // at once already have a game of their own, taking turns, so a mechanic waits until one of them has fallen.
 import type { EnemyKind } from "../data/content";
-import { daze } from "./airs";
+import { daze, tideComes } from "./airs";
 import { overHead } from "./bosses";
 import { nearFloor } from "./ringspot";
 import type { Run } from "./run";
@@ -45,9 +45,10 @@ const own = (e: Enemy): Own => (e.boss!.own ??= {});
 const share = (run: Run, e: Enemy, k: number) => (run.stats.maxHp * k * (e.boss!.phase > 0 ? 1.45 : 1) * (1 + run.wave * 0.012)) / (1 + run.wave * 0.035);
 const near = (run: Run, x: number, y: number, r: number) => Math.hypot(run.px - x, run.py - y) < r;
 const say = (run: Run, x: number, y: number, text: string, color: string, big = true) => { run.particles.push({ x, y, vx: 0, vy: -9, life: 1.5, max: 1.5, color, size: 1, kind: "text", text, big }); };
-const floor = (run: Run, x: number, y: number, edge = 36) => nearFloor(run.col, x, y, run.arena!, edge) ?? { x: run.arena!.x, y: run.arena!.y };
+/** A place in the ring. From rules 5 on one that high water and the kettle leave dry too: what has to be reached can always be reached. */
+const floor = (run: Run, x: number, y: number, edge = 36) => nearFloor(run.col, x, y, run.arena!, edge + (run.rules >= 5 ? Math.max(run.arena!.air?.rise ?? 0, run.arena!.kettle?.by ?? 0) : 0)) ?? { x: run.arena!.x, y: run.arena!.y };
 /** Moves somebody along, walls and all. The player is never carried into the border: it costs life there. */
-const carry = (run: Run, who: Enemy | null, dx: number, dy: number) => { if (who) { run.col.move(who, dx, dy, who.r * 0.6); return; } const p = { x: run.px, y: run.py }; run.col.move(p, dx, dy, 6); const a = run.arena; if (a) { const was = Math.hypot(run.px - a.x, run.py - a.y), d = Math.hypot(p.x - a.x, p.y - a.y); if (d > was && d > run.arenaRadius() - 14) return; } run.px = p.x; run.py = p.y; };
+const carry = (run: Run, who: Enemy | null, dx: number, dy: number) => { if (who) { run.col.move(who, dx, dy, who.r * 0.6); return; } const p = { x: run.px, y: run.py }; run.walk(p, dx, dy, 5); const a = run.arena; if (a) { const was = Math.hypot(run.px - a.x, run.py - a.y), d = Math.hypot(p.x - a.x, p.y - a.y); if (d > was && d > run.arenaRadius() - 14) return; } run.px = p.x; run.py = p.y; };
 /** On his way to a place, nothing else in mind. True when he is there. */
 function walk(run: Run, e: Enemy, x: number, y: number, speed: number, dt: number, close = 6) {
   const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d <= close) return true;
@@ -85,7 +86,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
     },
     run(run, e, o, dt) {
       if (o.t < 0.7) return; // it has to land first
-      if (!o.eat && near(run, o.x, o.y, CHEESE.reach)) { run.hp = Math.min(run.stats.maxHp, run.hp + run.stats.maxHp * CHEESE.gift); fooled(run, e, CHEESE.dazed, "MY CHEESE!", "#ffd25c"); o.on = 0; return; }
+      if (!o.eat && near(run, o.x, o.y, CHEESE.reach)) { if (run.rules < 5 || !run.law?.has("lives")) run.hp = Math.min(run.stats.maxHp, run.hp + run.stats.maxHp * CHEESE.gift); fooled(run, e, CHEESE.dazed, "MY CHEESE!", "#ffd25c"); o.on = 0; return; }
       if (o.eat) { if ((o.eat += dt) > CHEESE.eat) { e.hp = Math.min(e.max, e.hp + e.max * CHEESE.heal); say(run, e.x, e.y - e.r * 2 - 30, "BURP", "#8cf05a"); run.sound?.play("c:own:lose"); o.on = 0; } return; }
       if (walk(run, e, o.x, o.y, e.def.speed * 1.25, dt, 10)) o.eat = 0.01; else if (o.t > 9) o.on = 0;
     },
@@ -140,7 +141,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
   // The whole flock turns its head. Nobody has ever been pecked for standing still.
   pigeonqueen: game("Statue", "When the eye opens, stand still.", {
     // Only with nothing in the air: standing still must always be the right answer.
-    start: (run) => !run.telegraphs.length && !run.shots.some((s) => s.hostile) && !run.rings.some((r) => r.hostile),
+    start: (run) => (run.rules < 5 || !tideComes(run.arena?.air, STARE.warn + STARE.look + 0.2)) && !run.telegraphs.length && !run.shots.some((s) => s.hostile) && !run.rings.some((r) => r.hostile),
     run(run, e, o, dt) {
       const moved = o.px === undefined ? 0 : Math.hypot(run.px - o.px, run.py - o.py) / dt; o.px = run.px; o.py = run.py;
       if (o.t < STARE.warn) return;

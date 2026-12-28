@@ -2088,7 +2088,8 @@ function caughtBy(r: Run) {
   if (foe) return `<div class="caught wise"><img class="px" src="${rivalPicture(foe.id, "strike", foe.angry)}" alt=""/><div><small>CAUGHT BY</small><b>${r.tower ? "Yourself" : esc(CLASSES[foe.id].title)}</b><em>${r.tower ? "the one who never left the top floor" : foe.angry ? "a rival, and still angry" : "a rival"}</em><p>Every move of theirs is marked on the ground first. Step out of the mark, then hit back while they catch their breath.${!r.tower && profile.nemesis?.id === foe.id ? ` <i>Will be back, ${profile.nemesis.left > 1 ? "two nights at most" : "one more night"}.</i>` : ""}</p></div></div>`;
   const name = def ? def.name : SRC_NAME[k] ?? k;
   const art = def ? `<img class="px" src="${foeFace(def.kind).toDataURL()}" alt=""/>` : "";
-  const late = def?.boss && r.wave >= LATE_WAVE && r.stage === "city" && r.rules >= 2 ? LATE_TRICKS[def.kind] : undefined; // it had something new tonight
+  // It had something new tonight. Rules 4: that hangs on its place in the row, not on the wave, so ask the keeper itself.
+  const late = r.rules >= 4 ? [r.boss, r.second].find((e) => e?.kind === k)?.boss?.late?.tricks[0] : def?.boss && r.wave >= LATE_WAVE && r.stage === "city" && r.rules >= 2 ? LATE_TRICKS[def.kind] : undefined;
   const trick = late ? `${late.name}: ${late.read}` : def ? TALES[def.kind]?.trick : FLOOR_TRICKS[k] ?? AIR_TALE[k];
   return `<div class="caught${trick ? " wise" : ""}">${art}<div><small>CAUGHT BY</small><b>${esc(name)}</b>${def?.boss && def.title ? `<em>${esc(def.title)}</em>` : ""}${trick ? `<p>${esc(trick)}</p>` : ""}</div></div>`;
 }

@@ -39,6 +39,8 @@ export const FINE = 5, FLING = 0.26, FLING_SPEED = 430, TANGLE = 1.5;
 
 /** 0 low, 1 high; the wet line is drawn from TIDE_MARK on. */
 export const tide = (t: number) => { const q = t % TIDE, k = q < TIDE_IN ? 0 : q < TIDE_IN + 1.8 ? (q - TIDE_IN) / 1.8 : q < TIDE_BACK ? 1 : Math.max(0, 1 - (q - TIDE_BACK) / 1.8); return k * k * (3 - 2 * k); };
+/** Whether the water comes in within the next `secs`: it pushes whoever stands in its way. */
+export const tideComes = (air: Air | undefined, secs: number) => !!air?.rise && air.t % TIDE > TIDE_IN - secs && air.t % TIDE < TIDE_IN + 1.8;
 /** The horn blows, and for a moment one sees the whole ring. */
 export const fogClear = (t: number) => { const q = t % FOG_HORN - (FOG_HORN - FOG_CLEAR); return q < 0 ? 0 : Math.min(1, q / 0.8, (FOG_CLEAR - q) / 0.8); };
 
@@ -85,7 +87,7 @@ export function airStep(run: Run, dt: number) {
     for (const e of run.enemies) if (!e.dead && !e.def.boss && !e.def.structure && Math.hypot(e.x - l.x, e.y - l.y) < LAMP_FLASH) e.stun = Math.max(e.stun, LAMP_DAZE);
   }
   if (air.fling) {
-    const f = air.fling, p = { x: run.px, y: run.py }; f.t -= dt; run.col.move(p, f.x * FLING_SPEED * dt, f.y * FLING_SPEED * dt, 6); run.px = p.x; run.py = p.y; run.root = Math.max(run.root, 0.02);
+    const f = air.fling, p = { x: run.px, y: run.py }; f.t -= dt; run.walk(p, f.x * FLING_SPEED * dt, f.y * FLING_SPEED * dt, 5); run.px = p.x; run.py = p.y; run.root = Math.max(run.root, 0.02);
     if (f.t <= 0) air.fling = undefined;
   }
 }
