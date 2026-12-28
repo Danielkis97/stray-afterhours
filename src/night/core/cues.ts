@@ -297,7 +297,7 @@ const grand = (fall: boolean): Make => (p) => { if (fall) p.drum(0, 0.05, 105, 3
 /** What a sole does on each ground, four times a little differently (`u` near 1). */
 const SOLES: Record<string, (p: Pen, u: number) => void> = {
   stone: (p, u) => { p.air({ dur: 0.03, vol: 0.06, f: [1900 * u, 850], q: 1 }); p.tone({ dur: 0.055, vol: 0.035, hz: [150 * u, 68] }); p.air({ at: 0.04, dur: 0.045, vol: 0.012, a: 0.01, f: [3000 * u, 2100], q: 1.2 }); },
-  wet: (p, u) => { p.tone({ dur: 0.05, vol: 0.025, hz: [140 * u, 66] }); p.air({ dur: 0.085, vol: 0.045, a: 0.012, f: [1100 * u, 2700, 1500], q: 1.3 }); p.bubbles(0.03, 0.07, 2, 0.012, 620 * u, 1200 * u); },
+  wet: (p, u) => { p.tone({ dur: 0.05, vol: 0.025, hz: [140 * u, 66] }); p.air({ dur: 0.085, vol: 0.045, a: 0.012, f: [1100 * u, 2700, 1500], q: 1.3 }); p.bubbles(0.03, 0.1, 3, 0.03, 420 * u, 980 * u); },
   grass: (p, u) => { p.air({ dur: 0.05, vol: 0.03, type: "lowpass", f: [480 * u, 180], q: 0.8 }); p.grains(0, 0.1, 6, 0.035, 2600 * u, 5200 * u, 0.018, 1.2); },
   wood: (p, u) => { p.tone({ dur: 0.085, vol: 0.05, hz: [235 * u, 142 * u], type: "triangle" }); p.tone({ dur: 0.06, vol: 0.018, hz: [410 * u, 385 * u] }); p.air({ dur: 0.022, vol: 0.05, f: [1500 * u, 700], q: 1 }); },
   metal: (p, u) => { p.metal({ dur: 0.17, vol: 0.014, hz: 560 * u, parts: [1, 1.93, 3.31, 5.2] }); p.tone({ dur: 0.05, vol: 0.03, hz: [170 * u, 90] }); p.air({ dur: 0.014, vol: 0.05, f: [3300 * u, 2000], q: 1.2 }); },
