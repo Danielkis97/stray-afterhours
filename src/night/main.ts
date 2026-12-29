@@ -108,6 +108,7 @@ import { boardIcon, deckPicture, hopIcon } from "./gfx/skateart";
 import { DEPTHS_NAMES } from "./world/map";
 import { TOWER_NAMES } from "./world/tower";
 import { roomAhead } from "./gfx/towerart";
+import { rehearse } from "./ui/rehearse";
 import { NOTES, NOTE_PLACES, nextNote } from "./data/notes";
 import { FLOOR_TRICKS, TALES } from "./data/tales";
 import { strokeName, tollOf } from "./data/lore";
@@ -1168,7 +1169,7 @@ function playArt(kind: string, v: number, anims: string[], ms: number, gag?: (c:
 }
 // The next boss is known long before it comes: its poses, its still pictures and the picture of its lair are made ready a
 // few milliseconds per frame, both phases (gfx/warm). Looks only, the run does not notice.
-let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadKind: EnemyKind | undefined;
+let ahead: { kind: EnemyKind; it: Generator<void, void, void> | null; lair: HTMLImageElement } | null = null, aheadWave = -1, aheadN = 0, aheadKind: EnemyKind | undefined;
 function bossAhead(r: Run, ms: number) {
   const soonest = r.boss ? null : nextTurn(r), i = soonest?.wave ?? r.wave + 5 - ((r.wave + 1) % 5), mate = r.second?.kind ?? soonest?.pair?.who[1];
   if (!ahead || i !== aheadWave || r.boss) { aheadWave = i; aheadKind = r.boss?.kind ?? (r.tower ? towerKeeper(r.tower.climb, r.tower.quarter) : r.dive ? DEPTHS_BOSSES[((i + 1) / 5 - 1) % DEPTHS_BOSSES.length] : soonest?.kind ?? waveDef(i, r.stage, undefined, r.rules).boss); }
@@ -2718,7 +2719,10 @@ function picture(now: number) {
     between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);
     if (overlayMode === "nightmap") nightMap.draw(run, dt); else if (run.phase === "play" && run.time > 3) nightMap.warm(run, 1);
-    if (run.phase !== "dead" && faceAhead(run, 2.5)) { if (!run.tower || roomAhead(run.tower, 2.5)) { bossAhead(run, 2.5); if (!ahead?.it) sweepsAhead(2); } }
+    rehearse(run, run.phase === "levelup" || run.phase === "arcana");
+    // For what comes later there is only what this picture has left over; every third one goes to the poses of the attacks.
+    const room = run.phase === "dead" ? 0 : tempo.room(2, settings.fps);
+    if (room > 0 && !(++aheadN % 3 === 0 && view!.poses?.aimAhead()) && faceAhead(run, room)) { if (!run.tower || roomAhead(run.tower, room)) { bossAhead(run, room); if (!ahead?.it) sweepsAhead(room); } }
     sound.bossMode = !!run.boss && run.phase !== "dead";
     if (run.boss) sound.bossTheme = run.boss.kind;
     // The song steps back while the fight stands still, and thins out when health runs low.
