@@ -1539,7 +1539,7 @@ function drawMinimap() {
   const t = performance.now() / 1000;
   const dot = (x: number, y: number, color: string, r = 2.5) => { const X = mx(x), Y = my(y); if (X < -4 || Y < -4 || X > 164 || Y > 164) return; c.fillStyle = "#000"; c.beginPath(); c.arc(X, Y, r + 1, 0, Math.PI * 2); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill(); };
   const pulse = (x: number, y: number, color: string) => { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.arc(mx(x), my(y), 3 + k * 10, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; };
-  if (run.arena) { c.strokeStyle = airColor(run); c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  if (run.arena && !run.arena.hall) { c.strokeStyle = airColor(run); c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   for (const q of missionTargets(run.missions)) { if (q.big) pulse(q.x, q.y, q.color); dot(q.x, q.y, q.color, q.big ? 3 : 2.5); } // somebody by the road
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;

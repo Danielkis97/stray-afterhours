@@ -8,7 +8,9 @@ const A = 7.6, B = 4.6;
 /** How far off a corner somebody may hang and still be let past, and how much way has to be lost before that happens. */
 const SHOULDER = 16, LOST = 0.35;
 
-function solid(c: Collision, px: number, py: number) { return c.blocked(px, py) && !c.thin(px, py); }
+/** From rules 6 on nothing low or thin is in his way at all (world/low). */
+let over = false;
+function solid(c: Collision, px: number, py: number) { return c.blocked(px, py) && !c.thin(px, py) && !(over && c.under(px, py)); }
 /** The same body as in Collision.circleBlocked, only that posts do not count. */
 function wall(c: Collision, x: number, y: number, r: number) {
   return solid(c, x - r, y) || solid(c, x + r, y) || solid(c, x, y - r * 0.6) || solid(c, x, y + r * 0.4)
@@ -16,12 +18,14 @@ function wall(c: Collision, x: number, y: number, r: number) {
 }
 /** The post somebody stands in, if any. */
 function postAt(c: Collision, x: number, y: number) {
+  if (over) return null;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = c.post(x + i * CELL, y + j * CELL); if (p && ((x - p.x) / A) ** 2 + ((y - p.y) / B) ** 2 < 1) return p; }
   return null;
 }
 
 /** `steady`: he is never pushed against the way he wants to go (from rules 5 on; before that he could tremble in a niche). */
-export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady = true) {
+export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady = true, free = false) { over = free; try { return go(c, e, dx, dy, r, steady); } finally { over = false; } }
+function go(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady: boolean) {
   const far = Math.hypot(dx, dy); if (!far) return false;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (CELL / 2))), sx = dx / steps, sy = dy / steps, len = far / steps, ux = dx / far, uy = dy / far; let hit = false;
   for (let i = 0; i < steps; i++) {
