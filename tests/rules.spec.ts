@@ -45,7 +45,7 @@ test("a recorded night replays under the rules it began with, old and new", asyn
   const out = await page.evaluate(() => { const G = (globalThis as any).G, hooks = { openShrine() {}, pickShrine() {} };
     return [G.RULES, undefined].map((rules) => { const r = G.make(rules, 91); delete r.hurtPlayer; for (let i = 0; i < 60 * 100 && r.phase !== "dead"; i++) { if (r.phase === "levelup") r.choose(0); if (r.phase === "arcana") r.pickArcana?.(0); r.step(1 / 60, Math.round(Math.cos(i / 90) * 127) / 127, Math.round(Math.sin(i / 90) * 127) / 127, i % 200 === 0); }
       const log = JSON.parse(JSON.stringify(r.log)), b = G.Run.replay("cat", {}, 91, 1, log, hooks), key = (q: any) => [q.score, q.kills, Math.round(q.px * 100), Math.round(q.hp * 100), q.wave, q.rules].join(); return { same: key(r) === key(b), rules: b.rules, kills: r.kills }; }); });
-  expect(out.map((o) => [o.same, o.rules])).toEqual([[true, 5], [true, 0]]); expect(out[0].kills).toBeGreaterThan(5);
+  expect(out.map((o) => [o.same, o.rules])).toEqual([[true, 6], [true, 0]]); expect(out[0].kills).toBeGreaterThan(5);
 });
 
 // This one is about the page, so it gets one.
@@ -56,7 +56,7 @@ test("a night the city has outgrown sends its bag home, once", async ({ page }) 
   const before = await page.evaluate(async () => { const G = (window as any).G, N = (window as any).__night; localStorage.removeItem("stray-night-suspend"); N.startRun(); await new Promise((r) => setTimeout(r, 400)); const r = N.run; r.bossIntro = 0;
     r.found.push(G.rollItem(new G.Rng(3), 9, "epic", undefined, { mode: "nightshift", seed: 1, wave: 1 })); r.caps = 123; r.mats.neon = 4; dispatchEvent(new Event("pagehide")); const st = JSON.parse(localStorage.getItem("stray-night-suspend")!); const p = JSON.parse(localStorage.getItem("stray-night-profile-v3") ?? "{}");
     return { st, bag: [st.bag.found.length, st.bag.caps, st.bag.mats.neon, st.rules], stash: p.stash?.length ?? 0, caps: p.caps ?? 0, id: r.found[0].id }; });
-  expect(before.bag).toEqual([1, 123, 4, 5]);
+  expect(before.bag).toEqual([1, 123, 4, 6]);
   await page.keyboard.press("Escape"); await page.click("#save-quit"); await expect(page.locator("#hub-portal")).toBeVisible({ timeout: 45_000 });
   await page.evaluate((st) => localStorage.setItem("stray-night-suspend", JSON.stringify({ ...st, content: "ns-9.9.9" })), before.st);
   await page.reload(); await expect(page.locator("#overlay")).toContainText("Your bag made it home", { timeout: 60_000 }); await expect(page.locator("#resume-run")).toHaveCount(0); await expect(page.locator("#drop-run")).toHaveText("OK");

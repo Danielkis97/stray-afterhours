@@ -826,6 +826,7 @@ export class RunView {
     // Y-sorted world.
     const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
+    if (this.showPlayer) this.hopStep(dt);
     const propGlow = this.shine; propGlow.length = 0; for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
@@ -836,7 +837,7 @@ export class RunView {
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
           const s = this.breeze.bend(p.kind, p.x, p.y, propSprite(p), p.variant ?? 0);
           if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
-          const v = this.crowns.of(p, s.img.width, s.ay, run.px, run.py);
+          const v = this.crowns.of(p, s.img.width, s.ay, run.px, p === this.perchOn ? p.y : run.py);
           list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
       }
@@ -879,7 +880,7 @@ export class RunView {
       list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : climb ? Math.max(e.y, (this.onTop(e.x, e.y)?.y ?? 0) + 0.5) : e.y, draw: () => this.drawEnemy(e, climb) }); // whoever is held up is in front
     }
     this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
-    if (this.showPlayer) { this.hopStep(dt); const top = this.onTop(run.px, run.py); list.push({ y: top ? Math.max(run.py, top.y + 0.5) : run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
+    if (this.showPlayer) { list.push({ y: this.perchOn ? Math.max(run.py, this.perchOn.y + 0.5) : run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
@@ -1428,17 +1429,17 @@ export class RunView {
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
-    const hpw = this.showPlayer ? 24 : 0;
+    const hpw = this.showPlayer ? 24 : 0, foot = Y(run.py) - Math.round(this.hop.floor);
     c.fillStyle = "#16121f";
-    if (hpw) c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
+    if (hpw) c.fillRect(X(run.px) - hpw / 2 - 1, foot + 3, hpw + 2, 4);
     c.fillStyle = "#4a1a24";
-    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, hpw, 2);
+    c.fillRect(X(run.px) - hpw / 2, foot + 4, hpw, 2);
     c.fillStyle = run.hp / run.stats.maxHp < 0.3 ? "#ff5a4a" : "#7ee08a";
-    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
+    c.fillRect(X(run.px) - hpw / 2, foot + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
     if (run.classId === "bull" && hpw) {
-      c.fillStyle = "#16121f"; c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 7, hpw + 2, 3);
+      c.fillStyle = "#16121f"; c.fillRect(X(run.px) - hpw / 2 - 1, foot + 7, hpw + 2, 3);
       c.fillStyle = run.rage >= 1 ? (Math.floor(this.t * 10) % 2 ? "#ffffff" : "#ff3a3a") : "#ff3a3a";
-      c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 8, Math.round(hpw * run.rage), 1);
+      c.fillRect(X(run.px) - hpw / 2, foot + 8, Math.round(hpw * run.rage), 1);
     }
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
@@ -1654,13 +1655,16 @@ export class RunView {
   /** How high over the street the player is drawn: lifted by somebody, or hopping over a car (world/low). */
   private hop = new Hop(); private hopAt = { x: 0, y: 0 }; private get rise() { return this.run.lift * 80 + this.hop.z; }
   /** What one stands on here, if it is something one hops on to. */
-  private onTop(x: number, y: number) { const p = this.run.rules >= 6 ? this.run.col.under(x, y) : undefined, h = p ? softness(p) - 1 : 0; return h > 0 ? { h, y: p!.y } : null; }
+  private onTop(x: number, y: number) { const p = this.run.rules >= 6 ? this.run.col.under(x, y) : undefined, h = p ? softness(p) - 1 : 0; return h > 0 ? { h, y: p!.y, p: p! } : null; }
+  /** The thing he stands on, or is hopping on to or off from: he is drawn in front of it, and it does not turn to glass. */
+  private perchOn: Prop | null = null;
   /** The way the player is drawn over things: jumps off a moment before the edge, lands on the roof of the car or behind it. */
   private hopStep(dt: number) {
     const { run, hopAt: q } = this, far = Math.hypot(run.px - q.x, run.py - q.y) > 40 || !dt, vx = far ? 0 : (run.px - q.x) / dt, vy = far ? 0 : (run.py - q.y) / dt; q.x = run.px; q.y = run.py;
-    if (run.rules < 6) return; const on = this.onTop(run.px, run.py)?.h ?? 0, next = this.onTop(run.px + vx * 0.09, run.py + vy * 0.09)?.h ?? 0;
-    if (far) { this.hop.reset(); }
-    if (this.hop.step(dt, on, next) && run.particles.length < 820) for (const s of [-1, 1]) run.particles.push({ x: run.px + s * 5, y: run.py - on, vx: s * 16, vy: -6, life: 0.3, max: 0.3, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
+    if (run.rules < 6) return; const here = this.onTop(run.px, run.py), there = this.onTop(run.px + vx * 0.09, run.py + vy * 0.09), on = here?.h ?? 0, next = there?.h ?? 0;
+    if (far) this.hop.reset();
+    const down = this.hop.step(dt, on, next); this.perchOn = here?.p ?? (this.hop.up ? there?.p ?? this.perchOn : null);
+    if (down && run.particles.length < 820) for (const s of [-1, 1]) run.particles.push({ x: run.px + s * 5, y: run.py - on, vx: s * 16, vy: -6, life: 0.3, max: 0.3, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
   }
   /** The crowd that comes up after him. */
   private climb = new WeakMap<Enemy, Hop>();
