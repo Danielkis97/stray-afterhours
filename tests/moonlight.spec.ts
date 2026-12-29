@@ -66,7 +66,15 @@ test("the light from everywhere takes the colour of the keeper, stays about as b
   const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, lum = (c: string) => { const v = M.rgb01(c); return v[0] * 0.3 + v[1] * 0.58 + v[2] * 0.12; }, far: Record<string, number> = {}, casts = new Set<string>(); let plain = "";
     for (const k of ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother", "winder"]) { const m = new M.Moonlight(); m.step(1 / 60, place()); plain = m.cast("#5a4cb2"); m.keeper(1, k); for (let i = 0; i < 600; i++) m.step(1 / 60, place()); const c = m.cast("#5a4cb2"); casts.add(c); far[k] = lum(c) / lum("#5a4cb2"); }
     const wet = (district: number, sky = "clear", o = {}) => { const m = new M.Moonlight(); m.step(1 / 60, place({ district, sky, ...o })); return m.air.film; };
-    return { plain, casts: casts.size, far: Object.values(far), wet: [wet(0), wet(1), wet(2), wet(1, "rain"), wet(2, "rain"), wet(1, "clear", { wet: 0 }), wet(1, "clear", { shut: true }), wet(0, "clear", { shut: true, deep: true })] }; });
+    return { plain, casts: casts.size, far: Object.values(far), wet: [wet(0), wet(1), wet(2), wet(1, "rain"), wet(2, "rain"), wet(1, "clear", { wet: 0 }), wet(1, "clear", { shut: true }), wet(0, "clear", { shut: true, deep: 1 })] }; });
   expect(out.plain).toBe("#5a4cb2"); expect(out.casts).toBe(12); for (const f of out.far) { expect(f).toBeGreaterThan(0.85); expect(f).toBeLessThan(1.12); }
   expect(out.wet[1]).toBeGreaterThan(out.wet[0]); expect(out.wet[0]).toBeGreaterThan(out.wet[2]); expect(out.wet[2]).toBe(0); expect(out.wet[3]).toBeCloseTo(0.8, 5); expect(out.wet[4]).toBeCloseTo(0.8, 5); expect(out.wet[5]).toBe(0); expect(out.wet[6]).toBe(0); expect(out.wet[7]).toBeGreaterThan(0.1);
+});
+
+test("the five floors of the Depths each have a night of their own, none much darker than another, and it goes over softly", async () => {
+  const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone"), M: await globalThis.load("gfx/moonlight") }; })()`);
+  const out = await page.evaluate(() => { const { T, M } = (globalThis as any).Q, lum = (c: string) => { const v = M.rgb01(c); return v[0] * 0.3 + v[1] * 0.58 + v[2] * 0.12; }, ambs: string[] = [0, 1, 2, 3, 4].map((f) => new T.Tone("clear", T.BELOW).step(1 / 60, f));
+    const t = new T.Tone("clear", T.BELOW), first = t.step(1 / 60, 0), next = t.step(1 / 60, 3); let far = 1e9; for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { const a = M.rgb01(ambs[i]), b = M.rgb01(ambs[j]); far = Math.min(far, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
+    return { ambs, lums: ambs.map((c) => Math.round(lum(c) * 100) / 100), far, soft: Math.abs(lum(first) - lum(next)) }; });
+  console.log(JSON.stringify(out)); expect(new Set(out.ambs).size).toBe(5); expect(Math.max(...out.lums) - Math.min(...out.lums)).toBeLessThan(0.09); expect(out.far).toBeGreaterThan(0.12); expect(out.soft).toBeLessThan(0.02);
 });

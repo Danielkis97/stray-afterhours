@@ -46,7 +46,7 @@ import { Veil } from "../gfx/veil";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
-import { PLAIN, Tone } from "../gfx/tone";
+import { PLAIN, Tone, BELOW } from "../gfx/tone";
 import { fang, slab, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
 import { Moonlight, rgb01 } from "../gfx/moonlight";
@@ -267,7 +267,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = run.map.tower ? null : new Tone(run.sky, run.map.dive ? BELOW : undefined);
     this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
@@ -1120,7 +1120,7 @@ export class RunView {
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
     const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
     if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
-    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut, deep: !!run.map.dive }) : undefined, !lightsOut);
+    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut, deep: run.map.dive ? (run.district % 5) + 1 : 0 }) : undefined, !lightsOut);
     const hot = !!run.arena && airOf(run) === "fire"; let behind = false; if (hot) this.fire.update(dt);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);

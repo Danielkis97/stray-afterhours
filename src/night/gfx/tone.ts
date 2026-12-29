@@ -14,15 +14,23 @@ const CITY: Night[] = [
   { amb: "#41718f", dark: [-0.02, 0.004, 0.022], bright: [0.006, 0.014, -0.006], rich: 1.08 }, // The Spillway: cold water blue
   { amb: "#86606a", dark: [0.014, -0.004, 0.006], bright: [0.042, 0, -0.034], rich: 1.14 }, // The Train Yard: rust and soot
 ];
+/** The five floors of the Depths, about as bright as each other: who goes down sees that he has come somewhere else. */
+export const BELOW: Night[] = [
+  { amb: "#4c7690", dark: [-0.014, 0.004, 0.022], bright: [0.024, 0.012, -0.02], rich: 1.14 }, // The Cistern: cold tiles under old water
+  { amb: "#86644e", dark: [0.014, 0, -0.006], bright: [0.046, 0.006, -0.04], rich: 1.18 }, // Rat Warrens: earth and stolen candles
+  { amb: "#825a72", dark: [0.014, -0.008, 0.014], bright: [0.044, 0.002, -0.032], rich: 1.18 }, // Old Mains: copper, rust and steam
+  { amb: "#4a7c62", dark: [-0.018, 0.01, 0.004], bright: [0.008, 0.022, -0.022], rich: 1.18 }, // The Outfall: what the city lets go
+  { amb: "#5c58a8", dark: [0.008, -0.012, 0.044], bright: [0.03, -0.008, 0.012], rich: 1.22 }, // Lost Line: a train that still has its lights on
+];
 const n = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16), of = (q: Night, wet: number, haze: number) => [n(q.amb, 1), n(q.amb, 3), n(q.amb, 5), ...q.dark, ...q.bright, q.rich + wet * 0.05 - haze * 0.04];
 
 /** Goes over from one night to the next when the player crosses into another part of the city. */
 export class Tone {
   private now: number[] | null = null;
   readonly grade: Grade = { ...PLAIN, dark: [...PLAIN.dark], bright: [...PLAIN.bright], figures: 0.65 };
-  constructor(private sky: Sky) {}
+  constructor(private sky: Sky, private nights: Night[] = CITY) {}
   step(dt: number, district: number) {
-    const to = of(CITY[district] ?? CITY[0], this.sky === "rain" ? 1 : 0, this.sky === "mist" ? 1 : 0), k = 1 - Math.exp(-dt * 2.2);
+    const to = of(this.nights[district] ?? this.nights[0], this.sky === "rain" ? 1 : 0, this.sky === "mist" ? 1 : 0), k = 1 - Math.exp(-dt * 2.2);
     const v = this.now ??= to; for (let i = 0; i < v.length; i++) v[i] += (to[i] - v[i]) * k;
     for (let i = 0; i < 3; i++) { this.grade.dark[i] = v[3 + i]; this.grade.bright[i] = v[6 + i]; } this.grade.rich = v[9];
     return "#" + v.slice(0, 3).map((q) => Math.round(q).toString(16).padStart(2, "0")).join("");
