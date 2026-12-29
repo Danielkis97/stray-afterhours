@@ -58,7 +58,7 @@ const FIGHT = `(async () => { const { Run } = await load("game/run"), M = await 
 test("an ability at a lamp or a trunk moves off again, whoever uses it", async () => {
   test.setTimeout(120_000); const page = await room(FIGHT);
   const out = await page.evaluate(() => { const { Run } = (globalThis as any).F; return [["zombie", ""], ["bull", ""], ["bear", "slowfeet"], ["frog", "wheels"]].map(([cls, extra]) => { let tried = 0, stuck = 0;
-    const r = new Run(cls, {}, 3, 1); r.onEvent = () => {}; r.phase = "play"; r.level = 5; r.stats.maxHp = r.hp = 1e6;
+    const r = new Run(cls, {}, 3, 1, [], [], "city", [], null, 5); r.onEvent = () => {}; r.phase = "play"; r.level = 5; r.stats.maxHp = r.hp = 1e6;
     for (const L of r.map.props.filter((p: any) => p.kind === "lamp" || p.kind === "tree").slice(0, 30)) { if (r.col.circleBlocked(L.x - 30, L.y - 2, 6)) continue;
       r.px = L.x - 30; r.py = L.y + 1; r.enemies.length = 0; r.spawnAcc = -1e9; r.ability.cancel(); r.ability.cd = 0; r.phase = "play"; r.exfil = null; const go = (n: number, x: number, y: number) => { for (let i = 0; i < n; i++) { r.step(1 / 60, x, y, false); r.phase = "play"; } };
       go(25, 1, 0); r.enemies.length = 0; if (!r.col.circleBlocked(r.px, r.py, 6)) continue; if (cls === "bull") r.addEnemy("rat", r.px + 10, r.py).spawn = 0; if (extra) r.ability.grown = [extra]; if (!r.useAbility()) continue; tried++;

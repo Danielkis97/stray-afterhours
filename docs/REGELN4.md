@@ -45,3 +45,11 @@ Nächte und Speicherstände von früher laufen weiter nach den Regeln, unter den
 - Karten, Gaben und Fähigkeiten, die Gefallene zählen (jeder 13., jeder 50., sechs für die Vampirin), zählen einen starken Gegner so viel wie die anderthalb, für die er steht. Keine Zahl fällt mehr zwischen zwei Schläge.
 - Niemand zittert mehr in einer Mauerecke: Wer schräg gegen Stufen läuft, wird nie gegen seine eigene Richtung geschoben. Das Gewicht der Uhr fällt nach einem Flug dort herunter, wo man zuletzt stand, nie auf ein Dach.
 - Nächte und Speicherstände von früher laufen nach ihren alten Regeln weiter.
+
+## Regeln 6: vom Besitzer am 29. Dezember gewünscht (`world/low.ts`, `world/collision.ts`)
+- Niemand bleibt mehr hängen: Über Bank, Kiste, Tonne, Mülleimer, Container-Tonne, Blumenkübel und Auto springt die Figur und kann oben stehen. An Laterne, Baum, Hydrant, Hütchen, Poller, Busch, Automat, Telefonzelle und Stand läuft sie einfach vorbei. Häuser, Wasser, große Container, Waggons und Wahrzeichen halten sie weiter auf.
+- Oben ist niemand sicher: Gegner kommen nach, Schüsse gehen hin und her, und alle kommen wieder herunter. Sonst laufen die Gegner um alles herum wie vorher.
+- Der Sprung ist nur ein Bild (`Hop` in `world/low.ts`, gezeichnet in `game/render.ts`): Die Nacht selbst kennt keine Höhe, die Figur wird nicht langsamer und nicht unverwundbar.
+- Bosse in der Tiefe: kein Feuerring mehr. Die Tore fallen zu, die Wände der Halle sind die Grenze, niemand nimmt am Rand Schaden, der Boss kann die ganze Halle nutzen (`arena.hall` in `game/run.ts`). Stadt und Turm behalten ihren Ring.
+- Die offene Welt und das Skateboard haben ihre eigene Kollision und sind unverändert.
+- Test: `tests/low.spec.ts`. 16 Nächte unter den Regeln 0 bis 5 (Stadt, Tiefe, Turm) wurden mit altem und neuem Code gespielt: gleich bis auf die letzte Zahl.
