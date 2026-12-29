@@ -193,6 +193,7 @@ export const MECHANICS: Partial<Record<EnemyKind, Mechanic>> = {
     },
     run(run, e, o, dt) {
       const a = run.arena!, cut = o.dx ? o.y - a.y : o.x - a.x, room = run.arenaRadius() - 44; o.half = Math.max(40, Math.min(o.half, Math.sqrt(Math.max(0, room * room - cut * cut)))); // water that rises pushes the press inwards
+      const h = a.hall; if (h) o.half = Math.min(o.half, (o.dx ? Math.min(o.x - h.x0, h.x1 - o.x) : Math.min(o.y - h.y0, h.y1 - o.y)) - 12); // in a hall the press stands in front of the wall
       if (o.t < BELT.warn) return; if (o.t > BELT.time) { o.on = 0; return; }
       const on = (x: number, y: number) => { const rx = x - o.x, ry = y - o.y, along = rx * o.dx + ry * o.dy, side = Math.abs(rx * o.dy - ry * o.dx); return side < BELT.wide / 2 && Math.abs(along) < o.half; };
       if (on(run.px, run.py) && run.dashT <= 0) carry(run, null, o.dx * BELT.speed * dt, o.dy * BELT.speed * dt);
