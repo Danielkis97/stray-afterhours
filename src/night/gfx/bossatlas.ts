@@ -4,10 +4,10 @@ import { Pix } from "./pixel";
 import { FW, FH } from "./figure";
 import { UNKNOWN, guess, sheetForm } from "./form";
 
-const URLS = import.meta.glob(["./figures/boss_*.png", "!./figures/*.n.png"], { query: "?inline", import: "default", eager: true }) as Record<string, string>;
+const URLS = import.meta.glob("./figures/boss_*.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const BOXES = import.meta.glob("./figures/boss_*.json", { import: "default", eager: true }) as Record<string, Record<string, number[]>>;
 // Which way every pixel of a sheet faces (art/figures/forms.py), the same places in a second picture.
-const FORMS = import.meta.glob("./figures/boss_*.n.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
+const FORMS = import.meta.glob("./figures/boss_*.n.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const sheets = new Map<string, HTMLImageElement>(), forms = new Map<string, HTMLImageElement>();
 const nameOf = (path: string) => path.replace(/^.*boss_|(\.n)?\.\w+$/g, "");
 

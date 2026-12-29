@@ -1,7 +1,7 @@
 // Which way every pixel of a body faces, hidden in the lowest bits of its colour (the contract: docs/FORM.md).
 // The shader (gfx/gpu) reads it back from the finished picture, so nothing is drawn twice and every way to draw a sprite
 // stays as it is. The painters that build a figure from surfaces (gfx/rig, gfx/walker_rig) know the directions, the
-// Blender sheets bring theirs as a second picture (*.n.png), and for everything drawn by hand `guess` works them out.
+// Blender sheets bring theirs as a second picture (*.n.webp), and for everything drawn by hand `guess` works them out.
 // Drawing only, no page needed: works in a worker and in a test.
 
 /** What is needed of a Pix (gfx/pixel). */
@@ -16,6 +16,8 @@ export const DIRS: readonly (readonly [number, number, number])[] = (() => {
 export const SHINY = 32;
 /** In a list of directions: not known here, take what stands beside it (the dark edge). */
 export const UNKNOWN = 255;
+/** In a list of directions: cut out of paper. The painter gave it no curve, so the shape of the whole figure decides (64, or 96 if it shines). */
+export const FLAT = 64;
 /** In a list of directions: a spark, a beam, light. It carries nothing. */
 export const NOTHING = 254;
 
@@ -61,10 +63,11 @@ export const read = (c: number): [v: number, mark: number] => [(c & 3) | (((c >>
 
 /** All directions known: the dark edge takes them from the pixel beside it, what lies further off is guessed. */
 function whole(p: Body, dirs: Uint8Array): Uint8Array {
-  const { w, h, data } = p, n = w * h; let miss: number[] = [];
-  for (let i = 0; i < n; i++) if (dirs[i] === UNKNOWN && data[i] >= 0xff000000) miss.push(i);
-  if (!miss.length) return dirs;
+  const { w, h, data } = p, n = w * h; let miss: number[] = [], paper = false, g: Uint8Array | null = null;
+  for (let i = 0; i < n; i++) if (dirs[i] > 63 && data[i] >= 0xff000000) { if (dirs[i] === UNKNOWN) miss.push(i); else if (dirs[i] !== NOTHING) paper = true; }
+  if (!miss.length && !paper) return dirs;
   const out = dirs.slice(), first = miss.length;
+  if (paper) { g = guess(p); for (let i = 0; i < n; i++) if ((dirs[i] & 0xdf) === FLAT) out[i] = g[i] < 32 ? g[i] | (dirs[i] & SHINY) : 0; specks(p, out); }
   for (let round = 0; round < 3 && miss.length; round++) {
     const got: number[] = [], rest: number[] = [];
     for (const i of miss) {
@@ -75,9 +78,18 @@ function whole(p: Body, dirs: Uint8Array): Uint8Array {
     for (let k = 0; k < got.length; k += 2) out[got[k]] = got[k + 1];
     if (!got.length) { miss = rest; break; } miss = rest;
   }
-  if (miss.length) { const g = miss.length > 12 || miss.length === first ? guess(p) : null; for (const i of miss) out[i] = g ? g[i] : 0; }
+  if (miss.length) { if (miss.length > 12 || miss.length === first) g ??= guess(p); for (const i of miss) out[i] = g ? g[i] : 0; }
   return out;
 }
+/** A pixel that faces another way than all four beside it would be a dot in every light: it goes with them. */
+function specks(p: Body, out: Uint8Array) {
+  const { w, h } = p, K = (kin ??= Uint8Array.from({ length: 1024 }, (_, i) => { const a = DIRS[i >> 5], b = DIRS[i & 31]; return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.72 ? 1 : 0; }));
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    const v = out[i]; if (v > 63) continue; const a = out[i - w], b = out[i + w], c = out[i - 1], d = out[i + 1], q = (v & 31) << 5;
+    if (a > 63 || b > 63 || c > 63 || d > 63 || K[q | (a & 31)] || K[q | (b & 31)] || K[q | (c & 31)] || K[q | (d & 31)]) continue; out[i] = (K[((c & 31) << 5) | (d & 31)] ? c : a) & 31 | (v & SHINY);
+  }
+}
+let kin: Uint8Array | null = null;
 const NX = [0, 0, -1, 1, -1, 1, -1, 1], NY = [-1, 1, 0, 0, -1, -1, 1, 1];
 
 // ---------------------------------------------------------------- directions for what was painted by hand
@@ -163,7 +175,7 @@ export function solid<T extends Body>(p: T): T { p.form ??= guess(p); return p; 
 export function light<T extends Body>(p: T): T { p.form = new Uint8Array(p.data.length).fill(NOTHING); return p; }
 /** What a finished picture carries, to paint on it and `carry` it again. */
 export function carried(data: Uint32Array): Uint8Array { const out = new Uint8Array(data.length).fill(UNKNOWN); for (let i = 0; i < out.length; i++) if (data[i] >= 0xff000000) { const [v, m] = read(data[i]); out[i] = m === 3 ? NOTHING : v; } return out; }
-/** Directions from a sheet (*.n.png): red is four times v, 255 where nothing was rendered. */
+/** Directions from a sheet (*.n.webp): red is four times v, 255 where nothing was rendered. */
 export const sheetForm = (px: Uint32Array): Uint8Array => { const out = new Uint8Array(px.length); for (let i = 0; i < out.length; i++) { const r = px[i] & 255; out[i] = r === 255 ? UNKNOWN : r >> 2; } return out; };
 /** The same pixels seen in a mirror: the direction that lies nearest to the mirrored one. */
 let mirror: Uint8Array | null = null;
