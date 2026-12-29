@@ -30,15 +30,21 @@ export function text(p: Pix, s: string, x: number, y: number, color: Color, scal
   }
 }
 
+/** A sign as its pieces of rows: column, row, how many dots. */
+const pieces = new Map<string, number[]>();
+function rowsOf(ch: string) {
+  let q = pieces.get(ch); if (q) return q; const g = GLYPHS[ch] ?? GLYPHS["?"]; q = [];
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") { let n = 1; while (i + n < 3 && g[j * 3 + i + n] === "1") n++; q.push(i, j, n); i += n; }
+  pieces.set(ch, q); return q;
+}
 // Same glyphs straight onto a canvas context (used for floating numbers).
 export function ctxText(c: CanvasRenderingContext2D, s: string, x: number, y: number, color: string, scale = 1) {
   c.fillStyle = color;
   let cx = Math.round(x);
   y = Math.round(y);
   for (const ch of s.toUpperCase()) {
-    const g = GLYPHS[ch] ?? GLYPHS["?"];
-    for (let j = 0; j < 5; j++)
-      for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") c.fillRect(cx + i * scale, y + j * scale, scale, scale);
+    const q = rowsOf(ch);
+    for (let k = 0; k < q.length; k += 3) c.fillRect(cx + q[k] * scale, y + q[k + 1] * scale, q[k + 2] * scale, scale);
     cx += 4 * scale;
   }
 }

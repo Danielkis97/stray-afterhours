@@ -209,6 +209,8 @@ function kept(key: string, w: number, h: number, paint: (c: CanvasRenderingConte
 const ringArt = (rr: number, a: string, b: string, on: number, off: number, step: number) => { const R = Math.ceil(rr) + 2, H = Math.ceil(rr * 0.55) + 2; return kept(`${rr.toFixed(1)}${a}${b}${off},${step}`, R * 2 + 1, H * 2 + 1, (c) => { pixArc(c, R, H, rr, rr * 0.55, 1, a, 0, Math.PI * 2, [on, b ? on + off * 2 : off], -step); if (b) pixArc(c, R, H, rr, rr * 0.55, 1, b, 0, Math.PI * 2, [on, on + off * 2], -step + on + off); }); };
 /** A name over a head, dark all round so that it reads on fire as on snow. */
 const nameArt = (text: string, color: string) => kept(text + color, text.length * 4 + 3, 9, (c) => { for (const [i, j] of ROUND) ctxText(c, text, 1 + i, 1 + j, "#0c0914"); ctxText(c, text, 1, 1, color); });
+/** The small sign of a trait, on its dark rim. */
+const signArt = (id: Affix) => kept(`sign${id}`, 9, 7, (c) => { for (const [d, col] of [[1, "#16121f"], [0, AFFIX[id].color]] as const) { c.fillStyle = col; TRAIT[id].forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(i, j, 3, 3); else c.fillRect(i + 1, j + 1, 1, 1); } }); } });
 const ROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, elites: Enemy[], t: number, after: boolean, px = 0, py = 0, speaks?: Set<number>) {
   const far = (e: Enemy) => (e.x - px) ** 2 + (e.y - py) ** 2;
@@ -226,8 +228,7 @@ export function eliteMarks(c: CanvasRenderingContext2D, X: (x: number) => number
       c.globalCompositeOperation = "source-over";
       if (!named!.has(e)) {
         if (speaks && !speaks.has(e.id)) continue;
-        for (const [id, dx] of (e.affix2 ? [[e.affix, -5], [e.affix2, 5]] : [[e.affix, 0]]) as [Affix, number][]) { const rows = TRAIT[id], x0 = X(e.x) - 3 + dx, y0 = Y(e.y) - 38;
-        for (const [d, col] of [[1, "#16121f"], [0, AFFIX[id].color]] as const) { c.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "x") { if (d) c.fillRect(x0 + i - 1, y0 + j - 1, 3, 3); else c.fillRect(x0 + i, y0 + j, 1, 1); } }); } }
+        for (const [id, dx] of (e.affix2 ? [[e.affix, -5], [e.affix2, 5]] : [[e.affix, 0]]) as [Affix, number][]) c.drawImage(signArt(id), X(e.x) - 4 + dx, Y(e.y) - 39);
         continue;
       }
       for (const [w, up] of (b ? [[a, 38], [b, 46]] : [[a, 38]]) as [{ name: string; color: string }, number][]) { const g = nameArt(w.name, w.color); c.drawImage(g, X(e.x) - w.name.length * 2 - 1, Y(e.y) - up - 1); }

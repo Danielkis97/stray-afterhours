@@ -1,3 +1,5 @@
+import { iceSphere } from "../gfx/icesphere";
+import { floating } from "../gfx/numbers";
 import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
@@ -35,7 +37,6 @@ import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, pu
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
-import { ctxText } from "../gfx/font";
 import { Glints } from "../gfx/glints";
 import { HourDial } from "../gfx/hourdial";
 import { Veil } from "../gfx/veil";
@@ -301,24 +302,7 @@ export class RunView {
     c.globalAlpha = 1;
   }
   // A sphere of ice splinters and wind streaks turning around a centre; denser with every level.
-  private iceSphere(x: number, y: number, rad: number, level: number) {
-    const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy, n = 18 + level * 6, rot = this.t * 1.6;
-    c.lineCap = "round";
-    for (let i = 0; i < n; i++) {
-      const lat = ((i * 0.618) % 1) * Math.PI - Math.PI / 2, lon = i * 2.39996 + rot;
-      const cx = Math.cos(lat), px = x + Math.cos(lon) * cx * rad, py = y + Math.sin(lat) * rad * 0.75, depth = Math.sin(lon) * cx;
-      const len = 3 + (i % 4) * 1.5 + level * 0.3, tx = -Math.sin(lon), ty = Math.cos(lon) * 0.25;
-      // Hard pixel splinters: an ink underlay one pixel wider, then the bright shard on top.
-      c.globalAlpha = 0.55 + (depth + 1) * 0.22;
-      const steps = Math.ceil(len * 2);
-      for (let s = -steps; s <= steps; s++) { const qx = Math.round(px - ox + (tx * len * s) / steps), qy = Math.round(py - oy + (ty * len * s) / steps); c.fillStyle = "#14285a"; c.fillRect(qx - 1, qy - 1, 3, 3); }
-      for (let s = -steps; s <= steps; s++) { const qx = Math.round(px - ox + (tx * len * s) / steps), qy = Math.round(py - oy + (ty * len * s) / steps); c.fillStyle = depth > 0 ? (Math.abs(s) < steps / 2 ? "#ffffff" : "#bff0ff") : "#9ae8ff"; c.fillRect(qx, qy, 1, 1); }
-    }
-    // Two white wind swooshes crossing the sphere, as stepped pixel arcs.
-    c.globalAlpha = 0.8; c.fillStyle = "#ffffff";
-    for (let k = 0; k < 2; k++) { const a0 = rot * 1.4 + k * Math.PI, tilt = k ? 0.5 : -0.4; for (let s = 0; s <= 24; s++) { const t = a0 + (s / 24) * 1.6, ex = Math.cos(t) * rad * 1.05, ey = Math.sin(t) * rad * 0.35; c.fillRect(Math.round(x - ox + ex * Math.cos(tilt) - ey * Math.sin(tilt)), Math.round(y - oy + ex * Math.sin(tilt) + ey * Math.cos(tilt)), s > 4 && s < 20 ? 2 : 1, 1); } }
-    c.globalAlpha = 1;
-  }
+  private iceSphere(x: number, y: number, rad: number, level: number) { iceSphere(this.r.ctx, x - this.r.ox, y - this.r.oy, rad, level, this.t); }
   // A bass wave: thick front, two fading echoes behind it, and music notes riding the front.
   private bassRing(x: number, y: number, rad: number, a: number, w: number, color: string, big: boolean) {
     const c = this.r.ctx, ox = this.r.ox, oy = this.r.oy;
@@ -1417,8 +1401,7 @@ export class RunView {
       told++;
       boxes[nb++] = x0 - 1; boxes[nb++] = y0 - 1; boxes[nb++] = x0 + w + 1; boxes[nb++] = y0 + h + 1;
       c.globalAlpha = a;
-      ctxText(c, p.text!, x0 + s, y0 + s, "#16121f", s);
-      ctxText(c, p.text!, x0, y0, p.color, s);
+      floating(c, p.text!, x0, y0, p.color, s);
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
