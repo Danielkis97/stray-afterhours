@@ -117,11 +117,13 @@ export function guess(p: Body): Uint8Array {
   for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
     const v = L[i]; if (K[i] === OUT || v > 60) continue;
     if (v < 54 && (K[i - 1] === OUT || K[i + 1] === OUT || K[i - w] === OUT || K[i + w] === OUT)) { K[i] = RIM; continue; }
-    if (x < 3 || y < 3 || x > w - 4 || y > h - 4) continue; const lim = v + 24;
+    if (x < 2 || y < 2 || x > w - 3 || y > h - 3) continue; const lim = v + 24;
     if ((dark(i - 1, i - 2, lim) && dark(i + 1, i + 2, lim)) || (dark(i - w, i - 2 * w, lim) && dark(i + w, i + 2 * w, lim))) K[i] = LINE;
   }
-  // A dark spot in the fur is no line: a line goes on, on two sides.
-  for (let i = w + 1; i < n - w - 1; i++) if (K[i] === LINE) { let m = 0; for (let k = 0; k < 8; k++) if (K[i + LX[k] + LY[k] * w] >= LINE) m++; if (m < 2) K[i] = IN; }
+  // A dark spot in the fur is no line: a line goes on, on two sides. (Looked at first, taken away after: else a line is eaten up from its end.)
+  const spots: number[] = [];
+  for (let i = w + 1; i < n - w - 1; i++) if (K[i] === LINE) { let m = 0; for (let k = 0; k < 8; k++) if (K[i + LX[k] + LY[k] * w] >= LINE) m++; if (m < 2) spots.push(i); }
+  for (const i of spots) K[i] = IN;
   // How far it is to the edge of the figure and to the next line, eight ways: each answer comes from the pixel before.
   const R = Math.max(2.6, Math.min(6, Math.sqrt(area) * 0.13 + 0.6)), fall = curve(R, 1), soft = curve(Math.min(3.2, R * 0.7), 0.62); A.fill(0, 0, n); B.fill(0, 0, n);
   // Both counts lie in one byte: steps to the edge of the figure times 16, steps to the next line; `bend` says what a byte is worth.
