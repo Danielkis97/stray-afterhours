@@ -17,12 +17,13 @@ type At = (v: number) => number;
 type Push = (y: number, draw: () => void) => void;
 const TAU = Math.PI * 2, DARK = "#0c0914";
 /** The kind of border a run has right now, or null without a ring. The Depths, the Tower and old nights know only fire. */
-export const airOf = (run: Run): AirKind | null => (run.arena ? run.arena.air?.kind ?? "fire" : null);
+/** What the border of the fight is made of; null where there is none: no fight, or a hall whose walls are enough (the Depths). */
+export const airOf = (run: Run): AirKind | null => (run.arena && !run.arena.hall ? run.arena.air?.kind ?? "fire" : null);
 /** The street lamps are out: a blackout of the street, or the power cut of a keeper. */
 export const powerCut = (run: Run) => run.street.blackout > 0 || airOf(run) === "dark";
 /** The light the border throws onto the edge of the screen when it is near. */
 export const edgeTint = (run: Run): [string, number] => (({ fire: ["255,110,30", 1], fog: ["176,196,232", 0.6], dark: ["90,200,255", 0.55], flood: ["60,190,214", 0.6], cordon: ["236,170,60", 0.4] }) as Record<AirKind, [string, number]>)[airOf(run) ?? "fire"];
-export const airColor = (run: Run) => AIR_TEXT[airOf(run) ?? "fire"].color;
+export const airColor = (run: Run) => (run.arena?.hall ? "#9ab4c8" : AIR_TEXT[airOf(run) ?? "fire"].color);
 
 // ---- Noise that repeats every 128 pixels, 0 to 255, soft enough for clouds and long enough not to be seen repeating.
 let cloud: Uint8Array | null = null;

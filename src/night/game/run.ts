@@ -70,8 +70,9 @@ export const CONTENT_VERSION = "ns-0.45.0";
  *  make a last stand (game/late), and every step of heat has a rule (HEAT_RULES). 3: nobody falls
  *  down the last shaft of the Depths before the page "The bottom." has asked (game/dive). 4: what the first long playtest asked for: cities of many
  *  plans, keepers in another order every night, abilities on a key, levels without an end. 5: late waves of the city are thinner and
- *  each of them holds out longer and pays more (game/crowd); Graviton hits a tenth less hard. */
-export const RULES = 5;
+ *  each of them holds out longer and pays more (game/crowd); Graviton hits a tenth less hard. 6: the player hops over what is low and walks
+ *  past what is thin (world/low), and the keepers of the Depths fight in the whole of their hall instead of a ring of fire. */
+export const RULES = 6;
 /** What a step of heat adds beside the numbers. Each one keeps those before it. */
 export const HEAT_RULES: [number, string][] = [[1.5, "Every elite brings a friend"], [2, "Elites carry two traits"], [3, "Bosses hardly pause between moves"]];
 /** The rules a night was started under. The Depths and the Tower have marks of their own on top: when only one of them changes, an open night in the city goes on. */
@@ -239,7 +240,8 @@ export class Run {
   boss: Enemy | null = null;
   bossIntro = 0;
   // Boss arena: a ring of fire around where the boss fight started. Nobody leaves until the boss is down.
-  arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number }; air?: Air; floor?: Set<number> } | null = null; // air: what the border is made of (game/airs), floor: what can be walked in it; both rules 4. kettle: Silverback closes it in for a while (game/late)
+  arena: { x: number; y: number; r: number; t: number; kettle?: { t: number; by: number }; air?: Air; floor?: Set<number>; hall?: { x0: number; y0: number; x1: number; y1: number } } | null = null; // hall: no ring at all, the walls of this room are the border (the Depths, rules 6)
+  // air: what the border is made of (game/airs), floor: what can be walked in it; both rules 4. kettle: Silverback closes it in for a while (game/late)
   // Rules 4: the row of the night (game/keeperplan), read for the first time after the night knows its rules; who is due and has to wait;
   // who stands in the ring now; the other one of a pair, and what the two share (game/pair).
   private planned: KeeperPlan | null = null; get plan() { return (this.planned ??= new KeeperPlan(this.seed)); }
@@ -521,12 +523,16 @@ export class Run {
   spawnBoss(kind: EnemyKind, tier = 0, turn: Turn | null = null) {
     // The fight happens where the player stands: the ring centres near them (shifted at most ~80 px) and shrinks
     // where walls are close, so it never cuts through buildings. Anyone outside the new ring is pulled in.
-    const hall = this.dive?.cur ?? this.tower?.hall, slot = (this.wave + 1) / 5 - 1, hpOf = (k: EnemyKind) => ENEMIES[k].hp, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: 218 } : turn ? fight.openRing(this) : this.arenaSpot();
+    const hall = this.dive?.cur ?? this.tower?.hall, slot = (this.wave + 1) / 5 - 1, hpOf = (k: EnemyKind) => ENEMIES[k].hp, spot = hall ? { x: (hall.x + hall.w / 2) * TILE, y: (hall.y + hall.h / 2) * TILE, r: this.dive && this.rules >= 6 ? 300 : 218 } : turn ? fight.openRing(this) : this.arenaSpot();
+    this.col.stand(-1e5, -1e5); // whatever he stands on is a thing like any other while the place is chosen
     if (!turn) this.arena = { x: spot.x, y: spot.y, r: spot.r, t: 0 };
+    if (hall && this.dive && this.rules >= 6) this.arena!.hall = { x0: (hall.x + 1) * TILE, y0: (hall.y + 1) * TILE, x1: (hall.x + hall.w - 1) * TILE, y1: (hall.y + hall.h) * TILE - 6 };
+    const inHall = this.arena?.hall;
     const pd = Math.hypot(this.px - spot.x, this.py - spot.y);
     if (!turn && pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
     let p = turn ? fight.footing(this) : this.spawnPoint(30);
     if (turn) fight.scatter(this);
+    else if (inHall) { const d = Math.hypot(spot.x - this.px, spot.y - this.py), k = d > 1 ? 150 / d : 0; p = k ? { x: this.px + (spot.x - this.px) * k, y: this.py + (spot.y - this.py) * k } : { x: spot.x, y: spot.y - 150 }; } // he stands between the player and the far wall
     else for (let i = 0; i < 16; i++) {
       const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
       if (!this.col.circleBlocked(x, y, 12)) { p = { x, y }; break; }
@@ -635,6 +641,7 @@ export class Run {
   holdInArena(dt: number) {
     const a = this.arena!;
     a.t += dt; if (a.air) fight.fightStep(this, dt);
+    if (a.hall) { this.clampBossInArena(); return; } // the walls hold everybody, and nothing burns
     if (a.kettle && (a.kettle.t += dt) > KETTLE_SECONDS) a.kettle = undefined;
     const rr = this.arenaRadius();
     const dx = this.px - a.x, dy = this.py - a.y, d = Math.hypot(dx, dy) || 1;
@@ -655,7 +662,8 @@ export class Run {
     const a = this.arena;
     if (!a || !b || b.dead) return;
     // Dogcatcher's animated rig is much wider than its hit radius. Keep the full figure behind the fire wall.
-    const pad = Math.max(b.r, b.kind === "dogcatcher" ? 128 : b.r);
+    const pad = Math.max(b.r, b.kind === "dogcatcher" ? 128 : b.r), h = a.hall;
+    if (h) { b.x = Math.max(h.x0 + pad, Math.min(h.x1 - pad, b.x)); b.y = Math.max(h.y0 + b.r + 14, Math.min(h.y1 - b.r, b.y)); return; }
     const limit = Math.max(12, this.arenaRadius() - pad);
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
     if (d > limit) { b.x = a.x + (dx / d) * limit; b.y = a.y + (dy / d) * limit; if (a.air) airHolds(this, b); }
@@ -690,11 +698,12 @@ export class Run {
       if (d < 18) s.life = 0;
     }
     if (s.wmode === "bounce" && this.arena && !s.ricochet) {
-      const a = this.arena, nx = s.x - a.x, ny = s.y - a.y, d = Math.hypot(nx, ny) || 1;
+      const a = this.arena, nx = s.x - a.x, ny = s.y - a.y, d = Math.hypot(nx, ny) || 1, h = a.hall;
+      if (h) { const side = s.x < h.x0 + 14 && s.vx < 0 || s.x > h.x1 - 14 && s.vx > 0, end = s.y < h.y0 + 14 && s.vy < 0 || s.y > h.y1 - 14 && s.vy > 0; if (side) s.vx = -s.vx; if (end) s.vy = -s.vy; if (side || end) { s.ricochet = 1; s.life = Math.max(s.life, 1.4); } return; }
       if (d > this.arenaRadius() - 16) { const ux = nx / d, uy = ny / d, dot = s.vx * ux + s.vy * uy; s.vx -= 2 * dot * ux; s.vy -= 2 * dot * uy; s.ricochet = 1; s.life = Math.max(s.life, 1.4); }
     }
   }
-  arenaRadius() { const a = this.arena; return a ? a.r + Math.max(0, 1 - a.t) * 140 - Math.max(airIn(a.air), a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
+  arenaRadius() { const a = this.arena; return a?.hall ? a.r : a ? a.r + Math.max(0, 1 - a.t) * 140 - Math.max(airIn(a.air), a.kettle ? a.kettle.by * kettleShut(a.kettle.t) : 0) : 0; }
   waveScale(w = this.wave) { return 1 + w * 0.28 + 0.01 * Math.pow(w, 2.15); }
   inView(x: number, y: number) { return Math.abs(x - this.px) < VIEW_HX && Math.abs(y - this.py) < VIEW_HY; }
   /** The share of the crowd that comes on this wave (rules 5, game/crowd); all of it under older rules, in the Depths and in the Tower. */
@@ -720,7 +729,7 @@ export class Run {
       const p = ENEMIES[kind].pack;
       const pack = p ? this.rng.between(p[0], p[1] + Math.floor(this.wave / 4)) : 1;
       let at = this.spawnPoint();
-      if (minions) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * this.arena!.r * 0.85, y: this.arena!.y + Math.sin(a) * this.arena!.r * 0.85 }; }
+      if (minions && !this.arena!.hall) { const a = this.rng.range(0, Math.PI * 2); at = { x: this.arena!.x + Math.cos(a) * this.arena!.r * 0.85, y: this.arena!.y + Math.sin(a) * this.arena!.r * 0.85 }; }
       const shieldChance = this.wave === 0 ? 0 : Math.min(0.55, 0.12 + this.wave * 0.03);
       for (let i = 0; i < pack && alive < cap; i++) {
         const elite = this.rng.chance(this.boss ? def.elite : Math.min(1, def.elite / this.thinned)); // fewer, but as many elites as ever
@@ -1175,7 +1184,7 @@ export class Run {
     if (g > 0) { this.burnGot += g; this.heal(g); }
   }
   /** Every step the player makes or is pulled along: from rules 4 on he slips past posts and corners (world/glide). */
-  walk(p: { x: number; y: number }, dx: number, dy: number, since = 4) { return this.rules >= since ? glide(this.col, p, dx, dy, 6, this.rules >= 5) : this.col.move(p, dx, dy, 6); }
+  walk(p: { x: number; y: number }, dx: number, dy: number, since = 4) { return this.rules >= since ? glide(this.col, p, dx, dy, 6, this.rules >= 5, this.rules >= 6) : this.col.move(p, dx, dy, 6); }
   heal(n: number) {
     if (this.hp <= 0 || this.law?.has("lives")) return;
     this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
@@ -1535,6 +1544,7 @@ export class Run {
       if (this.bossIntro > 0) return;
     }
     if (this.tower?.state === "rewind") { this.tower.rewind(dt); this.updateParticles(dt); this.shake = Math.max(0, this.shake - dt * 2.5); return; }
+    if (this.rules >= 6) { this.col.climbs = true; this.col.stand(this.px, this.py); }
     this.waveT += dt;
     if (this.dive) this.district = this.dive.floor % 5; else if (this.tower) this.district = this.tower.quarter; else { this.district = this.map.district[idx(Math.floor(this.px / TILE), Math.floor(this.py / TILE))]; this.explore(); }
     if (this.dive) this.dive.step(dt); else if (this.tower) this.tower.step(dt); else if (this.waveT >= WAVE_SECONDS && !this.law?.holds()) this.startWave(this.wave + 1);

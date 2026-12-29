@@ -29,7 +29,7 @@ export const entranceLine = (kind?: EnemyKind) => (kind ? fresh(kind, ENTRANCES[
 
 // ---------------------------------------------------------------- the card
 /** What the banner after the card says: how the ring is closed, and what one has to know about it. */
-export const ringWords = (run: Run | null) => { const k = run && airOf(run), T = AIR_TEXT[k || "fire"]; return { card: T.card, read: run?.arena?.air ? T.read : "" }; };
+export const ringWords = (run: Run | null) => { const k = run && airOf(run), T = AIR_TEXT[k || "fire"]; return run?.arena?.hall ? { card: "THE GATES FALL SHUT", read: "" } : { card: T.card, read: run?.arena?.air ? T.read : "" }; };
 /** The game only he plays (game/mechanics), for the card. Two at once have none until one of them has fallen. */
 export const ownGame = (run: Run | null) => (run?.boss && run.turnNow && !run.duo ? MECHANICS[run.boss.kind] : undefined);
 /** Two of them on one card, at whole pixels: the first in front on the right, the second a step behind on the left, face to

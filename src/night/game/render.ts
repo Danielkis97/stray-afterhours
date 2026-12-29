@@ -70,6 +70,7 @@ import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, street
 import { ELEMENT_COLOR, ENEMIES } from "../data/content";
 import type { GpuLight } from "../gfx/gpu";
 import type { Prop } from "../world/map";
+import { Hop, softness } from "../world/low";
 import type { Run } from "./run";
 import type { Ally, Enemy, Shot } from "./types";
 
@@ -487,8 +488,8 @@ export class RunView {
       const prism = sk.evo || sk.level >= 7, el = Math.floor(run.time / 2.5) % 4;
       const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
       // It leaves by the mouth, wherever the head is, and reaches exactly what the cone reaches.
-      const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
-      const ox = wide ? run.px + tip[0] * (gazeOf(run)?.side ?? (Math.cos(ang) < 0 ? -1 : 1)) : cx, oy = wide ? run.py + tip[1] - run.lift * 80 : cy;
+      const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - this.rise, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
+      const ox = wide ? run.px + tip[0] * (gazeOf(run)?.side ?? (Math.cos(ang) < 0 ? -1 : 1)) : cx, oy = wide ? run.py + tip[1] - this.rise : cy;
       // Every level breathes denser and fatter fire.
       const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
       for (const off of cones) for (let i = 0; i < n; i++) {
@@ -808,7 +809,7 @@ export class RunView {
 
     this.omens.draw(c, run, X, Y, dt);
     // Boss arena: scorched ground under a simulated pixel fire wall (gfx/firering.ts).
-    if (run.arena) {
+    if (run.arena && !run.arena.hall) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
       if (!this.air.ground(c, run, X, Y, r.w, r.h, this.t)) { c.globalAlpha = 0.6; pixBand(c, cx, cy, rr + 8, rr + 8, 16, "#1a0806"); }
       mechanicArt("ground", c, run, X, Y, this.t);
@@ -874,11 +875,11 @@ export class RunView {
       list.push({ y: p.y - 6, draw: () => { c.fillStyle = "#0008"; c.fillRect(X(p.x - 3), Y(p.y + 2), 6, 1); c.drawImage(s, X(p.x - s.width / 2), Y(p.y - s.height + bob)); } });
     }
     for (const e of run.enemies) {
-      if (!r.onScreen(e.x, e.y, 90)) continue;
-      list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : e.y, draw: () => this.drawEnemy(e) }); // whoever is held up is in front
+      if (!r.onScreen(e.x, e.y, 90)) continue; const climb = run.rules >= 6 ? this.climbed(e, dt) : 0;
+      list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : climb ? Math.max(e.y, (this.onTop(e.x, e.y)?.y ?? 0) + 0.5) : e.y, draw: () => this.drawEnemy(e, climb) }); // whoever is held up is in front
     }
     this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
-    if (this.showPlayer) { list.push({ y: run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
+    if (this.showPlayer) { this.hopStep(dt); const top = this.onTop(run.px, run.py); list.push({ y: top ? Math.max(run.py, top.y + 0.5) : run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
@@ -1086,7 +1087,9 @@ export class RunView {
     }
     if (!this.lowFx) this.scars.lights((l) => lights.push(l), (x, y, m) => r.onScreen(x, y, m));
     if (run.arena) mechanicLights(run, (l) => lights.push(l));
-    if (run.arena && !this.air.lights(lights, run, this.t)) {
+    // In the Depths his hall is the ring: the bulbs on its back wall burn in his colour (rules 6).
+    if (run.arena?.hall) { const h = run.arena.hall, b = run.boss, col = b ? this.bossCol(b) : "#ffb46a", hot = b?.tell ? 1 : 0; for (const off of [-12.5, -4, 4, 12.5]) lights.push({ x: run.arena.x + off * TILE, y: h.y0 - TILE - 4, r: 120 + hot * 40, color: col, a: 0.8 + 0.12 * Math.sin(this.t * 5 + off) }); }
+    else if (run.arena && !this.air.lights(lights, run, this.t)) {
       const a = run.arena, rr = run.arenaRadius();
       for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
     }
@@ -1142,7 +1145,7 @@ export class RunView {
     this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) mechanicArt("front", c, run, X, Y, this.t);
-    if (run.arena && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
+    if (run.arena && !run.arena.hall && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
       this.fire.draw(c, cx, cy, rr, r.w, r.h, behind ? 2 : 0);
       c.globalCompositeOperation = "lighter";
@@ -1403,7 +1406,7 @@ export class RunView {
     texts.sort((p, q) => (q.big ? 1 : 0) - (p.big ? 1 : 0) || q.life / q.max - p.life / p.max);
     const boxes = this.textBoxes; let nb = 0, told = 0;
     // The own Stray's box is taken from the start: numbers step up over its head instead of covering it.
-    if (this.showPlayer && this.pImg) { boxes[nb++] = this.pX - 11; boxes[nb++] = Y(run.py) - Math.round(run.lift * 80) - 32; boxes[nb++] = this.pX + 11; boxes[nb++] = Y(run.py) + 8; }
+    if (this.showPlayer && this.pImg) { boxes[nb++] = this.pX - 11; boxes[nb++] = Y(run.py) - Math.round(this.rise) - 32; boxes[nb++] = this.pX + 11; boxes[nb++] = Y(run.py) + 8; }
     const most = crowded ? 12 : 40;
     for (const p of texts) {
       if (told >= most && /^\d/.test(p.text!)) continue; // callouts always speak
@@ -1454,7 +1457,7 @@ export class RunView {
     }
     // Fire ring nearby: the screen edge facing it glows, so the ring reads even when it sits off-screen
     // (phones in portrait see far less width than the ring spans).
-    if (run.arena && run.phase === "play") {
+    if (run.arena && !run.arena.hall && run.phase === "play") {
       const a = run.arena, rr = run.arenaRadius(), dx = run.px - a.x, dy = run.py - a.y, dist = Math.hypot(dx, dy) || 1;
       const gap = rr - dist;
       if (gap < 150 && dist > 1) {
@@ -1648,6 +1651,20 @@ export class RunView {
   }
   private textBoxes: number[] = [];
   // The player's last drawn frame, for the see-through silhouette when the crowd stands in front.
+  /** How high over the street the player is drawn: lifted by somebody, or hopping over a car (world/low). */
+  private hop = new Hop(); private hopAt = { x: 0, y: 0 }; private get rise() { return this.run.lift * 80 + this.hop.z; }
+  /** What one stands on here, if it is something one hops on to. */
+  private onTop(x: number, y: number) { const p = this.run.rules >= 6 ? this.run.col.under(x, y) : undefined, h = p ? softness(p) - 1 : 0; return h > 0 ? { h, y: p!.y } : null; }
+  /** The way the player is drawn over things: jumps off a moment before the edge, lands on the roof of the car or behind it. */
+  private hopStep(dt: number) {
+    const { run, hopAt: q } = this, far = Math.hypot(run.px - q.x, run.py - q.y) > 40 || !dt, vx = far ? 0 : (run.px - q.x) / dt, vy = far ? 0 : (run.py - q.y) / dt; q.x = run.px; q.y = run.py;
+    if (run.rules < 6) return; const on = this.onTop(run.px, run.py)?.h ?? 0, next = this.onTop(run.px + vx * 0.09, run.py + vy * 0.09)?.h ?? 0;
+    if (far) { this.hop.reset(); }
+    if (this.hop.step(dt, on, next) && run.particles.length < 820) for (const s of [-1, 1]) run.particles.push({ x: run.px + s * 5, y: run.py - on, vx: s * 16, vy: -6, life: 0.3, max: 0.3, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
+  }
+  /** The crowd that comes up after him. */
+  private climb = new WeakMap<Enemy, Hop>();
+  private climbed(e: Enemy, dt: number) { const near = Math.abs(e.x - this.run.px) < 90 && Math.abs(e.y - this.run.py) < 70, h = this.climb.get(e); if (!h && !near) return 0; const on = e.def.flying || e.def.boss ? 0 : this.onTop(e.x, e.y)?.h ?? 0; if (!h && !on) return 0; const q = h ?? new Hop(); if (!h) this.climb.set(e, q); q.step(dt, on, 0); if (!on && q.z <= 0) this.climb.delete(e); return q.z; }
   private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
   private trailT = 0;
   private wasDash = false;
@@ -1827,9 +1844,9 @@ export class RunView {
       else if (gaze?.own && swinging && POINTS[run.classId]) img = atlas.aimed(anim === "run" ? step : -1, atk, pitchOf(gaze.a));
       else if (anim === "run") img = swinging ? atlas.runAttack(step, atk) : frames[step % frames.length];
     }
-    const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
+    const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), ground = Math.round(run.py - r.oy), y0 = ground - Math.round(this.hop.floor), y = ground - Math.round(this.rise); // y0: the street under him, or the roof he stands on
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
-    const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
+    const sh = pixelShadow(run.lift > 0.3 || this.hop.up ? 5 : 8);
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
     // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
     if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
@@ -1838,9 +1855,9 @@ export class RunView {
     this.trailT -= dt;
     // What a dash leaves behind: the figure in the shades of its colour, every step of the way, falling to pieces (gfx/flare).
     // The Flash Step leaves a photograph: white for a blink, then held in the corners of a viewfinder.
-    if (run.dashT > 0 && !this.wasDash && run.classId === "cat") { this.snap = { x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }; this.trailT = 0.05; }
+    if (run.dashT > 0 && !this.wasDash && run.classId === "cat") { this.snap = { x: run.px, y: run.py - this.rise, img, dir: dir0, t: 0 }; this.trailT = 0.05; }
     this.wasDash = run.dashT > 0;
-    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.055; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
+    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.055; this.trail.push({ x: run.px, y: run.py - this.rise, img, dir: dir0, t: 0 }); }
     const echo = (g: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }, life: number, pal: string, held = 0) => {
       const q = echoFx(g.img, pal), pic = q[Math.max(0, Math.min(ECHO - 1, Math.floor(((g.t - held) / (life - held)) * ECHO)))];
       c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - SP_FOOT); if (g.dir < 0) c.scale(-1, 1);
@@ -2131,14 +2148,14 @@ export class RunView {
         if (rnd() < 0.55) bit(e.x + (rnd() - 0.5) * R * 2.8, e.y - rnd() * 12, (rnd() - 0.5) * 14, -30 - rnd() * 44, -30, 0.7, col);
     }
   }
-  private drawEnemy(e: Enemy) {
+  private drawEnemy(e: Enemy, climb = 0) {
     if (e.boss?.own?.hid) return; // under the street (game/mechanics)
     const { r } = this;
     const c = r.ctx;
     if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }
     const s = foeSprite(e.kind, e.elite, e.boss?.phase ?? 0);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
-    const up = Math.round(this.run.ability.high(e)), lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0) + up; // up: in somebody's hands, or thrown (game/abilities)
+    const up = Math.round(this.run.ability.high(e)), lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0) + Math.round(climb) + up; // up: in somebody's hands, or thrown (game/abilities)
     if (e.spawn > 0 && !up) {
       c.globalAlpha = 0.6;
       c.fillStyle = "#16121f";
