@@ -132,12 +132,13 @@ float lit(vec2 a){float t=3.;for(int i=0;i<18;i++){vec2 q=a+md.xy*t;float d=sd(q
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
 vec3 calm(vec3 c,float grit){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
  for(int i=0;i<12;i++){vec2 d=i<8?vec2(ivec2(i<3?i-1:i==3?-1:i==4?1:i-6,i<3?-1:i<5?0:1)):i<10?vec2(i==8?-2:2,0):vec2(0,i==10?-2:2);
-  vec3 v=texture(G,uv+d*px).rgb;float k=1.-step(dot(v-g,vec3(1))<0.?grit:.085,top(v-g));s+=v*k;w+=k;if(i<8){all+=v;like+=k;}}
+  vec3 v=texture(G,uv+d*px).rgb;float k=1.-step(grit,top(v-g));s+=v*k;w+=k;if(i<8){all+=v;like+=k;}}
  vec3 m=like<1.5?all/8.:s/w;m=mix(vec3(dot(m,vec3(.3,.55,.15))),m,.9);
+ if(grit>.2)m=mix(m,g,smoothstep(.07,.14,dot(m-g,vec3(.333)))); // grains and gaps meet in the middle, so the street stays as bright as it was; a crack is darker than that and stays
  float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
 void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=texture(A,uv);
- vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.34:.085),0.); // a pale grain of asphalt gives way to the dark round it, a crack stays
+ vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.34:.085),0.); // asphalt is painted with much coarser grain than stone
  float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
  bool form=b>.5&&n.a>.05;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
  if(form)c/=mix(1.,.6+.8*(n.a>.55?n.a-.6:n.a-.1)/.35,.75); // the light painted in goes out, the one of this place comes in
