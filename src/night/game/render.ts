@@ -1436,6 +1436,7 @@ export class RunView {
     }
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
+    if (r.full) this.moonlight.sparks(c, r.ox, r.oy, r.w, r.h, dt, this.lowFx);
     this.weather.overlay(c, r, run.map, dt, this.t, this.lowFx);
     r.vignette();
     // Low health: the screen edge pulses red with a heartbeat rhythm (lub-dub), stronger the closer to death.

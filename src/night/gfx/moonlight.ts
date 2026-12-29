@@ -6,7 +6,7 @@ import type { Air, Moon } from "./gpu";
 import type { Sky } from "./weather";
 
 /** Hours on the dial: from the first stroke to the thirteenth the shadows wander from the lower left to the lower right. */
-const HOURS = 13, FROM = 2.55, TO = 0.6, SWING = 1.5, STROKE = 1.7, SPEED = 840;
+const HOURS = 13, FROM = 2.55, TO = 0.6, SWING = 3.2, STROKE = 1.9, SPEED = 640;
 const COLD: [number, number, number] = [0.72, 0.9, 1.22], BOLT: [number, number, number] = [0.86, 0.98, 1.3];
 /** What each sky lets through: the moon, how much the light from everywhere sinks for it, and how wet and hazy it is. */
 const SKY: Record<Sky, { moon: number; low: number; film: number; puddle: number; edge: number; fog: number }> = {
@@ -20,13 +20,14 @@ export type Place = { sky: Sky; /** which hour the bell has struck */ hour: numb
 
 /** "#rrggbb" as three numbers from 0 to 1. */
 export const rgb01 = (c: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
-const back = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // a little too far, then home
 const at = (hour: number) => FROM + (TO - FROM) * ((((hour % HOURS) + HOURS) % HOURS) / (HOURS - 1));
 
 export class Moonlight {
   private hour = -1; private a = at(0); private a0 = at(0); private a1 = at(0); private swing = SWING; private t = 0;
   private stroke = 9; private ox = 0; private oy = 0; private fog = -1;
   private wait = 6 + Math.random() * 10; private bolt = 9; private ba = 0;
+  /** For looking at it: a lightning now, from this side. */
+  flash(side: number) { this.wait = 20; this.bolt = 0; this.ba = side; }
   readonly moon: Moon = { x: 0, y: -1, len: 0.7, color: [0, 0, 0], low: 1 };
   readonly air: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
   private readonly ring = { x: 0, y: 0, r: 0, k: 0 };
@@ -42,7 +43,7 @@ export class Moonlight {
   }
   /** The bell strikes: from some way off its light comes over the roofs. */
   toll(x: number, y: number, hour: number, bell?: { x: number; y: number }) {
-    const a = (hour * 2.4) % (Math.PI * 2); if (bell) this.ring0(bell.x, bell.y); else this.ring0(x + Math.cos(a) * 620, y + Math.sin(a) * 420, 180);
+    const a = (hour * 2.4) % (Math.PI * 2); if (bell) this.ring0(bell.x, bell.y); else this.ring0(x + Math.cos(a) * 620, y + Math.sin(a) * 420, 320);
     this.a0 = this.a; this.a1 = at(hour); this.swing = 0;
   }
   /** Only the front of light, from the place of the bell itself. */
@@ -51,17 +52,30 @@ export class Moonlight {
   step(dt: number, p: Place): { moon: Moon | null; air: Air } {
     const S = SKY[p.sky], air = this.air, m = this.moon; this.t += dt; air.t = this.t;
     if (this.hour < 0) { this.hour = p.hour; this.a = this.a0 = this.a1 = at(p.hour); } else if (p.hour !== this.hour) { this.hour = p.hour; this.toll(p.x, p.y, p.hour, p.bell); }
-    if (this.swing < SWING) { this.swing = Math.min(SWING, this.swing + dt); this.a = this.a0 + (this.a1 - this.a0) * back(this.swing / SWING); }
+    if (this.swing < SWING) { this.swing = Math.min(SWING, this.swing + dt); const k = this.swing; this.a = this.a0 + (this.a1 - this.a0) * Math.min(1, k / 0.5) + (p.calm ? 0.12 : 0.62) * Math.sin(k * 5.2) * Math.exp(-k * 1.35) * Math.min(1, k * 4) * (1 - (k / SWING) ** 4); } // every shadow of the city swings out like the bell
     this.stroke += dt;
-    if (this.stroke < STROKE) { const q = this.ring, k = this.stroke / STROKE; q.x = this.ox; q.y = this.oy; q.r = this.from + this.stroke * SPEED; q.k = Math.min(1, k * 9) * (1 - k * k) * (p.calm ? 0.4 : 0.85); air.toll = q; } else air.toll = null;
+    if (this.stroke < STROKE) { const q = this.ring, k = this.stroke / STROKE; q.x = this.ox; q.y = this.oy; q.r = this.from + this.stroke * SPEED; q.k = Math.min(1, k * 9) * (1 - k * k) * (p.calm ? 0.35 : 1); air.toll = q; } else air.toll = null;
     const wet = p.wet ?? 1, haze = Math.min(1, S.fog + (PLACE[p.district ?? 0] ?? 0)); this.fog = this.fog < 0 ? haze : this.fog + (haze - this.fog) * (1 - Math.exp(-dt * 0.8));
     air.film = S.film * wet; air.puddle = p.shut ? 0.6 : S.puddle * Math.max(0.5, wet); air.edge = S.edge; air.fog = p.shut ? 0.3 : this.fog;
-    const g = (p.amb[0] + p.amb[1] + p.amb[2]) / 3; for (let i = 0; i < 3; i++) air.mist[i] = Math.min(1, (p.amb[i] * 0.75 + g * 0.25) * 1.35);
+    const g = (p.amb[0] + p.amb[1] + p.amb[2]) / 3; for (let i = 0; i < 3; i++) air.mist[i] = Math.min(1, (p.amb[i] * 0.55 + g * 0.45) * 1.35);
     if (p.shut) return { moon: null, air };
     // The moon keeps to what the night of this district is like: as bright as its shadows are deep.
     const lift = p.lift ?? 1; m.x = -Math.cos(this.a); m.y = -Math.sin(this.a); m.len = 0.62 + 0.4 * Math.abs(Math.cos(this.a)); m.low = S.low; for (let i = 0; i < 3; i++) m.color[i] = S.moon * COLD[i] * (0.55 + g) * lift;
     if (p.sky === "rain") this.storm(dt, p.calm);
     return { moon: m, air };
+  }
+  // Where the front runs along the street it shakes sparks loose; they rise and go out.
+  private motes: { x: number; y: number; v: number; t: number; end: number }[] = [];
+  /** Over the finished light: the sparks behind the front. */
+  sparks(c: CanvasRenderingContext2D, ox: number, oy: number, w: number, h: number, dt: number, few: boolean) {
+    const q = this.air.toll, m = this.motes;
+    if (q && q.k > 0.1) for (let i = 0; i < (few ? 4 : 14) && m.length < 260; i++) {
+      const a = Math.atan2(oy + Math.random() * h - q.y, ox + Math.random() * w - q.x), x = q.x + Math.cos(a) * (q.r - 8), y = q.y + Math.sin(a) * (q.r - 8) / 1.25; if (x < ox || y < oy || x > ox + w || y > oy + h) continue;
+      m.push({ x, y, v: 14 + Math.random() * 26, t: 0, end: 0.5 + Math.random() * 0.8 });
+    }
+    if (!m.length) return;
+    for (const p of m) { p.t += dt; p.y -= p.v * dt; const k = p.t / p.end; if (k >= 1) continue; const x = Math.round(p.x + Math.sin(p.t * 6 + p.v) * 2 - ox), y = Math.round(p.y - oy); c.fillStyle = k < 0.25 ? "#fff3c4" : k < 0.6 ? "#ffcf6a" : "#c8763a"; c.fillRect(x, y, 1, k < 0.6 ? 2 : 1); }
+    this.motes = m.filter((p) => p.t < p.end);
   }
   private storm(dt: number, calm: boolean) {
     const m = this.moon; this.bolt += dt; if ((this.wait -= dt) <= 0) { this.wait = 13 + Math.random() * 22; this.bolt = 0; this.ba = Math.random() * Math.PI * 2; if (Math.abs(Math.sin(this.ba)) < 0.3) this.ba += 0.6; }

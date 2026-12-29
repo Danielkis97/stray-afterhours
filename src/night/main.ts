@@ -2804,6 +2804,6 @@ async function boot() {
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, playOpening, get opening() { return opening; }, get worldMap() { return worldMap; }, warm, tempo, between, get ahead() { return ahead; } };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get view() { return view; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, playOpening, get opening() { return opening; }, get worldMap() { return worldMap; }, warm, tempo, between, get ahead() { return ahead; } };
 }
 boot().catch((e) => { document.getElementById("curtain")?.remove(); reportError(e); trip(); requestAnimationFrame(frame); });

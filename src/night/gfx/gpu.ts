@@ -29,7 +29,7 @@ export type Shock = { x: number; y: number; r: number; k: number };
 
 const GW = MAP_W * 2, GH = MAP_H * 2, MAX_L = 400, MAX_O = 600;
 /** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water. The rest drinks the rain. */
-const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Water]: 5, [T.Sewage]: 5 };
+const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 5 };
 /** The 32 directions of a body's pixels, x to the right, y down, z towards us: one straight on, 6, 11 and 14 further and further off. */
 export const DIRS = (() => { const d = new Float32Array(96); d[2] = 1; let i = 1; for (const [n, off] of [[6, 28], [11, 54], [14, 80]]) for (let k = 0; k < n; k++, i++) { const p = off * Math.PI / 180, a = k / n * Math.PI * 2; d.set([Math.sin(p) * Math.cos(a), Math.sin(p) * Math.sin(a), Math.cos(p)], i * 3); } return d; })();
 const HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n";
@@ -56,12 +56,14 @@ void main(){float b=body(uv),a=0.;vec2 n=vec2(0);
 
 // The map under the picture: how far to the next wall, how far down its foot is, how tall it is, what kind of ground lies there. And what is wet: the
 // puddles are the painted ones (gfx/city, the same noise from the same table), after rain they reach a little further.
-const LAND = `uniform sampler2D S,Q;uniform vec2 cam,grid;uniform int seed;uniform vec4 wet;uniform float tim;
+const LAND = `uniform sampler2D S,Q;uniform vec2 cam,grid;uniform int seed;uniform vec4 wet;uniform float tim,wild;
 float sd(vec2 w){return (texture(S,w/8./grid).r-.5)*128.;}
 vec4 land(vec2 w){return texelFetch(S,clamp(ivec2(w/8.),ivec2(0),ivec2(grid)-1),0)*255.;}
 float lat(ivec2 g){return texelFetch(Q,g&255,0).r;}
 float vn(vec2 w,float s,int z){vec2 f=w/s;ivec2 g=ivec2(floor(f))+ivec2(z*37,z*59);f=fract(f);f=f*f*(3.-2.*f);return mix(mix(lat(g),lat(g+ivec2(1,0)),f.x),mix(lat(g+ivec2(0,1)),lat(g+ivec2(1,1)),f.x),f.y);}
-float damp(vec2 w,float kind){if(kind<.5||wet.x+wet.y<=0.)return 0.;if(kind>4.5)return kind<5.5?wet.w:0.;w=floor(w);float p=vn(w,27.,seed+17)*.7+vn(w,8.,seed+19)*.3;
+// Out in the open no shore ends along a tile.
+vec2 stray(vec2 w){w=floor(w);return w+(vec2(vn(w,13.,41),vn(w,13.,43))-.5)*22.+(vec2(vn(w,4.,47),vn(w,4.,49))-.5)*7.;}
+float damp(vec2 w,float kind){if(wild>.5)kind=land(stray(w)).a;if(kind<.5||wet.x+wet.y<=0.)return 0.;if(kind>4.5)return kind<5.5?wet.w:0.;w=floor(w);float p=vn(w,27.,seed+17)*.7+vn(w,8.,seed+19)*.3;
  return p>wet.z+(kind>1.5?.04:0.)?wet.y:kind<2.5?wet.x*(.55+.45*step(.42,p)):0.;}
 `;
 
@@ -111,7 +113,10 @@ const UF = `${HEAD}in vec2 p;flat in vec4 L;out vec4 o;void main(){o=vec4(0,0,cl
 const CV = `${HEAD}layout(location=0) in vec4 a;uniform vec2 size;uniform vec3 md;out vec2 p;flat out vec4 L;
 void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)),t=-md.xy*md.z*a.w;p=vec2(q.x<.5?a.x-a.z+min(t.x,0.):a.x+a.z+max(t.x,0.),q.y<.5?a.y+min(t.y,0.)-1.:a.y+max(t.y,0.)+1.);L=a;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const CF = `${HEAD}in vec2 p;flat in vec4 L;out vec4 o;uniform sampler2D N,M;uniform vec3 md;
-void main(){float k=-md.y*md.z,h=(floor(p.y)+.5-L.y)/k;if(h<0.||h>L.w)discard;ivec2 q=ivec2(floor(p.x)+.5+md.x*md.z*h,L.y-h);if(abs(float(q.x)-L.x)>L.z||texelFetch(N,q,0).b<.5||abs(float(q.y)+texelFetch(M,q,0).b*255.-L.y)>2.5)discard;o=vec4(1);}`;
+void main(){float k=-md.y*md.z,h=(floor(p.y)+.5-L.y)/k;if(h<0.||h>L.w)discard;ivec2 q=ivec2(floor(p.x)+.5+md.x*md.z*h,L.y-h);
+ // Where trees stand close the box of one is full of others: round it off, a little frayed, or a square would lie on the ground.
+ vec2 e=abs(vec2((float(q.x)-L.x)/L.z,(h/L.w-.48)/.54));if(pow(e.x,2.6)+pow(e.y,2.6)>1.+.16*sin(h*.9+p.x*.35)*sin(p.x*.8-h*.3))discard;
+ if(abs(float(q.x)-L.x)>L.z||texelFetch(N,q,0).b<.5||abs(float(q.y)+texelFetch(M,q,0).b*255.-L.y)>2.5)discard;o=vec4(1);}`;
 
 // The ground is one step quieter than whoever stands on it: grains of a pixel or two melt into the tone around them while
 // every real edge stays, colours give a little, and right beside an ink outline it goes dark, so a figure has one closed
@@ -137,10 +142,12 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0
   if(drop>200.)on=.62;else if(drop>.5){on=md.y>.05?lit(g)*min(1.,md.y*1.6):0.;}else{on=lit(g);if(b<.5)on*=1.-texture(K,uv).r;}
   if(form){float q=dot(nn,normalize(vec3(md.x*.72,md.y*.5-.62,.42)))*.62+.38;face=.12+1.75*floor(clamp(q,0.,.999)*6.)/5.;if(n.a>.8)L.a+=max(moon.r,max(moon.g,moon.b))*on*step(.8,q);}
   else if(b>.5)face=clamp(.75+1.05*dot(xy,md.xy),.15,1.7);else if(drop<200.)face=1.+.55*dot(xy,md.xy);
-  add=moon*on*max(face,0.);base*=low;
+  add=moon*on*max(face,0.);base*=low*mix(vec3(.86,.91,1.08),vec3(1),on); // a shadow is not brown but colder
  }
  if(form)base*=.74+.5*floor(clamp(.55-nn.y*.45,0.,.999)*4.)/3.;
- if(toll.w>0.){float d=length((g-cam-toll.xy)*vec2(1,1.25))-toll.z,r=max(0.,1.-abs(d)/52.),a=smoothstep(0.,130.,d);r=floor(r*4.+.35)/4.;add+=vec3(1.,.74,.36)*r*toll.w*(b>.5?.45:.8+.5*max(0.,dot(xy,normalize(toll.xy-g+cam+.01))));base*=1.-.38*a*toll.w;}
+ if(toll.w>0.){float d=length((g-cam-toll.xy)*vec2(1,1.25))-toll.z,r=max(0.,1.-abs(d)/(d>0.?26.:84.)),a=smoothstep(0.,110.,d),w=d<0.?exp(d/260.):0.;r=floor(r*5.+.3)/5.;w=floor(w*5.+.5)/5.;
+  // Ahead of the front it is darker, the front itself is the edge of a wave, behind it the street stays warm for a moment.
+  add+=vec3(1.,.72,.34)*toll.w*((r*2.3+w*.75)*(b>.5?.34:1.+.6*max(0.,dot(xy,normalize(toll.xy-g+cam+.01))))*(drop>200.?.8:1.));base*=1.-.5*a*toll.w;}
  l+=add;vec3 t=mix(base,vec3(dot(base,vec3(.3,.55,.15))),b*true_)*(1.+b*.55)+l;
  vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
  vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));if(L.a>0.)x+=normalize(l+.12)*1.25*min(L.a,1.1)*(b>.5?.6:.62);
@@ -150,7 +157,7 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0
  if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
-  float k=floor(clamp((d-.62+fog*.42)*3.1-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.34*fog));}
+  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog));}
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
@@ -293,7 +300,7 @@ export class Gpu {
       this.bytes[i * 4] = Math.max(0, Math.min(255, Math.round((0.5 + d / 128) * 255)));
       // More than five tiles of wall below it: a roof, not a face.
       this.bytes[i * 4 + 1] = this.drop[i] > 10 ? 255 : this.drop[i];
-      this.bytes[i * 4 + 2] = solid[i] ? 24 : 0; this.bytes[i * 4 + 3] = solid[i] ? 0 : KIND[map.tiles[idx((i % GW) >> 1, Math.floor(i / GW) >> 1)]] ?? 0;
+      const tile = map.tiles[idx((i % GW) >> 1, Math.floor(i / GW) >> 1)]; this.bytes[i * 4 + 2] = solid[i] ? 24 : 0; this.bytes[i * 4 + 3] = KIND[tile] ?? 0;
     }
     // A house knows how tall its front is: above that lies its roof, and its shadow is as long as it is tall.
     for (const b of map.buildings) for (let y = b.y * 2; y < (b.y + b.h) * 2; y++) for (let x = b.x * 2; x < (b.x + b.w) * 2; x++) {
@@ -360,7 +367,7 @@ export class Gpu {
   private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private at_ = [0, 0];
   private land(ox: number, oy: number) {
     const gl = this.gl, a = this.sky; this.at_[0] = ox; this.at_[1] = oy; this.bind(5, this.field, "S"); this.bind(6, this.noise, "Q"); gl.uniform2f(this.u("cam"), ox, oy); gl.uniform2f(this.u("grid"), GW, GH);
-    gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096);
+    gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096); gl.uniform1f(this.u("wild"), this.map?.baked ? 1 : 0);
   }
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
   emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
