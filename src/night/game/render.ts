@@ -1102,7 +1102,7 @@ export class RunView {
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
     const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night;
-    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined);
+    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
@@ -2010,12 +2010,14 @@ export class RunView {
     if (wind > 0 || shift) {
       const k = shift ? 1 : wind;
       c.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 18; i++) {
-        const ph = (T * 1.7 + i / 18) % 1, a = i * 2.399 + T * 0.9, rad = (1 - ph) * (1 - ph) * s.w * 0.85 + 4, big = ph > 0.55 ? 2 : 1;
-        c.globalAlpha = ph * k; c.fillStyle = i % 3 ? col : "#ffffff";
-        c.fillRect(Math.round(x + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad * 0.7), big, big);
-        // a short tail pointing back out along the path
-        c.globalAlpha = ph * k * 0.45; c.fillRect(Math.round(x + Math.cos(a) * (rad + 3)), Math.round(cy + Math.sin(a) * (rad + 3) * 0.7), 1, 1);
+      // Light runs in from the lamps round about: closed strokes along a bent path, white at the tip, longer the closer they get.
+      const N = this.lowFx ? 7 : 13; for (let i = 0; i < N; i++) {
+        const ph = (T * 1.5 + i / N) % 1, a = i * 2.399 + T * 0.4, rad = (1 - ph * ph) * s.w * 0.8 + 6, len = 4 + Math.round(ph * 12);
+        c.globalAlpha = Math.min(1, ph * 2.2) * (0.35 + 0.65 * k); let ox = 1e9, oy = 0;
+        for (let j = len; j >= 0; j--) {
+          const q = rad + j, b = a + q * 0.006, px = Math.round(x + Math.cos(b) * q), py = Math.round(cy + Math.sin(b) * q * 0.7); if (px === ox && py === oy) continue; ox = px; oy = py;
+          c.fillStyle = j < 2 ? "#ffffff" : col; c.fillRect(px, py, j < 3 && ph > 0.5 ? 2 : 1, 1);
+        }
       }
       const g = r.glow(col, 28), gs = 28 * (0.6 + k * 0.8);
       c.globalAlpha = (bossRig(e.kind) ? 0.12 : 0.35) * k; c.drawImage(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2));

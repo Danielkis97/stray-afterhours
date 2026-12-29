@@ -169,13 +169,15 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
 // And the wet ground gives all of it back: the house front whose foot is above this place in the picture, or whoever stands there, upside down, in rows that shiver.
-const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;
+const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;uniform vec4 toll;
 ${LAND}
 vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);return mix(c,max(c,e.rgb),e.a*k*(1.-step(.5,texelFetch(N,q,0).b)));}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
- if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a);
+ if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;
+  // A stroke of the bell runs through standing water: rings, and every mirrored thing in it swings.
+  if(toll.w>0.){float d=length((vec2(q)+.5-toll.xy)*vec2(1,1.25))-toll.z;bell=toll.w*max(0.,1.-abs(d+30.)/110.);if(m>.3){float w=sin(d*.42);c+=vec3(.42,.3,.13)*bell*step(.72,w)*m;bell*=sin(d*.21);}else bell=0.;}
   if(s.a>4.5&&s.a<5.5&&glint>0.){float q=vn(vec2(W.x*.3+tim*2.2,W.y*2.4-tim*3.),3.,11)*.6+vn(vec2(W.x*.11-tim,W.y*.8),5.,13)*.4;c+=vec3(.2,.26,.34)*glint*(step(.74,q)+step(.82,q)*1.4);} // the moon breaks up on open water
-  if(m>0.){int y=-1;float far=0.;ivec2 r=q;r.x+=int(floor((vn(vec2(floor(tim*6.)*5.,W.y*2.),3.,3)-.5)*(m>.6?3.:6.)+.5));r.x=clamp(r.x,0,int(size.x)-1);
+  if(m>0.){int y=-1;float far=0.;ivec2 r=q;r.x+=int(floor((vn(vec2(floor(tim*6.)*5.,W.y*2.),3.,3)-.5)*(m>.6?3.:6.)+bell*9.+.5));r.x=clamp(r.x,0,int(size.x)-1);
    for(int i=1;i<20;i++){int u=q.y-i*2;if(u<0)break;ivec2 a=ivec2(r.x,u);float f=texelFetch(M,a,0).b*255.;if(texelFetch(N,a,0).b>.5&&f>0.&&f<float(i)*2.+1.){int g=u+int(f);y=2*g-q.y;far=float(q.y-g);if(y<0||texelFetch(N,ivec2(r.x,y),0).b<.5)y=-1;else break;}}
    if(y<0)for(int i=1;i<9;i++){vec4 a=land(W-vec2(0,float(i)*8.));if(a.g>.5){if(a.g>200.)break;int g=int((floor(W.y/8.)-float(i)+a.g)*8.-cam.y);far=float(q.y-g);y=2*g-q.y;if(y<0||land(vec2(W.x,float(y)+cam.y)).g>200.||land(vec2(W.x,float(y)+cam.y)).g<.5)y=-1;break;}}
    if(y>=0){vec3 g=seen(ivec2(r.x,y));float l=max(g.r,max(g.g,g.b));float a=m*(m>.6?1.:smoothstep(.22,.75,l))*clamp(1.15-far/52.,0.,1.);a=floor(a*6.+.5)/6.;c=mix(c,g*.9,a*.62);c+=g*a*smoothstep(.4,.9,l)*.22;}
@@ -328,7 +330,7 @@ export class Gpu {
   under(buf: HTMLCanvasElement) { if (!this.ok) return; this.size(buf.width, buf.height); this.upload(this.ground, buf); this.split = true; }
 
   /** Lights the frame in place. */
-  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { roof: number; air: number; shadows: boolean; lift?: number; figures?: number; quiet?: number; moon?: Moon | null; air2?: Air }) {
+  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { more?: boolean; roof: number; air: number; shadows: boolean; lift?: number; figures?: number; quiet?: number; moon?: Moon | null; air2?: Air }) {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
@@ -372,7 +374,7 @@ export class Gpu {
     this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), B[0], B[1], B[2]); this.bind(4, this.mask.tex, "M"); this.bind(7, this.cast.tex, "K"); this.land(ox, oy); gl.uniform2f(this.u("size"), w, h); gl.uniform1f(this.u("low"), moon?.low ?? 1); gl.uniform3f(this.u("md"), moon?.x ?? 0, moon?.y ?? -1, moon?.len ?? 0); gl.uniform3fv(this.u("moon"), moon?.color ?? NONE);
     gl.uniform1f(this.u("fog"), sky.fog); gl.uniform3fv(this.u("mist"), sky.mist); { const q = sky.toll; gl.uniform4f(this.u("toll"), q ? q.x - ox : 0, q ? q.y - oy : 0, q?.r ?? 0, q?.k ?? 0); }
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
-    this.emit(ctx, null, 0);
+    if (!opt.more) this.emit(ctx, null, 0); // more: the lit windows follow at once, one copy of the picture is enough
   }
   private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
   private shone_(m?: Moon | null) { this.shone = m ? Math.min(1.6, (m.color[0] + m.color[1] + m.color[2]) * 0.7) : 0; return m ?? null; } private at_ = [0, 0];
@@ -383,7 +385,7 @@ export class Gpu {
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
   emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
     const gl = this.gl; if (neon) this.upload(this.neon, neon);
-    this.use("emit"); this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
+    this.use("emit"); { const t = this.sky.toll; gl.uniform4f(this.u("toll"), t ? t.x - this.at_[0] : 0, t ? t.y - this.at_[1] : 0, t?.r ?? 0, t?.k ?? 0); } this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
     ctx.globalCompositeOperation = "copy"; ctx.globalAlpha = 1; ctx.drawImage(this.canvas, 0, 0); ctx.globalCompositeOperation = "source-over";
   }
   private instances(n: number, w: number, h: number, from = this.data) {
