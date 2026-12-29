@@ -31,12 +31,12 @@ export class RingGl {
   readonly canvas = document.createElement("canvas"); ok = false;
   private gl!: WebGL2RenderingContext; private progs = new Map<string, Prog>(); private now!: Prog;
   private noise: WebGLTexture | null = null; private limits: WebGLTexture | null = null; private heat: WebGLTexture | null = null; private feet: WebGLBuffer | null = null; private none: WebGLVertexArrayObject | null = null; private vao: WebGLVertexArrayObject | null = null;
-  private lims = new Int32Array(256 * 6); private limKey = ""; private hot = -1; private colors = new Float32Array(37 * 4); private who = new Float32Array(8);
+  private lims = new Int32Array(256 * 6); private limKey = "-"; private hot = -1; private colors = new Float32Array(37 * 4); private who = new Float32Array(8);
   constructor() {
     const gl = this.canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true }); if (!gl) return;
     this.gl = gl; const info = gl.getExtension("WEBGL_debug_renderer_info"); if (/swiftshader|llvmpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ""))) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.progs.clear(); this.noise = this.limits = this.heat = this.feet = this.none = this.vao = null; this.limKey = ""; this.hot = -1; this.ok = true; });
+    this.canvas.addEventListener("webglcontextrestored", () => { this.progs.clear(); this.noise = this.limits = this.heat = this.feet = this.none = this.vao = null; this.limKey = "-"; this.hot = -1; this.ok = true; });
     this.ok = true;
   }
   /** Programs are made when first asked for; gfx/warm asks for all of them while the first town is loading. */
@@ -49,8 +49,8 @@ export class RingGl {
     }
     gl.useProgram(q.p); this.now = q; return true;
   }
-  /** Draws one empty picture with it, so that the card has everything it needs before the first fight. */
-  ready(key: "water" | "fog") { if (!this.ok || !this.use(key)) return; const gl = this.gl; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray((this.none ??= gl.createVertexArray())); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  /** Draws one empty picture with it, tables and all, so that the card has everything it needs before the first fight. */
+  ready(key: "water" | "fog", noise: Uint8Array) { if (!this.ok || !this.use(key)) return; const gl = this.gl; this.begin(this.canvas.width, this.canvas.height); this.common(noise, "", (l) => l.fill(0), 0, 0, 0, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   private u(name: string) { let l = this.now.u.get(name); if (l === undefined) this.now.u.set(name, (l = this.gl.getUniformLocation(this.now.p, name))); return l; }
   private bind(unit: number, tex: WebGLTexture, name: string) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(this.u(name), unit); }
   private grid(unit: number, format: number, w: number, h: number) { // a table of numbers, read pixel by pixel

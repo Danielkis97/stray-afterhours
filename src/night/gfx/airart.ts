@@ -26,7 +26,7 @@ export const airColor = (run: Run) => AIR_TEXT[airOf(run) ?? "fire"].color;
 
 // ---- Noise that repeats every 128 pixels, 0 to 255, soft enough for clouds and long enough not to be seen repeating.
 let cloud: Uint8Array | null = null;
-function noise() {
+export function noise() {
   if (cloud) return cloud; const n = 128, out = new Float32Array(n * n); let seed = 71; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >>> 8) / 0x7fffff;
   for (const [cell, amp] of [[32, 0.52], [16, 0.3], [8, 0.18]]) {
     const m = n / cell, g = Array.from({ length: m * m }, rnd), s = (t: number) => t * t * (3 - 2 * t);

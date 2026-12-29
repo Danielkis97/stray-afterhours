@@ -83,6 +83,20 @@ test("high water, fog and fire: the graphics card paints what the JavaScript pai
   for (const q of out!.halves) { expect(q.bad, JSON.stringify(out)).toBe(0); expect(q.b).toBeGreaterThan(2000); expect(q.f).toBeGreaterThan(2000); expect(q.low).toBeLessThan(202); }
 });
 
+test("the ring painter is ready before the first fight, and the graphics card refuses nothing of it", async ({ page }) => {
+  const said: string[] = []; page.on("console", (m) => { if (/GL_INVALID|ring painter/.test(m.text())) said.push(m.text()); });
+  await page.goto("/night.html?all"); await page.waitForFunction(() => (window as unknown as { __night?: { warm?: { done?: boolean } } }).__night?.warm?.done, null, { timeout: 60_000 });
+  const out = await page.evaluate(async () => {
+    const at = (s: string) => import(/* @vite-ignore */ `/src/night/gfx/${s}.ts`), { RingGl, ringGl } = await at("ringgl"), { noise } = await at("airart"); if (!ringGl()) return null;
+    const own = ringGl().gl.getError(), fresh = new RingGl(), gl = fresh.gl as WebGL2RenderingContext, errs: number[] = []; for (const key of ["fog", "water"]) { fresh.ready(key, noise()); errs.push(gl.getError()); }
+    (window as unknown as { fresh: unknown }).fresh = fresh; return { own, errs };
+  });
+  test.skip(!out, "no graphics card in this browser"); await page.waitForTimeout(200);
+  expect(said).toHaveLength(0); expect(out!.own).toBe(0); expect(out!.errs).toEqual([0, 0]);
+  // Two kinds of table on one unit: that is what a refused draw looks like, so that it is known to be seen here.
+  expect(await page.evaluate(() => { const r = (window as unknown as { fresh: { use(k: string): void; u(n: string): WebGLUniformLocation; gl: WebGL2RenderingContext } }).fresh, gl = r.gl; r.use("fog"); gl.uniform1i(r.u("L"), 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return gl.getError(); })).toBe(1282);
+});
+
 test("the ring of a keeper lies where the plain search puts it, down to the order of ties", async () => {
   const { generateCity, MAP_W, MAP_H, TILE } = await load<typeof import("../src/night/world/map")>("world/map"), { Collision, CELL } = await load<typeof import("../src/night/world/collision")>("world/collision"), fast = await load<typeof import("../src/night/game/ringspot")>("game/ringspot");
   const W = MAP_W * TILE, H = MAP_H * TILE, old = plainSpots(CELL, W / CELL, H / CELL); let s = 77; const dice = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) >>> 8) / 2 ** 24, reaches = new Set<number>();
