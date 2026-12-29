@@ -22,6 +22,13 @@ export const BELOW: Night[] = [
   { amb: "#4a7c62", dark: [-0.018, 0.01, 0.004], bright: [0.008, 0.022, -0.022], rich: 1.18 }, // The Outfall: what the city lets go
   { amb: "#5c58a8", dark: [0.008, -0.012, 0.044], bright: [0.03, -0.008, 0.012], rich: 1.22 }, // Lost Line: a train that still has its lights on
 ];
+/** The four quarters of The Tower, as bright as they always were (they are lit by their own dial, see gfx/towerart). */
+export const CLIMBS: Night[] = [
+  { amb: "#7a6a70", dark: [0.012, -0.002, 0.002], bright: [0.044, 0.014, -0.036], rich: 1.15 }, // The Works: brass and dust
+  { amb: "#5c7690", dark: [-0.014, 0.004, 0.026], bright: [0.012, 0.014, 0.01], rich: 1.12 }, // The Belfry: cold steel
+  { amb: "#8a8694", dark: [0, -0.004, 0.022], bright: [0.03, 0.018, -0.012], rich: 1.09 }, // The Four Faces: pale enamel
+  { amb: "#6660a4", dark: [0.006, -0.012, 0.044], bright: [0.032, -0.004, 0.014], rich: 1.22 }, // The Last Stroke: the open sky
+];
 /** The town and the eight lands round it, in the order of gfx/skies AIR: what the dark and the light lean towards out there. */
 export const LANDS: Omit<Grade, "figures">[] = [
   { dark: [0.006, -0.004, 0.018], bright: [0.032, 0.008, -0.024], rich: 1.14 }, // Lowbell: lamps and wet stone

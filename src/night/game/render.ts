@@ -46,7 +46,7 @@ import { Veil } from "../gfx/veil";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
-import { PLAIN, Tone, BELOW } from "../gfx/tone";
+import { BELOW, CLIMBS, PLAIN, Tone } from "../gfx/tone";
 import { fang, slab, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
 import { Moonlight, rgb01 } from "../gfx/moonlight";
@@ -267,7 +267,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = run.map.tower ? null : new Tone(run.sky, run.map.dive ? BELOW : undefined);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
     this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }

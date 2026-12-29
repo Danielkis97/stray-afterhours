@@ -85,3 +85,9 @@ test("the eight lands and the town each lean to a colour of their own, and it mi
     const all = T.LANDS.map((_: unknown, a: number) => only(a).map((v) => v.toFixed(3)).join()), half = only(1, 7), one = only(1), two = only(7); return { kinds: new Set(all).size, n: all.length, mid: half.every((v, i) => Math.abs(v - (one[i] + two[i]) / 2) < 1e-9), none: T.landGrade(new Array(9).fill(0)) === T.PLAIN, most: Math.max(...T.LANDS.flatMap((q: any) => [...q.dark, ...q.bright].map(Math.abs))) }; });
   expect(out.n).toBe(9); expect(out.kinds).toBe(9); expect(out.mid).toBe(true); expect(out.none).toBe(true); expect(out.most).toBeLessThan(0.06);
 });
+
+test("the four quarters of The Tower keep their brightness and each leans to a colour of its own", async () => {
+  const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone") }; })()`);
+  const out = await page.evaluate(() => { const { T } = (globalThis as any).Q; return T.CLIMBS.map((_: unknown, f: number) => { const t = new T.Tone("clear", T.CLIMBS), amb = t.step(1 / 60, f); return { amb, lean: [...t.grade.dark, ...t.grade.bright].map((v: number) => v.toFixed(3)).join() }; }); });
+  expect(out.map((q: { amb: string }) => q.amb)).toEqual(["#7a6a70", "#5c7690", "#8a8694", "#6660a4"]); expect(new Set(out.map((q: { lean: string }) => q.lean)).size).toBe(4);
+});
