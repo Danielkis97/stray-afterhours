@@ -32,6 +32,16 @@ test("one of the few leaves as much experience as those he stands for", async ()
   console.log(JSON.stringify(out)); expect(out.old.got).toBeGreaterThan(0); expect(Math.abs(out.now.got / out.old.got - 1)).toBeLessThan(0.06); expect(Math.abs(out.now.score / out.old.score - 1)).toBeLessThan(0.06);
 });
 
+test("cards and boons that count the fallen are worth as much as on a full street, and no n-th one is missed", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { make } = (globalThis as any).C;
+    const sum = (rules: number, n: number) => { const r = make(rules, 21); let fed = 0, snacks = 0, bells = 0; r.arcana.push("vampire"); r.hours.set("snack", 1); r.hours.set("thirteen", 1); r.recompute(); r.heal = (v: number) => { if (v === 3) fed++; else snacks++; }; const ring = r.ring.bind(r); r.ring = (...a: any[]) => { if (a[6] === "#fff0b0") bells++; return ring(...a); };
+      for (let i = 0; i < n; i++) { const e = r.addEnemy("rat", r.px + 260, r.py, { stout: true }); e.spawn = 0; e.shield = null; r.kill(e); r.rings.length = 0; r.enemies = []; } return { fed, snacks, bells, heads: r.kills, fallen: r.fallen }; };
+    const busy = (rules: number) => { const r = make(rules, 3); let snacks = 0; r.hours.set("snack", 1); r.heal = () => { snacks++; }; for (let i = 0; i < 52; i++) { const e = r.addEnemy("rat", r.px + 260, r.py); e.spawn = 0; r.hourBusy = i === 49; r.kill(e); r.hourBusy = false; r.enemies = []; } return snacks; };
+    return { old: sum(4, 300), now: sum(5, 200), busy4: busy(4), busy5: busy(5) }; });
+  console.log(JSON.stringify(out)); expect(out.old).toEqual({ fed: 50, snacks: 6, bells: 23, heads: 300, fallen: 300 }); expect(out.now).toEqual({ fed: 50, snacks: 6, bells: 23, heads: 200, fallen: 300 }); expect([out.busy4, out.busy5]).toEqual([0, 1]);
+});
+
 test("Graviton hits a tenth less hard, everybody else as before", async () => {
   const page = await room(SETUP);
   const out = await page.evaluate(() => { const { make } = (globalThis as any).C; const hit = (cls: string, rules: number) => { const r = make(rules, 3, cls); r.rng.chance = () => false; r.stats.crit = 0; const e = r.addEnemy("rat", r.px + 60, r.py); e.spawn = 0; e.hp = e.max = 1e6; e.shield = null; r.dealDamage(e, 100, null, 0, 0); return 1e6 - e.hp; }; return { alien: hit("alien", 5) / hit("alien", 4), cat: hit("cat", 5) / hit("cat", 4) }; });

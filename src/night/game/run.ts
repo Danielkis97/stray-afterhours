@@ -278,6 +278,12 @@ export class Run {
   arcanaChoices: ArcanaId[] = [];
   secondWindUsed = false;
   feedKills = 0;
+  /** Everybody who fell tonight, each for as many as he stood for (game/crowd), and how often every n-th of them was met. */
+  private toll = 0; private met: Record<number, number> = {};
+  /** What cards, boons and abilities count: from rules 5 on one of the few counts for those who stayed away. The page of the night counts heads (`kills`). */
+  get fallen() { return this.rules >= 5 ? this.toll : this.kills; }
+  /** Whether an n-th one has fallen. From rules 5 on none is missed: if he fell in the middle of another blast, the next one counts for him. */
+  nth(n: number, worth = 1) { if (this.rules < 5) return this.kills % n === 0; const at = Math.floor(this.toll / n), was = this.met[n] ?? Math.floor((this.toll - worth) / n); this.met[n] = at; return at > was; }
   magnetT = 10;
   private arcanaGuard = false;
   private overkillGuard = false;
@@ -937,7 +943,7 @@ export class Run {
     if (e.kind === "sludge" && !e.tier) for (let i = 0; i < 2; i++) { const x = e.x + (i ? 9 : -9), ok = !this.col.circleBlocked(x, e.y, 5); this.addEnemy("sludge", ok ? x : e.x, e.y, { tier: 1 }); }
     if (e.kind === "wisp" && !e.tier) for (let i = 0; i < 2; i++) this.addEnemy("wisp", e.x + (i ? 8 : -8), e.y, { tier: 1 });
     if (e.kind === "bandit" && e.loot > 0) { const n = Math.min(12, Math.ceil(e.loot / 4)); for (let i = 0; i < n; i++) this.drop("xp", e.x, e.y, Math.ceil((e.loot * 1.5) / n)); this.onEvent("toast", "STOLEN XP RECOVERED"); }
-    this.kills++;
+    this.kills++; this.toll += e.pay ?? 1;
     this.killsBy[e.kind] = (this.killsBy[e.kind] ?? 0) + 1;
     if (!e.def.boss && !e.def.structure) { this.recentKills.push(e.kind); if (this.recentKills.length > 40) this.recentKills.shift(); }
     if (e.soul !== undefined && this.time - e.soul < 2.5 && !e.def.boss && !e.def.structure) {
@@ -951,7 +957,7 @@ export class Run {
     if (this.ultT <= 0) this.chargeUlt(e.def.boss ? 0.3 : e.elite && !e.friend ? 0.06 : (e.pay ?? 1) / (90 + this.wave * 10));
     if (e.elite) this.hitStop = Math.max(this.hitStop, 0.06);
     this.score += Math.round((e.def.xp * 10 * (e.pay ?? 1) + (e.elite && !e.friend ? 200 : 0)) * this.heat * (this.has("rushhour") ? 1.4 : 1));
-    if (this.has("vampire") && ++this.feedKills % 6 === 0) this.heal(3);
+    if (this.has("vampire") && (this.feedKills += e.pay ?? 1) >= 6) { this.feedKills -= 6; this.heal(3); }
     if (this.has("minibombs") && !e.def.structure && this.rng.chance(0.18)) {
       const x = e.x, y = e.y, dmg = 14 * this.waveScale();
       this.telegraphs.push({ x, y, r: 28 * this.stats.area, t: 0, max: 0.7, color: "#ffb04a", onDone: () => this.explode(x, y, 28 * this.stats.area, dmg, "fire", false) });

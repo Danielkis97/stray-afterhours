@@ -207,7 +207,7 @@ export class Deeds {
   private work(run: Run, dt: number) {
     const before = run.src; run.src = "boon"; const dash = run.dashT > 0;
     if (this.has("stroke")) {
-      if (this.kills < 0) this.kills = run.kills; this.count += run.kills - this.kills; this.kills = run.kills;
+      if (this.kills < 0) this.kills = run.fallen; this.count += run.fallen - this.kills; this.kills = run.fallen;
       if (this.count >= BOON.stroke.every) { this.count %= BOON.stroke.every; const b = BOON.stroke; run.ring(run.px, run.py - 4, b.r * run.stats.area, 320, b.damage * this.might(run), null, "#ffd25c", { width: 8, knock: b.knock, src: "boon" }); run.sound?.play("toll"); }
     }
     if (this.has("lead") && this.dashed && !dash) { const b = BOON.lead; run.ring(run.px, run.py, b.r * run.stats.area, 380, b.damage * this.might(run), null, "#e0c8b0", { width: 7, knock: b.knock, src: "boon", smash: true }); run.burst(run.px, run.py, "#8a7a68", 8, 80, "smoke"); }

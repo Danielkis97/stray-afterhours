@@ -224,7 +224,7 @@ const RULES: Record<ClassId, Rule> = {
     },
   },
   human: {
-    use: (r, a) => { a.x = r.px; a.y = r.py; r.burst(r.px, r.py - 14, "#3a2a5a", 18, 80, "smoke"); r.sound?.play("c:vanish"); a.n = r.kills; },
+    use: (r, a) => { a.x = r.px; a.y = r.py; r.burst(r.px, r.py - 14, "#3a2a5a", 18, 80, "smoke"); r.sound?.play("c:vanish"); a.n = r.fallen; },
     again: (r, a) => {
       if (!a.has("curtain") || a.age < 0.3) return false;
       const list = r.enemies.filter((e) => !e.dead && e.spawn <= 0 && !e.def.structure && Math.hypot(e.x - r.px, e.y - r.py) < 150), old = (e: Enemy) => (e.mark !== undefined && r.time - e.mark < 4 ? 0 : 1000);
@@ -233,7 +233,7 @@ const RULES: Record<ClassId, Rule> = {
       if (pts.length > 1) r.beams.push({ pts, life: 0.22, max: 0.22, color: "#5a1a9a", width: 3 }); return true;
     },
     step: (r, a, dt) => {
-      if (a.has("staygone") && r.kills > a.n && a.more < 3) { const k = Math.min(3 - a.more, (r.kills - a.n) * 0.5); a.more += k; a.t += k; } a.n = r.kills;
+      if (a.has("staygone") && r.fallen > a.n && a.more < 3) { const k = Math.min(3 - a.more, (r.fallen - a.n) * 0.5); a.more += k; a.t += k; } a.n = r.fallen;
       if (a.has("brush")) around(r, r.px, r.py, 14, (e) => { if (!e.def.structure) { e.mark = r.time; e.slow = Math.max(e.slow, 0.5); e.slowT = Math.max(e.slowT, 1.5); } });
       void dt;
     },

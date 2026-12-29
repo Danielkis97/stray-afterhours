@@ -26,8 +26,8 @@ export function fell(r: Run, e: Enemy) {
       r.beams.push({ pts: [{ x: e.x, y: e.y - e.r }, { x: o.x, y: o.y - o.r }], life: 0.16, max: 0.16, color: ELEMENT_COLOR[e.burnT > 0 ? "fire" : "toxic"], width: 1 });
     }
   }
-  if (snack && r.kills % 50 === 0) { r.heal(snack); r.particles.push({ x: r.px, y: r.py - 34, vx: 0, vy: -26, life: 0.8, max: 0.8, color: "#7ee08a", size: 1, kind: "text", text: "SNACK", big: false }); }
-  if (bell && r.kills % 13 === 0) { r.ring(r.px, r.py - 4, 96, 380, bell, null, "#fff0b0", { knock: 220, width: 8 }); r.sound?.play("gong"); }
+  if (snack && r.nth(50, e.pay)) { r.heal(snack); r.particles.push({ x: r.px, y: r.py - 34, vx: 0, vy: -26, life: 0.8, max: 0.8, color: "#7ee08a", size: 1, kind: "text", text: "SNACK", big: false }); }
+  if (bell && r.nth(13, e.pay)) { r.ring(r.px, r.py - 4, 96, 380, bell, null, "#fff0b0", { knock: 220, width: 8 }); r.sound?.play("gong"); }
   r.src = was; r.hourBusy = false;
 }
 /** The dash of whoever leaves skid marks. */
