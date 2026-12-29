@@ -23,10 +23,9 @@ export const NOTHING = 254;
 
 // The light that is painted into the rendered pictures: how much brighter a direction is there than the mean, in the values as they stand in the
 // picture (sRGB; to the power of 2.2 for linear light). Fitted by art/figures/forms_pack.py fit: neighbours of the same stuff that face different ways,
-// least absolute error over all pairs of all sheets. The outer ring (18 to 31) has few pixels and still moves with every new sheet; the rim light from behind
-// shows there as 28 to 30, its colour is too faint to stand apart.
-export const BAKED_FIG: readonly number[] = [1.11, 0.99, 0.93, 0.98, 1.13, 1.14, 1.12, 0.93, 0.75, 0.73, 0.75, 0.95, 1.07, 1.14, 1.15, 1.15, 1.18, 1.11, 0.94, 0.76, 0.68, 0.70, 0.52, 0.74, 1.07, 1.12, 1.15, 1.16, 1.26, 1.29, 1.29, 1.14];
-export const BAKED_PROP: readonly number[] = [1.08, 0.95, 0.94, 1.07, 1.11, 1.09, 1.08, 0.77, 0.71, 0.71, 0.84, 1.02, 1.08, 1.08, 1.09, 1.09, 1.08, 0.97, 0.78, 0.69, 0.54, 0.72, 0.76, 0.86, 1.03, 1.01, 1.05, 0.91, 0.93, 0.94, 0.93, 0.81];
+// least absolute error over all eleven bosses, all figures and all props. The rim light from behind is in 24 to 31, its colour is too faint to stand apart.
+export const BAKED_FIG: readonly number[] = [1.09, 0.97, 0.94, 0.97, 1.10, 1.12, 1.10, 0.93, 0.70, 0.69, 0.73, 0.94, 1.07, 1.10, 1.12, 1.11, 1.11, 1.08, 1.00, 0.95, 0.70, 0.69, 0.68, 0.76, 1.05, 1.08, 1.12, 1.13, 1.14, 1.12, 1.12, 1.08];
+export const BAKED_PROP: readonly number[] = [1.09, 0.95, 0.94, 1.02, 1.12, 1.10, 1.09, 0.80, 0.72, 0.73, 0.86, 1.01, 1.09, 1.09, 1.10, 1.09, 1.07, 0.97, 0.93, 0.84, 0.92, 1.01, 1.01, 1.02, 1.01, 1.02, 1.08, 0.86, 0.87, 0.86, 0.94, 0.92];
 
 const N = 128; let near: Uint8Array | null = null;
 function table() {
