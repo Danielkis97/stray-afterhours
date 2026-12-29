@@ -1771,7 +1771,8 @@ export class RunView {
       }
     }
   }
-  private aheadN = 0; private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
+  /** Whose attack poses are painted ahead, in the time a picture has left over (main). */
+  poses: { aimAhead(): boolean } | null = null; private ranT = 0; private runDir = 0; private turnAt = -9; private stopAt = -9;
   private longFall = new WeakMap<object, boolean>(); // which bodies on the ground fall the long way
   private ultAt = -9; private ultWas = 0; private hurtAt = -9; private hurtWas = 0; private shove = 0;
   private dial = new HourDial(); private veil = new Veil();
@@ -1810,7 +1811,7 @@ export class RunView {
     if (anim === "idle" && this.stillT > 5) { anim = "idle2"; if (this.stillT > 5.75) this.stillT = 0; }
     // A fresh cast restarts the attack swing.
     if (anim !== this.pAnim || (anim === "attack" && fresh)) { this.pAnim = anim; this.pStart = anim === "attack" ? this.atkStart : this.t; }
-    this.lastCast = run.castT; if (POINTS[run.classId] && ++this.aheadN % 3 === 0) atlas.aimAhead();
+    this.lastCast = run.castT; this.poses = POINTS[run.classId] ? atlas : null;
     const frames = atlas.frames[anim], k = Math.max(0, Math.floor((this.t - this.pStart) * SP_FPS[anim]));
     const ache = this.t - this.hurtAt;
     let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];

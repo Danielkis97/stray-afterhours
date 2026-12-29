@@ -9,6 +9,7 @@ import type { Enemy } from "../game/types";
 import type { GpuLight } from "./gpu";
 import { mix, Pix } from "./pixel";
 import { pixArc, pixBand, pixPath } from "./pixline";
+import { ringGl, waterSteps } from "./ringgl";
 import { pen, surface } from "./surface";
 
 type C = CanvasRenderingContext2D;
@@ -39,6 +40,8 @@ const steps = (...l: [string, number][]) => Uint32Array.from([0, ...l.map(([c, a
 const word = (hex: string, a: number) => { const v = parseInt(hex.slice(1), 16); return ((Math.round(a * 255) << 24) | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; };
 
 const IN = steps(["#8c9cc4", 0.2], ["#7484b0", 0.42], ["#5f6f9c", 0.62], ["#50608c", 0.8]), WALL = Uint32Array.from([word("#e8f0ff", 0.97), word("#b4c4e6", 0.97), word("#94a6d0", 0.98), word("#7789b6", 1), word("#5f7099", 1), word("#4c5b82", 1)]);
+/** Foam, lip, glint, shoal, middle, deep. */
+const WATER = Uint32Array.from([word("#c8f0f0", 0.92), word("#58b4c4", 0.92), word("#3a93aa", 0.95), word("#2c7c92", 0.86), word("#1d5f7c", 0.93), word("#154a68", 0.96)]);
 const lits = new Map<string, Uint32Array>();
 /** The same steps with somebody's light in them. */
 const lit = (col: string) => { let l = lits.get(col); if (!l) lits.set(col, (l = steps([mix("#8c9cc4", col, 0.6), 0.26], [mix("#7484b0", col, 0.5), 0.44], [mix("#5f6f9c", col, 0.4), 0.6], [mix("#50608c", col, 0.32), 0.74]))); return l; };
@@ -72,7 +75,7 @@ const star = () => once("star", 9, 9, (p) => { p.vline(4, 1, 7, "#ffe25a"); p.hl
 const jag = (i: number, t: number) => { const v = Math.sin(i * 127.1 + Math.floor(t * 12) * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 export class AirArt {
-  private buf = surface(1, 1); private ctx = pen(this.buf); private img: ImageData | null = null; private px: Uint32Array | null = null; private far = new Float64Array(1024); private soup = new Uint8Array(16384); private stirred = "";
+  private buf = surface(1, 1); private ctx = pen(this.buf); private img: ImageData | null = null; private px: Uint32Array | null = null; private far = new Float64Array(1024); private soup = new Uint8Array(16384); private stirred = ""; private tide = new Int32Array(1536); private high = NaN;
   private fresh(w: number, h: number) { if (this.buf.width !== w || this.buf.height !== h || !this.img) { this.buf.width = w; this.buf.height = h; this.img = this.ctx.createImageData(w, h); this.px = new Uint32Array(this.img.data.buffer); } return this.px!; }
   private lay(c: C) { this.ctx.putImageData(this.img!, 0, 0); c.drawImage(this.buf, 0, 0); }
 
@@ -94,15 +97,15 @@ export class AirArt {
   /** Everything beyond the line is under water, and it moves. */
   private water(c: C, cx: number, cy: number, rr: number, w: number, h: number, t: number) {
     if (Math.hypot(Math.max(Math.abs(cx), Math.abs(w - cx)), Math.max(Math.abs(cy), Math.abs(h - cy))) < rr - 8) return;
-    const px = this.fresh(w, h), n = noise(), ax = Math.floor(t * 9), ay = Math.floor(t * 5), wx = -cx & 127, wy = -cy & 127;
-    const FOAM = word("#c8f0f0", 0.92), LIP = word("#58b4c4", 0.92), SHOAL = word("#2c7c92", 0.86), MID = word("#1d5f7c", 0.93), DEEP = word("#154a68", 0.96), GLINT = word("#3a93aa", 0.95), inner = (rr - 7) * (rr - 7);
+    const n = noise(), ax = Math.floor(t * 9), ay = Math.floor(t * 5), wx = -cx & 127, wy = -cy & 127; if (ringGl()?.water(c, n, WATER, cx, cy, rr, w, h, ax, ay)) return;
+    const px = this.fresh(w, h), [FOAM, LIP, GLINT, SHOAL, MID, DEEP] = WATER, inner = (rr - 7) * (rr - 7), S = this.tide; if (this.high !== rr) waterSteps(S, (this.high = rr));
     for (let y = 0, i = 0; y < h; y++) {
       const dy = y - cy, yy = dy * dy, r1 = ((y + wy + ay) & 127) << 7, r2 = ((y * 2 + wy - ax) & 127) << 7;
       for (let x = 0; x < w; x++, i++) {
         const dx = x - cx, dd = dx * dx + yy; if (dd < inner) { px[i] = 0; continue; }
-        const m = n[r1 | ((x + wx + ax) & 127)], d = Math.sqrt(dd) - rr + (m - 128) / 24;
-        if (d < 0) px[i] = 0; else if (d < 2) px[i] = FOAM; else if (d < 5) px[i] = LIP;
-        else { const q = n[r2 | ((x + wx - ay) & 127)], line = Math.abs(m + q - 256) < 9; px[i] = line ? GLINT : d < 16 ? SHOAL : d < 44 ? MID : DEEP; }
+        const m = n[r1 | ((x + wx + ax) & 127)];
+        if (dd < S[m]) px[i] = 0; else if (dd < S[m | 256]) px[i] = FOAM; else if (dd < S[m | 512]) px[i] = LIP;
+        else { const q = m + n[r2 | ((x + wx - ay) & 127)]; px[i] = q > 247 && q < 265 ? GLINT : dd < S[m | 768] ? SHOAL : dd < S[m | 1024] ? MID : DEEP; }
       }
     }
     this.lay(c);
@@ -143,9 +146,10 @@ export class AirArt {
   /** The fog itself, above the light and under the marks: near is clear, further off it stands in steps, and a keeper who
    *  winds up lights it from inside in his own colour. */
   veil(c: C, run: Run, X: At, Y: At, w: number, h: number, t: number, wind: (e: Enemy) => number) {
-    if (airOf(run) !== "fog") return; const a = run.arena!, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), px = this.fresh(w, h), n = noise(), R0 = 116 + fogClear(a.air!.t) * 210, x0 = X(run.px), y0 = Y(run.py) - 12;
+    if (airOf(run) !== "fog") return; const a = run.arena!, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = noise(), R0 = 116 + fogClear(a.air!.t) * 210, x0 = X(run.px), y0 = Y(run.py) - 12;
     const who = [run.boss, run.second].filter((e): e is Enemy => !!e && !e.dead).map((e) => { const k = e.tell ? 0.35 + 0.65 * wind(e) : 0; return { x: X(e.x), y: Y(e.y) - 34, R: 58 + k * 74, k, tone: k ? lit(BOSSES[e.kind]?.color ?? "#8cf05a") : IN }; });
     const ax = Math.floor(t * 7), ay = Math.floor(t * 3), wx = -cx & 127, wy = -cy & 127, rim = Math.max(0, rr - 22), rim2 = rim * rim, near = Math.max(0, R0 - 76), near2 = near * near;
+    if (ringGl()?.fog(c, n, WALL, IN, who, cx, cy, rr, x0, y0, R0, w, h, ax, ay)) return; const px = this.fresh(w, h);
     // Two sheets of noise drift through each other: mixed once a drift, seven times a second, and only read below.
     const M = this.soup; if (this.stirred !== `${ax}:${ay}`) { this.stirred = `${ax}:${ay}`; for (let q = 0; q < 128; q++) for (let p = 0; p < 128; p++) M[(q << 7) | p] = (n[(((q + ay) & 127) << 7) | ((p + ax) & 127)] + n[(((q - ay * 2) & 127) << 7) | ((p - ax * 2) & 127)]) >> 1; }
     // How far off a step of the fog begins, squared, for every shade of the noise: the picture itself needs no root then.

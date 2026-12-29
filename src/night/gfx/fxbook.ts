@@ -1,6 +1,7 @@
 import { Pix } from "./pixel";
 import { hash2 } from "../core/rng";
 import { volumeBook } from "./fxsheet";
+import { lazily } from "./lazy";
 
 // Hand-painted pixel flipbooks for hit effects (owner 27.10.: "much better, detailed, hand-painted effects").
 // Built the way pixel artists animate effects frame by frame in top roguelites: a 1-2 frame white flash, a body
@@ -67,13 +68,12 @@ function band(v: number, x: number, y: number, n: number) {
 function bake(key: string, n: number, size: number, paint: (p: Pix, k: number, f: number, c: number) => void, outline = true) {
   const hit = cache.get(key);
   if (hit) return hit;
-  const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < n; f++) {
+  const frames = lazily(n, (f) => {
     const p = new Pix(size, size);
     paint(p, f / (n - 1), f, size / 2);
     if (outline) p.outline(INK, false);
-    frames.push(p.canvas());
-  }
+    return p.canvas();
+  });
   cache.set(key, frames);
   return frames;
 }
@@ -525,24 +525,26 @@ export function twinkle(col: string) {
 
 // ---------------------------------------------------------------- pixel ring (static)
 // One flat pixel ellipse ring for waves that grow continuously (bass waves, the fire ring skill): an outer band in
-// the colour, a one-pixel white edge on the leading side and a darker inner rim. Baked per 3 px of radius.
-const ringCache = new Map<string, HTMLCanvasElement>();
+// the colour, a one-pixel white edge on the leading side and a darker inner rim. Baked per 3 px of radius; a wave that grows
+// asks for a new one every other picture, so only the band itself is looked at, and the ones not seen for longest make room.
+const ringCache = new Map<string, HTMLCanvasElement>(), RING_ROOM = 6 << 20; let ringDots = 0;
 export function pixelRing(col: string, rad: number, width: number, squash = 0.72) {
   const R = Math.max(4, Math.round(rad / 3) * 3), W = Math.max(1, Math.min(14, Math.round(width)));
   const key = `${col}:${R}:${W}:${squash}`;
   const hit = ringCache.get(key);
-  if (hit) return hit;
+  if (hit) { ringCache.delete(key); ringCache.set(key, hit); return hit; }
   const P = ramp(col), size = R * 2 + 4, c = size / 2, p = new Pix(size, Math.ceil(R * 2 * squash) + 4), cy = p.h / 2;
-  for (let y = 0; y < p.h; y++) for (let x = 0; x < size; x++) {
-    const dx = x + 0.5 - c, dy = (y + 0.5 - cy) / squash, d = Math.hypot(dx, dy);
-    const depth = R - d;
+  for (let y = 0; y < p.h; y++) for (let x = 0, up = (y + 0.5 - cy) / squash, in2 = (R - W - 1) ** 2 - up * up, hole = R - W > 1 && in2 > 0 ? Math.sqrt(in2) : 0; x < size; x++) {
+    const dx = x + 0.5 - c, dy = up; if (dx > -hole && dx < hole) { x = Math.max(x, Math.floor(c + hole - 1.5)); continue; } // over the empty middle in one step
+    const d = Math.hypot(dx, dy), depth = R - d;
     if (depth < 0 || depth > W) continue;
     // Thinner on the far (top) side, as a ring seen at an angle.
     const far = dy < 0 ? 1 - Math.min(1, -dy / R) * 0.35 : 1;
     if (depth > W * far) continue;
     p.set(x, y, depth < 1 ? (dy > 0 ? P[0] : P[1]) : depth < W * 0.5 ? P[2] : depth < W * 0.8 ? P[3] : P[4]);
   }
-  const cv = p.canvas();
+  const cv = p.canvas(); ringDots += cv.width * cv.height;
+  for (const [k, q] of ringCache) { if (ringDots <= RING_ROOM) break; ringCache.delete(k); ringDots -= q.width * q.height; }
   ringCache.set(key, cv);
   return cv;
 }

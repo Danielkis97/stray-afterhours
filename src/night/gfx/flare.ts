@@ -1,5 +1,6 @@
 import { hash2 } from "../core/rng";
 import { ramp } from "./fxbook";
+import { lazily } from "./lazy";
 import { pen, pixelsOf, surface } from "./surface";
 
 // Light that goes off, and what stays behind of somebody who was just there. Two flipbooks, baked once and laid down in
@@ -59,7 +60,7 @@ export function flareFx(pal: string, r: number): HTMLCanvasElement[] {
   const R = STEPS.find((s) => r <= s) ?? STEPS[STEPS.length - 1], key = `${pal}:${R}`, hit = flares.get(key); if (hit) return hit;
   const P = shades(pal), { W, H, bake } = levelsOf(R);
   const lut = [0, abgr(P[3], 0.13), abgr(P[3], 0.27), abgr(P[3], 0.5), abgr(P[2], 0.72), abgr(P[1], 0.86), abgr(P[0], 0.95), abgr(P[0], 1)];
-  const frames = Array.from({ length: BURST }, (_, f) => { const l = bake(f), d = new Uint32Array(W * H); for (let i = 0; i < d.length; i++) if (l[i]) d[i] = lut[l[i]]; return canvasOf(d, W, H); });
+  const frames = lazily(BURST, (f) => { const l = bake(f), d = new Uint32Array(W * H); for (let i = 0; i < d.length; i++) if (l[i]) d[i] = lut[l[i]]; return canvasOf(d, W, H); });
   flares.set(key, frames); return frames;
 }
 
@@ -70,8 +71,7 @@ export function echoFx(img: HTMLCanvasElement, pal: string): HTMLCanvasElement[]
   let m = echoes.get(img); if (!m) echoes.set(img, (m = new Map())); const hit = m.get(pal); if (hit) return hit;
   const P = shades(pal), src = pixelsOf(img), w = img.width, h = img.height, H = h + ECHO_UP, ink = [P[5], P[4], P[3], P[3], P[2], P[1]].map((c) => abgr(c, 1)), hot = abgr(P[0], 1), warm = abgr(P[1], 0.9);
   let top = h, foot = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (src[y * w + x] >>> 24 > 40) { if (y < top) top = y; foot = y; }
-  const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < ECHO; f++) {
+  const frames = lazily(ECHO, (f) => {
     const d = new Uint32Array(w * H), gone = f / (ECHO - 1) * 1.55 - 0.12;
     for (let y = top; y <= foot; y++) for (let x = 0; x < w; x++) {
       const v = src[y * w + x]; if (v >>> 24 <= 40) continue;
@@ -80,8 +80,8 @@ export function echoFx(img: HTMLCanvasElement, pal: string): HTMLCanvasElement[]
       if (age < 0) { const lum = (0.3 * (v & 255) + 0.59 * ((v >> 8) & 255) + 0.11 * ((v >> 16) & 255)) / 255; d[(y + ECHO_UP) * w + x] = age > -0.09 && f > 0 ? hot : ink[Math.min(5, Math.floor(lum * 6.6))]; }
       else if (age < 0.34 && hash2(x, y, 17) > 0.72) { const up = Math.round(age * 26), sx = x + Math.round((hash2(x, y, 19) - 0.5) * age * 14), sy = y + ECHO_UP - up; if (sx >= 0 && sx < w && sy >= 0) d[sy * w + sx] = age < 0.16 ? hot : warm; }
     }
-    frames.push(canvasOf(d, w, H));
-  }
+    return canvasOf(d, w, H);
+  });
   m.set(pal, frames); return frames;
 }
 

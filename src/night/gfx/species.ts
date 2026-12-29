@@ -31,7 +31,7 @@ export type SpeciesAtlas = {
   /** The attack pointed up or down (gfx/aimpose): run -1 while standing. */
   aimed: (run: number, atk: number, step: number) => HTMLCanvasElement;
   /** Paints one aimed picture that is still missing, so that none of them has to be made in the middle of a fight. */
-  aimAhead: () => void;
+  aimAhead: () => boolean;
   /** The first idle frame cropped to the figure, for portraits. */
   portrait: HTMLCanvasElement;
 };
@@ -82,8 +82,9 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       const atks = HELD[sp] ?? [0, 1, 2, 3, 4, 5, 6, 7];
       for (; next < 7 * 9 * atks.length; next++) {
         const n = (next / (9 * atks.length)) | 0, m = next % (9 * atks.length), step = n & 1 ? (n + 1) >> 1 : -(n >> 1), was = combo.size;
-        a!.aimed((m % 9) - 1, atks[(m / 9) | 0], step); if (combo.size > was) { next++; return; }
+        a!.aimed((m % 9) - 1, atks[(m / 9) | 0], step); if (combo.size > was) { next++; return true; }
       }
+      return false;
     },
     get portrait() {
       if (!portrait) {

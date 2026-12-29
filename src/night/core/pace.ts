@@ -26,6 +26,14 @@ export class Pace {
   }
   /** The work begins. */
   begin() { this.t0 = performance.now(); }
+  private spare = 0;
+  /** Milliseconds of this picture that are left for work which can wait (something painted ahead of its time): `want` at most.
+   *  A picture that has already taken half of its time gets none of it; every fourth of those does a little all the same, so
+   *  that a slow computer has the next boss ready in time too. */
+  room(want: number, limit = 0) {
+    const left = budget(limit) * 0.5 - (performance.now() - this.t0); if (left > 0.4) return Math.min(want, left);
+    return ++this.spare % 4 ? 0 : Math.min(want, 0.5);
+  }
   /** Our part is done. The page still has to lay it out and hand it over: a note to ourselves comes back right after that. */
   end() {
     if (!this.bell) { this.bell = new MessageChannel(); this.bell.port1.onmessage = () => { this.took = performance.now() - this.t0; }; }
