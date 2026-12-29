@@ -12,6 +12,7 @@ import type { Sprite } from "./props";
 import type { Renderer } from "./renderer";
 import { vn } from "./noise";
 import { leaning } from "./breeze";
+import { landGrade } from "./tone";
 import { pen } from "./surface";
 
 export { SWELL, swell } from "./pools";
@@ -269,6 +270,8 @@ export class Skies {
   // ---- after the night
   /** The light of this place. */
   ambient(base: string) { return blend(this.w, base, "#2e4a78", this.aurora * 0.72); }
+  /** What the dark and the light of this place lean towards. */
+  grade() { return landGrade(this.w); }
   /** 1 where the ground is wet from the town's rain. */
   wetAt(x: number, y: number) { return look(this.F[0], x, y); }
   /** Falls, drifts and glows over everything. */

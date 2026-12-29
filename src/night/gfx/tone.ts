@@ -22,6 +22,25 @@ export const BELOW: Night[] = [
   { amb: "#4a7c62", dark: [-0.018, 0.01, 0.004], bright: [0.008, 0.022, -0.022], rich: 1.18 }, // The Outfall: what the city lets go
   { amb: "#5c58a8", dark: [0.008, -0.012, 0.044], bright: [0.03, -0.008, 0.012], rich: 1.22 }, // Lost Line: a train that still has its lights on
 ];
+/** The town and the eight lands round it, in the order of gfx/skies AIR: what the dark and the light lean towards out there. */
+export const LANDS: Omit<Grade, "figures">[] = [
+  { dark: [0.006, -0.004, 0.018], bright: [0.032, 0.008, -0.024], rich: 1.14 }, // Lowbell: lamps and wet stone
+  { dark: [-0.012, 0.002, 0.03], bright: [0.008, 0.014, 0.022], rich: 1.08 }, // frost: blue shade, clean light
+  { dark: [0.012, -0.008, 0.02], bright: [0.044, 0.004, -0.014], rich: 1.2 }, // hot springs: rose and copper
+  { dark: [-0.014, 0.006, 0.016], bright: [0.004, 0.02, -0.004], rich: 1.05 }, // graves: pale and green
+  { dark: [-0.016, 0.008, 0.006], bright: [0.022, 0.018, -0.026], rich: 1.17 }, // woods: moss, and gold where a lamp hangs
+  { dark: [0.008, -0.008, 0.03], bright: [0.036, -0.002, -0.006], rich: 1.14 }, // heights: violet rock
+  { dark: [-0.006, -0.002, 0.03], bright: [0.034, 0.016, -0.024], rich: 1.2 }, // meadow: a summer night
+  { dark: [-0.012, 0.002, 0.026], bright: [0.042, 0.014, -0.03], rich: 1.17 }, // beach: sea and fires
+  { dark: [-0.012, 0.01, -0.004], bright: [0.018, 0.022, -0.03], rich: 1.13 }, // marsh: brown water, green lights
+];
+const land: Grade = { dark: [0, 0, 0], bright: [0, 0, 0], rich: 1, figures: 0.4 };
+/** Between two lands the colours are mixed by how much of each lies in the air (`w`, one number for every land). */
+export function landGrade(w: ArrayLike<number>): Grade {
+  let s = 0, rich = 0; for (let i = 0; i < 3; i++) land.dark[i] = land.bright[i] = 0;
+  for (let a = 0; a < LANDS.length; a++) { const k = w[a] ?? 0; if (k < 0.004) continue; const q = LANDS[a]; s += k; rich += q.rich * k; for (let i = 0; i < 3; i++) { land.dark[i] += q.dark[i] * k; land.bright[i] += q.bright[i] * k; } }
+  if (!s) return PLAIN; for (let i = 0; i < 3; i++) { land.dark[i] /= s; land.bright[i] /= s; } land.rich = rich / s; return land;
+}
 const n = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16), of = (q: Night, wet: number, haze: number) => [n(q.amb, 1), n(q.amb, 3), n(q.amb, 5), ...q.dark, ...q.bright, q.rich + wet * 0.05 - haze * 0.04];
 
 /** Goes over from one night to the next when the player crosses into another part of the city. */

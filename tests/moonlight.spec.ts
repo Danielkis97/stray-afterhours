@@ -78,3 +78,10 @@ test("the five floors of the Depths each have a night of their own, none much da
     return { ambs, lums: ambs.map((c) => Math.round(lum(c) * 100) / 100), far, soft: Math.abs(lum(first) - lum(next)) }; });
   console.log(JSON.stringify(out)); expect(new Set(out.ambs).size).toBe(5); expect(Math.max(...out.lums) - Math.min(...out.lums)).toBeLessThan(0.09); expect(out.far).toBeGreaterThan(0.12); expect(out.soft).toBeLessThan(0.02);
 });
+
+test("the eight lands and the town each lean to a colour of their own, and it mixes on the way from one to the next", async () => {
+  const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone") }; })()`);
+  const out = await page.evaluate(() => { const { T } = (globalThis as any).Q, only = (a: number, b = a) => { const w = new Array(9).fill(0); w[a] += 0.5; w[b] += 0.5; const g = T.landGrade(w); return [...g.dark, ...g.bright, g.rich]; };
+    const all = T.LANDS.map((_: unknown, a: number) => only(a).map((v) => v.toFixed(3)).join()), half = only(1, 7), one = only(1), two = only(7); return { kinds: new Set(all).size, n: all.length, mid: half.every((v, i) => Math.abs(v - (one[i] + two[i]) / 2) < 1e-9), none: T.landGrade(new Array(9).fill(0)) === T.PLAIN, most: Math.max(...T.LANDS.flatMap((q: any) => [...q.dark, ...q.bright].map(Math.abs))) }; });
+  expect(out.n).toBe(9); expect(out.kinds).toBe(9); expect(out.mid).toBe(true); expect(out.none).toBe(true); expect(out.most).toBeLessThan(0.06);
+});

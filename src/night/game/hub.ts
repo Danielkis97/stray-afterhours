@@ -442,7 +442,7 @@ export class Hub {
     const hour = now.getHours(); if (hour !== this.oclock) { if (this.oclock >= 0) this.bell.toll(); this.oclock = hour; } // the town's bell strikes the hour
     if (this.bell.struck !== this.rung) { if (this.rung >= 0) this.moonlight.ring0(this.bell.x, this.bell.y); this.rung = this.bell.struck; } if (r.full) this.moonlight.lamps(lights);
     if (r.full) { this.paces.step(dt, [this, ...(this.net?.others.values() ?? [])].filter((q) => r.onScreen(q.x, q.y, 20)), null); this.moonlight.air.paces = this.paces.list; } // rings where somebody walks through a puddle
-    r.quiet = 0.6; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: wet > 0.5 ? "rain" : "clear", hour: hour % 13, bell: this.bell, amb: rgb01(amb), x: this.x, y: this.y, calm: settings.calmFlash, wet: Math.max(0.35, wet), lift: 1.3 }) : undefined, true); // nobody fights here: the land may speak up more than a street does
+    r.quiet = 0.6; r.grade = this.life.sky.grade(); r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: wet > 0.5 ? "rain" : "clear", hour: hour % 13, bell: this.bell, amb: rgb01(amb), x: this.x, y: this.y, calm: settings.calmFlash, wet: Math.max(0.35, wet), lift: 1.3 }) : undefined, true); // nobody fights here: the land may speak up more than a street does
     r.emissive();
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
     const full = c.globalAlpha; for (const [img, gx, gy, a] of glow) { c.globalAlpha = full * (a ?? 1); c.drawImage(img, gx, gy); } c.globalAlpha = full;
