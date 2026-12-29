@@ -63,7 +63,7 @@ export class Weather {
       while (this.drops.length < n) this.drops.push({ x: Math.random() * 4000, y: Math.random() * 4000, v: 260 + Math.random() * 140, l: 4 + Math.random() * 5 });
       this.drops.length = n;
       c.fillStyle = "#a8bcff";
-      c.globalAlpha = 0.32;
+      c.globalAlpha = r.full && !lowFx ? 0.2 : 0.32; // there the drops in front of a lamp are bright, the others hardly to be seen
       c.beginPath();
       for (const d of this.drops) {
         d.y += d.v * dt; d.x -= d.v * 0.22 * dt;
@@ -71,8 +71,8 @@ export class Weather {
         const rx = Math.round(x), ry = Math.round(y), h = Math.round(d.l / 2); c.rect(rx, ry - h, 1, h); c.rect(rx + 1, ry - h * 2, 1, h); // two whole-pixel steps, one path
       }
       c.fill();
-      // Splashes on the street.
-      for (let i = 0; i < (lowFx ? 2 : 5); i++) {
+      // Splashes on the street. On the graphics card every drop draws its ring there itself, on wet ground only (gfx/gpu).
+      const rings = r.full && !lowFx; for (let i = 0; i < (rings ? 0 : lowFx ? 2 : 5); i++) {
         const x = Math.random() * W, y = Math.random() * H, wx = Math.floor((x + r.ox) / TILE), wy = Math.floor((y + r.oy) / TILE);
         if (map && wx >= 0 && wy >= 0 && wx < MAP_W && wy < MAP_H && !WET.has(map.tiles[idx(wx, wy)])) continue;
         this.splash.push({ x: x + r.ox, y: y + r.oy, t: 0 });

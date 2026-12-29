@@ -29,3 +29,10 @@ test("of a crate, a barrel and a bin something is left, of nothing else, and onc
   const out = await page.evaluate(() => { const { Scars, wreck } = (globalThis as any).G, s = new Scars(), box = { x: 5, y: 5, kind: "crate" }; let n = 0; s.broke(box); s.broke(box); s.broke({ x: 50, y: 5, kind: "bench" }); s.draw({ globalAlpha: 1, drawImage() { n++; } }, (v: number) => v, (v: number) => v, () => true, 0.1, null); return { n, some: ["crate", "barrel", "trash"].map((k) => !!wreck(k, 1)), none: wreck("bench", 0) }; });
   expect(out).toEqual({ n: 1, some: [true, true, true], none: null });
 });
+
+test("what glows gives light, never more than twelve at once, and cold ones give none", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { Scars } = (globalThis as any).G, s = new Scars(), n = () => { const l: { a: number }[] = []; s.lights((q: { a: number }) => l.push(q), () => true); return [l.length, l.length ? l[0].a : 0]; }, pass = (t: number) => s.draw({ globalAlpha: 1, drawImage() {} }, (v: number) => v, (v: number) => v, () => false, t, null);
+    for (let i = 0; i < 30; i++) s.mark({}, i * 200, 0, 40, i % 3 ? "fire" : "dust", true); const a = n(); pass(4); const b = n(); pass(4); return { a, b, c: n() }; });
+  expect(out.a[0]).toBe(12); expect(out.b[0]).toBe(12); expect(out.b[1]).toBeLessThan(out.a[1]); expect(out.c).toEqual([0, 0]);
+});

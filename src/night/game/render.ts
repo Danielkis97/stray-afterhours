@@ -1072,6 +1072,7 @@ export class RunView {
       if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, h: 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
       else lights.push({ x: e.x, y: e.y - 40, h: 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
     }
+    if (!this.lowFx) this.scars.lights((l) => lights.push(l), (x, y, m) => r.onScreen(x, y, m));
     if (run.arena) mechanicLights(run, (l) => lights.push(l));
     if (run.arena && !this.air.lights(lights, run, this.t)) {
       const a = run.arena, rr = run.arenaRadius();
@@ -1982,9 +1983,12 @@ export class RunView {
     for (let l = this.lowFx ? steps.length - 1 : 0; l < steps.length; l++) {
       const [far, col] = steps[l], sil = posed ? this.tintOnce(flash, col) : tinted(flash, col), g = far * (shift ? 1 : 0.5 + power * 0.5);
       for (let row = 0; row < s.h; row += ROW) {
-        const high = Math.max(0, Math.min(1, (s.ay - row) / s.ay)), lick = Math.sin(row * 0.31 + T * 11 + l * 1.7) * 0.6 + Math.sin(row * 0.13 - T * 7 + l) * 0.4;
-        const out = Math.max(1, Math.round(g * (0.55 + 0.45 * high) + lick * g * 0.45)), sway = Math.round(Math.sin(row * 0.09 + T * 6) * g * 0.2 * high);
-        const h = Math.min(ROW, s.h - row), y = row - s.ay - Math.round(g * high * 0.9); c.drawImage(sil, 0, row, s.w, h, -s.ax - out + sway, y, s.w, h + 1); c.drawImage(sil, 0, row, s.w, h, -s.ax + out + sway, y, s.w, h + 1);
+        // Tongues that climb: each widens downward and breaks off, the two sides out of step, none of them as long as the next.
+        const high = Math.max(0, Math.min(1, (s.ay - row) / s.ay)), h = Math.min(ROW, s.h - row), y = row - s.ay - Math.round(g * high * 0.8);
+        for (let side = -1; side < 2; side += 2) {
+          const u = row / 26 + T * 2.1 + side * 0.27 + l * 0.13, n = Math.floor(u), k = u - n, long = 0.45 + 0.55 * Math.abs(Math.sin(n * 2.3 + side));
+          c.drawImage(sil, 0, row, s.w, h, -s.ax + side * Math.max(1, Math.round(g * (0.3 + 0.95 * k * k * long) * (0.7 + 0.3 * high))), y, s.w, h + 1);
+        }
       }
     }
   }

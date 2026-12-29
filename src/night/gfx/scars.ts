@@ -63,6 +63,13 @@ export class Scars {
   private wrecks: { x: number; y: number; img: HTMLCanvasElement }[] = [];
   /** Something was broken here: its boards stay until the night is over. */
   broke(p: { x: number; y: number; kind: string }) { if (this.seen.has(p)) return; this.seen.add(p); const img = wreck(p.kind, Math.floor(hash2(p.x, p.y, 73) * 4)); if (img) this.wrecks.push({ x: p.x, y: p.y, img }); }
+  /** What still glows gives its light to whoever walks past, at most twelve of them, the freshest first. */
+  lights(add: (l: { x: number; y: number; h: number; r: number; color: string; a: number }) => void, on: (x: number, y: number, m: number) => boolean) {
+    let n = 0; for (let i = this.list.length - 1; i >= 0 && n < 12; i--) {
+      const s = this.list[i], c = EMBER[s.kind]; if (!c || s.t >= HOT || !on(s.x, s.y, s.r * 2)) continue; n++;
+      add({ x: s.x, y: s.y, h: 3, r: s.r * 1.9, color: c[2], a: 0.55 * (1 - s.t / HOT) ** 1.5 });
+    }
+  }
   /** On the ground, before anybody stands on it. `hot` takes what still glows. */
   draw(c: CanvasRenderingContext2D, X: (v: number) => number, Y: (v: number) => number, on: (x: number, y: number, m: number) => boolean, dt: number, hot: ((img: HTMLCanvasElement, x: number, y: number, a: number) => void) | null) {
     let old = false; for (const w of this.wrecks) if (on(w.x, w.y, 20)) c.drawImage(w.img, X(w.x) - 17, Y(w.y) - 12);

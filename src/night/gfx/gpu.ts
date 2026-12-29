@@ -137,7 +137,7 @@ vec3 calm(vec3 c,float grit){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.
  float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
 void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=texture(A,uv);
- vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.2:.085),0.); // a pale grain of asphalt gives way to the dark round it, a crack stays
+ vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.34:.085),0.); // a pale grain of asphalt gives way to the dark round it, a crack stays
  float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
  bool form=b>.5&&n.a>.05;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
  if(form)c/=mix(1.,.6+.8*(n.a>.55?n.a-.6:n.a-.1)/.35,.75); // the light painted in goes out, the one of this place comes in
