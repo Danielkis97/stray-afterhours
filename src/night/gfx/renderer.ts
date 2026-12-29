@@ -3,7 +3,7 @@ import { Crew, type Wish } from "./crew";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
 import { PLAIN } from "./tone";
-import { Gpu, type GpuLight, type Occluder, type Shock } from "./gpu";
+import { Gpu, type Air, type GpuLight, type Moon, type Occluder, type Shock } from "./gpu";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
@@ -281,10 +281,10 @@ export class Renderer {
   /** Call when the ground is painted and before anything stands on it. */
   under() { if (this.full) this.gpu.under(this.buf); }
   // Multiply darkness over the frame, punched open by coloured lights.
-  lighting(ambient: string, lights: GpuLight[]) {
+  lighting(ambient: string, lights: GpuLight[], sky?: { moon: Moon | null; air: Air }) {
     if (this.full) {
       const deep = this.map?.stage === "depths", up = this.bare;
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet });
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky?.air });
       return;
     }
     const l = this.lctx;

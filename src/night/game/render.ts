@@ -45,6 +45,7 @@ import { laid } from "../gfx/mosaics";
 import { PLAIN, Tone } from "../gfx/tone";
 import { fang, slab, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
+import { Moonlight, rgb01 } from "../gfx/moonlight";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { CityDress, breath } from "../gfx/citydress";
@@ -135,7 +136,7 @@ function pixHalo(color: string) {
   return b;
 }
 type Drawable = { y: number; draw: () => void };
-type LightSrc = { x: number; y: number; r: number; color: string; a?: number; own?: boolean };
+type LightSrc = { x: number; y: number; r: number; color: string; a?: number; own?: boolean; h?: number };
 
 function hueHex(h: number) {
   const f = (n: number) => { const k = (n + h / 30) % 12, v = 0.65 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, "0"); };
@@ -224,7 +225,7 @@ export class RunView {
   private lastUlt = 0;
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
-  private weather = new Weather("clear");
+  private weather = new Weather("clear"); private moonlight = new Moonlight();
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
@@ -258,7 +259,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
@@ -1047,6 +1048,7 @@ export class RunView {
       const fl = (l as { flicker?: number }).flicker;
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
+    this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
@@ -1110,7 +1112,8 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
-    r.quiet = 1; r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
+    const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night;
+    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
@@ -1119,7 +1122,7 @@ export class RunView {
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
       for (const [img, gx, gy, a] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(img, gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-      if (!run.tower) this.weather.reflections(c, r, run.map, cityLights, this.t);
+      if (!run.tower && !r.full) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     if (this.showPlayer) bump.draw(c, X, Y, run.col, { x: run.px, y: run.py }); // what he runs into
     streetGlow(c, X, Y, run.street.list, this.t);
@@ -1580,11 +1583,11 @@ export class RunView {
   private standing() {
     const { run, r } = this, o = r.occluders, SOLID = new Set(["lamp", "tree", "crate", "barrel", "trash", "hydrant", "bollard", "dumpster", "vending", "planter", "cone", "bench", "phone_booth", "statue"]);
     o.length = 0; r.shocks.length = 0; r.low = this.lowFx; r.lift = 1;
-    if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8 });
-    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1) });
-    for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5 });
+    if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8, h: 58, w: 24 });
+    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1), h: e.def.flying ? 0 : e.boss ? 150 : Math.max(26, Math.min(78, e.r * 4.6)), w: e.boss ? 72 : e.r * 1.8 + 8 });
+    for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5, h: 30, w: 12 });
     for (let by = Math.floor((r.oy - 40) / 256); by <= Math.floor((r.oy + r.h + 40) / 256); by++) for (let bx = Math.floor((r.ox - 40) / 256); bx <= Math.floor((r.ox + r.w + 40) / 256); bx++)
-      for (const p of this.buckets.get(by * 1000 + bx) ?? []) if (p.hp !== 0 && SOLID.has(p.kind) && r.onScreen(p.x, p.y, 40)) o.push({ x: p.x, y: p.y - 3, r: p.kind === "lamp" ? 4 : p.kind === "tree" ? 6 : Math.max(6, Math.min(16, p.r || (p.w ?? 16) / 2)) });
+      for (const p of this.buckets.get(by * 1000 + bx) ?? []) if (p.hp !== 0 && r.onScreen(p.x, p.y, 90)) { const s = propSprite(p), solid = SOLID.has(p.kind); if (solid || s.ay > 12) o.push({ x: p.x, y: p.y - (solid ? 3 : 1), r: p.kind === "lamp" ? 4 : p.kind === "tree" ? 6 : solid ? Math.max(6, Math.min(16, p.r || (p.w ?? 16) / 2)) : 0, h: s.ay, w: Math.max(s.ax, s.img.width - s.ax) }); }
     if (run.dive) for (const g of run.dive.gates) { const y = (g.y + 1) * 16 - 3; for (const x of [g.x * 16 - 4, (g.x + g.w) * 16 + 4]) if (r.onScreen(x, y, 30)) o.push({ x, y, r: 7 }); }
     if (settings.calmFlash) return;
     for (const p of run.particles) if (p.kind === "ring" && p.size > 95 && r.shocks.length < 6) { const k = 1 - p.life / p.max; r.shocks.push({ x: p.x - r.ox, y: p.y - r.oy, r: p.size * (0.15 + k), k: (1 - k) * Math.min(1, p.size / 220) }); }

@@ -27,7 +27,9 @@ export class BellTown implements HubSystem {
   }
   get hung() { return this.home.filter((n) => !this.left.includes(n)); }
   /** One stroke: the bell swings, and rings of light go out over the roofs. */
-  toll() { this.speed += 5.2; this.rings.push(0); this.link?.play("gong"); }
+  toll() { this.struck++; this.speed += 5.2; this.rings.push(0); this.link?.play("gong"); }
+  /** How often it has struck since the town was entered: with every stroke its light goes over the land (gfx/moonlight). */
+  struck = 0;
   refresh() { const p = this.link?.profile(); if (!p) return; this.home = homeStrokes(p); this.gold = goldStrokes(p); this.left = loose(p); }
   step(dt: number) {
     this.t += dt; if ((this.look -= dt) <= 0) { this.look = 0.6; this.refresh(); }

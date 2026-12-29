@@ -8,11 +8,11 @@ export type Grade = { dark: [number, number, number]; bright: [number, number, n
 export const PLAIN: Grade = { dark: [-0.006, 0, 0.014], bright: [0.018, 0.008, -0.008], rich: 1.09, figures: 0 };
 type Night = Omit<Grade, "figures"> & { amb: string };
 const CITY: Night[] = [
-  { amb: "#746587", dark: [0.002, -0.005, 0.018], bright: [0.03, 0.006, -0.026], rich: 1.12 }, // The Market
-  { amb: "#5d56a5", dark: [0.004, -0.009, 0.034], bright: [0.012, -0.006, 0.014], rich: 1.18 }, // Neon Row
-  { amb: "#4d7676", dark: [-0.011, 0.004, 0.012], bright: [0.004, 0.012, -0.016], rich: 1.1 }, // Moon Park
-  { amb: "#40789a", dark: [-0.015, 0.005, 0.016], bright: [-0.004, 0.012, 0], rich: 1.12 }, // The Spillway
-  { amb: "#7b636c", dark: [0.006, -0.004, 0.008], bright: [0.026, 0.002, -0.02], rich: 1.06 }, // The Train Yard
+  { amb: "#7a5f8c", dark: [0.01, -0.006, 0.022], bright: [0.044, 0.008, -0.04], rich: 1.2 }, // The Market: plum shade, lantern gold
+  { amb: "#5a4cb2", dark: [0.012, -0.014, 0.05], bright: [0.03, -0.014, 0.02], rich: 1.27 }, // Neon Row: violet and pink
+  { amb: "#3f7a78", dark: [-0.02, 0.01, 0.012], bright: [0.004, 0.02, -0.022], rich: 1.18 }, // Moon Park: deep green under silver
+  { amb: "#3476a4", dark: [-0.024, 0.006, 0.03], bright: [-0.008, 0.016, 0.006], rich: 1.2 }, // The Spillway: cold water blue
+  { amb: "#86606a", dark: [0.014, -0.004, 0.006], bright: [0.042, 0, -0.034], rich: 1.14 }, // The Train Yard: rust and soot
 ];
 const n = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16), of = (q: Night, wet: number, haze: number) => [n(q.amb, 1), n(q.amb, 3), n(q.amb, 5), ...q.dark, ...q.bright, q.rich + wet * 0.05 - haze * 0.04];
 

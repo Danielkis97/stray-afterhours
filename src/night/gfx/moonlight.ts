@@ -1,0 +1,74 @@
+// The one light that comes from far away, and what the bell does with it. The city lies like a sundial under the moon: with
+// every stroke all its shadows move on by one hour, a front of warm light runs through the streets, the mist gives way and
+// the lamps bow. In a night of rain a lightning now and then draws every house once, hard and long, from another side.
+// Drawing only: nothing here is asked by the simulation.
+import type { Air, Moon } from "./gpu";
+import type { Sky } from "./weather";
+
+/** Hours on the dial: from the first stroke to the thirteenth the shadows wander from the lower left to the lower right. */
+const HOURS = 13, FROM = 2.55, TO = 0.6, SWING = 1.5, STROKE = 1.7, SPEED = 840;
+const COLD: [number, number, number] = [0.72, 0.9, 1.22], BOLT: [number, number, number] = [0.86, 0.98, 1.3];
+/** What each sky lets through: the moon, how much the light from everywhere sinks for it, and how wet and hazy it is. */
+const SKY: Record<Sky, { moon: number; low: number; film: number; puddle: number; edge: number; fog: number }> = {
+  clear: { moon: 0.62, low: 0.86, film: 0, puddle: 0.6, edge: 0.72, fog: 0.12 },
+  mist: { moon: 0.4, low: 0.92, film: 0.22, puddle: 0.8, edge: 0.7, fog: 0.85 },
+  rain: { moon: 0.3, low: 0.94, film: 0.8, puddle: 1, edge: 0.66, fog: 0.3 },
+};
+/** Mist that belongs to a place: more of it in the park and at the water. */
+const PLACE = [0, 0, 0.22, 0.26, 0.08];
+export type Place = { sky: Sky; /** which hour the bell has struck */ hour: number; /** the light from everywhere, 0 to 1 each */ amb: [number, number, number]; district?: number; x: number; y: number; calm: boolean; /** under the ground or under a roof: no moon */ shut?: boolean; wet?: number; lift?: number; /** where the bell hangs, if one can see it */ bell?: { x: number; y: number } };
+
+/** "#rrggbb" as three numbers from 0 to 1. */
+export const rgb01 = (c: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
+const back = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // a little too far, then home
+const at = (hour: number) => FROM + (TO - FROM) * ((((hour % HOURS) + HOURS) % HOURS) / (HOURS - 1));
+
+export class Moonlight {
+  private hour = -1; private a = at(0); private a0 = at(0); private a1 = at(0); private swing = SWING; private t = 0;
+  private stroke = 9; private ox = 0; private oy = 0; private fog = -1;
+  private wait = 6 + Math.random() * 10; private bolt = 9; private ba = 0;
+  readonly moon: Moon = { x: 0, y: -1, len: 0.7, color: [0, 0, 0], low: 1 };
+  readonly air: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
+  private readonly ring = { x: 0, y: 0, r: 0, k: 0 };
+  /** 0 to 1: how much a stroke of the bell is shaking the lamps right now. */
+  get shake() { return this.stroke < STROKE ? (1 - this.stroke / STROKE) ** 1.5 : 0; }
+  /** The front of light passes over a place at this moment: 0 to 1, for whatever wants to answer. */
+  front(x: number, y: number) { const q = this.air.toll; return q ? q.k * Math.max(0, 1 - Math.abs(Math.hypot(x - q.x, (y - q.y) * 1.25) - q.r) / 70) : 0; }
+
+  /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. */
+  lamps(list: { x: number; y: number; h?: number; a?: number }[]) {
+    const s = this.shake; if (s <= 0) return;
+    for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const f = this.front(l.x, l.y + l.h!), w = Math.sin(this.t * 7 + l.x * 0.05) * s; list[i] = { ...l, x: l.x + w * 4, a: (l.a ?? 1) * (1 - 0.35 * s + 0.75 * f) }; }
+  }
+  /** The bell strikes: from some way off its light comes over the roofs. */
+  toll(x: number, y: number, hour: number, bell?: { x: number; y: number }) {
+    const a = (hour * 2.4) % (Math.PI * 2); if (bell) this.ring0(bell.x, bell.y); else this.ring0(x + Math.cos(a) * 620, y + Math.sin(a) * 420, 180);
+    this.a0 = this.a; this.a1 = at(hour); this.swing = 0;
+  }
+  /** Only the front of light, from the place of the bell itself. */
+  ring0(x: number, y: number, r = 0) { this.ox = x; this.oy = y; this.from = r; this.stroke = 0; }
+  private from = 180;
+  step(dt: number, p: Place): { moon: Moon | null; air: Air } {
+    const S = SKY[p.sky], air = this.air, m = this.moon; this.t += dt; air.t = this.t;
+    if (this.hour < 0) { this.hour = p.hour; this.a = this.a0 = this.a1 = at(p.hour); } else if (p.hour !== this.hour) { this.hour = p.hour; this.toll(p.x, p.y, p.hour, p.bell); }
+    if (this.swing < SWING) { this.swing = Math.min(SWING, this.swing + dt); this.a = this.a0 + (this.a1 - this.a0) * back(this.swing / SWING); }
+    this.stroke += dt;
+    if (this.stroke < STROKE) { const q = this.ring, k = this.stroke / STROKE; q.x = this.ox; q.y = this.oy; q.r = this.from + this.stroke * SPEED; q.k = Math.min(1, k * 9) * (1 - k * k) * (p.calm ? 0.4 : 0.85); air.toll = q; } else air.toll = null;
+    const wet = p.wet ?? 1, haze = Math.min(1, S.fog + (PLACE[p.district ?? 0] ?? 0)); this.fog = this.fog < 0 ? haze : this.fog + (haze - this.fog) * (1 - Math.exp(-dt * 0.8));
+    air.film = S.film * wet; air.puddle = p.shut ? 0.6 : S.puddle * Math.max(0.5, wet); air.edge = S.edge; air.fog = p.shut ? 0.3 : this.fog;
+    const g = (p.amb[0] + p.amb[1] + p.amb[2]) / 3; for (let i = 0; i < 3; i++) air.mist[i] = Math.min(1, (p.amb[i] * 0.75 + g * 0.25) * 1.35);
+    if (p.shut) return { moon: null, air };
+    // The moon keeps to what the night of this district is like: as bright as its shadows are deep.
+    const lift = p.lift ?? 1; m.x = -Math.cos(this.a); m.y = -Math.sin(this.a); m.len = 0.62 + 0.4 * Math.abs(Math.cos(this.a)); m.low = S.low; for (let i = 0; i < 3; i++) m.color[i] = S.moon * COLD[i] * (0.55 + g) * lift;
+    if (p.sky === "rain") this.storm(dt, p.calm);
+    return { moon: m, air };
+  }
+  private storm(dt: number, calm: boolean) {
+    const m = this.moon; this.bolt += dt; if ((this.wait -= dt) <= 0) { this.wait = 13 + Math.random() * 22; this.bolt = 0; this.ba = Math.random() * Math.PI * 2; if (Math.abs(Math.sin(this.ba)) < 0.3) this.ba += 0.6; }
+    const t = this.bolt; if (t > 1.1) return;
+    // Two beats, the second one dies away; whoever asked for calm light gets one slow swell instead.
+    const k = calm ? Math.sin(Math.min(1, t / 1.1) * Math.PI) * 0.22 : t < 0.07 ? 1 : t < 0.15 ? 0.16 : t < 0.2 ? 0.85 : 0.7 * Math.max(0, 1 - (t - 0.2) / 0.42) ** 2;
+    if (k < 0.06) return;
+    m.x = Math.cos(this.ba); m.y = Math.sin(this.ba); m.len = 1.5; for (let i = 0; i < 3; i++) m.color[i] = Math.max(m.color[i], BOLT[i] * k * 0.95);
+  }
+}

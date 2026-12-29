@@ -86,7 +86,7 @@ export class Weather {
       }
       this.splash = this.splash.filter((s) => s.t < 0.22);
     }
-    if (this.sky !== "clear" && !lowFx) {
+    if (this.sky !== "clear" && !lowFx && !r.full) { // on the graphics card the mist lies on the ground and the lamps shine into it (gfx/gpu)
       const m = mist(), ox = Math.round(((-(r.ox * 0.6 + t * 7) % 256) + 256) % 256) - 256, oy = Math.round(((-(r.oy * 0.6 + t * 2) % 256) + 256) % 256) - 256;
       c.globalCompositeOperation = "screen"; c.globalAlpha = this.sky === "mist" ? 0.32 : 0.2;
       for (let y = oy; y < H; y += 256) for (let x = ox; x < W; x += 256) c.drawImage(m, x, y);

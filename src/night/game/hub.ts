@@ -8,6 +8,8 @@ import type { GpuLight } from "../gfx/gpu";
 import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
+import { Moonlight, rgb01 } from "../gfx/moonlight";
+import { settings } from "../core/settings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
@@ -91,7 +93,7 @@ export class Hub {
   flip = false;
   moving = false;
   t = 0;
-  private weather = new Weather("rain");
+  private weather = new Weather("rain"); private moonlight = new Moonlight(); private rung = -1; private oclock = -1;
   private amb = new Ambience();
   near: Station | null = null;
   private own = 0.5; // how bright one's own light is right now
@@ -411,8 +413,8 @@ export class Hub {
     for (const d of list) d.draw();
     r.occluders.length = r.shocks.length = 0; r.low = this.lowFx; r.lift = 1.35;
     if (r.full) {
-      for (const o of [this, ...(this.net?.others.values() ?? []), ...this.named.map((n) => n.npc && this.stations.find((s) => s.id === n.npc.station)).filter((s) => !!s)]) r.occluders.push({ x: o.x, y: o.y - 1, r: 7 });
-      for (const p of this.around(r)) if (p.r > 0 && r.onScreen(p.x, p.y, 40)) r.occluders.push({ x: p.x, y: p.y - 3, r: p.kind === "lamp" ? 4 : Math.min(16, p.r) });
+      for (const o of [this, ...(this.net?.others.values() ?? []), ...this.named.map((n) => n.npc && this.stations.find((s) => s.id === n.npc.station)).filter((s) => !!s)]) r.occluders.push({ x: o.x, y: o.y - 1, r: 7, h: 58, w: 24 });
+      for (const p of this.around(r)) if (r.onScreen(p.x, p.y, 90)) { const s = propSprite(p); if (p.r > 0 || s.ay > 12) r.occluders.push({ x: p.x, y: p.y - (p.r > 0 ? 3 : 1), r: p.kind === "lamp" ? 4 : Math.min(16, p.r), h: s.ay, w: Math.max(s.ax, s.img.width - s.ax) }); }
     }
     // Labels: big stations always; the one you stand at has its plate with name and key instead (game/spots), and so do statues.
     for (const s of this.stations) {
@@ -435,13 +437,16 @@ export class Hub {
     for (const st of this.stations) if ((st.id === "depths" || st.id === "arena") && r.onScreen(st.x, st.y - 60, 200)) lights.push({ x: st.x, y: st.y - 60, r: 170 + Math.sin(this.t * 2.5) * 20, color: gateGlow(st), a: 1 });
     lights.push({ x: (HUB_X0 + 75.5) * TILE, y: (HUB_Y0 + 28.4) * TILE - 20, r: 84, color: "#8ae8ff", a: 0.9, own: true }); // the records screen shines by itself
     for (const s of this.systems) s.lights?.(r, (l) => lights.push(l));
-    r.quiet = 0.6; r.lighting(this.life.sky.ambient(clockAmbient()), lights); // nobody fights here: the land may speak up more than a street does
+    const amb = this.life.sky.ambient(clockAmbient()), now = new Date(), wet = this.life.sky.wetAt(this.x, this.y);
+    const hour = now.getHours(); if (hour !== this.oclock) { if (this.oclock >= 0) this.bell.toll(); this.oclock = hour; } // the town's bell strikes the hour
+    if (this.bell.struck !== this.rung) { if (this.rung >= 0) this.moonlight.ring0(this.bell.x, this.bell.y); this.rung = this.bell.struck; } if (r.full) this.moonlight.lamps(lights);
+    r.quiet = 0.6; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: wet > 0.5 ? "rain" : "clear", hour: hour % 13, bell: this.bell, amb: rgb01(amb), x: this.x, y: this.y, calm: settings.calmFlash, wet: Math.max(0.35, wet), lift: 1.3 }) : undefined); // nobody fights here: the land may speak up more than a street does
     r.emissive();
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
     for (const [img, gx, gy] of glow) c.drawImage(img, gx, gy);
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
-    this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
+    if (!r.full) this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
     this.bump.draw(c, X, Y, this.col, this);
     this.amb.glow(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
     if (this.arrival > 0) { c.globalAlpha = this.arrival; c.drawImage(r.glow("#c39bff", 60), X(this.x) - 60, Y(this.y) - 72); }
