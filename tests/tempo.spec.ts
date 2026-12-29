@@ -101,5 +101,5 @@ test("a flipbook is painted one picture at a time, and work that can wait only g
   const { lazily } = await load<typeof import("../src/night/gfx/lazy")>("gfx/lazy"), seen: number[] = [], book = lazily(8, (f) => { seen.push(f); return { f }; });
   expect(book.length).toBe(8); expect(seen).toEqual([]); expect(book[3].f).toBe(3); expect(book[3]).toBe(book[3]); expect(seen).toEqual([3]); expect([...book].map((q) => q.f)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); expect(seen.length).toBe(8);
   const { Pace } = await load<typeof import("../src/night/core/pace")>("core/pace"), p = new Pace(), real = performance.now; let now = 100;
-  try { performance.now = () => now; p.begin(); now += 2; expect(p.room(2)).toBe(2); now += 5.5; expect(p.room(2)).toBeCloseTo(0.83, 1); now += 9; expect(Array.from({ length: 8 }, () => p.room(2)).filter((v) => v > 0)).toEqual([0.5, 0.5]); } finally { performance.now = real; }
+  try { performance.now = () => now; p.begin(); now += 2; expect(p.room(2)).toBe(2); now += 5.5; expect(p.room(2)).toBeCloseTo(0.83, 1); now += 9; expect(Array.from({ length: 8 }, () => p.room(2)).filter((v) => v > 0)).toEqual([0.5, 0.5]); now += 30; expect(Array.from({ length: 8 }, () => p.room(2)).some((v) => v > 0)).toBe(false); } finally { performance.now = real; }
 });
