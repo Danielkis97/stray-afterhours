@@ -1037,7 +1037,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
     const lord = run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead), beat = lord ? this.bossBeat(lord) : null;
-    this.moonlight.keeper(lord?.id ?? null); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
+    this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };

@@ -48,3 +48,15 @@ test("while a keeper gathers strength the lamps nearby lean towards them and dim
   expect(out.wind[0][0]).toBeGreaterThan(443); expect(out.wind[0][1]).toBeLessThan(0.75); expect(out.wind[0][1]).toBeGreaterThan(0.5); expect(out.wind[1]).toEqual([1400, 1]); expect(out.wind[2]).toEqual([500, 1]);
   expect(out.blow[0][1]).toBeGreaterThan(1.05); expect(out.rest[0]).toEqual([443, 1]);
 });
+
+test("every keeper has a night of their own, it comes slowly, it goes with them, and nothing but mist and light changes", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, snap = (m: any) => JSON.stringify([m.air.fog, m.air.film, m.air.edge, m.air.puddle, ...m.air.mist, m.moon.low, ...m.moon.color].map((v: number) => Math.round(v * 50)));
+    const bare = new M.Moonlight(); for (let i = 0; i < 600; i++) bare.step(1 / 60, place()); const plain = snap(bare), seen: Record<string, string> = {}, after: string[] = [], jump: number[] = [], fog: number[] = [], sway: Record<string, number> = {};
+    for (const k of ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother", "winder"]) {
+      const m = new M.Moonlight(); m.step(1 / 60, place()); let last = m.air.fog, most = 0, lo = 9, hi = -9; m.keeper(1, k);
+      for (let i = 0; i < 600; i++) { m.step(1 / 60, place()); m.pull(0, 0, 0, 0); most = Math.max(most, Math.abs(m.air.fog - last)); last = m.air.fog; if (i > 400) { const a = Math.atan2(-m.moon.y, -m.moon.x); lo = Math.min(lo, a); hi = Math.max(hi, a); } }
+      const l = [{ x: 40, y: -38, h: 38, a: 1 }]; m.lamps(l); seen[k] = snap(m) + Math.round(l[0].a * 5); jump.push(most); fog.push(m.air.fog); sway[k] = hi - lo; m.keeper(null); for (let i = 0; i < 900; i++) m.step(1 / 60, place()); after.push(snap(m)); }
+    return { plain, kinds: new Set(Object.values(seen)).size, same: Object.values(seen).includes(plain + "5"), after: after.every((v) => v === plain), jump: Math.max(...jump), fog: Math.max(...fog), sway }; });
+  expect(out.kinds).toBeGreaterThanOrEqual(11); expect(out.after).toBe(true); expect(out.jump).toBeLessThan(0.03); expect(out.fog).toBeLessThan(0.7); expect(out.sway.winder).toBeGreaterThan(0.2); expect(out.sway.fatcat).toBe(0);
+});
