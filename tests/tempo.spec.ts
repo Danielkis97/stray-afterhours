@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { load, shut } from "./bare";
 import * as plain from "./ref/pixline";
+import { plainSpots } from "./ref/ringspot";
 
 // What was made faster has to look as it did. The simple painter stands in tests/ref or here, the fast one is the game's.
 test.beforeAll(() => { doc.document = { createElement: () => { let s: Sheet | null = null; const cv = { width: 0, height: 0, get s() { return (s ??= new Sheet(cv.width, cv.height)); }, getContext: () => cv.s }; return cv; } }; });
@@ -80,6 +81,20 @@ test("high water, fog and fire: the graphics card paints what the JavaScript pai
   for (const q of out!.water) expect(q.n, JSON.stringify(out)).toBe(0);
   for (const q of out!.fire) expect(q.n, JSON.stringify(out)).toBe(0);
   for (const q of out!.halves) { expect(q.bad, JSON.stringify(out)).toBe(0); expect(q.b).toBeGreaterThan(2000); expect(q.f).toBeGreaterThan(2000); expect(q.low).toBeLessThan(202); }
+});
+
+test("the ring of a keeper lies where the plain search puts it, down to the order of ties", async () => {
+  const { generateCity, MAP_W, MAP_H, TILE } = await load<typeof import("../src/night/world/map")>("world/map"), { Collision, CELL } = await load<typeof import("../src/night/world/collision")>("world/collision"), fast = await load<typeof import("../src/night/game/ringspot")>("game/ringspot");
+  const W = MAP_W * TILE, H = MAP_H * TILE, old = plainSpots(CELL, W / CELL, H / CELL); let s = 77; const dice = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) >>> 8) / 2 ** 24, reaches = new Set<number>();
+  for (let town = 0; town < 5; town++) {
+    const col = new Collision(generateCity(1000 + town * 7919)); if (town === 4) for (let i = 0; i < col.grid.length; i++) if (dice() < 0.06) col.grid[i] = 1; // the last one is full of rubble, so that the search has to go far
+    for (let q = 0; q < 24; q++) { // at the four edges of the map, and anywhere, walls too
+      const e = q % 6, px = e === 0 ? dice() * 90 : e === 1 ? W - dice() * 90 : dice() * W, py = e === 2 ? dice() * 90 : e === 3 ? H - dice() * 90 : dice() * H, a = old.ringSpot(col, px, py), b = fast.ringSpot(col, px, py);
+      expect(b, `town ${town}, from ${px} ${py}`).toEqual(a); reaches.add(a.r);
+      for (const r of [90, 157.5, 300]) { const x = a.x + dice() * 60, y = a.y - dice() * 60, one = new Set<number>(), two = new Set<number>(); expect(fast.walkFloor(col, x, y, r, px, py, two)).toBe(old.walkFloor(col, x, y, r, px, py, one)); expect([...two].join()).toBe([...one].join()); }
+    }
+  }
+  expect(reaches.size).toBeGreaterThan(1);
 });
 
 test("a flipbook is painted one picture at a time, and work that can wait only gets what a picture has left over", async () => {

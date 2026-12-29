@@ -11,15 +11,20 @@ export const KETTLE_FLOOR = Math.round(Math.PI * 150 * 150);
 const RADII = [300, 280, 260, 240], BODY = 6, GRID = 3; // centres are tried every GRID cells
 const GW = (MAP_W * TILE) / CELL, GH = (MAP_H * TILE) / CELL, FLOOR = CELL * CELL;
 
+/** Whether a BODY in the middle of a cell touches something: it reaches into the cell on its left and on its right and into no other. The answer of col.circleBlocked there, for a tenth of the sums. */
+const shut = (g: Uint8Array, i: number, j: number) => i < 1 || j < 0 || i >= GW - 1 || j >= GH || ((g[j * GW + i - 1] | g[j * GW + i] | g[j * GW + i + 1]) & 1) !== 0;
+/** For every size of ring: how far a row of its floor reaches to either side, and 48 places on its rim. */
+const SHAPES = RADII.map((r) => { const R = (r - 10) / CELL, m = Math.floor(R), wide = Int32Array.from({ length: m * 2 + 1 }, (_, k) => Math.floor(Math.sqrt(R * R - (k - m) * (k - m)))); return { r, m, wide, full: wide.reduce((n, w) => n + w * 2 + 1, 0), rim: Float64Array.from({ length: 96 }, (_, i) => { const a = ((i >> 1) / 48) * Math.PI * 2; return (i & 1 ? Math.sin(a) : Math.cos(a)) * (r - 6); }) }; }), WALKED = 24;
+
 /** The floor in px² one can walk to from (fx, fy) without leaving the circle; the rim itself is hot, so it does not count. */
 export function walkFloor(col: Collision, x: number, y: number, r: number, fx = x, fy = y, seen?: Set<number>): number {
-  const R = r - 10, cell = (cx: number, cy: number) => { const px = (cx + 0.5) * CELL, py = (cy + 0.5) * CELL; return Math.hypot(px - x, py - y) <= R && !col.circleBlocked(px, py, BODY); };
+  const R = r - 10, g = col.grid, cell = (cx: number, cy: number) => !shut(g, cx, cy) && Math.hypot((cx + 0.5) * CELL - x, (cy + 0.5) * CELL - y) <= R;
   const cx = Math.floor(fx / CELL), cy = Math.floor(fy / CELL); let from = -1;
   for (let k = 0; k <= 6 && from < 0; k++) for (let j = -k; j <= k && from < 0; j++) for (let i = -k; i <= k; i++) if (Math.max(Math.abs(i), Math.abs(j)) === k && cell(cx + i, cy + j)) { from = (cy + j) * GW + cx + i; break; }
   if (from < 0) return 0;
   const been = seen ?? new Set<number>(), q = [from]; been.add(from);
   for (let n = 0; n < q.length; n++) { const c = q[n], x0 = c % GW, y0 = (c - x0) / GW;
-    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const d = (y0 + j) * GW + x0 + i; if (x0 + i >= 0 && x0 + i < GW && y0 + j >= 0 && y0 + j < GH && !been.has(d) && cell(x0 + i, y0 + j)) { been.add(d); q.push(d); } } }
+    for (let k = 0; k < 4; k++) { const i = x0 + (k === 0 ? 1 : k === 1 ? -1 : 0), j = y0 + (k === 2 ? 1 : k === 3 ? -1 : 0), d = j * GW + i; if (cell(i, j) && !been.has(d)) { been.add(d); q.push(d); } } }
   return q.length * FLOOR;
 }
 
@@ -27,34 +32,38 @@ export type RingSpot = { x: number; y: number; r: number; /** where the player s
 
 /** The nearest good ring: much floor, a short way, and an edge that runs over as few houses as can be. */
 export function ringSpot(col: Collision, px: number, py: number): RingSpot {
-  let best: RingSpot | null = null;
+  let best: RingSpot | null = null; const g = col.grid;
   for (const reach of [420, 640, 1000, 1900]) {
     // Every cell round the player: can a body stand there, and can it be walked to from where the player is?
     const half = Math.ceil((reach + 330) / CELL), bx = Math.floor(px / CELL) - half, by = Math.floor(py / CELL) - half, W = half * 2 + 1, open = new Uint8Array(W * W), way = new Uint8Array(W * W);
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) open[j * W + i] = col.circleBlocked((bx + i + 0.5) * CELL, (by + j + 0.5) * CELL, BODY) ? 0 : 1;
+    for (let j = Math.max(0, -by); j < W && by + j < GH; j++) for (let i = Math.max(0, 1 - bx), k = (by + j) * GW + bx + i, o = j * W + i; i < W && bx + i < GW - 1; i++, k++, o++) if (!((g[k - 1] | g[k] | g[k + 1]) & 1)) open[o] = 1; // as in `shut`
     // (somebody shut up in a yard is let out: the first ground round them that is big enough counts)
-    let q: number[] = [];
-    for (let k = 0; k <= half && q.length * FLOOR < RING_FLOOR; k++) for (let j = -k; j <= k && q.length * FLOOR < RING_FLOOR; j++) for (let i = -k; i <= k; i++) {
-      if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; const s = (half + j) * W + half + i; if (!open[s] || way[s] || q.length * FLOOR >= RING_FLOOR) continue;
-      for (const c of q) way[c] = 2; q = [s]; way[s] = 1;
-      for (let n = 0; n < q.length; n++) { const c = q[n], i = c % W; for (const d of [i > 0 ? c - 1 : -1, i < W - 1 ? c + 1 : -1, c - W, c + W]) if (d >= 0 && d < W * W && open[d] && !way[d]) { way[d] = 1; q.push(d); } }
+    const q = new Int32Array(W * W); let len = 0;
+    for (let k = 0; k <= half && len * FLOOR < RING_FLOOR; k++) for (let j = -k; j <= k && len * FLOOR < RING_FLOOR; j++) for (let i = -k; i <= k; i++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; const s = (half + j) * W + half + i; if (!open[s] || way[s] || len * FLOOR >= RING_FLOOR) continue;
+      for (let n = 0; n < len; n++) way[q[n]] = 2; q[0] = s; len = 1; way[s] = 1;
+      for (let n = 0; n < len; n++) { const c = q[n], i = c % W; let d = c - 1; if (i > 0 && open[d] && !way[d]) { way[d] = 1; q[len++] = d; } d = c + 1; if (i < W - 1 && open[d] && !way[d]) { way[d] = 1; q[len++] = d; } d = c - W; if (d >= 0 && open[d] && !way[d]) { way[d] = 1; q[len++] = d; } d = c + W; if (d < W * W && open[d] && !way[d]) { way[d] = 1; q[len++] = d; } }
     }
     for (let c = 0; c < way.length; c++) if (way[c] === 2) way[c] = 0;
     // Sums along every row make the floor of a circle a matter of its rows.
     const sum = new Int32Array((W + 1) * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) sum[j * (W + 1) + i + 1] = sum[j * (W + 1) + i] + way[j * W + i];
-    const near = Math.floor(reach / CELL / GRID), list: { x: number; y: number; r: number; s: number }[] = [];
-    for (let gy = -near; gy <= near; gy++) for (let gx = -near; gx <= near; gx++) {
+    // Only the best 24 are walked, so whatever cannot come among them any more is not measured to the end; from the player
+    // outwards, since what is near is mostly better.
+    const near = Math.floor(reach / CELL / GRID), list: { x: number; y: number; r: number; s: number }[] = [], top: number[] = [], most = reach < 640 ? 16 : reach < 1000 ? 20 : 48;
+    for (let k = 0; k <= near; k++) for (let gy = -k; gy <= k; gy++) for (let gx = -k, on = gy === -k || gy === k ? 1 : k * 2; gx <= k; gx += on) {
       const ci = half + gx * GRID, cj = half + gy * GRID, far = Math.hypot(gx, gy) * GRID * CELL; if (far > reach || !way[cj * W + ci]) continue;
-      const x = (bx + ci + 0.5) * CELL, y = (by + cj + 0.5) * CELL;
-      for (const r of RADII) {
-        const R = (r - 10) / CELL; let n = 0; for (let j = -Math.floor(R); j <= R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)), row = (cj + j) * (W + 1); n += sum[row + ci + w + 1] - sum[row + ci - w]; }
-        if (n * FLOOR < RING_FLOOR) break; // a smaller one has less
-        let rim = 0; for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; if (col.blocked(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6))) rim++; } if (rim > (reach < 640 ? 16 : reach < 1000 ? 20 : 48)) continue;
-        list.push({ x, y, r, s: n * FLOOR / 100 - far * 1.2 - rim * 160 });
+      const x = (bx + ci + 0.5) * CELL, y = (by + cj + 0.5) * CELL; let had = Infinity;
+      for (const { r, m, wide, full, rim: edge } of SHAPES) {
+        if (top.length === WALKED && Math.min(had, full) * FLOOR / 100 - far * 1.2 < top[WALKED - 1]) continue;
+        let n = 0; for (let k = 0, row = (cj - m) * (W + 1) + ci; k <= m * 2; k++, row += W + 1) n += sum[row + wide[k] + 1] - sum[row - wide[k]];
+        had = n; if (n * FLOOR < RING_FLOOR) break; // a smaller one has less
+        const best = n * FLOOR / 100 - far * 1.2, all = top.length === WALKED ? Math.min(most, (best - top[WALKED - 1]) / 160 + 0.01) : most; let rim = 0;
+        for (let i = 0; i < 96 && rim <= all; i += 2) if (col.blocked(x + edge[i], y + edge[i + 1])) rim++; if (rim > all) continue;
+        const s = best - rim * 160; list.push({ x, y, r, s }); let i = top.length; if (i < WALKED) top.push(s); else if (s > top[--i]) top[i] = s; else continue; while (i > 0 && top[i - 1] < s) { top[i] = top[i - 1]; top[--i] = s; }
       }
     }
     list.sort((a, b) => b.s - a.s || a.x - b.x || a.y - b.y || b.r - a.r);
-    for (const c of list.slice(0, 24)) {
+    for (const c of list.slice(0, WALKED)) {
       const seen = new Set<number>(), floor = walkFloor(col, c.x, c.y, c.r, c.x, c.y, seen); if (floor < RING_FLOOR) continue;
       // The player comes to the nearest place in it that has a little room to the edge.
       let at = { x: c.x, y: c.y }, d0 = Infinity; for (const k of seen) { const x = ((k % GW) + 0.5) * CELL, y = (Math.floor(k / GW) + 0.5) * CELL; if (Math.hypot(x - c.x, y - c.y) > c.r - 60) continue; const d = Math.hypot(x - px, y - py); if (d < d0) { d0 = d; at = { x, y }; } }
