@@ -31,7 +31,7 @@ export type Shock = { x: number; y: number; r: number; k: number };
 
 const GW = MAP_W * 2, GH = MAP_H * 2, MAX_L = 400, MAX_O = 600;
 /** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water. The rest drinks the rain. */
-const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 5 };
+const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Tunnel]: 2, [T.Chamber]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 5 };
 /** The 32 directions of gfx/form for the shader, and how much light is already painted into a picture on each side. */
 const DIRV = new Float32Array(DIRS.flat()), BAKED = new Float32Array(BAKED_FIG.map((v, i) => (v * 2 + BAKED_PROP[i]) / 3));
 const HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n";
