@@ -134,10 +134,11 @@ export class Deeds {
     const clock = q.spots[0]; q.t -= dt;
     if (!q.held) { if (q.t <= 0 && Math.hypot(run.px - o.x, run.py - o.y) < 18) { q.held = true; q.met = true; run.sound?.play("key"); run.onEvent("deed", "lift", o); } return; }
     if (run.dashT > 0) { this.drop(run, o); return; }
-    o.x = run.px; o.y = run.py; this.pace = LEAD.pace; const far = Math.hypot(clock.x - run.px, clock.y - run.py); q.k = Math.max(q.k, Math.min(0.99, 1 - far / 700));
+    o.x = run.px; o.y = run.py; q.dx = run.ability.foot.x; q.dy = run.ability.foot.y; this.pace = LEAD.pace; const far = Math.hypot(clock.x - run.px, clock.y - run.py); q.k = Math.max(q.k, Math.min(0.99, 1 - far / 700));
     if (far < LEAD.reach) { q.held = false; o.x = clock.x; o.y = clock.y; clock.on = true; this.finish(run, o); }
   }
-  private drop(run: Run, o: Work) { const q = o.deed; if (q.id !== "weight") return; q.held = false; q.t = LEAD.drop; run.sound?.play("slam"); run.burst(o.x, o.y, "#8a7a68", 6, 60, "smoke"); }
+  private drop(run: Run, o: Work) { const q = o.deed; if (q.id !== "weight") return; if (q.held && run.rules >= 5) { o.x = q.dx; o.y = q.dy; } q.held = false; // off a flight it comes down where he last stood, never on a roof
+    q.t = LEAD.drop; run.sound?.play("slam"); run.burst(o.x, o.y, "#8a7a68", 6, 60, "smoke"); }
   private minute(run: Run, o: Work, q: Deed, dt: number) {
     // state 0: stands and winds itself up. 1: runs. 2: out of breath.
     const dx = o.x - run.px, dy = o.y - run.py, d = Math.hypot(dx, dy) || 1; q.t -= dt;
