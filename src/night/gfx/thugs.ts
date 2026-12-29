@@ -8,6 +8,7 @@ import { paintHero } from "./hero";
 import type { CritterSprite } from "./critters";
 import { Rig } from "./rig";
 import { figureSprite } from "./figatlas";
+import { light } from "./form";
 
 type Head = { fur: string; snout: number; ear: "round" | "point" | "none"; eye: string; nose?: string; human?: boolean };
 // A head for a street animal (or a person): skull, snout, nose, eye, ears. Hats and masks are drawn by the caller.
@@ -163,7 +164,7 @@ export function thug(kind: string, elite = false): CritterSprite | null {
   const fx = FX[kind], fig = figureSprite(kind, 8, elite, fx ? 18 : 0, fx && ((p, i, f) => {
     const g = new Rig(100, 80); g.ox = 46; g.oy = 72;
     fx(solve({ ...HBASE, ...heroPose(h, i < 0 ? "run" : "attack", i < 0 ? f : i) }, h.build, g, h.mats(g)));
-    p.draw(g.render(h.rim ?? "#6a9cff", 0.42), p.ox - 46, p.oy - 72);
+    p.draw(light(g.render(h.rim ?? "#6a9cff", 0.42)), p.ox - 46, p.oy - 72);
   }));
   if (fig) { cache.set(key, fig); return fig; }
   const fin = (p: Pix) => { if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2); return p.canvas(); };

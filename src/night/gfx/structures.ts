@@ -5,7 +5,8 @@
 import { Pix, mix } from "./pixel";
 import { Rig, type Brush } from "./rig";
 import type { CritterSprite } from "./critters";
-import { atlasFrame, shareGlow } from "./streetatlas";
+import { atlasFrame, atlasPlain, shareGlow } from "./streetatlas";
+import { carried, carry } from "./form";
 import { pen } from "./surface";
 
 const ramp = (c: string, dark = "#120c24", light = "#fff1cc", d = 0.84, l = 0.52) => [mix(c, dark, d), mix(c, dark, d * 0.62), mix(c, dark, d * 0.3), c, mix(c, light, l * 0.45), mix(c, light, l)];
@@ -116,10 +117,10 @@ function rendered(kind: string, elite: boolean): CritterSprite | null {
   const base = atlasFrame(kind, 0);
   if (!base) return null;
   const w = base.img.width, h = base.img.height;
-  const edit = (v: number, fn: (px: Uint32Array) => void) => {
+  const edit = (v: number, fn: (px: Uint32Array) => void, body = true) => {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
-    const x = pen(c), src = atlasFrame(kind, v)!.img; x.drawImage(src, 0, 0); shareGlow(src, c);
-    const d = x.getImageData(0, 0, w, h); fn(new Uint32Array(d.data.buffer)); x.putImageData(d, 0, 0);
+    const x = pen(c), src = atlasFrame(kind, v)!.img; x.drawImage(atlasPlain(kind, v)!, 0, 0); shareGlow(src, c);
+    const d = x.getImageData(0, 0, w, h), q = new Uint32Array(d.data.buffer), form = body ? carried(new Uint32Array(pen(src).getImageData(0, 0, w, h).data.buffer)) : null; fn(q); if (form) carry({ w, h, data: q, form }); x.putImageData(d, 0, 0);
     return c;
   };
   const INK = 0xff1f1114, RED = 0xff20105a, GOLD = [0xff, 0xd2, 0x7a];
@@ -135,7 +136,7 @@ function rendered(kind: string, elite: boolean): CritterSprite | null {
     }
   };
   const atk = [4, 5, 6, 6].map((v) => edit(v, dress));
-  const flash = edit(0, (px) => { for (let i = 0; i < px.length; i++) px[i] = px[i] >>> 24 === 255 ? 0xffeaf6ff : 0; });
+  const flash = edit(0, (px) => { for (let i = 0; i < px.length; i++) px[i] = px[i] >>> 24 === 255 ? 0xffeaf6ff : 0; }, false);
   return { frames: [0, 1, 2, 3].map((v) => edit(v, dress)), atk, tell: atk[0], flash, w, h, ax: base.ax, ay: base.ay };
 }
 

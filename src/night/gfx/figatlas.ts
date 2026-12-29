@@ -6,16 +6,21 @@ import boxes from "./figures/figures.json";
 import { Pix } from "./pixel";
 import type { CritterSprite } from "./critters";
 import { pen } from "./surface";
+import { NOTHING, UNKNOWN, guess, sheetForm } from "./form";
 
 type Box = [y: number, w: number, h: number, ax: number, ay: number, n: number];
 const BOX = boxes as unknown as Record<string, Box>;
-let art: CanvasRenderingContext2D | null = null;
+// Which way every pixel faces (art/figures/forms.py), the same places in a second picture.
+const FORMS = Object.values(import.meta.glob("./figures/figures.n.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
+let art: CanvasRenderingContext2D | null = null, forms: CanvasRenderingContext2D | null = null;
 
 export async function loadFigures() {
-  const i = new Image(); i.src = figuresUrl; await i.decode();
-  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
-  const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(i, 0, 0);
-  art = x;
+  const load = async (url: string) => {
+    const i = new Image(); i.src = url; await i.decode();
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+    const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(i, 0, 0); return x;
+  };
+  const [a, f] = await Promise.all([load(figuresUrl), FORMS ? load(FORMS).catch(() => null) : null]); forms = f; art = a;
 }
 
 export type Strip = { frames: Pix[]; w: number; h: number; ax: number; ay: number };
@@ -27,6 +32,9 @@ export function figure(kind: string, pad = 0): Strip | null {
   const frames = Array.from({ length: n }, (_, k) => {
     const src = new Uint32Array(ctx.getImageData(k * w, y, w, h).data.buffer), p = new Pix(w + pad * 2, h + pad * 2);
     for (let j = 0; j < h; j++) p.data.set(src.subarray(j * w, (j + 1) * w), (j + pad) * p.w + pad);
+    // A sheet of directions that is older than a figure has no place for it: then they are guessed.
+    const f = forms && (k + 1) * w <= forms.canvas.width && y + h <= forms.canvas.height ? sheetForm(new Uint32Array(forms.getImageData(k * w, y, w, h).data.buffer)) : null;
+    if (f && f.some((v) => v !== UNKNOWN)) { p.form = new Uint8Array(p.data.length).fill(UNKNOWN); for (let j = 0; j < h; j++) p.form.set(f.subarray(j * w, (j + 1) * w), (j + pad) * p.w + pad); } else p.form = guess(p);
     return p;
   });
   return { frames, w: w + pad * 2, h: h + pad * 2, ax: ax + pad, ay: ay + pad };
@@ -55,7 +63,8 @@ export function figureSprite(kind: string, walk: number, elite: boolean, pad = 0
   const cut = (c: HTMLCanvasElement) => { const o = document.createElement("canvas"); o.width = x1 - x0 + 2; o.height = y1 - y0 + 2; pen(o).drawImage(c, 1 - x0, 1 - y0); return o; };
   const all = fig.frames.map((p, f) => {
     if (elite) eliteDress(p);
-    p.ox = fig.ax; p.oy = fig.ay; fx?.(p, f < walk ? -1 : f - walk, f);
+    p.ox = fig.ax; p.oy = fig.ay;
+    if (fx) { const was = p.data.slice(); fx(p, f < walk ? -1 : f - walk, f); if (p.form) for (let i = 0; i < was.length; i++) if (!(was[i] >>> 24) && p.data[i]) p.form[i] = NOTHING; } // sparks beside the body are light
     return p.canvas();
   });
   const flash = fl.canvas();

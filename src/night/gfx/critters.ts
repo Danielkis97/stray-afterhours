@@ -5,6 +5,7 @@
 // hit circles and the AI are unchanged, the figures are only drawn larger and better.
 import { Pix, mix } from "./pixel";
 import { figureSprite } from "./figatlas";
+import { light } from "./form";
 import { Rig, bend, type Brush } from "./rig";
 
 const TAU = Math.PI * 2;
@@ -94,7 +95,7 @@ function quad(q: Quad, p: QPose, elite: boolean, fxOnly = false): Pix {
   if (fxOnly) { // only what the move throws, to go on top of the rendered figure
     const f = new Rig(q.w, q.h); f.ox = g.ox; f.oy = g.oy;
     q.atkFx?.(f, P, p, q.mats(f), p.fx);
-    return f.render("#7a98ff", 0.4);
+    return light(f.render("#7a98ff", 0.4));
   }
   g.begin(3);
   q.deco?.(g, P, p, M);
