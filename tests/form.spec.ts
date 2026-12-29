@@ -60,6 +60,12 @@ test("the dark edge takes the direction beside it, light carries nothing", () =>
   const back = F.carried(p.data); expect(back[5 * 12 + 5]).toBe(F.NOTHING);
 });
 
+test("what a painter cut out of paper gets its curve from the figure, and no pixel stands alone", () => {
+  const p = new P.Pix(40, 40); p.disc(20, 20, 16, "#8a7a9a"); p.form = Uint8Array.from(p.data, (c) => (c ? F.FLAT | F.SHINY : F.UNKNOWN)); p.form[20 * 40 + 20] = 7; // one that looks to the right
+  F.carry(p); const at = (x: number, y: number) => F.read(p.data[y * 40 + x])[0]; expect(at(20, 20) & 31).toBe(at(19, 20) & 31);
+  expect(at(15, 20) & 32).toBe(32); expect(F.DIRS[at(5, 20) & 31][0]).toBeLessThan(-0.4); expect(F.DIRS[at(35, 20) & 31][0]).toBeGreaterThan(0.4);
+});
+
 test("a figure laid on another keeps its directions, a silhouette loses them", () => {
   const a = new P.Pix(8, 8); a.rect(1, 1, 5, 5, "#808080"); a.form = new Uint8Array(64).fill(18); // to the right
   const b = new P.Pix(10, 10); b.draw(a, 1, 1, true); expect(b.form![4 * 10 + 5] & 31).toBe(25); expect(F.DIRS[25][0]).toBeLessThan(-0.9);

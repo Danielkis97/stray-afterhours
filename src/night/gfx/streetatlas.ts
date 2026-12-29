@@ -22,7 +22,7 @@ for (const k in BOX) { const kind = k.split(":")[0]; COUNT[kind] = (COUNT[kind] 
 type Art = HTMLImageElement | ImageBitmap;
 let art: Art | null = null, glow: Art | null = null, stones: Art | null = null, forms: Art | null = null;
 // Which way every pixel of a prop faces (art/figures/forms.py), the same places in a second picture.
-const FORMS = Object.values(import.meta.glob("./street/atlas.n.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
+const FORMS = Object.values(import.meta.glob("./street/atlas.n.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
 /** The three decoded pictures (props, their glow, the ground), for the workers that paint the ground (gfx/crew). */
 export const artPictures = (): [Art, Art, Art] | null => (art && glow && stones ? [art, glow, stones] : null);
 export function takeArt(a: Art, g: Art, gr: Art) { readGround(gr); readRoofs(a, g); art = a; glow = g; stones = gr; }

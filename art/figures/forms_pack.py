@@ -1,7 +1,7 @@
-"""Directions of the figures and street props: from the renders of forms.py to a second sheet beside every colour sheet (*.n.png).
+"""Directions of the figures and street props: from the renders of forms.py to a second sheet beside every colour sheet (*.n.webp).
 
-    py -I art/figures/forms_pack.py run [boss|figures|street|<name> ...]    renders what is missing, in the background, and shrinks it (stops by itself, goes on where it was)
-    py -I art/figures/forms_pack.py pack [boss|figures|street|<name> ...]   writes the sheets from what is there
+    py -I art/figures/forms_pack.py run [boss|figures|street|<name> ...]    renders what is missing, in the background, shrinks it and writes every sheet that is complete (goes on where it was; an empty file cache-n/pause makes it rest)
+    py -I art/figures/forms_pack.py pack [boss|figures|street|<name> ...]   writes the sheets again; a boss or a figure of which a frame is missing is left out
     py -I art/figures/forms_pack.py fit                                     the light that is painted into the sheets, for BAKED_FIG and BAKED_PROP in form.ts
     py -I art/figures/forms_pack.py left                                    how many frames are missing
 
@@ -83,6 +83,10 @@ EIGHT = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
 def numbers(id, solid):
     """v for every pixel of the sprite; solid: which pixels it has. The dark edge and what no ray hit take what stands beside them."""
     f = np.load(os.path.join(N, id + '.npz'))['f'].astype(np.float32); v = f[..., :3] / 120; have = solid & (f[..., 4] > 45); h, w = solid.shape; fit = float(have.sum()) / max(1, (f[..., 4] > 55).sum())
+    # Leaves and flowers: every one faces its own way. Where hardly a pixel agrees with its neighbours the clump gives the direction, not the leaf.
+    same = sum((shift(have, y, x, False) & have & ((shift(v, y, x) * v).sum(-1) > .87)).astype(np.float32) for y, x in EIGHT); beside = sum((shift(have, y, x, False) & have).astype(np.float32) for y, x in EIGHT); k = have[..., None].astype(np.float32)
+    calm = S.boxed(same[..., None], 2)[..., 0] / np.maximum(S.boxed(beside[..., None], 2)[..., 0], .01); t = (np.clip((.5 - calm) / .15, 0, 1) * have)[..., None] * .85; m = S.boxed(S.boxed(v * k, 2), 1); m /= np.maximum(np.linalg.norm(m, axis=-1), 1e-6)[..., None]
+    v = v * (1 - t) + m * t; v /= np.maximum(np.linalg.norm(v, axis=-1), 1e-6)[..., None]
     for _ in range(1):      # fur and folds settle a little, along the same surface only
         s = v * 2.; k = np.full((h, w), 2.)
         for y, x in EIGHT:
@@ -109,13 +113,14 @@ def numbers(id, solid):
 
 
 # ------------------------------------------------------------------ sheets
+def number(path): r = np.asarray(Image.open(path).convert('RGB'))[..., 0]; return np.where(r == 255, 255, r >> 2).astype(np.uint8)
 def rgba(path): return np.asarray(Image.open(path).convert('RGBA'))
 
 
 def save(path, A):
     pal = []
     for i in range(256): d = DIRS[i & 31]; pal += [255, 0, 0] if i > 63 else [i * 4, int(128 + 127 * d[1]), int(128 + 127 * d[0])]
-    im = Image.fromarray(A); im.putpalette(pal); im.save(path, optimize=True); return os.path.getsize(path)
+    im = Image.fromarray(A); im.putpalette(pal); im.convert('RGB').save(path, 'WEBP', lossless=True, quality=100, method=6, exact=True); assert (np.asarray(Image.open(path).convert('RGB'))[..., 0] == np.array(pal[::3])[A]).all(); return os.path.getsize(path)      # two thirds of a PNG
 
 
 def boss(kind):
@@ -124,17 +129,18 @@ def boss(kind):
         n = link.get(n, n); id = f'{kind}-{n}'
         if not os.path.exists(os.path.join(N, id + '.npz')): miss += 1; continue
         solid = np.zeros((178, 208), bool); solid[y0:y0 + h, x0:x0 + w] = C[y:y + h, x:x + w, 3] > 200; v, fit = numbers(id, solid); A[y:y + h, x:x + w] = v[y0:y0 + h, x0:x0 + w]; fits.append((fit, n))
-    if fits: print('BOSS', kind, len(fits), 'pictures', miss, 'missing', save(p + '.n.png', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:3]], flush=True)
+    if miss: print('BOSS', kind, 'not yet:', miss, 'pictures missing', flush=True); return      # half a sheet would flicker between measured and guessed
+    if fits: print('BOSS', kind, len(fits), 'pictures', save(p + '.n.webp', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:3]], flush=True)
 
 
 def figures():
     p = os.path.join(GFX, 'figures', 'figures'); C = rgba(p + '.png'); A = np.full(C.shape[:2], 255, np.uint8); fits = []; miss = []
     for n, (y, w, h, ax, ay, c) in json.load(open(p + '.json')).items():
+        if not all(os.path.exists(os.path.join(N, f'{n}-{k}.npz')) for k in range(c)): miss.append(n); continue
         for k in range(c):
             id = f'{n}-{k}'
-            if not os.path.exists(os.path.join(N, id + '.npz')): miss.append(id); continue
             m = json.load(open(os.path.join(N, id + '.json'))); x0, y0 = m['ax'] - ax, m['ay'] - ay; solid = np.zeros((m['h'], m['w']), bool); solid[y0:y0 + h, x0:x0 + w] = C[y:y + h, k * w:(k + 1) * w, 3] > 200; v, fit = numbers(id, solid); A[y:y + h, k * w:(k + 1) * w] = v[y0:y0 + h, x0:x0 + w]; fits.append((fit, id))
-    if fits: print('FIGURES', len(fits), 'pictures', len(miss), 'missing', miss[:4], save(p + '.n.png', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:8]], flush=True)
+    if fits: print('FIGURES', len(fits), 'pictures', len(miss), 'figures missing', miss[:4], save(p + '.n.webp', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:8]], flush=True)
 
 
 def props():
@@ -148,7 +154,7 @@ def street():
         id = 's-' + k.replace(':', '-')
         if not os.path.exists(os.path.join(N, id + '.npz')): miss.append(id); continue
         m = json.load(open(os.path.join(N, id + '.json'))); x0, y0 = m['ax'] - ax, m['ay'] - ay; full = np.zeros((m['h'] + 200, m['w'] + 200), bool); full[y0 + 100:y0 + 100 + h, x0 + 100:x0 + 100 + w] = C[y:y + h, x:x + w, 3] == 255; v, fit = numbers(id, full[100:100 + m['h'], 100:100 + m['w']]); big = np.full(full.shape, 255, np.uint8); big[100:100 + m['h'], 100:100 + m['w']] = v; A[y:y + h, x:x + w] = big[y0 + 100:y0 + 100 + h, x0 + 100:x0 + 100 + w]; fits.append((fit, k))
-    if fits: print('STREET', len(fits), 'pictures', len(miss), 'missing', miss[:4], save(p + '.n.png', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:12]], flush=True)
+    if fits: print('STREET', len(fits), 'pictures', len(miss), 'missing', miss[:4], save(p + '.n.webp', A) // 1024, 'KB, worst fit', [(round(a, 3), b) for a, b in sorted(fits)[:12]], flush=True)
 
 
 # ------------------------------------------------------------------ the light that is painted in
@@ -165,16 +171,16 @@ def fit(pairs, rounds=40):
     return g, n
 
 
-def stuff(C, V, seed=0):
+def stuff(C, V):
     """Pairs out of one cut: same material as far as the colour tells, up to seven pixels apart, no ink, nothing burnt out."""
     c = C[..., :3].astype(np.float32) / 255; lum = c @ np.array([.3, .59, .11], np.float32); ok = (C[..., 3] == 255) & (V < 64) & (lum > .09) & (c.max(-1) < .985); chroma = np.log(np.maximum(c, .02)); out = []
     for y, x in ((0, 3), (3, 0), (2, 2), (2, -2), (0, 7), (7, 0), (5, 5), (5, -5)):
         o = shift(ok, -y, -x, False) & ok; d = chroma - shift(chroma, -y, -x); hue = d - d.mean(-1, keepdims=True); v, u = V & 31, shift(V, -y, -x) & 31; o &= (V >> 5 == shift(V, -y, -x) >> 5) & (np.abs(hue).max(-1) < .25) & (np.abs(d).max(-1) < 1.2) & (v != u); out.append((v[o].astype(int), u[o].astype(int), d[o]))
-    return tuple(np.concatenate([p[k] for p in out]) for k in range(3))
+    out = [np.concatenate([p[k] for p in out]) for k in range(3)]; i = np.random.RandomState(1).permutation(len(out[0]))[:150000]; return tuple(p[i] for p in out)     # every sheet has the same say
 
 
 def baked():
-    figs = [stuff(rgba(p), np.asarray(Image.open(p[:-4] + '.n.png')).copy()) for p in [os.path.join(GFX, 'figures', f'boss_{b}.png') for b in BOSSES] + [os.path.join(GFX, 'figures', 'figures.png')] if os.path.exists(p[:-4] + '.n.png')]; p = os.path.join(GFX, 'street', 'atlas.png'); prop = [stuff(rgba(p), np.asarray(Image.open(p[:-4] + '.n.png')).copy())]
+    figs = [stuff(rgba(p), number(p[:-4] + '.n.webp')) for p in [os.path.join(GFX, 'figures', f'boss_{b}.png') for b in BOSSES] + [os.path.join(GFX, 'figures', 'figures.png')] if os.path.exists(p[:-4] + '.n.webp')]; p = os.path.join(GFX, 'street', 'atlas.png'); prop = [stuff(rgba(p), number(p[:-4] + '.n.webp'))]
     for name, q in (('BAKED_FIG', figs), ('BAKED_PROP', prop)):
         g, n = fit(q); k = np.exp(g); k /= (k * n[:, None]).sum(0) / n.sum(); l = k @ [.3, .59, .11]; print(name, 'pairs', sum(len(a[0]) for a in q)); print('  each', ', '.join(f'{v:.2f}' for v in l)); print('  rgb', ', '.join(f'{v:.2f}' for v in k.flatten())); print('  pixels', n.tolist())
 
@@ -200,7 +206,7 @@ def missing(jobs): return [(a, [i for i in ids if not os.path.exists(os.path.joi
 def run(names):
     """One Blender while somebody is at the computer, three when nobody is; everything at the lowest priority."""
     import ctypes; k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x40)
-    exe = os.environ.get('BLENDER') or r'H:\Programme\Blender 5.2\blender.exe'; away = os.environ.get('FORM_AWAY'); os.makedirs(N, exist_ok=True); jobs = wanted(names); work = {}; asked = 0; many = 1; bad = {}
+    exe = os.environ.get('BLENDER') or r'H:\Programme\Blender 5.2\blender.exe'; away = os.environ.get('FORM_AWAY'); os.makedirs(N, exist_ok=True); jobs = wanted(names); work = {}; asked = 0; done = set(); many = 1; bad = {}
     for f in os.listdir(N):
         if f.endswith('.lock') or f.endswith('.tmp.npz') or (f.endswith('.exr') and not os.path.exists(os.path.join(N, f[:-4] + '.json'))): os.remove(os.path.join(N, f))
     try:
@@ -221,12 +227,14 @@ def run(names):
             for id in ready[:12]:
                 try: shrink(id)
                 except Exception as e: print('SHRINK', id, repr(e), flush=True); os.replace(os.path.join(N, id + '.exr'), os.path.join(N, id + '.bad'))
+            for a, ids in jobs:      # a boss that is complete gets its sheet at once
+                if a in BOSSES and a not in done and all(os.path.exists(os.path.join(N, i + '.npz')) for i in ids): done.add(a); boss(a)
             if not todo and not ready and all(p.poll() is not None for p in work.values()): break
             if not ready: time.sleep(4)
     finally:
         for p in work.values():
             if p.poll() is None: p.kill()
-    print('READY', left(names), 'missing', flush=True)
+    figures(); street(); print('READY', left(names), 'missing', flush=True)
 
 
 def left(names): return sum(len(ids) for _, ids in missing(wanted(names)))

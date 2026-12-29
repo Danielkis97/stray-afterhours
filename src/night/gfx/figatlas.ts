@@ -11,7 +11,7 @@ import { NOTHING, UNKNOWN, guess, sheetForm } from "./form";
 type Box = [y: number, w: number, h: number, ax: number, ay: number, n: number];
 const BOX = boxes as unknown as Record<string, Box>;
 // Which way every pixel faces (art/figures/forms.py), the same places in a second picture.
-const FORMS = Object.values(import.meta.glob("./figures/figures.n.png", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
+const FORMS = Object.values(import.meta.glob("./figures/figures.n.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
 let art: CanvasRenderingContext2D | null = null, forms: CanvasRenderingContext2D | null = null;
 
 export async function loadFigures() {
