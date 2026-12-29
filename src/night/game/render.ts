@@ -35,6 +35,7 @@ import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotat
 import { drawBeam } from "../gfx/beams";
 import { Scars } from "../gfx/scars";
 import { Breeze, type Walker } from "../gfx/breeze";
+import { Paces, Steam } from "../gfx/steam";
 import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
@@ -233,7 +234,8 @@ export class RunView {
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
-  private breeze = new Breeze(); private crowd: Walker[] = [];
+  private steam: Steam | null = null; private paces = new Paces();
+  private breeze = new Breeze(); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
@@ -265,6 +267,7 @@ export class RunView {
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
     this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
@@ -560,6 +563,7 @@ export class RunView {
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
     this.crowd.length = 0; this.crowd.push({ x: run.px, y: run.py }); if (!this.lowFx) for (const e of run.enemies) if (!e.dead && r.onScreen(e.x, e.y, 0)) this.crowd.push(e);
     for (const g of run.rings) if (g.max > 60) this.breeze.push(g, g.x, g.y, Math.min(120, g.max * 0.6)); // the shockwave of a keeper
+    this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
     this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
     this.embers.length = 0; this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : (img, x, y, a) => this.embers.push([img, x, y, a]));
     for (const p of run.particles) {
@@ -1111,6 +1115,7 @@ export class RunView {
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
     const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night;
+    if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
     r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);

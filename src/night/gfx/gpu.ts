@@ -24,7 +24,8 @@ export type Occluder = { x: number; y: number; r: number; h?: number; w?: number
 export type Moon = { x: number; y: number; len: number; color: [number, number, number]; low: number };
 /** What lies on the ground tonight. film, puddle: how much wet stone and standing water give back; edge: how much of the ground is a puddle (0.72 as painted);
  *  fog 0 to 1 with its colour; toll: a stroke of the bell going over the land (place, reach, strength). */
-export type Air = { t: number; film: number; puddle: number; edge: number; fog: number; mist: [number, number, number]; toll: { x: number; y: number; r: number; k: number } | null };
+export type Air = { t: number; film: number; puddle: number; edge: number; fog: number; mist: [number, number, number]; toll: { x: number; y: number; r: number; k: number } | null;
+  /** Columns of steam (x, y, strength) with their number, and rings under feet (x, y, age, size): gfx/steam. */ vents?: Float32Array; count?: number; paces?: Float32Array };
 export const DRY: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
 export type Shock = { x: number; y: number; r: number; k: number };
 
@@ -126,7 +127,7 @@ void main(){float k=-md.y*md.z,h=(floor(p.y)+.5-L.y)/k;if(h<0.||h>L.w)discard;iv
 // edge on a pale wall as on black asphalt. The pictures of the ground themselves stay as they are.
 // The light from everywhere is colder and weaker where the moon does not reach; a body gets it from above. The air near the ground holds mist in four flat steps,
 // thicker the lower one looks, and a stroke of the bell goes over all of it as a front of warm light.
-const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G,M,K;uniform vec3 amb,moon,mist;uniform vec2 px,size;uniform float air,true_,quiet,low,fog,roof;uniform vec3 md;uniform vec4 toll;
+const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G,M,K;uniform vec3 amb,moon,mist;uniform vec2 px,size;uniform float air,true_,quiet,low,fog,roof;uniform vec3 md;uniform vec4 toll;uniform vec3 vent[6];uniform int vents;
 ${LAND}
 float lit(vec2 a){float t=3.;for(int i=0;i<18;i++){vec2 q=a+md.xy*t;float d=sd(q);if(d<0.){if(land(q).b*2.*md.z>t)return 0.;t+=5.;}else t+=max(d,1.5);if(t>140.*md.z)break;}return 1.;}
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
@@ -164,13 +165,18 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
   float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog));}
+ // Steam out of the lids: it rises, leans with the wind, tears, and has no colour but that of the light in it. Whoever stands before the lid stands before the steam.
+ for(int i=0;i<vents;i++){vec2 v=floor(W-cam-vent[i].xy);float u=-v.y;if(u<-3.||u>74.||abs(v.x)>40.||(g.y-cam.y>vent[i].y+3.&&(b>.5||z>0.)))continue;
+  float h=u/74.,mid=-h*h*17.+(vn(vec2(tim*9.+vent[i].x,u-tim*22.),19.,57)-.5)*(3.+u*.16),e=1.-abs(v.x-mid)/(5.5+u*.27);if(e<=0.)continue;
+  float d=vn(vec2(v.x,u-tim*24.)+vent[i].x,11.,51)*.55+vn(vec2(v.x*1.2,u-tim*38.),4.5,53)*.45,k=floor(clamp((d-.62+e*.62-h*h*.75)*2.6*vent[i].z,0.,.999)*4.)/3.;
+  x=mix(x,base*1.3+.035+min(l,1.1)*.62,k*(b>.5?.2:.42)*smoothstep(-3.,5.,u));}
  // Rain is only to be seen where light falls through it: the drops that pass in front of a lamp or a lightning catch it.
  if(wet.x>.5){float a=floor(W.x+W.y*.22),h=fract(sin(a*91.7)*437.5);if(h<.24){float p=80.+h*420.,y=fract((W.y-tim*(300.+h*500.))/p+h*31.)*p;if(y<5.+h*14.)x+=max(min(l,vec3(1.3))-.1,vec3(0))*(y<2.?.26:.4)*(b>.5?.6:1.);}}
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
 // And the wet ground gives all of it back: the house front whose foot is above this place in the picture, or whoever stands there, upside down, in rows that shiver.
-const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;uniform vec4 toll;
+const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;uniform vec4 toll,paces[12];
 ${LAND}
 vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);return mix(c,max(c,e.rgb),e.a*k*(1.-step(.5,texelFetch(N,q,0).b)));}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
@@ -182,6 +188,7 @@ void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
    for(int i=1;i<20;i++){int u=q.y-i*2;if(u<0)break;ivec2 a=ivec2(r.x,u);float f=texelFetch(M,a,0).b*255.;if(texelFetch(N,a,0).b>.5&&f>0.&&f<float(i)*2.+1.){int g=u+int(f);y=2*g-q.y;far=float(q.y-g);if(y<0||texelFetch(N,ivec2(r.x,y),0).b<.5)y=-1;else break;}}
    if(y<0)for(int i=1;i<9;i++){vec4 a=land(W-vec2(0,float(i)*8.));if(a.g>.5){if(a.g>200.)break;int g=int((floor(W.y/8.)-float(i)+a.g)*8.-cam.y);far=float(q.y-g);y=2*g-q.y;if(y<0||land(vec2(W.x,float(y)+cam.y)).g>200.||land(vec2(W.x,float(y)+cam.y)).g<.5)y=-1;break;}}
    if(y>=0){vec3 g=seen(ivec2(r.x,y));float l=max(g.r,max(g.g,g.b));float a=m*(m>.6?1.:smoothstep(.22,.75,l))*clamp(1.15-far/52.,0.,1.);a=floor(a*6.+.5)/6.;c=mix(c,g*.9,a*.62);c+=g*a*smoothstep(.4,.9,l)*.22;}
+   if(m>.3)for(int i=0;i<12;i++){vec4 f=paces[i];if(f.w<=0.)continue;float d=length((W-f.xy)*vec2(1,1.8)),r=2.+f.z*26.*sqrt(f.w);if(abs(d-r)<.75||(f.z>.18&&abs(d-r*.55)<.6))c+=(vec3(.1,.13,.19)+c*.6)*(1.-f.z/.8)*(m>.6?1.:.5);}
    // Rain: rings on everything that is wet, wide ones where the water stands.
    if(wet.x>.5){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
   }}
@@ -195,7 +202,7 @@ void main(){vec2 p=uv*size,m=vec2(0);float s=0.;for(int i=0;i<n;i++){vec2 v=(p-W
  vec2 q=(floor(p+m)+.5)/size;vec3 c=texture(F,q).rgb;if(s>.02){vec2 e=vec2(floor(s*2.5+.4),0)/size;c.r=texture(F,q+e).r;c.b=texture(F,q-e).b;}
  float l=dot(c,vec3(.3,.58,.12));c=mix(vec3(l),c,rich);c+=dark*(1.-l);c+=bright*l;c=mix(c,c*c*(3.-2.*c),.22);o=vec4(c,1);}`;
 
-const NONE = [0, 0, 0];
+const NONE = [0, 0, 0], VENT = new Float32Array(18), NOPACE = new Float32Array(48);
 type Target = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
 const rgb = new Map<string, [number, number, number]>();
 function parse(c: string): [number, number, number] {
@@ -377,6 +384,7 @@ export class Gpu {
     gl.disable(gl.BLEND);
     const B = parse(ambient).map((v) => v * (opt.lift ?? 1));
     this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), B[0], B[1], B[2]); this.bind(4, this.mask.tex, "M"); this.bind(7, this.cast.tex, "K"); this.land(ox, oy); gl.uniform2f(this.u("size"), w, h); gl.uniform1f(this.u("low"), moon?.low ?? 1); gl.uniform3f(this.u("md"), moon?.x ?? 0, moon?.y ?? -1, moon?.len ?? 0); gl.uniform3fv(this.u("moon"), moon?.color ?? NONE);
+    gl.uniform1i(this.u("vents"), sky.count ?? 0); if (sky.vents && sky.count) { const v = VENT; for (let i = 0; i < 18; i += 3) { v[i] = sky.vents[i] - ox; v[i + 1] = sky.vents[i + 1] - oy; v[i + 2] = sky.vents[i + 2]; } gl.uniform3fv(this.u("vent[0]"), v); }
     gl.uniform1f(this.u("fog"), sky.fog); gl.uniform3fv(this.u("mist"), sky.mist); { const q = sky.toll; gl.uniform4f(this.u("toll"), q ? q.x - ox : 0, q ? q.y - oy : 0, q?.r ?? 0, q?.k ?? 0); }
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
     if (!opt.more) this.emit(ctx, null, 0); // more: the lit windows follow at once, one copy of the picture is enough
@@ -390,7 +398,7 @@ export class Gpu {
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
   emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
     const gl = this.gl; if (neon) this.upload(this.neon, neon);
-    this.use("emit"); { const t = this.sky.toll; gl.uniform4f(this.u("toll"), t ? t.x - this.at_[0] : 0, t ? t.y - this.at_[1] : 0, t?.r ?? 0, t?.k ?? 0); } this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
+    this.use("emit"); gl.uniform4fv(this.u("paces[0]"), this.sky.paces ?? NOPACE); { const t = this.sky.toll; gl.uniform4f(this.u("toll"), t ? t.x - this.at_[0] : 0, t ? t.y - this.at_[1] : 0, t?.r ?? 0, t?.k ?? 0); } this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
     ctx.globalCompositeOperation = "copy"; ctx.globalAlpha = 1; ctx.drawImage(this.canvas, 0, 0); ctx.globalCompositeOperation = "source-over";
   }
   private instances(n: number, w: number, h: number, from = this.data) {
