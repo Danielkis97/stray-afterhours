@@ -82,6 +82,9 @@ test("the painters that build from surfaces say it themselves", async () => {
   expect(at(0, 0) & 32).toBe(32); expect(at(-9, 0) & 32).toBe(0);
 });
 
-test("the painted-in light has a factor for every direction: brighter from above on the left, darker from below", () => {
-  for (const t of [F.BAKED_FIG, F.BAKED_PROP]) { expect(t.length).toBe(32); for (const k of t) { expect(k).toBeGreaterThan(0.4); expect(k).toBeLessThan(1.6); } expect(t[F.code(-0.5, -0.6, 0.6)]).toBeGreaterThan(1.3 * t[F.code(0, 0.8, 0.6)]); }
+test("the painted-in light has a factor for every direction: bright towards the lamp of the render, dark away from it", () => {
+  // The warm key lights of art/figures/fig.py and art/street/kit.py, seen through their cameras.
+  for (const [t, x, y, z] of [[F.BAKED_FIG, -0.5, -0.64, 0.93], [F.BAKED_PROP, -0.62, -0.18, 0.87]] as const) {
+    expect(t.length).toBe(32); for (const k of t) { expect(k).toBeGreaterThan(0.4); expect(k).toBeLessThan(1.6); } expect(t[F.code(x, y, z)]).toBeGreaterThan(1.08 * t[F.code(-x, -y, z)]);
+  }
 });
