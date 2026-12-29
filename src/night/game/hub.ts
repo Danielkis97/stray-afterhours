@@ -9,6 +9,7 @@ import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
 import { Moonlight, rgb01 } from "../gfx/moonlight";
+import { Paces } from "../gfx/steam";
 import { settings } from "../core/settings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
@@ -93,7 +94,7 @@ export class Hub {
   flip = false;
   moving = false;
   t = 0;
-  private weather = new Weather("rain"); private moonlight = new Moonlight(); private rung = -1; private oclock = -1;
+  private weather = new Weather("rain"); private moonlight = new Moonlight(); private rung = -1; private oclock = -1; private paces = new Paces();
   private amb = new Ambience();
   near: Station | null = null;
   private own = 0.5; // how bright one's own light is right now
@@ -440,6 +441,7 @@ export class Hub {
     const amb = this.life.sky.ambient(clockAmbient()), now = new Date(), wet = this.life.sky.wetAt(this.x, this.y);
     const hour = now.getHours(); if (hour !== this.oclock) { if (this.oclock >= 0) this.bell.toll(); this.oclock = hour; } // the town's bell strikes the hour
     if (this.bell.struck !== this.rung) { if (this.rung >= 0) this.moonlight.ring0(this.bell.x, this.bell.y); this.rung = this.bell.struck; } if (r.full) this.moonlight.lamps(lights);
+    if (r.full) { this.paces.step(dt, [this, ...(this.net?.others.values() ?? [])].filter((q) => r.onScreen(q.x, q.y, 20)), null); this.moonlight.air.paces = this.paces.list; } // rings where somebody walks through a puddle
     r.quiet = 0.6; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: wet > 0.5 ? "rain" : "clear", hour: hour % 13, bell: this.bell, amb: rgb01(amb), x: this.x, y: this.y, calm: settings.calmFlash, wet: Math.max(0.35, wet), lift: 1.3 }) : undefined, true); // nobody fights here: the land may speak up more than a street does
     r.emissive();
     c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
