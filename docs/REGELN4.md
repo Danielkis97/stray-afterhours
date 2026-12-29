@@ -42,4 +42,6 @@ Nächte und Speicherstände von früher laufen weiter nach den Regeln, unter den
 - Wer Siege zählt (Aufträge, Trophäen), braucht in späten Wellen bis zu einem Drittel länger.
 - Graviton (der Alien) macht 10 % weniger Schaden; seine Tricks sind unverändert.
 - Aus der Prüfung der zusammengefügten Version: Wer an einer Laterne oder einem Baum eine Fähigkeit benutzt, läuft um sie herum, statt festzustehen. In der Nacht "Three Lives" heilt auch der Käse nicht. Bei Hochwasser liegen Karte und Deckel immer im Trockenen, und das Auge geht nicht auf, während das Wasser steigt. Der Lieferwagen wartet, solange ein Boss den Ring hält.
+- Karten, Gaben und Fähigkeiten, die Gefallene zählen (jeder 13., jeder 50., sechs für die Vampirin), zählen einen starken Gegner so viel wie die anderthalb, für die er steht. Keine Zahl fällt mehr zwischen zwei Schläge.
+- Niemand zittert mehr in einer Mauerecke: Wer schräg gegen Stufen läuft, wird nie gegen seine eigene Richtung geschoben. Das Gewicht der Uhr fällt nach einem Flug dort herunter, wo man zuletzt stand, nie auf ein Dach.
 - Nächte und Speicherstände von früher laufen nach ihren alten Regeln weiter.
