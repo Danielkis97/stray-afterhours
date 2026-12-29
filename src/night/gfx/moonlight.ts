@@ -6,7 +6,7 @@ import type { Air, Moon } from "./gpu";
 import type { Sky } from "./weather";
 
 /** Hours on the dial: from the first stroke to the thirteenth the shadows wander from the lower left to the lower right. */
-const HOURS = 13, FROM = 2.55, TO = 0.6, SWING = 3.2, STROKE = 1.9, SPEED = 640;
+const HOURS = 13, FROM = 2.55, TO = 0.6, SWING = 3.2, STROKE = 1.9, SPEED = 640, HUSH = 3.2;
 const COLD: [number, number, number] = [0.72, 0.9, 1.22], BOLT: [number, number, number] = [0.86, 0.98, 1.3];
 /** What each sky lets through: the moon, how much the light from everywhere sinks for it, and how wet and hazy it is. */
 const SKY: Record<Sky, { moon: number; low: number; film: number; puddle: number; edge: number; fog: number }> = {
@@ -38,9 +38,17 @@ export class Moonlight {
 
   /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. */
   lamps(list: { x: number; y: number; h?: number; a?: number }[]) {
+    const h = this.hush;
+    if (h < HUSH) for (let i = 0; i < list.length; i++) { // a keeper comes: one lamp after the other goes out, then they stutter back
+      const l = list[i], at = ((l.x * 0.37 + l.y * 0.61) % 1 + 1) % 1, on = Math.min(1, Math.max(0, h - at * 0.35) / 0.12), off = Math.min(1, Math.max(0, h - 1.5 - at * 0.9) / 0.35);
+      const k = 1 - on * (1 - off), stutter = off > 0 && off < 1 && !this.calm ? (Math.sin(h * 61 + at * 40) > 0.1 ? 1 : 0.25) : 1; if (k < 1 || stutter < 1) list[i] = { ...l, a: (l.a ?? 1) * Math.max(0.1, k * stutter) };
+    }
     const s = this.shake; if (s <= 0) return;
     for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const f = this.front(l.x, l.y + l.h!), w = Math.sin(this.t * 7 + l.x * 0.05) * s; list[i] = { ...l, x: l.x + w * 4, a: (l.a ?? 1) * (1 - 0.35 * s + 0.75 * f) }; }
   }
+  /** A keeper steps into the street: the lamps go down before them. Once for each. */
+  keeper(id: number | null) { if (id !== null && id !== this.who) this.hush = 0; this.who = id; }
+  private who: number | null = null; private hush = HUSH; private calm = false;
   /** The bell strikes: from some way off its light comes over the roofs. */
   toll(x: number, y: number, hour: number, bell?: { x: number; y: number }) {
     const a = (hour * 2.4) % (Math.PI * 2); if (bell) this.ring0(bell.x, bell.y); else this.ring0(x + Math.cos(a) * 620, y + Math.sin(a) * 420, 320);
@@ -50,7 +58,7 @@ export class Moonlight {
   ring0(x: number, y: number, r = 0) { this.ox = x; this.oy = y; this.from = r; this.stroke = 0; }
   private from = 180;
   step(dt: number, p: Place): { moon: Moon | null; air: Air } {
-    const S = SKY[p.sky], air = this.air, m = this.moon; this.t += dt; air.t = this.t;
+    const S = SKY[p.sky], air = this.air, m = this.moon; this.t += dt; air.t = this.t; this.hush += dt; this.calm = p.calm;
     if (this.hour < 0) { this.hour = p.hour; this.a = this.a0 = this.a1 = at(p.hour); } else if (p.hour !== this.hour) { this.hour = p.hour; this.toll(p.x, p.y, p.hour, p.bell); }
     if (this.swing < SWING) { this.swing = Math.min(SWING, this.swing + dt); const k = this.swing; this.a = this.a0 + (this.a1 - this.a0) * Math.min(1, k / 0.5) + (p.calm ? 0.12 : 0.62) * Math.sin(k * 5.2) * Math.exp(-k * 1.35) * Math.min(1, k * 4) * (1 - (k / SWING) ** 4); } // every shadow of the city swings out like the bell
     this.stroke += dt;

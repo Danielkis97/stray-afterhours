@@ -1032,7 +1032,7 @@ export class RunView {
       const fl = (l as { flicker?: number }).flicker;
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
-    this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
+    this.moonlight.keeper(run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead)?.id ?? null); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };

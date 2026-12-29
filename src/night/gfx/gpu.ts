@@ -12,6 +12,7 @@
 //  - at the end bright things bloom over the hard pixels and shockwaves bend the picture.
 // No WebGL2, a software renderer or a lost context: the renderer falls back to its plain multiply light.
 import { MAP_H, MAP_W, TILE, T, idx, type CityMap } from "../world/map";
+import { BAKED_FIG, BAKED_PROP, DIRS } from "./form";
 import { LAT } from "./noise";
 import type { Grade } from "./tone";
 
@@ -30,15 +31,15 @@ export type Shock = { x: number; y: number; r: number; k: number };
 const GW = MAP_W * 2, GH = MAP_H * 2, MAX_L = 400, MAX_O = 600;
 /** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water. The rest drinks the rain. */
 const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 5 };
-/** The 32 directions of a body's pixels, x to the right, y down, z towards us: one straight on, 6, 11 and 14 further and further off. */
-export const DIRS = (() => { const d = new Float32Array(96); d[2] = 1; let i = 1; for (const [n, off] of [[6, 28], [11, 54], [14, 80]]) for (let k = 0; k < n; k++, i++) { const p = off * Math.PI / 180, a = k / n * Math.PI * 2; d.set([Math.sin(p) * Math.cos(a), Math.sin(p) * Math.sin(a), Math.cos(p)], i * 3); } return d; })();
+/** The 32 directions of gfx/form for the shader, and how much light is already painted into a picture on each side. */
+const DIRV = new Float32Array(DIRS.flat()), BAKED = new Float32Array(BAKED_FIG.map((v, i) => (v * 2 + BAKED_PROP[i]) / 3));
 const HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n";
 const FULL = `${HEAD}uniform float flip;out vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;vec2 c=p*2.-1.;gl_Position=vec4(c.x,flip>0.5?-c.y:c.y,0,1);}`;
 
 // Which way every pixel faces and whether it belongs to something standing on the ground.
 // A body of which every pixel says which way it faces (the contract is in gfx/form: six bits of direction and gloss, and a mark that counts the columns, which also
-// tells a mirrored picture) keeps that; the others get it from their outline. a: 0 nothing known, 0.6 dull, 1 shiny.
-const PREP = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,G;uniform vec2 px;uniform float split;uniform vec3 dirs[32];
+// tells a mirrored picture) keeps that; the others get it from their outline. a: 0 nothing known, from 0.1 on dull, from 0.6 on shiny, and in it the light painted into the picture.
+const PREP = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,G;uniform vec2 px;uniform float split,baked[32];uniform vec3 dirs[32];
 float lum(vec3 c){return dot(c,vec3(.3,.55,.15));}
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
 ivec3 bits(ivec2 q){return ivec3(texelFetch(F,q,0).rgb*255.+.5);}
@@ -49,8 +50,8 @@ void main(){float b=body(uv),a=0.;vec2 n=vec2(0);
   ivec2 q=ivec2(gl_FragCoord.xy);ivec3 c=bits(q);int m=c.b&3;
   if(m<3){int up=0,dn=0;for(int i=-2;i<=2;i++){if(i==0)continue;int v=bits(q+ivec2(i,0)).b&3;if(v==(m+i+6)%3)up++;else if(v==(m-i+6)%3)dn++;}
    int s=int((bits(q+ivec2(0,1)).b&3)==m)+int((bits(q-ivec2(0,1)).b&3)==m);
-   if(max(up,dn)+s>=4&&min(up,dn)<2&&up!=dn){int v=(c.r&3)|((c.g&3)<<2)|(((c.b>>2)&3)<<4);n=dirs[v&31].xy;if(dn>up)n.x=-n.x;a=v>31?1.:.6;}}
-  if(a<.1){for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));n+=d*(1.-body(uv+d*px*1.6));n+=d*(1.-body(uv+d*px*3.2))*.4;}float l=length(n);n=l>.01?n/l*min(1.,l*.5):n;}}
+   if(max(up,dn)+s>=4&&min(up,dn)<2&&up!=dn){int v=(c.r&3)|((c.g&3)<<2)|(((c.b>>2)&3)<<4);n=dirs[v&31].xy;if(dn>up)n.x=-n.x;a=(v>31?.6:.1)+.35*clamp((baked[v&31]-.6)/.8,0.,1.);}}
+  if(a<.05){for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));n+=d*(1.-body(uv+d*px*1.6));n+=d*(1.-body(uv+d*px*3.2))*.4;}float l=length(n);n=l>.01?n/l*min(1.,l*.5):n;}}
  else{float l=lum(texture(F,uv-vec2(px.x,0)).rgb),r=lum(texture(F,uv+vec2(px.x,0)).rgb),u=lum(texture(F,uv-vec2(0,px.y)).rgb),d=lum(texture(F,uv+vec2(0,px.y)).rgb);n=clamp(vec2(r-l,d-u)*3.2,-1.,1.);}
  o=vec4(n*.5+.5,b,a);}`;
 
@@ -96,9 +97,9 @@ void main(){ivec2 pi=ivec2(p);vec4 n=texelFetch(N,pi,0);bool body=n.b>.5;vec2 P=
   }}
  if(!body&&C.a>.5&&steps>.5&&sh>.02&&drop<200.){vec2 g=drop>.5?vec2(P.x,gw.y-cam.y):P,q=F-g;float Q=length(q);sh*=1.-stand(g,q/max(Q,.001),Q,z)*.92;}
  float near=min(1.,D/14.),face,shine=0.;
- if(body&&n.a>.1){vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy)))),lv=H>0.?vec3(v.x,v.y*.62-(H+8.-up)*.72,v.y*.72+(H+8.-up)*.5+9.):vec3(v,20.);lv/=length(lv);
+ if(body&&n.a>.05){vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy)))),lv=H>0.?vec3(v.x,v.y*.62-(H+8.-up)*.72,v.y*.72+(H+8.-up)*.5+9.):vec3(v,20.);lv/=length(lv);
   float g=dot(nn,lv)*.6+.4;face=.42+1.02*floor(clamp(g,0.,.999)*6.)/5.;
-  if(n.a>.8){float q=dot(nn,normalize(lv+vec3(0,0,1)));shine=step(.95,q)*.8+step(.85,q)*.3;}}
+  if(n.a>.55){float q=dot(nn,normalize(lv+vec3(0,0,1)));shine=step(.95,q)*.8+step(.85,q)*.3;}}
  else{float g=dot(n.rg*2.-1.,dir);face=body?1.+near*(max(g,0.)*.5-max(-g,0.)*.35):1.+near*clamp(g,-.6,.9)*.75;}
  // The lamp itself in the wet ground: as far below its foot as it hangs above, broken into rows that never stand still.
  if(!body&&drop<.5&&H>4.&&C.a>.5){float m=damp(w,s.a);if(m>0.){float row=P.y-F.y,a=row/H,q=abs(P.x-F.x+floor((vn(vec2(floor(tim*7.)*3.,w.y*2.),3.,5)-.5)*(3.+a*5.)));
@@ -135,12 +136,13 @@ vec3 calm(vec3 c){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
 void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0.&&b<.5)c=max(calm(c),0.);vec4 L=texture(A,uv);
  vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
- bool form=b>.5&&n.a>.1;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+ bool form=b>.5&&n.a>.05;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+ if(form)c/=mix(1.,.6+.8*(n.a>.55?n.a-.6:n.a-.1)/.35,.75); // the light painted in goes out, the one of this place comes in
  if(drop>.5&&drop<200.){float fy=(floor(W.y/8.)+drop)*8.;z=fy-W.y;g.y=fy+4.;}
  if(moon.r+moon.g+moon.b>0.){
   float face=1.,on=1.;
   if(drop>200.)on=.62;else if(drop>.5){on=md.y>.05?lit(g)*min(1.,md.y*1.6):0.;}else{on=lit(g);if(b<.5)on*=1.-texture(K,uv).r;}
-  if(form){float q=dot(nn,normalize(vec3(md.x*.72,md.y*.5-.62,.42)))*.62+.38;face=.12+1.75*floor(clamp(q,0.,.999)*6.)/5.;if(n.a>.8)L.a+=max(moon.r,max(moon.g,moon.b))*on*step(.8,q);}
+  if(form){float q=dot(nn,normalize(vec3(md.x*.72,md.y*.5-.62,.42)))*.62+.38;face=.12+1.75*floor(clamp(q,0.,.999)*6.)/5.;if(n.a>.55)L.a+=max(moon.r,max(moon.g,moon.b))*on*step(.8,q);}
   else if(b>.5)face=clamp(.75+1.05*dot(xy,md.xy),.15,1.7);else if(drop<200.)face=1.+.55*dot(xy,md.xy);
   add=moon*on*max(face,0.);base*=low*mix(vec3(.86,.91,1.08),vec3(1),on); // a shadow is not brown but colder
  }
@@ -162,11 +164,12 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
 // And the wet ground gives all of it back: the house front whose foot is above this place in the picture, or whoever stands there, upside down, in rows that shiver.
-const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k;uniform vec2 size;
+const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;
 ${LAND}
 vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);return mix(c,max(c,e.rgb),e.a*k*(1.-step(.5,texelFetch(N,q,0).b)));}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
  if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a);
+  if(s.a>4.5&&s.a<5.5&&glint>0.){float q=vn(vec2(W.x*.3+tim*2.2,W.y*2.4-tim*3.),3.,11)*.6+vn(vec2(W.x*.11-tim,W.y*.8),5.,13)*.4;c+=vec3(.2,.26,.34)*glint*(step(.74,q)+step(.82,q)*1.4);} // the moon breaks up on open water
   if(m>0.){int y=-1;float far=0.;ivec2 r=q;r.x+=int(floor((vn(vec2(floor(tim*6.)*5.,W.y*2.),3.,3)-.5)*(m>.6?3.:6.)+.5));r.x=clamp(r.x,0,int(size.x)-1);
    for(int i=1;i<20;i++){int u=q.y-i*2;if(u<0)break;ivec2 a=ivec2(r.x,u);float f=texelFetch(M,a,0).b*255.;if(texelFetch(N,a,0).b>.5&&f>0.&&f<float(i)*2.+1.){int g=u+int(f);y=2*g-q.y;far=float(q.y-g);if(y<0||texelFetch(N,ivec2(r.x,y),0).b<.5)y=-1;else break;}}
    if(y<0)for(int i=1;i<9;i++){vec4 a=land(W-vec2(0,float(i)*8.));if(a.g>.5){if(a.g>200.)break;int g=int((floor(W.y/8.)-float(i)+a.g)*8.-cam.y);far=float(q.y-g);y=2*g-q.y;if(y<0||land(vec2(W.x,float(y)+cam.y)).g>200.||land(vec2(W.x,float(y)+cam.y)).g<.5)y=-1;break;}}
@@ -324,11 +327,11 @@ export class Gpu {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
-    this.use("prep"); this.bind(0, this.frame, "F"); this.bind(1, this.split ? this.ground : this.frame, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("split"), this.split ? 1 : 0); gl.uniform3fv(this.u("dirs[0]"), DIRS); this.pass(this.norm, w, h);
+    this.use("prep"); this.bind(0, this.frame, "F"); this.bind(1, this.split ? this.ground : this.frame, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("split"), this.split ? 1 : 0); gl.uniform1fv(this.u("baked[0]"), BAKED); gl.uniform3fv(this.u("dirs[0]"), DIRV); this.pass(this.norm, w, h);
     const under = this.split ? this.ground : this.frame; this.split = false;
     gl.enable(gl.BLEND);
     // Feet of everything that stands, how far above them each of its pixels is, and its shadow under the moon.
-    let n = 0, m = 0; const E = this.tall, moon = opt.moon ?? null, sky = this.sky = opt.air2 ?? DRY;
+    let n = 0, m = 0; const E = this.tall, moon = this.shone_(opt.moon), sky = this.sky = opt.air2 ?? DRY;
     for (const o of occ) {
       const x = o.x - ox, y = o.y - oy, tall = o.h ?? 0, wide = o.w ?? o.r * 1.4; if (n >= MAX_O || x < -90 || y < -50 || x > w + 90 || y > h + 50 + tall) continue;
       if (opt.shadows) d.set([x, y, o.r, 0, 0, 0, 0, 0, 0, 0], n++ * 10); if (tall) E.set([Math.round(x), Math.round(y) + 1, wide, tall, 0, 0, 0, 0, 0, 0], m++ * 10);
@@ -356,7 +359,7 @@ export class Gpu {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.accum.fb); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
     if (n) {
-      gl.blendFunc(gl.ONE, gl.ONE); this.use("light"); this.bind(0, this.norm.tex, "N"); this.bind(2, this.mask.tex, "M"); this.land(ox, oy); gl.uniform3fv(this.u("dirs[0]"), DIRS);
+      gl.blendFunc(gl.ONE, gl.ONE); this.use("light"); this.bind(0, this.norm.tex, "N"); this.bind(2, this.mask.tex, "M"); this.land(ox, oy); gl.uniform3fv(this.u("dirs[0]"), DIRV);
       gl.uniform1f(this.u("roof"), opt.roof); gl.uniform1f(this.u("steps"), opt.shadows ? 1 : 0); this.instances(n, w, h);
     }
     gl.disable(gl.BLEND);
@@ -366,7 +369,8 @@ export class Gpu {
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
     this.emit(ctx, null, 0);
   }
-  private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private at_ = [0, 0];
+  private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
+  private shone_(m?: Moon | null) { this.shone = m ? Math.min(1.6, (m.color[0] + m.color[1] + m.color[2]) * 0.7) : 0; return m ?? null; } private at_ = [0, 0];
   private land(ox: number, oy: number) {
     const gl = this.gl, a = this.sky; this.at_[0] = ox; this.at_[1] = oy; this.bind(5, this.field, "S"); this.bind(6, this.noise, "Q"); gl.uniform2f(this.u("cam"), ox, oy); gl.uniform2f(this.u("grid"), GW, GH);
     gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096); gl.uniform1f(this.u("wild"), this.map?.baked ? 1 : 0);
@@ -374,7 +378,7 @@ export class Gpu {
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
   emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
     const gl = this.gl; if (neon) this.upload(this.neon, neon);
-    this.use("emit"); this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
+    this.use("emit"); this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
     ctx.globalCompositeOperation = "copy"; ctx.globalAlpha = 1; ctx.drawImage(this.canvas, 0, 0); ctx.globalCompositeOperation = "source-over";
   }
   private instances(n: number, w: number, h: number, from = this.data) {
