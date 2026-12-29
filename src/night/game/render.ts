@@ -1,4 +1,5 @@
 import { iceSphere } from "../gfx/icesphere";
+import { floating } from "../gfx/numbers";
 import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
@@ -36,7 +37,6 @@ import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, pu
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
 import { duck, seed, turret, bladeWave, flame, blaze, puff, snowflake } from "../gfx/vfx";
-import { ctxText } from "../gfx/font";
 import { Glints } from "../gfx/glints";
 import { HourDial } from "../gfx/hourdial";
 import { Veil } from "../gfx/veil";
@@ -1398,8 +1398,7 @@ export class RunView {
       told++;
       boxes[nb++] = x0 - 1; boxes[nb++] = y0 - 1; boxes[nb++] = x0 + w + 1; boxes[nb++] = y0 + h + 1;
       c.globalAlpha = a;
-      ctxText(c, p.text!, x0 + s, y0 + s, "#16121f", s);
-      ctxText(c, p.text!, x0, y0, p.color, s);
+      floating(c, p.text!, x0, y0, p.color, s);
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
