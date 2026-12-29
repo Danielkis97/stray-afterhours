@@ -176,9 +176,11 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
 // And the wet ground gives all of it back: the house front whose foot is above this place in the picture, or whoever stands there, upside down, in rows that shiver.
-const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M;uniform float k,glint;uniform vec2 size;uniform vec4 toll,paces[12];
+const EMIT = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,E,N,M,R;uniform vec4 ring;uniform float k,glint;uniform vec2 size;uniform vec4 toll,paces[12];
 ${LAND}
-vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);return mix(c,max(c,e.rgb),e.a*k*(1.-step(.5,texelFetch(N,q,0).b)));}
+vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);float b=step(.5,texelFetch(N,q,0).b);c=mix(c,max(c,e.rgb),e.a*k*(1.-b));
+ // The far half of a ring of fire: over everything, but behind a body whose feet are inside the ring.
+ if(ring.w>.5){vec4 w=texelFetch(R,q,0);if(w.a>.5&&(b<.5||length(vec2(q)+vec2(0,texelFetch(M,q,0).b*255.)-ring.xy)>ring.z))c=w.rgb;}return c;}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
  if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;
   // A stroke of the bell runs through standing water: rings, and every mirrored thing in it swings.
@@ -220,7 +222,7 @@ export class Gpu {
   ok = false;
   private gl!: WebGL2RenderingContext;
   private prog = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
-  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture;
+  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture; private far!: WebGLTexture;
   private norm!: Target; private accum!: Target; private mask!: Target; private cast!: Target; private noise!: WebGLTexture; private lit!: Target; private mips: Target[] = [];
   private buf!: WebGLBuffer; private vao!: WebGLVertexArrayObject; private none!: WebGLVertexArrayObject;
   private data = new Float32Array(Math.max(MAX_L, MAX_O) * 10);
@@ -252,7 +254,7 @@ export class Gpu {
     for (const [i, n, at] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); gl.vertexAttribDivisor(i, 1); }
     this.field = this.texture(gl.LINEAR);
     this.noise = this.texture(gl.NEAREST); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 256, 256, 0, gl.RED, gl.FLOAT, LAT);
-    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST); this.neon = this.texture(gl.NEAREST);
+    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST); this.neon = this.texture(gl.NEAREST); this.far = this.texture(gl.NEAREST);
     return true;
   }
   private compile(key: string, v: string, f: string) {
@@ -396,9 +398,9 @@ export class Gpu {
     gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096); gl.uniform1f(this.u("wild"), this.map?.baked ? 1 : 0);
   }
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
-  emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number) {
-    const gl = this.gl; if (neon) this.upload(this.neon, neon);
-    this.use("emit"); gl.uniform4fv(this.u("paces[0]"), this.sky.paces ?? NOPACE); { const t = this.sky.toll; gl.uniform4f(this.u("toll"), t ? t.x - this.at_[0] : 0, t ? t.y - this.at_[1] : 0, t?.r ?? 0, t?.k ?? 0); } this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
+  emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number, far: HTMLCanvasElement | null = null, ring: [number, number, number] | null = null) {
+    const gl = this.gl; if (neon) this.upload(this.neon, neon); if (far) this.upload(this.far, far);
+    this.use("emit"); this.bind(4, this.far, "R"); gl.uniform4f(this.u("ring"), ring?.[0] ?? 0, ring?.[1] ?? 0, ring?.[2] ?? 0, far && ring ? 1 : 0); gl.uniform4fv(this.u("paces[0]"), this.sky.paces ?? NOPACE); { const t = this.sky.toll; gl.uniform4f(this.u("toll"), t ? t.x - this.at_[0] : 0, t ? t.y - this.at_[1] : 0, t?.r ?? 0, t?.k ?? 0); } this.bind(0, this.lit.tex, "F"); this.bind(1, this.neon, "E"); this.bind(2, this.norm.tex, "N"); gl.uniform1f(this.u("k"), k); this.bind(3, this.mask.tex, "M"); gl.uniform2f(this.u("size"), this.w, this.h); this.land(this.at_[0], this.at_[1]); gl.uniform1f(this.u("glint"), neon ? this.shone : 0); if (!neon) gl.uniform4f(this.u("wet"), 0, 0, 1, 0); this.pass(null, this.w, this.h);
     ctx.globalCompositeOperation = "copy"; ctx.globalAlpha = 1; ctx.drawImage(this.canvas, 0, 0); ctx.globalCompositeOperation = "source-over";
   }
   private instances(n: number, w: number, h: number, from = this.data) {

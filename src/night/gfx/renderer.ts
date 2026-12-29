@@ -30,6 +30,9 @@ export class Renderer {
   private lctx: CanvasRenderingContext2D;
   private neon = document.createElement("canvas");
   private nctx = this.neon.getContext("2d")!;
+  /** What shines over the night and yet stands behind whoever is inside it: the far half of a ring of fire (middle and reach in the picture). Asked for anew every frame, before `emissive`. */
+  private far: HTMLCanvasElement | null = null; private ring: [number, number, number] | null = null;
+  behind(x: number, y: number, r: number) { const f = this.far ??= document.createElement("canvas"), c = f.getContext("2d")!; if (f.width !== this.w || f.height !== this.h) { f.width = this.w; f.height = this.h; } else c.clearRect(0, 0, this.w, this.h); this.ring = [x, y, r]; return c; }
   scale = 2;
   w = 640;
   h = 360;
@@ -251,7 +254,7 @@ export class Renderer {
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
     if (this.shine) { c.drawImage(this.shine.img, this.shine.x, this.shine.y); this.shine = null; }
-    if (full) { this.gpu.emit(this.ctx, this.neon, a); return; }
+    if (full) { this.gpu.emit(this.ctx, this.neon, a, this.ring && this.far, this.ring); this.ring = null; return; }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }

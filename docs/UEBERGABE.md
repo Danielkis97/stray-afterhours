@@ -118,6 +118,10 @@ Regeln, Spielstände und Zahlen bleiben, wie sie sind; Gefahren müssen immer le
   Dort steht auch, was die Nacht bei jedem Boss tut (`STAGE`), das Sterben einzelner Laternen und das Gewitter. Nur Zeichnen, die Simulation fragt hier nie.
 - **Form** (`docs/FORM.md`, `gfx/form.ts`): Jede Figur trägt in den untersten Bits ihrer Farben, wohin sie zeigt. Das Licht liest das und nimmt den aufgemalten Schein heraus.
 - **Spuren** (`gfx/scars.ts`): Risse, Ruß, Reif und Trümmer bleiben liegen, glühen und kühlen aus.
+- **Nässe je Viertel** (`DAMP` in `gfx/moonlight.ts`): In Neon Row trocknet die Straße nie, im Park steht nichts. **Dampf und Tritte** (`gfx/steam.ts`): Wo Gullideckel liegen und wer Ringe in Pfützen zieht; gemalt wird beides im Shader.
+- **Wind** (`gfx/breeze.ts`): Bäume, Blumen und Gras weichen Wind, Läufern, Explosionen und dem Glockenschlag aus. Die offene Welt benutzt dieselbe Biegung (`leaning`).
+- **Feuerring**: Die hintere Hälfte wird vor `emissive` in `renderer.behind()` gemalt und liegt hinter jedem, dessen Füße im Ring stehen; die vordere wie immer obenauf.
+- Der Testbrowser ist langsam und schaltet nach Sekunden selbst auf einfaches Licht (`easeLight`). Für Bilder vorher `pickLight("full")` rufen und `lowFx` festhalten, sonst sieht man das alte Licht und hält es für einen Fehler.
 - Aufgemalte lange Schatten werden beim Laden abgeschnitten, wenn der Mond scheint (`underMoon` in `gfx/streetatlas.ts`). Unter der Erde bleiben sie.
 - Wer keine Grafikkarte hat oder "einfaches Licht" wählt, sieht das alte Licht (`renderer.full` ist dann falsch). Langsame Rechner behalten Mond und Glocke, ohne Spiegel und Nebel.
 - Ruhiges Licht in den Einstellungen gilt überall: kein harter Blitz, kein Flackern.

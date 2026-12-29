@@ -24,7 +24,7 @@ import { KETTLE_MARK } from "./late";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
-import { AirArt, edgeTint, powerCut } from "../gfx/airart";
+import { AirArt, airOf, edgeTint, powerCut } from "../gfx/airart";
 import { mechanicArt, mechanicLights } from "../gfx/mechanicart";
 import { Omens } from "../gfx/omens";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
@@ -1117,8 +1117,10 @@ export class RunView {
     const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
     if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
     r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut);
+    const hot = !!run.arena && airOf(run) === "fire"; let behind = false; if (hot) this.fire.update(dt);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
+      if (hot && r.full) { const a = run.arena!, x = X(a.x), y = Y(a.y), rr = run.arenaRadius(); this.fire.draw(r.behind(x, y, rr), x, y, rr, r.w, r.h, 1); behind = true; } // a keeper at the far edge stands in front of the flames
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
@@ -1142,8 +1144,7 @@ export class RunView {
     if (run.arena) mechanicArt("front", c, run, X, Y, this.t);
     if (run.arena && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
-      this.fire.update(dt);
-      this.fire.draw(c, cx, cy, rr, r.w, r.h);
+      this.fire.draw(c, cx, cy, rr, r.w, r.h, behind ? 2 : 0);
       c.globalCompositeOperation = "lighter";
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2, gx = cx + Math.cos(ang) * rr, gy = cy + Math.sin(ang) * rr;

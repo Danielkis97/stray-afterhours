@@ -68,7 +68,8 @@ export class FireRing {
   }
 
   // Draw the ring on the low-res buffer: centre (cx, cy) and radius rr in buffer pixels.
-  draw(c: CanvasRenderingContext2D, cx: number, cy: number, rr: number, w: number, hgt: number) {
+  // part: 0 all of it, 1 only the far half (behind whoever stands inside), 2 only the near half.
+  draw(c: CanvasRenderingContext2D, cx: number, cy: number, rr: number, w: number, hgt: number, part = 0) {
     if (this.canvas.width !== w || this.canvas.height !== hgt || !this.img) {
       this.canvas.width = w; this.canvas.height = hgt;
       this.img = this.ctx.createImageData(w, hgt);
@@ -81,7 +82,7 @@ export class FireRing {
     if (cx + rr < -4 || cx - rr > w + 4 || cy + rr < -4 || cy - rr - H > hgt + 4) return;
     for (let i = 0; i < SLOTS; i++) {
       const a = (i / SLOTS) * Math.PI * 2, bx = cx + Math.cos(a) * rr, by = cy + Math.sin(a) * rr;
-      if (bx < -6 || bx > w + 6 || by < -2 || by - H > hgt) continue;
+      if (bx < -6 || bx > w + 6 || by < -2 || by - H > hgt || (part === 1 && by >= cy) || (part === 2 && by < cy)) continue;
       for (let y = 0; y < H; y++) {
         const v = heat[i * H + y];
         if (!v) continue;
