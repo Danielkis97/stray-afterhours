@@ -230,13 +230,16 @@ export class Gpu {
     this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
+  /** Milliseconds the programs took at the start. */
+  built = 0;
   private init() {
     const gl = this.gl;
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return false;
-    try {
-      for (const [k, v, f] of [["prep", FULL, PREP], ["light", LV, LF], ["occ", LV, OF], ["feet", UV, UF], ["cast", CV, CF], ["mix", FULL, MIX], ["emit", FULL, EMIT], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const) this.compile(k, v, f);
+    const t0 = performance.now();
+    try { // all of them are handed over first and asked for afterwards: so the driver can translate them side by side
+      const under = ([["prep", FULL, PREP], ["light", LV, LF], ["occ", LV, OF], ["feet", UV, UF], ["cast", CV, CF], ["mix", FULL, MIX], ["emit", FULL, EMIT], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const).map(([k, v, f]) => this.compile(k, v, f)); for (const done of under) done();
     } catch (e) { console.warn("GPU light off:", e); return false; }
-    this.none = gl.createVertexArray()!; this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!;
+    this.built = performance.now() - t0; this.none = gl.createVertexArray()!; this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!;
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     for (const [i, n, at] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); gl.vertexAttribDivisor(i, 1); }
     this.field = this.texture(gl.LINEAR);
@@ -245,11 +248,12 @@ export class Gpu {
     return true;
   }
   private compile(key: string, v: string, f: string) {
-    const gl = this.gl, p = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${key}: ${gl.getShaderInfoLog(s)}`); gl.attachShader(p, s); }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${key}: ${gl.getProgramInfoLog(p)}`);
-    this.prog.set(key, { p, u: new Map() });
+    const gl = this.gl, p = gl.createProgram()!, parts = ([[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const).map(([type, src]) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; });
+    gl.linkProgram(p); this.prog.set(key, { p, u: new Map() });
+    return () => {
+      if (gl.getProgramParameter(p, gl.LINK_STATUS)) return; for (const s of parts) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${key}: ${gl.getShaderInfoLog(s)}`);
+      throw new Error(`${key}: ${gl.getProgramInfoLog(p)}`);
+    };
   }
   private at = ""; 
   private use(key: string) { this.at = key; this.gl.useProgram(this.prog.get(key)!.p); }
