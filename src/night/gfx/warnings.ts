@@ -10,10 +10,10 @@ type Num = (v: number) => number;
 type Ctx = CanvasRenderingContext2D;
 const DARK = "#0c0914", FLAT = 0.7;
 
-/** The outline of a flat ellipse, row by row: hard steps, no gaps, no smooth line. */
-function hoop(rect: (x: number, y: number, w: number, h: number) => void, cx: number, cy: number, rx: number, w: number) {
+/** The outline of a flat ellipse, row by row: hard steps, no gaps, no smooth line. `high`: rows of the canvas, those outside are not worked out. */
+function hoop(rect: (x: number, y: number, w: number, h: number) => void, cx: number, cy: number, rx: number, w: number, high = Infinity) {
   const ry = rx * FLAT, ix = rx - w, iy = ry - w, half = (y: number, a: number, b: number) => (b <= 0 || Math.abs(y) > b ? -1 : Math.round(a * Math.sqrt(1 - (y / b) ** 2)));
-  for (let y = -Math.round(ry); y <= Math.round(ry); y++) {
+  for (let y = Math.max(-Math.round(ry), Math.floor(-cy) - 1), end = Math.min(Math.round(ry), high - cy); y <= end; y++) {
     const o = half(Math.sign(y) * Math.max(0, Math.abs(y) - 0.35), rx, ry), i = half(y, ix, iy); if (o < 0) continue;
     if (i < 0) rect(cx - o, cy + y, o * 2 + 1, 1); else { rect(cx - o, cy + y, Math.max(1, o - i), 1); rect(cx + o - Math.max(1, o - i) + 1, cy + y, Math.max(1, o - i), 1); }
   }
@@ -96,7 +96,7 @@ export class Warnings {
     for (const t of seen) if (plain(t) && foe(t)) {
       const x = X(t.x), y = Y(t.y);
       if (t.line) { const s = slab(t); u.drawImage(s.img, x + s.x, y + s.y); takes(x + s.x, y + s.y, x + s.x + s.img.width, y + s.y + s.img.height); }
-      else { u.fillStyle = t.color; const r = Math.max(3, Math.round(t.r)); hoop((a, b, w, h) => u.fillRect(a, b, w, h), x, y, r, r + 1); takes(x - r, y - r, x + r, y + r); }
+      else { u.fillStyle = t.color; const r = Math.max(3, Math.round(t.r)); hoop((a, b, w, h) => u.fillRect(a, b, w, h), x, y, r, r + 1, H); takes(x - r, y - r, x + r, y + r); }
     }
     x0 = Math.max(0, Math.floor(x0) - 4); y0 = Math.max(0, Math.floor(y0) - 4); const bw = Math.min(W, Math.ceil(x1) + 5) - x0, bh = Math.min(H, Math.ceil(y1) + 5) - y0;
     if (bw > 0 && bh > 0) {
@@ -127,8 +127,8 @@ export class Warnings {
         c.globalAlpha = 1; const m = len * k; pixLine(c, ...at(m, -h), ...at(m, h), late ? 3 : 2, hot);
       } else {
         const r = Math.max(3, Math.round(t.r));
-        if (!bad) { c.fillStyle = t.color; c.globalAlpha = 0.7; if (r * k > 3) hoop(rect, x, y, r * k, 1); c.globalAlpha = 1; continue; }
-        c.fillStyle = hot; if (r * k > 4) hoop(rect, x, y, Math.min(r, r * k), late ? 2 : 1);
+        if (!bad) { c.fillStyle = t.color; c.globalAlpha = 0.7; if (r * k > 3) hoop(rect, x, y, r * k, 1, H); c.globalAlpha = 1; continue; }
+        c.fillStyle = hot; if (r * k > 4) hoop(rect, x, y, Math.min(r, r * k), late ? 2 : 1, H);
       }
     }
     if (me) { c.globalCompositeOperation = "destination-out"; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.setTransform(me.dir, 0, 0, 1, me.x + a, me.y + b); c.drawImage(me.img, -me.img.width / 2, 0); } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; }
