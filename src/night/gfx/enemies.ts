@@ -7,6 +7,7 @@ import { clockwork } from "./clockworkart";
 import { structure } from "./structures";
 import { bossRig, RIG_FOOT } from "./bossrig";
 import type { EnemyKind } from "../data/content";
+import { solid } from "./form";
 
 const INK = "#16121f";
 // atk: the enemy's own move, played frame by frame while it winds up (rigged street enemies, gfx/critters and gfx/flyers).
@@ -454,11 +455,11 @@ function* paintFoe(kind: EnemyKind, elite: boolean, v: number): Generator<void, 
     if (elite) p.rim("#ffd27a", "#3a1a40", 0.45, 0.2);
     // Bosses are big enough to carry real light: a warm key light from the upper left and a deep shade on the far
     // side, about twice as strong as on the small street enemies (owner 11.11.: more shading on the bosses).
-    else if (spec.lit) return p;
+    else if (spec.lit) return solid(p);
     else if (spec.w >= 100) p.rim("#fff0c8", "#0a0b18", 0.34, 0.46);
     else p.rim("#fff3d6", "#0d0f1c", 0.15, 0.25);
     p.outline(elite ? "#5a1020" : INK);
-    return p;
+    return solid(p);
   };
   const frames: HTMLCanvasElement[] = []; for (let f = 0; f < spec.frames; f++) { frames.push(make(f, false).canvas()); yield; }
   const tell = make(0, true).canvas(); yield;

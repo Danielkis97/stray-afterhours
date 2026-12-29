@@ -3,6 +3,7 @@
 // animal looks to the right; the mirrored picture is made with it. Pictures only, the behaviour is in game/life.ts.
 import { hash2 } from "../core/rng";
 import { mix, Pix } from "./pixel";
+import { solid } from "./form";
 
 type Pal = Record<string, string>;
 export type Strip = { r: HTMLCanvasElement[]; l: HTMLCanvasElement[] };
@@ -10,7 +11,7 @@ export type Beast = { w: number; h: number; ax: number; ay: number; a: Record<st
 const INK = "#120e20";
 
 function flip(p: Pix) { const q = new Pix(p.w, p.h); q.draw(p, 0, 0, true); return q; }
-export const strip = (pix: Pix[]): Strip => ({ r: pix.map((p) => p.canvas()), l: pix.map((p) => flip(p).canvas()) });
+export const strip = (pix: Pix[]): Strip => ({ l: pix.map((p) => flip(solid(p)).canvas()), r: pix.map((p) => p.canvas()) });
 /** Frames as text, feet on the last line; shorter frames stand on the same ground. `ink` 0 leaves the outline away. */
 function draw(w: number, h: number, pal: Pal, text: string, ink = true): Pix {
   const rows = text.split("\n").filter((r) => r.trim()).map((r) => r.trim()), p = new Pix(w + 2, h + 2), top = h - rows.length + 1;

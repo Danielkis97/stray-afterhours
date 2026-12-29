@@ -7,6 +7,7 @@ import { Pix } from "./pixel";
 import { pen, surface } from "./surface";
 import { Rig, bend } from "./rig";
 import { bossArt } from "./bossatlas";
+import { light } from "./form";
 import type { Figure, Pose as AnyPose } from "./figure";
 import { RATKING } from "./boss_ratking";
 import { FATCAT } from "./boss_fatcat";
@@ -446,7 +447,7 @@ export function bossRig(kind: string, v = 0): BossRig | null {
       const pose: AnyPose = { ...fig.base, ...fig.anims[anim].at(k) };
       if (v > 0 && anim !== "shift") Object.assign(pose, fig.rage); // what phase two changed stays changed
       const art = bossArt(kind, v, anim, k);
-      if (art && fig.fx) art.draw(fig.fx(pose, v > 0), 0, 0);
+      if (art && fig.fx) art.draw(light(fig.fx(pose, v > 0)), 0, 0);
       if (art) fig.finish?.(art, pose);
       p = art ?? fig.paint(pose, v > 0); if (anim === "idle") pixes.set(id, p); // the still pictures (gfx/enemies) are made of these
     }

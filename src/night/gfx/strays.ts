@@ -1,6 +1,7 @@
 import { Pix, darken, lighten, type Color } from "./pixel";
 import { text } from "./font";
 import type { Species } from "../../model";
+import { solid } from "./form";
 
 // Chibi Strays, 36x40 frames, facing right (flip for left). Feet rest on y=37.
 export const FRAME_W = 36;
@@ -245,7 +246,7 @@ export function strayAtlas(sp: Species): StrayAtlas {
   let a = atlas.get(sp);
   if (a) return a;
   const frames = {} as Record<Anim, HTMLCanvasElement[]>;
-  for (const anim of Object.keys(ANIM_FRAMES) as Anim[]) frames[anim] = Array.from({ length: ANIM_FRAMES[anim] }, (_, f) => paintStray(sp, anim, f).canvas());
+  for (const anim of Object.keys(ANIM_FRAMES) as Anim[]) frames[anim] = Array.from({ length: ANIM_FRAMES[anim] }, (_, f) => solid(paintStray(sp, anim, f)).canvas());
   const fl = paintStray(sp, "hurt", 0);
   fl.silhouette("#fff6e8");
   a = { frames, flash: fl.canvas() };
