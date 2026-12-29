@@ -1,4 +1,4 @@
-# Übergabe, 28. Dezember 2026
+# Übergabe, 30. Dezember 2026
 
 Für die nächste Claude-Sitzung. Erst das hier lesen, dann `CLAUDE.md` (Regeln), dann `docs/QUALITY_PLAN.md` (Plan).
 
@@ -104,6 +104,8 @@ Regeln und Zahlen stehen in `docs/REGELN4.md`. Alles läuft unter **Regelnummer 
 - Eine Fähigkeit auf E für jeden Kämpfer (`game/abilities.ts`), Level ohne Ende, kurze Kartentexte, sichtbare Veränderung mit dem Level.
 - Schlussseite als Mautzettel, Edelsteine mit Ton und Funken, Rattlejack und Wyrm neu gezeichnet, Läden öffnen bei neuen Spielständen nach und nach, drei neue Gegner.
 - **Regelnummer 5** (Entscheidung des Besitzers, 28.12.): späte Wellen mit weniger, aber stärkeren Gegnern (`game/crowd.ts`), Graviton ein Zehntel schwächer, dazu Fehler aus der Prüfung.
+- **Regelnummer 6** (Wunsch des Besitzers, 29.12.): Die Figur springt über Autos, Bänke, Kisten und Tonnen und läuft an Laternen und Bäumen vorbei (`world/low.ts`).
+  Bosse in der Tiefe haben keinen Feuerring mehr, die Halle ist die Grenze (`arena.hall`). Stadt und Turm behalten den Ring. Einzelheiten in `docs/REGELN4.md`.
 - Freischalten der Kämpfer (`wip/d-wecken`): bleibt beim Testen offen, der Schalter gilt nur für die Fassung im Laden.
 - Noch von niemandem mit der Hand gespielt: die Paare, die neuen Grenzen, sehr lange Nächte mit den Fähigkeiten.
 
