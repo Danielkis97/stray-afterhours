@@ -134,7 +134,7 @@ vec3 calm(vec3 c){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
  float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
 void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0.&&b<.5)c=max(calm(c),0.);vec4 L=texture(A,uv);
- vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);
+ vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
  bool form=b>.5&&n.a>.1;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
  if(drop>.5&&drop<200.){float fy=(floor(W.y/8.)+drop)*8.;z=fy-W.y;g.y=fy+4.;}
  if(moon.r+moon.g+moon.b>0.){
@@ -147,10 +147,10 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0
  if(form)base*=.74+.5*floor(clamp(.55-nn.y*.45,0.,.999)*4.)/3.;
  if(toll.w>0.){float d=length((g-cam-toll.xy)*vec2(1,1.25))-toll.z,r=max(0.,1.-abs(d)/(d>0.?26.:84.)),a=smoothstep(0.,110.,d),w=d<0.?exp(d/260.):0.;r=floor(r*5.+.3)/5.;w=floor(w*5.+.5)/5.;
   // Ahead of the front it is darker, the front itself is the edge of a wave, behind it the street stays warm for a moment.
-  add+=vec3(1.,.72,.34)*toll.w*((r*2.3+w*.75)*(b>.5?.34:1.+.6*max(0.,dot(xy,normalize(toll.xy-g+cam+.01))))*(drop>200.?.8:1.));base*=1.-.5*a*toll.w;}
+  add+=vec3(1.,.72,.34)*toll.w*((r*2.3+w*.75)*(b>.5?.34:1.+.6*max(0.,dot(xy,normalize(toll.xy-g+cam+.01))))*(drop>200.?.8:1.));base*=1.-.5*a*toll.w;wave=r*toll.w*(b>.5?.3:1.);}
  l+=add;vec3 t=mix(base,vec3(dot(base,vec3(.3,.55,.15))),b*true_)*(1.+b*.55)+l;
  vec3 over=max(t-1.,0.);t=min(t,1.)+over*mix(.5,.2,b)/(1.+over*mix(.8,1.2,b))*(1.-.85*smoothstep(.45,.9,dot(c,vec3(.3,.55,.15))));
- vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));if(L.a>0.)x+=normalize(l+.12)*1.25*min(L.a,1.1)*(b>.5?.6:.62);
+ vec3 x=c*t;x+=l*air*(1.-dot(c,vec3(.33)));x+=vec3(.3,.19,.075)*wave;if(L.a>0.)x+=normalize(l+.12)*1.25*min(L.a,1.1)*(b>.5?.6:.62);
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
  // Pale fur and cloth keep their folds in full light: above the knee a body is pressed together below white, hue kept.
  float k=.62,top=.93;m=max(x.r,max(x.g,x.b));if(b>.5&&m>k)x*=(k+(top-k)*(1.-exp(-(m-k)/(top-k))))/m;
@@ -171,6 +171,8 @@ void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
    for(int i=1;i<20;i++){int u=q.y-i*2;if(u<0)break;ivec2 a=ivec2(r.x,u);float f=texelFetch(M,a,0).b*255.;if(texelFetch(N,a,0).b>.5&&f>0.&&f<float(i)*2.+1.){int g=u+int(f);y=2*g-q.y;far=float(q.y-g);if(y<0||texelFetch(N,ivec2(r.x,y),0).b<.5)y=-1;else break;}}
    if(y<0)for(int i=1;i<9;i++){vec4 a=land(W-vec2(0,float(i)*8.));if(a.g>.5){if(a.g>200.)break;int g=int((floor(W.y/8.)-float(i)+a.g)*8.-cam.y);far=float(q.y-g);y=2*g-q.y;if(y<0||land(vec2(W.x,float(y)+cam.y)).g>200.||land(vec2(W.x,float(y)+cam.y)).g<.5)y=-1;break;}}
    if(y>=0){vec3 g=seen(ivec2(r.x,y));float l=max(g.r,max(g.g,g.b));float a=m*(m>.6?1.:smoothstep(.22,.75,l))*clamp(1.15-far/52.,0.,1.);a=floor(a*6.+.5)/6.;c=mix(c,g*.9,a*.62);c+=g*a*smoothstep(.4,.9,l)*.22;}
+   // Rain: rings on everything that is wet, wide ones where the water stands.
+   if(wet.x>.5){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
   }}
  o=vec4(c,1);}`;
 
