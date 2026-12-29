@@ -3,7 +3,7 @@ import { floating } from "../gfx/numbers";
 import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
-import { MAP_W, TILE } from "../world/map";
+import { MAP_W, T, TILE } from "../world/map";
 import { Getaway } from "./getaway";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
@@ -33,6 +33,7 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
+import { Scars } from "../gfx/scars";
 import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
@@ -226,7 +227,8 @@ export class RunView {
   private lastUlt = 0;
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
-  private weather = new Weather("clear"); private moonlight = new Moonlight();
+  private weather = new Weather("clear"); private moonlight = new Moonlight(); private scars = new Scars(); private embers: [HTMLCanvasElement, number, number, number][] = [];
+  private firm(x: number, y: number) { const t = this.run.map.tiles[Math.floor(y / TILE) * MAP_W + Math.floor(x / TILE)]; return t !== undefined && t !== T.Water && t !== T.Building; }
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
@@ -260,7 +262,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
@@ -554,8 +556,10 @@ export class RunView {
 
     if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
+    this.embers.length = 0; this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : (img, x, y, a) => this.embers.push([img, x, y, a]));
     for (const p of run.particles) {
-      if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat") || !r.onScreen(p.x, p.y, p.size + 10)) continue;
+      if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat")) continue; if (p.text === "scorch" && !run.tower && this.scars.mark(p, p.x, p.y, p.size, p.el, this.firm(p.x, p.y))) continue; // the larger ones stay in the street (gfx/scars)
+      if (!r.onScreen(p.x, p.y, p.size + 10)) continue;
       const img = p.text === "splat" ? splat(p.size) : scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
       c.globalAlpha = Math.min(0.85, (p.life / p.max) * 1.6);
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
@@ -811,16 +815,16 @@ export class RunView {
     // Y-sorted world.
     const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
-    const propGlow = this.shine; propGlow.length = 0; this.crowns.begin(this.t);
+    const propGlow = this.shine; propGlow.length = 0; for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
         for (const p of this.buckets.get(by * 1000 + bx) ?? []) {
-          if (p.hp === 0) continue;
+          if (p.hp === 0) { this.scars.broke(p); continue; }
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
           const s = propSprite(p);
-          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
+          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
           const v = this.crowns.of(p, s.img.width, s.ay, run.px, run.py);
           list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
@@ -1966,20 +1970,22 @@ export class RunView {
       c.drawImage(img, 0, row, s.w, Math.min(STRIP, s.h - row), Math.round(dx), Math.round(-up * sy), w, Math.ceil(STRIP * sy) + 1);
     }
   }
-  // Behind the body: the outline burns in the boss's colour, layer over layer rising like flame. Faint while it
-  // winds up, constant and red in phase two, blinding during the phase change.
+  // Behind the body: the outline burns in the boss's colour, in two or three hard steps from dark to bright, every few rows
+  // licking out a little further than the last. Thin while it winds up and in phase two, tall during the phase change.
   private bossAura(e: Enemy, s: FoeSprite) {
     const c = this.r.ctx, T = this.t, { wind, shift } = this.bossBeat(e);
-    const p2 = e.boss!.phase > 0, posed = s.w > 160, power = Math.min(1, (p2 ? (posed ? 0.3 : 0.55) : 0) + (posed ? 0 : wind * 0.6) + (shift ? 0.6 : 0));
-    if (power < 0.03) return;
-    const tint = shift ? "#ffffff" : wind > 0 && !posed ? this.bossCol(e) : BOSSES[e.boss!.wears ?? "rat"]?.color ?? "#ff3a2a", sil = s.w > 160 ? this.tintOnce(s.flash, tint) : tinted(s.flash, tint);
-    c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 4; i++) {
-      const k = (T * 1.5 + i / 4) % 1, sc = 1.03 + k * 0.2;
-      c.globalAlpha = power * (1 - k) * 0.55;
-      c.drawImage(sil, Math.round(-s.ax * sc + Math.sin(T * 9 + i * 2.1) * 1.5), Math.round(-s.ay * sc - k * 7), Math.round(s.w * sc), Math.round(s.h * sc));
+    const p2 = e.boss!.phase > 0, posed = s.w > 160, power = shift ? 1 : Math.min(1, (p2 ? 0.34 : 0) + (posed ? 0 : wind * 0.5));
+    if (power < 0.05) return;
+    const tint = shift ? this.bossCol(e) : wind > 0 && !posed ? this.bossCol(e) : BOSSES[e.boss!.wears ?? "rat"]?.color ?? "#ff3a2a", flash = s.flash, ROW = 4;
+    const steps = shift ? [[18, mix(tint, "#140a22", 0.6)], [13, tint], [8, mix(tint, "#fff6e0", 0.55)]] as const : [[13, mix(tint, "#140a22", 0.5)], [9, mix(tint, "#140a22", 0.12)]] as const;
+    for (let l = this.lowFx ? steps.length - 1 : 0; l < steps.length; l++) {
+      const [far, col] = steps[l], sil = posed ? this.tintOnce(flash, col) : tinted(flash, col), g = far * (shift ? 1 : 0.5 + power * 0.5);
+      for (let row = 0; row < s.h; row += ROW) {
+        const high = Math.max(0, Math.min(1, (s.ay - row) / s.ay)), lick = Math.sin(row * 0.31 + T * 11 + l * 1.7) * 0.6 + Math.sin(row * 0.13 - T * 7 + l) * 0.4;
+        const out = Math.max(1, Math.round(g * (0.55 + 0.45 * high) + lick * g * 0.45)), sway = Math.round(Math.sin(row * 0.09 + T * 6) * g * 0.2 * high);
+        const h = Math.min(ROW, s.h - row), y = row - s.ay - Math.round(g * high * 0.9); c.drawImage(sil, 0, row, s.w, h, -s.ax - out + sway, y, s.w, h + 1); c.drawImage(sil, 0, row, s.w, h, -s.ax + out + sway, y, s.w, h + 1);
+      }
     }
-    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
   }
   // Afterimages while it charges or leaps.
   private bossGhosts(e: Enemy, s: FoeSprite, img: HTMLCanvasElement, lift: number) {

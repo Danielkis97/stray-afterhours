@@ -284,7 +284,7 @@ export class Renderer {
   lighting(ambient: string, lights: GpuLight[], sky?: { moon: Moon | null; air: Air }) {
     if (this.full) {
       const deep = this.map?.stage === "depths", up = this.bare;
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky?.air });
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky && this.low ? { ...sky.air, film: 0, puddle: 0, fog: 0 } : sky?.air }); // a slow machine keeps moon and bell, and does without mirrors and mist
       return;
     }
     const l = this.lctx;

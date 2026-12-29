@@ -24,7 +24,7 @@ import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, typ
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
-import { atlasFrame, loadStreet } from "./gfx/streetatlas";
+import { atlasFrame, loadStreet, underMoon } from "./gfx/streetatlas";
 import { mix } from "./gfx/pixel";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
@@ -248,7 +248,7 @@ document.getElementById("app")!.innerHTML = `
 <div class="toasts" id="toasts" role="status"></div>
 <div class="savenote hidden" id="savenote" role="alert"></div>`;
 
-const renderer = new Renderer($<HTMLCanvasElement>("world"));
+const renderer = new Renderer($<HTMLCanvasElement>("world")); underMoon(renderer.full);
 const input = new Input($("world"));
 const sound = new Sound();
 let profile: Profile = loadProfile();

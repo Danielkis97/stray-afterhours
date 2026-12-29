@@ -2,6 +2,7 @@
 // every stroke all its shadows move on by one hour, a front of warm light runs through the streets, the mist gives way and
 // the lamps bow. In a night of rain a lightning now and then draws every house once, hard and long, from another side.
 // Drawing only: nothing here is asked by the simulation.
+import { hash2 } from "../core/rng";
 import type { Air, Moon } from "./gpu";
 import type { Sky } from "./weather";
 
@@ -38,13 +39,23 @@ export class Moonlight {
 
   /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. */
   lamps(list: { x: number; y: number; h?: number; a?: number }[]) {
-    const h = this.hush;
-    if (h < HUSH) for (let i = 0; i < list.length; i++) { // a keeper comes: one lamp after the other goes out, then they stutter back
-      const l = list[i], at = ((l.x * 0.37 + l.y * 0.61) % 1 + 1) % 1, on = Math.min(1, Math.max(0, h - at * 0.35) / 0.12), off = Math.min(1, Math.max(0, h - 1.5 - at * 0.9) / 0.35);
-      const k = 1 - on * (1 - off), stutter = off > 0 && off < 1 && !this.calm ? (Math.sin(h * 61 + at * 40) > 0.1 ? 1 : 0.25) : 1; if (k < 1 || stutter < 1) list[i] = { ...l, a: (l.a ?? 1) * Math.max(0.1, k * stutter) };
-    }
+    for (let i = 0; i < list.length; i++) { const l = list[i]; if (this.hush >= HUSH && (l.h ?? 0) < 12) continue; const k = this.burns(l.x, l.y, (l.h ?? 0) >= 12); if (k < 1) list[i] = { ...l, a: (l.a ?? 1) * k }; }
     const s = this.shake; if (s <= 0) return;
     for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const f = this.front(l.x, l.y + l.h!), w = Math.sin(this.t * 7 + l.x * 0.05) * s; list[i] = { ...l, x: l.x + w * 4, a: (l.a ?? 1) * (1 - 0.35 * s + 0.75 * f) }; }
+  }
+  /** How strongly the lamp at this place burns, 0 to 1, its glass as well as its light. A keeper comes: one after the other goes out, then they stutter
+   *  back. And one street lamp in eleven is on its last days: it holds for some seconds, buzzes, drops out and catches itself again. */
+  burns(x: number, y: number, hangs = true) {
+    const at = ((x * 0.37 + y * 0.61) % 1 + 1) % 1, h = this.hush; let k = 1;
+    if (h < HUSH) {
+      const on = Math.min(1, Math.max(0, h - at * 0.35) / 0.12), off = Math.min(1, Math.max(0, h - 1.5 - at * 0.9) / 0.35), stutter = off > 0 && off < 1 && !this.calm ? (Math.sin(h * 61 + at * 40) > 0.1 ? 1 : 0.25) : 1;
+      k = Math.max(0.1, (1 - on * (1 - off)) * stutter);
+    }
+    if (hangs && !this.calm && hash2(Math.round(x), Math.round(y), 41) < 1 / 11) {
+      const s = this.t * 0.9 + at * 50, n = Math.floor(s / 6), u = s - n * 6, d = 0.5 + hash2(n, Math.round(x), 43) * 1.4;
+      if (u < d) k *= hash2(Math.floor(s * 15), Math.round(y), 47) < 0.45 ? 0.22 : u > d * 0.6 && u < d * 0.8 ? 0.1 : 0.85;
+    }
+    return k;
   }
   /** A keeper steps into the street: the lamps go down before them. Once for each. */
   keeper(id: number | null) { if (id !== null && id !== this.who) this.hush = 0; this.who = id; }

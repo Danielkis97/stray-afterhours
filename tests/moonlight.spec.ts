@@ -32,3 +32,11 @@ test("under the ground there is no moon, in calm light no lightning is hard, and
   expect(out.shut).toBeNull(); expect(out.hard.top).toBeGreaterThan(1); expect(out.hard.jumps).toBeLessThanOrEqual(2); expect(out.hard.end).toBeCloseTo(out.hard.base, 3);
   expect(out.calm.top).toBeLessThan(0.45); expect(out.calm.jumps).toBe(0); expect(out.first).toBeLessThan(0.2); expect(out.again).toBe(1); expect(out.none).toBe(1); expect(out.next).toBeLessThan(0.2);
 });
+
+test("one street lamp in eleven is dying: it drops out now and then and always comes back, the others burn on, and calm light has none of it", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, look = (calm: boolean) => { const m = new M.Moonlight(), low = new Float32Array(660).fill(9), sum = new Float32Array(660), N = 1500; for (let i = 0; i < N; i++) { m.step(1 / 30, place({ calm })); for (let j = 0; j < 660; j++) { const k = m.burns(100 + j * 37, 200 + (j % 23) * 53); low[j] = Math.min(low[j], k); sum[j] += k / N; } } return { bad: [...low].filter((v) => v < 0.5).length, half: [...low].filter((v) => v >= 0.5 && v < 1).length, dim: Math.min(...[...sum]) }; };
+    const m = new M.Moonlight(); let sign = 9; for (let i = 0; i < 900; i++) { m.step(1 / 30, place()); for (let j = 0; j < 60; j++) sign = Math.min(sign, m.burns(100 + j * 37, 200, false)); } return { wild: look(false), calm: look(true), sign }; });
+  expect(out.wild.bad).toBeGreaterThan(660 / 11 * 0.6); expect(out.wild.bad).toBeLessThan(660 / 11 * 1.5); expect(out.wild.half).toBe(0); expect(out.wild.dim).toBeGreaterThan(0.75);
+  expect(out.calm.bad).toBe(0); expect(out.sign).toBe(1);
+});

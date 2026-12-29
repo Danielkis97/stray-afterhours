@@ -128,14 +128,15 @@ const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G,M,K;uniform 
 ${LAND}
 float lit(vec2 a){float t=3.;for(int i=0;i<18;i++){vec2 q=a+md.xy*t;float d=sd(q);if(d<0.){if(land(q).b*2.*md.z>t)return 0.;t+=5.;}else t+=max(d,1.5);if(t>140.*md.z)break;}return 1.;}
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
-vec3 calm(vec3 c){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
+vec3 calm(vec3 c,float grit){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.,like=0.;
  for(int i=0;i<12;i++){vec2 d=i<8?vec2(ivec2(i<3?i-1:i==3?-1:i==4?1:i-6,i<3?-1:i<5?0:1)):i<10?vec2(i==8?-2:2,0):vec2(0,i==10?-2:2);
-  vec3 v=texture(G,uv+d*px).rgb;float k=1.-step(.085,top(v-g));s+=v*k;w+=k;if(i<8){all+=v;like+=k;}}
+  vec3 v=texture(G,uv+d*px).rgb;float k=1.-step(dot(v-g,vec3(1))<0.?grit:.085,top(v-g));s+=v*k;w+=k;if(i<8){all+=v;like+=k;}}
  vec3 m=like<1.5?all/8.:s/w;m=mix(vec3(dot(m,vec3(.3,.55,.15))),m,.9);
  float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
-void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0.&&b<.5)c=max(calm(c),0.);vec4 L=texture(A,uv);
- vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
+void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=texture(A,uv);
+ vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.2:.085),0.); // a pale grain of asphalt gives way to the dark round it, a crack stays
+ float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
  bool form=b>.5&&n.a>.05;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
  if(form)c/=mix(1.,.6+.8*(n.a>.55?n.a-.6:n.a-.1)/.35,.75); // the light painted in goes out, the one of this place comes in
  if(drop>.5&&drop<200.){float fy=(floor(W.y/8.)+drop)*8.;z=fy-W.y;g.y=fy+4.;}
@@ -160,6 +161,8 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;if(quiet>0
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
   float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog));}
+ // Rain is only to be seen where light falls through it: the drops that pass in front of a lamp or a lightning catch it.
+ if(wet.x>.5){float a=floor(W.x+W.y*.22),h=fract(sin(a*91.7)*437.5);if(h<.24){float p=80.+h*420.,y=fract((W.y-tim*(300.+h*500.))/p+h*31.)*p;if(y<5.+h*14.)x+=max(min(l,vec3(1.3))-.1,vec3(0))*(y<2.?.26:.4)*(b>.5?.6:1.);}}
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
