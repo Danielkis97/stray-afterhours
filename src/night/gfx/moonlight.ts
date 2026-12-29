@@ -17,20 +17,20 @@ const SKY: Record<Sky, { moon: number; low: number; film: number; puddle: number
 };
 /** What the night does while a keeper stands in it, one thing each. fog and film are at least this much, flood lets the puddles grow, mist colours what
  *  lies in the air, moon and low turn the light down or up, eats: the lamps round them lose their light, ticks: every shadow moves like the hand of a clock. */
-type Stage = { fog?: number; mist?: [number, number, number]; film?: number; flood?: number; moon?: number; low?: number; eats?: number; ticks?: boolean };
+type Stage = { fog?: number; mist?: [number, number, number]; film?: number; flood?: number; moon?: number; low?: number; eats?: number; ticks?: boolean; /** what the light from everywhere is multiplied with, about as bright as before */ tint?: [number, number, number] };
 const STAGE: Record<string, Stage> = {
-  ratking: { fog: 0.62, mist: [0.42, 0.62, 0.24] }, // what comes up out of the drains with him
-  dogcatcher: { moon: 1.35, low: 0.86 }, // hard light and long shadows, nowhere to hide
-  fatcat: { fog: 0.4, mist: [0.78, 0.56, 0.24] }, // cigar smoke and gold
-  gatorking: { film: 0.45, flood: 0.26, fog: 0.3, mist: [0.3, 0.56, 0.52] }, // the street is under water
-  pigeonqueen: { moon: 1.5, fog: 0.16, mist: [0.72, 0.56, 0.68] }, // up there it is bright
-  silverback: { fog: 0.52, mist: [0.5, 0.52, 0.56], low: 0.9 }, // smoke of the riot squad
-  madamenine: { fog: 0.66, mist: [0.34, 0.5, 0.86], moon: 0.7 }, // grave mist
-  scrapjaw: { fog: 0.44, mist: [0.7, 0.38, 0.2], low: 0.9 }, // rust and sparks
-  mothmother: { eats: 0.75, moon: 1.4 }, // she drinks the lamps
-  landlord: { moon: 0.35, low: 0.78 }, // his house, his electricity
-  broodmother: { fog: 0.6, mist: [0.44, 0.26, 0.58] },
-  winder: { ticks: true, moon: 1.3, low: 0.9 },
+  ratking: { tint: [1.02, 1.1, 0.68], fog: 0.62, mist: [0.42, 0.62, 0.24] }, // what comes up out of the drains with him
+  dogcatcher: { tint: [0.94, 1, 1.16], moon: 1.35, low: 0.86 }, // hard light and long shadows, nowhere to hide
+  fatcat: { tint: [1.24, 1, 0.64], fog: 0.4, mist: [0.78, 0.56, 0.24] }, // cigar smoke and gold
+  gatorking: { tint: [0.74, 1.12, 1.06], film: 0.45, flood: 0.26, fog: 0.3, mist: [0.3, 0.56, 0.52] }, // the street is under water
+  pigeonqueen: { tint: [1.14, 0.94, 1.14], moon: 1.5, fog: 0.16, mist: [0.72, 0.56, 0.68] }, // up there it is bright
+  silverback: { tint: [0.98, 1, 1.02], fog: 0.52, mist: [0.5, 0.52, 0.56], low: 0.9 }, // smoke of the riot squad
+  madamenine: { tint: [0.7, 0.94, 1.42], fog: 0.66, mist: [0.34, 0.5, 0.86], moon: 0.7 }, // grave mist
+  scrapjaw: { tint: [1.32, 0.92, 0.62], fog: 0.44, mist: [0.7, 0.38, 0.2], low: 0.9 }, // rust and sparks
+  mothmother: { tint: [0.8, 0.96, 1.26], eats: 0.75, moon: 1.4 }, // she drinks the lamps
+  landlord: { tint: [1.42, 0.74, 0.74], moon: 0.35, low: 0.78 }, // his house, his electricity
+  broodmother: { tint: [1.1, 0.8, 1.28], fog: 0.6, mist: [0.44, 0.26, 0.58] },
+  winder: { tint: [1.26, 1.02, 0.64], ticks: true, moon: 1.3, low: 0.9 },
 };
 const NONE: Stage = {};
 /** Mist that belongs to a place: more of it in the park and at the water. */
@@ -87,6 +87,8 @@ export class Moonlight {
   /** A keeper steps into the street: the lamps go down before them. Once for each. */
   keeper(id: number | null, kind = "") { if (id !== null && id !== this.who) { this.hush = 0; this.stage = STAGE[kind] ?? NONE; } this.who = id; }
   private stage: Stage = NONE; private reign = 0;
+  /** The light from everywhere ("#rrggbb") as the keeper colours it. */
+  cast(c: string) { const q = this.stage.tint, on = this.reign; if (!q || on < 0.01) return c; const v = rgb01(c); return "#" + v.map((x, i) => Math.min(255, Math.round(x * (1 + (q[i] - 1) * on) * 255)).toString(16).padStart(2, "0")).join(""); }
   private who: number | null = null; private hush = HUSH; private calm = false;
   /** The bell strikes: from some way off its light comes over the roofs. */
   toll(x: number, y: number, hour: number, bell?: { x: number; y: number }) {
@@ -110,11 +112,11 @@ export class Moonlight {
     const st = this.stage, on = this.reign += ((this.who === null ? 0 : 1) - this.reign) * (1 - Math.exp(-dt * 1.3));
     if (on > 0.004) {
       air.fog = Math.max(air.fog, (st.fog ?? 0) * on); air.film = Math.max(air.film, (st.film ?? 0) * on); if (st.flood) { air.edge -= st.flood * on; air.puddle = Math.max(air.puddle, 0.9 * on); }
-      if (st.mist) for (let i = 0; i < 3; i++) air.mist[i] += (st.mist[i] * (0.35 + g * 1.3) - air.mist[i]) * on * 0.75;
+      if (st.mist) for (let i = 0; i < 3; i++) air.mist[i] += (st.mist[i] * (0.5 + g * 1.7) - air.mist[i]) * on * 0.75;
     }
     if (p.shut) return { moon: null, air };
     // The moon keeps to what the night of this district is like: as bright as its shadows are deep.
-    const lift = p.lift ?? 1; m.x = -Math.cos(this.a); m.y = -Math.sin(this.a); m.len = 0.62 + 0.4 * Math.abs(Math.cos(this.a)); m.low = S.low * (1 + ((st.low ?? 1) - 1) * on); for (let i = 0; i < 3; i++) m.color[i] = S.moon * COLD[i] * (0.55 + g) * lift * (1 + ((st.moon ?? 1) - 1) * on);
+    const lift = p.lift ?? 1; m.x = -Math.cos(this.a); m.y = -Math.sin(this.a); m.len = 0.62 + 0.4 * Math.abs(Math.cos(this.a)); m.low = S.low * (1 + ((st.low ?? 1) - 1) * on); for (let i = 0; i < 3; i++) m.color[i] = S.moon * COLD[i] * (0.55 + g) * lift * (1 + ((st.moon ?? 1) - 1) * on) * (1 + ((st.tint?.[i] ?? 1) - 1) * on * 0.7);
     if (st.ticks && on > 0.05) { const u = this.t % 1, side = Math.floor(this.t) % 2 ? 1 : -1, k = this.calm ? side * 0.05 * Math.min(1, u * 2) - side * 0.05 * (1 - Math.min(1, u * 2)) : side * (0.13 - 0.26 * Math.exp(-u * 9) * Math.cos(u * 24)), b = this.a + k * on; m.x = -Math.cos(b); m.y = -Math.sin(b); }
     if (p.sky === "rain") this.storm(dt, p.calm);
     return { moon: m, air };

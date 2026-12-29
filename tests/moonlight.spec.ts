@@ -60,3 +60,13 @@ test("every keeper has a night of their own, it comes slowly, it goes with them,
     return { plain, kinds: new Set(Object.values(seen)).size, same: Object.values(seen).includes(plain + "5"), after: after.every((v) => v === plain), jump: Math.max(...jump), fog: Math.max(...fog), sway }; });
   expect(out.kinds).toBeGreaterThanOrEqual(11); expect(out.after).toBe(true); expect(out.jump).toBeLessThan(0.03); expect(out.fog).toBeLessThan(0.7); expect(out.sway.winder).toBeGreaterThan(0.2); expect(out.sway.fatcat).toBe(0);
 });
+
+test("the light from everywhere takes the colour of the keeper, stays about as bright, and Neon Row never dries while the park does", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, lum = (c: string) => { const v = M.rgb01(c); return v[0] * 0.3 + v[1] * 0.58 + v[2] * 0.12; }, far: Record<string, number> = {}, casts = new Set<string>(); let plain = "";
+    for (const k of ["ratking", "dogcatcher", "fatcat", "gatorking", "pigeonqueen", "silverback", "madamenine", "scrapjaw", "mothmother", "landlord", "broodmother", "winder"]) { const m = new M.Moonlight(); m.step(1 / 60, place()); plain = m.cast("#5a4cb2"); m.keeper(1, k); for (let i = 0; i < 600; i++) m.step(1 / 60, place()); const c = m.cast("#5a4cb2"); casts.add(c); far[k] = lum(c) / lum("#5a4cb2"); }
+    const wet = (district: number, sky = "clear", o = {}) => { const m = new M.Moonlight(); m.step(1 / 60, place({ district, sky, ...o })); return m.air.film; };
+    return { plain, casts: casts.size, far: Object.values(far), wet: [wet(0), wet(1), wet(2), wet(1, "rain"), wet(2, "rain"), wet(1, "clear", { wet: 0 }), wet(1, "clear", { shut: true })] }; });
+  expect(out.plain).toBe("#5a4cb2"); expect(out.casts).toBe(12); for (const f of out.far) { expect(f).toBeGreaterThan(0.85); expect(f).toBeLessThan(1.12); }
+  expect(out.wet[1]).toBeGreaterThan(out.wet[0]); expect(out.wet[0]).toBeGreaterThan(out.wet[2]); expect(out.wet[2]).toBe(0); expect(out.wet[3]).toBeCloseTo(0.8, 5); expect(out.wet[4]).toBeCloseTo(0.8, 5); expect(out.wet[5]).toBe(0); expect(out.wet[6]).toBe(0);
+});

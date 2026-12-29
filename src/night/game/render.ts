@@ -1114,7 +1114,7 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
-    const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night;
+    const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
     if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
     r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut);
     if (!(run.classId === "human" && run.ultT > 0)) {

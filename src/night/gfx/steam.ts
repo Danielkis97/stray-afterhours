@@ -4,7 +4,7 @@ import { hash2 } from "../core/rng";
 import { District, MAP_H, MAP_W, T, TILE, idx, type CityMap } from "../world/map";
 import { Pix } from "./pixel";
 
-export const VENTS = 6, PACES = 12;
+export const VENTS = 10, PACES = 12;
 let lid_: HTMLCanvasElement | null = null;
 /** A cast lid seen from above and a little from the front: one dark edge, a lit upper rim, five slots. */
 export function lid(): HTMLCanvasElement {
@@ -21,7 +21,7 @@ export class Steam {
   /** x, y, strength of every column in the picture, and how many there are. */
   readonly vents = new Float32Array(VENTS * 3); count = 0;
   constructor(map: CityMap) {
-    const seed = map.seed | 0, at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]), W = 15, H = 11;
+    const seed = map.seed | 0, at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? T.Void : map.tiles[idx(x, y)]), W = 18, H = 12;
     for (let cy = 0; cy * H < MAP_H; cy++) for (let cx = 0; cx * W < MAP_W; cx++) for (let n = 0; n < 4; n++) {
       const tx = cx * W + 2 + Math.floor(hash2(cx, cy, seed + 311 + n) * (W - 4)), ty = cy * H + 2 + Math.floor(hash2(cx, cy, seed + 331 + n) * (H - 4)), t = at(tx, ty);
       if ((t !== T.Road && t !== T.Alley) || map.district[idx(tx, ty)] === District.Park) continue;
