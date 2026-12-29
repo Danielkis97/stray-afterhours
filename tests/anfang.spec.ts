@@ -56,7 +56,7 @@ test("nobody is told of sleeping Wakers while all twelve are open, and no page s
 
 test("a page says click to a mouse and tap to a finger", async ({ page }) => {
   await open(page); await page.waitForSelector("#cr-save", { state: "visible" }); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`);
-  await page.click("#hub-codex"); await page.mouse.move(4, 4); await expect(page.locator("#codex-tip")).toContainText("Click a skill");
+  await page.evaluate(() => document.querySelector<HTMLElement>("#hub-codex")!.click()); await page.mouse.move(4, 4); await expect(page.locator("#codex-tip")).toContainText("Click a skill");
   await page.keyboard.press("Escape");
   await page.evaluate(() => { document.body.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true })); document.getElementById("hub-codex")!.click(); }); await expect(page.locator("#codex-tip")).toContainText("Tap a skill");
 });
@@ -115,7 +115,7 @@ test("whoever watched it from the settings of the title is not made to watch it 
 
 test("the opening can be watched again from the codex and the settings, and gives back what was open", async ({ page }) => {
   const errors = await open(page); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`);
-  await page.click("#hub-codex"); await page.click("#to-opening"); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await page.click("#op-skip"); await expect(page.locator("#to-opening")).toBeVisible();
+  await page.evaluate(() => document.querySelector<HTMLElement>("#hub-codex")!.click()); await page.click("#to-opening"); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await page.click("#op-skip"); await expect(page.locator("#to-opening")).toBeVisible();
   await page.keyboard.press("Escape"); await page.click("#hub-settings"); await page.locator('[data-set="opening"]').click(); await expect(page.locator(".opening")).toBeVisible(); await page.waitForTimeout(600); await page.keyboard.press("Escape"); await expect(page.locator('[data-set="opening"]')).toBeVisible();
   expect(errors).toEqual([]);
 });

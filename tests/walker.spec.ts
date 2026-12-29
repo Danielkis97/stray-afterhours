@@ -24,7 +24,8 @@ function look(p: Pix) {
   return { n, white: white / Math.max(1, n), x0, x1, y0, y1 };
 }
 const wear = (a: Appearance, slot: AnySlot, id: string): Appearance => ({ ...a, layers: { ...a.layers, [slot]: id } });
-const PLAIN: Appearance = { ...DEFAULT_APPEARANCE, layers: { ...DEFAULT_APPEARANCE.layers, hair: "none", neck: "none", back: "none", held: "none", headwear: "none", face: "none", hands: "none", brows: "flat", mouth: "smile", top: "tee", pants: "jeans", shoes: "sneakers", build: "slim", stance: "easy" } };
+// The hair has a colour of its own here: a dyed crop in the colour of the fur is the natural one, and is meant to be.
+const PLAIN: Appearance = { ...DEFAULT_APPEARANCE, colors: { ...DEFAULT_APPEARANCE.colors, hair: "#ff4fd8" }, layers: { ...DEFAULT_APPEARANCE.layers, hair: "none", neck: "none", back: "none", held: "none", headwear: "none", face: "none", hands: "none", brows: "flat", mouth: "smile", top: "tee", pants: "jeans", shoes: "sneakers", build: "slim", stance: "easy" } };
 
 test("every kind wears every option of every slot, from the front, the side and the back", () => {
   test.setTimeout(240_000);

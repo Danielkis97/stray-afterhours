@@ -152,6 +152,8 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
   };
   const pics = (sel: string) => [...root.querySelectorAll<HTMLCanvasElement>(sel)];
   let ready = false; // the ready-made ones are painted when somebody opens their rail
+  /** A dyed crop in the colour of the fur would be the natural one again: it starts with a colour one can see. */
+  const dyed = () => { if (a.colors.hair === a.colors.fur) a.colors.hair = a.colors.fur === "#ff4fd8" ? "#4a8af0" : "#ff4fd8"; };
   const worn = (s: AnySlot) => { const l = layerOptions(s), i = Math.max(0, l.findIndex((o) => o.id === a.layers[s])); return { l, i, cur: l[i] }; };
   const wear = (s: AnySlot, id: string): Appearance => ({ ...a, layers: { ...a.layers, [s]: id, ...(["eyes", "brows", "mouth", "hair"].includes(s) ? { face: "none", headwear: "none" } : s === "neck" ? { held: "none" } : s === "top" ? { held: "none", neck: "none", back: "none", stance: "easy" } : s === "back" ? { neck: "none", hair: "none" } : s === "hands" ? { held: "none", stance: "easy" } : {}) } });
   const render = () => {
@@ -185,10 +187,10 @@ export function openCreator(root: HTMLElement, opts: { name: string; appearance?
     else if (b.dataset.rail) { rail = RAILS.find((r) => r.id === b.dataset.rail)!; slot = rail.slots[0] ?? slot; }
     else if (b.dataset.arch) a.archetype = b.dataset.arch as Appearance["archetype"];
     else if (b.dataset.pick) slot = b.dataset.pick as AnySlot;
-    else if (b.dataset.opt) { const [s, id] = b.dataset.opt.split(":"); a.layers[s as AnySlot] = id; }
+    else if (b.dataset.opt) { const [s, id] = b.dataset.opt.split(":"); a.layers[s as AnySlot] = id; if (id === "crop") dyed(); }
     else if (b.dataset.step) {
       const [s, dir] = b.dataset.step.split(":") as [AnySlot, string], { l, i } = worn(s);
-      a.layers[s] = l[(i + Number(dir) + l.length) % l.length].id; slot = s;
+      a.layers[s] = l[(i + Number(dir) + l.length) % l.length].id; slot = s; if (s === "hair" && a.layers.hair === "crop") dyed();
     } else if (b.dataset.off) { slot = b.dataset.off as AnySlot; a.layers[slot] = "none"; }
     else if (b.dataset.color) { const [k, c] = b.dataset.color.split(":"); a.colors[k as Paint] = c; if (k === "hair" && a.layers.hair === "none") a.layers.hair = "crop"; } // the natural crop is as brown as the fur: whoever picks a colour wants to see it
     else if (b.dataset.preset) a = structuredClone(PRESETS[Number(b.dataset.preset)].a);
