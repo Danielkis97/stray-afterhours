@@ -93,60 +93,64 @@ let kin: Uint8Array | null = null;
 const NX = [0, 0, -1, 1, -1, 1, -1, 1], NY = [-1, 1, 0, 0, -1, -1, 1, 1];
 
 // ---------------------------------------------------------------- directions for what was painted by hand
-let room = 0, far: Uint8Array[] = [], seam: Uint8Array[] = [], kind = new Uint8Array(0), lum = new Uint8Array(0), gx = new Float32Array(0), gy = new Float32Array(0);
+let room = 0, far = new Uint8Array(0), kind = far, lum = far, gx = new Float32Array(0), gy = gx, near8 = new Uint32Array(0);
 function roomFor(n: number) {
-  if (n <= room) return; room = n; far = Array.from({ length: 8 }, () => new Uint8Array(n)); seam = Array.from({ length: 8 }, () => new Uint8Array(n));
-  kind = new Uint8Array(n); lum = new Uint8Array(n); gx = new Float32Array(n); gy = new Float32Array(n);
+  if (n <= room) return; room = n; far = new Uint8Array(n); kind = new Uint8Array(n); lum = new Uint8Array(n); gx = new Float32Array(n); gy = new Float32Array(n); near8 = new Uint32Array(n);
 }
-// Eight ways to look for the next edge, first the four that one row from the top down can answer.
+// Eight ways to look for the next edge, first the four that one pass from the top down can answer.
 const LX = [-1, -1, 0, 1, 1, 1, 0, -1], LY = [0, -1, -1, -1, 0, 1, 1, 1], S = Math.SQRT1_2, UX = LX.map((x, k) => (LY[k] ? x * S : x)), UY = LY.map((y, k) => (LX[k] ? y * S : y));
+const NEXT = Uint8Array.from({ length: 256 }, (_, i) => (Math.min(15, (i >> 4) + 1) << 4) | Math.min(15, (i & 15) + 1));
 const OUT = 0, IN = 1, LINE = 2, RIM = 3;
 /**
  * Directions for a painted sprite. The silhouette is blown up: a wide plateau that faces the viewer and leans a little
  * upwards, sides that turn away over a few pixels. Drawn dark lines inside split it into parts that are round on their
  * own (an arm on a chest, a head on a collar). Light and shade inside one colour count as folds. Nothing is shiny.
+ * It works on the box of the figure with one empty pixel all round, so nobody has to ask where the picture ends.
  */
 export function guess(p: Body): Uint8Array {
-  const { w, h, data } = p, n = w * h, form = new Uint8Array(n).fill(UNKNOWN); roomFor(n + w); kind.fill(OUT, n, n + w); let area = 0;
-  for (let i = 0; i < n; i++) { const c = data[i]; if (c >>> 24 > 200) { area++; kind[i] = IN; lum[i] = ((c & 255) * 77 + ((c >>> 8) & 255) * 150 + ((c >>> 16) & 255) * 29) >> 8; } else { kind[i] = OUT; lum[i] = 0; } }
+  const { w: pw, h: ph, data } = p, form = new Uint8Array(pw * ph).fill(UNKNOWN); let x0 = pw, x1 = -1, y0 = ph, y1 = -1, area = 0;
+  for (let y = 0, i = 0; y < ph; y++) for (let x = 0; x < pw; x++, i++) if (data[i] >>> 24 > 200) { area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
   if (!area) return form;
+  const w = x1 - x0 + 3, h = y1 - y0 + 3, n = w * h; roomFor(n); const K = kind, L = lum, D = near8, F = far, A = gx, B = gy; K.fill(OUT, 0, n); L.fill(0, 0, n); D.fill(0, 0, n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1, q = (y0 + y - 1) * pw + x0; x < w - 1; x++, i++, q++) { const c = data[q]; if (c >>> 24 > 200) { K[i] = IN; D[i] = c; L[i] = ((c & 255) * 77 + ((c >>> 8) & 255) * 150 + ((c >>> 16) & 255) * 29) >> 8; } }
   // The ink round the outside, and the dark lines inside: darker than what lies on both sides of them.
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    if (kind[i] === OUT) continue; const v = lum[i];
-    if (v < 54 && (x === 0 || kind[i - 1] === OUT || x === w - 1 || kind[i + 1] === OUT || y === 0 || kind[i - w] === OUT || y === h - 1 || kind[i + w] === OUT)) { kind[i] = RIM; continue; }
-    if (v > 60 || x < 2 || y < 2 || x > w - 3 || y > h - 3) continue; const lim = v + 24;
-    if ((dark(i - 1, i - 2, lim) && dark(i + 1, i + 2, lim)) || (dark(i - w, i - 2 * w, lim) && dark(i + w, i + 2 * w, lim))) kind[i] = LINE;
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    const v = L[i]; if (K[i] === OUT || v > 60) continue;
+    if (v < 54 && (K[i - 1] === OUT || K[i + 1] === OUT || K[i - w] === OUT || K[i + w] === OUT)) { K[i] = RIM; continue; }
+    if (x < 2 || y < 2 || x > w - 3 || y > h - 3) continue; const lim = v + 24;
+    if ((dark(i - 1, i - 2, lim) && dark(i + 1, i + 2, lim)) || (dark(i - w, i - 2 * w, lim) && dark(i + w, i + 2 * w, lim))) K[i] = LINE;
   }
-  // A dark spot in the fur is no line: a line goes on, on two sides.
-  for (let i = w + 1; i < n - w - 1; i++) if (kind[i] === LINE) { let m = 0; for (let k = 0; k < 8; k++) if (kind[i + LX[k] + LY[k] * w] >= LINE) m++; if (m < 2) kind[i] = IN; }
+  // A dark spot in the fur is no line: a line goes on, on two sides. (Looked at first, taken away after: else a line is eaten up from its end.)
+  const spots: number[] = [];
+  for (let i = w + 1; i < n - w - 1; i++) if (K[i] === LINE) { let m = 0; for (let k = 0; k < 8; k++) if (K[i + LX[k] + LY[k] * w] >= LINE) m++; if (m < 2) spots.push(i); }
+  for (const i of spots) K[i] = IN;
   // How far it is to the edge of the figure and to the next line, eight ways: each answer comes from the pixel before.
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (kind[i] === IN || kind[i] === LINE) for (let k = 0; k < 4; k++) step(k, x, y, i, w, h);
-  for (let y = h - 1, i = n - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, i--) if (kind[i] === IN || kind[i] === LINE) for (let k = 4; k < 8; k++) step(k, x, y, i, w, h);
-  const R = Math.max(2.6, Math.min(6, Math.sqrt(area) * 0.13 + 0.6)), fall = curve(R, 1), soft = curve(Math.min(3.2, R * 0.7), 0.62);
-  for (let i = 0; i < n; i++) {
-    if (kind[i] !== IN) continue; let a = 0, b = 0;
-    for (let k = 0; k < 8; k++) { const q = (k & 1) << 4, f = fall[q + far[k][i]], s = soft[q + seam[k][i]], v = f > s ? f : s; a += UX[k] * v; b += UY[k] * v; }
-    // A fold: brighter on one side than on the other, but still the same stuff. Light comes from above on the left.
-    const l = lum[i - 1], r = lum[i + 1], u = lum[i - w], d = lum[i + w];
-    if (kind[i - 1] === IN && kind[i + 1] === IN) { const q = l - r; if ((q > 18 || q < -18) && q < 76 && q > -76 && alike(data[i - 1], data[i + 1])) a += q * 0.01; }
-    if (kind[i - w] === IN && kind[i + w] === IN) { const q = u - d; if ((q > 18 || q < -18) && q < 76 && q > -76 && alike(data[i - w], data[i + w])) b += q * 0.01; }
-    gx[i] = a; gy[i] = b;
+  const R = Math.max(2.6, Math.min(6, Math.sqrt(area) * 0.13 + 0.6)), fall = curve(R, 1), soft = curve(Math.min(3.2, R * 0.7), 0.62); A.fill(0, 0, n); B.fill(0, 0, n);
+  // Both counts lie in one byte: steps to the edge of the figure times 16, steps to the next line; `bend` says what a byte is worth.
+  const bend = new Float32Array(512); for (let i = 0; i < 512; i++) bend[i] = Math.max(fall[((i >> 8) << 4) | ((i >> 4) & 15)], soft[((i >> 8) << 4) | (i & 15)]);
+  for (let k = 0; k < 8; k++) {
+    const o = LX[k] + LY[k] * w, ux = UX[k], uy = UY[k], q = (k & 1) << 8, end = k > 3 ? w - 1 : n - w, to = k > 3 ? -1 : 1; F.fill(14, 0, n);
+    for (let i = k > 3 ? n - w - 1 : w; i !== end; i += to) {
+      const t = K[i]; if (t !== IN) { if (t === LINE) F[i] = NEXT[F[i + o]] & 240; continue; }
+      const c = NEXT[F[i + o]], v = bend[q | c]; F[i] = c; if (v > 0) { A[i] += ux * v; B[i] += uy * v; }
+    }
   }
-  for (let i = 0; i < n; i++) {
-    if (kind[i] !== IN) continue; let a = gx[i] * 2, b = gy[i] * 2, m = 2;
-    if (kind[i - 1] === IN) { a += gx[i - 1]; b += gy[i - 1]; m++; } if (kind[i + 1] === IN) { a += gx[i + 1]; b += gy[i + 1]; m++; }
-    if (kind[i - w] === IN) { a += gx[i - w]; b += gy[i - w]; m++; } if (kind[i + w] === IN) { a += gx[i + w]; b += gy[i + w]; m++; }
-    a = (a / m) * 0.54; b = (b / m) * 0.54 - 0.1; const l = a * a + b * b; if (l > 0.95) { const q = Math.sqrt(0.95 / l); a *= q; b *= q; form[i] = code(a, b, 0.224); } else form[i] = code(a, b, Math.sqrt(1 - l));
+  for (let i = w; i < n - w; i++) {
+    if (K[i] !== IN) continue;
+    // A fold: brighter on one side than on the other, but still the same stuff. Light comes from above on the left.
+    if (K[i - 1] === IN && K[i + 1] === IN) { const q = L[i - 1] - L[i + 1]; if ((q > 18 || q < -18) && q < 76 && q > -76 && alike(D[i - 1], D[i + 1])) A[i] += q * 0.01; }
+    if (K[i - w] === IN && K[i + w] === IN) { const q = L[i - w] - L[i + w]; if ((q > 18 || q < -18) && q < 76 && q > -76 && alike(D[i - w], D[i + w])) B[i] += q * 0.01; }
+  }
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1, at = (y0 + y - 1) * pw + x0; x < w - 1; x++, i++, at++) {
+    if (K[i] !== IN) continue; let a = A[i] * 2, b = B[i] * 2, m = 2;
+    if (K[i - 1] === IN) { a += A[i - 1]; b += B[i - 1]; m++; } if (K[i + 1] === IN) { a += A[i + 1]; b += B[i + 1]; m++; }
+    if (K[i - w] === IN) { a += A[i - w]; b += B[i - w]; m++; } if (K[i + w] === IN) { a += A[i + w]; b += B[i + w]; m++; }
+    a = (a / m) * 0.54; b = (b / m) * 0.54 - 0.1; const l = a * a + b * b; if (l > 0.95) { const q = Math.sqrt(0.95 / l); a *= q; b *= q; form[at] = code(a, b, 0.224); } else form[at] = code(a, b, Math.sqrt(1 - l));
   }
   edge(p, form); return form;
 }
 /** The nearer or the second pixel is lighter: a line may be two pixels wide. */
 const dark = (a: number, b: number, lim: number) => (kind[a] !== OUT && lum[a] > lim) || (kind[b] !== OUT && lum[b] > lim && kind[a] !== OUT);
-function step(k: number, x: number, y: number, i: number, w: number, h: number) {
-  const u = x + LX[k], v = y + LY[k], q = v * w + u, F = far[k], L = seam[k];
-  if (u < 0 || v < 0 || u >= w || v >= h || kind[q] === OUT || kind[q] === RIM) { F[i] = 1; L[i] = 15; return; }
-  const f = F[q] + 1; F[i] = f > 15 ? 15 : f; if (kind[q] === LINE) L[i] = 1; else { const l = L[q] + 1; L[i] = l > 15 ? 15 : l; }
-}
 /** How much an edge t steps away bends the surface; the second half is for the slanting ways, whose steps are longer. */
 function curve(R: number, k: number) { const t = new Float32Array(32); for (let i = 1; i < 15; i++) for (const q of [0, 1]) { const d = 1 - ((q ? i * 1.4142 : i) - 1) / R; t[q * 16 + i] = d > 0 ? k * d * (0.35 + 0.65 * d) : 0; } return t; }
 /** The same stuff in other light: the shares of red, green and blue stay about the same. */
@@ -156,17 +160,17 @@ function alike(a: number, b: number) {
 }
 /** Lines and the dark edge take the direction of the nearest pixel inside. */
 function edge(p: Body, form: Uint8Array) {
-  const { w, h } = p, n = w * h;
-  for (let round = 0; round < 4; round++) {
-    const got: number[] = []; let open = 0;
-    for (let i = 0; i < n; i++) {
-      if (form[i] !== UNKNOWN || kind[i] === OUT) continue; const x = i % w; let v = UNKNOWN;
+  const { w, h, data } = p, n = w * h; let miss: number[] = []; for (let i = 0; i < n; i++) if (form[i] === UNKNOWN && data[i] >>> 24 > 200) miss.push(i);
+  for (let round = 0; round < 4 && miss.length; round++) {
+    const got: number[] = [], rest: number[] = [];
+    for (const i of miss) {
+      const x = i % w; let v = UNKNOWN;
       for (let k = 0; k < 8 && v === UNKNOWN; k++) { const u = x + NX[k], q = i + NX[k] + NY[k] * w; if (u >= 0 && u < w && q >= 0 && q < n && form[q] !== UNKNOWN) v = form[q]; }
-      if (v === UNKNOWN) open++; else got.push(i, v);
+      if (v === UNKNOWN) rest.push(i); else got.push(i, v);
     }
-    for (let k = 0; k < got.length; k += 2) form[got[k]] = got[k + 1]; if (!open) return; if (!got.length) break;
+    for (let k = 0; k < got.length; k += 2) form[got[k]] = got[k + 1]; if (!got.length) break; miss = rest;
   }
-  for (let i = 0; i < n; i++) if (form[i] === UNKNOWN && kind[i] !== OUT) form[i] = 0;
+  for (const i of miss) if (form[i] === UNKNOWN) form[i] = 0;
 }
 
 /** A body painted by hand: from here on it carries directions, guessed if nobody knows them. */
