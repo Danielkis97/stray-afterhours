@@ -20,7 +20,8 @@ function postAt(c: Collision, x: number, y: number) {
   return null;
 }
 
-export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number) {
+/** `steady`: he is never pushed against the way he wants to go (from rules 5 on; before that he could tremble in a niche). */
+export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady = true) {
   const far = Math.hypot(dx, dy); if (!far) return false;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (CELL / 2))), sx = dx / steps, sy = dy / steps, len = far / steps, ux = dx / far, uy = dy / far; let hit = false;
   for (let i = 0; i < steps; i++) {
@@ -28,7 +29,7 @@ export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy:
     if (sx) { if (!wall(c, e.x + sx, e.y, r)) e.x += sx; else hit = true; }
     if (sy) { if (!wall(c, e.x, e.y + sy, r)) e.y += sy; else hit = true; }
     const p = postAt(c, e.x, e.y); if (p) { hit = true; round(c, e, p, x0, y0, ux, uy, len, r); }
-    else if ((e.x - x0) * ux + (e.y - y0) * uy < len * LOST) corner(c, e, x0, y0, ux, uy, len, r);
+    else if ((e.x - x0) * ux + (e.y - y0) * uy < len * LOST) corner(c, e, x0, y0, ux, uy, len, r, steady);
   }
   return hit;
 }
@@ -46,9 +47,9 @@ function round(c: Collision, e: { x: number; y: number }, p: { x: number; y: num
   e.x = x0; e.y = y0;
 }
 /** A shoulder on a corner: the nearest side on which the way ahead is free, not further than SHOULDER. */
-function corner(c: Collision, e: { x: number; y: number }, x0: number, y0: number, ux: number, uy: number, len: number, r: number) {
+function corner(c: Collision, e: { x: number; y: number }, x0: number, y0: number, ux: number, uy: number, len: number, r: number, steady: boolean) {
   // Along a straight wall he slides by himself; only somebody who walks against one gets a push.
-  const px = Math.abs(ux) > Math.abs(uy) ? 0 : 1, py = 1 - px, fx = px ? 0 : Math.sign(ux) * 5, fy = px ? Math.sign(uy) * 5 : 0; let left = true, right = true;
+  const px = Math.abs(ux) > Math.abs(uy) ? 0 : 1, py = 1 - px, fx = px ? 0 : Math.sign(ux) * 5, fy = px ? Math.sign(uy) * 5 : 0, along = px * ux + py * uy; let left = !(steady && along > 0.1), right = !(steady && along < -0.1);
   if (!wall(c, x0 + fx, y0 + fy, r)) return;
   for (let k = 1; k <= SHOULDER && (left || right); k++) for (const s of [1, -1]) {
     if (s > 0 ? !right : !left) continue; const x = x0 + px * k * s, y = y0 + py * k * s;

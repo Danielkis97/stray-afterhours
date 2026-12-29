@@ -109,3 +109,16 @@ test("a night with work in it replays to the last cap", async () => {
     const b = G.Run.replay("cat", {}, 31337, 1, JSON.parse(JSON.stringify(r.log)), { openShrine() {}, pickShrine() {} }), key = (q: any) => [q.score, q.kills, q.caps, Math.round(q.px * 100), Math.round(q.py * 100), Math.round(q.hp * 100), q.wave, q.deeds.boons.join(), q.deeds.list.map((w: any) => [w.x, w.y, w.deed.t, w.deed.n, w.done].join()).join()].join("|"); return { same: key(r) === key(b), key: key(r), boons, id: o.deed.id }; });
   console.log(JSON.stringify(out)); expect(out.same).toBe(true);
 });
+
+test("the weight never stays on a roof: off a flight it comes down where the dragon last stood", async () => {
+  test.setTimeout(120_000); const page = await room(SETUP);
+  const out = await page.evaluate(() => { const G = (globalThis as any).G, n = { 5: { over: 0, roof: 0 }, 4: { over: 0, roof: 0 } } as Record<number, { over: number; roof: number }>;
+    for (const rules of [5, 4]) for (let s = 1; s <= 24; s++) { const r = G.calm(new G.Run("dragon", {}, s * 31337, 1, [], [], "city", [], null, rules)); r.hurtPlayer = () => {}; const o = r.objectives.find((q: any) => q.deed?.id === "weight"); if (!o) continue;
+      r.level = 5; r.skills = []; r.px = o.x; r.py = o.y; const go = (x: number, y: number, d: boolean) => { r.step(1 / 60, x, y, d); r.phase = "play"; r.xp = 0; r.enemies = []; }; for (let i = 0; i < 5; i++) go(0, 0, false); if (!o.deed.held) continue;
+      let to: number[] | null = null; const free = (x: number, y: number) => !r.col.circleBlocked(x, y, 6);
+      for (let a = 0; a < 16 && !to; a++) { const x = Math.cos(a / 8 * Math.PI), y = Math.sin(a / 8 * Math.PI); for (let d = 40; d < 220 && !to; d += 8) { let deep = true; for (let j = -24; j <= 24; j += 8) for (let i = -24; i <= 24; i += 8) if (free(r.px + x * d + i, r.py + y * d + j)) deep = false; if (deep) to = [x, y, d]; } }
+      if (!to) continue; const x0 = r.px, y0 = r.py; r.useAbility(); for (let i = 0; i < 300 && r.ability.on && Math.hypot(r.px - x0, r.py - y0) < to[2]; i++) go(to[0], to[1], false); if (!r.ability.on) continue;
+      n[rules].over++; go(to[0], to[1], true); let near = 1e9; for (let y = -60; y <= 60; y += 3) for (let x = -60; x <= 60; x += 3) if (free(o.x + x, o.y + y)) near = Math.min(near, Math.hypot(x, y)); if (!o.deed.held && near >= 18) n[rules].roof++; }
+    return n; });
+  console.log(JSON.stringify(out)); expect(out[5].over).toBeGreaterThan(4); expect(out[5].roof).toBe(0); expect(out[4].roof).toBeGreaterThan(0);
+});

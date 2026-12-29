@@ -44,3 +44,13 @@ test("a wall is still a wall, and a night from before walks as it always did", a
     return { walls, moved, same: a.x === b.x && a.y === b.y }; });
   console.log(JSON.stringify(out)); expect(out.walls).toBeGreaterThan(20); expect(out.moved).toBe(0); expect(out.same).toBe(true);
 });
+
+test("nobody trembles in a niche: whoever holds a key against stepped walls slides or stands, he is not thrown back and forth", async () => {
+  test.setTimeout(120_000); const page = await room(SETUP);
+  const out = await page.evaluate(() => { const G = (globalThis as any).G, rng = new G.Rng(9), n = { now: 0, before: 0 }; let holds = 0;
+    const shakes = (r: any, x: number, y: number, ux: number, uy: number, steady: boolean) => { const e = { x, y }; let turns = 0, last = 0; for (let i = 0; i < 150; i++) { const a = e.x, b = e.y; G.glide(r.col, e, ux * 2.13, uy * 2.13, 6, steady); const d = (e.x - a) * uy - (e.y - b) * ux; if (i > 60 && Math.abs(d) > 0.5) { if (d * last < 0) turns++; last = d; } } return turns > 20; };
+    const r = G.make(501, 5), one = [shakes(r, 2575.7, 3043, Math.SQRT1_2, -Math.SQRT1_2, false), shakes(r, 2575.7, 3043, Math.SQRT1_2, -Math.SQRT1_2, true)];
+    for (const s of [501, 77, 4242]) { const q = G.make(s, 5); for (let k = 0; k < 900; k++) { const x = (24 + rng.next() * 208) * 16, y = (24 + rng.next() * 208) * 16; if (q.col.circleBlocked(x, y, 6)) continue; holds++; const a = rng.int(8) * Math.PI / 4; if (shakes(q, x, y, Math.cos(a), Math.sin(a), true)) n.now++; if (shakes(q, x, y, Math.cos(a), Math.sin(a), false)) n.before++; } }
+    return { one, holds, n }; });
+  console.log(JSON.stringify(out)); expect(out.one).toEqual([true, false]); expect(out.n.before).toBeGreaterThan(8); expect(out.n.now).toBeLessThan(out.n.before * 0.15);
+});

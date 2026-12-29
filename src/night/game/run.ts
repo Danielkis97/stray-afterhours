@@ -1175,7 +1175,7 @@ export class Run {
     if (g > 0) { this.burnGot += g; this.heal(g); }
   }
   /** Every step the player makes or is pulled along: from rules 4 on he slips past posts and corners (world/glide). */
-  walk(p: { x: number; y: number }, dx: number, dy: number, since = 4) { return this.rules >= since ? glide(this.col, p, dx, dy, 6) : this.col.move(p, dx, dy, 6); }
+  walk(p: { x: number; y: number }, dx: number, dy: number, since = 4) { return this.rules >= since ? glide(this.col, p, dx, dy, 6, this.rules >= 5) : this.col.move(p, dx, dy, 6); }
   heal(n: number) {
     if (this.hp <= 0 || this.law?.has("lives")) return;
     this.dive?.finds.overflow(this.hp + n - this.stats.maxHp);
