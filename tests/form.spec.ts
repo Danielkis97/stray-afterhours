@@ -81,3 +81,7 @@ test("the painters that build from surfaces say it themselves", async () => {
   expect(F.DIRS[at(-12, 0) & 31][0]).toBeLessThan(-0.6); expect(F.DIRS[at(12, 0) & 31][0]).toBeGreaterThan(0.6); expect(F.DIRS[at(0, -12) & 31][1]).toBeLessThan(-0.6);
   expect(at(0, 0) & 32).toBe(32); expect(at(-9, 0) & 32).toBe(0);
 });
+
+test("the painted-in light has a factor for every direction: brighter from above on the left, darker from below", () => {
+  for (const t of [F.BAKED_FIG, F.BAKED_PROP]) { expect(t.length).toBe(32); for (const k of t) { expect(k).toBeGreaterThan(0.4); expect(k).toBeLessThan(1.6); } expect(t[F.code(-0.5, -0.6, 0.6)]).toBeGreaterThan(1.3 * t[F.code(0, 0.8, 0.6)]); }
+});
