@@ -35,6 +35,8 @@ const STAGE: Record<string, Stage> = {
 const NONE: Stage = {};
 /** Mist that belongs to a place: more of it in the park and at the water. */
 const PLACE = [0, 0, 0.22, 0.26, 0.08];
+/** How much of the last rain still stands in the streets on a dry night: Neon Row never dries, the market has just been hosed down, the park drinks everything. */
+const DAMP = [0.24, 0.52, 0, 0.36, 0.14];
 export type Place = { sky: Sky; /** which hour the bell has struck */ hour: number; /** the light from everywhere, 0 to 1 each */ amb: [number, number, number]; district?: number; x: number; y: number; calm: boolean; /** under the ground or under a roof: no moon */ shut?: boolean; wet?: number; lift?: number; /** where the bell hangs, if one can see it */ bell?: { x: number; y: number } };
 
 /** "#rrggbb" as three numbers from 0 to 1. */
@@ -43,7 +45,7 @@ const at = (hour: number) => FROM + (TO - FROM) * ((((hour % HOURS) + HOURS) % H
 
 export class Moonlight {
   private hour = -1; private a = at(0); private a0 = at(0); private a1 = at(0); private swing = SWING; private t = 0;
-  private stroke = 9; private ox = 0; private oy = 0; private fog = -1;
+  private stroke = 9; private ox = 0; private oy = 0; private fog = -1; private damp = -1;
   private wait = 6 + Math.random() * 10; private bolt = 9; private ba = 0;
   /** For looking at it: a lightning now, from this side. */
   flash(side: number) { this.wait = 20; this.bolt = 0; this.ba = side; }
@@ -101,7 +103,8 @@ export class Moonlight {
     this.stroke += dt;
     if (this.stroke < STROKE) { const q = this.ring, k = this.stroke / STROKE; q.x = this.ox; q.y = this.oy; q.r = this.from + this.stroke * SPEED; q.k = Math.min(1, k * 9) * (1 - k * k) * (p.calm ? 0.35 : 1); air.toll = q; } else air.toll = null;
     const wet = p.wet ?? 1, haze = Math.min(1, S.fog + (PLACE[p.district ?? 0] ?? 0)); this.fog = this.fog < 0 ? haze : this.fog + (haze - this.fog) * (1 - Math.exp(-dt * 0.8));
-    air.film = S.film * wet; air.puddle = p.shut ? 0.6 : S.puddle * Math.max(0.5, wet); air.edge = S.edge; air.fog = p.shut ? 0.3 : this.fog;
+    const lies = p.shut || p.wet !== undefined ? 0 : DAMP[p.district ?? 0] ?? 0; this.damp = this.damp < 0 ? lies : this.damp + (lies - this.damp) * (1 - Math.exp(-dt * 0.8));
+    air.film = Math.max(S.film * wet, this.damp); air.puddle = p.shut ? 0.6 : Math.max(S.puddle * Math.max(0.5, wet), Math.min(1, this.damp * 1.9)); air.edge = S.edge - this.damp * 0.16 * (1 - S.film); air.fog = p.shut ? 0.3 : this.fog;
     const g = (p.amb[0] + p.amb[1] + p.amb[2]) / 3; for (let i = 0; i < 3; i++) air.mist[i] = Math.min(1, (p.amb[i] * 0.55 + g * 0.45) * 1.35);
     // A keeper brings their own air; it comes with them and goes with them.
     const st = this.stage, on = this.reign += ((this.who === null ? 0 : 1) - this.reign) * (1 - Math.exp(-dt * 1.3));
