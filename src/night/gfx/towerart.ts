@@ -1,6 +1,7 @@
 // How the Tower looks (rules in game/tower, the rooms themselves in gfx/dial): the big hand that counts the stroke, whoever
 // you were a moment ago, plates, wheels and bells, the extra works that run across the dial, stairs, columns and the way
 // time runs back when the bell goes. Drawing only: nothing in here feeds back into the run.
+import { CLIMBS } from "./tone";
 import { mix, type Pix } from "./pixel";
 import { ctxText, textWidth } from "./font";
 import { cog, cogFrame, cogSteps, dialAhead, dialPicture, disk, facing, STEPS, THEME, tone, tones } from "./dial";
@@ -25,7 +26,7 @@ export const SELF_COL = ["#ffd27a", "#ffab66", "#ff8a7e", "#ff7ab4", "#dc80ff", 
 export const selfColor = (n: number) => SELF_COL[(n - 1) % SELF_COL.length];
 export const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"];
 /** The night in each quarter, before the lamps. */
-export const TOWER_NIGHT = ["#7a6a70", "#5c7690", "#8a8694", "#6660a4"];
+export const TOWER_NIGHT = CLIMBS.map((q) => q.amb);
 const DEEP = ["#0b0608", "#040a12", "#0a090f", "#04031a"];
 const GOAL_COL: Record<Goal, string> = { weights: "#ffcf6a", swarm: "#ff7a5a", winding: "#8ae0ff", relay: "#ffe08a", twins: "#ff7ad0", boss: "#ff3a5a", mirror: "#c39bff", scales: "#8affa0", flame: "#ff9a3a", watch: "#d8f040", minute: "#fff0a8" };
 

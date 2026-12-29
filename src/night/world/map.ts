@@ -85,7 +85,7 @@ export type Prop = {
   light?: { color: string; radius: number; y: number };
 };
 
-export type Light = { x: number; y: number; r: number; color: string; flicker?: number };
+export type Light = { x: number; y: number; r: number; /** how high it hangs over the ground */ h?: number; color: string; flicker?: number };
 
 export type Motif = { kind: "paw" | "rose" | "scorch" | "mural" | "koi" | "moon" | "eye" | "waves"; x: number; y: number; r: number };
 /** A boardwalk: the line it follows (pixels) and how wide it is. Its planks lie across that line (gfx/terrain). */
@@ -374,7 +374,7 @@ export function generateCity(seed: number): CityMap {
     return Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 40;
   });
 
-  for (const p of kept) if (p.light) lights.push({ x: p.x, y: p.y + p.light.y, r: p.light.radius, color: p.light.color, flicker: p.kind === "lamp" && rng.chance(0.08) ? rng.next() : undefined });
+  for (const p of kept) if (p.light) lights.push({ x: p.x, y: p.y + p.light.y, h: -p.light.y, r: p.light.radius, color: p.light.color, flicker: p.kind === "lamp" && rng.chance(0.08) ? rng.next() : undefined });
 
   return { seed, tiles, district, buildings, props: kept, lights, spawn, plazas, lots, roadsV: vx, roadsH: hy };
 }

@@ -5,6 +5,7 @@
 // that really fall across the figure. The result is quantised to hand-picked colour ramps, so it stays pixel art.
 import { Pix, rgba } from "./pixel";
 import { crisp, harder, lineOf, nightCloth } from "./crisp";
+import { FLAT, NOTHING, SHINY, UNKNOWN, code } from "./form";
 
 export type Light = { x: number; y: number; z: number; c: string; p: number; r: number };
 export type Brush = { mat?: number; tone?: number; em?: string; make?: boolean; air?: boolean; own?: boolean; empty?: boolean }; // own: only on the part being painted; empty: only where nothing is // air: a bare glowing pixel where nothing is
@@ -180,7 +181,8 @@ export class Rig {
   render(rim = "#5a8cff", rimK = 0.5): Pix {
     const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim);
     const L = this.lights.map((l) => ({ x: this.T(l.x, l.y)[0], y: this.T(l.x, l.y)[1], z: l.z, v: rgba(l.c), p: l.p, r: l.r }));
-    const step = new Int8Array(w * h), dark = new Uint8Array(w * h);
+    const step = new Int8Array(w * h), dark = new Uint8Array(w * h), form = (out.form = new Uint8Array(w * h).fill(UNKNOWN)); // the surfaces know which way they face (gfx/form)
+    for (let i = 0; i < form.length; i++) if (m[i]) form[i] = (nz[i] > 0.995 ? FLAT : code(nx[i], ny[i], nz[i])) | (this.mats[m[i] - 1].spec > 2 ? SHINY : 0); else if (em[i]) form[i] = NOTHING;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, mi = m[i]; if (!mi) continue;
       const mat = this.mats[mi - 1], n = mat.ramp.length - 1, a = nx[i], b = ny[i], c = nz[i];

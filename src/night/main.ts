@@ -24,7 +24,7 @@ import { arcanaTip, cityList, cityTips, fitTip, handTip, pageTip, radioStep, typ
 import { openingPage, runOpening, skipHint, type Opening } from "./ui/opening";
 import { bossRig, type Box } from "./gfx/bossrig";
 import { CHANGE, ENTRANCE, Warm, bossSlices, type Scene as WarmScene } from "./gfx/warm";
-import { atlasFrame, loadStreet } from "./gfx/streetatlas";
+import { atlasFrame, loadStreet, underMoon } from "./gfx/streetatlas";
 import { mix } from "./gfx/pixel";
 import { dashFor } from "./game/dashes";
 import { DECK_OWN, DECK_STREET, KITS } from "./data/kits";
@@ -249,7 +249,7 @@ document.getElementById("app")!.innerHTML = `
 <div class="toasts" id="toasts" role="status"></div>
 <div class="savenote hidden" id="savenote" role="alert"></div>`;
 
-const renderer = new Renderer($<HTMLCanvasElement>("world"));
+const renderer = new Renderer($<HTMLCanvasElement>("world")); underMoon(renderer.full);
 const input = new Input($("world"));
 const sound = new Sound();
 let profile: Profile = loadProfile();
@@ -1547,7 +1547,7 @@ function drawMinimap() {
   const t = performance.now() / 1000;
   const dot = (x: number, y: number, color: string, r = 2.5) => { const X = mx(x), Y = my(y); if (X < -4 || Y < -4 || X > 164 || Y > 164) return; c.fillStyle = "#000"; c.beginPath(); c.arc(X, Y, r + 1, 0, Math.PI * 2); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill(); };
   const pulse = (x: number, y: number, color: string) => { const k = (t * 1.2) % 1; c.globalAlpha = 1 - k; c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.arc(mx(x), my(y), 3 + k * 10, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; };
-  if (run.arena) { c.strokeStyle = airColor(run); c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  if (run.arena && !run.arena.hall) { c.strokeStyle = airColor(run); c.lineWidth = 1.5; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(mx(run.arena.x), my(run.arena.y), run.arenaRadius() * s, run.arenaRadius() * s * 0.72, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   for (const q of missionTargets(run.missions)) { if (q.big) pulse(q.x, q.y, q.color); dot(q.x, q.y, q.color, q.big ? 3 : 2.5); } // somebody by the road
   for (const o of run.objectives) {
     if (o.done && o.kind !== "shrine") continue;
@@ -2815,6 +2815,6 @@ async function boot() {
   else if (!activeCharacter(profile)) openCharacter(true);
   else offerResume();
   // Debug hook for tests and bots: dev server and the separate "bench" build only, never the playtest.
-  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, playOpening, get opening() { return opening; }, get worldMap() { return worldMap; }, warm, tempo, between, get ahead() { return ahead; } };
+  if (import.meta.env.DEV || import.meta.env.MODE === "bench") (window as unknown as { __night: unknown }).__night = { get run() { return run; }, get view() { return view; }, get hub() { return hub; }, startRun, dive: () => { place = "depths"; startRun(); }, climb: () => { place = "tower"; startRun(); }, ENEMIES, input, replayCheck, openStash, openShop, openContracts, openWorkshop, openHelp, openCharacter, openBoards, playOpening, get opening() { return opening; }, get worldMap() { return worldMap; }, warm, tempo, between, get ahead() { return ahead; } };
 }
 boot().catch((e) => { document.getElementById("curtain")?.remove(); reportError(e); trip(); requestAnimationFrame(frame); });

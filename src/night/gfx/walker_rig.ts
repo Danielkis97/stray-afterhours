@@ -6,6 +6,7 @@
 // once and sits right in all three views. One painter is reused for every picture: nothing is allocated per frame.
 import { Pix, rgba } from "./pixel";
 import { crisp, harder, lineOf } from "./crisp";
+import { NOTHING, SHINY, UNKNOWN, code } from "./form";
 
 export type V3 = [number, number, number]; // x to the right, y down, z towards the viewer; the soles stand on y 0
 /** calm: how much of the light and shadow it takes on, 1 all of it. A face is one clean surface, not a ball with six rings. */
@@ -237,7 +238,8 @@ export class Lit {
 
   render(rim: string, rimK: number, outline = "#14111f"): Pix {
     const { w, h, m, nx, ny, nz, z, part, adj, em } = this, out = new Pix(w, h), rv = rgba(rim), L = this.lights, O = out.data, zk = 0.95 / this.zoom;
-    const rr = rv & 255, rg = (rv >>> 8) & 255, rb = (rv >>> 16) & 255, step = this.step, dark = this.dark;
+    const rr = rv & 255, rg = (rv >>> 8) & 255, rb = (rv >>> 16) & 255, step = this.step, dark = this.dark, form = (out.form = new Uint8Array(w * h).fill(UNKNOWN));
+    for (let i = 0; i < form.length; i++) if (m[i]) form[i] = code(nx[i], ny[i], nz[i]) | (this.mats[m[i] - 1].spec > 2 ? SHINY : 0); else if (em[i]) form[i] = NOTHING;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, mi = m[i];
       if (!mi) continue;

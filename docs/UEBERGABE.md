@@ -107,10 +107,24 @@ Regeln und Zahlen stehen in `docs/REGELN4.md`. Alles läuft unter **Regelnummer 
 - Freischalten der Kämpfer (`wip/d-wecken`): bleibt beim Testen offen, der Schalter gilt nur für die Fassung im Laden.
 - Noch von niemandem mit der Hand gespielt: die Paare, die neuen Grenzen, sehr lange Nächte mit den Fähigkeiten.
 
-## Grafik: erst der Bericht (28.12.)
+## Grafik: Ausbau läuft (Ja des Besitzers am 29.12.)
 
-Der Besitzer will vor jedem Grafik-Umbau einen Bericht und entscheidet dann selbst. **Bis zu seinem Ja am Aussehen nichts umbauen**; Fehler beheben ist erlaubt. Bericht und Messung liegen nur lokal (`work/grafik-bericht.html`).
-Gemessen: Licht und Abschluss brauchen auf seiner Karte rund 0,1 ms, die Zeit geht beim Malen mit dem Prozessor drauf (Kreislinien der Grenzen, Eiskugel: tausende einzelne Rechtecke je Bild).
+Er hat beide Berichte gelesen und will jetzt den direkten Umbau: keine neuen Berichte, keine Vergleichsreihen. Reihenfolge: Licht, Figuren und Bosse, Welt und Stimmung, Tempo.
+Regeln, Spielstände und Zahlen bleiben, wie sie sind; Gefahren müssen immer lesbar bleiben.
+
+- **Licht** (`gfx/gpu.ts`, alles in Shadern): Eine Karte unter dem Bild kennt Wände, deren Höhe und die Art des Bodens. Laternen leuchten von ihrem Kopf auf ihren Fuß, Figuren und Dinge werfen ihren eigenen Umriss
+  als Schatten, nasser Boden spiegelt, Nebel liegt am Boden und wird von Lampen angeleuchtet, Regen ist nur im Licht zu sehen.
+- **Mond und Glocke** (`gfx/moonlight.ts`): Die Stadt ist eine Sonnenuhr. Mit jedem Schlag rücken alle Schatten eine Stunde weiter, eine warme Lichtwelle läuft durch die Straßen, Lampen verneigen sich.
+  Dort steht auch, was die Nacht bei jedem Boss tut (`STAGE`), das Sterben einzelner Laternen und das Gewitter. Nur Zeichnen, die Simulation fragt hier nie.
+- **Form** (`docs/FORM.md`, `gfx/form.ts`): Jede Figur trägt in den untersten Bits ihrer Farben, wohin sie zeigt. Das Licht liest das und nimmt den aufgemalten Schein heraus.
+- **Spuren** (`gfx/scars.ts`): Risse, Ruß, Reif und Trümmer bleiben liegen, glühen und kühlen aus.
+- **Nässe je Viertel** (`DAMP` in `gfx/moonlight.ts`): In Neon Row trocknet die Straße nie, im Park steht nichts. **Die fünf Stockwerke der Tiefe** haben je ein eigenes Licht (`BELOW` in `gfx/tone.ts`), eigene Nässe und eigenen Dunst (`CELLAR`, `VAPOUR` in `gfx/moonlight.ts`). **Dampf und Tritte** (`gfx/steam.ts`): Wo Gullideckel liegen und wer Ringe in Pfützen zieht; gemalt wird beides im Shader.
+- **Wind** (`gfx/breeze.ts`): Bäume, Blumen und Gras weichen Wind, Läufern, Explosionen und dem Glockenschlag aus. Die offene Welt benutzt dieselbe Biegung (`leaning`).
+- **Feuerring**: Die hintere Hälfte wird vor `emissive` in `renderer.behind()` gemalt und liegt hinter jedem, dessen Füße im Ring stehen; die vordere wie immer obenauf.
+- Der Testbrowser ist langsam und schaltet nach Sekunden selbst auf einfaches Licht (`easeLight`). Für Bilder vorher `pickLight("full")` rufen und `lowFx` festhalten, sonst sieht man das alte Licht und hält es für einen Fehler.
+- Aufgemalte lange Schatten werden beim Laden abgeschnitten, wenn der Mond scheint (`underMoon` in `gfx/streetatlas.ts`). Unter der Erde bleiben sie.
+- Wer keine Grafikkarte hat oder "einfaches Licht" wählt, sieht das alte Licht (`renderer.full` ist dann falsch). Langsame Rechner behalten Mond und Glocke, ohne Spiegel und Nebel.
+- Ruhiges Licht in den Einstellungen gilt überall: kein harter Blitz, kein Flackern.
 
 ## Der Stadt-Server (`server/undercity.mjs`)
 

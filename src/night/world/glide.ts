@@ -8,7 +8,9 @@ const A = 7.6, B = 4.6;
 /** How far off a corner somebody may hang and still be let past, and how much way has to be lost before that happens. */
 const SHOULDER = 16, LOST = 0.35;
 
-function solid(c: Collision, px: number, py: number) { return c.blocked(px, py) && !c.thin(px, py); }
+/** From rules 6 on nothing low or thin is in his way at all (world/low). */
+let over = false;
+function solid(c: Collision, px: number, py: number) { return c.blocked(px, py) && !c.thin(px, py) && !(over && c.under(px, py)); }
 /** The same body as in Collision.circleBlocked, only that posts do not count. */
 function wall(c: Collision, x: number, y: number, r: number) {
   return solid(c, x - r, y) || solid(c, x + r, y) || solid(c, x, y - r * 0.6) || solid(c, x, y + r * 0.4)
@@ -16,11 +18,14 @@ function wall(c: Collision, x: number, y: number, r: number) {
 }
 /** The post somebody stands in, if any. */
 function postAt(c: Collision, x: number, y: number) {
+  if (over) return null;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = c.post(x + i * CELL, y + j * CELL); if (p && ((x - p.x) / A) ** 2 + ((y - p.y) / B) ** 2 < 1) return p; }
   return null;
 }
 
-export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number) {
+/** `steady`: he is never pushed against the way he wants to go (from rules 5 on; before that he could tremble in a niche). */
+export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady = true, free = false) { over = free; try { return go(c, e, dx, dy, r, steady); } finally { over = false; } }
+function go(c: Collision, e: { x: number; y: number }, dx: number, dy: number, r: number, steady: boolean) {
   const far = Math.hypot(dx, dy); if (!far) return false;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (CELL / 2))), sx = dx / steps, sy = dy / steps, len = far / steps, ux = dx / far, uy = dy / far; let hit = false;
   for (let i = 0; i < steps; i++) {
@@ -28,7 +33,7 @@ export function glide(c: Collision, e: { x: number; y: number }, dx: number, dy:
     if (sx) { if (!wall(c, e.x + sx, e.y, r)) e.x += sx; else hit = true; }
     if (sy) { if (!wall(c, e.x, e.y + sy, r)) e.y += sy; else hit = true; }
     const p = postAt(c, e.x, e.y); if (p) { hit = true; round(c, e, p, x0, y0, ux, uy, len, r); }
-    else if ((e.x - x0) * ux + (e.y - y0) * uy < len * LOST) corner(c, e, x0, y0, ux, uy, len, r);
+    else if ((e.x - x0) * ux + (e.y - y0) * uy < len * LOST) corner(c, e, x0, y0, ux, uy, len, r, steady);
   }
   return hit;
 }
@@ -46,9 +51,9 @@ function round(c: Collision, e: { x: number; y: number }, p: { x: number; y: num
   e.x = x0; e.y = y0;
 }
 /** A shoulder on a corner: the nearest side on which the way ahead is free, not further than SHOULDER. */
-function corner(c: Collision, e: { x: number; y: number }, x0: number, y0: number, ux: number, uy: number, len: number, r: number) {
+function corner(c: Collision, e: { x: number; y: number }, x0: number, y0: number, ux: number, uy: number, len: number, r: number, steady: boolean) {
   // Along a straight wall he slides by himself; only somebody who walks against one gets a push.
-  const px = Math.abs(ux) > Math.abs(uy) ? 0 : 1, py = 1 - px, fx = px ? 0 : Math.sign(ux) * 5, fy = px ? Math.sign(uy) * 5 : 0; let left = true, right = true;
+  const px = Math.abs(ux) > Math.abs(uy) ? 0 : 1, py = 1 - px, fx = px ? 0 : Math.sign(ux) * 5, fy = px ? Math.sign(uy) * 5 : 0, along = px * ux + py * uy; let left = !(steady && along > 0.1), right = !(steady && along < -0.1);
   if (!wall(c, x0 + fx, y0 + fy, r)) return;
   for (let k = 1; k <= SHOULDER && (left || right); k++) for (const s of [1, -1]) {
     if (s > 0 ? !right : !left) continue; const x = x0 + px * k * s, y = y0 + py * k * s;

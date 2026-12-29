@@ -155,7 +155,7 @@ export class Land {
     }
   }
   map(spawn: { x: number; y: number }): CityMap {
-    for (const p of this.props) if (p.light) this.lights.push({ x: p.x, y: p.y + p.light.y, r: p.light.radius, color: p.light.color });
+    for (const p of this.props) if (p.light) this.lights.push({ x: p.x, y: p.y + p.light.y, h: -p.light.y, r: p.light.radius, color: p.light.color });
     return { seed: this.seed, tiles: this.tiles, district: this.district, buildings: this.buildings, props: this.props, lights: this.lights, spawn, plazas: [], lots: [], roadsV: [], roadsH: [], baked: this.baked, skate: this.skate, decks: this.decks, under: this.under };
   }
 }

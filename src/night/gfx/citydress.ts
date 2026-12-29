@@ -3,6 +3,7 @@
 // solid and nothing touches the rules, so replays stay the same.
 import { Rng, hash2 } from "../core/rng";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap } from "../world/map";
+import type { Breeze } from "./breeze";
 import { CLOTHES, NEONS, SIGN, bags, bladeSign, bottles, carpet, cat, cloth, cushion, mat, menuBoard, pallet, potted, steamer, tube, type Piece } from "./cityart";
 import { Pix, mix } from "./pixel";
 import { atlasFrame, glowOf } from "./streetatlas";
@@ -230,9 +231,10 @@ export class CityDress {
   }
 
   /** What stands or hangs in the world, sorted by its foot like everybody else. `lit`: 0 while the city has no power. */
+  breeze: Breeze | null = null;
   objects(list: List, shine: Shine, c: Ctx, X: Num, Y: Num, t: number, px: number, py: number, w: number, h: number, lit: number) {
     for (const q of this.things) {
-      const x = X(q.x), y = Y(q.y); if (x < -60 || y < -10 || x > w + 40 || y > h + 60) continue; const f = this.art(q, t, Math.hypot(q.x - px, q.y - py) < 52); if (!f) continue;
+      const x = X(q.x), y = Y(q.y); if (x < -60 || y < -10 || x > w + 40 || y > h + 60) continue; const still = this.art(q, t, Math.hypot(q.x - px, q.y - py) < 52); if (!still) continue; const f = this.breeze?.bend(q.name, q.x, q.y, still) ?? still;
       list(q.y, () => {
         c.drawImage(f.img, x - f.ax, y - f.ay);
         if (q.name === "steamer") for (let i = 0; i < 4; i++) { const k = (t * 0.5 + i / 4 + q.seed) % 1, s = 2 + Math.round(k * 4); c.globalAlpha = 0.3 * Math.sin(k * Math.PI); c.fillStyle = "#e8e4f0"; c.fillRect(Math.round(x + Math.sin(k * 5 + i * 2) * 3 - s / 2), Math.round(y - 20 - k * 22), s, s); } c.globalAlpha = 1;
@@ -250,7 +252,7 @@ export class CityDress {
       const W = r.wire.img.width, left = r.x0 - 4, hung: [Glowing, number, number, number, number][] = [];
       for (const q of r.at) {
         if (X(q.x) < -20 || X(q.x) > w + 20) continue;
-        const wind = Math.sin(t * 1.1 + q.x * 0.011) + Math.sin(t * 2.3 + q.f * 40) * 0.45, g = lantern(q.red, q.shape, wind > 0.7 ? 1 : wind < -0.7 ? -1 : 0), y = r.top + 8 + Math.round(Math.sin(((q.x - r.x0) / (r.x1 - r.x0)) * Math.PI) * 5);
+        const wind = Math.sin(t * 1.1 + q.x * 0.011) + Math.sin(t * 2.3 + q.f * 40) * 0.45 + (this.breeze?.at(q.x, r.y) ?? 0), g = lantern(q.red, q.shape, wind > 0.7 ? 1 : wind < -0.7 ? -1 : 0), y = r.top + 8 + Math.round(Math.sin(((q.x - r.x0) / (r.x1 - r.x0)) * Math.PI) * 5);
         hung.push([g, X(q.x) - 11, Y(y), clear(q.x), breath(q.f, t)]);
       }
       const y = Y(r.top);

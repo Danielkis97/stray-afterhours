@@ -1,6 +1,7 @@
 // A tiny pixel-painting library. Everything is painted into an RGBA buffer
 // without anti-aliasing so sprites stay crisp when the low-res frame is scaled.
 import { pen, surface } from "./surface";
+import { UNKNOWN, carry, mirrored } from "./form";
 
 export type Color = string;
 
@@ -32,6 +33,8 @@ export class Pix {
   readonly data: Uint32Array;
   ox = 0;
   oy = 0;
+  /** Which way every pixel of a body faces (gfx/form), null: not a body, or nobody has said so. */
+  form: Uint8Array | null = null;
   constructor(w: number, h: number) {
     this.w = w;
     this.h = h;
@@ -174,8 +177,10 @@ export class Pix {
   silhouette(c: Color) {
     const v = rgba(c);
     for (let i = 0; i < this.data.length; i++) if (this.data[i] >>> 24) this.data[i] = v;
+    this.form = null;
   }
   draw(other: Pix, x: number, y: number, flip = false) {
+    const from = other.form; if (from && !this.form) this.form = new Uint8Array(this.data.length).fill(UNKNOWN); const to = this.form;
     for (let j = 0; j < other.h; j++)
       for (let i = 0; i < other.w; i++) {
         const v = other.data[j * other.w + (flip ? other.w - 1 - i : i)];
@@ -183,12 +188,14 @@ export class Pix {
         const tx = x + i, ty = y + j;
         if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) continue;
         this.data[ty * this.w + tx] = v >>> 24 === 255 ? v : blend(this.data[ty * this.w + tx], v);
+        if (to && v >>> 24 === 255) { const f = from ? from[j * other.w + (flip ? other.w - 1 - i : i)] : UNKNOWN; to[ty * this.w + tx] = flip ? mirrored(f) : f; }
       }
   }
   /** As a picture address for the interface. Painted in main memory: reading a canvas back from a busy graphics card
    *  can stall the game for a quarter of a second. */
   url(): string { return this.canvas().toDataURL(); }
   canvas(): HTMLCanvasElement {
+    if (this.form) carry(this);
     const c = surface(this.w, this.h), ctx = pen(c);
     const img = ctx.createImageData(this.w, this.h);
     new Uint32Array(img.data.buffer).set(this.data);

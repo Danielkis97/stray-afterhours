@@ -10,6 +10,7 @@ import { loadBosses } from "./bossatlas";
 import { loadFxSheet } from "./fxsheet";
 import { loadCardArt } from "./cardart";
 import { pen, surface } from "./surface";
+import { UNKNOWN, carry, sheetForm } from "./form";
 import type { Prop } from "../world/map";
 import type { LitSprite } from "./streetprops";
 
@@ -19,7 +20,9 @@ const COUNT: Record<string, number> = {};
 for (const k in BOX) { const kind = k.split(":")[0]; COUNT[kind] = (COUNT[kind] ?? 0) + 1; }
 
 type Art = HTMLImageElement | ImageBitmap;
-let art: Art | null = null, glow: Art | null = null, stones: Art | null = null;
+let art: Art | null = null, glow: Art | null = null, stones: Art | null = null, forms: Art | null = null;
+// Which way every pixel of a prop faces (art/figures/forms.py), the same places in a second picture.
+const FORMS = Object.values(import.meta.glob("./street/atlas.n.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>)[0];
 /** The three decoded pictures (props, their glow, the ground), for the workers that paint the ground (gfx/crew). */
 export const artPictures = (): [Art, Art, Art] | null => (art && glow && stones ? [art, glow, stones] : null);
 export function takeArt(a: Art, g: Art, gr: Art) { readGround(gr); readRoofs(a, g); art = a; glow = g; stones = gr; }
@@ -60,7 +63,7 @@ export async function loadStreet() {
   const effects = loadFxSheet().catch((e) => console.warn("effects not loaded, using painted ones", e));
   const bosses = loadBosses().catch((e) => console.warn("bosses not loaded, using painted ones", e));
   const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  try { const [a, g, gr] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl)]); takeArt(a, g, gr); }
+  try { const [a, g, gr, f] = await Promise.all([load(atlasUrl), load(glowUrl), load(groundUrl), FORMS ? load(FORMS).catch(() => null) : null]); forms = f; takeArt(a, g, gr); }
   catch (e) { console.warn("street atlas not loaded, using painted props", e); }
   await figures; await bosses; await effects; await cards;
 }
@@ -70,6 +73,24 @@ function cut(img: Art, b: Box) {
   pen(c).drawImage(img, b[0], b[1], b[2], b[3], 0, 0, b[2], b[3]);
   return c;
 }
+/** With the moon in the picture every thing throws its own shadow, and it wanders with the hours: of the one painted into the picture only the dark rim at the foot stays. */
+let moonlit = false;
+export function underMoon(on: boolean) { moonlit = on; }
+function heel(px: Uint32Array, w: number, h: number, ay: number) {
+  const thin = (v: number) => v >>> 24 < 255 && v >>> 24 > 0 && (v & 255) < 20 && ((v >>> 8) & 255) < 20 && ((v >>> 16) & 255) < 28, drop: number[] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!thin(px[y * w + x])) continue;
+    let near = false; for (let j = -2; j <= 1 && !near; j++) for (let i = -3; i <= 3 && !near; i++) { const u = x + i, v = y + j; near = u >= 0 && v >= 0 && u < w && v < h && px[v * w + u] >>> 24 === 255; }
+    if (!near || y < ay - 14) drop.push(y * w + x);
+  }
+  for (const i of drop) px[i] = 0;
+}
+/** The same for something that stands in the street: its pixels carry which way they face (gfx/form). */
+function body(b: Box, own = false) {
+  const c = cut(art!, b), x = pen(c), d = x.getImageData(0, 0, b[2], b[3]); if (moonlit && !own) heel(new Uint32Array(d.data.buffer), b[2], b[3], b[5]);
+  const n = forms && b[1] + b[3] <= forms.height ? sheetForm(new Uint32Array(pen(cut(forms, b)).getImageData(0, 0, b[2], b[3]).data.buffer)) : null;
+  carry({ w: b[2], h: b[3], data: new Uint32Array(d.data.buffer), form: null }, n && n.some((v) => v !== UNKNOWN) ? n : null); x.putImageData(d, 0, 0); return c;
+}
 
 // One frame of an animated or loose sprite (structures, shrine, van, chests).
 export type AtlasFrame = { img: HTMLCanvasElement; ax: number; ay: number };
@@ -78,11 +99,13 @@ export function atlasFrame(name: string, v = 0): AtlasFrame | null {
   const key = `${name}:${v}`, b = BOX[key], hit = frames.get(key);
   if (hit) return hit;
   if (!art || !b) return null;
-  const f = { img: cut(art, b), ax: b[4], ay: b[5] };
+  const f = { img: body(b, /^(d_|t_|metro)/.test(name)), ax: b[4], ay: b[5] }; // under the ground there is no moon
   if (glow && b[6]) glows.set(f.img, dimmed(cut(glow, b)));
   frames.set(key, f);
   return f;
 }
+/** The picture as it was painted, carrying nothing: for whoever works on its colours. */
+export const atlasPlain = (name: string, v = 0) => { const b = BOX[`${name}:${v}`]; return art && b ? cut(art, b) : null; };
 // The part of a sprite that shines by itself, to be added on top of the night (gfx passes in game/render).
 const glows = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 export const glowOf = (img: HTMLCanvasElement) => glows.get(img) ?? null;
@@ -121,7 +144,7 @@ export function atlasProp(p: Prop): LitSprite | null {
   const pick = p.kind === "lamp" ? (v % 3 === 1 ? 1 : 0) : (v >= 100 ? v - 100 : v) % n;
   const b = BOX[`${kind}:${pick}`];
   if (!b) return null;
-  const img = cut(art, b), emit = b[6] ? cut(glow, b) : undefined;
+  const img = body(b), emit = b[6] ? cut(glow, b) : undefined;
   // Lamps are rendered with white light; the district's colour goes on here.
   if (p.kind === "lamp" && emit) {
     const e = emit.getContext("2d")!;

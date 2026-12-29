@@ -3,6 +3,7 @@ import { Pix, darken, lighten, type Color } from "./pixel";
 import type { Prop, PropKind } from "../world/map";
 import { streetProp } from "./streetprops";
 import { atlasProp } from "./streetatlas";
+import { solid } from "./form";
 
 export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean; emit?: HTMLCanvasElement };
 const cache = new Map<string, Sprite>();
@@ -22,7 +23,7 @@ export function propSprite(p: Prop): Sprite {
 
 function sprite(pix: Pix, ax: number, ay: number, outline = true, flat = false): Sprite {
   if (outline) pix.outline(INK);
-  return { img: pix.canvas(), ax, ay, flat };
+  return { img: (flat ? pix : solid(pix)).canvas(), ax, ay, flat };
 }
 
 function paint(kind: PropKind, v: number): Sprite {

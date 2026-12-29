@@ -403,7 +403,7 @@ function furnish(q: Raw): CityMap {
     for (const y of [(p.y + 2) * TILE, (p.y + p.h - 2) * TILE]) for (let x = p.x + 1; x < p.x + p.w - 1; x += 6) lights.push({ x: x * TILE, y, r: 40, color: rng.chance(0.5) ? "#ff9f7a" : "#ffd27a", flicker: rng.next() });
   }
   const kept = props.filter((p) => { const tx = Math.floor(p.x / TILE), ty = Math.floor((p.y - 2) / TILE), t = at(tx, ty); return (ok(tx, ty) || p.kind === "wagon") && t !== T.Bridge && Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 40; });
-  for (const p of kept) if (p.light) lights.push({ x: p.x, y: p.y + p.light.y, r: p.light.radius, color: p.light.color, flicker: p.kind === "lamp" && rng.chance(0.08) ? rng.next() : undefined });
+  for (const p of kept) if (p.light) lights.push({ x: p.x, y: p.y + p.light.y, h: -p.light.y, r: p.light.radius, color: p.light.color, flicker: p.kind === "lamp" && rng.chance(0.08) ? rng.next() : undefined });
 
   // Names, paint on the roads, and where the districts lie.
   const names = rng.shuffle(STREET_NAMES.slice()), streets: CityPlan["streets"] = [], paint: number[] = [];

@@ -3,7 +3,7 @@ import { floating } from "../gfx/numbers";
 import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
-import { MAP_W, TILE } from "../world/map";
+import { MAP_W, T, TILE } from "../world/map";
 import { Getaway } from "./getaway";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
@@ -24,7 +24,7 @@ import { KETTLE_MARK } from "./late";
 import { iced } from "../gfx/ice";
 import { bossRig, type BossRig } from "../gfx/bossrig";
 import { FireRing } from "../gfx/firering";
-import { AirArt, edgeTint, powerCut } from "../gfx/airart";
+import { AirArt, airOf, edgeTint, powerCut } from "../gfx/airart";
 import { mechanicArt, mechanicLights } from "../gfx/mechanicart";
 import { Omens } from "../gfx/omens";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
@@ -33,6 +33,9 @@ import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
+import { Scars } from "../gfx/scars";
+import { Breeze, type Walker } from "../gfx/breeze";
+import { Paces, Steam } from "../gfx/steam";
 import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
@@ -43,9 +46,10 @@ import { Veil } from "../gfx/veil";
 import { Pix } from "../gfx/pixel";
 import { buildingLights } from "../gfx/city";
 import { laid } from "../gfx/mosaics";
-import { PLAIN, Tone } from "../gfx/tone";
+import { BELOW, CLIMBS, PLAIN, Tone } from "../gfx/tone";
 import { fang, slab, Warnings } from "../gfx/warnings";
 import { Weather } from "../gfx/weather";
+import { Moonlight, rgb01 } from "../gfx/moonlight";
 import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { CityDress, breath } from "../gfx/citydress";
@@ -66,6 +70,7 @@ import { clawObjects, eliteMarks, streetGlow, streetGround, streetLights, street
 import { ELEMENT_COLOR, ENEMIES } from "../data/content";
 import type { GpuLight } from "../gfx/gpu";
 import type { Prop } from "../world/map";
+import { Hop, softness } from "../world/low";
 import type { Run } from "./run";
 import type { Ally, Enemy, Shot } from "./types";
 
@@ -136,7 +141,7 @@ function pixHalo(color: string) {
   return b;
 }
 type Drawable = { y: number; draw: () => void };
-type LightSrc = { x: number; y: number; r: number; color: string; a?: number; own?: boolean };
+type LightSrc = { x: number; y: number; r: number; color: string; a?: number; own?: boolean; h?: number };
 
 function hueHex(h: number) {
   const f = (n: number) => { const k = (n + h / 30) % 12, v = 0.65 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, "0"); };
@@ -225,10 +230,13 @@ export class RunView {
   private lastUlt = 0;
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
-  private weather = new Weather("clear");
+  private weather = new Weather("clear"); private moonlight = new Moonlight(); private scars = new Scars(); private embers: [HTMLCanvasElement, number, number, number][] = [];
+  private firm(x: number, y: number) { const t = this.run.map.tiles[Math.floor(y / TILE) * MAP_W + Math.floor(x / TILE)]; return t !== undefined && t !== T.Water && t !== T.Building; }
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
+  private steam: Steam | null = null; private paces = new Paces();
+  private breeze = new Breeze(); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
@@ -259,7 +267,8 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.tone = run.map.dive || run.map.tower ? null : new Tone(run.sky);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
+    this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
 
@@ -479,8 +488,8 @@ export class RunView {
       const prism = sk.evo || sk.level >= 7, el = Math.floor(run.time / 2.5) % 4;
       const ang = sk.data[0], R = sk.data[2], arc = sk.data[3];
       // It leaves by the mouth, wherever the head is, and reaches exactly what the cone reaches.
-      const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - run.lift * 80, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
-      const ox = wide ? run.px + tip[0] * (gazeOf(run)?.side ?? (Math.cos(ang) < 0 ? -1 : 1)) : cx, oy = wide ? run.py + tip[1] - run.lift * 80 : cy;
+      const cx = run.px + Math.cos(ang) * 8, cy = run.py - 16 + Math.sin(ang) * 4 - this.rise, tip = tipOf("dragon", pitchOf(ang)), wide = run.classId === "dragon";
+      const ox = wide ? run.px + tip[0] * (gazeOf(run)?.side ?? (Math.cos(ang) < 0 ? -1 : 1)) : cx, oy = wide ? run.py + tip[1] - this.rise : cy;
       // Every level breathes denser and fatter fire.
       const n = Math.max(2, Math.min(20, Math.round(dt * (260 + sk.level * 40)))), big = 0.8 + sk.level * 0.08 + (sk.evo ? 0.3 : 0);
       for (const off of cones) for (let i = 0; i < n; i++) {
@@ -553,8 +562,15 @@ export class RunView {
 
     if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
+    this.crowd.length = 0; this.crowd.push({ x: run.px, y: run.py }); if (!this.lowFx) for (const e of run.enemies) if (!e.dead && r.onScreen(e.x, e.y, 0)) this.crowd.push(e);
+    for (const g of run.rings) if (g.max > 60) this.breeze.push(g, g.x, g.y, Math.min(120, g.max * 0.6)); // the shockwave of a keeper
+    this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
+    this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
+    this.embers.length = 0; this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : (img, x, y, a) => this.embers.push([img, x, y, a]));
     for (const p of run.particles) {
-      if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat") || !r.onScreen(p.x, p.y, p.size + 10)) continue;
+      if (p.kind === "ring" && p.size > 50) this.breeze.push(p, p.x, p.y, p.size);
+      if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat")) continue; if (p.text === "scorch" && !run.tower && this.scars.mark(p, p.x, p.y, p.size, p.el, this.firm(p.x, p.y))) continue; // the larger ones stay in the street (gfx/scars)
+      if (!r.onScreen(p.x, p.y, p.size + 10)) continue;
       const img = p.text === "splat" ? splat(p.size) : scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
       c.globalAlpha = Math.min(0.85, (p.life / p.max) * 1.6);
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
@@ -793,7 +809,7 @@ export class RunView {
 
     this.omens.draw(c, run, X, Y, dt);
     // Boss arena: scorched ground under a simulated pixel fire wall (gfx/firering.ts).
-    if (run.arena) {
+    if (run.arena && !run.arena.hall) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y);
       if (!this.air.ground(c, run, X, Y, r.w, r.h, this.t)) { c.globalAlpha = 0.6; pixBand(c, cx, cy, rr + 8, rr + 8, 16, "#1a0806"); }
       mechanicArt("ground", c, run, X, Y, this.t);
@@ -810,20 +826,22 @@ export class RunView {
     // Y-sorted world.
     const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
-    const propGlow = this.shine; propGlow.length = 0; this.crowns.begin(this.t);
+    if (this.showPlayer) this.hopStep(dt);
+    const propGlow = this.shine; propGlow.length = 0; for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
         for (const p of this.buckets.get(by * 1000 + bx) ?? []) {
-          if (p.hp === 0) continue;
+          if (p.hp === 0) { this.scars.broke(p); continue; }
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
-          const s = propSprite(p);
-          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay)]);
-          const v = this.crowns.of(p, s.img.width, s.ay, run.px, run.py);
+          const s = this.breeze.bend(p.kind, p.x, p.y, propSprite(p), p.variant ?? 0);
+          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
+          const v = this.crowns.of(p, s.img.width, s.ay, run.px, p === this.perchOn ? p.y : run.py);
           list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
       }
+    if (this.dress) this.dress.breeze = this.breeze;
     this.dress?.objects((y, draw) => list.push({ y, draw }), shine, c, X, Y, this.t, run.px, run.py, r.w, r.h, power);
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
     if (run.arena) this.air.objects((y, draw) => list.push({ y, draw }), c, run, X, Y, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -858,11 +876,11 @@ export class RunView {
       list.push({ y: p.y - 6, draw: () => { c.fillStyle = "#0008"; c.fillRect(X(p.x - 3), Y(p.y + 2), 6, 1); c.drawImage(s, X(p.x - s.width / 2), Y(p.y - s.height + bob)); } });
     }
     for (const e of run.enemies) {
-      if (!r.onScreen(e.x, e.y, 90)) continue;
-      list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : e.y, draw: () => this.drawEnemy(e) }); // whoever is held up is in front
+      if (!r.onScreen(e.x, e.y, 90)) continue; const climb = run.rules >= 6 ? this.climbed(e, dt) : 0;
+      list.push({ y: e.def.flying ? e.y + 40 : this.run.ability.held.includes(e) ? Math.max(e.y, this.run.py + 0.6) : climb ? Math.max(e.y, (this.onTop(e.x, e.y)?.y ?? 0) + 0.5) : e.y, draw: () => this.drawEnemy(e, climb) }); // whoever is held up is in front
     }
     this.ride.objects((y, draw) => list.push({ y, draw }), c, X, Y, this.t, shine, () => speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined));
-    if (this.showPlayer) { list.push({ y: run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
+    if (this.showPlayer) { list.push({ y: this.perchOn ? Math.max(run.py, this.perchOn.y + 0.5) : run.py, draw: () => this.drawPlayer(dt) }); abilityObjects((y, draw) => list.push({ y, draw }), c, X, Y, run, this.t, () => ({ atlas: speciesAtlas(run.classId as SpeciesId, this.waking ?? undefined), tint: tinted }), shine); }
     if (this.showPlayer && run.skill("burningman")) this.burningMan(list);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 40)) list.push({ y: a.y, draw: () => this.drawGhost(a) });
     if (this.showPlayer && run.rage > 0.6) for (let i = 0; i < 5; i++) {
@@ -873,6 +891,7 @@ export class RunView {
     list.sort((a, b) => a.y - b.y);
     r.under();
     for (const d of list) d.draw();
+    this.breeze.draw(c, X, Y);
     if (r.full) this.standing();
     if (this.showPlayer) abilityOver(c, X, Y, run, this.t);
     this.dress?.over(c, shine, X, Y, this.t, run.px, run.py, r.w, r.h, power);
@@ -1031,6 +1050,8 @@ export class RunView {
       const fl = (l as { flicker?: number }).flicker;
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
+    const lord = run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead), beat = lord ? this.bossBeat(lord) : null;
+    this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
@@ -1051,7 +1072,7 @@ export class RunView {
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.deeds) deedLights(lights, run.deeds, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
-    lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    lights.push({ x: run.px, y: run.py - 12, h: 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
     const edge = bump.lamp(run.col); if (edge) lights.push(edge);
     barLights(run.newfoes.bars, (l) => lights.push(l));
     // An awakened Stray lights the street in the colour of its build.
@@ -1062,11 +1083,14 @@ export class RunView {
     // the street round its feet takes the boss colour.
     for (const e of run.enemies) if (e.boss && e.kind !== "rival" && e.spawn <= 0) {
       const col = e.boss.phase > 0 && !e.tell ? "#ff5a3a" : this.bossCol(e);
-      if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
-      else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
+      if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, h: 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
+      else lights.push({ x: e.x, y: e.y - 40, h: 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
     }
+    if (!this.lowFx) this.scars.lights((l) => lights.push(l), (x, y, m) => r.onScreen(x, y, m));
     if (run.arena) mechanicLights(run, (l) => lights.push(l));
-    if (run.arena && !this.air.lights(lights, run, this.t)) {
+    // In the Depths his hall is the ring: the bulbs on its back wall burn in his colour (rules 6).
+    if (run.arena?.hall) { const h = run.arena.hall, b = run.boss, col = b ? this.bossCol(b) : "#ffb46a", hot = b?.tell ? 1 : 0; for (const off of [-12.5, -4, 4, 12.5]) lights.push({ x: run.arena.x + off * TILE, y: h.y0 - TILE - 4, r: 120 + hot * 40, color: col, a: 0.8 + 0.12 * Math.sin(this.t * 5 + off) }); }
+    else if (run.arena && !this.air.lights(lights, run, this.t)) {
       const a = run.arena, rr = run.arenaRadius();
       for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2; lights.push({ x: a.x + Math.cos(ang) * rr, y: a.y + Math.sin(ang) * rr - 8, r: 70, color: "#ff7a2a", a: 0.75 + Math.sin(this.t * 9 + i) * 0.2 }); }
     }
@@ -1094,16 +1118,20 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
-    r.quiet = 1; r.lighting(run.classId === "human" && run.ultT > 0 ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : night, lights);
+    const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
+    if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
+    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut, deep: run.map.dive ? (run.district % 5) + 1 : 0 }) : undefined, !lightsOut);
+    const hot = !!run.arena && airOf(run) === "fire"; let behind = false; if (hot) this.fire.update(dt);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
+      if (hot && r.full) { const a = run.arena!, x = X(a.x), y = Y(a.y), rr = run.arenaRadius(); this.fire.draw(r.behind(x, y, rr), x, y, rr, r.w, r.h, 1); behind = true; } // a keeper at the far edge stands in front of the flames
       r.emissive(dark ? 0.1 : 0.7 * (1 - gloom * 0.7));
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
       for (const [img, gx, gy, a] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(img, gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-      if (!run.tower) this.weather.reflections(c, r, run.map, cityLights, this.t);
+      if (!run.tower && !r.full) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     if (this.showPlayer) bump.draw(c, X, Y, run.col, { x: run.px, y: run.py }); // what he runs into
     streetGlow(c, X, Y, run.street.list, this.t);
@@ -1118,10 +1146,9 @@ export class RunView {
     this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) mechanicArt("front", c, run, X, Y, this.t);
-    if (run.arena && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
+    if (run.arena && !run.arena.hall && !this.air.front(c, run, X, Y, r.w, r.h, this.t)) {
       const a = run.arena, rr = run.arenaRadius(), cx = X(a.x), cy = Y(a.y), n = Math.round(rr / 7);
-      this.fire.update(dt);
-      this.fire.draw(c, cx, cy, rr, r.w, r.h);
+      this.fire.draw(c, cx, cy, rr, r.w, r.h, behind ? 2 : 0);
       c.globalCompositeOperation = "lighter";
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2, gx = cx + Math.cos(ang) * rr, gy = cy + Math.sin(ang) * rr;
@@ -1380,7 +1407,7 @@ export class RunView {
     texts.sort((p, q) => (q.big ? 1 : 0) - (p.big ? 1 : 0) || q.life / q.max - p.life / p.max);
     const boxes = this.textBoxes; let nb = 0, told = 0;
     // The own Stray's box is taken from the start: numbers step up over its head instead of covering it.
-    if (this.showPlayer && this.pImg) { boxes[nb++] = this.pX - 11; boxes[nb++] = Y(run.py) - Math.round(run.lift * 80) - 32; boxes[nb++] = this.pX + 11; boxes[nb++] = Y(run.py) + 8; }
+    if (this.showPlayer && this.pImg) { boxes[nb++] = this.pX - 11; boxes[nb++] = Y(run.py) - Math.round(this.rise) - 32; boxes[nb++] = this.pX + 11; boxes[nb++] = Y(run.py) + 8; }
     const most = crowded ? 12 : 40;
     for (const p of texts) {
       if (told >= most && /^\d/.test(p.text!)) continue; // callouts always speak
@@ -1402,20 +1429,21 @@ export class RunView {
     }
     c.globalAlpha = 1;
     // Player health bar under the feet, Tollan style.
-    const hpw = this.showPlayer ? 24 : 0;
+    const hpw = this.showPlayer ? 24 : 0, foot = Y(run.py) - Math.round(this.hop.floor);
     c.fillStyle = "#16121f";
-    if (hpw) c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 3, hpw + 2, 4);
+    if (hpw) c.fillRect(X(run.px) - hpw / 2 - 1, foot + 3, hpw + 2, 4);
     c.fillStyle = "#4a1a24";
-    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, hpw, 2);
+    c.fillRect(X(run.px) - hpw / 2, foot + 4, hpw, 2);
     c.fillStyle = run.hp / run.stats.maxHp < 0.3 ? "#ff5a4a" : "#7ee08a";
-    c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
+    c.fillRect(X(run.px) - hpw / 2, foot + 4, Math.round(hpw * (run.hp / run.stats.maxHp)), 2);
     if (run.classId === "bull" && hpw) {
-      c.fillStyle = "#16121f"; c.fillRect(X(run.px) - hpw / 2 - 1, Y(run.py) + 7, hpw + 2, 3);
+      c.fillStyle = "#16121f"; c.fillRect(X(run.px) - hpw / 2 - 1, foot + 7, hpw + 2, 3);
       c.fillStyle = run.rage >= 1 ? (Math.floor(this.t * 10) % 2 ? "#ffffff" : "#ff3a3a") : "#ff3a3a";
-      c.fillRect(X(run.px) - hpw / 2, Y(run.py) + 8, Math.round(hpw * run.rage), 1);
+      c.fillRect(X(run.px) - hpw / 2, foot + 8, Math.round(hpw * run.rage), 1);
     }
     // Off-screen pointers to the boss, gold rat and shrines when holding a key.
     this.pointers();
+    if (r.full) this.moonlight.sparks(c, r.ox, r.oy, r.w, r.h, dt, this.lowFx);
     this.weather.overlay(c, r, run.map, dt, this.t, this.lowFx);
     r.vignette();
     // Low health: the screen edge pulses red with a heartbeat rhythm (lub-dub), stronger the closer to death.
@@ -1430,7 +1458,7 @@ export class RunView {
     }
     // Fire ring nearby: the screen edge facing it glows, so the ring reads even when it sits off-screen
     // (phones in portrait see far less width than the ring spans).
-    if (run.arena && run.phase === "play") {
+    if (run.arena && !run.arena.hall && run.phase === "play") {
       const a = run.arena, rr = run.arenaRadius(), dx = run.px - a.x, dy = run.py - a.y, dist = Math.hypot(dx, dy) || 1;
       const gap = rr - dist;
       if (gap < 150 && dist > 1) {
@@ -1563,11 +1591,11 @@ export class RunView {
   private standing() {
     const { run, r } = this, o = r.occluders, SOLID = new Set(["lamp", "tree", "crate", "barrel", "trash", "hydrant", "bollard", "dumpster", "vending", "planter", "cone", "bench", "phone_booth", "statue"]);
     o.length = 0; r.shocks.length = 0; r.low = this.lowFx; r.lift = 1;
-    if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8 });
-    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1) });
-    for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5 });
+    if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8, h: 58, w: 24 });
+    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1), h: e.def.flying ? 0 : e.boss ? 150 : Math.max(26, Math.min(78, e.r * 4.6)), w: e.boss ? 72 : e.r * 1.8 + 8 });
+    for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5, h: 30, w: 12 });
     for (let by = Math.floor((r.oy - 40) / 256); by <= Math.floor((r.oy + r.h + 40) / 256); by++) for (let bx = Math.floor((r.ox - 40) / 256); bx <= Math.floor((r.ox + r.w + 40) / 256); bx++)
-      for (const p of this.buckets.get(by * 1000 + bx) ?? []) if (p.hp !== 0 && SOLID.has(p.kind) && r.onScreen(p.x, p.y, 40)) o.push({ x: p.x, y: p.y - 3, r: p.kind === "lamp" ? 4 : p.kind === "tree" ? 6 : Math.max(6, Math.min(16, p.r || (p.w ?? 16) / 2)) });
+      for (const p of this.buckets.get(by * 1000 + bx) ?? []) if (p.hp !== 0 && r.onScreen(p.x, p.y, 90)) { const s = propSprite(p), solid = SOLID.has(p.kind); if (solid || s.ay > 12) o.push({ x: p.x, y: p.y - (solid ? 3 : 1), r: p.kind === "lamp" ? 4 : p.kind === "tree" ? 6 : solid ? Math.max(6, Math.min(16, p.r || (p.w ?? 16) / 2)) : 0, h: s.ay, w: Math.max(s.ax, s.img.width - s.ax) }); }
     if (run.dive) for (const g of run.dive.gates) { const y = (g.y + 1) * 16 - 3; for (const x of [g.x * 16 - 4, (g.x + g.w) * 16 + 4]) if (r.onScreen(x, y, 30)) o.push({ x, y, r: 7 }); }
     if (settings.calmFlash) return;
     for (const p of run.particles) if (p.kind === "ring" && p.size > 95 && r.shocks.length < 6) { const k = 1 - p.life / p.max; r.shocks.push({ x: p.x - r.ox, y: p.y - r.oy, r: p.size * (0.15 + k), k: (1 - k) * Math.min(1, p.size / 220) }); }
@@ -1624,6 +1652,23 @@ export class RunView {
   }
   private textBoxes: number[] = [];
   // The player's last drawn frame, for the see-through silhouette when the crowd stands in front.
+  /** How high over the street the player is drawn: lifted by somebody, or hopping over a car (world/low). */
+  private hop = new Hop(); private hopAt = { x: 0, y: 0 }; private get rise() { return this.run.lift * 80 + this.hop.z; }
+  /** What one stands on here, if it is something one hops on to. */
+  private onTop(x: number, y: number) { const p = this.run.rules >= 6 ? this.run.col.under(x, y) : undefined, h = p ? softness(p) - 1 : 0; return h > 0 ? { h, y: p!.y, p: p! } : null; }
+  /** The thing he stands on, or is hopping on to or off from: he is drawn in front of it, and it does not turn to glass. */
+  private perchOn: Prop | null = null;
+  /** The way the player is drawn over things: jumps off a moment before the edge, lands on the roof of the car or behind it. */
+  private hopStep(dt: number) {
+    const { run, hopAt: q } = this, far = Math.hypot(run.px - q.x, run.py - q.y) > 40 || !dt, vx = far ? 0 : (run.px - q.x) / dt, vy = far ? 0 : (run.py - q.y) / dt; q.x = run.px; q.y = run.py;
+    if (run.rules < 6) return; const here = this.onTop(run.px, run.py), there = this.onTop(run.px + vx * 0.09, run.py + vy * 0.09), on = here?.h ?? 0, next = there?.h ?? 0;
+    if (far) this.hop.reset();
+    const down = this.hop.step(dt, on, next); this.perchOn = here?.p ?? (this.hop.up ? there?.p ?? this.perchOn : null);
+    if (down && run.particles.length < 820) for (const s of [-1, 1]) run.particles.push({ x: run.px + s * 5, y: run.py - on, vx: s * 16, vy: -6, life: 0.3, max: 0.3, color: "#b8b0a8", size: 2, kind: "fx", text: "puff", el: "#b8b0a8" });
+  }
+  /** The crowd that comes up after him. */
+  private climb = new WeakMap<Enemy, Hop>();
+  private climbed(e: Enemy, dt: number) { const near = Math.abs(e.x - this.run.px) < 90 && Math.abs(e.y - this.run.py) < 70, h = this.climb.get(e); if (!h && !near) return 0; const on = e.def.flying || e.def.boss ? 0 : this.onTop(e.x, e.y)?.h ?? 0; if (!h && !on) return 0; const q = h ?? new Hop(); if (!h) this.climb.set(e, q); q.step(dt, on, 0); if (!on && q.z <= 0) this.climb.delete(e); return q.z; }
   private pImg: HTMLCanvasElement | null = null; private pX = 0; private pY = 0; private pDir = 1;
   private trailT = 0;
   private wasDash = false;
@@ -1803,9 +1848,9 @@ export class RunView {
       else if (gaze?.own && swinging && POINTS[run.classId]) img = atlas.aimed(anim === "run" ? step : -1, atk, pitchOf(gaze.a));
       else if (anim === "run") img = swinging ? atlas.runAttack(step, atk) : frames[step % frames.length];
     }
-    const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), y0 = Math.round(run.py - r.oy), y = y0 - Math.round(run.lift * 80);
+    const x = Math.round(run.px - r.ox) + (ache < 0.22 && run.dashT <= 0 ? Math.round(this.shove * 4 * (1 - ache / 0.22)) : 0), ground = Math.round(run.py - r.oy), y0 = ground - Math.round(this.hop.floor), y = ground - Math.round(this.rise); // y0: the street under him, or the roof he stands on
     // A hard pixel shadow (smaller while lifted), not a soft ellipse.
-    const sh = pixelShadow(run.lift > 0.3 ? 5 : 8);
+    const sh = pixelShadow(run.lift > 0.3 || this.hop.up ? 5 : 8);
     c.drawImage(sh, x - Math.floor(sh.width / 2), y0 - Math.floor(sh.height / 2));
     // Review 11.11.: the own Stray was lost in the crowd. A ring in the class colour marks where it stands.
     if (run.phase === "play") { c.globalAlpha = 0.55 + 0.25 * Math.sin(this.t * 5); pixEllipse(c, x, y0, 12, 5, 1, tint); c.globalAlpha = 1; }
@@ -1814,9 +1859,9 @@ export class RunView {
     this.trailT -= dt;
     // What a dash leaves behind: the figure in the shades of its colour, every step of the way, falling to pieces (gfx/flare).
     // The Flash Step leaves a photograph: white for a blink, then held in the corners of a viewfinder.
-    if (run.dashT > 0 && !this.wasDash && run.classId === "cat") { this.snap = { x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }; this.trailT = 0.05; }
+    if (run.dashT > 0 && !this.wasDash && run.classId === "cat") { this.snap = { x: run.px, y: run.py - this.rise, img, dir: dir0, t: 0 }; this.trailT = 0.05; }
     this.wasDash = run.dashT > 0;
-    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.055; this.trail.push({ x: run.px, y: run.py - run.lift * 80, img, dir: dir0, t: 0 }); }
+    if (run.dashT > 0 && this.trailT <= 0) { this.trailT = 0.055; this.trail.push({ x: run.px, y: run.py - this.rise, img, dir: dir0, t: 0 }); }
     const echo = (g: { x: number; y: number; img: HTMLCanvasElement; dir: number; t: number }, life: number, pal: string, held = 0) => {
       const q = echoFx(g.img, pal), pic = q[Math.max(0, Math.min(ECHO - 1, Math.floor(((g.t - held) / (life - held)) * ECHO)))];
       c.save(); c.translate(Math.round(g.x - r.ox), Math.round(g.y - r.oy) - SP_FOOT); if (g.dir < 0) c.scale(-1, 1);
@@ -1963,20 +2008,25 @@ export class RunView {
       c.drawImage(img, 0, row, s.w, Math.min(STRIP, s.h - row), Math.round(dx), Math.round(-up * sy), w, Math.ceil(STRIP * sy) + 1);
     }
   }
-  // Behind the body: the outline burns in the boss's colour, layer over layer rising like flame. Faint while it
-  // winds up, constant and red in phase two, blinding during the phase change.
+  // Behind the body: the outline burns in the boss's colour, in two or three hard steps from dark to bright, every few rows
+  // licking out a little further than the last. Thin while it winds up and in phase two, tall during the phase change.
   private bossAura(e: Enemy, s: FoeSprite) {
     const c = this.r.ctx, T = this.t, { wind, shift } = this.bossBeat(e);
-    const p2 = e.boss!.phase > 0, posed = s.w > 160, power = Math.min(1, (p2 ? (posed ? 0.3 : 0.55) : 0) + (posed ? 0 : wind * 0.6) + (shift ? 0.6 : 0));
-    if (power < 0.03) return;
-    const tint = shift ? "#ffffff" : wind > 0 && !posed ? this.bossCol(e) : BOSSES[e.boss!.wears ?? "rat"]?.color ?? "#ff3a2a", sil = s.w > 160 ? this.tintOnce(s.flash, tint) : tinted(s.flash, tint);
-    c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 4; i++) {
-      const k = (T * 1.5 + i / 4) % 1, sc = 1.03 + k * 0.2;
-      c.globalAlpha = power * (1 - k) * 0.55;
-      c.drawImage(sil, Math.round(-s.ax * sc + Math.sin(T * 9 + i * 2.1) * 1.5), Math.round(-s.ay * sc - k * 7), Math.round(s.w * sc), Math.round(s.h * sc));
+    const p2 = e.boss!.phase > 0, posed = s.w > 160, power = shift ? 1 : Math.min(1, (p2 ? 0.34 : 0) + (posed ? 0 : wind * 0.5));
+    if (power < 0.05) return;
+    const tint = shift ? this.bossCol(e) : wind > 0 && !posed ? this.bossCol(e) : BOSSES[e.boss!.wears ?? "rat"]?.color ?? "#ff3a2a", flash = s.flash, ROW = 4;
+    const steps = shift ? [[18, mix(tint, "#140a22", 0.6)], [13, tint], [8, mix(tint, "#fff6e0", 0.55)]] as const : [[13, mix(tint, "#140a22", 0.5)], [9, mix(tint, "#140a22", 0.12)]] as const;
+    for (let l = this.lowFx ? steps.length - 1 : 0; l < steps.length; l++) {
+      const [far, col] = steps[l], sil = posed ? this.tintOnce(flash, col) : tinted(flash, col), g = far * (shift ? 1 : 0.5 + power * 0.5);
+      for (let row = 0; row < s.h; row += ROW) {
+        // Tongues that climb: each widens downward and breaks off, the two sides out of step, none of them as long as the next.
+        const high = Math.max(0, Math.min(1, (s.ay - row) / s.ay)), h = Math.min(ROW, s.h - row), y = row - s.ay - Math.round(g * high * 0.8);
+        for (let side = -1; side < 2; side += 2) {
+          const u = row / 26 + T * 2.1 + side * 0.27 + l * 0.13, n = Math.floor(u), k = u - n, long = 0.45 + 0.55 * Math.abs(Math.sin(n * 2.3 + side));
+          c.drawImage(sil, 0, row, s.w, h, -s.ax + side * Math.max(1, Math.round(g * (0.3 + 0.95 * k * k * long) * (0.7 + 0.3 * high))), y, s.w, h + 1);
+        }
+      }
     }
-    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
   }
   // Afterimages while it charges or leaps.
   private bossGhosts(e: Enemy, s: FoeSprite, img: HTMLCanvasElement, lift: number) {
@@ -2000,12 +2050,14 @@ export class RunView {
     if (wind > 0 || shift) {
       const k = shift ? 1 : wind;
       c.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 18; i++) {
-        const ph = (T * 1.7 + i / 18) % 1, a = i * 2.399 + T * 0.9, rad = (1 - ph) * (1 - ph) * s.w * 0.85 + 4, big = ph > 0.55 ? 2 : 1;
-        c.globalAlpha = ph * k; c.fillStyle = i % 3 ? col : "#ffffff";
-        c.fillRect(Math.round(x + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad * 0.7), big, big);
-        // a short tail pointing back out along the path
-        c.globalAlpha = ph * k * 0.45; c.fillRect(Math.round(x + Math.cos(a) * (rad + 3)), Math.round(cy + Math.sin(a) * (rad + 3) * 0.7), 1, 1);
+      // Light runs in from the lamps round about: closed strokes along a bent path, white at the tip, longer the closer they get.
+      const N = this.lowFx ? 7 : 13; for (let i = 0; i < N; i++) {
+        const ph = (T * 1.5 + i / N) % 1, a = i * 2.399 + T * 0.4, rad = (1 - ph * ph) * s.w * 0.8 + 6, len = 4 + Math.round(ph * 12);
+        c.globalAlpha = Math.min(1, ph * 2.2) * (0.35 + 0.65 * k); let ox = 1e9, oy = 0;
+        for (let j = len; j >= 0; j--) {
+          const q = rad + j, b = a + q * 0.006, px = Math.round(x + Math.cos(b) * q), py = Math.round(cy + Math.sin(b) * q * 0.7); if (px === ox && py === oy) continue; ox = px; oy = py;
+          c.fillStyle = j < 2 ? "#ffffff" : col; c.fillRect(px, py, j < 3 && ph > 0.5 ? 2 : 1, 1);
+        }
       }
       const g = r.glow(col, 28), gs = 28 * (0.6 + k * 0.8);
       c.globalAlpha = (bossRig(e.kind) ? 0.12 : 0.35) * k; c.drawImage(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2));
@@ -2100,14 +2152,14 @@ export class RunView {
         if (rnd() < 0.55) bit(e.x + (rnd() - 0.5) * R * 2.8, e.y - rnd() * 12, (rnd() - 0.5) * 14, -30 - rnd() * 44, -30, 0.7, col);
     }
   }
-  private drawEnemy(e: Enemy) {
+  private drawEnemy(e: Enemy, climb = 0) {
     if (e.boss?.own?.hid) return; // under the street (game/mechanics)
     const { r } = this;
     const c = r.ctx;
     if (e.kind === "rival") { drawRival(c, (v) => Math.round(v - r.ox), (v) => Math.round(v - r.oy), e, this.run.rivals, this.t); return; }
     const s = foeSprite(e.kind, e.elite, e.boss?.phase ?? 0);
     const x = Math.round(e.x - r.ox), y = Math.round(e.y - r.oy);
-    const up = Math.round(this.run.ability.high(e)), lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0) + up; // up: in somebody's hands, or thrown (game/abilities)
+    const up = Math.round(this.run.ability.high(e)), lift = (e.def.flying ? 14 + Math.round(Math.sin(e.life * 6) * 2) : 0) + Math.round(e.boss?.z ?? 0) + Math.round(climb) + up; // up: in somebody's hands, or thrown (game/abilities)
     if (e.spawn > 0 && !up) {
       c.globalAlpha = 0.6;
       c.fillStyle = "#16121f";

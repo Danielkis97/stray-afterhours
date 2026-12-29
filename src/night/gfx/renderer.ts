@@ -3,7 +3,7 @@ import { Crew, type Wish } from "./crew";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
 import { PLAIN } from "./tone";
-import { Gpu, type GpuLight, type Occluder, type Shock } from "./gpu";
+import { Gpu, type Air, type GpuLight, type Moon, type Occluder, type Shock } from "./gpu";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
@@ -30,6 +30,9 @@ export class Renderer {
   private lctx: CanvasRenderingContext2D;
   private neon = document.createElement("canvas");
   private nctx = this.neon.getContext("2d")!;
+  /** What shines over the night and yet stands behind whoever is inside it: the far half of a ring of fire (middle and reach in the picture). Asked for anew every frame, before `emissive`. */
+  private far: HTMLCanvasElement | null = null; private ring: [number, number, number] | null = null;
+  behind(x: number, y: number, r: number) { const f = this.far ??= document.createElement("canvas"), c = f.getContext("2d")!; if (f.width !== this.w || f.height !== this.h) { f.width = this.w; f.height = this.h; } else c.clearRect(0, 0, this.w, this.h); this.ring = [x, y, r]; return c; }
   scale = 2;
   w = 640;
   h = 360;
@@ -251,7 +254,7 @@ export class Renderer {
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
     if (this.shine) { c.drawImage(this.shine.img, this.shine.x, this.shine.y); this.shine = null; }
-    if (full) { this.gpu.emit(this.ctx, this.neon, a); return; }
+    if (full) { this.gpu.emit(this.ctx, this.neon, a, this.ring && this.far, this.ring); this.ring = null; return; }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
@@ -281,10 +284,10 @@ export class Renderer {
   /** Call when the ground is painted and before anything stands on it. */
   under() { if (this.full) this.gpu.under(this.buf); }
   // Multiply darkness over the frame, punched open by coloured lights.
-  lighting(ambient: string, lights: GpuLight[]) {
+  lighting(ambient: string, lights: GpuLight[], sky?: { moon: Moon | null; air: Air }, more = false) { // more: emissive() comes right after
     if (this.full) {
       const deep = this.map?.stage === "depths", up = this.bare;
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet });
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { more, roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky && this.low ? { ...sky.air, film: 0, puddle: 0, fog: 0, count: 0 } : sky?.air }); // a slow machine keeps moon and bell, and does without mirrors and mist
       return;
     }
     const l = this.lctx;
