@@ -52,7 +52,9 @@ void main(){float b=body(uv),a=0.;vec2 n=vec2(0);
    int s=int((bits(q+ivec2(0,1)).b&3)==m)+int((bits(q-ivec2(0,1)).b&3)==m);
    if(max(up,dn)+s>=4&&min(up,dn)<2&&up!=dn){int v=(c.r&3)|((c.g&3)<<2)|(((c.b>>2)&3)<<4);n=dirs[v&31].xy;if(dn>up)n.x=-n.x;a=(v>31?.6:.1)+.35*clamp((baked[v&31]-.6)/.8,0.,1.);}}
   if(a<.05){for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));n+=d*(1.-body(uv+d*px*1.6));n+=d*(1.-body(uv+d*px*3.2))*.4;}float l=length(n);n=l>.01?n/l*min(1.,l*.5):n;}}
- else{float l=lum(texture(F,uv-vec2(px.x,0)).rgb),r=lum(texture(F,uv+vec2(px.x,0)).rgb),u=lum(texture(F,uv-vec2(0,px.y)).rgb),d=lum(texture(F,uv+vec2(0,px.y)).rgb);n=clamp(vec2(r-l,d-u)*3.2,-1.,1.);}
+ // The ground: a joint, a kerb, a crack runs on for some pixels and has a side towards the lamp, a lone grain has none.
+ else{vec3 h,v;for(int i=0;i<3;i++){float k=float(i-1);h[i]=lum(texture(F,uv+vec2(1,k)*px).rgb)-lum(texture(F,uv+vec2(-1,k)*px).rgb);v[i]=lum(texture(F,uv+vec2(k,1)*px).rgb)-lum(texture(F,uv+vec2(k,-1)*px).rgb);}
+  vec2 m=vec2(max(min(h.x,h.y),min(max(h.x,h.y),h.z)),max(min(v.x,v.y),min(max(v.x,v.y),v.z)));n=clamp(sign(m)*max(abs(m)-.035,0.)*4.2,-1.,1.);}
  o=vec4(n*.5+.5,b,a);}`;
 
 // The map under the picture: how far to the next wall, how far down its foot is, how tall it is, what kind of ground lies there. And what is wet: the

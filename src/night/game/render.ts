@@ -1036,7 +1036,8 @@ export class RunView {
       const fl = (l as { flicker?: number }).flicker;
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
-    this.moonlight.keeper(run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead)?.id ?? null); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
+    const lord = run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead), beat = lord ? this.bossBeat(lord) : null;
+    this.moonlight.keeper(lord?.id ?? null); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };
@@ -1057,7 +1058,7 @@ export class RunView {
     missionLights(lights, run.missions, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.deeds) deedLights(lights, run.deeds, this.t, (x, y, m) => r.onScreen(x, y, m));
     lights.push(...lightsLate);
-    lights.push({ x: run.px, y: run.py - 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
+    lights.push({ x: run.px, y: run.py - 12, h: 12, r: 120, color: "#b8c4ff", a: 0.55, own: true });
     const edge = bump.lamp(run.col); if (edge) lights.push(edge);
     barLights(run.newfoes.bars, (l) => lights.push(l));
     // An awakened Stray lights the street in the colour of its build.
@@ -1068,8 +1069,8 @@ export class RunView {
     // the street round its feet takes the boss colour.
     for (const e of run.enemies) if (e.boss && e.kind !== "rival" && e.spawn <= 0) {
       const col = e.boss.phase > 0 && !e.tell ? "#ff5a3a" : this.bossCol(e);
-      if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
-      else lights.push({ x: e.x, y: e.y - 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
+      if (bossRig(e.kind)) { lights.push({ x: e.x, y: e.y - 46, h: 46, r: 120, color: "#fff4e0", a: 0.9, own: true }); lights.push({ x: e.x, y: e.y + 6, r: e.tell ? 120 : 90, color: col, a: e.tell ? 0.5 : 0.3, own: true }); }
+      else lights.push({ x: e.x, y: e.y - 40, h: 40, r: e.tell ? 150 : 110, color: col, a: e.tell ? 0.95 : 0.6, own: true });
     }
     if (run.arena) mechanicLights(run, (l) => lights.push(l));
     if (run.arena && !this.air.lights(lights, run, this.t)) {

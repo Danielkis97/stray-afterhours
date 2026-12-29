@@ -40,9 +40,16 @@ export class Moonlight {
   /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. */
   lamps(list: { x: number; y: number; h?: number; a?: number }[]) {
     for (let i = 0; i < list.length; i++) { const l = list[i]; if (this.hush >= HUSH && (l.h ?? 0) < 12) continue; const k = this.burns(l.x, l.y, (l.h ?? 0) >= 12); if (k < 1) list[i] = { ...l, a: (l.a ?? 1) * k }; }
+    const d = this.drain; if (d.k > 0.02 || d.out > 0.02) for (let i = 0; i < list.length; i++) {
+      const l = list[i]; if ((l.h ?? 0) < 12) continue; const dx = d.x - l.x, near = Math.max(0, 1 - Math.hypot(dx, d.y - l.y - l.h!) / 300); if (!near) continue;
+      list[i] = { ...l, x: l.x + Math.sign(dx) * d.k * near * 3, a: (l.a ?? 1) * (1 - 0.45 * d.k * near + (this.calm ? 0.15 : 0.6) * d.out * near) };
+    }
     const s = this.shake; if (s <= 0) return;
     for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const f = this.front(l.x, l.y + l.h!), w = Math.sin(this.t * 7 + l.x * 0.05) * s; list[i] = { ...l, x: l.x + w * 4, a: (l.a ?? 1) * (1 - 0.35 * s + 0.75 * f) }; }
   }
+  /** A keeper gathers strength for a blow (k, 0 to 1): the lamps round them lean over and give up their light; when it leaves (out) they flare. */
+  pull(x: number, y: number, k: number, out: number) { const d = this.drain; d.x = x; d.y = y; d.k = k; d.out = out; }
+  private readonly drain = { x: 0, y: 0, k: 0, out: 0 };
   /** How strongly the lamp at this place burns, 0 to 1, its glass as well as its light. A keeper comes: one after the other goes out, then they stutter
    *  back. And one street lamp in eleven is on its last days: it holds for some seconds, buzzes, drops out and catches itself again. */
   burns(x: number, y: number, hangs = true) {

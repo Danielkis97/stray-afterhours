@@ -40,3 +40,11 @@ test("one street lamp in eleven is dying: it drops out now and then and always c
   expect(out.wild.bad).toBeGreaterThan(660 / 11 * 0.6); expect(out.wild.bad).toBeLessThan(660 / 11 * 1.5); expect(out.wild.half).toBe(0); expect(out.wild.dim).toBeGreaterThan(0.75);
   expect(out.calm.bad).toBe(0); expect(out.sign).toBe(1);
 });
+
+test("while a keeper gathers strength the lamps nearby lean towards them and dim, far ones do not care, and the blow makes them flare", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, m = new M.Moonlight(), at = (k: number, rel: number) => { m.pull(500, 500, k, rel); const l = [{ x: 443, y: 452, h: 38, a: 1 }, { x: 1400, y: 452, h: 38, a: 1 }, { x: 500, y: 490, a: 1 }]; m.lamps(l); return l.map((q: any) => [q.x, q.a]); };
+    m.step(1 / 60, place({ calm: true })); return { wind: at(1, 0), blow: at(0, 1), rest: at(0, 0) }; });
+  expect(out.wind[0][0]).toBeGreaterThan(443); expect(out.wind[0][1]).toBeLessThan(0.75); expect(out.wind[0][1]).toBeGreaterThan(0.5); expect(out.wind[1]).toEqual([1400, 1]); expect(out.wind[2]).toEqual([500, 1]);
+  expect(out.blow[0][1]).toBeGreaterThan(1.05); expect(out.rest[0]).toEqual([443, 1]);
+});
