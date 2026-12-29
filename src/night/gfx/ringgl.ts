@@ -58,7 +58,9 @@ export class RingGl {
   }
   /** Colours as the canvas keeps them: multiplied by their alpha, whole steps of 255. */
   private paint(lists: Uint32Array[], n: number) { const f = this.colors; let o = 0; for (const l of lists) for (const v of l) { const a = v >>> 24; for (const s of [0, 8, 16]) f[o++] = Math.round((((v >>> s) & 255) * a) / 255) / 255; f[o++] = a / 255; } this.gl.uniform4fv(this.u("P[0]"), f, 0, n * 4); }
-  private begin(w: number, h: number) { const gl = this.gl, cv = this.canvas; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); }
+  /** Another size is a new canvas: several milliseconds, better spent before the fight (ui/rehearse). */
+  size(w: number, h: number) { const cv = this.canvas; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  private begin(w: number, h: number) { const gl = this.gl; this.size(w, h); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); }
   /** The noise, the table of steps, where the middle is. `fill` writes the table when `key` says that it is another one. */
   private common(noise: Uint8Array, key: string, fill: (l: Int32Array) => void, cx: number, cy: number, ax: number, ay: number, h: number) {
     const gl = this.gl; if (!this.noise) { this.noise = this.grid(0, gl.R8UI, 128, 128); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RED_INTEGER, gl.UNSIGNED_BYTE, noise); }
@@ -76,7 +78,7 @@ export class RingGl {
     this.who.fill(0); who.forEach((q, i) => this.who.set([q.x, q.y, q.R, q.k], i * 4)); gl.uniform4fv(this.u("W[0]"), this.who); gl.uniform2i(this.u("me"), x0, y0); gl.uniform1f(this.u("R0"), R0); gl.uniform1f(this.u("rr"), rr);
     gl.drawArrays(gl.TRIANGLES, 0, 3); c.drawImage(this.canvas, 0, 0); return true;
   }
-  /** `feet`: x and y of every column. `tick` names the state of `heat`, so that it is only sent up when it has moved on. */
+  /** `feet`: x and y of every column (far off the picture for one that is left out). `tick` names the state of `heat`, so that it is only sent up when it has moved on. */
   fire(c: C, heat: Uint8Array, slots: number, high: number, tick: number, feet: Int16Array, ramp: Uint32Array, w: number, h: number) {
     if (!this.ok || !this.use("fire")) return false; const gl = this.gl; this.begin(w, h);
     if (!this.heat) { this.heat = this.grid(0, gl.R8UI, high, slots); this.hot = -1; } this.bind(0, this.heat, "N");

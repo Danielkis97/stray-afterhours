@@ -72,11 +72,14 @@ test("high water, fog and fire: the graphics card paints what the JavaScript pai
     const W = 720, H = 405, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d", { willReadFrequently: true })!, look = (f: () => void) => { c.globalAlpha = 1; c.fillStyle = "#4a5a48"; c.fillRect(0, 0, W, H); f(); return c.getImageData(0, 0, W, H).data; };
     const far = (f: () => void) => { gl.ok = true; const a = look(f); gl.ok = false; const b = look(f); gl.ok = true; let n = 0, most = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 2) n++; most = Math.max(most, d); } return { n, most, pixels: W * H }; };
     const art = new AirArt() as { water(...a: unknown[]): void }, fire = new FireRing(); for (let i = 0; i < 80; i++) fire.update(1 / 40);
-    return { water: [300.3, 210, 150.5].map((rr, i) => far(() => art.water(c, 300 + i * 40, 190 - i * 20, rr, W, H, i * 2.7 + 1))), fire: [280, 140].map((rr, i) => far(() => fire.draw(c, 350.4 - i * 90, 200.7, rr, W, H))) };
+    return { water: [300.3, 210, 150.5].map((rr, i) => far(() => art.water(c, 300 + i * 40, 190 - i * 20, rr, W, H, i * 2.7 + 1))), fire: [0, 1, 2].flatMap((part) => [280, 140].map((rr, i) => far(() => fire.draw(c, 350.4 - i * 90, 200.7, rr, W, H, part)))),
+      // The two halves: where only one of them burns they are the whole ring, on the card and in JavaScript; on the middle row stands the front.
+      halves: [true, false].map((card) => { gl.ok = card; const bare = look(() => {}), [all, back, front] = [0, 1, 2].map((part) => look(() => fire.draw(c, 350.4, 200.7, 130, W, H, part))); gl.ok = true; let bad = 0, b = 0, f = 0, low = 0; for (let i = 0; i < all.length; i += 4) { const on = (d: Uint8ClampedArray) => d[i] !== bare[i] || d[i + 1] !== bare[i + 1] || d[i + 2] !== bare[i + 2], B = on(back), F = on(front), src = B && !F ? back : F && !B ? front : null; if (B) { b++; low = Math.max(low, Math.floor(i / 4 / W)); } if (F) f++; if (B && F) continue; for (let k = 0; k < 3; k++) if (all[i + k] !== (src ?? bare)[i + k]) { bad++; break; } } return { bad, b, f, low }; }) };
   });
   test.skip(!out, "no graphics card in this browser");
   for (const q of out!.water) expect(q.n, JSON.stringify(out)).toBe(0);
   for (const q of out!.fire) expect(q.n, JSON.stringify(out)).toBe(0);
+  for (const q of out!.halves) { expect(q.bad, JSON.stringify(out)).toBe(0); expect(q.b).toBeGreaterThan(2000); expect(q.f).toBeGreaterThan(2000); expect(q.low).toBeLessThan(202); }
 });
 
 test("a flipbook is painted one picture at a time, and work that can wait only gets what a picture has left over", async () => {

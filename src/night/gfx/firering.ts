@@ -76,11 +76,12 @@ export class FireRing {
   }
 
   // Draw the ring on the low-res buffer: centre (cx, cy) and radius rr in buffer pixels.
-  draw(c: CanvasRenderingContext2D, cx: number, cy: number, rr: number, w: number, hgt: number) {
+  // part: 0 all of it, 1 only the far half (behind whoever stands inside), 2 only the near half.
+  draw(c: CanvasRenderingContext2D, cx: number, cy: number, rr: number, w: number, hgt: number, part = 0) {
     // Skip the whole thing when the ring is entirely off screen.
     if (cx + rr < -4 || cx - rr > w + 4 || cy + rr < -4 || cy - rr - H > hgt + 4) return;
     const feet = this.feet, gl = ringGl();
-    if (gl) { for (let i = 0, o = 0; i < SLOTS; i++) { feet[o++] = Math.round(cx + COS[i] * rr); feet[o++] = Math.round(cy + SIN[i] * rr); } if (gl.fire(c, this.heat, SLOTS, H, this.id + this.ticks, feet, COLOR, w, hgt)) return; }
+    if (gl) { for (let i = 0, o = 0; i < SLOTS; i++, o += 2) { const by = cy + SIN[i] * rr, on = !part || by < cy === (part === 1); feet[o] = on ? Math.round(cx + COS[i] * rr) : -9999; feet[o + 1] = on ? Math.round(by) : -9999; } if (gl.fire(c, this.heat, SLOTS, H, this.id + this.ticks, feet, COLOR, w, hgt)) return; }
     if (this.canvas.width !== w || this.canvas.height !== hgt || !this.img) {
       this.canvas.width = w; this.canvas.height = hgt;
       this.img = this.ctx.createImageData(w, hgt);
@@ -91,7 +92,7 @@ export class FireRing {
     px.fill(0); top.fill(0);
     for (let i = 0; i < SLOTS; i++) {
       const bx = cx + COS[i] * rr, by = cy + SIN[i] * rr;
-      if (bx < -6 || bx > w + 6 || by < -2 || by - H > hgt) continue;
+      if (bx < -6 || bx > w + 6 || by < -2 || by - H > hgt || (part && by < cy !== (part === 1))) continue;
       for (let y = 0; y < H; y++) {
         const v = heat[i * H + y];
         if (!v) continue;
