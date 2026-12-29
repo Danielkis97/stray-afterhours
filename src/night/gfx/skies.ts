@@ -11,6 +11,7 @@ import { PUFF_N, PUFF_R, RING_N, puffStrip, ringSprite } from "./lifeart";
 import type { Sprite } from "./props";
 import type { Renderer } from "./renderer";
 import { vn } from "./noise";
+import { leaning } from "./breeze";
 import { pen } from "./surface";
 
 export { SWELL, swell } from "./pools";
@@ -132,13 +133,6 @@ export class Skies {
   /** Strength of the wind at a point right now, 0 (still) to 1 (a gust). */
   wind(x: number, y: number) { const n = vn(x + this.t * 74, y * 1.5 + this.t * 9, 210, 3) * 0.75 + vn(x + this.t * 96, y * 1.4, 71, 4) * 0.25; return clamp((n - 0.47) * 4.2) * look(this.blow, x, y) + 0.05; }
   private bends = new WeakMap<HTMLCanvasElement, (HTMLCanvasElement | undefined)[]>();
-  private lean(img: HTMLCanvasElement, ay: number, by: number, trunk: boolean) {
-    let l = this.bends.get(img); if (!l) this.bends.set(img, (l = [])); const hit = l[by + 8]; if (hit) return hit;
-    const c = document.createElement("canvas"); c.width = img.width + 16; c.height = img.height; const x = pen(c); let from = 0, was = 99;
-    const off = (r: number) => Math.round(by * Math.pow(clamp((ay - r) / ay), trunk ? 1.9 : 1.4));
-    for (let r = 0; r <= img.height; r++) { const o = r < img.height ? off(r) : 98; if (o === was) continue; if (was < 98) x.drawImage(img, 0, from, img.width, r - from, 8 + was, from, img.width, r - from); from = r; was = o; }
-    l[by + 8] = c; return c;
-  }
   /** Washing on the line: the posts stand, the cloth swings out from under them, its hem furthest. */
   private flutter(img: HTMLCanvasElement, by: number) {
     let l = this.bends.get(img); if (!l) this.bends.set(img, (l = [])); const hit = l[by + 8]; if (hit) return hit;
@@ -154,7 +148,7 @@ export class Skies {
     let by = -(g * (tree ? 2.6 : 5)) + Math.sin(this.t * (tree ? 1.5 : 2.6) + ph) * (tree ? 0.55 : 0.8) * (0.5 + g);
     if (soft) { const dx = p.x - this.px, dy = (p.y - this.py) * 1.5, d = Math.hypot(dx, dy); if (d < 24) by += (dx >= 0 ? 1 : -1) * (1 - d / 24) * 7; }
     const b = Math.round(clamp(by, -7, 7)); if (!b) return s;
-    return { ...s, img: this.lean(s.img, s.ay, b, tree), ax: s.ax + 8, emit: s.emit && this.lean(s.emit, s.ay, b, tree) };
+    return { ...s, img: leaning(s.img, s.ay, b, tree), ax: s.ax + 8, emit: s.emit && leaning(s.emit, s.ay, b, tree) };
   }
 
   // ---- things in the air

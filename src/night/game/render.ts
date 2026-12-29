@@ -34,6 +34,7 @@ import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
 import { drawBeam } from "../gfx/beams";
 import { Scars } from "../gfx/scars";
+import { Breeze, type Walker } from "../gfx/breeze";
 import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
 import { pixArc, pixBand, pixEllipse, pixLine, pixOval, pixPath, pixPoly, pixShock } from "../gfx/pixline";
@@ -232,6 +233,7 @@ export class RunView {
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
+  private breeze = new Breeze(); private crowd: Walker[] = [];
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
@@ -556,8 +558,12 @@ export class RunView {
 
     if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
+    this.crowd.length = 0; this.crowd.push({ x: run.px, y: run.py }); if (!this.lowFx) for (const e of run.enemies) if (!e.dead && r.onScreen(e.x, e.y, 0)) this.crowd.push(e);
+    for (const g of run.rings) if (g.max > 60) this.breeze.push(g, g.x, g.y, Math.min(120, g.max * 0.6)); // the shockwave of a keeper
+    this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
     this.embers.length = 0; this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : (img, x, y, a) => this.embers.push([img, x, y, a]));
     for (const p of run.particles) {
+      if (p.kind === "ring" && p.size > 50) this.breeze.push(p, p.x, p.y, p.size);
       if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat")) continue; if (p.text === "scorch" && !run.tower && this.scars.mark(p, p.x, p.y, p.size, p.el, this.firm(p.x, p.y))) continue; // the larger ones stay in the street (gfx/scars)
       if (!r.onScreen(p.x, p.y, p.size + 10)) continue;
       const img = p.text === "splat" ? splat(p.size) : scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");
@@ -823,12 +829,13 @@ export class RunView {
         for (const p of this.buckets.get(by * 1000 + bx) ?? []) {
           if (p.hp === 0) { this.scars.broke(p); continue; }
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
-          const s = propSprite(p);
+          const s = this.breeze.bend(p.kind, p.x, p.y, propSprite(p), p.variant ?? 0);
           if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
           const v = this.crowns.of(p, s.img.width, s.ay, run.px, run.py);
           list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
       }
+    if (this.dress) this.dress.breeze = this.breeze;
     this.dress?.objects((y, draw) => list.push({ y, draw }), shine, c, X, Y, this.t, run.px, run.py, r.w, r.h, power);
     streetObjects((y, draw) => list.push({ y, draw }), c, X, Y, run.street.list, this.t, shine);
     if (run.arena) this.air.objects((y, draw) => list.push({ y, draw }), c, run, X, Y, this.t, (x, y, m) => r.onScreen(x, y, m));
@@ -878,6 +885,7 @@ export class RunView {
     list.sort((a, b) => a.y - b.y);
     r.under();
     for (const d of list) d.draw();
+    this.breeze.draw(c, X, Y);
     if (r.full) this.standing();
     if (this.showPlayer) abilityOver(c, X, Y, run, this.t);
     this.dress?.over(c, shine, X, Y, this.t, run.px, run.py, r.w, r.h, power);
