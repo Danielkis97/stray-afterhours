@@ -35,6 +35,7 @@ import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotat
 import { drawBeam } from "../gfx/beams";
 import { Scars } from "../gfx/scars";
 import { Breeze, type Walker } from "../gfx/breeze";
+import { Front } from "../gfx/front";
 import { Paces, Steam } from "../gfx/steam";
 import { ramp, fxFrames, blastFx, ringFx, flashFx, drawSweep, cutFx, twinkle, puffFx, pixelRing, iceSheet, scorch } from "../gfx/fxbook";
 import { ECHO, ECHO_UP, echoFx, finder, flareFx } from "../gfx/flare";
@@ -236,7 +237,7 @@ export class RunView {
   private warnings = new Warnings();
   private amb = new Ambience();
   private steam: Steam | null = null; private paces = new Paces();
-  private breeze = new Breeze(); private knock = (x: number, y: number) => this.breeze.knock(x, y); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
+  private front = new Front(); private breeze = new Breeze(); private knock = (x: number, y: number) => this.breeze.knock(x, y); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
@@ -245,7 +246,7 @@ export class RunView {
   // Dragon breath as a real flamethrower (owner 26.10.: "fire like in Tollan"): a stream of glowing puffs that
   // leave the mouth white-hot and cool through yellow, orange and red into smoke. Cosmetic only.
   private crowns = new Crowns();
-  private shine: [HTMLCanvasElement, number, number, number?][] = []; // lit parts of props, structures and events, added over the night
+  private shine: [HTMLCanvasElement, number, number, number?, number?][] = []; // lit parts of props, structures and events, added over the night
   private flames: { x: number; y: number; vx: number; vy: number; t: number; max: number; R: number; big: number; pal: string[] }[] = [];
   private lean = { x: 0, y: 0 }; // how far the view leans towards a boss
   private eye: { x: number; y: number } | null = null; // the camera of the Tower, which leans instead of following
@@ -836,7 +837,7 @@ export class RunView {
           if (p.hp === 0) { this.scars.broke(p); continue; }
           if (!r.onScreen(p.x, p.y, p.kind.startsWith("m_") ? 140 : 70)) continue;
           const s = this.breeze.bend(p.kind, p.x, p.y, propSprite(p), p.variant ?? 0);
-          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
+          if (s.emit) propGlow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1, Y(p.y)]);
           const v = this.crowns.of(p, s.img.width, s.ay, run.px, p === this.perchOn ? p.y : run.py);
           list.push({ y: p.y, draw: v === 1 ? () => c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)) : () => { c.globalAlpha = v; c.drawImage(s.img, X(p.x - s.ax), Y(p.y - s.ay)); c.globalAlpha = 1; } });
         }
@@ -1129,7 +1130,8 @@ export class RunView {
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
-      for (const [img, gx, gy, a] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(img, gx, gy); }
+      this.front.begin(); if (this.showPlayer && this.pImg) this.front.stand(this.pImg, this.pX - this.pImg.width / 2, this.pY, Y(run.py), this.pDir < 0); // whoever stands before a lamp hides its glass
+      for (const [img, gx, gy, a, foot] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(foot === undefined ? img : this.front.seen(img, gx, gy, foot), gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       if (!run.tower && !r.full) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }

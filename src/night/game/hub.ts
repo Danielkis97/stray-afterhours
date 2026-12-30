@@ -14,6 +14,7 @@ import { settings } from "../core/settings";
 import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
+import { Front } from "../gfx/front";
 import { figureAt, warmFigure, windOn, type WAnim } from "../gfx/walker";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { drawSleep, drawStir, stoneOf } from "../gfx/wakeart";
@@ -313,24 +314,28 @@ export class Hub {
   private drawLook(c: CanvasRenderingContext2D, x: number, y: number, l: HeroLook) {
     if (l.shadow !== false) { c.fillStyle = "#0b0c1688"; pixOval(c, x, y, 8, 3, c.fillStyle as string); }
     c.save(); c.translate(x, y - (l.lift ?? 0)); if (l.flip) c.scale(-1, 1); c.drawImage(l.img, -l.ax, -l.ay); c.restore();
+    this.front.stand(l.img, l.flip ? x + l.ax - l.img.width : x - l.ax, y - (l.lift ?? 0) - l.ay, y, l.flip);
   }
   /** Somebody on their own two feet: the shadow and the picture of this moment. */
   private drawStray(c: CanvasRenderingContext2D, x: number, y: number, look: Appearance, view: View, flip: boolean, [anim, at]: [WAnim, number], wind: number) {
     c.fillStyle = "#0b0c1688"; pixOval(c, x, y, 10, 3.5, c.fillStyle as string);
     const img = figureAt(look, view, anim, at, anim === "idle" ? windOn(look, wind, flip, at) : 0); if (!img) return;
     c.save(); c.translate(x, y - AV_FOOT); if (flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
+    this.front.stand(img, x - AV_W / 2, y - AV_FOOT, y, flip);
   }
+  private front = new Front(); // who hides what shines behind them
   draw(r: Renderer, dt: number) {
+    this.front.begin();
     this.skate.aim(r); this.spotter.aim(r);
     r.ground();
     for (const s of this.systems) s.floor?.(r);
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
     const list: { y: number; draw: () => void }[] = [];
-    const glow: [HTMLCanvasElement, number, number, number?][] = [];
+    const glow: [HTMLCanvasElement, number, number, number, number][] = [];
     for (const p of this.around(r)) {
       const still = propSprite(p as Prop), x0 = p.x - still.ax - r.ox, y0 = p.y - still.ay - r.oy; if (x0 > r.w || y0 > r.h || x0 + still.img.width < 0 || y0 + still.img.height < 0) continue;
       const s = this.life.sky.bend(p as Prop, still); // plants give way to the wind
-      if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
+      if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), Y(p.y), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
       // Whoever walks behind a tree or a house stays visible: what stands in front of them turns to glass for as long.
       const hides = p.y > this.y + 2 && still.img.height > 44 && this.x > p.x - still.ax + 8 && this.x < p.x - still.ax + still.img.width - 8 && this.y - 20 > p.y - still.ay + 4 && this.y - 26 < p.y && this.life.covers(p as Prop, this.x, this.y - 20), f = this.glass.get(p as Prop) ?? 1;
       if (hides || f < 1) { const n = hides ? Math.max(0.34, f - dt * 4) : Math.min(1, f + dt * 3); if (n >= 1) this.glass.delete(p as Prop); else this.glass.set(p as Prop, n); }
@@ -444,8 +449,8 @@ export class Hub {
     if (r.full) { this.paces.step(dt, [this, ...(this.net?.others.values() ?? [])].filter((q) => r.onScreen(q.x, q.y, 20)), null); this.moonlight.air.paces = this.paces.list; } // rings where somebody walks through a puddle
     r.quiet = 0.6; r.grade = this.life.sky.grade(); r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: wet > 0.5 ? "rain" : "clear", hour: hour % 13, bell: this.bell, amb: rgb01(amb), x: this.x, y: this.y, calm: settings.calmFlash, wet: Math.max(0.35, wet), lift: 1.3 }) : undefined, true); // nobody fights here: the land may speak up more than a street does
     r.emissive();
-    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
-    const full = c.globalAlpha; for (const [img, gx, gy, a] of glow) { c.globalAlpha = full * (a ?? 1); c.drawImage(img, gx, gy); } c.globalAlpha = full;
+    c.globalCompositeOperation = "lighter";
+    for (const [img, gx, gy, foot, a] of glow) { c.globalAlpha = 0.75 * a; c.drawImage(this.front.seen(img, gx, gy, foot), gx, gy); }
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
     if (!r.full) this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
