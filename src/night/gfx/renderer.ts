@@ -125,7 +125,7 @@ export class Renderer {
   windows: Near = (x0, y0, x1, y1, each) => {
     for (let cy = Math.floor(y0 / CHUNK_PX); cy <= Math.floor(y1 / CHUNK_PX); cy++) for (let cx = Math.floor(x0 / CHUNK_PX); cx <= Math.floor(x1 / CHUNK_PX); cx++) {
       const q = this.chunks.get(cy * 1000 + cx)?.panes; if (!q) continue;
-      for (let i = 0; i < q.length; i += PANE) if (q[i] >= x0 && q[i] <= x1 && q[i + 1] >= y0 && q[i + 1] <= y1) each({ x: q[i], y: q[i + 1], w: q[i + 2], h: q[i + 3], foot: q[i + 4] });
+      for (let i = 0; i < q.length; i += PANE) if (q[i] >= x0 && q[i] <= x1 && q[i + 1] >= y0 && q[i + 1] <= y1) each({ x: q[i], y: q[i + 1], w: q[i + 2], h: q[i + 3], foot: q[i + 4], rows: q, at: i + 5 });
     }
   };
   /** Windows that are dark in this frame, in the picture: their light is taken out. */
