@@ -419,9 +419,9 @@ export function prices(c: Ctx, X: Num, Y: Num, offers: Offer[], run: Run, on: (x
   }
 }
 /** On top of the light: signs, prices and bulbs glow by themselves. */
-export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean) {
+export function diveGlow(c: Ctx, X: Num, Y: Num, dive: Dive, run: Run, t: number, on: (x: number, y: number, m: number) => boolean, seen: (img: HTMLCanvasElement, x: number, y: number, foot: number) => HTMLCanvasElement = (img) => img) { // seen: what is left of a bulb when somebody stands before it
   const b = lampBulb();
-  for (const l of run.map.lights) if (on(l.x, l.y, 10) && l.r > 70) c.drawImage(b.img, X(l.x) - b.ax, Y(l.y) - b.ay);
+  for (const l of run.map.lights) if (on(l.x, l.y, 10) && l.r > 70) { const x = X(l.x) - b.ax, y = Y(l.y) - b.ay; c.drawImage(seen(b.img, x, y, Y(l.y)), x, y); }
   const label = (s: string, x: number, y: number, col: string) => tag(c, s, X(x), Y(y), col);
   for (const g of dive.gates) {
     if (!g.exit || g.from !== dive.cur.id || !g.open) continue;

@@ -100,7 +100,7 @@ function side(key: string, img: HTMLCanvasElement) {
 /** True when the camp's fire comes with its own stones and logs. */
 export const dressed = () => !!atlasFrame("d_fire");
 
-export function dressObjects(list: (y: number, draw: () => void) => void, shine: (img: HTMLCanvasElement, x: number, y: number) => void, c: Ctx, X: Num, Y: Num, map: CityMap, t: number, on: On) {
+export function dressObjects(list: (y: number, draw: () => void) => void, shine: (img: HTMLCanvasElement, x: number, y: number, a?: number, foot?: number) => void, c: Ctx, X: Num, Y: Num, map: CityMap, t: number, on: On) {
   if (!map.dive) return;
   for (const p of dress(map)) {
     if (!on(p.x, p.y - 20, 60)) continue;
@@ -114,7 +114,7 @@ export function dressObjects(list: (y: number, draw: () => void) => void, shine:
       if (p.fire === 1) { const q = flame(n); c.drawImage(q, X(p.x) - (q.width >> 1), Y(p.y) - 13 - q.height); }
       if (p.fire === 2) for (const [dx, k] of [[0, 2], [-5, 0], [5, 1]]) { const q = k === 2 ? blaze(n) : flame(n + k * 5); c.drawImage(q, X(p.x) + dx - (q.width >> 1), Y(p.y) - q.height + (k === 2 ? -1 : 2)); }
     });
-    if (g && p.name !== "d_brood") shine(p.flip ? side(`g:${key}`, g) : g, x, y);
+    if (g && p.name !== "d_brood") shine(p.flip ? side(`g:${key}`, g) : g, x, y, 1, Y(p.y));
   }
 }
 

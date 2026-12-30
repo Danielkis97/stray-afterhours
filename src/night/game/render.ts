@@ -834,7 +834,7 @@ export class RunView {
     const lightsLate: LightSrc[] = [];
     if (this.showPlayer) this.hopStep(dt);
     const propGlow = this.shine; propGlow.length = 0; this.front.begin(); this.crowns.begin(this.t);
-    const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
+    const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1, foot?: number) => propGlow.push([img, x, y, a, foot]); // foot: where it stands, so that whoever is before it hides it
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
       for (let bx = bx0; bx <= bx1; bx++) {
@@ -869,7 +869,7 @@ export class RunView {
     for (const o of run.objectives)
       if (o.kind === "shrine" && r.onScreen(o.x, o.y, 40)) {
         const s = shrineSprite(!!o.used, Math.floor(this.t * 2));
-        list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) }); const g = glowOf(s.img); if (g) shine(g, X(o.x - s.ax), Y(o.y - s.ay));
+        list.push({ y: o.y, draw: () => c.drawImage(s.img, X(o.x - s.ax), Y(o.y - s.ay)) }); const g = glowOf(s.img); if (g) shine(g, X(o.x - s.ax), Y(o.y - s.ay), 1, Y(o.y));
       }
     this.glints.step(run.pickups, dt);
     for (const p of run.pickups) {
@@ -1146,7 +1146,7 @@ export class RunView {
     streetGlow(c, X, Y, run.street.list, this.t);
     markGlow(c, X, Y, run.marks, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     if (run.cross) crossGlow(c, X, Y, run.cross, run, this.t, (x, y, m) => r.onScreen(x, y, m));
-    if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m));
+    if (run.dive) diveGlow(c, X, Y, run.dive, run, this.t, (x, y, m) => r.onScreen(x, y, m), (img, x, y, foot) => this.front.seen(img, x, y, foot));
     if (run.tower) towerGlow(c, X, Y, run.tower, run, this.t, (x, y, m) => r.onScreen(x, y, m));
     eliteMarks(c, X, Y, run.street.elites, this.t, true, run.px, run.py, run.enemies.length > 60 ? this.spoken : undefined);
     if (!dark && !run.tower) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
