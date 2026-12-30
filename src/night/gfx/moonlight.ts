@@ -57,13 +57,15 @@ export class Moonlight {
   /** The front of light passes over a place at this moment: 0 to 1, for whatever wants to answer. */
   front(x: number, y: number) { const q = this.air.toll; return q ? q.k * Math.max(0, 1 - Math.abs(Math.hypot(x - q.x, (y - q.y) * 1.25) - q.r) / 70) : 0; }
 
-  /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. */
-  lamps(list: { x: number; y: number; h?: number; a?: number }[]) {
+  /** Every hanging lamp answers the bell: it bows while the front is on its way, flares as it passes and swings to rest. A big blast nearby
+   *  (`knock`, in pixels aside) sets it swinging as well and shakes its light, and every shadow it throws swings with it. */
+  lamps(list: { x: number; y: number; h?: number; a?: number }[], knock?: (x: number, y: number) => number) {
     for (let i = 0; i < list.length; i++) { const l = list[i]; if (this.hush >= HUSH && (l.h ?? 0) < 12) continue; const k = this.burns(l.x, l.y, (l.h ?? 0) >= 12); if (k < 1) list[i] = { ...l, a: (l.a ?? 1) * k }; }
     const d = this.drain; if (d.k > 0.02 || d.out > 0.02) for (let i = 0; i < list.length; i++) {
       const l = list[i]; if ((l.h ?? 0) < 12) continue; const dx = d.x - l.x, near = Math.max(0, 1 - Math.hypot(dx, d.y - l.y - l.h!) / 300); if (!near) continue;
       list[i] = { ...l, x: l.x + Math.sign(dx) * d.k * near * 3, a: (l.a ?? 1) * (1 - 0.45 * d.k * near + (this.calm ? 0.15 : 0.6) * d.out * near) };
     }
+    if (knock) for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const w = knock(l.x, l.y + l.h!); if (w > -0.3 && w < 0.3) continue; list[i] = { ...l, x: l.x + (this.calm ? w * 0.4 : w), a: (l.a ?? 1) * (this.calm ? 1 : 1 - 0.05 * Math.abs(w)) }; }
     const s = this.shake; if (s <= 0) return;
     for (let i = 0; i < list.length; i++) { const l = list[i]; if ((l.h ?? 0) < 12) continue; const f = this.front(l.x, l.y + l.h!), w = Math.sin(this.t * 7 + l.x * 0.05) * s; list[i] = { ...l, x: l.x + w * 4, a: (l.a ?? 1) * (1 - 0.35 * s + 0.75 * f) }; }
   }

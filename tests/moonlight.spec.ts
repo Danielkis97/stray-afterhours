@@ -91,3 +91,11 @@ test("the four quarters of The Tower keep their brightness and each leans to a c
   const out = await page.evaluate(() => { const { T } = (globalThis as any).Q; return T.CLIMBS.map((_: unknown, f: number) => { const t = new T.Tone("clear", T.CLIMBS), amb = t.step(1 / 60, f); return { amb, lean: [...t.grade.dark, ...t.grade.bright].map((v: number) => v.toFixed(3)).join() }; }); });
   expect(out.map((q: { amb: string }) => q.amb)).toEqual(["#7a6a70", "#5c7690", "#8a8694", "#6660a4"]); expect(new Set(out.map((q: { lean: string }) => q.lean)).size).toBe(4);
 });
+
+test("a big blast sets the lamps near it swinging until they hang still again, a small one and a far one do not", async () => {
+  const page = await room(`(async () => { globalThis.Q = { B: await globalThis.load("gfx/breeze"), M: await globalThis.load("gfx/moonlight") }; })()`);
+  const out = await page.evaluate(() => { const { B, M } = (globalThis as any).Q, run = (size: number, far: number) => { const b = new B.Breeze(), m = new M.Moonlight(), seen: number[] = []; b.push({}, 0, 0, size);
+      for (let i = 0; i < 180; i++) { b.step(1 / 60, "clear", null, []); const l = [{ x: far, y: -26, h: 26, a: 1 }, { x: far, y: -4, h: 4, a: 1 }]; m.lamps(l, (x: number, y: number) => b.knock(x, y)); if (l[1].x !== far) return null; seen.push(l[0].x - far); } return { most: Math.max(...seen.map(Math.abs)), sides: seen.some((v) => v > 0.3) && seen.some((v) => v < -0.3), end: Math.abs(seen[179]) }; };
+    return { big: run(110, 60), small: run(52, 60), away: run(110, 400) }; });
+  expect(out.big!.most).toBeGreaterThan(1.5); expect(out.big!.most).toBeLessThanOrEqual(6); expect(out.big!.sides).toBe(true); expect(out.big!.end).toBeLessThan(0.35); expect(out.small!.most).toBe(0); expect(out.away!.most).toBe(0);
+});

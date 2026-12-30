@@ -236,7 +236,7 @@ export class RunView {
   private warnings = new Warnings();
   private amb = new Ambience();
   private steam: Steam | null = null; private paces = new Paces();
-  private breeze = new Breeze(); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
+  private breeze = new Breeze(); private knock = (x: number, y: number) => this.breeze.knock(x, y); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
   private t = 0;
@@ -1051,7 +1051,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
     const lord = run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead), beat = lord ? this.bossBeat(lord) : null;
-    this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights); // a stroke of the bell: they swing and flare as its light passes
+    this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights, this.knock); // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };

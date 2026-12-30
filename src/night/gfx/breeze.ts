@@ -45,6 +45,12 @@ export class Breeze {
     const q = this.toll; if (q) { const dx = x - q.x, u = (q.r - Math.hypot(dx, (y - q.y) * 1.25)) / 640; if (u > 0) v += (dx < 0 ? -1 : 1) * 4.6 * q.k * swing(u); }
     return v;
   }
+  /** What hangs on a chain feels only the big blasts, and only the strongest of them: in pixels aside. In a crowd of small ones it hangs still. */
+  knock(x: number, y: number) {
+    let v = 0;
+    for (const p of this.puffs) { if (p.k < 2.4) continue; const dx = x - p.x, d = Math.hypot(dx, (y - p.y) * 1.3), u = p.t - d / FAST; if (d >= p.reach || u <= 0) continue; const w = (dx < 0 ? -1 : 1) * p.k * (1 - d / p.reach) * swing(u); if (Math.abs(w) > Math.abs(v)) v = w; }
+    return clamp(v * 1.3, -6, 6);
+  }
   /** Strength of the wind here, 0 (still) to 1: gusts are patches that travel from right to left. */
   wind(x: number, y: number) { const n = vn(x + this.t * 74, y * 1.5 + this.t * 9, 210, 3) * 0.75 + vn(x + this.t * 96, y * 1.4, 71, 4) * 0.25; return clamp((n - 0.47) * 4.2) * this.gale + 0.05; }
   /** The picture of a thing as it stands right now. What is not a plant comes back as it is. */
