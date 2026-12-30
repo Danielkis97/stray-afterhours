@@ -272,7 +272,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars((x, y) => this.firm(x, y)); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars((x, y) => this.firm(x, y)); this.panes = new Panes(); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
     this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
