@@ -458,7 +458,7 @@ export class Hub {
     for (const [img, gx, gy, foot, a] of glow) { c.globalAlpha = 0.75 * a; c.drawImage(this.front.seen(img, gx, gy, foot), gx, gy); }
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     // The plaza is always wet from a soft rain: every lamp throws its streak on the stones.
-    if (!r.full) this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
+    if (!r.full || r.low) this.weather.reflections(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r) && this.life.sky.wetAt(l.x, l.y) > 0.5), this.t);
     this.bump.draw(c, X, Y, this.col, this);
     this.amb.glow(c, r, this.map, this.map.lights.filter((l) => r.onScreen(l.x, l.y, l.r)), this.t);
     if (this.arrival > 0) { c.globalAlpha = this.arrival; c.drawImage(r.glow("#c39bff", 60), X(this.x) - 60, Y(this.y) - 72); }

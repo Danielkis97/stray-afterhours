@@ -77,6 +77,8 @@ function cut(img: Art, b: Box) {
 let moonlit = false;
 /** Said before every picture of the world: the light can be changed in the middle of a night, and under the ground no moon shines. Both kinds of picture are kept. */
 export function underMoon(on: boolean) { moonlit = on; }
+/** Something that belongs to the ground itself and will never throw a shadow of its own keeps the one painted into its picture. */
+export function asPainted<T>(f: () => T): T { const was = moonlit; moonlit = false; try { return f(); } finally { moonlit = was; } }
 /** Belongs into the name under which such a picture is kept. */
 export const moonKey = () => (moonlit ? "" : "*");
 function heel(px: Uint32Array, w: number, h: number, ay: number) {

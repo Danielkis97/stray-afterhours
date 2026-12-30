@@ -101,6 +101,20 @@ test("without workers the page paints by itself: refused, broken, or switched of
   expect(errors).toEqual([]);
 });
 
+test("without workers a change of the light repaints a night piece by piece: the old ground stays, and no picture waits for the new one", async ({ page }) => {
+  await bare(page);
+  const out = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ `/src/night/${p}`); (window as any).Worker = class { constructor() { throw new Error("forbidden"); } };
+    const [{ Renderer }, { generateCity }, { loadStreet }, { pickLight }] = await Promise.all([at("gfx/renderer.ts"), at("world/map.ts"), at("gfx/streetatlas.ts"), at("core/settings.ts")]); await loadStreet(); pickLight("full");
+    const R = new Renderer(document.getElementById("world")), map = generateCity(4711), b = map.buildings.find((q: any) => q.wall >= 3 && q.x > 40 && q.y > 40), tick = () => new Promise((f) => requestAnimationFrame(f)); R.setMap(map); R.resize?.(); R.follow((b.x + b.w / 2) * 16, (b.y + b.h) * 16);
+    for (let i = 0; i < 2000 && R.waiting(); i++) await tick(); R.ground(); const full = [R.full, R.crew.on, R.holes, R.chunks.size], old = new Map(R.chunks);
+    pickLight("simple"); let worst = 0, holes = 0, first = 0, n = 0; const seen = [...old.keys()].filter((k: any) => R.dueOf(k) < 1);
+    for (; n < 3000 && seen.some((k: any) => R.chunks.get(k)?.base === (old.get(k) as any).base); n++) { const t = performance.now(); R.warm(0, 0); R.ground(); const ms = performance.now() - t; if (!n) first = ms; worst = Math.max(worst, ms); holes += R.holes; await tick(); }
+    return { full, simple: R.full, first: Math.round(first), worst: Math.round(worst), holes, n, seen: seen.length, left: R.stale.size };
+  });
+  console.log(JSON.stringify(out)); expect(out.full.slice(0, 3)).toEqual([true, false, 0]); expect(out.simple).toBe(false); expect(out.seen).toBeGreaterThan(0); expect(out.holes).toBe(0); expect(out.n).toBeGreaterThan(5); expect(out.n).toBeLessThan(3000); expect(out.first).toBeLessThan(120);
+});
+
 // gfx/warm: every kind of drawing once before the first night, and the next boss painted long before it comes.
 test("the warm-up runs through, reaches no screen, leaves nothing behind and does not change a night", async ({ page }) => {
   // Step by step over a still page: whatever is on its sheets at that moment, the picture stays the same to the pixel.

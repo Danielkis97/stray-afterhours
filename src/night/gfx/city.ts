@@ -15,7 +15,7 @@ import { cliffs, concrete, decks, frosted, grassOf, motifAt, soilNear, soilOf, w
 import { propSprite } from "./props";
 import { dress } from "./dressing";
 import { calmFar, foothold, liftFar, readable } from "./foothold";
-import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
+import { GROUND, MORTAR, TILE_PX, asPainted, frontArt, roofArt, type Stamp } from "./streetatlas";
 import { PANE, PANE_ROWS } from "./panes";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
@@ -1008,7 +1008,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
   // Trees deep in a closed wood: nobody walks behind them, so they are part of the picture.
   if (map.baked) { yield; let n = 0; for (const t of map.baked) {
     const X = t.x - x0, Y = t.y - y0; if (X < -70 || Y < -4 || X > CHUNK_PX + 70 || Y > CHUNK_PX + 110) continue;
-    const s = propSprite({ kind: t.kind, variant: t.variant, x: t.x, y: t.y, r: 0 }); lay(P.data, CHUNK_PX, CHUNK_PX, pixelsOf(s.img), s.img.width, s.img.height, X - s.ax, Y - s.ay); if (++n % 24 === 0) yield;
+    const s = asPainted(() => propSprite({ kind: t.kind, variant: t.variant, x: t.x, y: t.y, r: 0 })); lay(P.data, CHUNK_PX, CHUNK_PX, pixelsOf(s.img), s.img.width, s.img.height, X - s.ax, Y - s.ay); if (++n % 24 === 0) yield;
   } }
   if (readable(map)) { yield; yield* foothold(P, map, x0, y0, mat, CHUNK_PX); }
   yield; const rough = shrink(P); yield;

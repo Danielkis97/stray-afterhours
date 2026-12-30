@@ -43,7 +43,8 @@ const FULL = `${HEAD}uniform float flip;out vec2 uv;void main(){vec2 p=vec2(floa
 // Which way every pixel faces and whether it belongs to something standing on the ground.
 // A body of which every pixel says which way it faces (the contract is in gfx/form: six bits of direction and gloss, and a mark that counts the columns, which also
 // tells a mirrored picture) keeps that; the others get it from their outline. a: 0 nothing known, from 0.1 on dull, from 0.6 on shiny, and in it the light painted into the picture.
-const PREP = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,G;uniform vec2 px;uniform float split,baked[32];uniform vec3 dirs[32];
+// On the ground a is 0.04 where the game has laid something on it that shines out (a pool of acid, the line a ring will stop at): water, steam and mist stay off that.
+const PREP = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,G,P;uniform vec2 px;uniform float split,baked[32];uniform vec3 dirs[32];
 float lum(vec3 c){return dot(c,vec3(.3,.55,.15));}
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
 ivec3 bits(ivec2 q){return ivec3(texelFetch(F,q,0).rgb*255.+.5);}
@@ -57,7 +58,7 @@ void main(){float b=body(uv),a=0.;vec2 n=vec2(0);
    if(max(up,dn)+s>=4&&min(up,dn)<2&&up!=dn){int v=(c.r&3)|((c.g&3)<<2)|(((c.b>>2)&3)<<4);n=dirs[v&31].xy;if(dn>up)n.x=-n.x;a=(v>31?.6:.1)+.35*clamp((baked[v&31]-.6)/.8,0.,1.);}}
   if(a<.05){for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));n+=d*(1.-body(uv+d*px*1.6));n+=d*(1.-body(uv+d*px*3.2))*.4;}float l=length(n);n=l>.01?n/l*min(1.,l*.5):n;}}
  // The ground: a joint, a kerb, a crack runs on for some pixels and has a side towards the lamp, a lone grain has none.
- else{vec3 h,v;for(int i=0;i<3;i++){float k=float(i-1);h[i]=lum(texture(F,uv+vec2(1,k)*px).rgb)-lum(texture(F,uv+vec2(-1,k)*px).rgb);v[i]=lum(texture(F,uv+vec2(k,1)*px).rgb)-lum(texture(F,uv+vec2(k,-1)*px).rgb);}
+ else{{vec3 d=texture(G,uv).rgb-texture(P,uv).rgb;a=.04*step(.045,max(d.r,max(d.g,d.b)));}vec3 h,v;for(int i=0;i<3;i++){float k=float(i-1);h[i]=lum(texture(F,uv+vec2(1,k)*px).rgb)-lum(texture(F,uv+vec2(-1,k)*px).rgb);v[i]=lum(texture(F,uv+vec2(k,1)*px).rgb)-lum(texture(F,uv+vec2(k,-1)*px).rgb);}
   vec2 m=vec2(max(min(h.x,h.y),min(max(h.x,h.y),h.z)),max(min(v.x,v.y),min(max(v.x,v.y),v.z)));n=clamp(sign(m)*max(abs(m)-.035,0.)*4.2,-1.,1.);}
  o=vec4(n*.5+.5,b,a);}`;
 
@@ -108,7 +109,7 @@ void main(){ivec2 pi=ivec2(p);vec4 n=texelFetch(N,pi,0);bool body=n.b>.5;vec2 P=
   if(n.a>.55){float q=dot(nn,normalize(lv+vec3(0,0,1)));shine=step(.95,q)*.8+step(.85,q)*.3;}}
  else{float g=dot(n.rg*2.-1.,dir);face=body?1.+near*(max(g,0.)*.5-max(-g,0.)*.35):1.+near*clamp(g,-.6,.9)*.75;}
  // The lamp itself in the wet ground: as far below its foot as it hangs above, broken into rows that never stand still.
- if(!body&&drop<.5&&H>4.&&C.a>.5){float m=damp(w,s.a);if(m>0.){float row=P.y-F.y,a=row/H,q=abs(P.x-F.x+floor((vn(vec2(floor(tim*7.)*3.,w.y*2.),3.,5)-.5)*(3.+a*5.)));
+ if(!body&&n.a<.02&&drop<.5&&H>4.&&C.a>.5){float m=damp(w,s.a);if(m>0.){float row=P.y-F.y,a=row/H,q=abs(P.x-F.x+floor((vn(vec2(floor(tim*7.)*3.,w.y*2.),3.,5)-.5)*(3.+a*5.)));
    if(row>2.&&a<1.75)shine+=m*step(q,1.+2.6*sin(min(a*1.7,3.14)*.92))*(a<1.25?1.:.45)*(.55+.45*step(.35,vn(vec2(w.x*.2+tim*5.,w.y*3.),3.,9)))*.9;}}
  o=vec4(C.rgb*f*sh*max(face,.15),max(C.r,max(C.g,C.b))*(body||drop>.5?f*sh:sqrt(sh))*shine);}`;
 
@@ -156,8 +157,8 @@ vec3 calm(vec3 c,float grit){vec3 g=texture(G,uv).rgb,s=g,all=vec3(0);float w=1.
  if(grit>.2)m=mix(m,g,smoothstep(.07,.14,dot(m-g,vec3(.333)))); // grains and gaps meet in the middle, so the street stays as bright as it was; a crack is darker than that and stays
  float ink=0.;for(int i=0;i<4;i++){vec2 q=uv+vec2(i==0?-1:i==1?1:0,i==2?-1:i==3?1:0)*px;vec3 f=texture(F,q).rgb;ink=max(ink,step(.5,texture(N,q).b)*(1.-step(.17,max(f.r,max(f.g,f.b)))));}
  return (c+(m-g)*quiet)*(1.-.5*ink*quiet);}
-void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=texture(A,uv);
- vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,s.a>.5&&s.a<1.5?.34:.085),0.); // asphalt is painted with much coarser grain than stone
+void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=texture(A,uv);bool mark=b<.5&&n.a>.02;
+ vec2 W=floor(uv*size)+.5+cam;float up=b>.5?texture(M,uv).b*255.:0.;vec2 g=W+vec2(0,up);vec4 s=land(g);if(quiet>0.&&b<.5)c=max(calm(c,!mark&&s.a>.5&&s.a<1.5?.34:.085),0.); // asphalt is painted with much coarser grain than stone
  float drop=b>.5&&up>0.?0.:s.g,z=up;vec3 base=amb,l=L.rgb,add=vec3(0);float wave=0.;
  bool form=b>.5&&n.a>.05;vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
  if(form)c/=mix(1.,.6+.8*(n.a>.55?n.a-.6:n.a-.1)/.35,.75); // the light painted in goes out, the one of this place comes in
@@ -182,12 +183,12 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
  if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
-  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog)*min(1.,fog*9.));}
+  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog)*min(1.,fog*9.)*(mark?.2:1.));}
  // Steam out of the lids: it rises, leans with the wind, tears, and has no colour but that of the light in it. Whoever stands before the lid stands before the steam.
  for(int i=0;i<vents;i++){vec2 v=floor(W-cam-vent[i].xy);float u=-v.y;if(u<-3.||u>88.||abs(v.x)>46.||(g.y-cam.y>vent[i].y+3.&&(b>.5||z>0.)))continue;
   float h=u/88.,mid=-h*h*20.+(vn(vec2(tim*9.+vent[i].x,u-tim*22.),19.,57)-.5)*(3.+u*.16),e=1.-abs(v.x-mid)/(7.+u*.27);if(e<=0.)continue;
   float d=vn(vec2(v.x,u-tim*24.)+vent[i].x,11.,51)*.55+vn(vec2(v.x*1.2,u-tim*38.),4.5,53)*.45,k=floor(clamp((d-.52+e*.62-h*h*.72)*2.4*vent[i].z,0.,.999)*4.)/3.;
-  x=mix(x,base*1.45+.05+min(l,1.1)*.72,k*(b>.5?.2:.5)*smoothstep(-3.,5.,u));}
+  x=mix(x,base*1.45+.05+min(l,1.1)*.72,k*(b>.5?.2:mark?.1:.5)*smoothstep(-3.,5.,u));}
  // Rain is only to be seen where light falls through it: the drops that pass in front of a lamp or a lightning catch it.
  if(pour>.5){float a=floor(W.x+W.y*.22),h=fract(sin(a*91.7)*437.5);if(h<.24){float p=80.+h*420.,y=fract((W.y-tim*(300.+h*500.))/p+h*31.)*p;if(y<5.+h*14.)x+=max(min(l,vec3(1.3))-.1,vec3(0))*(y<2.?.26:.4)*(b>.5?.6:1.);}}
  o=vec4(x,1);}`;
@@ -200,7 +201,7 @@ vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);float b
  // The far half of a ring of fire: over everything, but behind a body whose feet are inside the ring.
  if(ring.w>.5){vec4 w=texelFetch(R,q,0);if(w.a>.5&&(b<.5||length(vec2(q)+vec2(0,texelFetch(M,q,0).b*255.)-ring.xy)>ring.z))c=w.rgb;}return c;}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
- if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;bool ice=s.a>5.5;
+ vec4 o_=texelFetch(N,q,0);if(wet.x+wet.y>0.&&o_.b<.5&&o_.a<.02){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;bool ice=s.a>5.5;
   // A stroke of the bell runs through standing water: rings, and every mirrored thing in it swings.
   if(toll.w>0.&&!ice){float d=length((vec2(q)+.5-toll.xy)*vec2(1,1.25))-toll.z;bell=toll.w*max(0.,1.-abs(d+30.)/110.);if(m>.3){float w=sin(d*.42);c+=vec3(.42,.3,.13)*bell*step(.72,w)*m;bell*=sin(d*.21);}else bell=0.;}
   if(s.a>4.5&&s.a<5.5&&glint>0.){float q=vn(vec2(W.x*.3+tim*2.2,W.y*2.4-tim*3.),3.,11)*.6+vn(vec2(W.x*.11-tim,W.y*.8),5.,13)*.4;c+=vec3(.2,.26,.34)*glint*(step(.74,q)+step(.82,q)*1.4);} // the moon breaks up on open water
@@ -240,13 +241,13 @@ export class Gpu {
   ok = false;
   private gl!: WebGL2RenderingContext;
   private prog = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
-  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture; private far!: WebGLTexture;
+  private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture; private far!: WebGLTexture; private empty!: WebGLTexture;
   private norm!: Target; private accum!: Target; private mask!: Target; private cast!: Target; private noise!: WebGLTexture; private lit!: Target; private mips: Target[] = [];
   private buf!: WebGLBuffer; private vao!: WebGLVertexArrayObject; private none!: WebGLVertexArrayObject;
   private data = new Float32Array(Math.max(MAX_L, MAX_O) * 10);
   private drop = new Uint8Array(GW * GH);
   private map: CityMap | null = null; private uploaded: CityMap | null = null; private bytes = new Uint8Array(GW * GH * 4);
-  private w = 0; private h = 0; private split = false;
+  private w = 0; private h = 0; private split = false; private laid = false;
 
   constructor(force = false) {
     const gl = this.canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !force });
@@ -255,7 +256,7 @@ export class Gpu {
     const info = gl.getExtension("WEBGL_debug_renderer_info"), name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
     if (!force && /swiftshader|llvmpipe|software|basic render/i.test(name)) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.struck = false; this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
+    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.struck = false; this.w = this.h = 0; this.uploaded = null; this.split = this.laid = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
   /** Milliseconds the programs took at the start. */
@@ -272,7 +273,7 @@ export class Gpu {
     for (const [i, n, at] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); gl.vertexAttribDivisor(i, 1); }
     this.field = this.texture(gl.LINEAR);
     this.noise = this.texture(gl.NEAREST); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 256, 256, 0, gl.RED, gl.FLOAT, LAT);
-    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST); this.neon = this.texture(gl.NEAREST); this.far = this.texture(gl.NEAREST); this.struckTex = this.texture(gl.NEAREST);
+    this.frame = this.texture(gl.NEAREST); this.ground = this.texture(gl.NEAREST); this.neon = this.texture(gl.NEAREST); this.far = this.texture(gl.NEAREST); this.empty = this.texture(gl.NEAREST); this.struckTex = this.texture(gl.NEAREST);
     return true;
   }
   private compile(key: string, v: string, f: string) {
@@ -358,6 +359,8 @@ export class Gpu {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.field); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.bytes); this.uploaded = this.map;
   }
+  /** The picture before the game lays its marks on the ground (pools, rings, rooms): whatever is brighter in `under` is one of them, and no water, steam or mist lies over it. */
+  plain(buf: HTMLCanvasElement) { const a = this.sky; if (!this.ok || !(a.film + a.puddle + a.fog + (a.count ?? 0) > 0)) return; this.size(buf.width, buf.height); this.upload(this.empty, buf); this.laid = true; }
   /** The picture before anything stands on it: what differs later is a body. */
   under(buf: HTMLCanvasElement) { if (!this.ok) return; this.size(buf.width, buf.height); this.upload(this.ground, buf); this.split = true; }
 
@@ -366,8 +369,8 @@ export class Gpu {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
-    this.use("prep"); this.bind(0, this.frame, "F"); this.bind(1, this.split ? this.ground : this.frame, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("split"), this.split ? 1 : 0); gl.uniform1fv(this.u("baked[0]"), BAKED); gl.uniform3fv(this.u("dirs[0]"), DIRV); this.pass(this.norm, w, h);
-    const under = this.split ? this.ground : this.frame; this.split = false;
+    this.use("prep"); this.bind(0, this.frame, "F"); this.bind(1, this.split ? this.ground : this.frame, "G"); this.bind(2, this.split && this.laid ? this.empty : this.split ? this.ground : this.frame, "P"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("split"), this.split ? 1 : 0); gl.uniform1fv(this.u("baked[0]"), BAKED); gl.uniform3fv(this.u("dirs[0]"), DIRV); this.pass(this.norm, w, h);
+    const under = this.split ? this.ground : this.frame; this.split = this.laid = false;
     gl.enable(gl.BLEND);
     // Feet of everything that stands, how far above them each of its pixels is, and its shadow under the moon.
     let n = 0, m = 0; const E = this.tall, moon = this.shone_(opt.moon), sky = this.sky = opt.air2 ?? DRY;

@@ -565,12 +565,12 @@ export class RunView {
     const c = r.ctx, ox = r.ox, oy = r.oy;
     const X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
 
-    if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
+    if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h, () => r.plain());
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
     this.crowd.length = 0; this.crowd.push({ x: run.px, y: run.py }); if (!this.lowFx) for (const e of run.enemies) if (!e.dead && r.onScreen(e.x, e.y, 0)) this.crowd.push(e);
     for (const g of run.rings) if (g.max > 60) { const n = Math.min(120, g.max * 0.6); this.breeze.push(g, g.x, g.y, n); if (r.full) this.panes.push(g, g.x, g.y, n, r.windows); } // the shockwave of a keeper
     this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
-    this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
+    this.breeze.step(dt, run.sky, r.full ? this.moonlight.air.toll : null, this.crowd);
     if (r.full) { this.panes.bell(this.moonlight.air.toll, r.ox - 16, r.oy - 16, r.ox + r.w, r.oy + r.h, r.windows); this.panes.step(dt, this.glass); this.panes.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), settings.calmFlash, (x, y, w, h) => r.dark.push([x, y, w, h])); } // a big blast puts windows out
     this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : r.full ? (img, x, y, a) => r.embers.push([img, x, y, a]) : (img, x, y, a) => { c.globalAlpha = a; c.drawImage(img, x, y); }); // cracks glow under the feet, never over whoever stands on them
     for (const p of run.particles) {
@@ -581,7 +581,7 @@ export class RunView {
       c.globalAlpha = Math.min(0.85, (p.life / p.max) * 1.6);
       c.drawImage(img, X(p.x - img.width / 2), Y(p.y - img.height / 2));
     }
-    c.globalAlpha = 1;
+    c.globalAlpha = 1; if (!run.tower) r.plain();
     if (run.dive) {
       for (const s of run.dive.secrets) if (s.open && !this.brokenIn.has(s)) { this.brokenIn.add(s); r.refresh(Math.min(s.x, s.gx) - 1, s.y - 1, 9, s.h + 2); }
       for (const s of run.dive.nooks.sides) if (s.way && !this.brokenIn.has(s)) { this.brokenIn.add(s); const x = Math.min(s.x, s.way.way.x), x1 = Math.max(s.x + s.w, s.way.way.x + s.way.way.w); r.refresh(x - 1, s.y - 1, x1 - x + 2, s.h + 2); }
@@ -1140,7 +1140,7 @@ export class RunView {
       if (this.showPlayer && this.pImg) this.front.stand(this.pImg, this.pX - this.pImg.width / 2, this.pY, Y(run.py), this.pDir < 0); // whoever stands before a lamp hides its glass
       for (const [img, gx, gy, a, foot] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(foot === undefined ? img : this.front.seen(img, gx, gy, foot), gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-      if (!run.tower && !r.full) this.weather.reflections(c, r, run.map, cityLights, this.t);
+      if (!run.tower && (!r.full || r.low)) this.weather.reflections(c, r, run.map, cityLights, this.t);
     }
     if (this.showPlayer) bump.draw(c, X, Y, run.col, { x: run.px, y: run.py }); // what he runs into
     streetGlow(c, X, Y, run.street.list, this.t);

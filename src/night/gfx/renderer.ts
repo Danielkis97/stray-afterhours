@@ -109,7 +109,7 @@ export class Renderer {
   /** The light was changed: the ground of a city carries other shadows then, and is painted anew piece by piece while the old one stays. */
   private relight() {
     this.lit = this.full; houseMoon(this.lit); this.crew.moon(this.lit); this.job = null; if (!this.map || !readable(this.map)) return;
-    for (const k of [...this.chunks.keys()]) if (this.crew.on) this.stale.add(k); else this.forget(k);
+    for (const k of this.chunks.keys()) this.stale.add(k);
   }
   setMap(map: CityMap) {
     if (this.full !== this.lit) this.relight(); this.map = map;
@@ -306,6 +306,8 @@ export class Renderer {
   }
   /** Call when the ground is painted and before anything stands on it. */
   under() { if (this.full) this.gpu.under(this.buf); }
+  /** Say this before the first mark is laid on the ground. A slow machine has neither water nor mist that could hide one. */
+  plain() { if (this.full && !this.low) this.gpu.plain(this.buf); }
   // Multiply darkness over the frame, punched open by coloured lights.
   lighting(ambient: string, lights: GpuLight[], sky?: { moon: Moon | null; air: Air }, more = false) { // more: emissive() comes right after
     if (this.full) {

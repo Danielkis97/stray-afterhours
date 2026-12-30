@@ -59,3 +59,10 @@ test("the painter of the houses tells which glass can be seen, with the real pic
   }
   expect(n).toBeGreaterThan(60); expect({ dull, twice, under, outside }).toEqual({ dull: 0, twice: 0, under: 0, outside: 0 }); expect(wide).toBeLessThan(12);
 });
+
+test("a tree that is part of the ground keeps the shadow painted into it, whatever light the page has: the workers know of no light", async () => {
+  sheets(); const A = await load<any>("gfx/streetatlas"), C = await load<any>("gfx/city"), H = await load<any>("world/hub");
+  A.takeArt(picture("gfx/street/atlas.png"), picture("gfx/street/glow.png"), picture("gfx/street/ground.png")); const { map } = H.generateHub(), S = C.CHUNK * 16, count = new Map<string, number>();
+  for (const t of map.baked) { const k = `${Math.floor(t.x / S)},${Math.floor(t.y / S)}`; count.set(k, (count.get(k) ?? 0) + 1); } const [cx, cy] = [...count].sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number), paint = (moon: boolean) => { A.underMoon(moon); return C.paintChunkArt(map, cx, cy).base.data as Uint8ClampedArray; };
+  try { const a = paint(false), b = paint(true); let apart = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) apart++; expect(apart).toBe(0); expect(A.moonKey()).toBe(""); } finally { A.underMoon(false); }
+});
