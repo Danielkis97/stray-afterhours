@@ -1602,7 +1602,7 @@ export class RunView {
     const { run, r } = this, o = r.occluders, SOLID = new Set(["lamp", "tree", "crate", "barrel", "trash", "hydrant", "bollard", "dumpster", "vending", "planter", "cone", "bench", "phone_booth", "statue"]);
     o.length = 0; r.shocks.length = 0; r.low = this.lowFx; r.lift = 1;
     if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8, h: 58, w: 24 });
-    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1), h: e.def.flying ? 0 : e.boss ? 150 : Math.max(26, Math.min(78, e.r * 4.6)), w: e.boss ? 72 : e.r * 1.8 + 8 });
+    for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1), h: e.boss ? 150 : e.def.flying ? 0 : Math.max(26, Math.min(78, e.r * 4.6)), w: e.boss ? 72 : e.r * 1.8 + 8 });
     this.hits.stands(run, o);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5, h: 30, w: 12 });
     for (let by = Math.floor((r.oy - 40) / 256); by <= Math.floor((r.oy + r.h + 40) / 256); by++) for (let bx = Math.floor((r.ox - 40) / 256); bx <= Math.floor((r.ox + r.w + 40) / 256); bx++)
