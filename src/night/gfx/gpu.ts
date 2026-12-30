@@ -29,6 +29,9 @@ export type Air = { t: number; film: number; puddle: number; edge: number; fog: 
 export const DRY: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
 export type Shock = { x: number; y: number; r: number; k: number };
 
+/** Ten numbers for each blow in this picture (gfx/hits). */
+export type Blows = { list: Float32Array<ArrayBuffer>; n: number };
+const NOBLOW = new Float32Array(10);
 const GW = MAP_W * 2, GH = MAP_H * 2, MAX_L = 400, MAX_O = 600;
 /** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water, 6 ice: a mirror that stands still. The rest drinks the rain. */
 const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Tunnel]: 2, [T.Chamber]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 6 };
@@ -110,6 +113,21 @@ void main(){ivec2 pi=ivec2(p);vec4 n=texelFetch(N,pi,0);bool body=n.b>.5;vec2 P=
  o=vec4(C.rgb*f*sh*max(face,.15),max(C.r,max(C.g,C.b))*(body||drop>.5?f*sh:sqrt(sh))*shine);}`;
 
 const OF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;void main(){vec2 d=(p-L.xy)/vec2(L.z,L.z*.62);o=vec4(smoothstep(1.,.6,length(d)),0,0,0);}`;
+// A blow, seen from the body: a box round him, light on what faces the side it came from, in two hard steps (gfx/hits). L: his feet, half his width,
+// his height. C.a: how far before or behind these feet a pixel may stand (999: he flies), below zero a wind-up. E: the side, or for a wind-up the place
+// of the light, before his feet and above them. It is added to the lights, so the body is pressed together below white like in any other light.
+const BV = `${HEAD}layout(location=0) in vec4 a;layout(location=1) in vec4 c;layout(location=2) in vec2 e;uniform vec2 size;out vec2 p;flat out vec4 L;flat out vec4 C;flat out vec2 E;
+void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*a.z,mix(a.y-a.w,a.y+6.,q.y));L=a;C=c;E=e;gl_Position=vec4(p/size*2.-1.,0,1);}`;
+const BF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;uniform sampler2D N,M,F;
+bool open(ivec2 q){return texelFetch(N,q,0).b<.5;}
+void main(){ivec2 pi=ivec2(p);vec4 n=texelFetch(N,pi,0);if(n.b<.5)discard;float up=texelFetch(M,pi,0).b*255.,near=C.a<0.?3.5:C.a;
+ if(abs(floor(p.y)+up-L.y)>near&&(up>.5||near>3.6))discard;
+ vec3 c=texelFetch(F,pi,0).rgb;float ink=1.-step(.2,max(c.r,max(c.g,c.b)));if(ink>.5&&(open(pi+ivec2(1,0))||open(pi-ivec2(1,0))||open(pi+ivec2(0,1))||open(pi-ivec2(0,1))))discard; // the one dark edge stays dark
+ vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));float k,a;
+ if(C.a<0.){vec2 v=vec2(L.x+E.x,L.y-E.y)-floor(p)-.5;float r=mix(20.,74.,-C.a),d=length(v);if(d>r)discard;
+  float g=dot(nn,normalize(vec3(v,12.)))*.6+.4;k=floor((1.-d/r)*4.+.6)/4.*(.35+.65*floor(clamp(g,0.,.999)*4.)/3.);a=k*(n.a>.55?.7:.3);}
+ else{float g=dot(nn,normalize(vec3(E.x,E.y*.55-.18,.22+.5*max(E.y,0.))));float e=.6+.28*max(E.y,0.);k=step(e,g)+step(.24,g)*.34;a=step(e,g)*(n.a>.55?.75:.48)+step(.24,g)*.08;}
+ if(k<=0.)discard;o=vec4(C.rgb*k,max(C.r,max(C.g,C.b))*a*(1.-ink*.6));}`;
 // How far above its feet a pixel of a body stands: a box for each, the larger number is whoever stands in front.
 const UV = `${HEAD}layout(location=0) in vec4 a;uniform vec2 size;out vec2 p;flat out vec4 L;void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*a.z,mix(a.y-a.w,a.y+3.,q.y));L=a;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const UF = `${HEAD}in vec2 p;flat in vec4 L;out vec4 o;void main(){o=vec4(0,0,clamp((L.y-floor(p.y))/255.,0.,1.),0);}`;
@@ -237,7 +255,7 @@ export class Gpu {
     const info = gl.getExtension("WEBGL_debug_renderer_info"), name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
     if (!force && /swiftshader|llvmpipe|software|basic render/i.test(name)) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
+    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.struck = false; this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
   /** Milliseconds the programs took at the start. */
@@ -247,7 +265,7 @@ export class Gpu {
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return false;
     const t0 = performance.now();
     try { // all of them are handed over first and asked for afterwards: so the driver can translate them side by side
-      const under = ([["prep", FULL, PREP], ["light", LV, LF], ["occ", LV, OF], ["feet", UV, UF], ["cast", CV, CF], ["mix", FULL, MIX], ["emit", FULL, EMIT], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const).map(([k, v, f]) => this.compile(k, v, f)); for (const done of under) done();
+      const under = ([["prep", FULL, PREP], ["light", LV, LF], ["blow", BV, BF], ["occ", LV, OF], ["feet", UV, UF], ["cast", CV, CF], ["mix", FULL, MIX], ["emit", FULL, EMIT], ["bright", FULL, BRIGHT], ["blur", FULL, BLUR], ["glow", FULL, GLOW], ["end", FULL, END]] as const).map(([k, v, f]) => this.compile(k, v, f)); for (const done of under) done();
     } catch (e) { console.warn("GPU light off:", e); return false; }
     this.built = performance.now() - t0; this.none = gl.createVertexArray()!; this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!;
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
@@ -344,7 +362,7 @@ export class Gpu {
   under(buf: HTMLCanvasElement) { if (!this.ok) return; this.size(buf.width, buf.height); this.upload(this.ground, buf); this.split = true; }
 
   /** Lights the frame in place. */
-  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { more?: boolean; roof: number; air: number; shadows: boolean; lift?: number; figures?: number; quiet?: number; moon?: Moon | null; air2?: Air }) {
+  light(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, ambient: string, lights: GpuLight[], occ: Occluder[], ox: number, oy: number, opt: { more?: boolean; roof: number; air: number; shadows: boolean; lift?: number; figures?: number; quiet?: number; moon?: Moon | null; air2?: Air; blows?: Blows | null }) {
     const gl = this.gl, w = buf.width, h = buf.height, d = this.data;
     this.size(w, h); this.fieldReady(); this.upload(this.frame, buf);
     gl.disable(gl.BLEND);
@@ -383,6 +401,8 @@ export class Gpu {
       gl.blendFunc(gl.ONE, gl.ONE); this.use("light"); this.bind(0, this.norm.tex, "N"); this.bind(2, this.mask.tex, "M"); this.land(ox, oy); gl.uniform3fv(this.u("dirs[0]"), DIRV);
       gl.uniform1f(this.u("roof"), opt.roof); gl.uniform1f(this.u("steps"), opt.shadows ? 1 : 0); this.instances(n, w, h);
     }
+    const hit = opt.blows, many = hit?.n || (this.struck ? 0 : 1); // the first picture draws one nobody sees, so that the first blow of the night waits for nothing
+    if (many) { gl.blendFunc(gl.ONE, gl.ONE); this.use("blow"); this.bind(0, this.norm.tex, "N"); this.bind(1, this.frame, "F"); this.bind(2, this.mask.tex, "M"); this.instances(many, w, h, hit?.n ? hit.list : NOBLOW); this.struck = true; }
     gl.disable(gl.BLEND);
     const B = parse(ambient).map((v) => v * (opt.lift ?? 1));
     this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), B[0], B[1], B[2]); this.bind(4, this.mask.tex, "M"); this.bind(7, this.cast.tex, "K"); this.land(ox, oy); gl.uniform2f(this.u("size"), w, h); gl.uniform1f(this.u("low"), moon?.low ?? 1); gl.uniform3f(this.u("md"), moon?.x ?? 0, moon?.y ?? -1, moon?.len ?? 0); gl.uniform3fv(this.u("moon"), moon?.color ?? NONE);
@@ -391,7 +411,7 @@ export class Gpu {
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
     if (!opt.more) this.emit(ctx, null, 0); // more: the lit windows follow at once, one copy of the picture is enough
   }
-  private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
+  private struck = false; private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
   private shone_(m?: Moon | null) { this.shone = m ? Math.min(1.6, (m.color[0] + m.color[1] + m.color[2]) * 0.7) : 0; return m ?? null; } private at_ = [0, 0];
   private land(ox: number, oy: number) {
     const gl = this.gl, a = this.sky; this.at_[0] = ox; this.at_[1] = oy; this.bind(5, this.field, "S"); this.bind(6, this.noise, "Q"); gl.uniform2f(this.u("cam"), ox, oy); gl.uniform2f(this.u("grid"), GW, GH);

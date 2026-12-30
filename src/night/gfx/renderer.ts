@@ -4,7 +4,7 @@ import { houseMoon, readable } from "./foothold";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
 import { PLAIN } from "./tone";
-import { Gpu, type Air, type GpuLight, type Moon, type Occluder, type Shock } from "./gpu";
+import { Gpu, type Air, type Blows, type GpuLight, type Moon, type Occluder, type Shock } from "./gpu";
 import { MAP_H, MAP_W, TILE, type CityMap } from "../world/map";
 
 const CHUNK_PX = CHUNK * TILE;
@@ -50,6 +50,8 @@ export class Renderer {
   private glowCache = new Map<string, HTMLCanvasElement>();
   map: CityMap | null = null;
   /** Light and finish on the graphics card (gfx/gpu); without it the plain multiply light below does the job. */
+  /** The blows of this picture (gfx/hits); whoever draws none leaves it empty. */
+  blows: Blows | null = null;
   private gpu = new Gpu(new URLSearchParams(location.search).has("gpu"));
   get full() { return this.gpu.ok && settings.light === "full"; }
   /** Ask once before every picture: is the graphics card still busy with the one before? */
@@ -297,7 +299,7 @@ export class Renderer {
   lighting(ambient: string, lights: GpuLight[], sky?: { moon: Moon | null; air: Air }, more = false) { // more: emissive() comes right after
     if (this.full) {
       const deep = this.map?.stage === "depths", up = this.bare;
-      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { more, roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky && this.low ? { ...sky.air, film: 0, puddle: 0, fog: 0, count: 0 } : sky?.air }); // a slow machine keeps moon and bell, and does without mirrors and mist
+      this.gpu.light(this.ctx, this.buf, ambient, lights, this.occluders, this.ox, this.oy, { blows: this.blows, more, roof: up ? 1 : deep ? 0.12 : 0.6, air: deep || up ? 0.055 : 0.03, shadows: !this.low, lift: this.lift, figures: this.grade.figures, quiet: this.quiet, moon: sky?.moon, air2: sky && this.low ? { ...sky.air, film: 0, puddle: 0, fog: 0, count: 0 } : sky?.air }); // a slow machine keeps moon and bell, and does without mirrors and mist
       return;
     }
     const l = this.lctx;
