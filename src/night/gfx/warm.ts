@@ -8,6 +8,7 @@
 //    The list comes from a trace of real nights, see TABLE. Drawing only: it knows nothing of the run or its dice.
 // 2. Bosses. `bossSlices` paints every pose of the next boss a few milliseconds per frame, long before it walks in.
 import { pen, surface } from "./surface";
+import { noise } from "./airart";
 import { bossRig, keepRigs } from "./bossrig";
 import { foeSlices } from "./enemies";
 import { FireRing } from "./firering";
@@ -80,7 +81,7 @@ function* canvases(): Generator<void, void, void> {
     for (const t of TABLE) for (let i = 0; i < t.use.length; i += 4) { draw(t.mode, t.use.slice(i, i + 4), ""); yield; }
     for (const start of ["load", "clear"] as const) for (const t of TABLE) if (t.round) for (let i = 0; i < t.round.length; i += 4) { draw(t.mode, t.round.slice(i, i + 4), start); yield; }
     const ring = new FireRing(); for (let i = 0; i < 3; i++) { ring.update(0.05); ring.draw(pair[on].c, W / 2, H / 2, 110, W, H); turn(); yield; }
-    for (const key of ["fog", "water"] as const) { ringGl()?.ready(key); yield; }
+    for (const key of ["fog", "water"] as const) { const n = noise(); yield; ringGl()?.ready(key, n); yield; }
     turn(); yield; turn(); yield;
     // The big flashes every night has: a dash, a level, a heal, the five elements.
     for (const _ of warmFlares()) yield;
