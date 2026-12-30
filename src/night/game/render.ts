@@ -2076,7 +2076,7 @@ export class RunView {
         }
       }
       const g = r.glow(col, 28), gs = 28 * (0.6 + k * 0.8);
-      c.globalAlpha = (bossRig(e.kind) ? 0.12 : 0.35) * k; c.drawImage(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2));
+      c.globalAlpha = (bossRig(e.kind) ? 0.12 : 0.35) * k; c.drawImage(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2)); this.hits.over(g, Math.round(x - gs), Math.round(cy - gs), Math.round(gs * 2), Math.round(gs * 2), c.globalAlpha);
       c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
     }
     if (rel > 0 || shift) {

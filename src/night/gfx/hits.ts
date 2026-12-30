@@ -29,7 +29,7 @@ export const STUFF: Record<EnemyKind, readonly [Stuff, Stuff]> = {
 export const HEART: Partial<Record<EnemyKind, readonly [number, number]>> = {
   ratking: [-34, 70], dogcatcher: [38, 74], fatcat: [6, 58], gatorking: [54, 28], pigeonqueen: [2, 60], silverback: [22, 52], madamenine: [26, 44], scrapjaw: [8, 70], mothmother: [0, 74], landlord: [20, 50], broodmother: [40, 100], winder: [0, 60],
 };
-const MAX = 240, KEEPERS = 4, BITS = 200, NEW = 10, NEW_FEW = 4, BITS_FEW = 90;
+const MAX = 240, KEEPERS = 4, BITS = 200, NEW = 10, NEW_FEW = 4, BITS_FEW = 70;
 
 // ---- the side a blow came from
 export type Side = { x: number; y: number; color: string | null; /** burning or poisoned: nobody struck it */ slow: boolean };
@@ -78,7 +78,7 @@ const hex = (r: number, g: number, b: number) => "#" + ((1 << 24) | (Math.min(25
 const seen01 = new Map<string, readonly [number, number, number]>();
 const rgb = (c: string) => { let v = seen01.get(c); if (!v) seen01.set(c, (v = /^#[0-9a-f]{6}/i.test(c) ? [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255] : [1, 0.94, 0.82])); return v; };
 
-type Seen = { t: number; flash: number; vx: number; vy: number; side: Side; pic: Pic | null };
+type Seen = { t: number; /** when he was last looked at */ at: number; flash: number; vx: number; vy: number; side: Side; pic: Pic | null };
 type Pic = { img: HTMLCanvasElement; ax: number; ay: number; w: number; face: number; scale: number; lift: number };
 /** How a sprite stands: its canvas, the foot point in it, and how wide and tall the body is. */
 export type Stance = { ax: number; ay: number; /** how wide the light may reach: the whole sprite while he strikes */ reach: number; /** how wide the whole sprite is, in the game's pixels */ w: number; high: number; scale: number; lift: number; seen: boolean };
@@ -87,7 +87,7 @@ export class Hits {
   /** For the light: ten numbers for each blow in the picture (foot x y, half width, height; colour, 0; the side it comes from), and for each wind-up. */
   readonly list = new Float32Array(MAX * 10); n = 0; readonly winds = new Float32Array(KEEPERS * 10); wn = 0;
   /** Whoever is lit in this picture, as he was drawn, in the order he was drawn. */
-  sheet: HTMLCanvasElement | null = null; private ink: Pen | null = null; private clean = false; private turned = 1; private full = false; private own = false;
+  sheet: HTMLCanvasElement | null = null; private ink: Pen | null = null; private clean = false; private turned = 1; private full = false; private own = false; private clock = 0;
   private foes = new WeakMap<object, Seen>(); private causes: Cause[] = []; private count = 0; private ox = 0; private oy = 0; private dt = 0; private fresh = 0; private few = false; private soft = 1;
   private at: { x: number; y: number } = { x: 0, y: 0 }; private lasts = new Map<string, { seen: Seen; e: Enemy }>(); private falls = new WeakMap<object, Seen>(); private spot: Touch = { x: 0, shiny: false, r: 0, g: 0, b: 0 };
   // The pool. x, y: the place on the ground; h: how high over it.
@@ -97,7 +97,7 @@ export class Hits {
 
   /** Once per picture, before anybody is drawn. `calm`: soft flashes are asked for. */
   begin(run: Run, r: { ox: number; oy: number; w: number; h: number; full: boolean }, dt: number, low: boolean, calm: boolean) {
-    this.n = this.wn = 0; this.own = this.clean = false; this.full = r.full; this.ox = r.ox; this.oy = r.oy; this.dt = dt; this.fresh = 0; this.few = low || run.enemies.length > 60; this.soft = calm ? 0.5 : 1; this.at.x = run.px; this.at.y = run.py;
+    this.n = this.wn = 0; this.own = this.clean = false; this.full = r.full; this.ox = r.ox; this.oy = r.oy; this.dt = dt; this.clock += dt; this.fresh = 0; this.few = low || run.enemies.length > 60; this.soft = calm ? 0.5 : 1; this.at.x = run.px; this.at.y = run.py;
     if (r.full && (this.sheet?.width !== r.w || this.sheet.height !== r.h)) { this.sheet = surface(r.w, r.h); this.ink = this.sheet.getContext("2d")!; this.ink.imageSmoothingEnabled = false; }
     for (const p of run.particles) if ((p.kind === "boom" || p.kind === "ring" || p.kind === "flash") && p.max - p.life < 0.09 && p.size > 12) this.cause(p.x, p.y, 0, 0, p.size, p.color);
   }
@@ -121,14 +121,20 @@ export class Hits {
     if (this.turned !== sx) { m.setTransform(sx, 0, 0, 1, 0, 0); this.turned = sx; } // in a heap most look the same way: one turn for many
     if (img.width === w) m.drawImage(img, X * sx + x, Y + y); else m.drawImage(img, X * sx + x, Y + y, w, h);
   }
+  /** A faint glow laid over a keeper who winds up belongs to his picture: without it on the sheet, too, none of these pixels would be his any more. */
+  over(img: HTMLCanvasElement, x: number, y: number, w: number, h: number, a: number) {
+    const m = this.ink; if (!this.clean || !m) return; m.setTransform(1, 0, 0, 1, 0, 0); this.turned = 1; m.globalCompositeOperation = "lighter"; m.globalAlpha = a; m.drawImage(img, x, y, w, h); m.globalAlpha = 1; m.globalCompositeOperation = "source-over";
+  }
   /** Everybody, as he is drawn: x, y his foot point in the picture. Says to which side the blow shoves him (-1, 1), 0 if none. */
   foe(e: Enemy, img: HTMLCanvasElement, s: Stance, x: number, y: number): number {
-    let v = this.foes.get(e); if (!v) this.foes.set(e, (v = { t: 0, flash: -1, vx: e.vx, vy: e.vy, side: { x: 0, y: 1, color: null, slow: false }, pic: null }));
-    const struck = e.flash > v.flash && e.flash > 0; if (struck) sideOf(e, e.def.boss || e.def.structure ? null : v, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side);
+    let v = e.boss || e.flash > -0.04 ? this.foes.get(e) : undefined; const lit = e.flash > (this.few && !e.boss ? 0.028 : 0.012); // three pictures at sixty a second, two in a crowd
+    if (!v) { if (!lit && !e.boss) return 0; this.foes.set(e, (v = { t: 0, at: -9, flash: -1, vx: 0, vy: 0, side: { x: 0, y: 1, color: null, slow: false }, pic: null })); } // most of a crowd is not struck and costs nothing
+    const struck = lit && (e.flash > v.flash || this.clock - v.at > 0.1); if (struck) sideOf(e, e.def.boss || e.def.structure ? null : v, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side);
+    v.at = this.clock;
     v.flash = e.flash; v.vx = e.vx; v.vy = e.vy;
     if (e.boss) { const p = v.pic ?? (v.pic = { img, ax: 0, ay: 0, w: 0, face: 1, scale: 1, lift: 0 }); p.img = img; p.ax = s.ax; p.ay = s.ay; p.w = s.w; p.face = e.face; p.scale = s.scale; p.lift = s.lift; const l = this.lasts.get(e.kind); if (l) { l.seen = v; l.e = e; } else this.lasts.set(e.kind, { seen: v, e }); }
-    if (e.flash <= 0) return e.flash > -0.04 && !v.side.slow ? -Math.sign(v.side.x) : 0;
-    const q = v.side, k = (e.flash > 0.02 ? 1 : 0.6) * this.soft * (q.slow ? 0.55 : e.boss ? 1.1 : 1.45);
+    if (!lit) return e.flash > -0.04 && v.flash > -1 && !v.side.slow ? -Math.sign(v.side.x) : 0;
+    const q = v.side, k = (e.flash > 0.028 ? 1 : 0.6) * this.soft * (q.slow ? 0.55 : e.boss ? 1.1 : 1.45);
     this.blow(x, y, s.reach * s.scale + 3, s.ay * s.scale + s.lift + 6, k, q);
     if (struck && !q.slow && s.seen && (this.few ? this.fresh < NEW_FEW && this.alive < BITS_FEW : this.fresh < NEW)) { this.fresh++; this.answer(e, img, s, q); }
     return q.slow ? 0 : -Math.sign(q.x);

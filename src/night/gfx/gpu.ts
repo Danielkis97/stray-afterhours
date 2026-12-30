@@ -311,7 +311,7 @@ export class Gpu {
     this.norm = this.target(w, h, false, gl.NEAREST); this.accum = this.target(w, h, true, gl.NEAREST); this.mask = this.target(w, h, false, gl.LINEAR); this.cast = this.target(w, h, false, gl.NEAREST); this.lit = this.target(w, h, false, gl.NEAREST);
     this.mips = [2, 4, 8].flatMap((k) => [0, 1].map(() => this.target(Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k)), true, gl.LINEAR)));
   }
-  private upload(tex: WebGLTexture, src: HTMLCanvasElement) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
+  private upload(tex: WebGLTexture, src: HTMLCanvasElement, same = false) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); if (same) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
 
   // ---- the map as a distance field: how far to the next wall, and for wall pixels how far down its foot is
   setMap(map: CityMap) { this.redo = null; const it = this.measure(map); while (!it.next().done); }
@@ -403,7 +403,7 @@ export class Gpu {
     }
     const hit = opt.blows; // the first picture draws one nobody sees, so that the first blow of the night waits for nothing
     if (hit?.sheet && (hit.n || hit.wn || !this.struck)) {
-      this.upload(this.struckTex, hit.sheet); gl.blendFunc(gl.ONE, gl.ONE); this.use("blow"); this.bind(0, this.norm.tex, "N"); this.bind(1, this.frame, "F"); this.bind(2, this.struckTex, "H");
+      this.upload(this.struckTex, hit.sheet, this.struck && this.struckBy === hit.sheet); this.struckBy = hit.sheet; gl.blendFunc(gl.ONE, gl.ONE); this.use("blow"); this.bind(0, this.norm.tex, "N"); this.bind(1, this.frame, "F"); this.bind(2, this.struckTex, "H");
       if (hit.wn || !this.struck) this.instances(hit.wn || 1, w, h, hit.wn ? hit.winds : NOBLOW);
       if (hit.n || !this.struck) { gl.blendEquation(gl.MAX); this.instances(hit.n || 1, w, h, hit.n ? hit.list : NOBLOW); gl.blendEquation(gl.FUNC_ADD); } // the stronger light counts, two never add up to white
       this.struck = true;
@@ -416,7 +416,7 @@ export class Gpu {
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
     if (!opt.more) this.emit(ctx, null, 0); // more: the lit windows follow at once, one copy of the picture is enough
   }
-  private struck = false; private struckTex!: WebGLTexture; private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
+  private struck = false; private struckBy: HTMLCanvasElement | null = null; private struckTex!: WebGLTexture; private tall = new Float32Array(MAX_O * 10); private sky: Air = DRY; private shone = 0;
   private shone_(m?: Moon | null) { this.shone = m ? Math.min(1.6, (m.color[0] + m.color[1] + m.color[2]) * 0.7) : 0; return m ?? null; } private at_ = [0, 0];
   private land(ox: number, oy: number) {
     const gl = this.gl, a = this.sky; this.at_[0] = ox; this.at_[1] = oy; this.bind(5, this.field, "S"); this.bind(6, this.noise, "Q"); gl.uniform2f(this.u("cam"), ox, oy); gl.uniform2f(this.u("grid"), GW, GH);

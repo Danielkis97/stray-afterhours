@@ -113,7 +113,8 @@ test("in the game: lit from the side of the blow, he alone, seen in a heap, and 
     const keep = setInterval(() => { r.hp = r.stats.maxHp; [r.px, r.py] = home; r.shots.length = 0; r.pickups.length = 0; for (const s of r.skills ?? []) s.cd = 9; for (const e of r.enemies) if (!mine.has(e)) e.dead = true; for (const e of mine) { e.x = e.at[0]; e.y = e.at[1]; e.stun = 1; } if (r.phase === "levelup") { r.choose(0); document.getElementById("overlay")?.classList.add("hidden"); } }, 8);
     const put = (k: string, x: number, y: number) => { const e = r.addEnemy(k, x, y); e.at = [x, y]; e.hp = e.maxHp = 1e7; mine.add(e); return e; };
     // The same picture twice, with the blow and without it: what is left is its light alone. Recoil, numbers, tufts, lamps and whoever stands beside him are in both.
-    let W = 80, H = 64, cx = X, cy = Y; const dark = (f: () => void) => { Object.defineProperty(v.r, "blows", { get: () => null, set: () => {}, configurable: true }); f(); Object.defineProperty(v.r, "blows", { value: null, writable: true, configurable: true, enumerable: true }); };
+    let W = 80, H = 64, cx = X, cy = Y; // x of a light is counted from the middle of his own body in that very picture
+    const dark = (f: () => void) => { Object.defineProperty(v.r, "blows", { get: () => null, set: () => {}, configurable: true }); f(); Object.defineProperty(v.r, "blows", { value: null, writable: true, configurable: true, enumerable: true }); };
     const grab = () => { v.draw(0); const R = v.r, cv = document.querySelector<HTMLCanvasElement>("#world")!, z = cv.width / R.w, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!; g.imageSmoothingEnabled = false; g.drawImage(cv, (Math.round(cx - R.ox) - W / 2) * z, (Math.round(cy - R.oy) - H + 8) * z, W * z, H * z, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
     const minus = (a: Uint8ClampedArray, b: Uint8ClampedArray) => { const o = new Float64Array(W * H); for (let i = 0; i < a.length; i++) if (i % 4 < 3) o[i >> 2] += a[i] - b[i]; return o; };
     const alone = () => { const a = grab(), again = grab(); let b = a; dark(() => { b = grab(); }); const out = minus(a, b); let noise = 0; for (let i = 0; i < a.length; i++) noise += Math.abs(a[i] - again[i]); return { out, noise, b }; };
@@ -122,9 +123,8 @@ test("in the game: lit from the side of the blow, he alone, seen in a heap, and 
     const full = v.r.full as boolean, sides: Record<string, Record<string, { x: number; y: number; n: number }>> = {}; let noise = 0, darker = 0;
     for (const kind of ["sludge", "bruiser"]) {
       mine = new Set(); const one = put(kind, X, Y), lit: (typeof sides)[string] = {}, body = new Float64Array(W * H); await wait(650);
-      for (const [name, kx, ky] of [["left", 1, 0], ["right", -1, 0], ["behind", 0, 1], ["before", 0, -1]] as const) { await wait(200); strike(one, kx, ky); const q = alone(); noise += q.noise; for (let i = 0; i < body.length; i++) { if (q.out[i] < -24) darker++; if (q.out[i] > 24) body[i] = 1; else q.out[i] = 0; } lit[name] = middle(q.out); }
-      const b = alone().b, all = r.enemies; let gone = b; r.enemies = []; dark(() => { gone = grab(); }); r.enemies = all; const his = minus(b, gone); let x0 = W, x1 = 0; for (let i = 0; i < W * (H - 12); i++) if (Math.abs(his[i]) > 60) { x0 = Math.min(x0, i % W); x1 = Math.max(x1, i % W); }
-      lit.mid = { x: (x0 + x1) / 2, y: 0, n: middle(body).n }; sides[kind] = lit;
+      for (const [name, kx, ky] of [["left", 1, 0], ["right", -1, 0], ["behind", 0, 1], ["before", 0, -1]] as const) { await wait(200); strike(one, kx, ky); const q = alone(); noise += q.noise; const all = r.enemies; let gone = q.b; r.enemies = []; dark(() => { gone = grab(); }); r.enemies = all; const his = minus(q.b, gone); let x0 = W, x1 = 0; for (let i = 0; i < W * (H - 12); i++) if (Math.abs(his[i]) > 60) { x0 = Math.min(x0, i % W); x1 = Math.max(x1, i % W); } for (let i = 0; i < body.length; i++) { if (q.out[i] < -24) darker++; if (q.out[i] > 24) body[i] = 1; else q.out[i] = 0; } lit[name] = middle(q.out); lit[name].x = +(lit[name].x - (x0 + x1) / 2).toFixed(2); }
+      lit.body = middle(body); sides[kind] = lit;
     }
     // The player right beside a struck rat, and a neighbour nobody struck, both over it and under it: every lit pixel is one that is gone when the rat is gone.
     hidden = false; [cx, cy] = home; mine = new Set(); const rat = put("rat", home[0] + 13, home[1] + 3); put("bruiser", home[0] + 33, home[1] - 2); put("rat", home[0] + 27, home[1] + 9); await wait(700); strike(rat, 1, 0);
@@ -132,24 +132,30 @@ test("in the game: lit from the side of the blow, he alone, seen in a heap, and 
     // Sixty in a heap, eight of them struck: each of the eight is lit.
     hidden = true; W = 330; H = 190; cx = X; cy = Y + 40; mine = new Set(); const heap: any[] = [], K = ["rat", "bruiser", "hound", "officer", "sludge", "k9", "catcher", "rat", "skunk", "bandit"]; for (let i = 0; i < 60; i++) heap.push(put(K[(i * 7) % 10], X + ((i % 12) - 5.5) * 25 + ((i * 13) % 9), Y + (Math.floor(i / 12) - 3) * 21 + ((i * 5) % 7))); await wait(900);
     const some = [3, 14, 21, 28, 34, 41, 47, 55].map((i) => heap[i]); for (const e of some) { e.vx = e.vy = 0; e.flash = -1; } v.draw(0); some.forEach((e, i) => r.dealDamage(e, 1, null, { kx: i % 2 ? 1 : -1, ky: 0, knock: 60, noCrit: true })); const heapLit = alone().out, seen = some.map((e) => { const x0 = e.at[0] - cx + W / 2, y0 = e.at[1] - cy + H - 8; let n = 0; for (let y = Math.max(0, Math.round(y0 - 40)); y <= y0; y++) for (let x = Math.round(x0 - 20); x <= x0 + 20; x++) if (heapLit[y * W + x] > 60) n++; return n; });
+    // A keeper: he glows out of himself while he winds up, the more the closer the blow, and he is lit when he is struck.
+    mine = new Set(); W = 220; H = 200; cy = Y + 30; r.spawnBoss("silverback"); const boss = r.enemies.filter((e: any) => e.boss).pop(); boss.at = [X, Y + 30]; boss.hp = boss.maxHp = 1e7; mine.add(boss); await wait(200); r.bossIntro = 0; await wait(300); boss.boss.inv = 0; boss.boss.z = 0; boss.state = 1; boss.t = 9; boss.tell = true; boss.spawn = 0; boss.flash = -1;
+    const beat = v.bossBeat, keeper: Record<string, number> = {}, count = () => alone().out.reduce((n, q) => n + (q > 45 ? 1 : 0), 0); for (const [name, k] of [["low", 0.3], ["high", 0.95], ["none", 0]] as const) { v.bossBeat = function (e: any) { return { ...beat.call(this, e), wind: k, rel: 0, shift: false }; }; keeper[name] = count(); } boss.tell = false; strike(boss, 1, 0); keeper.struck = count(); delete v.bossBeat; r.arena = null; boss.dead = true; r.enemies = r.enemies.filter((e: any) => e !== boss);
     // Two hundred of them, struck all the time.
     mine = new Set(); const kinds = ["rat", "bruiser", "hound", "officer", "crow", "gator", "k9", "sludge"]; for (let i = 0; i < 200; i++) put(kinds[i % 8], X + ((i % 25) - 12) * 18, Y + (((i / 25) | 0) - 4) * 22); await wait(900);
     // The clock of a page is coarse, so it is the sum over many pictures that counts, without what the measuring itself costs.
-    const h = v.hits, P = Object.getPrototypeOf(h), cost: Record<string, number> = {}, N = 160; let calls = 0, most = 0; for (const k of ["begin", "foe", "body", "wind", "last", "draw", "end", "stands"]) { cost[k] = 0; h[k] = function (...a: unknown[]) { const t = performance.now(), q = P[k].apply(this, a); cost[k] += performance.now() - t; calls++; return q; }; }
-    for (let f = 0; f < N; f++) { let i = 0; for (const e of mine) if (e.flash < -0.12 && (i++ + f) % 3) r.dealDamage(e, 1, null, { kx: 1, ky: 0, knock: 40, noCrit: true }); v.draw(0.016); most = Math.max(most, h.n); await new Promise(requestAnimationFrame); }
+    const h = v.hits, P = Object.getPrototypeOf(h), cost: Record<string, number> = {}, N = 160; let calls = 0, most = 0, was = 0, before = 0; const blocks: [number, number][] = []; for (const k of ["begin", "foe", "body", "wind", "last", "draw", "end", "stands"]) { cost[k] = 0; h[k] = function (...a: unknown[]) { const t = performance.now(), q = P[k].apply(this, a); cost[k] += performance.now() - t; calls++; return q; }; }
+    const g = v.r.gpu, up = g.upload, put10 = g.instances; cost.card = 0; g.upload = function (t: unknown, src: unknown, same: unknown) { const t0 = performance.now(); up.call(g, t, src, same); if (src === h.sheet) { cost.card += performance.now() - t0; calls++; } }; g.instances = function (...a: unknown[]) { const t0 = performance.now(); put10.apply(g, a); if (g.at === "blow") { cost.card += performance.now() - t0; calls++; } };
+    let struck = 0; for (let f = 0; f < N; f++) { let i = 0; for (const e of mine) if (e.flash < -0.12 && (i++ + f) % 3) r.dealDamage(e, 1, null, { kx: 1, ky: 0, knock: 40, noCrit: true }); v.draw(0.016); most = Math.max(most, h.n); struck += h.n / N; if (f % 10 === 9) { const all = Object.values(cost).reduce((a, b) => a + b, 0); blocks.push([all - was, calls - before]); was = all; before = calls; } await new Promise(requestAnimationFrame); }
     const nothing = { f() {} }; let idle = 0; for (let i = 0; i < calls; i++) { const t = performance.now(); nothing.f.apply(nothing, []); idle += performance.now() - t; }
-    const each = (Object.values(cost).reduce((a, b) => a + b, 0) - idle) / N; for (const k in cost) cost[k] = +(cost[k] / N).toFixed(3);
-    clearInterval(keep); return { full, sides, noise, darker, own, others, seen, each: +each.toFixed(3), cost, most };
+    // The middle one of sixteen blocks of ten pictures: what the machine does besides in one of them is not the cost of a blow. The mean is printed as well.
+    const net = blocks.map(([ms, n]) => (ms - (idle * n) / calls) / 10).sort((a, b) => a - b), each = (net[7] + net[8]) / 2, mean = net.reduce((a, b) => a + b, 0) / net.length; for (const k in cost) cost[k] = +(cost[k] / N).toFixed(3);
+    clearInterval(keep); return { full, sides, noise, darker, own, others, seen, keeper, each: +each.toFixed(3), mean: +mean.toFixed(3), worst: +net[15].toFixed(3), cost, most, struck: Math.round(struck) };
   });
   console.log(JSON.stringify(got)); expect(errs).toEqual([]);
   if (got.full) {
     expect(got.noise, "the same picture twice").toBe(0); expect(got.darker, "a blow only adds light").toBe(0);
     for (const [kind, s] of Object.entries(got.sides)) {
-      expect(s.mid.n, `${kind}: pixels a blow can light`).toBeGreaterThan(300);
-      expect(s.left.x, `${kind} struck from the left`).toBeLessThan(s.mid.x - 2); expect(s.right.x, `${kind} struck from the right`).toBeGreaterThan(s.mid.x + 2); expect(s.behind.y, `${kind} struck from behind`).toBeLessThan(s.before.y - 2);
+      expect(s.body.n, `${kind}: pixels a blow can light`).toBeGreaterThan(300);
+      expect(s.left.x, `${kind} struck from the left`).toBeLessThan(-2); expect(s.right.x, `${kind} struck from the right`).toBeGreaterThan(2); expect(s.behind.y, `${kind} struck from behind`).toBeLessThan(s.before.y - 2);
     }
     expect(got.own, "the struck rat beside the player").toBeGreaterThan(15); expect(got.others, "nobody struck these").toBe(0);
     expect(Math.min(...got.seen), `lit pixels of each struck one in the heap: ${got.seen}`).toBeGreaterThan(20);
   }
+  if (got.full) { expect(got.keeper.none).toBe(0); expect(got.keeper.low, "a wind-up is seen from its beginning").toBeGreaterThan(20); expect(got.keeper.high, "and grows").toBeGreaterThan(got.keeper.low * 1.5); expect(got.keeper.struck, "a struck keeper").toBeGreaterThan(300); }
   expect(got.most).toBeGreaterThan(20); expect(got.each, "milliseconds a picture").toBeLessThan(0.4);
 });
