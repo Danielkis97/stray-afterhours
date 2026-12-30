@@ -6,9 +6,11 @@ import { UNKNOWN, carry, mirrored } from "./form";
 export type Color = string;
 
 const parsed = new Map<string, number>();
+let lastC = "", lastV = 0; // a painter asks for the same colour many times in a row
 export function rgba(color: Color): number {
+  if (color === lastC) return lastV;
   let v = parsed.get(color);
-  if (v !== undefined) return v;
+  if (v !== undefined) { lastC = color; lastV = v; return v; }
   let s = color.replace("#", "");
   if (s.length === 3) s = s.split("").map((c) => c + c).join("");
   const r = parseInt(s.slice(0, 2), 16), g = parseInt(s.slice(2, 4), 16), b = parseInt(s.slice(4, 6), 16);

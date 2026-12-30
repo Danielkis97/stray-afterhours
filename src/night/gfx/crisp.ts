@@ -8,12 +8,13 @@ export function crisp(s: Sheet, near: number, same: number, calm = false): Uint8
   const { w, h, m, part, z, em, step } = s, line = new Uint8Array(w * h), was = step.slice(), nb = [-1, 1, -w, w];
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x; if (!m[i] || em[i]) continue; const v = was[i]; let alike = 0, n = 0, lo = 99, hi = -1;
+    if (was[i - 1] === v && m[i - 1] === m[i] && part[i - 1] === part[i] && !em[i - 1]) continue; // one like it is enough
     for (const d of nb) { const q = i + d; if (m[q] !== m[i] || part[q] !== part[i] || em[q]) continue; n++; if (was[q] === v) alike++; if (was[q] < lo) lo = was[q]; if (was[q] > hi) hi = was[q]; }
     if (n >= 3 && !alike) step[i] = v > hi ? hi : v < lo ? lo : Math.round((lo + hi) / 2);
   }
   if (calm) quiet(s);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    const i = y * w + x; if (!m[i]) continue; let behind = false, over = false, fold = false;
+    const i = y * w + x, own = part[i]; if (!m[i] || (part[i - 1] === own && part[i + 1] === own && part[i - w] === own && part[i + w] === own)) continue; let behind = false, over = false, fold = false;
     for (const d of nb) { const q = i + d; if (!m[q] || part[q] === part[i]) continue; const dz = z[q] - z[i], own = m[q] === m[i], lim = own ? same : near; if (own && calm) { if (dz >= lim) fold = true; continue; } if (dz >= lim) behind = true; else if (-dz >= lim && (d === -1 || d === -w)) over = true; }
     if (behind) line[i] = 1; else if (fold) step[i] = Math.max(0, step[i] - 1); else if (over) step[i] = Math.min(s.top(m[i]), step[i] + 1);
   }
@@ -28,13 +29,15 @@ export function crisp(s: Sheet, near: number, same: number, calm = false): Uint8
 /** Large quiet patches: a shade that covers no more than a pixel or two goes into the patches round it. Two rounds, so that a
  *  patch has a clean edge. Parts of the same stuff (the locks of a head of hair) count as one surface. */
 function quiet(s: Sheet) {
-  const { w, h, m, em, step } = s, n8 = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1], n = new Uint8Array(8), was = new Int8Array(step.length);
+  const { w, h, m, em, step } = s, n8 = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1], n = new Uint8Array(8), was = new Int8Array(step.length), stir = new Uint8Array(step.length);
   for (let round = 0; round < 2; round++) {
     was.set(step);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x; if (!m[i] || em[i]) continue; n.fill(0); let all = 0;
+      const i = y * w + x, own = m[i], here = was[i]; if (!own || em[i] || (round && !stir[i])) continue; // the second time only where the first one has changed something
+      let kin = 0; for (let k = 0; k < 8 && kin < 3; k++) { const q = i + n8[k]; if (was[q] === here && m[q] === own && !em[q]) kin++; } if (kin > 2) continue; // nearly all of them stay as they are
+      n.fill(0); let all = 0;
       for (const d of n8) { const q = i + d; if (m[q] !== m[i] || em[q]) continue; all++; n[was[q]]++; }
-      if (all < 4 || n[was[i]] > 2) continue; let best = was[i]; for (let k = 0; k < 8; k++) if (n[k] > n[best]) best = k; step[i] = best;
+      if (all < 4 || n[was[i]] > 2) continue; let best = was[i]; for (let k = 0; k < 8; k++) if (n[k] > n[best]) best = k; if (best === here) continue; step[i] = best; if (!round) { stir[i] = 1; for (const d of n8) stir[i + d] = 1; }
     }
   }
 }

@@ -12,6 +12,7 @@ export type Brush = { mat?: number; tone?: number; em?: string; make?: boolean; 
 type Mat = { ramp: number[]; spec: number; calm?: number };
 
 const KEY = norm(-0.55, -0.66, 0.52);
+const LEAN = [0, 1, 2, 3, 3, 4]; // k steps up towards the light are this many to the left: k times 0.85, in whole pixels
 const HALF = norm(KEY[0], KEY[1], KEY[2] + 1);
 function norm(x: number, y: number, z: number): [number, number, number] { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
 
@@ -65,7 +66,8 @@ export class Rig {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     const i = y * this.w + x, M = this.mass;
     if (M && M.mat === mat) {
-      const c = this.T(M.x, M.y); let a = (x + 0.5 - c[0]) / M.r, b = (y + 0.5 - c[1]) / M.r; const l = Math.hypot(a, b), k = M.k; if (l > 0.92) { a *= 0.92 / l; b *= 0.92 / l; }
+      const mx = this.ra ? M.x * this.rc - M.y * this.rs + this.ox : M.x + this.ox, my = this.ra ? M.x * this.rs + M.y * this.rc + this.oy : M.y + this.oy;
+      let a = (x + 0.5 - mx) / M.r, b = (y + 0.5 - my) / M.r; const k = M.k; if (a * a + b * b > 0.846) { const l = Math.hypot(a, b); if (l > 0.92) { a *= 0.92 / l; b *= 0.92 / l; } }
       nx = nx * (1 - k) + a * k; ny = ny * (1 - k) + b * k; nz = nz * (1 - k) + Math.sqrt(1 - Math.min(0.85, a * a + b * b)) * k; const q = Math.hypot(nx, ny, nz) || 1; nx /= q; ny /= q; nz /= q;
     }
     this.m[i] = mat; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz; this.z[i] = this.zc; this.part[i] = this.cur; this.adj[i] = this.bias; this.em[i] = 0;
@@ -87,8 +89,8 @@ export class Rig {
     const R = Math.max(r0, r1) + 1, vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1;
     for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.max(y0, y1) + R; y++) for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.max(x0, x1) + R; x++) {
       const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L2));
-      const r = r0 + (r1 - r0) * t, dx = px - (x0 + vx * t), dy = py - (y0 + vy * t), d = Math.hypot(dx, dy);
-      if (d > r) continue;
+      const r = r0 + (r1 - r0) * t, dx = px - (x0 + vx * t), dy = py - (y0 + vy * t), q = dx * dx + dy * dy, rr = r * r;
+      if (q > rr * 1.000001 || ((q > rr * 0.999999 || r <= 0) && Math.hypot(dx, dy) > r)) continue; // the root only where it decides
       const ax = (dx / r) * round, ay = (dy / r) * round;
       this.put(x, y, mat, ax, ay, Math.sqrt(Math.max(0.02, 1 - ax * ax - ay * ay)));
     }
@@ -97,19 +99,20 @@ export class Rig {
   slab(pts: number[][], mat: number, bevel = 2) {
     const P = pts.map(([x, y]) => this.T(x, y));
     let area = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }
-    const sg = area > 0 ? 1 : -1;
-    for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
+    const n = P.length, E: number[] = []; // every edge once: where it starts, which way it runs, how long it is
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], vx = b[0] - a[0], vy = b[1] - a[1]; area += a[0] * b[1] - b[0] * a[1]; x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); E.push(a[0], a[1], vx, vy, Math.hypot(vx, vy) || 1); }
+    const sg = area > 0 ? 1 : -1, end = E.length;
+    for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0), been = false; x <= x1; x++) {
       const px = x + 0.5, py = y + 0.5;
-      let dm = 1e9, ex = 0, ey = 0, inside = true;
-      for (let i = 0; i < P.length && inside; i++) {
-        const a = P[i], b = P[(i + 1) % P.length], vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy) || 1;
-        const d = (((px - a[0]) * vy - (py - a[1]) * vx) / l) * -sg; // distance inside this edge
-        if (d < 0) inside = false;
-        else if (d < dm) { dm = d; ex = (vy / l) * sg; ey = (-vx / l) * sg; }
+      let dm = 1e9, at = -1, inside = true;
+      for (let i = 0; i < end; i += 5) {
+        const d = (((px - E[i]) * E[i + 3] - (py - E[i + 1]) * E[i + 2]) / E[i + 4]) * -sg; // distance inside this edge
+        if (d < 0) { inside = false; break; }
+        if (d < dm) { dm = d; at = i; }
       }
-      if (!inside) continue;
-      const k = dm < bevel ? (1 - dm / bevel) * 0.8 : 0;
+      if (!inside) { if (been) break; continue; } // a plate has no dents: once out of it, the row is done
+      been = true;
+      const k = dm < bevel ? (1 - dm / bevel) * 0.8 : 0, ex = at < 0 ? 0 : (E[at + 3] / E[at + 4]) * sg, ey = at < 0 ? 0 : (-E[at + 2] / E[at + 4]) * sg;
       this.put(x, y, mat, ex * k, ey * k, Math.sqrt(1 - k * k));
     }
   }
@@ -188,15 +191,15 @@ export class Rig {
       const mat = this.mats[mi - 1], n = mat.ramp.length - 1, a = nx[i], b = ny[i], c = nz[i];
       let tone = 0.1 + 0.95 * Math.max(0, a * KEY[0] + b * KEY[1] + c * KEY[2]) + adj[i];
       // Shadow cast by a part that stands further out, up and to the left (towards the light).
-      let shade = false;
-      for (let k = 1; k <= 5 && !shade; k++) {
-        const qx = Math.round(x - k * 0.85), qy = Math.round(y - k);
+      let shade = false; const pi = part[i];
+      for (let k = 1; k <= 5; k++) {
+        const qx = x - LEAN[k], qy = y - k;
         if (qx < 0 || qy < 0) break;
         const q = qy * w + qx;
-        if (m[q] && part[q] !== part[i] && z[q] - z[i] >= k * 0.9) shade = true;
+        if (part[q] !== pi && m[q] && z[q] - z[i] >= k * 0.9) { shade = true; break; }
       }
       if (shade) tone *= 0.55;
-      else {
+      else if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || part[i - 1] !== pi || part[i + 1] !== pi || part[i - w] !== pi || part[i + w] !== pi) { // in the middle of a part there is no edge
         // Inner contours: a lit edge where a part rises above its neighbour, a dark one where it turns away.
         const l = x > 0 ? i - 1 : -1, u = y > 0 ? i - w : -1, r = x < w - 1 ? i + 1 : -1, d = y < h - 1 ? i + w : -1;
         if ((l >= 0 && m[l] && part[l] !== part[i] && z[l] < z[i]) || (u >= 0 && m[u] && part[u] !== part[i] && z[u] < z[i])) tone += 0.1;
