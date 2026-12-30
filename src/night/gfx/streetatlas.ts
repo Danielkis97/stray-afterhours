@@ -75,7 +75,10 @@ function cut(img: Art, b: Box) {
 }
 /** With the moon in the picture every thing throws its own shadow, and it wanders with the hours: of the one painted into the picture only the dark rim at the foot stays. */
 let moonlit = false;
+/** Said before every picture of the world: the light can be changed in the middle of a night, and under the ground no moon shines. Both kinds of picture are kept. */
 export function underMoon(on: boolean) { moonlit = on; }
+/** Belongs into the name under which such a picture is kept. */
+export const moonKey = () => (moonlit ? "" : "*");
 function heel(px: Uint32Array, w: number, h: number, ay: number) {
   const thin = (v: number) => v >>> 24 < 255 && v >>> 24 > 0 && (v & 255) < 20 && ((v >>> 8) & 255) < 20 && ((v >>> 16) & 255) < 28, drop: number[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -96,7 +99,7 @@ function body(b: Box, own = false) {
 export type AtlasFrame = { img: HTMLCanvasElement; ax: number; ay: number };
 const frames = new Map<string, AtlasFrame>();
 export function atlasFrame(name: string, v = 0): AtlasFrame | null {
-  const key = `${name}:${v}`, b = BOX[key], hit = frames.get(key);
+  const box = `${name}:${v}`, b = BOX[box], key = box + moonKey(), hit = frames.get(key);
   if (hit) return hit;
   if (!art || !b) return null;
   const f = { img: body(b, /^(d_|t_|metro)/.test(name)), ax: b[4], ay: b[5] }; // under the ground there is no moon
@@ -119,9 +122,9 @@ function dimmed(c: HTMLCanvasElement) {
 // Thrown and summoned things are drawn by their middle: all frames cut to the same tight box.
 const crops = new Map<string, HTMLCanvasElement>();
 export function atlasCrop(name: string, v = 0, from = 0, n = COUNT[name] ?? 0): HTMLCanvasElement | null {
-  const key = `${name}:${v}`, hit = crops.get(key);
+  const box = `${name}:${v}`, key = box + moonKey(), hit = crops.get(key);
   if (hit) return hit;
-  if (!art || !BOX[key]) return null;
+  if (!art || !BOX[box]) return null;
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   const all = Array.from({ length: n }, (_, i) => atlasFrame(name, from + i)!.img);
   for (const c of all) {
@@ -131,7 +134,7 @@ export function atlasCrop(name: string, v = 0, from = 0, n = COUNT[name] ?? 0): 
   all.forEach((c, i) => {
     const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
     pen(o).drawImage(c, -x0, -y0);
-    crops.set(`${name}:${from + i}`, o);
+    crops.set(`${name}:${from + i}${moonKey()}`, o);
   });
   return crops.get(key) ?? null;
 }

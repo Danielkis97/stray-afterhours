@@ -8,6 +8,7 @@ import type { GpuLight } from "../gfx/gpu";
 import type { CityMap, Prop } from "../world/map";
 import type { Renderer } from "../gfx/renderer";
 import { propSprite } from "../gfx/props";
+import { underMoon } from "../gfx/streetatlas";
 import { Moonlight, rgb01 } from "../gfx/moonlight";
 import { Paces } from "../gfx/steam";
 import { settings } from "../core/settings";
@@ -330,7 +331,7 @@ export class Hub {
   draw(r: Renderer, dt: number) {
     this.front.begin();
     this.skate.aim(r); this.spotter.aim(r);
-    r.ground();
+    underMoon(r.full); r.ground();
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
     this.prints ??= new Prints(this.map); this.prints.step(dt, this.onFoot()); this.prints.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); // the trails in snow, sand and mud belong to the ground
     for (const s of this.systems) s.floor?.(r);

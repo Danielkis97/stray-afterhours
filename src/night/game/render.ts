@@ -28,7 +28,7 @@ import { AirArt, airOf, edgeTint, powerCut } from "../gfx/airart";
 import { mechanicArt, mechanicLights } from "../gfx/mechanicart";
 import { Omens } from "../gfx/omens";
 import { gem, pickupSprite, shotSprite, droneSprite, shrineSprite, ufoSprite, handSprite } from "../gfx/fx";
-import { glowOf } from "../gfx/streetatlas";
+import { glowOf, underMoon } from "../gfx/streetatlas";
 import { EXFIL_CHANNEL, EXFIL_RADIUS, pickupLife } from "./run";
 import { ULTIMATES } from "./ultimates";
 import { pigeon, dropping, glitterBomb, slipper, discoBall, scooter, plug, rotated, splat, glitterPatch, hotSauce, pizzaSlice, iceCube, fridge, peasBag, ART, contract, hairspray, cardboardBox } from "../gfx/fun";
@@ -557,7 +557,7 @@ export class RunView {
       r.follow(run.px + Math.round(this.lean.x) + (r.w & 1) / 2, run.py - 12 + Math.round(this.lean.y) + (r.h & 1) / 2); // the half: in a picture an odd number of pixels wide the player would tremble by one
     }
     r.warm(run.px, run.py, 1);
-    r.ground();
+    underMoon(r.full && !run.map.dive && !run.map.tower); r.ground();
     const c = r.ctx, ox = r.ox, oy = r.oy;
     const X = (x: number) => Math.round(x - ox), Y = (y: number) => Math.round(y - oy);
 
@@ -1052,7 +1052,7 @@ export class RunView {
       lights.push(fl !== undefined ? { ...l, a: breath(fl, this.t) } : l);
     }
     const lord = run.enemies.find((e) => e.boss && e.kind !== "rival" && !e.dead), beat = lord ? this.bossBeat(lord) : null;
-    this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights, this.knock); // a stroke of the bell: they swing and flare as its light passes
+    if (r.full) { this.moonlight.keeper(lord?.id ?? null, lord?.kind); this.moonlight.pull(lord?.x ?? 0, lord?.y ?? 0, beat ? (beat.shift ? 1 : beat.wind) : 0, beat?.rel ?? 0); this.moonlight.lamps(lights, this.knock); } // a stroke of the bell: they swing and flare as its light passes
     // Blackout (game/street): the city's lights die down to a stutter.
     const dark = powerCut(run);
     if (dark) for (let i = 0; i < lights.length; i++) lights[i] = { ...lights[i], a: Math.sin(this.t * 31 + i * 7) > 0.97 ? 0.6 : 0.08 };

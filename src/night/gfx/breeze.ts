@@ -3,6 +3,7 @@
 import type { Sprite } from "./props";
 import { LEAF, cssOf } from "./dressing";
 import { vn } from "./noise";
+import { pen } from "./surface";
 
 const PLANT = /^(tree|bush|planter|potted)$|^w_(oak|birch|maple|cherry|willow|bamboo|fir|snowfir|palm|apple|blossom|mangrove|fern|shrub|grassclump|flowers|reed|vine|sunflower|moonflower|wheat|corn|flowerbed)/;
 const SOFT = /^w_(reed|wheat|grassclump|flowers|fern|moonflower|blossom|corn|sunflower)/; // gives way when one walks through
@@ -13,7 +14,7 @@ const bends = new WeakMap<HTMLCanvasElement, (HTMLCanvasElement | undefined)[]>(
 /** The same picture with its head `by` pixels aside (at most 8), its foot where it was. Whole rows in whole pixels, every bend is painted once. */
 export function leaning(img: HTMLCanvasElement, ay: number, by: number, trunk: boolean) {
   let l = bends.get(img); if (!l) bends.set(img, (l = [])); const hit = l[by + 8]; if (hit) return hit;
-  const c = document.createElement("canvas"); c.width = img.width + 16; c.height = img.height; const x = c.getContext("2d")!; x.imageSmoothingEnabled = false; let from = 0, was = 99;
+  const c = document.createElement("canvas"); c.width = img.width + 16; c.height = img.height; const x = pen(c); x.imageSmoothingEnabled = false; let from = 0, was = 99;
   const off = (r: number) => Math.round(by * Math.pow(clamp((ay - r) / ay), trunk ? 1.9 : 1.4));
   for (let r = 0; r <= img.height; r++) { const o = r < img.height ? off(r) : 98; if (o === was) continue; if (was < 98) x.drawImage(img, 0, from, img.width, r - from, 8 + was, from, img.width, r - from); from = r; was = o; }
   l[by + 8] = c; return c;

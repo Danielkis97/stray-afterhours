@@ -354,7 +354,7 @@ export class Gpu {
     // Feet of everything that stands, how far above them each of its pixels is, and its shadow under the moon.
     let n = 0, m = 0; const E = this.tall, moon = this.shone_(opt.moon), sky = this.sky = opt.air2 ?? DRY;
     for (const o of occ) {
-      const x = o.x - ox, y = o.y - oy, tall = o.h ?? 0, wide = o.w ?? o.r * 1.4; if (n >= MAX_O || x < -90 || y < -50 || x > w + 90 || y > h + 50 + tall) continue;
+      const x = o.x - ox, y = o.y - oy, tall = o.h ?? 0, wide = o.w ?? o.r * 1.4; if (n >= MAX_O || m >= MAX_O || x < -90 || y < -50 || x > w + 90 || y > h + 50 + tall) continue;
       if (opt.shadows) d.set([x, y, o.r, 0, 0, 0, 0, 0, 0, 0], n++ * 10); if (tall) E.set([Math.round(x), Math.round(y) + 1, wide, tall, 0, 0, 0, 0, 0, 0], m++ * 10);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mask.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
