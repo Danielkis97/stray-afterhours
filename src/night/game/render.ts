@@ -54,6 +54,7 @@ import { Ambience } from "../gfx/ambience";
 import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { CityDress, breath } from "../gfx/citydress";
 import { mix } from "../gfx/pixel";
+import { Hits, type Stance } from "../gfx/hits";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { abilityGround, abilityLights, abilityObjects, abilityOver, abilityPose, wings } from "../gfx/abilityart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
@@ -225,6 +226,7 @@ export function kick(j: { t: number; x: number; y: number }, power: number): [nu
 export class RunView {
   private jolt = { t: 9, x: 0, y: 1, was: 0 };
   private foes = new FoeView();
+  private hits = new Hits(); private stance: Stance = { ax: 0, ay: 0, w: 0, wide: 0, high: 0, scale: 1, lift: 0, seen: true };
   lowFx = false; // set by the frame loop on slow devices
   private lastHurt = 0;
   private lastUlt = 0;
@@ -887,16 +889,18 @@ export class RunView {
       const a = this.t * 3 + (i / 5) * Math.PI * 2, fx = run.px + Math.cos(a) * 11, fy = run.py + Math.sin(a) * 4, img = flame(Math.floor(this.t * 12 + i * 2), "fire");
       list.push({ y: fy, draw: () => { c.globalAlpha = run.rage; c.drawImage(img, X(fx - 5), Y(fy - 15)); c.globalAlpha = 1; } });
     }
+    this.hits.begin(run, r.ox, r.oy, dt, this.lowFx, settings.calmFlash);
+    if (r.full) for (const p of run.particles) if (p.kind === "corpse" && p.big) list.push({ y: p.y, draw: () => this.lastBlow(p) });
     list.sort((a, b) => a.y - b.y);
     r.under();
     for (const d of list) d.draw();
-    this.breeze.draw(c, X, Y);
+    this.breeze.draw(c, X, Y); this.hits.end(run);
     if (r.full) this.standing();
     if (this.showPlayer) abilityOver(c, X, Y, run, this.t);
     this.dress?.over(c, shine, X, Y, this.t, run.px, run.py, r.w, r.h, power);
 
     // Projectiles and orbiters above the world.
-    this.juice();
+    this.juice(); this.hits.draw(c, false, dt);
     for (const s of run.shots) {
       if (!r.onScreen(s.x, s.y, 80)) continue;
       if (s.kind === "junk") { this.drawJunk(s); continue; }
@@ -1119,7 +1123,7 @@ export class RunView {
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
     const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
     if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
-    r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut);
+    r.quiet = 1; r.blows = this.hits; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut }) : undefined, !lightsOut); r.blows = null;
     const hot = !!run.arena && airOf(run) === "fire"; let behind = false; if (hot) this.fire.update(dt);
     if (!(run.classId === "human" && run.ultT > 0)) {
       if (run.tower) r.shine = towerShine(run.tower, X, Y);
@@ -1142,6 +1146,7 @@ export class RunView {
     if (!dark && !run.tower) this.amb.glow(c, r, run.map, cityLights, this.t); if (run.dive) { this.quiet += ((run.dive.state === "fight" ? 0 : 1) - this.quiet) * Math.min(1, dt * 1.5); if (!this.lowFx) this.amb.deep(c, r, run.map, this.t, run.dive.floor, this.quiet, run.px, run.py); }
 
     this.air.veil(c, run, X, Y, r.w, r.h, this.t, (e) => this.bossBeat(e).wind);
+    this.hits.draw(c, true, dt);
     this.warnings.draw(c, r.w, r.h, run.telegraphs, X, Y, (t) => !t.src || t.own !== undefined || t.src in ENEMIES, this.t, settings.calmFlash, this.showPlayer && this.pImg ? { img: this.pImg, x: this.pX, y: this.pY, dir: this.pDir } : null);
     // Arena fire after lighting so the night never dims it, then additive heat along the ring.
     if (run.arena) mechanicArt("front", c, run, X, Y, this.t);
@@ -1219,7 +1224,7 @@ export class RunView {
     // Death pops: the body jumps, flashes white, squashes flat and fades.
     let room = FALLS; for (const p of run.particles) if (p.kind === "corpse" && this.longFall.get(p)) room -= FALL_COST[p.el ?? "hit"] ?? 1;
     for (const p of run.particles) {
-      if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60)) continue;
+      if (p.kind !== "corpse" || !r.onScreen(p.x, p.y, 60) || (r.full && this.hits.holds(p))) continue;
       const f = foeSprite(p.text as Enemy["kind"], !!p.big), k = 1 - p.life / p.max;
       if (p.text === "ratking" || BOSSES[p.text as Enemy["kind"]]) { this.bossFall(p, f, k); continue; }
       let long = this.longFall.get(p); // decided once, when it falls: nobody changes in the middle of it
@@ -1592,6 +1597,7 @@ export class RunView {
     o.length = 0; r.shocks.length = 0; r.low = this.lowFx; r.lift = 1;
     if (this.showPlayer) o.push({ x: run.px, y: run.py - 1, r: 8, h: 58, w: 24 });
     for (const e of run.enemies) if (!e.dead && e.spawn <= 0 && !(e.kind === "gator" && e.state === 1) && r.onScreen(e.x, e.y, 40)) o.push({ x: e.x, y: e.y - 1, r: Math.min(26, e.def.flying ? e.r * 0.8 : e.r + 1), h: e.def.flying ? 0 : e.boss ? 150 : Math.max(26, Math.min(78, e.r * 4.6)), w: e.boss ? 72 : e.r * 1.8 + 8 });
+    this.hits.stands(run, o);
     for (const a of run.allies) if (r.onScreen(a.x, a.y, 30)) o.push({ x: a.x, y: a.y - 1, r: 5, h: 30, w: 12 });
     for (let by = Math.floor((r.oy - 40) / 256); by <= Math.floor((r.oy + r.h + 40) / 256); by++) for (let bx = Math.floor((r.ox - 40) / 256); bx <= Math.floor((r.ox + r.w + 40) / 256); bx++)
       for (const p of this.buckets.get(by * 1000 + bx) ?? []) if (p.hp !== 0 && r.onScreen(p.x, p.y, 90)) { const s = propSprite(p), solid = SOLID.has(p.kind); if (solid || s.ay > 12) o.push({ x: p.x, y: p.y - (solid ? 3 : 1), r: p.kind === "lamp" ? 4 : p.kind === "tree" ? 6 : solid ? Math.max(6, Math.min(16, p.r || (p.w ?? 16) / 2)) : 0, h: s.ay, w: Math.max(s.ax, s.img.width - s.ax) }); }
@@ -1924,6 +1930,11 @@ export class RunView {
     v.tell = e.tell;
     return v;
   }
+  // The last blow: for as long as the night holds its breath he stands as he was struck, lit from that side (gfx/hits).
+  private lastBlow(p: Run["particles"][number]) {
+    const { r } = this, x = Math.round(p.x - r.ox), y = Math.round(p.y - r.oy), s = this.hits.last(p, x, y); if (!s) return;
+    r.ctx.save(); r.ctx.translate(x, y - s.lift); r.ctx.scale(s.face < 0 ? -s.scale : s.scale, s.scale); r.ctx.drawImage(s.img, -s.ax, -s.ay); r.ctx.restore();
+  }
   // A boss does not pop like a rat: it shudders under the blasts, white only for a blink with each, then comes apart
   // from the crown down, row by row, in sparks of its own colour.
   private bossFall(p: Run["particles"][number], f: { img?: HTMLCanvasElement; flash: HTMLCanvasElement; frames: HTMLCanvasElement[]; ax: number; ay: number; w: number; h: number }, k: number) {
@@ -2202,8 +2213,10 @@ export class RunView {
     if (e.boss?.wears && !this.lowFx) this.phaseTwoFx({ ...e, kind: e.boss.wears }, x, y); // he wears what is left of the other one
     if (e.boss?.late) this.lateDial(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
-    // Struck: two pixels back and one down for a moment, away from the player. A strong one gives only one.
-    const hit = small && e.flash > -0.04 && !disguised ? (e.flash > 0 ? 2 : 1) - (e.elite ? 1 : 0) : 0, hx = hit * (e.x < this.run.px ? -1 : 1);
+    const at = this.stance; at.ax = bs.ax; at.ay = bs.ay; at.w = bs.w; at.wide = s.wide ?? s.w * 0.6; at.high = e.boss ? 110 : s.top ?? s.ay; at.scale = p2 ? 1.125 : 1; at.lift = lift; at.seen = !disguised && r.onScreen(e.x, e.y, 20);
+    const side = this.hits.foe(e, img, at, x, y); if (e.boss && e.state !== 9) this.hits.wind(e, x, y, at, this.bossBeat(e).wind, this.bossCol(e), this.t); // 9: he comes in or changes, no blow follows
+    // Struck: two pixels back and one down for a moment, away from the blow. A strong one gives only one.
+    const hit = small && e.flash > -0.04 && !disguised ? (e.flash > 0 ? 2 : 1) - (e.elite ? 1 : 0) : 0, hx = hit * (side || (e.x < this.run.px ? -1 : 1));
     c.save();
     c.translate(x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0));
     if (e.face < 0 && !e.def.structure) c.scale(-1, 1);
@@ -2213,7 +2226,7 @@ export class RunView {
     if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }
     if (e.freeze > 0) img = iced(img, bs.ax, bs.ay, e.def.flying ? 0 : (s.wide ?? s.w * 0.6) * 0.85);
     if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
-    if (e.flash > 0) {
+    if (e.flash > 0 && !r.full) { // with the light on the graphics card he is lit from the side of the blow instead (gfx/hits)
       // Brief white flash on top; bosses only tint so they stay readable.
       c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;
       if (rf) c.drawImage(bs.flash, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, s.flash); else c.drawImage(img === s.frames[0] || img.width !== s.w ? s.flash : tinted(img, "#fff6ea"), -s.ax, -s.ay, s.w, s.h);
