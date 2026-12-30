@@ -1843,7 +1843,7 @@ export class RunView {
     if (anim === "idle" && this.stillT > 5) { anim = "idle2"; if (this.stillT > 5.75) this.stillT = 0; }
     // A fresh cast restarts the attack swing.
     if (anim !== this.pAnim || (anim === "attack" && fresh)) { this.pAnim = anim; this.pStart = anim === "attack" ? this.atkStart : this.t; }
-    this.lastCast = run.castT; this.poses = POINTS[run.classId] ? atlas : null;
+    this.lastCast = run.castT; this.poses = atlas;
     const frames = atlas.frames[anim], k = Math.max(0, Math.floor((this.t - this.pStart) * SP_FPS[anim]));
     const ache = this.t - this.hurtAt;
     let img = ache < 0.05 && run.phase === "play" ? atlas.flash : frames[SP_ONCE[anim] ? Math.min(frames.length - 1, k) : k % frames.length];

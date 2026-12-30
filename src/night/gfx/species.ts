@@ -1,7 +1,7 @@
 import { HW, HH, HCX, HGY, paintHero, solve, type Look, type HPose } from "./hero";
 import { HEROES, HERO_FRAMES, HERO_FPS, HERO_KEY, heroPose, heroRunAttack } from "./heroes";
 import { pen } from "./surface";
-import { aimPose, HELD } from "./aimpose";
+import { aimPose, HELD, POINTS } from "./aimpose";
 
 // The twelve playable species, each drawn as its own game character (not the NFT portraits and not the avatar
 // presets). Since 12.11. they are posed, lit figures on one shared skeleton (gfx/hero, one file per Stray); this
@@ -42,12 +42,20 @@ export function headshot(sp: SpeciesId, n: number): HTMLCanvasElement {
   const h = HEROES[sp], [x, y] = solve({ ...heroPose(h, "idle", 0) }, h.build, null as never, {}).H, cv = document.createElement("canvas"); cv.width = cv.height = n;
   pen(cv).drawImage(speciesAtlas(sp).frames.idle[0], Math.round(n / 2 - HCX - x - 1), Math.round(n * 0.56 - HGY + (h.build.hover ?? 0) - y)); shots.set(sp + n, cv); return cv;
 }
+/** Every pose a fight asks for, the most common ones first: how he moves and strikes, then the strikes on the run, for whoever points his weapon at every height. */
+function* poses(a: SpeciesAtlas, sp: SpeciesId) {
+  const atks = POINTS[sp] ? (HELD[sp] ?? [0, 1, 2, 3, 4, 5, 6, 7]) : [];
+  for (const m of ["run", "attack", "stop", "hurt", "dash", "ult"] as const) for (let i = 0; i < SP_FRAMES[m]; i++) yield a.frames[m][i];
+  if (POINTS[sp]) for (const k of atks) for (let r = -1; r < SP_FRAMES.run; r++) yield a.aimed(r, k, 0);
+  for (let k = 0; k < SP_FRAMES.attack; k++) for (let r = 0; r < SP_FRAMES.run; r++) yield a.runAttack(r, k);
+  for (const step of [1, -1, 2, -2, 3, -3]) for (const k of atks) for (let r = -1; r < SP_FRAMES.run; r++) yield a.aimed(r, k, step);
+}
 const atlas = new Map<string, SpeciesAtlas>();
 export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
   const id = look?.rank ? `${sp}:${look.rank}:${look.el}` : sp;
   let a = atlas.get(id);
   if (a) return a;
-  const paint = (h: typeof hero, p: HPose) => paintHero(h, p, look?.rank ? look : undefined), hero = HEROES[sp], frames = {} as Record<SpAnim, HTMLCanvasElement[]>, built: Partial<Record<SpAnim, HTMLCanvasElement[]>> = {};
+  let painted = 0; const paint = (h: typeof hero, p: HPose) => { painted++; return paintHero(h, p, look?.rank ? look : undefined); }, hero = HEROES[sp], frames = {} as Record<SpAnim, HTMLCanvasElement[]>, built: Partial<Record<SpAnim, HTMLCanvasElement[]>> = {};
   // Each frame is painted the first time it is asked for, so a new look never holds the game up for a whole set.
   for (const anim of Object.keys(SP_FRAMES) as SpAnim[]) Object.defineProperty(frames, anim, {
     enumerable: true,
@@ -58,7 +66,7 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       return (built[anim] = list);
     },
   });
-  const combo = new Map<number, HTMLCanvasElement>(); let next = 0;
+  const combo = new Map<number, HTMLCanvasElement>(); let ahead: Generator<unknown, void, void> | null = null;
   let flash: HTMLCanvasElement | null = null, portrait: HTMLCanvasElement | null = null;
   a = {
     frames,
@@ -79,11 +87,8 @@ export function speciesAtlas(sp: SpeciesId, look?: Look): SpeciesAtlas {
       return c;
     },
     aimAhead() {
-      const atks = HELD[sp] ?? [0, 1, 2, 3, 4, 5, 6, 7];
-      for (; next < 7 * 9 * atks.length; next++) {
-        const n = (next / (9 * atks.length)) | 0, m = next % (9 * atks.length), step = n & 1 ? (n + 1) >> 1 : -(n >> 1), was = combo.size;
-        a!.aimed((m % 9) - 1, atks[(m / 9) | 0], step); if (combo.size > was) { next++; return true; }
-      }
+      const was = painted; ahead ??= poses(a!, sp); // whatever is there already costs nothing and is passed over
+      while (!ahead.next().done) if (painted > was) return true;
       return false;
     },
     get portrait() {

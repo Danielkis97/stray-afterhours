@@ -14,6 +14,7 @@ class Sheet {
   constructor(w: number, h: number, private dx = 0, private dy = 0) { this.canvas = { width: w, height: h }; this.px = new Float64Array(w * h); this.a = new Float64Array(w * h); }
   getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: this.dx, f: this.dy }; }
   createImageData(w: number, h: number) { return { data: new Uint8ClampedArray(w * h * 4) }; }
+  putImageData() {}
   clearRect() { this.px.fill(0); this.a.fill(0); }
   private dot(x: number, y: number, v: number, al: number) { const { width: w, height: h } = this.canvas; if (x < 0 || y < 0 || x >= w || y >= h || !al) return; const k = y * w + x, add = this.globalCompositeOperation === "lighter", A = al + this.a[k] * (1 - al); this.px[k] = add ? this.px[k] + v * al : (v * al + this.px[k] * this.a[k] * (1 - al)) / A; this.a[k] = add ? 1 : A; }
   fillRect(x: number, y: number, w: number, h: number) { this.n++; const s = this.fillStyle, v = parseInt(s.slice(1, 7), 16) / 0xffffff, al = this.globalAlpha * (s.length > 7 ? parseInt(s.slice(7), 16) / 255 : 1); x += this.dx; y += this.dy; for (let j = Math.max(0, y); j < Math.min(this.canvas.height, y + h); j++) for (let i = Math.max(0, x); i < Math.min(this.canvas.width, x + w); i++) this.dot(i, j, v, al); }
@@ -125,4 +126,17 @@ test("a flipbook is painted one picture at a time, and work that can wait only g
   expect(book.length).toBe(8); expect(seen).toEqual([]); expect(book[3].f).toBe(3); expect(book[3]).toBe(book[3]); expect(seen).toEqual([3]); expect([...book].map((q) => q.f)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); expect(seen.length).toBe(8);
   const { Pace } = await load<typeof import("../src/night/core/pace")>("core/pace"), p = new Pace(), real = performance.now; let now = 100;
   try { performance.now = () => now; p.begin(); now += 2; expect(p.room(2)).toBe(2); now += 5.5; expect(p.room(2)).toBeCloseTo(0.83, 1); now += 9; expect(Array.from({ length: 8 }, () => p.room(2)).filter((v) => v > 0)).toEqual([0.5, 0.5]); now += 30; expect(Array.from({ length: 8 }, () => p.room(2)).some((v) => v > 0)).toBe(false); } finally { performance.now = real; }
+});
+
+test("every pose of a fight is painted ahead, one at a time, and none a second time", async () => {
+  const S = await load<typeof import("../src/night/gfx/species")>("gfx/species"), page = doc.document as { createElement: () => unknown }, make = page.createElement; let made = 0; page.createElement = () => { made++; return make(); };
+  try {
+    for (const [sp, aims] of [["dog", 0], ["cat", 7 * 9 * 8]] as const) {
+      const a = S.speciesAtlas(sp), F = S.SP_FRAMES, all = F.run + F.attack + F.stop + F.hurt + F.dash + F.ult + F.run * F.attack + aims; let n = 0, worst = 0;
+      const early = a.runAttack(3, 2); while (n < 2000) { const was = made; if (!a.aimAhead()) break; n++; worst = Math.max(worst, made - was); }
+      expect(n, `${sp}: poses painted ahead`).toBe(all - 1); expect(a.runAttack(3, 2)).toBe(early); // the one that was there already is passed over
+      const one = made; a.aimAhead(); for (let k = 0; k < F.attack; k++) for (let r = 0; r < F.run; r++) { a.runAttack(r, k); if (aims) for (let s = -3; s <= 3; s++) a.aimed(r, k, s); } for (const m of ["run", "attack", "stop", "hurt", "dash", "ult"] as const) for (let i = 0; i < F[m]; i++) void a.frames[m][i];
+      expect(made, `${sp}: nothing is painted in the fight`).toBe(one); expect(worst, `${sp}: canvases for one pose`).toBeLessThan(4);
+    }
+  } finally { page.createElement = make; }
 });
