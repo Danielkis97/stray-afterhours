@@ -1,7 +1,7 @@
 // Where the ring of a keeper stands (rules 4). It reads the blocker grid and nothing else, so it does not care how a city
 // was laid out: it looks round the player, further and further, until there is a circle with enough floor one can really
 // reach on foot. No dice here: the same city and the same place always give the same ring.
-import { CELL, type Collision } from "../world/collision";
+import { CELL, Collision } from "../world/collision";
 import { MAP_H, MAP_W, TILE, type Prop } from "../world/map";
 
 /** The least floor a keeper's ring may have: that of an open circle of 220. */
@@ -13,12 +13,15 @@ const GW = (MAP_W * TILE) / CELL, GH = (MAP_H * TILE) / CELL, FLOOR = CELL * CEL
 
 /** Whether a BODY in the middle of a cell touches something: it reaches into the cell on its left and on its right and into no other. The answer of col.circleBlocked there, for a tenth of the sums. */
 const shut = (g: Uint8Array, i: number, j: number) => i < 1 || j < 0 || i >= GW - 1 || j >= GH || ((g[j * GW + i - 1] | g[j * GW + i] | g[j * GW + i + 1]) & 1) !== 0;
+/** The cells round somebody who stands on something low (rules 6): there the low things count as floor, and only the collision itself knows which. */
+const round = (col: Collision, i: number, j: number) => { const p = col.perched; return p !== null && Math.abs((i + 0.5) * CELL - p.x) <= Collision.REACH && Math.abs((j + 0.5) * CELL - p.y) <= Collision.REACH; };
+const body = (col: Collision, i: number, j: number) => col.circleBlocked((i + 0.5) * CELL, (j + 0.5) * CELL, BODY);
 /** For every size of ring: how far a row of its floor reaches to either side, and 48 places on its rim. */
 const SHAPES = RADII.map((r) => { const R = (r - 10) / CELL, m = Math.floor(R), wide = Int32Array.from({ length: m * 2 + 1 }, (_, k) => Math.floor(Math.sqrt(R * R - (k - m) * (k - m)))); return { r, m, wide, full: wide.reduce((n, w) => n + w * 2 + 1, 0), rim: Float64Array.from({ length: 96 }, (_, i) => { const a = ((i >> 1) / 48) * Math.PI * 2; return (i & 1 ? Math.sin(a) : Math.cos(a)) * (r - 6); }) }; }), WALKED = 24;
 
 /** The floor in px² one can walk to from (fx, fy) without leaving the circle; the rim itself is hot, so it does not count. */
 export function walkFloor(col: Collision, x: number, y: number, r: number, fx = x, fy = y, seen?: Set<number>): number {
-  const R = r - 10, g = col.grid, cell = (cx: number, cy: number) => !shut(g, cx, cy) && Math.hypot((cx + 0.5) * CELL - x, (cy + 0.5) * CELL - y) <= R;
+  const R = r - 10, g = col.grid, cell = (cx: number, cy: number) => !(round(col, cx, cy) ? body(col, cx, cy) : shut(g, cx, cy)) && Math.hypot((cx + 0.5) * CELL - x, (cy + 0.5) * CELL - y) <= R;
   const cx = Math.floor(fx / CELL), cy = Math.floor(fy / CELL); let from = -1;
   for (let k = 0; k <= 6 && from < 0; k++) for (let j = -k; j <= k && from < 0; j++) for (let i = -k; i <= k; i++) if (Math.max(Math.abs(i), Math.abs(j)) === k && cell(cx + i, cy + j)) { from = (cy + j) * GW + cx + i; break; }
   if (from < 0) return 0;
@@ -37,6 +40,7 @@ export function ringSpot(col: Collision, px: number, py: number): RingSpot {
     // Every cell round the player: can a body stand there, and can it be walked to from where the player is?
     const half = Math.ceil((reach + 330) / CELL), bx = Math.floor(px / CELL) - half, by = Math.floor(py / CELL) - half, W = half * 2 + 1, open = new Uint8Array(W * W), way = new Uint8Array(W * W);
     for (let j = Math.max(0, -by); j < W && by + j < GH; j++) for (let i = Math.max(0, 1 - bx), k = (by + j) * GW + bx + i, o = j * W + i; i < W && bx + i < GW - 1; i++, k++, o++) if (!((g[k - 1] | g[k] | g[k + 1]) & 1)) open[o] = 1; // as in `shut`
+    if (col.perched) { const n = Math.ceil(Collision.REACH / CELL) + 1, ci = Math.floor(col.perched.x / CELL), cj = Math.floor(col.perched.y / CELL); for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) if (i >= bx && j >= by && i < bx + W && j < by + W && round(col, i, j)) open[(j - by) * W + i - bx] = body(col, i, j) ? 0 : 1; }
     // (somebody shut up in a yard is let out: the first ground round them that is big enough counts)
     const q = new Int32Array(W * W); let len = 0;
     for (let k = 0; k <= half && len * FLOOR < RING_FLOOR; k++) for (let j = -k; j <= k && len * FLOOR < RING_FLOOR; j++) for (let i = -k; i <= k; i++) {

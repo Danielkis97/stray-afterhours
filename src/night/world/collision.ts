@@ -18,6 +18,9 @@ export class Collision {
   private low = new Map<number, Prop>();
   /** Where the player stands on something low (rules 6): round him it holds up nobody, neither whoever comes after him nor a shot. */
   private perch: { x: number; y: number } | null = null; private lax = false;
+  /** Whether round the middle of this cell the answer hangs on where the player stands: whoever reads `grid` by itself has to ask `circleBlocked` there. */
+  get perched() { return this.perch; }
+  static readonly REACH = PERCH + CELL * 2;
   /** The low thing at this place, if nothing else shuts it. */
   under(px: number, py: number) { const i = Math.floor(py / CELL) * GW + Math.floor(px / CELL); return this.grid[i] === 1 ? this.low.get(i) : undefined; }
   /** Every tick, from rules 6 on. */

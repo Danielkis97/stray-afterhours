@@ -11,7 +11,7 @@ export type Kind = "chunk" | "pool";
 export type Task = { no: number; kind: Kind; key: number; cx: number; cy: number };
 export type ToHand =
   | { t: "art"; art: [ImageBitmap, ImageBitmap, ImageBitmap] | null } | { t: "map"; map: CityMap }
-  | { t: "tiles"; tiles: Uint8Array; district: Uint8Array; under?: Uint8Array } | { t: "drop"; no: number } | { t: "paint"; task: Task };
+  | { t: "tiles"; tiles: Uint8Array; district: Uint8Array; under?: Uint8Array } | { t: "drop"; no: number } | { t: "moon"; on: boolean } | { t: "paint"; task: Task };
 export type FromHand =
   | { t: "hello" } | { t: "fail"; no: number; why: string }
   | { t: "chunk"; no: number; base: ImageBitmap; emit: ImageBitmap | null; rough: Uint32Array } | { t: "pool"; no: number; pool: Pool };
@@ -31,7 +31,7 @@ export class Crew {
   readonly tally = { chunks: 0, pools: 0, dropped: 0 };
   private hands: Worked[] = [];
   private wishes: Record<Kind, Wish[]> = { chunk: [], pool: [] };
-  private map: CityMap | null = null; private no = 0; private equipped = false;
+  private lit = true; private map: CityMap | null = null; private no = 0; private equipped = false;
 
   constructor() {
     if (off() || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return;
@@ -69,9 +69,11 @@ export class Crew {
   private async equip(h: Worked) {
     try {
       const a = artPictures(), art = a && (await Promise.all(a.map((i) => createImageBitmap(i))) as [ImageBitmap, ImageBitmap, ImageBitmap]);
-      this.send(h, { t: "art", art }, art ?? []); if (this.map) this.send(h, { t: "map", map: this.map }); h.ready = true; this.deal();
+      this.send(h, { t: "art", art }, art ?? []); this.send(h, { t: "moon", on: this.lit }); if (this.map) this.send(h, { t: "map", map: this.map }); h.ready = true; this.deal();
     } catch (e) { this.lose(h, String(e)); }
   }
+  /** Whether the houses' long shadows are left to the moon (gfx/foothold). What is being painted begins anew. */
+  moon(on: boolean) { this.lit = on; for (const h of this.hands) { h.task = null; if (h.ready) this.send(h, { t: "moon", on }); } }
   /** Some tiles of the map are different now. */
   change() {
     const m = this.map; if (!this.on || !m) return;

@@ -2,10 +2,13 @@
 // cool down, rime melts, slime dries, and of a broken crate the boards are left. Drawing only: the simulation never asks.
 import { hash2 } from "../core/rng";
 import { vn } from "./noise";
+import { TILE } from "../world/map";
 import { Pix } from "./pixel";
+import { pen, surface } from "./surface";
 
 type Kind = "fire" | "toxic" | "frost" | "dust";
-type Scar = { x: number; y: number; r: number; v: number; kind: Kind; t: number };
+type Mark = { img: HTMLCanvasElement; hot: HTMLCanvasElement | null };
+type Scar = { x: number; y: number; r: number; v: number; kind: Kind; t: number; /** its own picture where a wall or water takes a piece of it */ own?: Mark };
 /** Seconds a scar stays whole, and how long it takes to go. */
 const STAY: Record<Kind, number> = { fire: 100, toxic: 45, frost: 16, dust: 100 }, GO = 8, HOT = 7, MOST = 64;
 const SOOT: Record<Kind, [string, string] | null> = { fire: ["#07050c9c", "#07050c56"], toxic: ["#1c3a10a0", "#1c3a1058"], frost: ["#cfe8ff5c", "#a8ccff34"], dust: null };
@@ -50,15 +53,25 @@ export function wreck(kind: string, v: number): HTMLCanvasElement | null {
 }
 
 export class Scars {
+  /** `firm`: whether this place is open ground; without it everything is. */
+  constructor(private firm?: (x: number, y: number) => boolean) {}
   private list: Scar[] = []; private seen = new WeakSet<object>();
   get count() { return this.list.length; }
   /** Something went off here. The same spot is not cracked twice: it only heats up again. */
   mark(what: object, x: number, y: number, size: number, el: string | undefined, solid: boolean): boolean {
     if (size < 13 || !solid) return false; if (this.seen.has(what)) return true; this.seen.add(what);
     const kind: Kind = el === "toxic" || el === "frost" || el === "dust" ? el : "fire", r = Math.min(52, Math.max(12, Math.round((size * 0.86) / 4) * 4));
-    for (const s of this.list) if (s.kind === kind && Math.hypot(s.x - x, (s.y - y) * 1.4) < Math.max(s.r, r) * 0.6) { if (r <= s.r) s.t = Math.min(s.t, 1.5); else { s.r = r; s.t = 0; } return true; }
+    for (const s of this.list) if (s.kind === kind && Math.hypot(s.x - x, (s.y - y) * 1.4) < Math.max(s.r, r) * 0.6) { if (r <= s.r) s.t = Math.min(s.t, 1.5); else { s.r = r; s.t = 0; s.own = undefined; } return true; }
     if (this.list.length >= MOST) this.list.shift();
     this.list.push({ x: Math.round(x), y: Math.round(y), r, v: Math.floor(hash2(Math.round(x), Math.round(y), 71) * 3), kind, t: 0 }); return true;
+  }
+  /** The picture of a scar: the common one, or a copy of its own without the tiles that are no ground (house fronts, water). Looked up once per scar. */
+  private pic(s: Scar): Mark {
+    const q = paint(s.kind, s.r, s.v); if (s.own || !this.firm) return s.own ?? q;
+    const w = q.img.width, h = q.img.height, x0 = s.x - (w >> 1), y0 = s.y - (h >> 1), off: [number, number][] = [];
+    for (let y = Math.floor(y0 / TILE); y * TILE < y0 + h; y++) for (let x = Math.floor(x0 / TILE); x * TILE < x0 + w; x++) if (!this.firm((x + 0.5) * TILE, (y + 0.5) * TILE)) off.push([x * TILE - x0, y * TILE - y0]);
+    const cut = (img: HTMLCanvasElement) => { const o = surface(w, h), c = pen(o); c.drawImage(img, 0, 0); for (const [x, y] of off) c.clearRect(x, y, TILE, TILE); return o; };
+    return (s.own = off.length ? { img: cut(q.img), hot: q.hot && cut(q.hot) } : q);
   }
   private wrecks: { x: number; y: number; img: HTMLCanvasElement }[] = [];
   /** Something was broken here: its boards stay until the night is over. */
@@ -75,7 +88,7 @@ export class Scars {
     let old = false; for (const w of this.wrecks) if (on(w.x, w.y, 20)) c.drawImage(w.img, X(w.x) - 17, Y(w.y) - 12);
     for (const s of this.list) {
       s.t += dt; const left = STAY[s.kind] + GO - s.t; if (left <= 0) { old = true; continue; } if (!on(s.x, s.y, s.r + 6)) continue;
-      const q = paint(s.kind, s.r, s.v), x = X(s.x) - (q.img.width >> 1), y = Y(s.y) - (q.img.height >> 1);
+      const q = this.pic(s), x = X(s.x) - (q.img.width >> 1), y = Y(s.y) - (q.img.height >> 1);
       c.globalAlpha = Math.min(1, Math.ceil((left / GO) * 4) / 4) * 0.9; c.drawImage(q.img, x, y);
       if (hot && q.hot && s.t < HOT) hot(q.hot, x, y, Math.ceil((1 - s.t / HOT) ** 1.5 * 6) / 6);
     }

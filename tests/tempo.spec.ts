@@ -109,6 +109,15 @@ test("the ring of a keeper lies where the plain search puts it, down to the orde
     }
   }
   expect(reaches.size).toBeGreaterThan(1);
+  // Somebody who stands on a car, a bench or a crate (rules 6): what is low counts as floor round them, in both searches.
+  const map = generateCity(4711), col = new Collision(map), low = map.props.filter((p) => col.under(p.x, p.y - 2)).slice(0, 400).filter((_, i) => i % 40 === 0); expect(low.length).toBeGreaterThan(5); let apart = 0;
+  for (const p of low) {
+    const bare = fast.ringSpot(col, p.x, p.y - 2); col.stand(p.x, p.y - 2); expect(col.perched).not.toBeNull(); const a = old.ringSpot(col, p.x, p.y - 2), b = fast.ringSpot(col, p.x, p.y - 2);
+    expect(b, `on a ${p.kind} at ${p.x} ${p.y}`).toEqual(a); if (JSON.stringify(a) !== JSON.stringify(bare)) apart++;
+    for (const r of [90, 220]) { const one = new Set<number>(), two = new Set<number>(); expect(fast.walkFloor(col, p.x, p.y, r, p.x, p.y, two)).toBe(old.walkFloor(col, p.x, p.y, r, p.x, p.y, one)); expect([...two].join()).toBe([...one].join()); }
+    col.stand(-1e5, -1e5);
+  }
+  expect(apart).toBeGreaterThan(0); // and it does make a difference, so this is worth asking
 });
 
 test("a flipbook is painted one picture at a time, and work that can wait only gets what a picture has left over", async () => {

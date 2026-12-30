@@ -3,7 +3,7 @@ import { floating } from "../gfx/numbers";
 import { bump } from "../gfx/bump";
 import { FoeView, WINDS } from "./foeview";
 import { tread, voice } from "./ears";
-import { MAP_W, T, TILE } from "../world/map";
+import { MAP_W, T, TILE, isSolidTile } from "../world/map";
 import { Getaway } from "./getaway";
 import { drawFallen, wash, type Fall } from "../gfx/fallen";
 import type { Renderer } from "../gfx/renderer";
@@ -231,8 +231,8 @@ export class RunView {
   private lastUlt = 0;
   private buckets = new Map<number, Prop[]>();
   private staticLights: LightSrc[] = [];
-  private weather = new Weather("clear"); private moonlight = new Moonlight(); private scars = new Scars(); private embers: [HTMLCanvasElement, number, number, number][] = [];
-  private firm(x: number, y: number) { const t = this.run.map.tiles[Math.floor(y / TILE) * MAP_W + Math.floor(x / TILE)]; return t !== undefined && t !== T.Water && t !== T.Building; }
+  private weather = new Weather("clear"); private moonlight = new Moonlight(); private scars = new Scars((x, y) => this.firm(x, y));
+  private firm(x: number, y: number) { const t = this.run.map.tiles[Math.floor(y / TILE) * MAP_W + Math.floor(x / TILE)]; return t !== undefined && !isSolidTile(t); }
   private tone: Tone | null = null;
   private warnings = new Warnings();
   private amb = new Ambience();
@@ -268,7 +268,7 @@ export class RunView {
       (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(p);
     }
     this.staticLights = [...run.map.lights.map((l) => ({ ...l })), ...buildingLights(run.map)];
-    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars(); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
+    this.weather = new Weather(run.sky); this.moonlight = new Moonlight(); this.scars = new Scars((x, y) => this.firm(x, y)); this.tone = new Tone(run.sky, run.map.tower ? CLIMBS : run.map.dive ? BELOW : undefined);
     this.steam = run.map.dive || run.map.tower ? null : new Steam(run.map);
     this.dress = run.map.dive || run.map.tower ? null : new CityDress(run.map, [run.map.spawn, ...run.marks.list, ...run.objectives, ...run.street.claws]);
   }
@@ -567,7 +567,7 @@ export class RunView {
     for (const g of run.rings) if (g.max > 60) this.breeze.push(g, g.x, g.y, Math.min(120, g.max * 0.6)); // the shockwave of a keeper
     this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
     this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
-    this.embers.length = 0; this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : (img, x, y, a) => this.embers.push([img, x, y, a]));
+    this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : r.full ? (img, x, y, a) => r.embers.push([img, x, y, a]) : (img, x, y, a) => { c.globalAlpha = a; c.drawImage(img, x, y); }); // cracks glow under the feet, never over whoever stands on them
     for (const p of run.particles) {
       if (p.kind === "ring" && p.size > 50) this.breeze.push(p, p.x, p.y, p.size);
       if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat")) continue; if (p.text === "scorch" && !run.tower && this.scars.mark(p, p.x, p.y, p.size, p.el, this.firm(p.x, p.y))) continue; // the larger ones stay in the street (gfx/scars)
@@ -828,7 +828,7 @@ export class RunView {
     const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
     if (this.showPlayer) this.hopStep(dt);
-    const propGlow = this.shine; propGlow.length = 0; this.front.begin(); for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
+    const propGlow = this.shine; propGlow.length = 0; this.front.begin(); this.crowns.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
@@ -1119,7 +1119,7 @@ export class RunView {
     // Lights Out darkens the world itself, so the clones' strikes still glow on top.
     if (this.lowFx && lights.length > 70) lights.length = 70;
     const night = this.tone?.step(dt, run.district) ?? (run.tower ? TOWER_NIGHT : AMBIENT)[run.district] ?? "#5a6290"; r.grade = this.tone?.grade ?? PLAIN;
-    const lightsOut = run.classId === "human" && run.ultT > 0, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(AMBIENT[run.district] ?? "#5a6290", "#0c0e22", gloom * 0.94) : r.full ? this.moonlight.cast(night) : night;
+    const lightsOut = run.classId === "human" && run.ultT > 0, here = r.full ? this.moonlight.cast(night) : night, amb = lightsOut ? "#120c1e" : dark ? "#2a2c48" : gloom > 0.02 ? mix(here, "#0c0e22", gloom * 0.94) : here;
     if (r.full) { const a = this.moonlight.air, st = this.steam; st?.step(this.t, ox, oy, r.w, r.h, run.sky === "rain", (x, y) => this.moonlight.front(x, y)); a.vents = st?.vents; a.count = st?.count ?? 0; a.paces = this.paces.list; }
     r.quiet = 1; r.lighting(amb, lights, r.full ? this.moonlight.step(dt, { sky: run.sky, hour: run.wave, amb: rgb01(amb), district: run.map.dive || run.map.tower ? 0 : run.district, x: run.px, y: run.py, calm: settings.calmFlash, shut: !!run.map.dive || !!run.map.tower || lightsOut, deep: run.map.dive ? (run.district % 5) + 1 : 0 }) : undefined, !lightsOut);
     const hot = !!run.arena && airOf(run) === "fire"; let behind = false; if (hot) this.fire.update(dt);

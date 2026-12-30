@@ -1,5 +1,6 @@
 import { CHUNK, chunkJob, roughChunk } from "./city";
 import { Crew, type Wish } from "./crew";
+import { houseMoon, readable } from "./foothold";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
 import { PLAIN } from "./tone";
@@ -101,8 +102,14 @@ export class Renderer {
     this.ctx.imageSmoothingEnabled = false;
     this.dctx.imageSmoothingEnabled = false; this.onSize();
   }
+  private lit = true;
+  /** The light was changed: the ground of a city carries other shadows then, and is painted anew piece by piece while the old one stays. */
+  private relight() {
+    this.lit = this.full; houseMoon(this.lit); this.crew.moon(this.lit); this.job = null; if (!this.map || !readable(this.map)) return;
+    for (const k of [...this.chunks.keys()]) if (this.crew.on) this.stale.add(k); else this.forget(k);
+  }
   setMap(map: CityMap) {
-    this.map = map;
+    if (this.full !== this.lit) this.relight(); this.map = map;
     this.gpu.setMap(map);
     for (const k of [...this.chunks.keys()]) this.forget(k);
     this.roughs.clear(); this.stale.clear(); this.job = null; this.vx = this.vy = 0; this.planAt = 0; this.since = 0;
@@ -111,6 +118,8 @@ export class Renderer {
   }
   /** A room of the Tower brings its own floor (gfx/dial): no ground to paint. */
   private get bare() { return this.map?.stage === "tower"; }
+  /** What glows on the ground in this frame (cracks that still burn): whoever stands on it hides it. Full light only. */
+  readonly embers: [HTMLCanvasElement, number, number, number][] = [];
   /** What else shines by itself in this frame, laid over the ground's own windows and signs. */
   shine: { img: HTMLCanvasElement; x: number; y: number } | null = null;
   follow(x: number, y: number) {
@@ -219,7 +228,7 @@ export class Renderer {
     this.held = 0; return false;
   }
   ground() {
-    const c = this.ctx, now = performance.now();
+    const c = this.ctx, now = performance.now(); this.embers.length = 0; if (this.full !== this.lit) this.relight();
     this.plan();
     // Whatever happened to the frame before: this one starts by covering all of it, so nothing can pile up.
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -253,6 +262,7 @@ export class Renderer {
         const ch = this.chunks.get(cy * 1000 + cx);
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
+    if (full && this.embers.length) { for (const [img, x, y, a] of this.embers) { c.globalAlpha = a; c.drawImage(img, x, y); } c.globalAlpha = 1; }
     if (this.shine) { c.drawImage(this.shine.img, this.shine.x, this.shine.y); this.shine = null; }
     if (full) { this.gpu.emit(this.ctx, this.neon, a, this.ring && this.far, this.ring); this.ring = null; return; }
     c.globalAlpha = 1;

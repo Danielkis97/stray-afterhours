@@ -2,6 +2,7 @@
 // frame ever waits for them. It keeps its own copy of the map and of the street atlas. Work is done in short slices so
 // that a word from the page ("not that one any more") is heard at once.
 import { chunkJob } from "./city";
+import { houseMoon } from "./foothold";
 import { poolJob } from "./pools";
 import { takeArt } from "./streetatlas";
 import type { FromHand, Task, ToHand } from "./crew";
@@ -33,6 +34,7 @@ bell.port1.onmessage = () => {
 };
 port.onmessage = ({ data: m }) => {
   if (m.t === "art") { if (m.art) takeArt(...m.art); }
+  else if (m.t === "moon") { houseMoon(m.on); job = task = null; }
   else if (m.t === "map") { map = m.map; job = task = null; }
   else if (m.t === "tiles") { if (map) { map.tiles = m.tiles; map.district = m.district; map.under = m.under; } job = task = null; }
   else if (m.t === "drop") { if (task?.no === m.no) job = task = null; }

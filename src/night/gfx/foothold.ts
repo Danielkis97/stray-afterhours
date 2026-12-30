@@ -23,6 +23,9 @@ export function calmRoof(v: number) {
 /** The far picture's word for a roof, and for the ground. */
 export const calmFar = (v: number) => calmRoof(v), liftFar = (v: number, t: number) => { const k = LIFT[t]; return k === 1 ? v : px((v & 255) * k, ((v >>> 8) & 255) * k, ((v >>> 16) & 255) * k); };
 
+/** Whether a moon throws the shadows of the houses (gfx/moonlight). In simple light there is none, so the long shadow is painted into the ground. */
+let moon = true;
+export const houseMoon = (on: boolean) => { moon = on; };
 export const readable = (map: CityMap) => !map.dive && !map.baked && map.buildings.length > 0;
 
 /** `mat`: which ground lies under every pixel (0 under a house). `size`: pixels on a side. Runs in small steps. */
@@ -50,7 +53,14 @@ export function* foothold(P: Pix, map: CityMap, x0: number, y0: number, mat: Uin
   // Where a house meets the ground it is dark all round, in hard steps like every other here. Its long shadow is not painted: the moon throws that one, and it wanders (gfx/moonlight).
   const dim = (x: number, y: number, k: number) => { if (x < 0 || y < 0 || x >= size || y >= size) return; const i = y * size + x; if (!mat[i]) return; if (k >= 1) { D[i] = FOOT; return; } const q = Math.floor(k * 8 + (B4[((y & 3) << 2) | (x & 3)] + 0.5) / 16) / 8, v = D[i]; D[i] = px((v & 255) * (1 - q) + 9 * q, ((v >>> 8) & 255) * (1 - q) + 7 * q, ((v >>> 16) & 255) * (1 - q) + 20 * q); };
   for (const b of map.buildings) {
-    if (!here(b, 16)) continue; const l = b.x * TILE - x0, t = b.y * TILE - y0, r = l + b.w * TILE, u = t + b.h * TILE, S = 6, E = 4;
+    if (!here(b, 16)) continue; const l = b.x * TILE - x0, t = b.y * TILE - y0, r = l + b.w * TILE, u = t + b.h * TILE, S = moon ? 6 : 11, E = moon ? 4 : 9;
+    if (!moon) { // away from a moon in the north west, as ever
+      for (let j = 0; j < S; j++) for (let x = Math.max(0, l + j); x < Math.min(size, r + Math.min(E, j)); x++) dim(x, u + j, j === 0 ? 1 : j === 1 ? 0.86 : 0.7 - j * 0.05);
+      for (let i = 0; i < E; i++) for (let y = Math.max(0, t + 5 + i); y < Math.min(size, u); y++) dim(r + i, y, i === 0 ? 1 : 0.62 - i * 0.055);
+      for (let x = Math.max(0, l); x < Math.min(size, r); x++) { dim(x, t - 1, 1); dim(x, t - 2, 0.4); }
+      for (let y = Math.max(0, t); y < Math.min(size, u); y++) { dim(l - 1, y, 1); dim(l - 2, y, 0.4); }
+      continue;
+    }
     for (let j = 0; j < S; j++) for (let x = Math.max(0, l - Math.min(E, j) + 1); x < Math.min(size, r + Math.min(E, j)); x++) dim(x, u + j, j === 0 ? 1 : j === 1 ? 0.8 : 0.62 - j * 0.09);
     for (let i = 0; i < E; i++) for (let y = Math.max(0, t + i); y < Math.min(size, u); y++) { dim(r + i, y, i === 0 ? 1 : 0.5 - i * 0.12); dim(l - 1 - i, y, i === 0 ? 1 : 0.5 - i * 0.12); }
     for (let x = Math.max(0, l); x < Math.min(size, r); x++) { dim(x, t - 1, 1); dim(x, t - 2, 0.4); }
