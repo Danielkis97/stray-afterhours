@@ -18,6 +18,18 @@ test("windows near a big blast flicker, a few burst and shed their glass once, s
   for (const q of [out.small, out.far, out.behind]) expect([q.burst, q.glass, q.most]).toEqual([0, 0, 0]);
 });
 
+test("the stroke of the bell runs along the walls: windows near its middle blink before those far off, each only once, and none in calm light", async () => {
+  const page = await room(`(async () => { globalThis.Q = { P: await globalThis.load("gfx/panes") }; })()`);
+  const out = await page.evaluate(() => {
+    const { Panes } = (globalThis as any).Q.P, all: P[] = []; for (let i = 0; i < 40; i++) all.push({ x: 100 + i * 14, y: 150, w: 7, h: 9, foot: 200 });
+    const near = (x0: number, y0: number, x1: number, y1: number, each: (p: P) => void) => { for (const p of all) if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) each(p); };
+    const nil = new Proxy({}, { get: () => () => {}, set: () => true }) as CanvasRenderingContext2D;
+    const run = (calm: boolean) => { const q = new Panes(), first = new Map<number, number>(), last = new Map<number, number>(), toll = { x: 100, y: 200, r: 0 }; for (let i = 0; i < 200; i++) { toll.r = i * 6; q.bell(i < 150 ? toll : null, 0, 0, 900, 400, near); q.step(1 / 60, () => { throw new Error("glass"); }); q.draw(nil, (v: number) => v, (v: number) => v, () => true, calm, (x: number) => { if (!first.has(x)) first.set(x, i); last.set(x, i); }); } return { first, last, burst: q.burst }; };
+    const a = run(false), xs = [...a.first.keys()].sort((x, y) => x - y), at = xs.map((x) => a.first.get(x)!); return { n: xs.length, sorted: at.every((v, i) => !i || v >= at[i - 1]), late: at[at.length - 1] - at[0], long: Math.max(...xs.map((x) => a.last.get(x)! - a.first.get(x)!)), burst: a.burst, calm: run(true).first.size };
+  });
+  expect(out.n).toBeGreaterThan(18); expect(out.n).toBeLessThan(36); expect(out.sorted).toBe(true); expect(out.late).toBeGreaterThan(40); expect(out.long).toBeLessThan(18); expect(out.burst).toBe(0); expect(out.calm).toBe(0);
+});
+
 test("the painter of the houses tells where the lit windows are: inside the front, above the pavement, every one in one piece only", async () => {
   const page = await room(`(async () => { globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return new Proxy({}, { get: (_, k) => k === 'createImageData' || k === 'getImageData' ? (...a) => { const [w, h] = a.slice(-2); return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } : () => {}, set: () => true }); } }; globalThis.Q = { C: await globalThis.load("gfx/city"), M: await globalThis.load("world/map") }; })()`);
   const out = await page.evaluate(() => {
