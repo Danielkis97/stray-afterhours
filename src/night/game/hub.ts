@@ -340,7 +340,7 @@ export class Hub {
     for (const p of this.around(r)) {
       const still = propSprite(p as Prop), x0 = p.x - still.ax - r.ox, y0 = p.y - still.ay - r.oy; if (x0 > r.w || y0 > r.h || x0 + still.img.width < 0 || y0 + still.img.height < 0) continue;
       const s = this.life.sky.bend(p as Prop, still); // plants give way to the wind
-      if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), Y(p.y), p.light && r.full ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1]);
+      if (s.emit) glow.push([s.emit, X(p.x - s.ax), Y(p.y - s.ay), Y(p.y), !r.full ? 1 : p.light ? this.moonlight.burns(p.x, p.y + p.light.y, p.light.y < -11) : 1 - 0.7 * this.moonlight.front(p.x, p.y)]); // windows go down for a moment as the stroke of the bell passes
       // Whoever walks behind a tree or a house stays visible: what stands in front of them turns to glass for as long.
       const hides = p.y > this.y + 2 && still.img.height > 44 && this.x > p.x - still.ax + 8 && this.x < p.x - still.ax + still.img.width - 8 && this.y - 20 > p.y - still.ay + 4 && this.y - 26 < p.y && this.life.covers(p as Prop, this.x, this.y - 20), f = this.glass.get(p as Prop) ?? 1;
       if (hides || f < 1) { const n = hides ? Math.max(0.34, f - dt * 4) : Math.min(1, f + dt * 3); if (n >= 1) this.glass.delete(p as Prop); else this.glass.set(p as Prop, n); }
