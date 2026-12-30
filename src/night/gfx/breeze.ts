@@ -42,7 +42,7 @@ export class Breeze {
   /** How far a thing at this point is pushed aside right now, in pixels: each front runs outward, and what it has passed swings to rest. */
   at(x: number, y: number) {
     let v = 0;
-    for (const p of this.puffs) { const dx = x - p.x, d = Math.hypot(dx, (y - p.y) * 1.3), u = p.t - d / FAST; if (d < p.reach && u > 0) v += (dx < 0 ? -1 : 1) * p.k * (1 - d / p.reach) * swing(u); }
+    for (const p of this.puffs) { const dx = x - p.x, d = Math.hypot(dx, (y - p.y) * 1.3), u = p.t - d / FAST; if (d < p.reach && u > 0) v += (dx < 0 ? -1 : 1) * p.k * 1.7 * (1 - d / p.reach) * swing(u); }
     const q = this.toll; if (q) { const dx = x - q.x, u = (q.r - Math.hypot(dx, (y - q.y) * 1.25)) / 640; if (u > 0) v += (dx < 0 ? -1 : 1) * 4.6 * q.k * swing(u); }
     return v;
   }
@@ -58,7 +58,7 @@ export class Breeze {
   bend<S extends Pick<Sprite, "img" | "ax" | "ay" | "emit">>(kind: string, x: number, y: number, s: S, variant = 0): S {
     if (!PLANT.test(kind)) return s;
     const soft = SOFT.test(kind), pot = kind === "planter" || kind === "potted", tree = !soft && s.img.height > 44, g = this.wind(x, y), ph = x * 0.07 + y * 0.05, hit = this.at(x, y);
-    let by = -(g * (tree ? 2.6 : 5)) + Math.sin(this.t * (tree ? 1.5 : 2.6) + ph) * (tree ? 0.55 : 0.8) * (0.5 + g) + hit * (tree ? 0.7 : 1);
+    let by = -(g * (tree ? 2.6 : 5)) + Math.sin(this.t * (tree ? 1.5 : 2.6) + ph) * (tree ? 0.55 : 0.8) * (0.5 + g) + hit;
     if (soft) for (const w of this.who) { const dx = x - w.x, dy = (y - w.y) * 1.6; if (dx > 20 || dx < -20 || dy > 20 || dy < -20) continue; const d = Math.hypot(dx, dy); if (d < 20) { by += (dx >= 0 ? 1 : -1) * (1 - d / 20) * 6; break; } }
     if (tree && Math.abs(hit) > 1.4 && this.leaves.length < LEAVES && Math.random() < 0.16) { const l = LEAF[variant % LEAF.length]; this.leaves.push({ x: x + (Math.random() - 0.5) * s.img.width * 0.7, y: y + Math.random() * 10 - 2, z: s.ay * (0.45 + Math.random() * 0.4), vx: hit * 9, t: 0, p: Math.random() * 6.28, c: cssOf(l[Math.floor(Math.random() * l.length)]) }); }
     const m = pot ? 3 : 7, b = Math.round(clamp(by * (pot ? 0.5 : 1), -m, m)); if (!b) return s;
