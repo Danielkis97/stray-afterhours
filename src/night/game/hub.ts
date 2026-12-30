@@ -15,6 +15,7 @@ import { Weather } from "../gfx/weather";
 import { Ambience } from "../gfx/ambience";
 import { AV_FOOT, AV_TOP, AV_W, type Appearance, type View } from "../gfx/avatar";
 import { Front } from "../gfx/front";
+import { Prints } from "../gfx/prints";
 import { figureAt, warmFigure, windOn, type WAnim } from "../gfx/walker";
 import { speciesAtlas, SPECIES_IDS, SP_W, SP_H, SP_FOOT, type SpeciesId } from "../gfx/species";
 import { drawSleep, drawStir, stoneOf } from "../gfx/wakeart";
@@ -323,13 +324,16 @@ export class Hub {
     c.save(); c.translate(x, y - AV_FOOT); if (flip) c.scale(-1, 1); c.drawImage(img, -AV_W / 2, 0); c.restore();
     this.front.stand(img, x - AV_W / 2, y - AV_FOOT, y, flip);
   }
+  private prints: Prints | null = null;
+  private *onFoot() { if (!this.skate.on) yield this; for (const o of this.net?.others.values() ?? []) if (!o.ride) yield o; for (const p of this.folk?.people ?? []) if (p.mode === "walk") yield p; }
   private front = new Front(); // who hides what shines behind them
   draw(r: Renderer, dt: number) {
     this.front.begin();
     this.skate.aim(r); this.spotter.aim(r);
     r.ground();
-    for (const s of this.systems) s.floor?.(r);
     const c = r.ctx, X = (v: number) => Math.round(v - r.ox), Y = (v: number) => Math.round(v - r.oy);
+    this.prints ??= new Prints(this.map); this.prints.step(dt, this.onFoot()); this.prints.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); // the trails in snow, sand and mud belong to the ground
+    for (const s of this.systems) s.floor?.(r);
     const list: { y: number; draw: () => void }[] = [];
     const glow: [HTMLCanvasElement, number, number, number, number][] = [];
     for (const p of this.around(r)) {
