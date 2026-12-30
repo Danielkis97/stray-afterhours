@@ -2236,7 +2236,7 @@ export class RunView {
     if (e.freeze > 0) img = iced(img, bs.ax, bs.ay, e.def.flying ? 0 : (s.wide ?? s.w * 0.6) * 0.85);
     if (rf && e.kind !== "ghostcat") { const k = p2 ? 1.125 : 1; this.front.stand(img, e.face < 0 ? x + (bs.ax - img.width) * k : x - bs.ax * k, y - lift - bs.ay * k, y, e.face < 0, k); } // a giant before a lamp hides it as well
     if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
-    this.hits.body(img, x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0), e.face < 0 && !e.def.structure ? -at.scale : at.scale, at.scale, -bs.ax, -bs.ay, bs.w, bs.h);
+    if (this.hits.own) this.hits.body(img, x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0), e.face < 0 && !e.def.structure ? -at.scale : at.scale, at.scale, -bs.ax, -bs.ay, bs.w, bs.h);
     if (e.flash > 0 && (!r.full || e.kind === "ghostcat")) { // with the light on the graphics card he is lit from the side of the blow instead (gfx/hits); one who can be seen through is not
       // Brief white flash on top; bosses only tint so they stay readable.
       c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;

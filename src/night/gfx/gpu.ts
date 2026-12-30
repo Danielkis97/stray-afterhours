@@ -113,21 +113,27 @@ void main(){ivec2 pi=ivec2(p);vec4 n=texelFetch(N,pi,0);bool body=n.b>.5;vec2 P=
  o=vec4(C.rgb*f*sh*max(face,.15),max(C.r,max(C.g,C.b))*(body||drop>.5?f*sh:sqrt(sh))*shine);}`;
 
 const OF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;void main(){vec2 d=(p-L.xy)/vec2(L.z,L.z*.62);o=vec4(smoothstep(1.,.6,length(d)),0,0,0);}`;
-// A blow, seen from the body: light on what faces the side it came from, more of it close to that side, in two hard steps (gfx/hits). L: his feet, half his width, his height.
-// C.a below zero: a wind-up. E: the side, or for a wind-up the place of the light, before his feet and above them. H holds whoever is lit, as he was
+// A blow, seen from the body, mixed in after the light (in full light more light would change nothing): the whole of him goes a part of the way to pale,
+// what faces the side it came from goes further, in two hard steps, and two pixels along that side are nearly white (gfx/hits). The dark edge and the
+// darkest folds stay. L: his feet, half his width, his height. C: the colour, how far all of him goes. E: the side, as long as it is strong.
+// C.a below zero: a wind-up; then C is colour times strength, E the place of the light, before his feet and above them. H holds whoever is lit, as he was
 // drawn: only where the finished picture still shows that very pixel is it he, and not a neighbour, a crate or the player before him.
 const BV = `${HEAD}layout(location=0) in vec4 a;layout(location=1) in vec4 c;layout(location=2) in vec2 e;uniform vec2 size;out vec2 p;flat out vec4 L;flat out vec4 C;flat out vec2 E;
-void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*a.z,mix(a.y-a.w,a.y+6.,q.y));L=a;C=c;E=e;gl_Position=vec4(p/size*2.-1.,0,1);}`;
-const BF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;uniform sampler2D N,F,H;
-bool open(ivec2 q){return texelFetch(N,q,0).b<.5;}
-int his(ivec2 q){vec4 h=texelFetch(H,q,0);vec3 d=abs(h.rgb-texelFetch(F,q,0).rgb);return int(h.a>.99&&max(d.r,max(d.g,d.b))<.002);}
+void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*(a.z*1.5+4.),mix(a.y-a.w,a.y+6.,q.y));L=a;C=c;E=e;gl_Position=vec4(p/size*2.-1.,0,1);}`;
+const BF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out vec4 o;uniform sampler2D N,F,H;float rim=0.;
+// Who can be seen through in places (mist, a flame) is he where some ground behind him could give that colour, and is lit the less the thinner he is. A keeper (so tall is nobody else) may wear a faint glow.
+int his(ivec2 q){vec4 h=texelFetch(H,q,0);if(h.a<.3)rim=1.;vec3 f=texelFetch(F,q,0).rgb-h.rgb*h.a,d=max(-f,f-1.+h.a);return int(h.a>.3&&max(d.r,max(d.g,d.b))<(L.w>100.?.03:h.a>.99?.002:.012));}
+float most(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;return max(c.r,max(c.g,c.b));}
 void main(){ivec2 pi=ivec2(p),X=ivec2(1,0),Y=ivec2(0,1);vec4 n=texelFetch(N,pi,0);if(n.b<.5||his(pi)==0||his(pi+X)+his(pi-X)+his(pi+Y)+his(pi-Y)<2)discard;
- vec3 c=texelFetch(F,pi,0).rgb;if(max(c.r,max(c.g,c.b))<.2&&(open(pi+X)||open(pi-X)||open(pi+Y)||open(pi-Y)))discard; // the one dark edge stays dark
- vec2 xy=n.rg*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));float k,a;
+ float m=most(pi),a,line=0.;if(m<.2&&rim>.5)discard; // the one dark edge stays dark
+ // No single dots: the way he faces here is that of the five pixels round it, and a dark one is a fold only if it runs on.
+ vec2 xy=n.rg*2.-1.;float w=1.;for(int i=0;i<4;i++){ivec2 q=pi+(i==0?X:i==1?-X:i==2?Y:-Y);vec4 v=texelFetch(N,q,0);if(v.b>.5){xy+=v.rg*2.-1.;w+=1.;}line+=step(most(q),.2);}
+ xy/=w;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy)))),T=C.rgb;
  if(C.a<0.){vec2 v=vec2(L.x+E.x,L.y-E.y)-floor(p)-.5;float r=mix(20.,74.,-C.a),d=length(v);if(d>r)discard;
-  float g=dot(nn,normalize(vec3(v,12.)))*.6+.4;k=floor((1.-d/r)*4.+.6)/4.*(.35+.65*floor(clamp(g,0.,.999)*4.)/3.);a=k*(n.a>.55?.7:.3);}
- else{float g=dot(nn,normalize(vec3(E.x,E.y*.55-.18,.22+.5*max(E.y,0.))))+.62*clamp((p.x-L.x)/L.z,-1.,1.)*E.x,e=.6+.28*max(E.y,0.);k=step(e,g)*.8+step(.2,g)*.45;a=step(e,g)*.55+step(.2,g)*(n.a>.55?.34:.24);}
- if(k<=0.)discard;o=vec4(C.rgb*k,max(C.r,max(C.g,C.b))*a);}`;
+  float s=max(T.r,max(T.g,T.b));T/=s;a=s*floor((1.-d/r)*4.+.6)/4.;}
+ else{float s=length(E);vec2 e=E/max(s,.01);float g=dot(nn,normalize(vec3(e.x,e.y*.55-.18,.22+.5*max(e.y,0.))))+.62*clamp((p.x-L.x)/L.z,-1.,1.)*e.x;
+  a=C.a+s*(step(.25,g)*.17+step(.62+.26*max(e.y,0.),g)*.23);if(texelFetch(H,pi+ivec2(round(e*3.)),0).a<.3){a=max(a,s*.95);T=mix(T,vec3(1),.5);}}
+ a*=(m<.16&&line>1.5?.35:1.)*clamp((texelFetch(H,pi,0).a-.3)/.6,0.,1.);if(a<=0.)discard;o=vec4(T*a,a);}`;
 // How far above its feet a pixel of a body stands: a box for each, the larger number is whoever stands in front.
 const UV = `${HEAD}layout(location=0) in vec4 a;uniform vec2 size;out vec2 p;flat out vec4 L;void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*a.z,mix(a.y-a.w,a.y+3.,q.y));L=a;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const UF = `${HEAD}in vec2 p;flat in vec4 L;out vec4 o;void main(){o=vec4(0,0,clamp((L.y-floor(p.y))/255.,0.,1.),0);}`;
@@ -145,7 +151,7 @@ void main(){float k=-md.y*md.z,h=(floor(p.y)+.5-L.y)/k;if(h<0.||h>L.w)discard;iv
 // edge on a pale wall as on black asphalt. The pictures of the ground themselves stay as they are.
 // The light from everywhere is colder and weaker where the moon does not reach; a body gets it from above. The air near the ground holds mist in four flat steps,
 // thicker the lower one looks, and a stroke of the bell goes over all of it as a front of warm light.
-const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G,M,K;uniform vec3 amb,moon,mist;uniform vec2 px,size;uniform float air,true_,quiet,low,fog,roof;uniform vec3 md;uniform vec4 toll;uniform vec3 vent[10];uniform int vents;
+const MIX = `${HEAD}in vec2 uv;out vec4 o;uniform sampler2D F,A,N,G,M,K,J;uniform float blow;uniform vec3 amb,moon,mist;uniform vec2 px,size;uniform float air,true_,quiet,low,fog,roof;uniform vec3 md;uniform vec4 toll;uniform vec3 vent[10];uniform int vents;
 ${LAND}
 float lit(vec2 a){float t=3.;for(int i=0;i<18;i++){vec2 q=a+md.xy*t;float d=sd(q);if(d<0.){if(land(q).b*2.*md.z>t)return 0.;t+=5.;}else t+=max(d,1.5);if(t>140.*md.z)break;}return 1.;}
 float top(vec3 d){d=abs(d);return max(d.r,max(d.g,d.b));}
@@ -179,6 +185,7 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
  float m=max(x.r,max(x.g,x.b));if(m>.92)x=mix(x,vec3(m),clamp((m-.92)*.35,0.,.35));
  // Pale fur and cloth keep their folds in full light: above the knee a body is pressed together below white, hue kept.
  float k=.62,top=.93;m=max(x.r,max(x.g,x.b));if(b>.5&&m>k)x*=(k+(top-k)*(1.-exp(-(m-k)/(top-k))))/m;
+ if(blow>.5&&b>.5){vec4 q=texture(J,uv);x=max(x,x*(1.-q.a)+q.rgb*(.34+.63*min(1.,max(t.r,max(t.g,t.b)))));} // struck, or winding up (BF)
  if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
@@ -241,7 +248,7 @@ export class Gpu {
   private gl!: WebGL2RenderingContext;
   private prog = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private frame!: WebGLTexture; private ground!: WebGLTexture; private field!: WebGLTexture; private neon!: WebGLTexture; private far!: WebGLTexture;
-  private norm!: Target; private accum!: Target; private mask!: Target; private cast!: Target; private noise!: WebGLTexture; private lit!: Target; private mips: Target[] = [];
+  private norm!: Target; private accum!: Target; private mask!: Target; private cast!: Target; private noise!: WebGLTexture; private lit!: Target; private hurt!: Target; private mips: Target[] = [];
   private buf!: WebGLBuffer; private vao!: WebGLVertexArrayObject; private none!: WebGLVertexArrayObject;
   private data = new Float32Array(Math.max(MAX_L, MAX_O) * 10);
   private drop = new Uint8Array(GW * GH);
@@ -255,7 +262,7 @@ export class Gpu {
     const info = gl.getExtension("WEBGL_debug_renderer_info"), name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
     if (!force && /swiftshader|llvmpipe|software|basic render/i.test(name)) return;
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.struck = false; this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
+    this.canvas.addEventListener("webglcontextrestored", () => { this.prog.clear(); this.struck = false; this.w = this.h = 0; this.uploaded = null; this.split = false; this.norm = this.accum = this.mask = this.cast = this.lit = this.hurt = undefined!; this.mips = []; this.ok = this.init(); }); // nothing of the old context is left to delete
     this.ok = this.init();
   }
   /** Milliseconds the programs took at the start. */
@@ -306,9 +313,9 @@ export class Gpu {
   private size(w: number, h: number) {
     if (w === this.w && h === this.h) return;
     const gl = this.gl;
-    for (const t of [this.norm, this.accum, this.mask, this.cast, this.lit, ...this.mips]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    for (const t of [this.norm, this.accum, this.mask, this.cast, this.lit, this.hurt, ...this.mips]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
     this.w = this.canvas.width = w; this.h = this.canvas.height = h;
-    this.norm = this.target(w, h, false, gl.NEAREST); this.accum = this.target(w, h, true, gl.NEAREST); this.mask = this.target(w, h, false, gl.LINEAR); this.cast = this.target(w, h, false, gl.NEAREST); this.lit = this.target(w, h, false, gl.NEAREST);
+    this.norm = this.target(w, h, false, gl.NEAREST); this.accum = this.target(w, h, true, gl.NEAREST); this.mask = this.target(w, h, false, gl.LINEAR); this.cast = this.target(w, h, false, gl.NEAREST); this.lit = this.target(w, h, false, gl.NEAREST); this.hurt = this.target(w, h, false, gl.NEAREST);
     this.mips = [2, 4, 8].flatMap((k) => [0, 1].map(() => this.target(Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k)), true, gl.LINEAR)));
   }
   private upload(tex: WebGLTexture, src: HTMLCanvasElement, same = false) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); if (same) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); }
@@ -401,16 +408,17 @@ export class Gpu {
       gl.blendFunc(gl.ONE, gl.ONE); this.use("light"); this.bind(0, this.norm.tex, "N"); this.bind(2, this.mask.tex, "M"); this.land(ox, oy); gl.uniform3fv(this.u("dirs[0]"), DIRV);
       gl.uniform1f(this.u("roof"), opt.roof); gl.uniform1f(this.u("steps"), opt.shadows ? 1 : 0); this.instances(n, w, h);
     }
-    const hit = opt.blows; // the first picture draws one nobody sees, so that the first blow of the night waits for nothing
-    if (hit?.sheet && (hit.n || hit.wn || !this.struck)) {
-      this.upload(this.struckTex, hit.sheet, this.struck && this.struckBy === hit.sheet); this.struckBy = hit.sheet; gl.blendFunc(gl.ONE, gl.ONE); this.use("blow"); this.bind(0, this.norm.tex, "N"); this.bind(1, this.frame, "F"); this.bind(2, this.struckTex, "H");
+    const hit = opt.blows, blown = hit?.sheet && (hit.n || hit.wn) ? 1 : 0; // the first picture draws one nobody sees, so that the first blow of the night waits for nothing
+    if (hit?.sheet && (blown || !this.struck)) {
+      this.upload(this.struckTex, hit.sheet, this.struck && this.struckBy === hit.sheet); this.struckBy = hit.sheet; gl.bindFramebuffer(gl.FRAMEBUFFER, this.hurt.fb); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.MAX); this.use("blow"); this.bind(0, this.norm.tex, "N"); this.bind(1, this.frame, "F"); this.bind(2, this.struckTex, "H"); // the stronger one counts, two never add up to white
       if (hit.wn || !this.struck) this.instances(hit.wn || 1, w, h, hit.wn ? hit.winds : NOBLOW);
-      if (hit.n || !this.struck) { gl.blendEquation(gl.MAX); this.instances(hit.n || 1, w, h, hit.n ? hit.list : NOBLOW); gl.blendEquation(gl.FUNC_ADD); } // the stronger light counts, two never add up to white
-      this.struck = true;
+      if (hit.n || !this.struck) this.instances(hit.n || 1, w, h, hit.n ? hit.list : NOBLOW);
+      gl.blendEquation(gl.FUNC_ADD); this.struck = true;
     }
     gl.disable(gl.BLEND);
     const B = parse(ambient).map((v) => v * (opt.lift ?? 1));
-    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), B[0], B[1], B[2]); this.bind(4, this.mask.tex, "M"); this.bind(7, this.cast.tex, "K"); this.land(ox, oy); gl.uniform2f(this.u("size"), w, h); gl.uniform1f(this.u("low"), moon?.low ?? 1); gl.uniform3f(this.u("md"), moon?.x ?? 0, moon?.y ?? -1, moon?.len ?? 0); gl.uniform3fv(this.u("moon"), moon?.color ?? NONE);
+    this.use("mix"); this.bind(0, this.frame, "F"); this.bind(1, this.accum.tex, "A"); this.bind(2, this.norm.tex, "N"); this.bind(3, under, "G"); gl.uniform2f(this.u("px"), 1 / w, 1 / h); gl.uniform1f(this.u("quiet"), opt.quiet ?? 1); gl.uniform3f(this.u("amb"), B[0], B[1], B[2]); this.bind(4, this.mask.tex, "M"); this.bind(7, this.cast.tex, "K"); this.bind(8, this.hurt.tex, "J"); gl.uniform1f(this.u("blow"), blown); this.land(ox, oy); gl.uniform2f(this.u("size"), w, h); gl.uniform1f(this.u("low"), moon?.low ?? 1); gl.uniform3f(this.u("md"), moon?.x ?? 0, moon?.y ?? -1, moon?.len ?? 0); gl.uniform3fv(this.u("moon"), moon?.color ?? NONE);
     gl.uniform1i(this.u("vents"), sky.count ?? 0); if (sky.vents && sky.count) { const v = VENT; for (let i = 0; i < 30; i += 3) { v[i] = sky.vents[i] - ox; v[i + 1] = sky.vents[i + 1] - oy; v[i + 2] = sky.vents[i + 2]; } gl.uniform3fv(this.u("vent[0]"), v); }
     gl.uniform1f(this.u("fog"), sky.fog); gl.uniform3fv(this.u("mist"), sky.mist); { const q = sky.toll; gl.uniform4f(this.u("toll"), q ? q.x - ox : 0, q ? q.y - oy : 0, q?.r ?? 0, q?.k ?? 0); }
     gl.uniform1f(this.u("air"), opt.air); gl.uniform1f(this.u("true_"), opt.figures ?? 0); this.pass(this.lit, w, h);
