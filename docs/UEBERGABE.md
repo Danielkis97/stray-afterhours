@@ -10,6 +10,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 ## Wo der Code liegt
 
 - `claude/playtest-fixes`: letzter geprüfter und veröffentlichter Stand.
+  Seit dem 30.12. sind das Regeln 6 (kein Ring bei Bossen der Kanalisation, niedrige Sachen werden übersprungen). Als Nächstes kommt das neue Licht (`wip/licht`).
 - Auf dem Rechner des Besitzers kann ein neuerer Stand liegen (`wip/...`). Vor dem Weiterarbeiten `git status` ansehen:
   nichts verwerfen, nichts überschreiben. **Nie zwei Sitzungen gleichzeitig im selben Ordner.**
 - Privates (Test-Link, Deploy-Schritte): nur lokal in `work/PRIVAT.md`. Werkzeuge: `work/tools/` (beide nicht auf GitHub).
