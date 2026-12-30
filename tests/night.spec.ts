@@ -393,7 +393,7 @@ const stashCount = (page: Page) => page.evaluate(() => JSON.parse(localStorage.g
 test("extraction secures run loot", async ({ page }) => {
   await enterRunWithLoot(page);
   const before = await stashCount(page);
-  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; exfil: { x: number; y: number }; px: number; py: number; hp: number; stats: { maxHp: number } }; r.startWave(5); r.px = r.exfil.x; r.py = r.exfil.y; });
+  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; plan: { next: (i: number) => { wave: number } }; exfil: { x: number; y: number }; px: number; py: number; hp: number; stats: { maxHp: number } }; r.startWave(r.plan.next(0).wave + 1); r.px = r.exfil.x; r.py = r.exfil.y; }); // the van comes on the wave after the first keeper, and he comes on the fifth or the sixth
   // Stand in the zone; keep the bot alive while channelling.
   // Beating the boss offers an arcana now (and its XP a level-up); take the first card so the run goes on.
   await page.waitForFunction(() => { const r = window.__night.run as unknown as { phase: string; hp: number; stats: { maxHp: number }; px: number; py: number; exfil: { x: number; y: number } | null; chooseArcana: (i: number) => void; choose: (i: number) => void }; if (r.phase === "arcana") r.chooseArcana(0); if (r.phase === "levelup") r.choose(0); if (r.exfil) { r.px = r.exfil.x; r.py = r.exfil.y; } r.hp = r.stats.maxHp; return r.phase === "extracted"; }, null, { timeout: 15_000 });
@@ -532,7 +532,7 @@ test("materials drop in runs and extraction banks them", async ({ page }) => {
     return r.mats;
   });
   expect(got.core).toBe(1);
-  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; exfil: { x: number; y: number }; px: number; py: number }; r.startWave(5); r.px = r.exfil.x; r.py = r.exfil.y; });
+  await page.evaluate(() => { const r = window.__night.run as unknown as { startWave: (i: number) => void; plan: { next: (i: number) => { wave: number } }; exfil: { x: number; y: number }; px: number; py: number }; r.startWave(r.plan.next(0).wave + 1); r.px = r.exfil.x; r.py = r.exfil.y; });
   // Beating the boss offers an arcana now (and its XP a level-up); take the first card so the run goes on.
   await page.waitForFunction(() => { const r = window.__night.run as unknown as { phase: string; hp: number; stats: { maxHp: number }; px: number; py: number; exfil: { x: number; y: number } | null; chooseArcana: (i: number) => void; choose: (i: number) => void }; if (r.phase === "arcana") r.chooseArcana(0); if (r.phase === "levelup") r.choose(0); if (r.exfil) { r.px = r.exfil.x; r.py = r.exfil.y; } r.hp = r.stats.maxHp; return r.phase === "extracted"; }, null, { timeout: 15_000 });
   await expect(page.locator("#overlay")).toContainText("materials secured");
