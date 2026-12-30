@@ -92,7 +92,7 @@ export function diveHud(run: Run | null, host: DiveHost) {
     hand.onclick = () => host.use(); row.prepend(hand);
   }
   const d = run?.dive;
-  if (run !== lastRun) { lastRun = run; clearCards(); }
+  begins(run);
   if (!d) { if (bagShown) bag.innerHTML = bagShown = ""; if (handShown) { hand.classList.add("hidden"); handShown = ""; } return; }
   const f = d.finds, paired = new Set(f.pairs.flatMap((p) => p.of));
   const html = f.owned.map((id) => { const [n, dark] = tally(f, id, d.floor), q = FIND[id]; return `<i class="${paired.has(id) ? "two" : ""}" style="--c:${q.color}" title="${esc(q.name)}: ${esc(q.does)}"><img src="${iconUrl(findIcon(id))}" alt=""/>${dark ? `<u style="height:${Math.round(dark * 100)}%"></u>` : ""}${n ? `<b>${n}</b>` : ""}</i>`; }).join("");
@@ -123,11 +123,13 @@ function next() {
   el.innerHTML = `${q.pics.length ? `<div class="pics">${q.pics.map((p) => `<img src="${iconUrl(p)}" alt=""/>`).join("")}</div>` : ""}<div><small>${esc(q.over)}</small><b>${esc(q.name)}</b>${q.line ? `<em>${esc(q.line)}</em>` : ""}${q.does ? `<p>${esc(q.does)}</p>` : ""}</div>`;
   void el.offsetWidth; el.classList.add("play"); since = performance.now(); timer = window.setTimeout(next, queue.length ? 1900 : q.secs * 1000);
 }
+/** The cards of the last dive go when a new one begins: with its first picture or its first event, whichever is earlier, so that nothing of the new one is thrown away. */
+function begins(run: Run | null) { if (run !== lastRun) { lastRun = run; clearCards(); } }
 let tides = 0;
 /** Everything the finds and the side rooms have to say. */
 export function diveEvent(run: Run, kind: string, text: string, data: unknown, host: DiveHost) {
   if (!run.dive) return;
-  if (kind === "room") tides = 0;
+  begins(run); if (kind === "room") tides = 0;
   if (kind === "find") { const q = FIND[data as FindId]; show({ over: q.deep ? "FROM UNDER THE HALL" : "THE WATER KEPT THIS", name: q.name, line: q.line, does: q.does, color: q.color, pics: [findIcon(q.id)], secs: 4.6 }); }
   if (kind === "pair") { const p = data as Pair; show({ over: "THESE TWO KNOW EACH OTHER", name: p.name, line: "", does: p.does, color: "#ffd25c", pics: p.of.map(findIcon), secs: 5, cls: "two" }); }
   if (kind === "gadget") { const q = GADGET[data as GadgetId]; show({ over: `FOR ONE HAND · ${host.press()}`, name: q.name, line: q.line, does: q.does, color: q.color, pics: [gadgetIcon(q.id)], secs: 4.6 }); }

@@ -77,10 +77,11 @@ function cut(img: Art, b: Box) {
 let moonlit = false;
 /** Said before every picture of the world: the light can be changed in the middle of a night, and under the ground no moon shines. Both kinds of picture are kept. */
 export function underMoon(on: boolean) { moonlit = on; }
-/** Something that belongs to the ground itself and will never throw a shadow of its own keeps the one painted into its picture. */
-export function asPainted<T>(f: () => T): T { const was = moonlit; moonlit = false; try { return f(); } finally { moonlit = was; } }
+/** Something that belongs to the ground itself keeps the shadow painted into its picture, and says nothing about which way it faces: the page and the painters in the background, who know of neither, paint the same. */
+export function asPainted<T>(f: () => T): T { const was = moonlit; moonlit = false; still = true; try { return f(); } finally { moonlit = was; still = false; } }
+let still = false;
 /** Belongs into the name under which such a picture is kept. */
-export const moonKey = () => (moonlit ? "" : "*");
+export const moonKey = () => (still ? "#" : moonlit ? "" : "*");
 function heel(px: Uint32Array, w: number, h: number, ay: number) {
   const thin = (v: number) => v >>> 24 < 255 && v >>> 24 > 0 && (v & 255) < 20 && ((v >>> 8) & 255) < 20 && ((v >>> 16) & 255) < 28, drop: number[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -93,7 +94,7 @@ function heel(px: Uint32Array, w: number, h: number, ay: number) {
 /** The same for something that stands in the street: its pixels carry which way they face (gfx/form). */
 function body(b: Box, own = false) {
   const c = cut(art!, b), x = pen(c), d = x.getImageData(0, 0, b[2], b[3]); if (moonlit && !own) heel(new Uint32Array(d.data.buffer), b[2], b[3], b[5]);
-  const n = forms && b[1] + b[3] <= forms.height ? sheetForm(new Uint32Array(pen(cut(forms, b)).getImageData(0, 0, b[2], b[3]).data.buffer)) : null;
+  const n = !still && forms && b[1] + b[3] <= forms.height ? sheetForm(new Uint32Array(pen(cut(forms, b)).getImageData(0, 0, b[2], b[3]).data.buffer)) : null;
   carry({ w: b[2], h: b[3], data: new Uint32Array(d.data.buffer), form: null }, n && n.some((v) => v !== UNKNOWN) ? n : null); x.putImageData(d, 0, 0); return c;
 }
 

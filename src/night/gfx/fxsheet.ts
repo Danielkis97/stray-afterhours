@@ -4,7 +4,7 @@
 // Until the sheet is decoded, and for books that are not in it, the painted flipbooks stand in. Drawing only.
 import sheetUrl from "./fxsheet/fx.png?inline";
 import meta from "./fxsheet/fx.json";
-import { Pix } from "./pixel";
+import { Pix, rgba } from "./pixel";
 
 const S = meta.size, BOOKS = meta.books as unknown as Record<string, [row: number, n: number]>;
 let data: Uint8ClampedArray | null = null, W = 0;
@@ -33,25 +33,32 @@ export function volumeBook(key: string, book: string, size: number, look: FxLook
   const id = `${key}:${book}:${size}:${look.flip ? 1 : 0}`, hit = cache.get(id);
   if (hit) return hit;
   const d = data, [row, n] = b, P = look.ramp, sm = look.smoke ?? [P[5], P[6], P[7]], out: HTMLCanvasElement[] = [], step = S / size;
-  const at = (f: number, x: number, y: number, ch: number) => d[((row * S + y) * W + f * S + x) * 4 + ch];
   // Every frame is painted the first time it is shown: a big blast would otherwise cost one long frame.
   const paint = (f: number) => {
-    const p = new Pix(size, size), v = [0, 0, 0];
+    const p = new Pix(size, size), V = [...P.slice(0, 5), ...sm].map(rgba), top = (row * S * W + f * S) * 4, line = W * 4, small = step > 1.3;
+    // Which part of the sheet lies under a column (and under a row, it is the same): from, to, or the share of the second one.
+    const from = new Int32Array(size), to = new Int32Array(size), share = new Float64Array(size);
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) * step; if (small) { from[x] = Math.max(0, Math.floor(u - step / 2)); to[x] = Math.min(S, Math.ceil(u + step / 2)); } // smaller than the sheet: the mean of everything under the pixel
+      else { const a = Math.min(S - 1.001, Math.max(0, u - 0.5)); from[x] = a | 0; share[x] = a - from[x]; }
+    }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      v[0] = v[1] = v[2] = 0; const u = ((look.flip ? size - 1 - x : x) + 0.5) * step, w = (y + 0.5) * step;
-      if (step > 1.3) {
-        // smaller than the sheet: the mean of everything under the pixel
-        const x0 = Math.max(0, Math.floor(u - step / 2)), x1 = Math.min(S, Math.ceil(u + step / 2)), y0 = Math.max(0, Math.floor(w - step / 2)), y1 = Math.min(S, Math.ceil(w + step / 2));
-        for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) for (let ch = 0; ch < 3; ch++) v[ch] += at(f, i, j, ch);
-        const m = (x1 - x0) * (y1 - y0) * 255; for (let ch = 0; ch < 3; ch++) v[ch] /= m;
+      const col = look.flip ? size - 1 - x : x, i = from[col], j = from[y]; let heat = 0, lit = 0;
+      // The cover first: where there is none, nothing else has to be known.
+      if (small) {
+        const x1 = to[col], y1 = to[y], m = (x1 - i) * (y1 - j) * 255; let g = 0, l = 0, c = 0;
+        for (let v = j; v < y1; v++) for (let q = top + v * line + i * 4 + 2, end = q + (x1 - i) * 4; q < end; q += 4) c += d[q];
+        if (c / m < 0.4) continue;
+        for (let v = j; v < y1; v++) for (let q = top + v * line + i * 4, end = q + (x1 - i) * 4; q < end; q += 4) { g += d[q]; l += d[q + 1]; }
+        heat = g / m; lit = l / m;
       } else {
-        const a = Math.min(S - 1.001, Math.max(0, u - 0.5)), c = Math.min(S - 1.001, Math.max(0, w - 0.5)), i = a | 0, j = c | 0, s = a - i, t = c - j;
-        for (let ch = 0; ch < 3; ch++) v[ch] = (at(f, i, j, ch) * (1 - s) * (1 - t) + at(f, i + 1, j, ch) * s * (1 - t) + at(f, i, j + 1, ch) * (1 - s) * t + at(f, i + 1, j + 1, ch) * s * t) / 255;
+        const s = share[col], t = share[y], q = top + j * line + i * 4, r = q + line;
+        if ((d[q + 2] * (1 - s) * (1 - t) + d[q + 6] * s * (1 - t) + d[r + 2] * (1 - s) * t + d[r + 6] * s * t) / 255 < 0.4) continue;
+        heat = (d[q] * (1 - s) * (1 - t) + d[q + 4] * s * (1 - t) + d[r] * (1 - s) * t + d[r + 4] * s * t) / 255;
+        lit = (d[q + 1] * (1 - s) * (1 - t) + d[q + 5] * s * (1 - t) + d[r + 1] * (1 - s) * t + d[r + 5] * s * t) / 255;
       }
-      if (v[2] < 0.4) continue;
-      const q = seam(x, y) * 0.045, heat = v[0] + q, lit = v[1] + q;
-      const k = GLOW.findIndex((g) => heat > g);
-      p.set(x, y, k >= 0 ? P[k] : lit > SMOKE[0] ? sm[0] : lit > SMOKE[1] ? sm[1] : sm[2]);
+      const q = seam(x, y) * 0.045; heat += q; lit += q; let k = 0; while (k < 5 && !(heat > GLOW[k])) k++;
+      p.data[y * size + x] = V[k < 5 ? k : lit > SMOKE[0] ? 5 : lit > SMOKE[1] ? 6 : 7];
     }
     if (look.ink !== null) p.outline(look.ink ?? "#140e18", false);
     return p.canvas();

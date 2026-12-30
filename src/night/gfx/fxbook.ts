@@ -1,4 +1,4 @@
-import { Pix } from "./pixel";
+import { Pix, rgba } from "./pixel";
 import { hash2 } from "../core/rng";
 import { volumeBook } from "./fxsheet";
 import { lazily } from "./lazy";
@@ -51,12 +51,14 @@ export function ramp(pal: string): string[] {
 const cache = new Map<string, HTMLCanvasElement[]>();
 
 // Smooth value noise in 0..1 for organic edges (bilinear between hashed lattice points).
+// Whoever paints pixel by pixel stays in one square of the lattice for a while: its corners are kept.
 function noise(x: number, y: number, seed: number) {
   const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed), c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  if (xi !== sqX || yi !== sqY || seed !== sqS) { sqX = xi; sqY = yi; sqS = seed; sqA = hash2(xi, yi, seed); sqB = hash2(xi + 1, yi, seed); sqC = hash2(xi, yi + 1, seed); sqD = hash2(xi + 1, yi + 1, seed); }
+  return sqA + (sqB - sqA) * sx + (sqC - sqA) * sy + (sqA - sqB - sqC + sqD) * sx * sy;
 }
+let sqX = NaN, sqY = 0, sqS = 0, sqA = 0, sqB = 0, sqC = 0, sqD = 0;
 // 4x4 Bayer threshold for the dither seam between two bands.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const dith = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
@@ -189,20 +191,24 @@ export function blastFx(pal: string, r: number) {
         const a = ((i + hash2(i, R, 71) * 0.8) / N) * Math.PI * 2, h = hash2(i, R, 73), l = R * (0.62 + 0.44 * h * h), w = 1 + hash2(i, R, 79) * (R > 30 ? 2.2 : 1.2), cos = Math.cos(a), sin = Math.sin(a);
         for (let t = R * 0.3; t < l; t += 0.7) { const q = Math.max(0, w * (1 - t / l)); for (let o = -q; o <= q; o += 0.7) p.set(c + cos * t - sin * o, c + (sin * t + cos * o) * 0.92, P[t < l * 0.7 ? 0 : t < l * 0.88 ? 1 : 2]); }
       }
-      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.08, d = Math.hypot(dx, dy) / (R * 0.66 * (0.86 + 0.28 * noise(x * 0.35, y * 0.35, R))); if (d < 1) p.set(x, y, P[band(Math.max(0, d * d * 4.2 - 0.6), x, y, 4)]); }
+      for (let y = 0; y < c * 2; y++) for (let x = 0; x < c * 2; x++) { const dx = x + 0.5 - c, dy = (y + 0.5 - c) * 1.08; if (dx * dx + dy * dy > R * R * 0.57) continue; const d = Math.hypot(dx, dy) / (R * 0.66 * (0.86 + 0.28 * noise(x * 0.35, y * 0.35, R))); if (d < 1) p.set(x, y, P[band(Math.max(0, d * d * 4.2 - 0.6), x, y, 4)]); }
       return;
     }
     const grow = Math.min(1, 0.5 + k * 1.5), rise = Math.max(0, k - 0.45) * R * 0.6, cool = Math.max(0, (k - 0.38) / 0.62);
-    for (const L of lobes) {
-      const lx = c + Math.cos(L.a) * R * L.d * grow, ly = c + Math.sin(L.a) * R * L.d * grow * 0.85 - rise * (0.5 + L.d);
+    // From the last ball to the first: whoever comes later covers the ones before, so a pixel is worked out once.
+    const W = p.w, H = p.h, V = P.map(rgba);
+    for (let n = lobes.length - 1; n >= 0; n--) {
+      const L = lobes[n], lx = c + Math.cos(L.a) * R * L.d * grow, ly = c + Math.sin(L.a) * R * L.d * grow * 0.85 - rise * (0.5 + L.d);
       const lr = R * L.s * grow * (1 - cool * 0.3);
       for (let y = Math.floor(ly - lr); y <= ly + lr; y++) for (let x = Math.floor(lx - lr); x <= lx + lr; x++) {
-        const dx = x + 0.5 - lx, dy = y + 0.5 - ly, d = Math.hypot(dx, dy) / lr;
-        if (d > 1 - (noise(x * 0.4, y * 0.4, R) - 0.5) * 0.3) continue;
+        if (x < 0 || y < 0 || x >= W || y >= H || p.data[y * W + x]) continue;
+        const dx = x + 0.5 - lx, dy = y + 0.5 - ly, dd = dx * dx + dy * dy; if (dd > lr * lr * 1.3226) continue; // outside even where the rim reaches furthest
+        const d = Math.hypot(dx, dy) / lr;
+        if (d > 0.8499 && d > 1 - (noise(x * 0.4, y * 0.4, R) - 0.5) * 0.3) continue;
         if (cool > 0.45 && noise(x * 0.3, y * 0.3, R + f) < (cool - 0.45) * 1.7 * (0.5 + d)) continue;
         const lit = (-dx - dy) / (lr * 1.5), heat = 1 - Math.hypot(x - c, y - c + rise) / (R * 1.05);
         const v = 5.6 - (heat * 5 + lit * 1.8) + cool * 4.6;
-        p.set(x, y, P[band(Math.max(0, v), x, y, 8)]);
+        p.data[y * W + x] = V[band(Math.max(0, v), x, y, 8)];
       }
     }
     // Embers: short two-pixel streaks thrown clear of the cloud, falling as they cool.
@@ -450,6 +456,22 @@ export function sweepsAhead(ms: number) {
     if (making.it.next().done) making = null;
   }
 }
+// How full the blade is along its length: sin and two powers for each pixel. Nearly always it is enough to know between which two values it lies.
+const FULL = 512, fullOf = (u: number) => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.5)), 0.7);
+let least: Float64Array | null = null, most = new Float64Array(0);
+function fullness() {
+  least = new Float64Array(FULL + 1); most = new Float64Array(FULL + 1); const top = Math.pow(0.5, 1 / 1.5);
+  for (let i = 0; i <= FULL; i++) { const u0 = i / FULL, u1 = Math.min(1, (i + 1) / FULL), a = fullOf(u0) || 0, b = u1 >= 1 ? 0 : fullOf(u1); least[i] = Math.min(a, b) * 0.999999; most[i] = top >= u0 && top <= u1 ? 1.000001 : Math.max(a, b) * 1.000001; }
+  return least;
+}
+// Distance and direction from the centre are the same for all 48 pictures of a size: worked out once for each pixel, the
+// first time one of them needs it. The last two sizes are kept.
+type Round = { R: number; d: Float64Array; a: Float64Array }; const rounds: Round[] = [];
+function roundOf(R: number, n: number): Round {
+  const i = rounds.findIndex((q) => q.R === R), it = i < 0 ? { R, d: new Float64Array(n), a: new Float64Array(n) } : rounds[i];
+  if (i) { if (i > 0) rounds.splice(i, 1); rounds.unshift(it); rounds.length = Math.min(2, rounds.length); }
+  return it;
+}
 function* paintSweep(key: string, col: string, R: number, dir: number, A: number, f: number): Generator<void, Sweep, void> {
   const P = ramp(col), c = R + 3, a0 = (dir / 32) * TAU - A / 2, open = A * Math.min(1, (f + 1) / 2.4);
   const thick = Math.min(0.45, 0.24 + R / 700) * (f >= 4 ? 0.55 : 1), rim = R * (1 - thick) - 1;
@@ -460,29 +482,31 @@ function* paintSweep(key: string, col: string, R: number, dir: number, A: number
   for (let q = Math.ceil(a0 / (TAU / 4)); q * (TAU / 4) <= a0 + open; q++) take(q * (TAU / 4), R);
   if (f < 3) for (const a of [a0 + open, a0 + open + 0.08]) take(a, R * 1.06);
   const bx = Math.max(0, Math.floor(x0 + c) - 3), by = Math.max(0, Math.floor(y0 + c) - 3), bw = Math.min(c * 2, Math.ceil(x1 + c) + 4) - bx, bh = Math.min(c * 2, Math.ceil(y1 + c) + 4) - by;
-  const p = new Pix(bw, bh); p.ox = -bx; p.oy = -by;
+  const p = new Pix(bw, bh); p.ox = -bx; p.oy = -by; const V = P.map(rgba), lo = least ?? fullness(), hi = most, wide = Math.ceil(c * 2) + 4, far = R * R * 1.000001, near = rim > 0 ? rim * rim * 0.999999 : -1, { d: D, a: G } = roundOf(R, wide * wide);
   for (let y = by; y < by + bh; y++) {
     if ((y & 15) === 15) yield;
     const dy = y + 0.5 - c, out = Math.sqrt(Math.max(0, R * R - dy * dy)), hole = rim > 0 && Math.abs(dy) < rim ? Math.sqrt(rim * rim - dy * dy) : 0;
     for (let x = Math.max(bx, Math.floor(c - out) - 1), end = Math.min(bx + bw, Math.ceil(c + out) + 1); x < end; x++) {
       const dx = x + 0.5 - c; if (dx > -hole + 1 && dx < hole - 1) { x = Math.floor(c + hole - 1.5); continue; } // over the empty middle in one step
-      const d = Math.hypot(dx, dy);
+      const dd = dx * dx + dy * dy; if (dd > far || dd < near) continue;
+      const at = y * wide + x; let d = D[at]; if (d === 0) { d = D[at] = Math.hypot(dx, dy); G[at] = Math.atan2(dy, dx); }
       if (d > R || d < rim) continue;
-      let rel = Math.atan2(dy, dx) - a0;
+      let rel = G[at] - a0;
       rel = ((rel % TAU) + TAU) % TAU;
       if (rel > open) continue;
       const u = rel / Math.max(0.01, open);
       // The blade is fullest close to its tip and runs out into brush strokes behind it, like an inked anime cut.
-      const w = R * thick * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, u)), 1.5)), 0.7);
-      const depth = R - d;
-      if (depth > w) continue;
+      const depth = R - d, body = R * thick, i = (Math.min(1, Math.max(0, u)) * FULL) | 0, w0 = body * lo[i], w1 = body * hi[i];
+      if (depth > w1) continue; let w = -1; // -1: between w0 and w1, and nobody has asked for more yet
+      if (depth > w0) { w = body * fullOf(Math.min(1, Math.max(0, u))); if (depth > w) continue; }
       const stroke = noise(u * A * 2.2 + dir, depth * (R > 60 ? 0.42 : 0.75), R + 5), dry = Math.max(0, 0.78 - u) * 0.75 + (f >= 3 ? (f - 2) * 0.12 : 0);
       if (depth > 1.5 && stroke < dry) continue;
       if (f >= 4 && noise(x * 0.3, y * 0.3, R + f) < (f - 3) * 0.35) continue;
       // Bands run across the blade: white edge, bright, colour, deep inner rim; the trailing third sits one band darker.
       const tail = u < 0.35 ? 1 : 0;
-      const idx = depth < 1.2 ? (f < 3 ? 0 : 1) : depth < w * 0.45 ? 1 + tail : depth < w * 0.8 ? 2 + tail : 4;
-      p.set(x, y, P[Math.min(5, idx + (f >= 3 ? 1 : 0))]);
+      if (w < 0 && depth >= 1.2 && ((depth >= w0 * 0.45 && depth < w1 * 0.45) || (depth >= w0 * 0.8 && depth < w1 * 0.8))) w = body * fullOf(Math.min(1, Math.max(0, u))); const wd = w < 0 ? w0 : w;
+      const idx = depth < 1.2 ? (f < 3 ? 0 : 1) : depth < wd * 0.45 ? 1 + tail : depth < wd * 0.8 ? 2 + tail : 4;
+      p.data[(y - by) * bw + x - bx] = V[Math.min(5, idx + (f >= 3 ? 1 : 0))];
     }
   }
   // Sparks off the leading tip while it is still sweeping.
