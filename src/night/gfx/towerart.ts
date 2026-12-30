@@ -165,7 +165,8 @@ export function roomAhead(tw: Tower, ms: number): boolean {
   return !wheels;
 }
 /** The depth behind the room, the works under the glass, the dial itself and everything that lies on it. */
-export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number, w: number, h: number) {
+/** `laid`: the floor lies there, from now on come the marks. */
+export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: number, w: number, h: number, laid?: () => void) {
   const d = tw.dial, q = tw.quarter, p = dialPicture(q, d.rx, d.ry), cx = X(d.cx), cy = Y(d.cy), s = wind(tw, t), T = THEME[q];
   cogFrame(); c.fillStyle = DEEP[q]; c.fillRect(0, 0, w, h);
   // Far off in the dark the rest of the clock: it hangs back a little when the room moves.
@@ -177,7 +178,7 @@ export function towerGround(c: Ctx, X: Num, Y: Num, tw: Tower, run: Run, t: numb
     const b = 0.1 + 0.06 * Math.exp(-((s * 2) % 1) * 5); c.globalAlpha = b; c.fillStyle = T.glass; pool(c, cx, cy + 6, Math.round(gx * 0.8), T.glass); c.globalAlpha = 1;
   }
   for (const [r, n, k, dx, dy, v] of WORKS) put(c, cog(r, n, k, s * v * STEPS, q, true), cx + dx * gx, cy + dy * gy);
-  c.drawImage(p.img, cx - p.cx, cy - p.cy);
+  c.drawImage(p.img, cx - p.cx, cy - p.cy); laid?.();
 
   // What the works leave of the floor.
   if (tw.works === "gears") { hoop(c, cx, cy, 0, "#000"); const n = 150; for (let i = 0; i < n; i++) { const a = (i / n) * TAU; c.fillStyle = i % 3 ? "#0c0a12" : "#ffb45a"; c.fillRect(Math.round(cx + Math.cos(a) * d.rx * 0.56) - 1, Math.round(cy + Math.sin(a) * d.ry * 0.56) - 1, 3, 2); } }

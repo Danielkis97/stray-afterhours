@@ -170,10 +170,19 @@ test("the goal is never empty, from the first stroke to a bell of gold, and name
 
 // ---------------------------------------------------------------- the first nights: radios, tips, plain words
 const R = `${N}.run`, KNOWN = (...ids: string[]) => `localStorage.setItem("stray-night-tips", ${JSON.stringify(JSON.stringify(ids))})`;
-async function night(page: Page) { await page.waitForSelector("#cr-save", { state: "visible" }); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`); await page.evaluate(`${N}.startRun()`); await page.waitForFunction(`${R} && ${R}.phase === "play"`); await page.evaluate(`(() => { const r = ${R}; r.hurtPlayer = () => {}; r.xp = -1e9; })()`); }
+/** `full`: a night with all three radios and at least one mortar. From rules 4 on every night has something else: one radio, or no mortar at all. */
+async function night(page: Page, full = false) {
+  await page.waitForSelector("#cr-save", { state: "visible" }); await page.click("#cr-save"); await page.waitForFunction(`!!${N}.hub`);
+  await page.evaluate(async (full) => {
+    const n = (window as unknown as { __night: { startRun(): void } }).__night; if (!full) return n.startRun();
+    const { tonightsWork } = await import(/* @vite-ignore */ "/src/night/game/deeds.ts" as string), { RULES } = await import(/* @vite-ignore */ "/src/night/game/run.ts" as string), clock = Date.now, dice = Math.random; let seed = 0;
+    for (let s = 1; s < 500 && !seed; s++) { const w = tonightsWork({ rules: RULES, seed: s }); if (w.radio === 3 && w.mortar > 0 && w.hideout > 0) seed = s; } if (!seed) throw new Error("no such night");
+    Date.now = () => seed; Math.random = () => 0; try { n.startRun(); } finally { Date.now = clock; Math.random = dice; } // the night takes its number from the clock and one throw
+  }, full); await page.waitForFunction(`${R} && ${R}.phase === "play"`); await page.evaluate(`(() => { const r = ${R}; r.hurtPlayer = () => {}; r.xp = -1e9; })()`);
+}
 
 test("a radio says that it is on the air, an arrow leads to it, and it stops in the middle of a word", async ({ page }) => {
-  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page);
+  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page, true);
   const list = page.locator("#objectives"), feed = page.locator("#intel .radio"); await expect(list.locator(".ob-air")).toHaveText("On the air: enemies hit harder, last longer and run faster."); await expect(list).not.toContainText("?");
   await page.evaluate(`${R}.time = 12`); await expect(feed.first()).toContainText("ON THE AIR", { timeout: 20_000 }); await expect(page.locator("#coach")).toHaveAttribute("data-tip", "radio", { timeout: 20_000 }); await expect(page.locator("#coach")).toContainText("Follow the pink arrow");
   // the arrow: drawn while the nearest radio is out of sight, gone while a boss is about and once all are silent
@@ -192,7 +201,7 @@ test("a radio says that it is on the air, an arrow leads to it, and it stops in 
 });
 
 test("mortar and hideout explain themselves when you come close, once per save", async ({ page }) => {
-  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "radio", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page);
+  const errors = await open(page, "?undercity=", KNOWN("move", "shield", "radio", "mark-gong", "mark-deck", "mark-oak", "mark-sluice", "mark-crane")); await night(page, true);
   for (const [kind, word] of [["mortar", "has you in range"], ["hideout", "drop shrine keys"]]) {
     await page.evaluate(`(() => { const r = ${R}, o = r.objectives.find((q) => q.kind === "${kind}"); r.px = o.x + 90; r.py = o.y + 90; document.getElementById("coach").classList.add("hidden"); })()`);
     await expect(page.locator("#coach")).toContainText(word, { timeout: 25_000 }); await expect(page.locator("#coach img")).toHaveCount(1);

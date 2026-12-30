@@ -10,6 +10,7 @@ dass selbstständig und ohne Pause weitergearbeitet wird und dass er oft Bilder 
 ## Wo der Code liegt
 
 - `claude/playtest-fixes`: letzter geprüfter und veröffentlichter Stand.
+  Seit dem 30.12. sind das Regeln 6 (kein Ring bei Bossen der Kanalisation, niedrige Sachen werden übersprungen). Als Nächstes kommt das neue Licht (`wip/licht`).
 - Auf dem Rechner des Besitzers kann ein neuerer Stand liegen (`wip/...`). Vor dem Weiterarbeiten `git status` ansehen:
   nichts verwerfen, nichts überschreiben. **Nie zwei Sitzungen gleichzeitig im selben Ordner.**
 - Privates (Test-Link, Deploy-Schritte): nur lokal in `work/PRIVAT.md`. Werkzeuge: `work/tools/` (beide nicht auf GitHub).
@@ -129,6 +130,7 @@ Regeln, Spielstände und Zahlen bleiben, wie sie sind; Gefahren müssen immer le
 - **Spuren** (`gfx/prints.ts`): Wer in der offenen Welt durch Schnee, Sand oder Matsch läuft, hinterlässt Abdrücke, die der Wind wieder schließt. Auf dem Skateboard nicht.
 - **Fenster** (`gfx/panes.ts`): Große Explosionen lassen beleuchtete Fenster in der Nähe flackern, einige platzen, Glas fällt auf den Gehweg, nach einer halben bis einer Minute brennt wieder Licht. Wo Fenster leuchten, meldet der Maler der Häuser (`Art.panes` in `gfx/city.ts`).
 - **Nebel je Landschaft** (`BANKS` in `gfx/tone.ts`): Auf Schnee, Sand und hellem Fels liegt keiner, dort sahen die flachen Schwaden wie Pfützen aus.
+- **Zeichen am Boden bleiben trocken:** `r.plain()` (game/render.ts) hält das Bild fest, bevor das Spiel etwas auf den Boden legt. Was danach heller ist (Säure, Ringe, gesperrte Räume, Fallen), gilt als Zeichen: keine Spiegelung, kein Dampf und kaum Nebel darüber. Neue Zeichen brauchen nichts zu tun, sie müssen nur nach `plain()` und vor `under()` gemalt werden. Langsame Rechner sparen sich das (dort gibt es weder Wasser noch Nebel, dafür die alten Lichtstreifen).
 - **Treffer** (`gfx/hits.ts`): Der Körper leuchtet auf der Seite, von der der Schlag kam, und das Material antwortet: Funken, Spritzer, Fell, Splitter, Federn. Das Licht gehört nur dem Getroffenen: er wird auf ein eigenes Blatt gelegt (`Hits.body`), und nur wo das fertige Bild noch genau diesen Punkt zeigt, wird er hell. Im einfachen Licht bleiben der helle Blitz von früher und die Stücke, nur der harte weiße Stern fehlt dort (Entscheidung 30.12.); der Ruck folgt in beiden dem Schlag.
 - **Gemalte Schatten**: Vor jedem Weltbild `underMoon(...)` rufen. Wer Bilder aus `atlasFrame` oder `atlasProp` selbst aufhebt, nimmt `moonKey()` in den Namen, sonst fehlen nach dem Umschalten des Lichts die Schatten.
 - **Feuerring**: Die hintere Hälfte wird vor `emissive` in `renderer.behind()` gemalt und liegt hinter jedem, dessen Füße im Ring stehen; die vordere wie immer obenauf.
