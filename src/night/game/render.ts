@@ -828,7 +828,7 @@ export class RunView {
     const list: Drawable[] = [], power = powerCut(run) ? 0 : 1;
     const lightsLate: LightSrc[] = [];
     if (this.showPlayer) this.hopStep(dt);
-    const propGlow = this.shine; propGlow.length = 0; for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
+    const propGlow = this.shine; propGlow.length = 0; this.front.begin(); for (const q of this.embers) propGlow.push(q); this.crowns.begin(this.t);
     const shine = (img: HTMLCanvasElement, x: number, y: number, a = 1) => propGlow.push([img, x, y, a]);
     const bx0 = Math.floor((ox - 64) / 256), bx1 = Math.floor((ox + r.w + 64) / 256), by0 = Math.floor((oy - 64) / 256), by1 = Math.floor((oy + r.h + 96) / 256);
     for (let by = by0; by <= by1; by++)
@@ -1130,7 +1130,7 @@ export class RunView {
       // Lamp glass, vending fronts, tail lights: the props' own glow on top of the night as well.
       // "lighten", not "lighter": a lit window next to a fire keeps its colour instead of burning out to white (22.12.).
       c.globalCompositeOperation = "lighten"; c.globalAlpha = 0.85;
-      this.front.begin(); if (this.showPlayer && this.pImg) this.front.stand(this.pImg, this.pX - this.pImg.width / 2, this.pY, Y(run.py), this.pDir < 0); // whoever stands before a lamp hides its glass
+      if (this.showPlayer && this.pImg) this.front.stand(this.pImg, this.pX - this.pImg.width / 2, this.pY, Y(run.py), this.pDir < 0); // whoever stands before a lamp hides its glass
       for (const [img, gx, gy, a, foot] of propGlow) { c.globalAlpha = 0.85 * (a ?? 1); c.drawImage(foot === undefined ? img : this.front.seen(img, gx, gy, foot), gx, gy); }
       c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       if (!run.tower && !r.full) this.weather.reflections(c, r, run.map, cityLights, this.t);
@@ -2218,6 +2218,7 @@ export class RunView {
     if (e.kind === "possum" && e.state === 9) { c.translate(0, -(s.top ?? s.ay) / 2); c.rotate(Math.PI); c.translate(0, (s.top ?? s.ay) / 2 - 4); }
     if (e.kind === "ghostcat") { const d = Math.hypot(e.x - this.run.px, e.y - this.run.py); c.globalAlpha = d > 110 ? 0.18 : 0.75; }
     if (e.freeze > 0) img = iced(img, bs.ax, bs.ay, e.def.flying ? 0 : (s.wide ?? s.w * 0.6) * 0.85);
+    if (rf && e.kind !== "ghostcat") { const k = p2 ? 1.125 : 1; this.front.stand(img, e.face < 0 ? x + (bs.ax - img.width) * k : x - bs.ax * k, y - lift - bs.ay * k, y, e.face < 0, k); } // a giant before a lamp hides it as well
     if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
     if (e.flash > 0) {
       // Brief white flash on top; bosses only tint so they stay readable.
