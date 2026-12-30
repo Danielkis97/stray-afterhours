@@ -71,6 +71,13 @@ test("the light from everywhere takes the colour of the keeper, stays about as b
   expect(out.wet[1]).toBeGreaterThan(out.wet[0]); expect(out.wet[0]).toBeGreaterThan(out.wet[2]); expect(out.wet[2]).toBe(0); expect(out.wet[3]).toBeCloseTo(0.8, 5); expect(out.wet[4]).toBeCloseTo(0.8, 5); expect(out.wet[5]).toBe(0); expect(out.wet[6]).toBe(0); expect(out.wet[7]).toBeGreaterThan(0.1);
 });
 
+test("drops fall only while it rains, however wet the street is", async () => {
+  const page = await room(SETUP);
+  const out = await page.evaluate(() => { const { M, place } = (globalThis as any).G, look = (o: object) => { const m = new M.Moonlight(); for (let i = 0; i < 300; i++) m.step(1 / 60, place(o)); return [m.air.film, m.air.rain] as [number, number]; };
+    return { neon: look({ district: 1 }), mist: look({ district: 1, sky: "mist" }), rain: look({ district: 2, sky: "rain" }), below: look({ sky: "rain", shut: true, deep: 1 }), pause: look({ sky: "rain", wet: 1, pours: 0.1 }) }; });
+  expect(out.neon[0]).toBeGreaterThan(0.5); expect([out.neon[1], out.mist[1], out.rain[1], out.below[1], out.pause[1]]).toEqual([0, 0, 1, 0, 0]); expect(out.pause[0]).toBeGreaterThan(0.5);
+});
+
 test("the five floors of the Depths each have a night of their own, none much darker than another, and it goes over softly", async () => {
   const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone"), M: await globalThis.load("gfx/moonlight") }; })()`);
   const out = await page.evaluate(() => { const { T, M } = (globalThis as any).Q, lum = (c: string) => { const v = M.rgb01(c); return v[0] * 0.3 + v[1] * 0.58 + v[2] * 0.12; }, ambs: string[] = [0, 1, 2, 3, 4].map((f) => new T.Tone("clear", T.BELOW).step(1 / 60, f));

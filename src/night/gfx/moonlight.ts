@@ -37,7 +37,7 @@ const NONE: Stage = {};
 const PLACE = [0, 0, 0.22, 0.26, 0.08];
 /** How much of the last rain still stands in the streets on a dry night: Neon Row never dries, the market has just been hosed down, the park drinks everything. */
 const DAMP = [0.24, 0.52, 0, 0.36, 0.14], CELLAR = [0.24, 0.05, 0.17, 0.32, 0.12], VAPOUR = [0.32, 0.22, 0.44, 0.4, 0.24]; // the last two: the five floors below
-export type Place = { sky: Sky; /** which hour the bell has struck */ hour: number; /** the light from everywhere, 0 to 1 each */ amb: [number, number, number]; district?: number; x: number; y: number; calm: boolean; /** under the ground or under a roof: no moon */ shut?: boolean; /** in the sewers, which floor (1 to 5): the stone never dries, whatever the sky does */ deep?: number; wet?: number; /** how much mist the land itself holds (gfx/tone, BANKS) instead of what sky and district say */ mist?: number; lift?: number; /** where the bell hangs, if one can see it */ bell?: { x: number; y: number } };
+export type Place = { sky: Sky; /** which hour the bell has struck */ hour: number; /** the light from everywhere, 0 to 1 each */ amb: [number, number, number]; district?: number; x: number; y: number; calm: boolean; /** under the ground or under a roof: no moon */ shut?: boolean; /** in the sewers, which floor (1 to 5): the stone never dries, whatever the sky does */ deep?: number; wet?: number; /** how hard it rains just now, where rain comes and goes (0 to 1) */ pours?: number; /** how much mist the land itself holds (gfx/tone, BANKS) instead of what sky and district say */ mist?: number; lift?: number; /** where the bell hangs, if one can see it */ bell?: { x: number; y: number } };
 
 /** "#rrggbb" as three numbers from 0 to 1. */
 export const rgb01 = (c: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -50,7 +50,7 @@ export class Moonlight {
   /** For looking at it: a lightning now, from this side. */
   flash(side: number) { this.wait = 20; this.bolt = 0; this.ba = side; }
   readonly moon: Moon = { x: 0, y: -1, len: 0.7, color: [0, 0, 0], low: 1 };
-  readonly air: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
+  readonly air: Air = { t: 0, rain: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
   private readonly ring = { x: 0, y: 0, r: 0, k: 0 };
   /** 0 to 1: how much a stroke of the bell is shaking the lamps right now. */
   get shake() { return this.stroke < STROKE ? (1 - this.stroke / STROKE) ** 1.5 : 0; }
@@ -108,7 +108,7 @@ export class Moonlight {
     if (this.stroke < STROKE) { const q = this.ring, k = this.stroke / STROKE; q.x = this.ox; q.y = this.oy; q.r = this.from + this.stroke * SPEED; q.k = Math.min(1, k * 9) * (1 - k * k) * (p.calm ? 0.35 : 1); air.toll = q; } else air.toll = null;
     const wet = p.wet ?? 1, haze = p.mist ?? Math.min(1, S.fog + (PLACE[p.district ?? 0] ?? 0)); this.fog = this.fog < 0 ? haze : this.fog + (haze - this.fog) * (1 - Math.exp(-dt * 0.8));
     const lies = p.deep ? CELLAR[p.deep - 1] : p.shut || p.wet !== undefined ? 0 : DAMP[p.district ?? 0] ?? 0; this.damp = this.damp < 0 ? lies : this.damp + (lies - this.damp) * (1 - Math.exp(-dt * 0.8));
-    air.film = Math.max(S.film * wet, this.damp); air.puddle = p.shut ? 0.6 + this.damp * 0.8 : Math.max(S.puddle * Math.max(0.5, wet), Math.min(1, this.damp * 1.9)); air.edge = S.edge - (p.deep ? 0.08 : 0) - this.damp * 0.16 * (1 - S.film); air.fog = p.deep ? VAPOUR[p.deep - 1] : p.shut ? 0.3 : this.fog;
+    air.rain = p.sky === "rain" && !p.shut && !p.deep && (p.pours ?? 1) > 0.25 ? 1 : 0; air.film = Math.max(S.film * wet, this.damp); air.puddle = p.shut ? 0.6 + this.damp * 0.8 : Math.max(S.puddle * Math.max(0.5, wet), Math.min(1, this.damp * 1.9)); air.edge = S.edge - (p.deep ? 0.08 : 0) - this.damp * 0.16 * (1 - S.film); air.fog = p.deep ? VAPOUR[p.deep - 1] : p.shut ? 0.3 : this.fog;
     const g = (p.amb[0] + p.amb[1] + p.amb[2]) / 3; for (let i = 0; i < 3; i++) air.mist[i] = Math.min(1, (p.amb[i] * 0.55 + g * 0.45) * 1.35);
     // A keeper brings their own air; it comes with them and goes with them.
     const st = this.stage, on = this.reign += ((this.who === null ? 0 : 1) - this.reign) * (1 - Math.exp(-dt * 1.3));
