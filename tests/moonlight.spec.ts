@@ -86,6 +86,14 @@ test("the eight lands and the town each lean to a colour of their own, and it mi
   expect(out.n).toBe(9); expect(out.kinds).toBe(9); expect(out.mid).toBe(true); expect(out.none).toBe(true); expect(out.most).toBeLessThan(0.06);
 });
 
+test("snow and sand hold no mist, on the way there it thins out, and a land's own mist counts instead of the sky's", async () => {
+  const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone"), M: await globalThis.load("gfx/moonlight") }; })()`);
+  const out = await page.evaluate(() => { const { T, M } = (globalThis as any).Q, only = (a: number, b = a) => { const w = new Array(9).fill(0); w[a] += 0.5; w[b] += 0.5; return T.landMist(w) as number; };
+    const fog = (mist?: number) => { const m = new M.Moonlight(), p = { sky: "clear", hour: 3, amb: [0.4, 0.4, 0.5], x: 0, y: 0, calm: false, mist }; for (let i = 0; i < 600; i++) m.step(1 / 60, p); return m.air.fog as number; };
+    return { n: T.BANKS.length === T.LANDS.length, snow: only(1), sand: only(7), woods: only(4), way: only(4, 7), none: T.landMist(new Array(9).fill(0)), dry: fog(0), sky: fog(), deep: fog(0.5) }; });
+  expect(out.n).toBe(true); expect([out.snow, out.sand, out.none, out.dry]).toEqual([0, 0, 0, 0]); expect(out.woods).toBeGreaterThan(0.1); expect(out.way).toBeCloseTo(out.woods / 2, 6); expect(out.sky).toBeGreaterThan(0.1); expect(out.deep).toBeCloseTo(0.5, 2);
+});
+
 test("the four quarters of The Tower keep their brightness and each leans to a colour of its own", async () => {
   const page = await room(`(async () => { globalThis.Q = { T: await globalThis.load("gfx/tone") }; })()`);
   const out = await page.evaluate(() => { const { T } = (globalThis as any).Q; return T.CLIMBS.map((_: unknown, f: number) => { const t = new T.Tone("clear", T.CLIMBS), amb = t.step(1 / 60, f); return { amb, lean: [...t.grade.dark, ...t.grade.bright].map((v: number) => v.toFixed(3)).join() }; }); });

@@ -182,7 +182,7 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
  if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
-  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog));}
+  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog)*min(1.,fog*9.));}
  // Steam out of the lids: it rises, leans with the wind, tears, and has no colour but that of the light in it. Whoever stands before the lid stands before the steam.
  for(int i=0;i<vents;i++){vec2 v=floor(W-cam-vent[i].xy);float u=-v.y;if(u<-3.||u>88.||abs(v.x)>46.||(g.y-cam.y>vent[i].y+3.&&(b>.5||z>0.)))continue;
   float h=u/88.,mid=-h*h*20.+(vn(vec2(tim*9.+vent[i].x,u-tim*22.),19.,57)-.5)*(3.+u*.16),e=1.-abs(v.x-mid)/(7.+u*.27);if(e<=0.)continue;
