@@ -228,7 +228,7 @@ export function kick(j: { t: number; x: number; y: number }, power: number): [nu
 export class RunView {
   private jolt = { t: 9, x: 0, y: 1, was: 0 };
   private foes = new FoeView();
-  private hits = new Hits(); private stance: Stance = { ax: 0, ay: 0, w: 0, wide: 0, high: 0, scale: 1, lift: 0, seen: true };
+  private hits = new Hits(); private stance: Stance = { ax: 0, ay: 0, w: 0, reach: 0, high: 0, scale: 1, lift: 0, seen: true };
   lowFx = false; // set by the frame loop on slow devices
   private lastHurt = 0;
   private lastUlt = 0;
@@ -894,7 +894,7 @@ export class RunView {
       const a = this.t * 3 + (i / 5) * Math.PI * 2, fx = run.px + Math.cos(a) * 11, fy = run.py + Math.sin(a) * 4, img = flame(Math.floor(this.t * 12 + i * 2), "fire");
       list.push({ y: fy, draw: () => { c.globalAlpha = run.rage; c.drawImage(img, X(fx - 5), Y(fy - 15)); c.globalAlpha = 1; } });
     }
-    this.hits.begin(run, r.ox, r.oy, dt, this.lowFx, settings.calmFlash);
+    this.hits.begin(run, r, dt, this.lowFx, settings.calmFlash);
     if (r.full) for (const p of run.particles) if (p.kind === "corpse" && p.big) list.push({ y: p.y, draw: () => this.lastBlow(p) });
     list.sort((a, b) => a.y - b.y);
     r.under();
@@ -1942,7 +1942,7 @@ export class RunView {
   // The last blow: for as long as the night holds its breath he stands as he was struck, lit from that side (gfx/hits).
   private lastBlow(p: Run["particles"][number]) {
     const { r } = this, x = Math.round(p.x - r.ox), y = Math.round(p.y - r.oy), s = this.hits.last(p, x, y); if (!s) return;
-    r.ctx.save(); r.ctx.translate(x, y - s.lift); r.ctx.scale(s.face < 0 ? -s.scale : s.scale, s.scale); r.ctx.drawImage(s.img, -s.ax, -s.ay); r.ctx.restore();
+    r.ctx.save(); r.ctx.translate(x, y - s.lift); r.ctx.scale(s.face < 0 ? -s.scale : s.scale, s.scale); r.ctx.drawImage(s.img, -s.ax, -s.ay); this.hits.body(s.img, x, y - s.lift, s.face < 0 ? -s.scale : s.scale, s.scale, -s.ax, -s.ay, s.img.width, s.img.height); r.ctx.restore();
   }
   // A boss does not pop like a rat: it shudders under the blasts, white only for a blink with each, then comes apart
   // from the crown down, row by row, in sparks of its own colour.
@@ -2222,7 +2222,7 @@ export class RunView {
     if (e.boss?.wears && !this.lowFx) this.phaseTwoFx({ ...e, kind: e.boss.wears }, x, y); // he wears what is left of the other one
     if (e.boss?.late) this.lateDial(e, x, y);
     if (e.boss) this.bossGhosts(e, bs, img, lift);
-    const at = this.stance; at.ax = bs.ax; at.ay = bs.ay; at.w = bs.w; at.wide = s.wide ?? s.w * 0.6; at.high = e.boss ? 110 : s.top ?? s.ay; at.scale = p2 ? 1.125 : 1; at.lift = lift; at.seen = !disguised && r.onScreen(e.x, e.y, 20);
+    const at = this.stance; at.ax = bs.ax; at.ay = bs.ay; at.w = bs.w; at.reach = e.boss || pose >= 0 || e.tell ? Math.max(bs.ax, bs.w - bs.ax) : (s.wide ?? s.w * 0.6) / 2 + 4; at.high = e.boss ? 110 : s.top ?? s.ay; at.scale = p2 ? 1.125 : 1; at.lift = lift; at.seen = !disguised && r.onScreen(e.x, e.y, 20);
     const side = this.hits.foe(e, img, at, x, y); if (e.boss && e.state !== 9) this.hits.wind(e, x, y, at, this.bossBeat(e).wind, this.bossCol(e), this.t); // 9: he comes in or changes, no blow follows
     // Struck: two pixels back and one down for a moment, away from the blow. A strong one gives only one.
     const hit = small && e.flash > -0.04 && !disguised ? (e.flash > 0 ? 2 : 1) - (e.elite ? 1 : 0) : 0, hx = hit * (side || (e.x < this.run.px ? -1 : 1));
@@ -2236,7 +2236,8 @@ export class RunView {
     if (e.freeze > 0) img = iced(img, bs.ax, bs.ay, e.def.flying ? 0 : (s.wide ?? s.w * 0.6) * 0.85);
     if (rf && e.kind !== "ghostcat") { const k = p2 ? 1.125 : 1; this.front.stand(img, e.face < 0 ? x + (bs.ax - img.width) * k : x - bs.ax * k, y - lift - bs.ay * k, y, e.face < 0, k); } // a giant before a lamp hides it as well
     if (rf) c.drawImage(img, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, img); else c.drawImage(img, -s.ax, -s.ay, s.w, s.h);
-    if (e.flash > 0 && !r.full) { // with the light on the graphics card he is lit from the side of the blow instead (gfx/hits)
+    this.hits.body(img, x + hx, y - lift - (e.boss ? 0 : bounce) + (hit > 1 ? 1 : 0), e.face < 0 && !e.def.structure ? -at.scale : at.scale, at.scale, -bs.ax, -bs.ay, bs.w, bs.h);
+    if (e.flash > 0 && (!r.full || e.kind === "ghostcat")) { // with the light on the graphics card he is lit from the side of the blow instead (gfx/hits); one who can be seen through is not
       // Brief white flash on top; bosses only tint so they stay readable.
       c.globalAlpha = e.def.boss ? 0.35 : e.flash > 0.05 ? 0.9 : 0.5;
       if (rf) c.drawImage(bs.flash, -bs.ax, -bs.ay); else if (e.boss) this.bossBody(e, s, s.flash); else c.drawImage(img === s.frames[0] || img.width !== s.w ? s.flash : tinted(img, "#fff6ea"), -s.ax, -s.ay, s.w, s.h);

@@ -1,6 +1,7 @@
 // What a blow does to a body in the picture. Drawing only: it reads the run and never writes to it.
 //  - The body is lit from the side the blow came from, on the pixels that face it (their direction lies in their colours, gfx/form): a few boxes
-//    for the light on the graphics card (gfx/gpu, BLOW). Without that light the pale flash of game/render stays as it is.
+//    for the light on the graphics card (gfx/gpu, BLOW), and a sheet with whoever is struck, so that nobody else is lit. Without that light the
+//    pale flash of game/render stays as it is, and the hard glint is left out; the pieces fly in both.
 //  - What he is made of answers: sparks and a hard glint, a splash, tufts, splinters. A pool of its own, whole pixels, no picture to be painted.
 //  - A keeper who winds up is lit out of himself, further and further, in his colour.
 //  - The last blow: his last pose stands in that light for as long as the night holds its breath, then he falls as ever.
@@ -9,7 +10,7 @@ import type { Enemy, Shot } from "../game/types";
 import type { Run } from "../game/run";
 import { read } from "./form";
 import type { Occluder } from "./gpu";
-import { pen } from "./surface";
+import { pen, surface } from "./surface";
 
 type Pen = CanvasRenderingContext2D;
 export type Stuff = "metal" | "glass" | "stone" | "wet" | "fur" | "cloth" | "plume" | "haze";
@@ -28,7 +29,7 @@ export const STUFF: Record<EnemyKind, readonly [Stuff, Stuff]> = {
 export const HEART: Partial<Record<EnemyKind, readonly [number, number]>> = {
   ratking: [-34, 70], dogcatcher: [38, 74], fatcat: [6, 58], gatorking: [54, 28], pigeonqueen: [2, 60], silverback: [22, 52], madamenine: [26, 44], scrapjaw: [8, 70], mothmother: [0, 74], landlord: [20, 50], broodmother: [40, 100], winder: [0, 60],
 };
-const AIR = 999, MAX = 240, BITS = 200, NEW = 10, NEW_FEW = 5;
+const MAX = 240, KEEPERS = 4, BITS = 200, NEW = 10, NEW_FEW = 4, BITS_FEW = 90;
 
 // ---- the side a blow came from
 export type Side = { x: number; y: number; color: string | null; /** burning or poisoned: nobody struck it */ slow: boolean };
@@ -80,21 +81,24 @@ const rgb = (c: string) => { let v = seen01.get(c); if (!v) seen01.set(c, (v = /
 type Seen = { t: number; flash: number; vx: number; vy: number; side: Side; pic: Pic | null };
 type Pic = { img: HTMLCanvasElement; ax: number; ay: number; w: number; face: number; scale: number; lift: number };
 /** How a sprite stands: its canvas, the foot point in it, and how wide and tall the body is. */
-export type Stance = { ax: number; ay: number; /** how wide the whole sprite is, in the game's pixels */ w: number; wide: number; high: number; scale: number; lift: number; seen: boolean };
+export type Stance = { ax: number; ay: number; /** how wide the light may reach: the whole sprite while he strikes */ reach: number; /** how wide the whole sprite is, in the game's pixels */ w: number; high: number; scale: number; lift: number; seen: boolean };
 
 export class Hits {
-  /** For the light: ten numbers for each box in the picture (foot x y, half width, height; colour, how far in front others may stand; the side it comes from). */
-  readonly list = new Float32Array(MAX * 10); n = 0;
+  /** For the light: ten numbers for each blow in the picture (foot x y, half width, height; colour, 0; the side it comes from), and for each wind-up. */
+  readonly list = new Float32Array(MAX * 10); n = 0; readonly winds = new Float32Array(KEEPERS * 10); wn = 0;
+  /** Whoever is lit in this picture, as he was drawn, in the order he was drawn. */
+  sheet: HTMLCanvasElement | null = null; private ink: Pen | null = null; private clean = false; private turned = 1; private full = false; private own = false;
   private foes = new WeakMap<object, Seen>(); private causes: Cause[] = []; private count = 0; private ox = 0; private oy = 0; private dt = 0; private fresh = 0; private few = false; private soft = 1;
   private at: { x: number; y: number } = { x: 0, y: 0 }; private lasts = new Map<string, { seen: Seen; e: Enemy }>(); private falls = new WeakMap<object, Seen>(); private spot: Touch = { x: 0, shiny: false, r: 0, g: 0, b: 0 };
   // The pool. x, y: the place on the ground; h: how high over it.
-  private live = 0; private next = 0; private kind = new Uint8Array(BITS); private x = new Float32Array(BITS); private y = new Float32Array(BITS); private h = new Float32Array(BITS); private vx = new Float32Array(BITS); private vy = new Float32Array(BITS); private vh = new Float32Array(BITS); private life = new Float32Array(BITS); private max = new Float32Array(BITS); private col: string[] = Array(BITS).fill("#ffffff"); private pale: string[] = Array(BITS).fill("#ffffff");
+  private live = 0; private next = 0; private alive = 0; private kind = new Uint8Array(BITS); private x = new Float32Array(BITS); private y = new Float32Array(BITS); private h = new Float32Array(BITS); private vx = new Float32Array(BITS); private vy = new Float32Array(BITS); private vh = new Float32Array(BITS); private life = new Float32Array(BITS); private max = new Float32Array(BITS); private col: string[] = Array(BITS).fill("#ffffff"); private pale: string[] = Array(BITS).fill("#ffffff");
   /** For tests and measuring. */
   get flying() { let n = 0; for (let i = 0; i < BITS; i++) if (this.life[i] > 0) n++; return n; }
 
   /** Once per picture, before anybody is drawn. `calm`: soft flashes are asked for. */
-  begin(run: Run, ox: number, oy: number, dt: number, low: boolean, calm: boolean) {
-    this.n = 0; this.ox = ox; this.oy = oy; this.dt = dt; this.fresh = 0; this.few = low || run.enemies.length > 60; this.soft = calm ? 0.5 : 1; this.at.x = run.px; this.at.y = run.py;
+  begin(run: Run, r: { ox: number; oy: number; w: number; h: number; full: boolean }, dt: number, low: boolean, calm: boolean) {
+    this.n = this.wn = 0; this.own = this.clean = false; this.full = r.full; this.ox = r.ox; this.oy = r.oy; this.dt = dt; this.fresh = 0; this.few = low || run.enemies.length > 60; this.soft = calm ? 0.5 : 1; this.at.x = run.px; this.at.y = run.py;
+    if (r.full && (this.sheet?.width !== r.w || this.sheet.height !== r.h)) { this.sheet = surface(r.w, r.h); this.ink = this.sheet.getContext("2d")!; this.ink.imageSmoothingEnabled = false; }
     for (const p of run.particles) if ((p.kind === "boom" || p.kind === "ring" || p.kind === "flash") && p.max - p.life < 0.09 && p.size > 12) this.cause(p.x, p.y, 0, 0, p.size, p.color);
   }
   /** Once per picture, when everybody is drawn: what flies now may have struck by the next one. */
@@ -102,9 +106,20 @@ export class Hits {
   private cause(x: number, y: number, vx: number, vy: number, r: number, color: string | null) {
     if (this.count >= 260) return; const c = this.causes[this.count] ?? (this.causes[this.count] = { x: 0, y: 0, vx: 0, vy: 0, r: 0, color: null }); this.count++; c.x = x; c.y = y; c.vx = vx; c.vy = vy; c.r = r; c.color = color;
   }
-  private box(x: number, y: number, half: number, high: number, k: number, color: string | null, front: number, ex: number, ey: number) {
-    if (this.n >= MAX) return; const o = this.n++ * 10, d = this.list, c = color ? rgb(color) : null, w = c ? 0.5 : 0;
-    d[o] = x; d[o + 1] = y; d[o + 2] = half; d[o + 3] = high; d[o + 4] = k * (1 - w + w * (c ? c[0] : 0)); d[o + 5] = k * (0.93 * (1 - w) + w * (c ? c[1] : 0)); d[o + 6] = k * (0.8 * (1 - w) + w * (c ? c[2] : 0)); d[o + 7] = front; d[o + 8] = ex; d[o + 9] = ey;
+  private box(d: Float32Array, i: number, x: number, y: number, half: number, high: number, r: number, g: number, b: number, wind: number, ex: number, ey: number) {
+    const o = i * 10; d[o] = x; d[o + 1] = y; d[o + 2] = half; d[o + 3] = high; d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = wind; d[o + 8] = ex; d[o + 9] = ey; this.own = true;
+  }
+  private blow(x: number, y: number, half: number, high: number, k: number, q: Side) {
+    if (!this.full || this.n >= MAX) return; const c = q.color ? rgb(q.color) : null, w = c ? 0.5 : 0;
+    this.box(this.list, this.n++, x, y, half, high, k * (1 - w + w * (c ? c[0] : 0)), k * (0.93 * (1 - w) + w * (c ? c[1] : 0)), k * (0.8 * (1 - w) + w * (c ? c[2] : 0)), 0, q.x, q.y);
+  }
+  /** Right after a figure was drawn, with the same numbers (its foot, mirrored and enlarged by, where the picture lies): whoever is lit in this picture is laid on the sheet as well. */
+  body(img: HTMLCanvasElement, X: number, Y: number, sx: number, sy: number, x: number, y: number, w: number, h: number) {
+    if (!this.own) return; this.own = false; const m = this.ink; if (!m) return;
+    if (!this.clean) { this.clean = true; this.turned = 1; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, this.sheet!.width, this.sheet!.height); }
+    if (sy !== 1) { m.setTransform(sx, 0, 0, sy, X, Y); m.drawImage(img, x, y, w, h); this.turned = 0; return; }
+    if (this.turned !== sx) { m.setTransform(sx, 0, 0, 1, 0, 0); this.turned = sx; } // in a heap most look the same way: one turn for many
+    if (img.width === w) m.drawImage(img, X * sx + x, Y + y); else m.drawImage(img, X * sx + x, Y + y, w, h);
   }
   /** Everybody, as he is drawn: x, y his foot point in the picture. Says to which side the blow shoves him (-1, 1), 0 if none. */
   foe(e: Enemy, img: HTMLCanvasElement, s: Stance, x: number, y: number): number {
@@ -113,22 +128,22 @@ export class Hits {
     v.flash = e.flash; v.vx = e.vx; v.vy = e.vy;
     if (e.boss) { const p = v.pic ?? (v.pic = { img, ax: 0, ay: 0, w: 0, face: 1, scale: 1, lift: 0 }); p.img = img; p.ax = s.ax; p.ay = s.ay; p.w = s.w; p.face = e.face; p.scale = s.scale; p.lift = s.lift; const l = this.lasts.get(e.kind); if (l) { l.seen = v; l.e = e; } else this.lasts.set(e.kind, { seen: v, e }); }
     if (e.flash <= 0) return e.flash > -0.04 && !v.side.slow ? -Math.sign(v.side.x) : 0;
-    const q = v.side, k = (e.flash > 0.04 ? 1 : e.flash > 0.02 ? 0.72 : 0.42) * this.soft * (q.slow ? 0.55 : e.boss ? 1.2 : 1.35), fly = e.def.flying;
-    this.box(x, fly ? y - s.lift + 5 : y, (e.boss ? 106 : Math.max(e.r * 1.8 + 8, s.wide / 2 + 3)) * s.scale, (e.boss ? 176 : s.high + 8) * s.scale + (fly ? 0 : s.lift), k, q.color, fly ? AIR : e.boss || e.def.structure ? 3.5 : 9, q.x, q.y);
-    if (struck && !q.slow && s.seen && this.fresh < (this.few ? NEW_FEW : NEW)) { this.fresh++; this.answer(e, img, s, q); }
+    const q = v.side, k = (e.flash > 0.02 ? 1 : 0.6) * this.soft * (q.slow ? 0.55 : e.boss ? 1.1 : 1.45);
+    this.blow(x, y, s.reach * s.scale + 3, s.ay * s.scale + s.lift + 6, k, q);
+    if (struck && !q.slow && s.seen && (this.few ? this.fresh < NEW_FEW && this.alive < BITS_FEW : this.fresh < NEW)) { this.fresh++; this.answer(e, img, s, q); }
     return q.slow ? 0 : -Math.sign(q.x);
   }
   /** A keeper who winds up, `k` from 0 to 1. */
   wind(e: Enemy, x: number, y: number, s: Stance, k: number, color: string, t: number) {
-    const [hx, hy] = HEART[e.kind] ?? [0, s.high * 0.5]; if (k <= 0) return; const beat = k > 0.8 ? 1 + 0.22 * Math.sign(Math.sin(t * 38)) * this.soft : 1;
-    this.box(x, y, 106 * s.scale, 176 * s.scale + s.lift, (0.3 + 0.75 * k) * beat, null, -k, hx * (e.face < 0 ? -1 : 1) * s.scale, hy * s.scale + s.lift);
-    const o = (this.n - 1) * 10, c = rgb(color), a = (0.3 + 0.75 * k) * beat; this.list[o + 4] = c[0] * a; this.list[o + 5] = c[1] * a; this.list[o + 6] = c[2] * a;
+    if (!this.full || k <= 0 || this.wn >= KEEPERS) return; const [hx, hy] = HEART[e.kind] ?? [0, s.high * 0.5], c = rgb(color);
+    const a = (0.3 + 0.75 * k) * (k > 0.8 && this.soft === 1 ? 1 + 0.22 * Math.sign(Math.sin(t * 38)) : 1); // it beats just before he strikes; in calm light it only grows
+    this.box(this.winds, this.wn++, x, y, s.reach * s.scale + 3, s.ay * s.scale + s.lift + 6, c[0] * a, c[1] * a, c[2] * a, -k, hx * (e.face < 0 ? -1 : 1) * s.scale, hy * s.scale + s.lift);
   }
   /** The first moment of a keeper's fall (a particle of the run): his last picture, to be drawn before the light, or null when that moment is over. Asked once per picture. */
   last(p: Run["particles"][number], x: number, y: number): Pic | null {
     if (p.max - p.life > 0.05) return null; let v = this.falls.get(p);
-    if (!v) { const l = this.lasts.get(p.text ?? ""); if (!l?.seen.pic) return null; v = l.seen; this.falls.set(p, v); this.lasts.delete(p.text!); sideOf(l.e, null, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side); this.answer(l.e, v.pic!.img, { ax: v.pic!.ax, ay: v.pic!.ay, w: v.pic!.w, wide: 90, high: 110, scale: v.pic!.scale, lift: v.pic!.lift, seen: true }, v.side, 3); }
-    v.t += this.dt; const q = v.side, s = v.pic!; this.box(x, y, 106 * s.scale, 176 * s.scale + s.lift, (v.t < 0.1 ? 1.9 : v.t < 0.2 ? 1.35 : 0.85) * this.soft, q.color, 3.5, q.x, q.y); return s;
+    if (!v) { const l = this.lasts.get(p.text ?? ""); if (!l?.seen.pic) return null; v = l.seen; this.falls.set(p, v); this.lasts.delete(p.text!); sideOf(l.e, null, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side); this.answer(l.e, v.pic!.img, { ax: v.pic!.ax, ay: v.pic!.ay, w: v.pic!.w, reach: 0, high: 110, scale: v.pic!.scale, lift: v.pic!.lift, seen: true }, v.side, 3); }
+    v.t += this.dt; const q = v.side, s = v.pic!; this.blow(x, y, Math.max(s.ax, s.w - s.ax) * s.scale + 3, s.ay * s.scale + s.lift + 6, (v.t < 0.1 ? 1.9 : v.t < 0.2 ? 1.35 : 0.85) * this.soft, q); return s;
   }
   /** Is this keeper's fall still in its first moment? Then the picture that lies over the light waits. */
   holds(p: Run["particles"][number]) { return p.max - p.life <= 0.05 && this.falls.has(p); }
@@ -142,7 +157,7 @@ export class Hits {
     let what: Stuff = STUFF[e.kind]?.[t.shiny ? 1 : 0] ?? "cloth", r = t.r, g = t.g, b = t.b, glint: string | null = null;
     if (e.shield) { what = "glass"; glint = ELEMENT_COLOR[e.shield.el]; [r, g, b] = rgb(glint).map((c) => c * 255); } else if (e.freeze > 0) { what = "glass"; r = 176; g = 226; b = 246; }
     const [kind, many, shine] = ANSWER[what], X = e.x + (t.x / z - s.ax) * face * s.scale, h = up * s.scale + s.lift, ground = e.y + q.y * 4, n = Math.max(1, Math.round(many * more * (this.few ? 0.5 : 1))), col = hex(r * 1.08, g * 1.08, b * 1.08), pale = hex(r * 0.55 + 112, g * 0.55 + 112, b * 0.55 + 112), a0 = Math.atan2(q.y, q.x);
-    if (shine) this.put(GLINT, X, ground, h, 0, 0, 0, 0.1, glint ?? shine, "#ffffff");
+    if (shine && this.full) this.put(GLINT, X, ground, h, 0, 0, 0, 0.1, glint ?? shine, "#ffffff");
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / Math.max(1, n - 1) - 0.5) * (n > 1 ? 1.9 : 0) + (Math.random() - 0.5) * 0.5, u = 0.6 + Math.random() * 0.7, c = Math.cos(a), d = Math.sin(a) * 0.6;
       if (kind === SPARK) this.put(SPARK, X, ground, h, c * 150 * u, d * 150 * u, 20 + Math.random() * 70, 0.13 + Math.random() * 0.12, "#ff9a3a", "#ffffff");
@@ -162,9 +177,9 @@ export class Hits {
   }
   /** Dull pieces before the light, so that they are as dark as the street; `over`: what shines by itself, after it. Moves them, too. */
   draw(c: Pen, over: boolean, dt: number) {
-    if (this.live <= 0) return; if (over) this.live -= dt;
+    if (this.live <= 0) { this.alive = 0; return; } if (over) this.live -= dt; else this.alive = 0; // counted anew in both rounds together
     for (let i = 0; i < BITS; i++) {
-      if (this.life[i] <= 0) continue; const kind = this.kind[i]; if (NIGHT.has(kind) !== over) continue;
+      if (this.life[i] <= 0) continue; const kind = this.kind[i]; if (NIGHT.has(kind) !== over) continue; this.alive++;
       const age = 1 - this.life[i] / this.max[i], X = Math.round(this.x[i] - this.ox), Y = Math.round(this.y[i] - this.oy - this.h[i]); this.life[i] -= dt;
       const down = this.h[i] <= 0; if (!down) { this.x[i] += this.vx[i] * dt; this.y[i] += this.vy[i] * dt; this.h[i] += this.vh[i] * dt; }
       if (kind === SPARK) { // a streak: the head is white, the tail glows out
