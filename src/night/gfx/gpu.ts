@@ -126,15 +126,16 @@ const BF = `${HEAD}in vec2 p;flat in vec4 L;flat in vec4 C;flat in vec2 E;out ve
 int his(ivec2 q){vec4 h=texelFetch(H,q,0);if(h.a<.3)rim=1.;vec3 f=texelFetch(F,q,0).rgb-h.rgb*h.a,d=max(-f,f-1.+h.a);return int(h.a>.3&&max(d.r,max(d.g,d.b))<(L.w>100.?.03:h.a>.99?.002:.012));}
 float most(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;return max(c.r,max(c.g,c.b));}
 void main(){ivec2 pi=ivec2(p),X=ivec2(1,0),Y=ivec2(0,1);vec4 n=texelFetch(N,pi,0);if(n.b<.5||his(pi)==0||his(pi+X)+his(pi-X)+his(pi+Y)+his(pi-Y)<2)discard;
- float m=most(pi),a,line=0.;if(m<.2&&rim>.5)discard; // the one dark edge stays dark
- // No single dots: the way he faces here is that of the five pixels round it, and a dark one is a fold only if it runs on.
- vec2 xy=n.rg*2.-1.;float w=1.;for(int i=0;i<4;i++){ivec2 q=pi+(i==0?X:i==1?-X:i==2?Y:-Y);vec4 v=texelFetch(N,q,0);if(v.b>.5){xy+=v.rg*2.-1.;w+=1.;}line+=step(most(q),.2);}
+ float m=most(pi),a,line=0.,sum=m;bool big=L.w>100.;if(m<.2&&rim>.5)discard; // the one dark edge stays dark
+ // No single dots: the way he faces here is that of the five pixels round it, and a dark one is a fold only if it runs on (on a keeper, with his stripes and rivets: the darker it is round here, the less).
+ vec2 xy=n.rg*2.-1.;float w=1.;for(int i=0;i<4;i++){ivec2 q=pi+(i==0?X:i==1?-X:i==2?Y:-Y);vec4 v=texelFetch(N,q,0);if(v.b>.5){xy+=v.rg*2.-1.;w+=1.;}float b=most(q);sum+=b;line+=step(b,.2);}
  xy/=w;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy)))),T=C.rgb;
  if(C.a<0.){vec2 v=vec2(L.x+E.x,L.y-E.y)-floor(p)-.5;float r=mix(20.,74.,-C.a),d=length(v);if(d>r)discard;
-  float s=max(T.r,max(T.g,T.b));T/=s;a=s*floor((1.-d/r)*4.+.6)/4.;}
- else{float s=length(E);vec2 e=E/max(s,.01);float g=dot(nn,normalize(vec3(e.x,e.y*.55-.18,.22+.5*max(e.y,0.))))+.62*clamp((p.x-L.x)/L.z,-1.,1.)*e.x;
+  float s=max(T.r,max(T.g,T.b));T/=s;a=s*floor((1.-d/r)*4.+.6)/4.*(1.-.72*smoothstep(.42,.86,dot(texelFetch(F,pi,0).rgb,vec3(.3,.5,.2))));} // a white shirt, a pale face: hardly more
+ else{float s=length(E);vec2 e=E/max(s,.01);float g=dot(nn,normalize(vec3(e.x,e.y*.55-.18,.22+.5*max(e.y,0.)))),far=clamp((p.x-L.x)/L.z,-1.,1.)*e.x;
+  if(big)s*=.8+.2*far;else g+=.62*far; // on the wide flat parts of a keeper (a shell, a wing) a step across his width would be a straight line
   a=C.a+s*(step(.25,g)*.17+step(.62+.26*max(e.y,0.),g)*.23);if(texelFetch(H,pi+ivec2(round(e*3.)),0).a<.3){a=max(a,s*.95);T=mix(T,vec3(1),.5);}}
- a*=(m<.16&&line>1.5?.35:1.)*clamp((texelFetch(H,pi,0).a-.3)/.6,0.,1.);if(a<=0.)discard;o=vec4(T*a,a);}`;
+ a*=(big?mix(.3,1.,smoothstep(.06,.3,sum*.2)):m<.16&&line>1.5?.35:1.)*clamp((texelFetch(H,pi,0).a-.3)/.6,0.,1.);if(a<=0.)discard;o=vec4(T*a,a);}`;
 // How far above its feet a pixel of a body stands: a box for each, the larger number is whoever stands in front.
 const UV = `${HEAD}layout(location=0) in vec4 a;uniform vec2 size;out vec2 p;flat out vec4 L;void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));p=vec2(a.x+(q.x*2.-1.)*a.z,mix(a.y-a.w,a.y+3.,q.y));L=a;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const UF = `${HEAD}in vec2 p;flat in vec4 L;out vec4 o;void main(){o=vec4(0,0,clamp((L.y-floor(p.y))/255.,0.,1.),0);}`;

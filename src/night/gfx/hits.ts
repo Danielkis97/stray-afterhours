@@ -28,7 +28,7 @@ export const STUFF: Record<EnemyKind, readonly [Stuff, Stuff]> = {
 };
 /** Where a keeper's blow gathers: so far before his feet (he looks to the right) and so far above them. */
 export const HEART: Partial<Record<EnemyKind, readonly [number, number]>> = {
-  ratking: [-34, 70], dogcatcher: [38, 74], fatcat: [6, 58], gatorking: [54, 28], pigeonqueen: [2, 60], silverback: [22, 52], madamenine: [26, 44], scrapjaw: [8, 70], mothmother: [0, 74], landlord: [20, 50], broodmother: [40, 100], winder: [0, 60],
+  ratking: [-34, 70], dogcatcher: [38, 74], fatcat: [8, 46], gatorking: [54, 28], pigeonqueen: [4, 84], silverback: [22, 52], madamenine: [26, 44], scrapjaw: [8, 70], mothmother: [0, 68], landlord: [6, 66], broodmother: [40, 100], winder: [0, 60],
 };
 const MAX = 240, KEEPERS = 4, BITS = 200, NEW = 10, NEW_FEW = 4, BITS_FEW = 70;
 
@@ -140,7 +140,8 @@ export class Hits {
   foe(e: Enemy, img: HTMLCanvasElement, s: Stance, x: number, y: number): number {
     let v = e.boss || e.flash > -0.06 ? this.foes.get(e) : undefined; const lit = e.flash > (this.few && !e.boss ? 0.028 : this.soft === 1 || this.few ? 0.012 : -0.05); // three pictures at sixty a second, two in a crowd, longer and softer in calm light
     if (!v) { if (!lit && !e.boss) return 0; this.foes.set(e, (v = { t: 0, at: -9, flash: -1, vx: 0, vy: 0, side: { x: 0, y: 1, color: null, slow: false }, pic: null })); } // most of a crowd is not struck and costs nothing
-    const struck = lit && (e.flash > v.flash || this.clock - v.at > 0.1); if (struck) sideOf(e, e.def.boss || e.def.structure ? null : v, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side);
+    const struck = lit && (e.flash > v.flash || this.clock - v.at > 0.1); if (struck) { const f = Math.pow(0.0015, Math.max(0, this.clock - v.at - this.dt)); v.vx *= f; v.vy *= f; } // nobody looked at him since he was last lit: his push has faded meanwhile, as in game/ai
+    if (struck) sideOf(e, e.def.boss || e.def.structure ? null : v, this.causes, this.count, this.at.x, this.at.y, this.dt, v.side);
     v.at = this.clock;
     v.flash = e.flash; v.vx = e.vx; v.vy = e.vy;
     if (e.boss) { const p = v.pic ?? (v.pic = { img, ax: 0, ay: 0, w: 0, face: 1, scale: 1, lift: 0 }); p.img = img; p.ax = s.ax; p.ay = s.ay; p.w = s.w; p.face = e.face; p.scale = s.scale; p.lift = s.lift; const l = this.lasts.get(e.kind); if (l) { l.seen = v; l.e = e; } else this.lasts.set(e.kind, { seen: v, e }); }
