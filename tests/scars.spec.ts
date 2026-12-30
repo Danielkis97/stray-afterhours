@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { room, shut } from "./bare";
 
 // What a fight leaves in the street (gfx/scars): a list and small pictures, no page.
-const SETUP = `(async () => { globalThis.OffscreenCanvas ??= class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }; } }; globalThis.ImageData ??= class { constructor(d, w, h) { this.data = d; this.width = w; this.height = h; } }; globalThis.G = await globalThis.load("gfx/scars"); })()`;
+const SETUP = `(async () => { globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }; } }; globalThis.ImageData ??= class { constructor(d, w, h) { this.data = d; this.width = w; this.height = h; } }; globalThis.G = await globalThis.load("gfx/scars"); })()`;
 test.afterAll(shut);
 
 test("a blast is marked once, the same spot does not pile up, small ones and water are left alone, and the list has an end", async () => {

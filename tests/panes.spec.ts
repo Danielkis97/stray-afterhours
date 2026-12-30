@@ -19,7 +19,7 @@ test("windows near a big blast flicker, a few burst and shed their glass once, s
 });
 
 test("the painter of the houses tells where the lit windows are: inside the front, above the pavement, every one in one piece only", async () => {
-  const page = await room(`(async () => { globalThis.OffscreenCanvas ??= class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return new Proxy({}, { get: (_, k) => k === 'createImageData' || k === 'getImageData' ? (...a) => { const [w, h] = a.slice(-2); return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } : () => {}, set: () => true }); } }; globalThis.Q = { C: await globalThis.load("gfx/city"), M: await globalThis.load("world/map") }; })()`);
+  const page = await room(`(async () => { globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return new Proxy({}, { get: (_, k) => k === 'createImageData' || k === 'getImageData' ? (...a) => { const [w, h] = a.slice(-2); return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } : () => {}, set: () => true }); } }; globalThis.Q = { C: await globalThis.load("gfx/city"), M: await globalThis.load("world/map") }; })()`);
   const out = await page.evaluate(() => {
     const { C, M } = (globalThis as any).Q, map = M.generateCity(4711), all: number[][] = [];
     for (let cy = 2; cy < 4; cy++) for (let cx = 2; cx < 4; cx++) { const q = C.paintChunkArt(map, cx, cy).panes as Int16Array; for (let i = 0; i < q.length; i += 5) all.push([...q.slice(i, i + 5)]); }
