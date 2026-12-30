@@ -1,5 +1,5 @@
 import { Pix } from "./pixel";
-import { atlasFrame, type AtlasFrame } from "./streetatlas";
+import { atlasFrame, moonKey, type AtlasFrame } from "./streetatlas";
 import { pen } from "./surface";
 
 const INK = "#16121f";
@@ -28,7 +28,7 @@ export function gem(v: number) {
 
 // Chests come from the Blender atlas; cropped at the feet because pickups are placed by their picture's lower edge.
 function chestArt(v: number) {
-  const key = `bchest${v}`, hit = cache.get(key), f = hit ? null : atlasFrame("chest", v);
+  const key = `bchest${v}${moonKey()}`, hit = cache.get(key), f = hit ? null : atlasFrame("chest", v);
   if (hit || !f) return hit ?? null;
   const c = document.createElement("canvas"); c.width = f.img.width; c.height = f.ay + 2;
   pen(c).drawImage(f.img, 0, 0);

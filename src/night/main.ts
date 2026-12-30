@@ -1103,6 +1103,9 @@ function ultCard(name: string, cls: ClassId, label = "ULTIMATE", color = ULTIMAT
   clearTimeout(cardTimer);
   cardTimer = window.setTimeout(() => el.classList.add("hidden"), CUT_MS);
 }
+/** Plays a card from the beginning. One that was hidden starts by itself; only one that is showing has to be laid out once
+ *  without its animations, and that is a layout of the whole page on the spot. */
+function replay(el: HTMLElement, ...as: string[]) { const on = !el.classList.contains("hidden"); el.classList.remove("hidden", "play", "p2"); if (on) void el.offsetWidth; el.classList.add("play", ...as); }
 function bossCard(name: string) {
   const el = $("boss-card");
   const two = run?.duo?.pair, def = two ? ENEMIES[two.who[0]] : Object.values(ENEMIES).find((d) => name.startsWith(d.name)), ring = ringWords(run);
@@ -1129,7 +1132,7 @@ function bossCard(name: string) {
   cut.style.setProperty("--scene", def && SCENES.has(def.kind) ? `url("${asset(`brand/scene/${def.kind}.webp`)}")` : "none");
   // The side feeds stay out of the name card too (owner 11.11.: an enemy card sat across the boss's name).
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
-  cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play");
+  replay(cut);
 }
 // The boss in the cut-in moves (owner 17.11.: "a short cinematic, 3-5 seconds"): its posed figure plays the given
 // animations one after the other across the cut-in, on a canvas of its own. Its poses are painted long before
@@ -1152,7 +1155,7 @@ function bossName(name: string, kind?: string) {
 function playArt(kind: string, v: number, anims: string[], ms: number, gag?: (c: CanvasRenderingContext2D, t: number, x: number, y: number) => void, two?: [EnemyKind, EnemyKind]) {
   const rig = bossRig(kind, v), cv = $<HTMLCanvasElement>("boss-art");
   cancelAnimationFrame(artRaf); const pair = two && twoOnStage(cv, two, anims, ms);
-  if (pair) { const t0 = performance.now(), step = () => { const t = performance.now() - t0; if (t > ms) return; pair(t); artRaf = requestAnimationFrame(step); }; step(); return; }
+  if (pair) { const t0 = performance.now(), step = () => { const t = performance.now() - t0; if (t > ms) return; pair(t); artRaf = requestAnimationFrame(step); }; artRaf = requestAnimationFrame(step); return; }
   const list = rig ? anims.filter((a) => rig.has(a)) : [], reach = list.length ? rig!.reach(list, ms) : null, stand = rig?.reach(["idle"], 0) ?? reach;
   if (!rig || !reach || !stand) { cv.width = cv.height = 1; return; }
   // Every pose is cut to the same box, so the boss sits in the middle of its half and does not jump between them.
@@ -1165,7 +1168,7 @@ function playArt(kind: string, v: number, anims: string[], ms: number, gag?: (c:
     const beat = gag ? Math.floor(t / 40) : 0; if (shown !== `${a}:${k}:${beat}`) { shown = `${a}:${k}:${beat}`; c.clearRect(0, 0, box.w, box.h); c.drawImage(rig.frame(a, k), -box.x, -box.y); gag?.(c, t / 1000, box.w >> 1, stand.y + stand.h - box.y); }
     artRaf = requestAnimationFrame(step);
   };
-  step();
+  artRaf = requestAnimationFrame(step); // not in the picture that brings him: that one has enough to do, and the card still has no opacity in it
 }
 // The next boss is known long before it comes: its poses, its still pictures and the picture of its lair are made ready a
 // few milliseconds per frame, both phases (gfx/warm). Looks only, the run does not notice.
@@ -1187,11 +1190,11 @@ function phaseCut(line: string, kind: string) {
   $("boss-cut-wave").textContent = run?.duo?.fell ? "ONE LEFT · PHASE 2" : "PHASE 2"; $("boss-cut-new").textContent = $("boss-cut-line").textContent = ""; cut.classList.remove("pair");
   bossName(def?.name ?? "", kind);
   $("boss-cut-title").textContent = line;
-  cut.classList.remove("hidden", "play"); cut.classList.add("p2");
+  const was = cut.classList.contains("hidden"); cut.classList.remove("hidden", "play"); cut.classList.add("p2");
   playArt(kind, 1, CHANGE, BOSS_PHASE_CUT_SECONDS * 1000);
   cut.style.setProperty("--scene", "none");
   for (const id of ["toasts", "intel", "loot"]) $(id).classList.add("hush");
-  cut.classList.remove("hidden", "play", "p2"); void cut.offsetWidth; cut.classList.add("play", "p2");
+  cut.classList.toggle("hidden", was); replay(cut, "p2");
 }
 // ---------------------------------------------------------------- first-time tips
 // Steam plan 4: the first time a system shows up in a run, a short line explains it, once per profile.
@@ -1420,16 +1423,20 @@ function renderSkills() {
 let lastHud = 0;
 let hudHp = 0, hudLv = 0, hudXp = 0;
 let lastBeat = 0;
+/** Where a bar lies on the page. To ask makes the page lay itself out on the spot, so that is done twice a second (it
+ *  hardly ever moves), not in every picture, and for a bar that has just come (with a whole entrance round it) one picture later. */
+const lies = new WeakMap<HTMLElement, { at: number; seen: number; b: DOMRect }>(), NOWHERE = new DOMRect(-1e6, -1e6, 0, 0);
+function lieOf(el: HTMLElement) { const now = performance.now(), q = lies.get(el); if (!q || now - q.seen > 1000) { const b = q?.b ?? NOWHERE; lies.set(el, { at: -1e9, seen: now, b }); return b; } q.seen = now; if (now - q.at > 500) { q.at = now; q.b = el.getBoundingClientRect(); } return q.b; }
 /** A bar somebody stands under fades back so that they can be seen, and comes again once they are well clear of it. Figures: feet x, y, half width, height. */
 function stepBack(el: HTMLElement, who: [number, number, number, number][]) {
-  const b = el.getBoundingClientRect(), k = (innerWidth - renderer.side * 2) / renderer.display.width * renderer.scale, was = el.classList.contains("under"), m = was ? 10 : -2;
+  const b = lieOf(el), k = (innerWidth - renderer.side * 2) / renderer.display.width * renderer.scale, was = el.classList.contains("under"), m = was ? 10 : -2;
   el.classList.toggle("under", who.some(([x, y, w, h]) => { const X = (x - renderer.ox) * k + renderer.side, Y = (y - renderer.oy) * k; return X + w * k > b.left - m && X - w * k < b.right + m && Y > b.top - m && Y - h * k < b.bottom + m; }));
 }
 function updateHud(now: number) {
   if (!run) return;
   bellWatch(run, profile);
   const banner = $("boss-card"), showBanner = run.time >= bossBannerStartsAt && run.time < bossBannerEndsAt;
-  if (showBanner && banner.classList.contains("hidden")) { banner.classList.remove("hidden", "play"); void banner.offsetWidth; banner.classList.add("play"); }
+  if (showBanner && banner.classList.contains("hidden")) replay(banner);
   else if (!showBanner) { banner.classList.add("hidden"); banner.classList.remove("play"); }
   const cut = $("boss-cut");
   if (run.time >= bossCutEndsAt) {
@@ -2719,7 +2726,7 @@ function picture(now: number) {
     between.show(run, acc / STEP, () => view!.draw(dt));
     updateHud(now);
     if (overlayMode === "nightmap") nightMap.draw(run, dt); else if (run.phase === "play" && run.time > 3) nightMap.warm(run, 1);
-    rehearse(run, run.phase === "levelup" || run.phase === "arcana");
+    rehearse(run, run.phase === "levelup" || run.phase === "arcana", renderer.w, renderer.h);
     // For what comes later there is only what this picture has left over; every third one goes to the poses of the attacks.
     const room = run.phase === "dead" ? 0 : tempo.room(2, settings.fps);
     if (room > 0 && !(++aheadN % 3 === 0 && view!.poses?.aimAhead()) && faceAhead(run, room)) { if (!run.tower || roomAhead(run.tower, room)) { bossAhead(run, room); if (!ahead?.it) sweepsAhead(room); } }

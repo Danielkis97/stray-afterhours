@@ -532,7 +532,7 @@ export class Run {
     if (!turn && pd > spot.r - 30) { const k = (spot.r - 40) / pd; this.px = spot.x + (this.px - spot.x) * k; this.py = spot.y + (this.py - spot.y) * k; }
     let p = turn ? fight.footing(this) : this.spawnPoint(30);
     if (turn) fight.scatter(this);
-    else if (inHall) { const d = Math.hypot(spot.x - this.px, spot.y - this.py), k = d > 1 ? 150 / d : 0; p = k ? { x: this.px + (spot.x - this.px) * k, y: this.py + (spot.y - this.py) * k } : { x: spot.x, y: spot.y - 150 }; } // he stands between the player and the far wall
+    else if (inHall) { const d = Math.hypot(spot.x - this.px, spot.y - this.py), k = d > 1 ? 125 / d : 0; p = k ? { x: this.px + (spot.x - this.px) * k, y: this.py + (spot.y - this.py) * k } : { x: spot.x, y: spot.y - 125 }; } // he stands between the player and the far wall
     else for (let i = 0; i < 16; i++) {
       const a = this.rng.range(0, Math.PI * 2), x = this.px + Math.cos(a) * 140, y = this.py + Math.sin(a) * 140;
       if (!this.col.circleBlocked(x, y, 12)) { p = { x, y }; break; }

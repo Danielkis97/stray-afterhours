@@ -3,6 +3,7 @@
 import type { Sprite } from "./props";
 import { LEAF, cssOf } from "./dressing";
 import { vn } from "./noise";
+import { pen } from "./surface";
 
 const PLANT = /^(tree|bush|planter|potted)$|^w_(oak|birch|maple|cherry|willow|bamboo|fir|snowfir|palm|apple|blossom|mangrove|fern|shrub|grassclump|flowers|reed|vine|sunflower|moonflower|wheat|corn|flowerbed)/;
 const SOFT = /^w_(reed|wheat|grassclump|flowers|fern|moonflower|blossom|corn|sunflower)/; // gives way when one walks through
@@ -13,7 +14,7 @@ const bends = new WeakMap<HTMLCanvasElement, (HTMLCanvasElement | undefined)[]>(
 /** The same picture with its head `by` pixels aside (at most 8), its foot where it was. Whole rows in whole pixels, every bend is painted once. */
 export function leaning(img: HTMLCanvasElement, ay: number, by: number, trunk: boolean) {
   let l = bends.get(img); if (!l) bends.set(img, (l = [])); const hit = l[by + 8]; if (hit) return hit;
-  const c = document.createElement("canvas"); c.width = img.width + 16; c.height = img.height; const x = c.getContext("2d")!; x.imageSmoothingEnabled = false; let from = 0, was = 99;
+  const c = document.createElement("canvas"); c.width = img.width + 16; c.height = img.height; const x = pen(c); x.imageSmoothingEnabled = false; let from = 0, was = 99;
   const off = (r: number) => Math.round(by * Math.pow(clamp((ay - r) / ay), trunk ? 1.9 : 1.4));
   for (let r = 0; r <= img.height; r++) { const o = r < img.height ? off(r) : 98; if (o === was) continue; if (was < 98) x.drawImage(img, 0, from, img.width, r - from, 8 + was, from, img.width, r - from); from = r; was = o; }
   l[by + 8] = c; return c;
@@ -44,6 +45,12 @@ export class Breeze {
     for (const p of this.puffs) { const dx = x - p.x, d = Math.hypot(dx, (y - p.y) * 1.3), u = p.t - d / FAST; if (d < p.reach && u > 0) v += (dx < 0 ? -1 : 1) * p.k * (1 - d / p.reach) * swing(u); }
     const q = this.toll; if (q) { const dx = x - q.x, u = (q.r - Math.hypot(dx, (y - q.y) * 1.25)) / 640; if (u > 0) v += (dx < 0 ? -1 : 1) * 4.6 * q.k * swing(u); }
     return v;
+  }
+  /** What hangs on a chain feels only the big blasts, and only the strongest of them: in pixels aside. In a crowd of small ones it hangs still. */
+  knock(x: number, y: number) {
+    let v = 0;
+    for (const p of this.puffs) { if (p.k < 2.4) continue; const dx = x - p.x, d = Math.hypot(dx, (y - p.y) * 1.3), u = p.t - d / FAST; if (d >= p.reach || u <= 0) continue; const w = (dx < 0 ? -1 : 1) * p.k * (1 - d / p.reach) * swing(u); if (Math.abs(w) > Math.abs(v)) v = w; }
+    return clamp(v * 1.3, -6, 6);
   }
   /** Strength of the wind here, 0 (still) to 1: gusts are patches that travel from right to left. */
   wind(x: number, y: number) { const n = vn(x + this.t * 74, y * 1.5 + this.t * 9, 210, 3) * 0.75 + vn(x + this.t * 96, y * 1.4, 71, 4) * 0.25; return clamp((n - 0.47) * 4.2) * this.gale + 0.05; }

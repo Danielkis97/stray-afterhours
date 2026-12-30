@@ -118,8 +118,14 @@ Regeln, Spielstände und Zahlen bleiben, wie sie sind; Gefahren müssen immer le
   Dort steht auch, was die Nacht bei jedem Boss tut (`STAGE`), das Sterben einzelner Laternen und das Gewitter. Nur Zeichnen, die Simulation fragt hier nie.
 - **Form** (`docs/FORM.md`, `gfx/form.ts`): Jede Figur trägt in den untersten Bits ihrer Farben, wohin sie zeigt. Das Licht liest das und nimmt den aufgemalten Schein heraus.
 - **Spuren** (`gfx/scars.ts`): Risse, Ruß, Reif und Trümmer bleiben liegen, glühen und kühlen aus.
-- **Nässe je Viertel** (`DAMP` in `gfx/moonlight.ts`): In Neon Row trocknet die Straße nie, im Park steht nichts. **Dampf und Tritte** (`gfx/steam.ts`): Wo Gullideckel liegen und wer Ringe in Pfützen zieht; gemalt wird beides im Shader.
+- **Nässe je Viertel** (`DAMP` in `gfx/moonlight.ts`): In Neon Row trocknet die Straße nie, im Park steht nichts. **Die fünf Stockwerke der Tiefe** haben je ein eigenes Licht (`BELOW` in `gfx/tone.ts`), eigene Nässe und eigenen Dunst (`CELLAR`, `VAPOUR` in `gfx/moonlight.ts`). **Dampf und Tritte** (`gfx/steam.ts`): Wo Gullideckel liegen und wer Ringe in Pfützen zieht; gemalt wird beides im Shader.
 - **Wind** (`gfx/breeze.ts`): Bäume, Blumen und Gras weichen Wind, Läufern, Explosionen und dem Glockenschlag aus. Die offene Welt benutzt dieselbe Biegung (`leaning`).
+- **Farben je Ort** (`gfx/tone.ts`): Viertel der Stadt (`CITY`), Stockwerke der Tiefe (`BELOW`), Viertel des Turms (`CLIMBS`) und die acht Landschaften samt Lowbell (`LANDS`) haben je eine eigene Farbe in Schatten und Licht, alle etwa gleich hell.
+- **Lampen und Knall**: Eine große Explosion bringt die Laternen in der Nähe zum Schwanken, ihre Schatten schwingen mit (`knock` in `gfx/breeze.ts`).
+- **Leuchten und Leute** (`gfx/front.ts`): Lampenglas, Pilze, Kristalle und Lichterketten werden am Ende über das Bild gelegt. Wer davor steht, verdeckt sie, sonst brennen Gesichter weiß aus.
+- **Eis** ist eine eigene Bodenart (6): Es spiegelt still, ohne wandernde Striche und Wellenringe.
+- **Spuren** (`gfx/prints.ts`): Wer in der offenen Welt durch Schnee, Sand oder Matsch läuft, hinterlässt Abdrücke, die der Wind wieder schließt. Auf dem Skateboard nicht.
+- **Gemalte Schatten**: Vor jedem Weltbild `underMoon(...)` rufen. Wer Bilder aus `atlasFrame` oder `atlasProp` selbst aufhebt, nimmt `moonKey()` in den Namen, sonst fehlen nach dem Umschalten des Lichts die Schatten.
 - **Feuerring**: Die hintere Hälfte wird vor `emissive` in `renderer.behind()` gemalt und liegt hinter jedem, dessen Füße im Ring stehen; die vordere wie immer obenauf.
 - Der Testbrowser ist langsam und schaltet nach Sekunden selbst auf einfaches Licht (`easeLight`). Für Bilder vorher `pickLight("full")` rufen und `lowFx` festhalten, sonst sieht man das alte Licht und hält es für einen Fehler.
 - Aufgemalte lange Schatten werden beim Laden abgeschnitten, wenn der Mond scheint (`underMoon` in `gfx/streetatlas.ts`). Unter der Erde bleiben sie.

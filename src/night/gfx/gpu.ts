@@ -33,8 +33,8 @@ export type Shock = { x: number; y: number; r: number; k: number };
 export type Blows = { list: Float32Array<ArrayBuffer>; n: number };
 const NOBLOW = new Float32Array(10);
 const GW = MAP_W * 2, GH = MAP_H * 2, MAX_L = 400, MAX_O = 600;
-/** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water. The rest drinks the rain. */
-const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 5 };
+/** Kinds of ground for the light: 1 asphalt, which has puddles painted into it, 2 stone, 5 water, 6 ice: a mirror that stands still. The rest drinks the rain. */
+const KIND: Partial<Record<number, number>> = { [T.Road]: 1, [T.Parking]: 1, [T.Sidewalk]: 2, [T.Plaza]: 2, [T.Alley]: 2, [T.Yard]: 2, [T.Quay]: 2, [T.Bridge]: 2, [T.Tunnel]: 2, [T.Chamber]: 2, [T.Water]: 5, [T.Sewage]: 5, [T.Ice]: 6 };
 /** The 32 directions of gfx/form for the shader, and how much light is already painted into a picture on each side. */
 const DIRV = new Float32Array(DIRS.flat()), BAKED = new Float32Array(BAKED_FIG.map((v, i) => (v * 2 + BAKED_PROP[i]) / 3));
 const HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n";
@@ -70,7 +70,7 @@ float lat(ivec2 g){return texelFetch(Q,g&255,0).r;}
 float vn(vec2 w,float s,int z){vec2 f=w/s;ivec2 g=ivec2(floor(f))+ivec2(z*37,z*59);f=fract(f);f=f*f*(3.-2.*f);return mix(mix(lat(g),lat(g+ivec2(1,0)),f.x),mix(lat(g+ivec2(0,1)),lat(g+ivec2(1,1)),f.x),f.y);}
 // Out in the open no shore ends along a tile.
 vec2 stray(vec2 w){w=floor(w);return w+(vec2(vn(w,13.,41),vn(w,13.,43))-.5)*22.+(vec2(vn(w,4.,47),vn(w,4.,49))-.5)*7.;}
-float damp(vec2 w,float kind){if(wild>.5)kind=land(stray(w)).a;if(kind<.5||wet.x+wet.y<=0.)return 0.;if(kind>4.5)return kind<5.5?wet.w:0.;w=floor(w);float p=vn(w,27.,seed+17)*.7+vn(w,8.,seed+19)*.3;
+float damp(vec2 w,float kind){if(wild>.5)kind=land(stray(w)).a;if(kind<.5||wet.x+wet.y<=0.)return 0.;if(kind>4.5)return kind<6.5?wet.w:0.;w=floor(w);float p=vn(w,27.,seed+17)*.7+vn(w,8.,seed+19)*.3;
  return p>wet.z+(kind>1.5?.04:0.)?wet.y:kind<2.5?wet.x*(.55+.45*step(.42,p)):0.;}
 `;
 
@@ -200,17 +200,17 @@ vec3 seen(ivec2 q){vec3 c=texelFetch(F,q,0).rgb;vec4 e=texelFetch(E,q,0);float b
  // The far half of a ring of fire: over everything, but behind a body whose feet are inside the ring.
  if(ring.w>.5){vec4 w=texelFetch(R,q,0);if(w.a>.5&&(b<.5||length(vec2(q)+vec2(0,texelFetch(M,q,0).b*255.)-ring.xy)>ring.z))c=w.rgb;}return c;}
 void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
- if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;
+ if(wet.x+wet.y>0.&&texelFetch(N,q,0).b<.5){vec2 W=vec2(q)+.5+cam;vec4 s=land(W);float m=s.g>.5?0.:damp(W,s.a),bell=0.;bool ice=s.a>5.5;
   // A stroke of the bell runs through standing water: rings, and every mirrored thing in it swings.
-  if(toll.w>0.){float d=length((vec2(q)+.5-toll.xy)*vec2(1,1.25))-toll.z;bell=toll.w*max(0.,1.-abs(d+30.)/110.);if(m>.3){float w=sin(d*.42);c+=vec3(.42,.3,.13)*bell*step(.72,w)*m;bell*=sin(d*.21);}else bell=0.;}
+  if(toll.w>0.&&!ice){float d=length((vec2(q)+.5-toll.xy)*vec2(1,1.25))-toll.z;bell=toll.w*max(0.,1.-abs(d+30.)/110.);if(m>.3){float w=sin(d*.42);c+=vec3(.42,.3,.13)*bell*step(.72,w)*m;bell*=sin(d*.21);}else bell=0.;}
   if(s.a>4.5&&s.a<5.5&&glint>0.){float q=vn(vec2(W.x*.3+tim*2.2,W.y*2.4-tim*3.),3.,11)*.6+vn(vec2(W.x*.11-tim,W.y*.8),5.,13)*.4;c+=vec3(.2,.26,.34)*glint*(step(.74,q)+step(.82,q)*1.4);} // the moon breaks up on open water
-  if(m>0.){int y=-1;float far=0.;ivec2 r=q;r.x+=int(floor((vn(vec2(floor(tim*6.)*5.,W.y*2.),3.,3)-.5)*(m>.6?3.:6.)+bell*9.+.5));r.x=clamp(r.x,0,int(size.x)-1);
+  if(m>0.){int y=-1;float far=0.;ivec2 r=q;r.x+=int(floor((vn(vec2(floor(tim*6.)*5.,W.y*2.),3.,3)-.5)*(ice?0.:m>.6?3.:6.)+bell*9.+.5));r.x=clamp(r.x,0,int(size.x)-1);
    for(int i=1;i<20;i++){int u=q.y-i*2;if(u<0)break;ivec2 a=ivec2(r.x,u);float f=texelFetch(M,a,0).b*255.;if(texelFetch(N,a,0).b>.5&&f>0.&&f<float(i)*2.+1.){int g=u+int(f);y=2*g-q.y;far=float(q.y-g);if(y<0||texelFetch(N,ivec2(r.x,y),0).b<.5)y=-1;else break;}}
    if(y<0)for(int i=1;i<9;i++){vec4 a=land(W-vec2(0,float(i)*8.));if(a.g>.5){if(a.g>200.)break;int g=int((floor(W.y/8.)-float(i)+a.g)*8.-cam.y);far=float(q.y-g);y=2*g-q.y;if(y<0||land(vec2(W.x,float(y)+cam.y)).g>200.||land(vec2(W.x,float(y)+cam.y)).g<.5)y=-1;break;}}
    if(y>=0){vec3 g=seen(ivec2(r.x,y));float l=max(g.r,max(g.g,g.b));float a=m*(m>.6?1.:smoothstep(.22,.75,l))*clamp(1.15-far/52.,0.,1.);a=floor(a*6.+.5)/6.;c=mix(c,g*.9,a*.62);c+=g*a*smoothstep(.4,.9,l)*.22;}
-   if(m>.3)for(int i=0;i<12;i++){vec4 f=paces[i];if(f.w<=0.)continue;float d=length((W-f.xy)*vec2(1,1.8)),r=2.+f.z*26.*sqrt(f.w);if(abs(d-r)<.75||(f.z>.18&&abs(d-r*.55)<.6))c+=(vec3(.1,.13,.19)+c*.6)*(1.-f.z/.8)*(m>.6?1.:.5);}
+   if(m>.3&&!ice)for(int i=0;i<12;i++){vec4 f=paces[i];if(f.w<=0.)continue;float d=length((W-f.xy)*vec2(1,1.8)),r=2.+f.z*26.*sqrt(f.w);if(abs(d-r)<.75||(f.z>.18&&abs(d-r*.55)<.6))c+=(vec3(.1,.13,.19)+c*.6)*(1.-f.z/.8)*(m>.6?1.:.5);}
    // Rain: rings on everything that is wet, wide ones where the water stands.
-   if(wet.x>.5){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
+   if(wet.x>.5&&!ice){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
   }}
  o=vec4(c,1);}`;
 
@@ -372,7 +372,7 @@ export class Gpu {
     // Feet of everything that stands, how far above them each of its pixels is, and its shadow under the moon.
     let n = 0, m = 0; const E = this.tall, moon = this.shone_(opt.moon), sky = this.sky = opt.air2 ?? DRY;
     for (const o of occ) {
-      const x = o.x - ox, y = o.y - oy, tall = o.h ?? 0, wide = o.w ?? o.r * 1.4; if (n >= MAX_O || x < -90 || y < -50 || x > w + 90 || y > h + 50 + tall) continue;
+      const x = o.x - ox, y = o.y - oy, tall = o.h ?? 0, wide = o.w ?? o.r * 1.4; if (n >= MAX_O || m >= MAX_O || x < -90 || y < -50 || x > w + 90 || y > h + 50 + tall) continue;
       if (opt.shadows) d.set([x, y, o.r, 0, 0, 0, 0, 0, 0, 0], n++ * 10); if (tall) E.set([Math.round(x), Math.round(y) + 1, wide, tall, 0, 0, 0, 0, 0, 0], m++ * 10);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mask.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);

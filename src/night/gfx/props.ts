@@ -2,7 +2,7 @@ import { Rng } from "../core/rng";
 import { Pix, darken, lighten, type Color } from "./pixel";
 import type { Prop, PropKind } from "../world/map";
 import { streetProp } from "./streetprops";
-import { atlasProp } from "./streetatlas";
+import { atlasProp, moonKey } from "./streetatlas";
 import { solid } from "./form";
 
 export type Sprite = { img: HTMLCanvasElement; ax: number; ay: number; flat?: boolean; emit?: HTMLCanvasElement };
@@ -12,7 +12,7 @@ const INK = "#14111f";
 const CAR_COLORS = ["#b8463e", "#3e6eb8", "#d8c070", "#4c9a7a", "#8a5ab0", "#c8c8d0", "#2e3240", "#d07a3a"];
 
 export function propSprite(p: Prop): Sprite {
-  const key = `${p.kind}:${p.variant}:${p.kind === "lamp" ? p.light?.color ?? "" : ""}`;
+  const key = `${p.kind}:${p.variant}:${p.kind === "lamp" ? p.light?.color ?? "" : ""}${moonKey()}`;
   const hit = cache.get(key);
   if (hit) return hit;
   // City furniture: Blender renders first (gfx/streetatlas), then the lit painter (gfx/streetprops), then the old drawings.
