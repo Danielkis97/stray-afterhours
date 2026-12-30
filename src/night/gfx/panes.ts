@@ -1,0 +1,50 @@
+// The windows of the city hear a big blast: those near it flicker, a few burst, their glass falls to the pavement and it is
+// dark behind them, until somebody puts the light on again. Which windows are lit and where, the painter of the houses says
+// (gfx/city, Art.panes). Looks only, and only with the light on the graphics card: the run never asks.
+import { hash2 } from "../core/rng";
+
+/** One lit window in the world, and how far down the pavement below it begins. */
+export type Pane = { x: number; y: number; w: number; h: number; foot: number };
+/** How the painter hands them over: five numbers each. */
+export const PANE = 5;
+/** Runs through a stretch of the world. */
+export type Near = (x0: number, y0: number, x1: number, y1: number, each: (p: Pane) => void) => void;
+type Hurt = Pane & { t: number; /** how long it stays dark (seconds), 0: it only flickers */ dark: number; fell: boolean };
+const LEAST = 60, MOST = 40, SHAKE = 0.75, WAKE = 0.6, FAST = 430;
+
+export class Panes {
+  private list = new Map<number, Hurt>(); private felt = new WeakSet<object>(); private blasts = 0; private broken = 0;
+  /** How many are dark because they burst. */
+  get burst() { return this.broken; }
+  /** A blast at this place; `of` is what caused it: the same one counts only once. The windows stand in the wall above the street, so only walls behind the blast hear it. */
+  push(of: object, x: number, y: number, size: number, near: Near) {
+    if (size < LEAST || this.felt.has(of)) return; this.felt.add(of); this.blasts++; const R = 34 + size * 1.25;
+    near(x - R, y - R - 100, x + R, y + 8, (p) => {
+      const key = p.y * 8192 + p.x; if (this.list.has(key)) return; const d = Math.hypot(p.x + p.w / 2 - x, (y - p.foot) * 1.3); if (d > R || p.foot > y + 12) return;
+      const h = hash2(p.x, p.y, this.blasts), burst = h < 0.55 * (1 - d / R) && this.broken < MOST; if (burst) this.broken++;
+      this.list.set(key, { ...p, t: -d / FAST, dark: burst ? 24 + hash2(p.y, p.x, this.blasts) * 40 : 0, fell: false });
+    });
+  }
+  /** `glass`: from this window it falls now. */
+  step(dt: number, glass: (p: Pane) => void) {
+    for (const [k, p] of this.list) {
+      p.t += dt; if (p.t < 0) continue; if (p.dark && !p.fell) { p.fell = true; glass(p); }
+      if (p.t > (p.dark ? p.dark + WAKE : SHAKE)) { this.list.delete(k); if (p.dark) this.broken--; }
+    }
+  }
+  /** Is it dark behind this window right now? In calm light nothing flickers. */
+  private off(p: Hurt, calm: boolean) {
+    if (p.t < 0) return false; if (p.dark && p.t < p.dark) return true; if (calm) return false;
+    return hash2(Math.floor(p.t * (p.dark ? 11 : 19)), p.x, p.y) < (p.dark ? 0.5 : 0.62 - p.t * 0.5);
+  }
+  /** On the wall, before anybody stands in front of it. `out` takes the light away there. */
+  draw(c: CanvasRenderingContext2D, X: (v: number) => number, Y: (v: number) => number, on: (x: number, y: number, m: number) => boolean, calm: boolean, out: (x: number, y: number, w: number, h: number) => void) {
+    for (const p of this.list.values()) {
+      if (!on(p.x, p.y, 16) || !this.off(p, calm)) continue; const x = X(p.x), y = Y(p.y); out(x, y, p.w, p.h); const hole = p.dark && p.t < p.dark;
+      c.globalAlpha = hole ? 0.86 : 0.7; c.fillStyle = "#0c0f1e"; c.fillRect(x, y, p.w, p.h); c.globalAlpha = 1; if (!hole) continue;
+      // What is left in the frame: teeth of glass along the lower edge and in one upper corner.
+      for (let i = 0; i < p.w; i++) { const n = Math.floor(hash2(p.x + i, p.y, 5) * 3.4) - (i % 3 === 1 ? 1 : 0); if (n <= 0) continue; c.fillStyle = "#5a7898"; c.fillRect(x + i, y + p.h - n, 1, n); c.fillStyle = "#b4d4ec"; c.fillRect(x + i, y + p.h - n, 1, 1); }
+      const r = hash2(p.x, p.y, 6) < 0.5; for (let j = 0; j < 3; j++) { c.fillStyle = j ? "#5a7898" : "#b4d4ec"; c.fillRect(r ? x + p.w - 3 + j : x, y + j, 3 - j, 1); }
+    }
+  }
+}

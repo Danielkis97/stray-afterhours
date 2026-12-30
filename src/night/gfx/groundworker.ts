@@ -16,7 +16,7 @@ const bitmap = (c: HTMLCanvasElement) => (c as unknown as OffscreenCanvas).trans
 function* paint(m: CityMap, t: Task): Generator<void, { m: FromHand; move: Transferable[] }, void> {
   if (t.kind === "chunk") {
     const a = yield* chunkJob(m, t.cx, t.cy), base = bitmap(a.base), emit = a.emit && bitmap(a.emit);
-    return { m: { t: "chunk", no: t.no, base, emit, rough: a.rough }, move: [base, ...(emit ? [emit] : []), a.rough.buffer] };
+    return { m: { t: "chunk", no: t.no, base, emit, rough: a.rough, panes: a.panes }, move: [base, ...(emit ? [emit] : []), a.rough.buffer, a.panes.buffer] };
   }
   const p = yield* poolJob(m, t.cx, t.cy), mask = p.mask && bitmap(p.mask as HTMLCanvasElement), foam = p.foam && bitmap(p.foam as HTMLCanvasElement);
   return { m: { t: "pool", no: t.no, pool: { mask, foam, far: p.far } }, move: [p.far.buffer, ...(mask ? [mask] : []), ...(foam ? [foam] : [])] };

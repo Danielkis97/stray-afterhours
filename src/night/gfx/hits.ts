@@ -152,6 +152,11 @@ export class Hits {
       else this.put(kind, X, ground, h, c * (kind === PLUME ? 34 : 40) * u, d * 40 * u, 16 + Math.random() * 26, kind === PLUME ? 0.95 : 0.6, col, pale);
     }
   }
+  /** Glass out of a window `h` above the pavement at (x, y), `wide` pixels broad. */
+  glass(x: number, y: number, h: number, wide: number) {
+    this.put(GLINT, x, y, h, 0, 0, 0, 0.12, "#c8f4ff", "#ffffff");
+    for (let i = 0; i < 6; i++) this.put(CHIP, x + (Math.random() - 0.5) * wide, y + 1 + Math.random() * 5, h + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 46, 10 + Math.random() * 34, 12 + Math.random() * 40, 0.8 + Math.random() * 0.5, i % 2 ? "#8fb8d8" : "#c8e6f8", "#ffffff");
+  }
   private put(kind: number, x: number, y: number, h: number, vx: number, vy: number, vh: number, life: number, col: string, pale: string) {
     const i = this.next; this.next = (i + 1) % BITS; this.kind[i] = kind; this.x[i] = x; this.y[i] = y; this.h[i] = h; this.vx[i] = vx; this.vy[i] = vy; this.vh[i] = vh; this.life[i] = this.max[i] = life; this.col[i] = col; this.pale[i] = pale; this.live = Math.max(this.live, life);
   }

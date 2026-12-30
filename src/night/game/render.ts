@@ -56,6 +56,7 @@ import { dressLights, dressObjects, fireObjects } from "../gfx/divedress";
 import { CityDress, breath } from "../gfx/citydress";
 import { mix } from "../gfx/pixel";
 import { Hits, type Stance } from "../gfx/hits";
+import { Panes, type Pane } from "../gfx/panes";
 import { drawRival, rivalGround, rivalLights, rivalObjects, rivalWords } from "../gfx/rivalart";
 import { abilityGround, abilityLights, abilityObjects, abilityOver, abilityPose, wings } from "../gfx/abilityart";
 import { palGlow, palGround, palLights, palObjects } from "../gfx/palart";
@@ -239,6 +240,7 @@ export class RunView {
   private warnings = new Warnings();
   private amb = new Ambience();
   private steam: Steam | null = null; private paces = new Paces();
+  private panes = new Panes(); private glass = (p: Pane) => this.hits.glass(p.x + p.w / 2, p.foot, p.foot - p.y - p.h / 2, p.w);
   private front = new Front(); private breeze = new Breeze(); private knock = (x: number, y: number) => this.breeze.knock(x, y); private crowd: Walker[] = []; private feet: Walker = { x: 0, y: 0 };
   private dress: CityDress | null = null; // The Depths have their own
   private quiet = 1; // 0 while a room of The Depths is being fought over
@@ -566,12 +568,13 @@ export class RunView {
     if (run.tower) towerGround(c, X, Y, run.tower, run, this.t, r.w, r.h);
     // Ground layer: scorch marks left by blasts (gfx/fxbook), then zones, telegraphs, shadows.
     this.crowd.length = 0; this.crowd.push({ x: run.px, y: run.py }); if (!this.lowFx) for (const e of run.enemies) if (!e.dead && r.onScreen(e.x, e.y, 0)) this.crowd.push(e);
-    for (const g of run.rings) if (g.max > 60) this.breeze.push(g, g.x, g.y, Math.min(120, g.max * 0.6)); // the shockwave of a keeper
+    for (const g of run.rings) if (g.max > 60) { const n = Math.min(120, g.max * 0.6); this.breeze.push(g, g.x, g.y, n); if (r.full) this.panes.push(g, g.x, g.y, n, r.windows); } // the shockwave of a keeper
     this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
     this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
+    if (r.full) { this.panes.step(dt, this.glass); this.panes.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), settings.calmFlash, (x, y, w, h) => r.dark.push([x, y, w, h])); } // a big blast puts windows out
     this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : r.full ? (img, x, y, a) => r.embers.push([img, x, y, a]) : (img, x, y, a) => { c.globalAlpha = a; c.drawImage(img, x, y); }); // cracks glow under the feet, never over whoever stands on them
     for (const p of run.particles) {
-      if (p.kind === "ring" && p.size > 50) this.breeze.push(p, p.x, p.y, p.size);
+      if (p.kind === "ring" && p.size > 50) { this.breeze.push(p, p.x, p.y, p.size); if (r.full) this.panes.push(p, p.x, p.y, p.size, r.windows); }
       if (p.kind !== "fx" || (p.text !== "scorch" && p.text !== "splat")) continue; if (p.text === "scorch" && !run.tower && this.scars.mark(p, p.x, p.y, p.size, p.el, this.firm(p.x, p.y))) continue; // the larger ones stay in the street (gfx/scars)
       if (!r.onScreen(p.x, p.y, p.size + 10)) continue;
       const img = p.text === "splat" ? splat(p.size) : scorch(p.size, (p.el as "fire" | "toxic" | "dust" | "frost") ?? "fire");

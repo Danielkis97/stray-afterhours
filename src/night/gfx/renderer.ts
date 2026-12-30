@@ -1,6 +1,7 @@
 import { CHUNK, chunkJob, roughChunk } from "./city";
 import { Crew, type Wish } from "./crew";
 import { houseMoon, readable } from "./foothold";
+import { PANE, type Near } from "./panes";
 import { pen, surface } from "./surface";
 import { settings } from "../core/settings";
 import { PLAIN } from "./tone";
@@ -15,7 +16,7 @@ const NIGHT_WIDE = 768;
 export function spanOf(W: number, H: number, scale: number, cssHigh: number) { const most = Math.round(Math.max(NIGHT_WIDE, (H / scale) * 16 / 9) * scale); return W / H > 2.2 && cssHigh >= 700 && W > most + 48 * scale ? most + ((W - most) & 1) : W; }
 type Picture = HTMLCanvasElement | ImageBitmap;
 /** A painted piece of ground. `born`: when it came, if a rough one was shown before it (it fades in over that). */
-type Piece = { base: Picture; emit: Picture | null; born: number };
+type Piece = { base: Picture; emit: Picture | null; panes: Int16Array; born: number };
 const FADE = 140;
 /** So many pieces are kept (1 to 2 MB each); a phone has less to spare. */
 const roomFor = () => ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 28 : matchMedia("(pointer: coarse)").matches ? 20 : 44;
@@ -73,7 +74,7 @@ export class Renderer {
     // The graphics process died and is back: these three are painted anew every frame, but they forgot their settings
     // (smoothing would be on). Everything else lies in main memory (gfx/surface) or comes from the workers.
     for (const c of [display, this.buf, this.light, this.neon]) c.addEventListener("contextrestored", () => this.resize());
-    this.crew.onChunk = (key, base, emit, rough) => this.got(key, base, emit, rough);
+    this.crew.onChunk = (key, base, emit, rough, panes) => this.got(key, base, emit, rough, panes);
   }
   /** How far the ground stands back behind the figures, 0 to 1 (gfx/gpu, MIX). */
   quiet = 1;
@@ -120,6 +121,15 @@ export class Renderer {
   }
   /** A room of the Tower brings its own floor (gfx/dial): no ground to paint. */
   private get bare() { return this.map?.stage === "tower"; }
+  /** The lit windows in a stretch of the world, as far as its ground is painted (gfx/panes). */
+  windows: Near = (x0, y0, x1, y1, each) => {
+    for (let cy = Math.floor(y0 / CHUNK_PX); cy <= Math.floor(y1 / CHUNK_PX); cy++) for (let cx = Math.floor(x0 / CHUNK_PX); cx <= Math.floor(x1 / CHUNK_PX); cx++) {
+      const q = this.chunks.get(cy * 1000 + cx)?.panes; if (!q) continue;
+      for (let i = 0; i < q.length; i += PANE) if (q[i] >= x0 && q[i] <= x1 && q[i + 1] >= y0 && q[i + 1] <= y1) each({ x: q[i], y: q[i + 1], w: q[i + 2], h: q[i + 3], foot: q[i + 4] });
+    }
+  };
+  /** Windows that are dark in this frame, in the picture: their light is taken out. */
+  readonly dark: [number, number, number, number][] = [];
   /** What glows on the ground in this frame (cracks that still burn): whoever stands on it hides it. Full light only. */
   readonly embers: [HTMLCanvasElement, number, number, number][] = [];
   /** What else shines by itself in this frame, laid over the ground's own windows and signs. */
@@ -146,12 +156,12 @@ export class Renderer {
       if (this.job?.key === key) this.job = null;
       let r = it.next();
       while (!r.done) r = it.next();
-      this.keep(key, r.value.base, r.value.emit, r.value.rough); c = this.chunks.get(key);
+      this.keep(key, r.value.base, r.value.emit, r.value.rough, r.value.panes); c = this.chunks.get(key);
     }
     return c;
   }
-  private keep(key: number, base: Picture, emit: Picture | null, rough: Uint32Array, born = 0) { this.forget(key); this.chunks.set(key, { base, emit, born }); this.roughs.set(key, rough); }
-  private got(key: number, base: Picture, emit: Picture | null, rough: Uint32Array) { this.keep(key, base, emit, rough, !this.held && this.holes && !this.chunks.has(key) && this.dueOf(key) < 1 ? performance.now() : 0); }
+  private keep(key: number, base: Picture, emit: Picture | null, rough: Uint32Array, panes: Int16Array, born = 0) { this.forget(key); this.chunks.set(key, { base, emit, panes, born }); this.roughs.set(key, rough); }
+  private got(key: number, base: Picture, emit: Picture | null, rough: Uint32Array, panes: Int16Array) { this.keep(key, base, emit, rough, panes, !this.held && this.holes && !this.chunks.has(key) && this.dueOf(key) < 1 ? performance.now() : 0); }
   private forget(key: number) {
     const p = this.chunks.get(key); this.stale.delete(key); if (!p) return; this.chunks.delete(key);
     if (p.base instanceof ImageBitmap) p.base.close(); if (p.emit instanceof ImageBitmap) p.emit.close();
@@ -211,7 +221,7 @@ export class Renderer {
         this.job = { key: w.key, it: chunkJob(this.map, w.cx, w.cy) };
       }
       const key = this.job!.key, r = this.job!.it.next();
-      if (r.done) { this.job = null; L.splice(L.findIndex((w) => w.key === key), 1); this.keep(key, r.value.base, r.value.emit, r.value.rough, !this.held && this.holes && this.dueOf(key) < 1 ? performance.now() : 0); }
+      if (r.done) { this.job = null; L.splice(L.findIndex((w) => w.key === key), 1); this.keep(key, r.value.base, r.value.emit, r.value.rough, r.value.panes, !this.held && this.holes && this.dueOf(key) < 1 ? performance.now() : 0); }
     }
   }
   /** Without the crew: a few milliseconds per frame for what comes next, more while something is missing on the screen.
@@ -230,7 +240,7 @@ export class Renderer {
     this.held = 0; return false;
   }
   ground() {
-    const c = this.ctx, now = performance.now(); this.embers.length = 0; if (this.full !== this.lit) this.relight();
+    const c = this.ctx, now = performance.now(); this.embers.length = this.dark.length = 0; if (this.full !== this.lit) this.relight();
     this.plan();
     // Whatever happened to the frame before: this one starts by covering all of it, so nothing can pile up.
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -264,6 +274,7 @@ export class Renderer {
         const ch = this.chunks.get(cy * 1000 + cx);
         if (ch?.emit) c.drawImage(ch.emit, cx * CHUNK_PX - ox, cy * CHUNK_PX - oy);
       }
+    if (full) for (const [x, y, w, h] of this.dark) c.clearRect(x, y, w, h);
     if (full && this.embers.length) { for (const [img, x, y, a] of this.embers) { c.globalAlpha = a; c.drawImage(img, x, y); } c.globalAlpha = 1; }
     if (this.shine) { c.drawImage(this.shine.img, this.shine.x, this.shine.y); this.shine = null; }
     if (full) { this.gpu.emit(this.ctx, this.neon, a, this.ring && this.far, this.ring); this.ring = null; return; }

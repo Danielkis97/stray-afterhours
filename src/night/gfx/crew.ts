@@ -14,7 +14,7 @@ export type ToHand =
   | { t: "tiles"; tiles: Uint8Array; district: Uint8Array; under?: Uint8Array } | { t: "drop"; no: number } | { t: "moon"; on: boolean } | { t: "paint"; task: Task };
 export type FromHand =
   | { t: "hello" } | { t: "fail"; no: number; why: string }
-  | { t: "chunk"; no: number; base: ImageBitmap; emit: ImageBitmap | null; rough: Uint32Array } | { t: "pool"; no: number; pool: Pool };
+  | { t: "chunk"; no: number; base: ImageBitmap; emit: ImageBitmap | null; rough: Uint32Array; panes: Int16Array } | { t: "pool"; no: number; pool: Pool };
 /** Something to paint. `due`: 0 to 1 it is on the screen now, 1 + s it will be in s seconds, 10 and more: just in case. */
 export type Wish = { key: number; cx: number; cy: number; due: number };
 type Worked = { w: Worker; heard: boolean; ready: boolean; task: Task | null; due: number };
@@ -25,7 +25,7 @@ const count = () => { const n = navigator.hardwareConcurrency || 4; return n >= 
 
 export class Crew {
   on = false;
-  onChunk: ((key: number, base: ImageBitmap, emit: ImageBitmap | null, rough: Uint32Array) => void) | null = null;
+  onChunk: ((key: number, base: ImageBitmap, emit: ImageBitmap | null, rough: Uint32Array, panes: Int16Array) => void) | null = null;
   onPool: ((key: number, pool: Pool) => void) | null = null;
   /** For tests and measuring: how much was painted, how much of it for nothing. */
   readonly tally = { chunks: 0, pools: 0, dropped: 0 };
@@ -108,7 +108,7 @@ export class Crew {
     const t = h.task; if (!t || t.no !== m.no) { if (m.t === "chunk") { m.base.close(); m.emit?.close(); } return; } // finished just as it was dropped
     if (m.t === "fail") { this.quit(m.why); return; }
     h.task = null; const list = this.wishes[t.kind], i = list.findIndex((w) => w.key === t.key); if (i >= 0) list.splice(i, 1);
-    if (m.t === "chunk") { this.tally.chunks++; this.onChunk?.(t.key, m.base, m.emit, m.rough); } else { this.tally.pools++; this.onPool?.(t.key, m.pool); }
+    if (m.t === "chunk") { this.tally.chunks++; this.onChunk?.(t.key, m.base, m.emit, m.rough, m.panes); } else { this.tally.pools++; this.onPool?.(t.key, m.pool); }
     this.deal();
   }
 }

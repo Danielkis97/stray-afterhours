@@ -551,7 +551,7 @@ function frontLights(b: Building): SignLight[] {
   return out;
 }
 
-type Art = { img: Pix; emit: Pix | null };
+type Art = { img: Pix; emit: Pix | null; /** the lit windows of the upper floors: x, y, w, h of what shines */ panes: [number, number, number, number][] };
 // The houses painted last: a house lies on up to four pieces of ground, and nobody needs a whole city of them.
 const artCache = new Map<Building, Art>(), HOUSES = 72;
 const SIGN_WORDS = ["AWAKE", "24/7", "NOODLE", "RAMEN", "LOTTO", "BAR", "HOTEL", "VIDEO", "PAWN", "ARCADE"];
@@ -664,13 +664,18 @@ const ROOF_ART: Record<string, [number, number, string?]> = {
   ac: [28, 20], vent: [11, 14], chimney: [13, 25], stair: [24, 27], tank: [26, 44], skylight: [22, 19, "sky"], dish: [15, 18], antenna: [12, 34, "mast"],
   solar: [31, 21], garden: [25, 18], laundry: [36, 17], pipe: [62, 11],
 };
+/** The box round what shines in this part of a front: one window. */
+function shines(S: Surf, x0: number, y0: number, w: number, h: number, to: Art["panes"]) {
+  let a = 1e9, b = 1e9, c = -1, d = -1; for (let y = Math.max(0, y0); y < Math.min(S.e.h, y0 + h); y++) for (let x = Math.max(0, x0); x < Math.min(S.e.w, x0 + w); x++) if (S.e.data[y * S.e.w + x] >>> 24) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+  if (c - a > 2 && d - b > 2) to.push([a, b, c - a + 1, d - b + 1]);
+}
 function paintBuilding(b: Building): Art {
   const hit = artCache.get(b);
   if (hit) { artCache.delete(b); artCache.set(b, hit); return hit; }
   if (artCache.size >= HOUSES) artCache.delete(artCache.keys().next().value!);
   const w = b.w * TILE, h = b.h * TILE, wallH = b.wall * TILE, roofH = h - wallH;
   const S = new Surf(w, h), r = new Rng(b.seed ^ 0x2b9a), look = lookOf(b, new Rng(b.seed)), s = b.seed % 100000;
-  const front = frontOf(b);
+  const front = frontOf(b), panes: Art["panes"] = [];
   const pitched = look.rmat === "tile" || look.rmat === "slate";
 
   // Roof surface.
@@ -778,7 +783,7 @@ function paintBuilding(b: Building): Art {
       if (win) {
         const cx = x + (ww >> 1) + 1, sy = fy + gh + 1, shut = shutters ? frontArt("shut") : null, flowers = look.mat !== "panel" && (b.district === District.Market || b.district === District.Park) && r.chance(0.25), ac = !flowers && r.chance(0.12);
         if (shut) S.front(shut, cx, sy, shutCol, gl);
-        S.front(win, cx, sy, look.trim, gl);
+        S.front(win, cx, sy, look.trim, gl); if (lit) shines(S, x - 3, fy - 2, ww + 8, gh + 4, panes);
         const extra = flowers ? frontArt("box", r.int(3)) : ac ? frontArt("ac") : null;
         if (extra) S.front(extra, cx, sy + 1, C("#c8ccd4"), gl);
         continue;
@@ -803,6 +808,7 @@ function paintBuilding(b: Building): Art {
           S.put(x + i, fy + j, g);
         }
       }
+      if (lit) shines(S, x, fy, ww, gh, panes);
       if (look.mat !== "panel") { S.hl(x - 2, fy + gh + 1, ww + 4, tone(look.trim, 0.25)); S.hl(x - 1, fy + gh + 2, ww + 2, tone(look.wall, -0.4)); } // sill
       if ((b.district === District.Market || b.district === District.Park) && r.chance(0.25)) { S.rect(x - 1, fy + gh + 1, ww + 2, 2, C("#6a4a34")); for (let i = 0; i < ww + 2; i += 2) S.put(x - 1 + i, fy + gh, FLOWERS[(i + f) % 4]); for (let i = 0; i < ww + 2; i++) if (i % 2) S.put(x - 1 + i, fy + gh, C("#4f7a4a")); }
       else if (r.chance(0.12) && fy + gh + 8 < gy) { S.box(x, fy + gh + 2, ww, 2, 4, C("#b8bcc4"), true); }
@@ -917,7 +923,7 @@ function paintBuilding(b: Building): Art {
   // Base contact shadow.
   S.hl(0, h - 1, w, C("#0e0f18"));
   for (const l of lamps) void l;
-  const art: Art = { img: S.p, emit: S.lit ? S.e : null };
+  const art: Art = { img: S.p, emit: S.lit ? S.e : null, panes };
   artCache.set(b, art);
   return art;
 }
@@ -929,7 +935,7 @@ export function buildingArt(b: Building, lights?: SignLight[]): HTMLCanvasElemen
 
 // --- Chunks --------------------------------------------------------------------------------------------------------
 /** `rough`: the same piece at one pixel a tile, for the moment it has to be painted again. */
-export type ChunkArt = { base: HTMLCanvasElement; emit: HTMLCanvasElement | null; rough: Uint32Array };
+export type ChunkArt = { base: HTMLCanvasElement; emit: HTMLCanvasElement | null; rough: Uint32Array; /** the lit windows that begin in this piece (gfx/panes) */ panes: Int16Array };
 // Painting a chunk takes a while (every pixel is shaded), so it runs as a job the renderer advances a few
 // milliseconds per frame while you walk; a chunk needed right now is simply finished on the spot.
 export function paintChunkArt(map: CityMap, cx: number, cy: number): ChunkArt {
@@ -974,7 +980,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
   if (!map.dive) yield* dress(P, map, tx0, ty0, mat, B);
   if (map.baked) { yield; cliffs(P, map, tx0, ty0, mat); }
   if (map.decks) { yield; decks(P, map, tx0, ty0, mat); }
-  let E: Pix | null = null;
+  let E: Pix | null = null; const panes: number[] = [];
   const x0 = cx * CHUNK_PX, y0 = cy * CHUNK_PX;
   for (const b of map.buildings) {
     const bx = b.x * TILE - x0, by = b.y * TILE - y0;
@@ -982,6 +988,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
     if (!artCache.has(b)) yield;
     const art = paintBuilding(b);
     lay(P.data, CHUNK_PX, CHUNK_PX, art.img.data, art.img.w, art.img.h, bx, by);
+    for (const [x, y, w, h] of art.panes) if (bx + x >= 0 && by + y >= 0 && bx + x < CHUNK_PX && by + y < CHUNK_PX) panes.push(x0 + bx + x, y0 + by + y, w, h, (b.y + b.h) * TILE);
     if (art.emit) { E ??= new Pix(CHUNK_PX, CHUNK_PX); lay(E.data, CHUNK_PX, CHUNK_PX, art.emit.data, art.emit.w, art.emit.h, bx, by); }
   }
   // Trees deep in a closed wood: nobody walks behind them, so they are part of the picture.
@@ -991,7 +998,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
   } }
   if (readable(map)) { yield; yield* foothold(P, map, x0, y0, mat, CHUNK_PX); }
   yield; const rough = shrink(P); yield;
-  return { base: P.canvas(), emit: E?.canvas() ?? null, rough };
+  return { base: P.canvas(), emit: E?.canvas() ?? null, rough, panes: Int16Array.from(panes) };
 }
 export function paintChunk(map: CityMap, cx: number, cy: number): HTMLCanvasElement { return paintChunkArt(map, cx, cy).base; }
 
