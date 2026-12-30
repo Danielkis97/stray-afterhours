@@ -16,6 +16,7 @@ import { propSprite } from "./props";
 import { dress } from "./dressing";
 import { calmFar, foothold, liftFar, readable } from "./foothold";
 import { GROUND, MORTAR, TILE_PX, frontArt, roofArt, type Stamp } from "./streetatlas";
+import { PANE, PANE_ROWS } from "./panes";
 import { District, MAP_H, MAP_W, T, TILE, idx, type Building, type CityMap, type Prop } from "../world/map";
 
 export const CHUNK = 32; // tiles per chunk side
@@ -551,7 +552,7 @@ function frontLights(b: Building): SignLight[] {
   return out;
 }
 
-type Art = { img: Pix; emit: Pix | null; /** the lit windows of the upper floors: x, y, w, h of what shines */ panes: [number, number, number, number][] };
+type Art = { img: Pix; emit: Pix | null; /** the lit windows of the upper floors, PANE numbers each (gfx/panes), inside the picture of the house */ panes: number[] };
 // The houses painted last: a house lies on up to four pieces of ground, and nobody needs a whole city of them.
 const artCache = new Map<Building, Art>(), HOUSES = 72;
 const SIGN_WORDS = ["AWAKE", "24/7", "NOODLE", "RAMEN", "LOTTO", "BAR", "HOTEL", "VIDEO", "PAWN", "ARCADE"];
@@ -664,10 +665,23 @@ const ROOF_ART: Record<string, [number, number, string?]> = {
   ac: [28, 20], vent: [11, 14], chimney: [13, 25], stair: [24, 27], tank: [26, 44], skylight: [22, 19, "sky"], dish: [15, 18], antenna: [12, 34, "mast"],
   solar: [31, 21], garden: [25, 18], laundry: [36, 17], pipe: [62, 11],
 };
-/** The box round what shines in this part of a front: one window. */
-function shines(S: Surf, x0: number, y0: number, w: number, h: number, to: Art["panes"]) {
-  let a = 1e9, b = 1e9, c = -1, d = -1; for (let y = Math.max(0, y0); y < Math.min(S.e.h, y0 + h); y++) for (let x = Math.max(0, x0); x < Math.min(S.e.w, x0 + w); x++) if (S.e.data[y * S.e.w + x] >>> 24) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
-  if (c - a > 2 && d - b > 2) to.push([a, b, c - a + 1, d - b + 1]);
+/** What shines of one window, as it was painted: which pixels, and how. */
+type Glass = [at: number, v: number][];
+/** One window has just been painted: `mine` says which pixels in this part of the front are its own. */
+function shines(S: Surf, x0: number, y0: number, w: number, h: number, to: Glass[], mine?: (x: number, y: number) => boolean) {
+  const g: Glass = []; for (let y = Math.max(0, y0); y < Math.min(S.h, y0 + h); y++) for (let x = Math.max(0, x0); x < Math.min(S.w, x0 + w); x++) { const at = y * S.w + x, v = S.e.data[at]; if (v >>> 24 && (!mine || mine(x, y))) g.push([at, v]); }
+  if (g.length > 12) to.push(g);
+}
+/** The front is finished: what is left of every window, now that signs, awnings, flowers and iron hang before them. One that is more than half hidden is left out. */
+function seenPanes(S: Surf, all: Glass[]): number[] {
+  const out: number[] = [];
+  for (const g of all) {
+    const left = g.filter(([at, v]) => S.e.data[at] === v); if (left.length < g.length * 0.5 || left.length <= 12) continue;
+    let a = 1e9, b = 1e9, c = 0, d = 0; for (const [at] of left) { const x = at % S.w, y = (at / S.w) | 0; a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
+    if (c - a > 14 || d - b >= PANE_ROWS) continue; const rows = new Array<number>(PANE_ROWS).fill(0); for (const [at] of left) rows[((at / S.w) | 0) - b] |= 1 << (at % S.w - a);
+    out.push(a, b, c - a + 1, d - b + 1, 0, ...rows);
+  }
+  return out;
 }
 function paintBuilding(b: Building): Art {
   const hit = artCache.get(b);
@@ -675,7 +689,7 @@ function paintBuilding(b: Building): Art {
   if (artCache.size >= HOUSES) artCache.delete(artCache.keys().next().value!);
   const w = b.w * TILE, h = b.h * TILE, wallH = b.wall * TILE, roofH = h - wallH;
   const S = new Surf(w, h), r = new Rng(b.seed ^ 0x2b9a), look = lookOf(b, new Rng(b.seed)), s = b.seed % 100000;
-  const front = frontOf(b), panes: Art["panes"] = [];
+  const front = frontOf(b), glass: Glass[] = [];
   const pitched = look.rmat === "tile" || look.rmat === "slate";
 
   // Roof surface.
@@ -783,7 +797,7 @@ function paintBuilding(b: Building): Art {
       if (win) {
         const cx = x + (ww >> 1) + 1, sy = fy + gh + 1, shut = shutters ? frontArt("shut") : null, flowers = look.mat !== "panel" && (b.district === District.Market || b.district === District.Park) && r.chance(0.25), ac = !flowers && r.chance(0.12);
         if (shut) S.front(shut, cx, sy, shutCol, gl);
-        S.front(win, cx, sy, look.trim, gl); if (lit) shines(S, x - 3, fy - 2, ww + 8, gh + 4, panes);
+        S.front(win, cx, sy, look.trim, gl); if (lit) shines(S, cx - win.ax, sy - win.ay, win.w, win.h, glass, (px, py) => (win.glow?.[(py - sy + win.ay) * win.w + px - cx + win.ax] ?? 0) >>> 24 > 0);
         const extra = flowers ? frontArt("box", r.int(3)) : ac ? frontArt("ac") : null;
         if (extra) S.front(extra, cx, sy + 1, C("#c8ccd4"), gl);
         continue;
@@ -808,7 +822,7 @@ function paintBuilding(b: Building): Art {
           S.put(x + i, fy + j, g);
         }
       }
-      if (lit) shines(S, x, fy, ww, gh, panes);
+      if (lit) shines(S, x, fy, ww, gh, glass);
       if (look.mat !== "panel") { S.hl(x - 2, fy + gh + 1, ww + 4, tone(look.trim, 0.25)); S.hl(x - 1, fy + gh + 2, ww + 2, tone(look.wall, -0.4)); } // sill
       if ((b.district === District.Market || b.district === District.Park) && r.chance(0.25)) { S.rect(x - 1, fy + gh + 1, ww + 2, 2, C("#6a4a34")); for (let i = 0; i < ww + 2; i += 2) S.put(x - 1 + i, fy + gh, FLOWERS[(i + f) % 4]); for (let i = 0; i < ww + 2; i++) if (i % 2) S.put(x - 1 + i, fy + gh, C("#4f7a4a")); }
       else if (r.chance(0.12) && fy + gh + 8 < gy) { S.box(x, fy + gh + 2, ww, 2, 4, C("#b8bcc4"), true); }
@@ -923,7 +937,7 @@ function paintBuilding(b: Building): Art {
   // Base contact shadow.
   S.hl(0, h - 1, w, C("#0e0f18"));
   for (const l of lamps) void l;
-  const art: Art = { img: S.p, emit: S.lit ? S.e : null, panes };
+  const art: Art = { img: S.p, emit: S.lit ? S.e : null, panes: seenPanes(S, glass) };
   artCache.set(b, art);
   return art;
 }
@@ -988,7 +1002,7 @@ export function* chunkJob(map: CityMap, cx: number, cy: number): Generator<void,
     if (!artCache.has(b)) yield;
     const art = paintBuilding(b);
     lay(P.data, CHUNK_PX, CHUNK_PX, art.img.data, art.img.w, art.img.h, bx, by);
-    for (const [x, y, w, h] of art.panes) if (bx + x >= 0 && by + y >= 0 && bx + x < CHUNK_PX && by + y < CHUNK_PX) panes.push(x0 + bx + x, y0 + by + y, w, h, (b.y + b.h) * TILE);
+    for (let i = 0, q = art.panes; i < q.length; i += PANE) { const x = bx + q[i], y = by + q[i + 1]; if (x >= 0 && y >= 0 && x < CHUNK_PX && y < CHUNK_PX) panes.push(x0 + x, y0 + y, q[i + 2], q[i + 3], (b.y + b.h) * TILE, ...q.slice(i + 5, i + PANE)); }
     if (art.emit) { E ??= new Pix(CHUNK_PX, CHUNK_PX); lay(E.data, CHUNK_PX, CHUNK_PX, art.emit.data, art.emit.w, art.emit.h, bx, by); }
   }
   // Trees deep in a closed wood: nobody walks behind them, so they are part of the picture.

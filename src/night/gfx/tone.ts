@@ -41,6 +41,9 @@ export const LANDS: Omit<Grade, "figures">[] = [
   { dark: [-0.012, 0.002, 0.026], bright: [0.042, 0.014, -0.03], rich: 1.17 }, // beach: sea and fires
   { dark: [-0.012, 0.01, -0.004], bright: [0.018, 0.022, -0.03], rich: 1.13 }, // marsh: brown water, green lights
 ];
+/** How much mist lies on the ground of each land. On pale ground its flat banks look like puddles, so snow and sand have none; graves, springs and marsh have a mist of their own on top (gfx/skies). */
+export const BANKS = [0.12, 0, 0.14, 0.2, 0.22, 0, 0.08, 0, 0.2];
+export function landMist(w: ArrayLike<number>): number { let s = 0, q = 0; for (let a = 0; a < BANKS.length; a++) { const k = w[a] ?? 0; s += k; q += BANKS[a] * k; } return s ? q / s : 0; }
 const land: Grade = { dark: [0, 0, 0], bright: [0, 0, 0], rich: 1, figures: 0.4 };
 /** Between two lands the colours are mixed by how much of each lies in the air (`w`, one number for every land). */
 export function landGrade(w: ArrayLike<number>): Grade {

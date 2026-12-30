@@ -571,7 +571,7 @@ export class RunView {
     for (const g of run.rings) if (g.max > 60) { const n = Math.min(120, g.max * 0.6); this.breeze.push(g, g.x, g.y, n); if (r.full) this.panes.push(g, g.x, g.y, n, r.windows); } // the shockwave of a keeper
     this.steam?.ground(c, X, Y, (x, y, m) => r.onScreen(x, y, m)); this.crowd[0] = this.feet; this.feet.x = run.px; this.feet.y = run.py; this.paces.step(dt, this.crowd, run.boss);
     this.breeze.step(dt, run.sky, this.moonlight.air.toll, this.crowd);
-    if (r.full) { this.panes.step(dt, this.glass); this.panes.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), settings.calmFlash, (x, y, w, h) => r.dark.push([x, y, w, h])); } // a big blast puts windows out
+    if (r.full) { this.panes.bell(this.moonlight.air.toll, r.ox - 16, r.oy - 16, r.ox + r.w, r.oy + r.h, r.windows); this.panes.step(dt, this.glass); this.panes.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), settings.calmFlash, (x, y, w, h) => r.dark.push([x, y, w, h])); } // a big blast puts windows out
     this.scars.draw(c, X, Y, (x, y, m) => r.onScreen(x, y, m), dt, this.lowFx ? null : r.full ? (img, x, y, a) => r.embers.push([img, x, y, a]) : (img, x, y, a) => { c.globalAlpha = a; c.drawImage(img, x, y); }); // cracks glow under the feet, never over whoever stands on them
     for (const p of run.particles) {
       if (p.kind === "ring" && p.size > 50) { this.breeze.push(p, p.x, p.y, p.size); if (r.full) this.panes.push(p, p.x, p.y, p.size, r.windows); }

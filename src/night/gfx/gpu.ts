@@ -24,9 +24,9 @@ export type Occluder = { x: number; y: number; r: number; h?: number; w?: number
 export type Moon = { x: number; y: number; len: number; color: [number, number, number]; low: number };
 /** What lies on the ground tonight. film, puddle: how much wet stone and standing water give back; edge: how much of the ground is a puddle (0.72 as painted);
  *  fog 0 to 1 with its colour; toll: a stroke of the bell going over the land (place, reach, strength). */
-export type Air = { t: number; film: number; puddle: number; edge: number; fog: number; mist: [number, number, number]; toll: { x: number; y: number; r: number; k: number } | null;
+export type Air = { t: number; /** drops fall (over 0.5); a street can be wet without them */ rain: number; film: number; puddle: number; edge: number; fog: number; mist: [number, number, number]; toll: { x: number; y: number; r: number; k: number } | null;
   /** Columns of steam (x, y, strength) with their number, and rings under feet (x, y, age, size): gfx/steam. */ vents?: Float32Array; count?: number; paces?: Float32Array };
-export const DRY: Air = { t: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
+export const DRY: Air = { t: 0, rain: 0, film: 0, puddle: 0, edge: 1, fog: 0, mist: [0, 0, 0], toll: null };
 export type Shock = { x: number; y: number; r: number; k: number };
 
 /** Ten numbers for each blow in this picture and for each wind-up, and whoever they light, as he was drawn (gfx/hits). */
@@ -63,7 +63,7 @@ void main(){float b=body(uv),a=0.;vec2 n=vec2(0);
 
 // The map under the picture: how far to the next wall, how far down its foot is, how tall it is, what kind of ground lies there. And what is wet: the
 // puddles are the painted ones (gfx/city, the same noise from the same table), after rain they reach a little further.
-const LAND = `uniform sampler2D S,Q;uniform vec2 cam,grid;uniform int seed;uniform vec4 wet;uniform float tim,wild;
+const LAND = `uniform sampler2D S,Q;uniform vec2 cam,grid;uniform int seed;uniform vec4 wet;uniform float tim,wild,pour;
 float sd(vec2 w){return (texture(S,w/8./grid).r-.5)*128.;}
 vec4 land(vec2 w){return texelFetch(S,clamp(ivec2(w/8.),ivec2(0),ivec2(grid)-1),0)*255.;}
 float lat(ivec2 g){return texelFetch(Q,g&255,0).r;}
@@ -182,14 +182,14 @@ void main(){vec4 n=texture(N,uv);float b=n.b;vec3 c=texture(F,uv).rgb;vec4 L=tex
  if(b<.5&&quiet>0.){float q=max(x.r,max(x.g,x.b)),y=.5;if(q>y)x*=mix(1.,(y+(.86-y)*(1.-exp(-(q-y)/(.86-y))))/q,quiet);}
  if(fog>0.&&drop<200.){vec2 q=floor(g);float d=vn(q+vec2(tim*5.,0),61.,31)*.6+vn(vec2(q.x-tim*3.,q.y*1.7),23.,33)*.4;
   if(toll.w>0.)d-=.5*toll.w*max(0.,1.-abs(length((g-cam-toll.xy)*vec2(1,1.25))-toll.z+30.)/90.);
-  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog));}
+  float k=floor(clamp((d-.6+fog*.3)*3.-z/26.,0.,.999)*4.)/3.;x=mix(x,mist*(base*1.25+.04)+min(l,1.)*.4*mix(vec3(1),mist,.5),min(k,1.)*(.2+.26*fog)*min(1.,fog*9.));}
  // Steam out of the lids: it rises, leans with the wind, tears, and has no colour but that of the light in it. Whoever stands before the lid stands before the steam.
  for(int i=0;i<vents;i++){vec2 v=floor(W-cam-vent[i].xy);float u=-v.y;if(u<-3.||u>88.||abs(v.x)>46.||(g.y-cam.y>vent[i].y+3.&&(b>.5||z>0.)))continue;
   float h=u/88.,mid=-h*h*20.+(vn(vec2(tim*9.+vent[i].x,u-tim*22.),19.,57)-.5)*(3.+u*.16),e=1.-abs(v.x-mid)/(7.+u*.27);if(e<=0.)continue;
   float d=vn(vec2(v.x,u-tim*24.)+vent[i].x,11.,51)*.55+vn(vec2(v.x*1.2,u-tim*38.),4.5,53)*.45,k=floor(clamp((d-.52+e*.62-h*h*.72)*2.4*vent[i].z,0.,.999)*4.)/3.;
   x=mix(x,base*1.45+.05+min(l,1.1)*.72,k*(b>.5?.2:.5)*smoothstep(-3.,5.,u));}
  // Rain is only to be seen where light falls through it: the drops that pass in front of a lamp or a lightning catch it.
- if(wet.x>.5){float a=floor(W.x+W.y*.22),h=fract(sin(a*91.7)*437.5);if(h<.24){float p=80.+h*420.,y=fract((W.y-tim*(300.+h*500.))/p+h*31.)*p;if(y<5.+h*14.)x+=max(min(l,vec3(1.3))-.1,vec3(0))*(y<2.?.26:.4)*(b>.5?.6:1.);}}
+ if(pour>.5){float a=floor(W.x+W.y*.22),h=fract(sin(a*91.7)*437.5);if(h<.24){float p=80.+h*420.,y=fract((W.y-tim*(300.+h*500.))/p+h*31.)*p;if(y<5.+h*14.)x+=max(min(l,vec3(1.3))-.1,vec3(0))*(y<2.?.26:.4)*(b>.5?.6:1.);}}
  o=vec4(x,1);}`;
 
 // Lit windows and neon of the ground on top of the night, but only where nobody stands in front of them.
@@ -210,7 +210,7 @@ void main(){ivec2 q=ivec2(uv*size);vec3 c=seen(q);
    if(y>=0){vec3 g=seen(ivec2(r.x,y));float l=max(g.r,max(g.g,g.b));float a=m*(m>.6?1.:smoothstep(.22,.75,l))*clamp(1.15-far/52.,0.,1.);a=floor(a*6.+.5)/6.;c=mix(c,g*.9,a*.62);c+=g*a*smoothstep(.4,.9,l)*.22;}
    if(m>.3&&!ice)for(int i=0;i<12;i++){vec4 f=paces[i];if(f.w<=0.)continue;float d=length((W-f.xy)*vec2(1,1.8)),r=2.+f.z*26.*sqrt(f.w);if(abs(d-r)<.75||(f.z>.18&&abs(d-r*.55)<.6))c+=(vec3(.1,.13,.19)+c*.6)*(1.-f.z/.8)*(m>.6?1.:.5);}
    // Rain: rings on everything that is wet, wide ones where the water stands.
-   if(wet.x>.5&&!ice){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
+   if(pour>.5&&!ice){vec2 k=floor(W/10.);float s0=lat(ivec2(k)),q0=tim*1.7+s0*7.,ph=fract(q0),h=lat(ivec2(k)+ivec2(int(q0)*31,int(q0)*17));if(h<(m>.6?.4:.16)){vec2 v=(W-(k+.25+.5*vec2(fract(h*37.),fract(h*91.)))*10.)*vec2(1,1.7);if(abs(length(v)-.6-ph*(m>.6?5.:3.))<.62)c+=(vec3(.09,.11,.16)+c*.35)*(1.-ph)*(m>.6?1.2:.7);}}
   }}
  o=vec4(c,1);}`;
 
@@ -420,7 +420,7 @@ export class Gpu {
   private shone_(m?: Moon | null) { this.shone = m ? Math.min(1.6, (m.color[0] + m.color[1] + m.color[2]) * 0.7) : 0; return m ?? null; } private at_ = [0, 0];
   private land(ox: number, oy: number) {
     const gl = this.gl, a = this.sky; this.at_[0] = ox; this.at_[1] = oy; this.bind(5, this.field, "S"); this.bind(6, this.noise, "Q"); gl.uniform2f(this.u("cam"), ox, oy); gl.uniform2f(this.u("grid"), GW, GH);
-    gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096); gl.uniform1f(this.u("wild"), this.map?.baked ? 1 : 0);
+    gl.uniform1i(this.u("seed"), (this.map?.seed ?? 0) & 0xffffff); gl.uniform4f(this.u("wet"), a.film, a.puddle, a.edge, a.puddle > 0 ? 0.75 : 0); gl.uniform1f(this.u("tim"), a.t % 4096); gl.uniform1f(this.u("pour"), a.rain); gl.uniform1f(this.u("wild"), this.map?.baked ? 1 : 0);
   }
   /** Call right after `light`: adds what shines by itself in the ground picture, behind whoever stands before it. */
   emit(ctx: CanvasRenderingContext2D, neon: HTMLCanvasElement | null, k: number, far: HTMLCanvasElement | null = null, ring: [number, number, number] | null = null) {

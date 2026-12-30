@@ -128,6 +128,7 @@ Regeln, Spielstände und Zahlen bleiben, wie sie sind; Gefahren müssen immer le
 - **Eis** ist eine eigene Bodenart (6): Es spiegelt still, ohne wandernde Striche und Wellenringe.
 - **Spuren** (`gfx/prints.ts`): Wer in der offenen Welt durch Schnee, Sand oder Matsch läuft, hinterlässt Abdrücke, die der Wind wieder schließt. Auf dem Skateboard nicht.
 - **Fenster** (`gfx/panes.ts`): Große Explosionen lassen beleuchtete Fenster in der Nähe flackern, einige platzen, Glas fällt auf den Gehweg, nach einer halben bis einer Minute brennt wieder Licht. Wo Fenster leuchten, meldet der Maler der Häuser (`Art.panes` in `gfx/city.ts`).
+- **Nebel je Landschaft** (`BANKS` in `gfx/tone.ts`): Auf Schnee, Sand und hellem Fels liegt keiner, dort sahen die flachen Schwaden wie Pfützen aus.
 - **Treffer** (`gfx/hits.ts`): Der Körper leuchtet auf der Seite, von der der Schlag kam, und das Material antwortet: Funken, Spritzer, Fell, Splitter, Federn.
 - **Gemalte Schatten**: Vor jedem Weltbild `underMoon(...)` rufen. Wer Bilder aus `atlasFrame` oder `atlasProp` selbst aufhebt, nimmt `moonKey()` in den Namen, sonst fehlen nach dem Umschalten des Lichts die Schatten.
 - **Feuerring**: Die hintere Hälfte wird vor `emissive` in `renderer.behind()` gemalt und liegt hinter jedem, dessen Füße im Ring stehen; die vordere wie immer obenauf.
